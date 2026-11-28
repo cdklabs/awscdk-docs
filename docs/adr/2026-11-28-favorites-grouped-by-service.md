@@ -55,6 +55,13 @@ that check, which is how the `interfaces.aws_*` pages and the
 `@aws-cdk/cfn-property-mixins.aws_*` pages reach Ungrouped without failing a
 build.
 
+**The view's quiet text takes the Explorer's own token.** Counts, service
+names, carets and helper text are painted with `--explorer-sub`, the token the
+Services view defines for the same job on the same surface, rather than a
+second name for the same color. The menus, the toast and the name fields keep
+their own `--fv-edge`, which has no counterpart. So the token outlives either
+view alone, which the Services record now says.
+
 **The service name on a row comes from the sidebar skeleton, not from the map.**
 A row reads `Queue · SQS`, and that second word is the name the Explorer's own
 Services list shows for the entry that owns the page, matched by the longest

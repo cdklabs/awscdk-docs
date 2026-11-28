@@ -1110,6 +1110,28 @@ test.describe('grouped favorites view', () => {
     });
   });
 
+  // A tablet in landscape takes the desktop rules and has no hover, so without
+  // the hover-less rule its reader would never see the row buttons at all.
+  test.describe('wide touch screen', () => {
+    test.use({ viewport: { width: 1280, height: 900 }, hasTouch: true, isMobile: true });
+
+    test('the row buttons are shown without a hover', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await expect(row.getByRole('button', { name: /^Actions for / })).toHaveCSS('opacity', '1');
+      await expect(row.getByRole('button', { name: /^Remove/ })).toHaveCSS('opacity', '1');
+
+      // The group heading's button too, and the menu it opens still works.
+      const head = view(page).locator('.favorites-group-head').first();
+      await expect(head.getByRole('button', { name: /^Actions for group / })).toHaveCSS(
+        'opacity',
+        '1',
+      );
+      await row.getByRole('button', { name: /^Actions for / }).click();
+      await expect(row.getByRole('menuitem', { name: 'Move to group…' })).toBeVisible();
+    });
+  });
+
   test.describe('phone', () => {
     test.use({ viewport: { width: 375, height: 760 } });
 

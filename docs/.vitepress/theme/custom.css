@@ -67,8 +67,9 @@
   );
   --vp-home-hero-image-filter: blur(44px);
 
-  /* Explorer preview, Services view: counts, sub-headings, kind group names, carets and row text. Painted only in
-     the sidebar: quieter than the service names (`--vp-c-text-1`) and still 8.76:1 on the sidebar surface
+  /* Explorer preview: the quiet sidebar text of the Services view (counts, sub-headings, kind group names, carets
+     and row text) and of the grouped Favorites view (counts, service names, carets and helper text). Painted only
+     in the sidebar: quieter than the service names (`--vp-c-text-1`) and still 8.76:1 on the sidebar surface
      (`--vp-c-bg-alt`), where `--vp-c-text-2` is 5.21:1. Pinned at 7:1 in test/theme.test.ts. */
   --explorer-sub: #424650;
 
