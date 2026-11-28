@@ -102,7 +102,7 @@
 /* The grouped view's own carets, on the muted token the counts and service
    names use. The preview-off section keeps the lighter one. */
 .favorites-grouped .favorites-caret {
-  color: var(--fv-sub);
+  color: var(--explorer-sub);
 }
 
 .favorites-heading {
@@ -484,7 +484,7 @@
   padding: 1px 4px;
   border: 1px solid var(--fv-edge);
   border-radius: 4px;
-  color: var(--fv-sub);
+  color: var(--explorer-sub);
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
   line-height: 1.4;
