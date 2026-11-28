@@ -74,7 +74,15 @@ Two carve-outs, stated in the rule itself:
   `cdk-docs:favourites:collapsed` — exposed only as the values of the
   `STORAGE_KEY` and `COLLAPSED_STORAGE_KEY` constants. A migrating read of a
   renamed key was rejected: it buys a cosmetic key at the cost of a legacy path
-  that lives forever where no reader sees it.
+  that lives forever where no reader sees it. The carve-out covers the whole
+  `cdk-docs:favourites` namespace, not only those two keys:
+  `GROUPS_STORAGE_KEY`, `ALIASES_STORAGE_KEY` and
+  `COLLAPSED_GROUPS_STORAGE_KEY` were added under the same prefix
+  ([favorites grouped by service](./2026-11-28-favorites-grouped-by-service.md)).
+  One prefix is what the cross-tab listener reloads on, and one namespace is
+  what every reader of the favorites data has to know. A second spelling beside
+  the first would cost a second check in that listener and buy nothing a reader
+  can see.
 
 ### Dependencies are classified by what the shipped site is made of
 

@@ -93,8 +93,13 @@ name to the reader's name for it) and
 `cdk-docs:favourites:collapsed-groups` (the folded groups). Separate keys
 rather than one object, for the same reason the collapse flag already has its
 own: a key can be added without touching the shape of the favorites
-themselves. The spelling of `cdk-docs:favourites` and its prefixed keys stays
-as shipped, because renaming a stored key loses data rather than prose.
+themselves. The three new keys take the shipped `cdk-docs:favourites` prefix,
+British spelling and all, though nothing has written them yet: the cross-tab
+listener reloads on that one prefix, and one namespace is what every reader of
+the favorites data has to know, so a second spelling beside the first would buy
+a tidier key name at the price of a check that is easy to forget. The repository
+conventions record carries this carve-out, which now covers the namespace
+rather than the two keys that shipped first.
 
 **An alias is what makes a rename stick.** Renaming a group the map produces
 stores `Compute` -> `Servers`, so a Compute page favorited later joins
