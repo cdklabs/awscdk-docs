@@ -1,7 +1,7 @@
-/* Monochrome UI glyphs as CSS masks over currentColor. Each `url()` names a lucide-static icon where the library
- * has one; Vite resolves it at build time and inlines it into the stylesheet, so the geometry is fetched once with
- * the CSS instead of riding inline on every page. A glyph is sized by its own `width`/`height`; the mask scales
- * to fit. */
+/* Monochrome UI glyphs as CSS masks over currentColor. Each `url()` names a lucide-static icon by package path,
+ * or a first-party file in ./icons for a glyph not yet sourced from the library; Vite resolves it at build time
+ * and inlines it into the stylesheet, so the geometry is fetched once with the CSS instead of riding inline on
+ * every page. A glyph is sized by its own `width`/`height`; the mask scales to fit. */
 .glyph {
   display: inline-block;
   flex: none;
