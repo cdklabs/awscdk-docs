@@ -6,7 +6,7 @@
 // code-block theme).
 import type { Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme-without-fonts";
-import { h, nextTick, onMounted } from "vue";
+import { defineAsyncComponent, h, nextTick, onMounted } from "vue";
 import ApiSidebar from "./ApiSidebar.vue";
 import { initCodeTheme } from "./code-theme";
 import CopyMarkdown from "./CopyMarkdown.vue";
@@ -17,7 +17,6 @@ import ExplorerViewsButton from "./ExplorerViewsButton.vue";
 import { initExplorerPreview } from "./explorer-preview";
 import { installFavoritesSearchBoost } from "./favorites-client";
 import FavoriteStar from "./FavoriteStar.vue";
-import FavoritesList from "./FavoritesList.vue";
 import LanguageTabs from "./LanguageTabs.vue";
 import LanguageToggle from "./LanguageToggle.vue";
 import { installMemberFlash } from "./member-flash";
@@ -55,6 +54,13 @@ import "./glyphs.css";
 
 // Set in enhanceApp, called from setup and after each route change.
 let flashMember: (hash: string) => void = () => {};
+
+/**
+ * The favorites section draws nothing in the server HTML and nothing at all
+ * outside the API reference, so its view, menus and toast are fetched when a
+ * reader first needs them rather than in the chunk every page loads.
+ */
+const FavoritesList = defineAsyncComponent(() => import("./FavoritesList.vue"));
 
 const theme: Theme = {
   extends: DefaultTheme,

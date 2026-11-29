@@ -1426,4 +1426,30 @@ test.describe('grouped favorites view', () => {
       expect(undoBox.x).toBeGreaterThanOrEqual(sidebarBox.x);
     });
   });
+
+  test.describe('bundle', () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+
+    test('the view’s own code is fetched where the view appears, not on every page', async ({
+      page,
+    }) => {
+      const fetched: string[] = [];
+      page.on('request', (request) => {
+        const file = request.url().split('/').pop() ?? '';
+        if (file.startsWith('FavoritesList')) fetched.push(file);
+      });
+
+      await page.goto('/');
+      const accept = page.getByRole('button', { name: 'Accept' });
+      if (await accept.count()) {
+        await accept.first().click();
+      }
+      await expect(page.locator('.VPNavBar')).toBeVisible();
+      expect(fetched).toEqual([]);
+
+      await openView(page);
+      await expect(view(page).locator('.favorites-item').first()).toBeVisible();
+      expect(fetched.length).toBeGreaterThan(0);
+    });
+  });
 });

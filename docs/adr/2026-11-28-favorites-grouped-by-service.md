@@ -208,6 +208,14 @@ start when the reader leaves the view rather than when the offer appears.
   three stored values rather than per-action inverse logic. A snapshot is what
   makes "Undo" after a group delete restore the favorites, the group name and
   the alias together, which three separate inverses would have to keep in step.
+- The view's own code is fetched on demand. Nothing it draws is in the server
+  HTML and it renders only on an API page, so the theme loads the component
+  with a dynamic import: 5,511 B gzipped in a chunk of its own instead of in
+  the 59,624 B every page already loads. The category map stays in the shared
+  chunk, about 3.2 KB gzipped, because the page star places a favorite the
+  moment it is starred, anywhere in the reference. Moving the map too would
+  mean the first render of the view showing rows in Ungrouped until it
+  arrives.
 
 This extends the favorites decision in
 docs/adr/2026-10-15-sidebar-navigation.md, which recorded the flat array, the
