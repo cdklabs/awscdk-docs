@@ -1065,13 +1065,30 @@ test.describe('grouped favorites view', () => {
       await page.keyboard.press('ArrowRight');
       await expect(row.getByRole('menuitemradio').first()).toBeFocused();
       await page.keyboard.press('End');
-      await expect(row.getByRole('menuitem', { name: 'New group…' })).toBeFocused();
+      await expect(row.getByRole('menuitem', { name: 'Back' })).toBeFocused();
       await page.keyboard.press('Home');
       await expect(row.getByRole('menuitemradio').first()).toBeFocused();
       await page.keyboard.press('ArrowLeft');
       await expect(row.getByRole('menuitem', { name: 'Move to group…' })).toBeFocused();
       await page.keyboard.press('End');
       await expect(row.getByRole('menuitem', { name: 'Remove from Favorites' })).toBeFocused();
+    });
+
+    test('Back leaves the group list without a key, and the item says it opens one', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      await row.getByRole('button', { name: 'Actions for Queue' }).click();
+      const toGroup = row.getByRole('menuitem', { name: 'Move to group…' });
+      await expect(toGroup).toHaveAttribute('aria-haspopup', 'menu');
+
+      await toGroup.click();
+      await expect(row.getByRole('menuitemradio').first()).toBeVisible();
+      // The only other ways back are Escape and ArrowLeft, which a touch
+      // screen does not have.
+      await row.getByRole('menuitem', { name: 'Back' }).click();
+      await expect(row.getByRole('menuitemradio')).toHaveCount(0);
+      await expect(toGroup).toBeFocused();
     });
 
     test('New group… in a row menu makes the group and moves that row into it', async ({ page }) => {

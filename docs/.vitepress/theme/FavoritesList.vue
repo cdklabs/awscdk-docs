@@ -903,6 +903,7 @@ function cssEscape(value: string): string {
                 class="favorites-actions"
                 :data-fav-actions="group.name"
                 :aria-label="`Actions for group ${group.name}`"
+                :title="`Actions for group ${group.name}`"
                 aria-haspopup="menu"
                 :aria-expanded="menuOpen('group', group.name)"
                 @click="toggleFor('group', group.name)"
@@ -949,6 +950,7 @@ function cssEscape(value: string): string {
                 class="favorites-actions"
                 :data-fav-actions="entry.path"
                 :aria-label="`Actions for ${rowName(entry)}`"
+                :title="`Actions for ${rowName(entry)}`"
                 aria-haspopup="menu"
                 :aria-expanded="menuOpen('row', entry.path)"
                 @click="toggleFor('row', entry.path)"
@@ -961,6 +963,7 @@ function cssEscape(value: string): string {
                 type="button"
                 class="favorites-remove"
                 :aria-label="`Remove ${rowName(entry)} from Favorites`"
+                :title="`Remove ${rowName(entry)} from Favorites`"
                 @click="removeEntry(entry)"
                 @keydown="onViewKey($event, entry)"
               >
@@ -983,6 +986,7 @@ function cssEscape(value: string): string {
                     type="button"
                     role="menuitem"
                     class="favorites-menu-item"
+                    aria-haspopup="menu"
                     @click="showGroupLevel"
                     @keydown.right.prevent="showGroupLevel"
                   >
@@ -1021,6 +1025,9 @@ function cssEscape(value: string): string {
                   <hr class="favorites-menu-divider" />
                   <button type="button" role="menuitem" class="favorites-menu-item" @click="startCreate(entry.path)">
                     New group…
+                  </button>
+                  <button type="button" role="menuitem" class="favorites-menu-item" @click="showMenuLevel">
+                    <span class="favorites-menu-check" aria-hidden="true">‹</span>Back
                   </button>
                 </template>
               </div>

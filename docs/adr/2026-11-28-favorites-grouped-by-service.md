@@ -38,10 +38,13 @@ entry per package or submodule id. A page id's first dot-part is its package
 (the first `_` of a scoped name standing for `/`). A second part that starts
 lower case is a submodule, and then `<package>.<submodule>` is the only entry
 consulted — there is no fallback to the package, so a page under a submodule the
-map does not name goes to Ungrouped even when its package is mapped. That is
-what sends the `aws-cdk-lib.interfaces.*` reference-interface pages to
-Ungrouped: `interfaces` reads as their submodule. A page whose second part
-starts upper case is a type of the package itself, and the package entry decides.
+map does not name goes to Ungrouped even when its package is mapped. A page
+whose second part starts upper case is a type of the package itself, and the
+package entry decides. The reference-interface pages are the one shape that
+reads deeper: they all sit under a shared `interfaces` submodule with the
+service one level further down, so `aws-cdk-lib.interfaces.aws_sqs.IQueueRef`
+is placed by the `aws-cdk-lib.aws_sqs` entry, and the row then reads with the
+same service name the sidebar files it under.
 
 A map rather than a heuristic, because the category of a service is a fact
 about AWS and not something a renderer can derive: `aws_sqs` is Application
@@ -51,9 +54,8 @@ build step cannot invent them. A unit test fails when a module with an overview
 page — one of the `readmes` of `docgen.baseline.json` — is in neither the map
 nor an explicit list of unmapped ids, so a new service cannot quietly land in
 Ungrouped. Type pages under a submodule with no overview of its own are outside
-that check, which is how the `interfaces.aws_*` pages and the
-`@aws-cdk/cfn-property-mixins.aws_*` pages reach Ungrouped without failing a
-build.
+that check, which is how the `@aws-cdk/cfn-property-mixins.aws_*` pages reach
+Ungrouped without failing a build.
 
 **The view's quiet text takes the Explorer's own token.** Counts, service
 names, carets and helper text are painted with `--explorer-sub`, the token the
@@ -192,7 +194,7 @@ start when the reader leaves the view rather than when the offer appears.
   site uses, so such a module the lookup cannot place surfaces as a failing
   build rather than as rows quietly piling up in Ungrouped. A submodule with no
   overview of its own is not in that ledger and so not in the check. The map the
-  view ships with leaves 21 documented module ids unplaced, which the test lists
+  view ships with leaves 19 documented module ids unplaced, which the test lists
   by name.
 - That test can hold back a CDK version bump. The only writer of the module
   ledger is the nightly refresh, so the release that first documents a new

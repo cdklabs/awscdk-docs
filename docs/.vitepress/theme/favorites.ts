@@ -139,7 +139,8 @@ export function pageId(path: string): string | undefined {
  * The id's first dot-part is the package, with the first `_` of a scoped name
  * standing for `/` (`@aws-cdk_aws-bedrock-alpha`). A second part that starts
  * lowercase is a submodule and is looked up with the package; anything else
- * (a type name) falls back to the package alone.
+ * (a type name) falls back to the package alone. Under `interfaces` the
+ * service is the third part, and that is what places the page.
  */
 export function categoryFor(path: string): string | undefined {
   const id = pageId(path);
@@ -150,6 +151,11 @@ export function categoryFor(path: string): string | undefined {
   const pkg = parts[0].startsWith("@")
     ? parts[0].replace("_", "/")
     : parts[0];
+  // Interface pages sit one level further down, under a shared `interfaces`
+  // submodule per service, so the service's own key is what places them.
+  if (parts[1] === "interfaces" && parts.length > 2 && /^[a-z]/.test(parts[2])) {
+    return CATEGORY_MAP[`${pkg}.${parts[2]}`] ?? CATEGORY_MAP[`${pkg}.interfaces`];
+  }
   if (parts.length > 1 && /^[a-z]/.test(parts[1])) {
     return CATEGORY_MAP[`${pkg}.${parts[1]}`];
   }

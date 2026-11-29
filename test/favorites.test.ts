@@ -339,14 +339,17 @@ describe('favorite pages', () => {
       );
     });
 
-    test('a reference-interface page reads interfaces as its submodule, so it has no category', () => {
-      // The id rule looks at the second dot-part only, and `interfaces` is not
-      // a service. Such a page lands in Ungrouped while its row still names
-      // the service the sidebar files it under.
-      expect(categoryFor('/v2/docs/aws-cdk-lib.interfaces.aws_sqs.IQueueRef')).toBeUndefined();
-      expect(categoryFor('/v2/docs/aws-cdk-lib.interfaces.aws_s3.IBucketRef')).toBeUndefined();
-      // The service's own module is mapped, so only the interface pages differ.
+    test('a reference-interface page takes the category of the service it belongs to', () => {
+      // These pages sit under a shared `interfaces` submodule, one level down
+      // per service, so the service's own key places them — and the row then
+      // reads with the same service name the sidebar files it under.
+      expect(categoryFor('/v2/docs/aws-cdk-lib.interfaces.aws_sqs.IQueueRef')).toBe(
+        'Application integration',
+      );
+      expect(categoryFor('/v2/docs/aws-cdk-lib.interfaces.aws_s3.IBucketRef')).toBe('Storage');
       expect(categoryFor('/v2/docs/aws-cdk-lib.aws_sqs.Queue')).toBe('Application integration');
+      // The submodule itself names no service, so it keeps no category.
+      expect(categoryFor('/v2/docs/aws-cdk-lib.interfaces')).toBeUndefined();
     });
 
     test('a submodule the map does not name has no category, even under a mapped package', () => {
@@ -812,7 +815,6 @@ describe('favorite pages', () => {
     const UNMAPPED = [
       '@aws-cdk/metrics-facade-alpha',
       'aws-cdk-lib.amzn_sdc',
-      'aws-cdk-lib.assets',
       'aws-cdk-lib.aws_artifact',
       'aws-cdk-lib.aws_awsexternalanthropic',
       'aws-cdk-lib.aws_backupsearch',
@@ -830,7 +832,6 @@ describe('favorite pages', () => {
       'aws-cdk-lib.aws_usernotifications',
       'aws-cdk-lib.aws_uxc',
       'aws-cdk-lib.interfaces',
-      'aws-cdk-lib.lambda_layer_kubectl',
     ];
 
     test('every documented module reaches a category through the real lookup', () => {
@@ -864,20 +865,17 @@ describe('favorite pages', () => {
     });
 
     test('every map key is one the lookup can build', () => {
-      // The lookup builds `<package>` or `<package>.<submodule>` and nothing
-      // longer, so a key with more parts can never be read. One such key is
-      // in the map as supplied; its pages take the package's own category,
-      // which names the same group, so it changes nothing today.
-      const UNREACHABLE = ['aws-cdk-lib.aws_cloudfront.experimental'];
+      // The lookup builds `<package>`, `<package>.<submodule>`, and under
+      // `interfaces` the service one level down. A key shaped any other way
+      // could never be read. The map as supplied held one three-part key,
+      // dropped here because the key read in its place says the same thing.
       const unreachable = Object.keys(map.map).filter((key) => {
         const parts = key.split('.');
         return parts.length > 2 || (parts.length === 2 && !/^[a-z]/.test(parts[1]));
       });
-      expect(unreachable).toEqual(UNREACHABLE);
-      // And the one that cannot be read agrees with the key that is read in
-      // its place, so deleting it would not move a page.
+      expect(unreachable).toEqual([]);
       expect(categoryFor('/v2/docs/aws-cdk-lib.aws_cloudfront.experimental.EdgeFunction')).toBe(
-        map.map['aws-cdk-lib.aws_cloudfront.experimental'],
+        'Networking',
       );
     });
 
