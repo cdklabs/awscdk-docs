@@ -112,6 +112,8 @@ const toast = ref<{
 const announcement = ref("");
 /** Service name per page path, from the Explorer's own Framework and Services lists. */
 const services = ref<Record<string, string>>({});
+/** A touch screen has no keys to press, so the Undo shortcut is not offered there. */
+const touchOnly = ref(false);
 
 const viewMode = computed(
   () => mounted.value && explorerPreview.value === "on" && route.path.includes(API_ROOT),
@@ -126,6 +128,15 @@ const visible = computed(() =>
 let unsubscribe: (() => void) | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let toastLeft = TOAST_MS;
+
+const noHover =
+  typeof window === "undefined" || !window.matchMedia
+    ? undefined
+    : window.matchMedia("(hover: none)");
+
+function onHoverChange(event: MediaQueryListEvent): void {
+  touchOnly.value = event.matches;
+}
 
 function refresh(): void {
   entries.value = favoritesStore().list();
@@ -146,6 +157,8 @@ onMounted(() => {
   );
   unsubscribe = favoritesStore().subscribe(refresh);
   loadServices();
+  touchOnly.value = noHover?.matches ?? false;
+  noHover?.addEventListener("change", onHoverChange);
   document.addEventListener("pointerdown", onOutsidePointerDown);
   window.addEventListener("blur", forgetEscape);
 });
@@ -167,6 +180,7 @@ function onOutsidePointerDown(event: PointerEvent): void {
 onUnmounted(() => {
   unsubscribe?.();
   clearToastTimer();
+  noHover?.removeEventListener("change", onHoverChange);
   if (typeof document !== "undefined") {
     document.removeEventListener("pointerdown", onOutsidePointerDown);
     window.removeEventListener("blur", forgetEscape);
@@ -550,8 +564,12 @@ function showToast(text: string, undo: FavoritesUndo, focusKey: string): void {
   }
   // The toast arrives already filled, which a live region may not announce,
   // so the view's own polite region is what speaks it — and it names the way
-  // back, because the Undo button is several tab stops away.
-  announce(`${text} Undo is available, or press Ctrl+Z.`);
+  // back, because the Undo button is several tab stops away. The shortcut is
+  // named only where there are keys to press it on.
+  const back = touchOnly.value
+    ? "Undo is available."
+    : "Undo is available, or press Ctrl+Z.";
+  announce(`${text} ${back}`);
 }
 
 /** Whether a node is inside the view, which is what holds the Undo offer. */
@@ -978,12 +996,12 @@ function cssEscape(value: string): string {
         <button
           type="button"
           class="favorites-undo"
-          aria-keyshortcuts="Control+Z Meta+Z"
+          :aria-keyshortcuts="touchOnly ? undefined : 'Control+Z Meta+Z'"
           @click="undoLast"
         >
           Undo
         </button>
-        <kbd class="favorites-toast-key" aria-hidden="true">Ctrl+Z</kbd>
+        <kbd v-if="!touchOnly" class="favorites-toast-key" aria-hidden="true">Ctrl+Z</kbd>
       </div>
       <span class="favorites-live" role="status" aria-live="polite">{{ announcement }}</span>
     </template>

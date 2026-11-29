@@ -938,6 +938,9 @@ test.describe('grouped favorites view', () => {
       );
       // Hidden from a screen reader, which hears the shortcut from the button.
       await expect(toast.locator('.favorites-toast-key')).toHaveAttribute('aria-hidden', 'true');
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        /Undo is available, or press Ctrl\+Z\.$/,
+      );
     });
 
     test('the row menu opens from the keyboard and Escape returns focus to its button', async ({ page }) => {
@@ -1129,6 +1132,21 @@ test.describe('grouped favorites view', () => {
       );
       await row.getByRole('button', { name: /^Actions for / }).click();
       await expect(row.getByRole('menuitem', { name: 'Move to group…' })).toBeVisible();
+    });
+
+    test('the toast offers no Ctrl+Z, because there are no keys to press it on', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.getByRole('button', { name: /^Remove/ }).click();
+
+      const toast = view(page).locator('.favorites-toast');
+      await expect(toast).toBeVisible();
+      await expect(toast.locator('.favorites-toast-key')).toHaveCount(0);
+      await expect(toast.getByRole('button', { name: 'Undo' })).not.toHaveAttribute(
+        'aria-keyshortcuts',
+      );
+      // The reader is told about the button only, which it can reach.
+      await expect(view(page).locator('.favorites-live')).toHaveText(/Undo is available\.$/);
     });
   });
 

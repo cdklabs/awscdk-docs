@@ -127,7 +127,9 @@ reader on a phone would lose the whole drawer to the key that closed a menu.
 The view swallows that release only when it used the key; an Escape with
 nothing open still closes the drawer. The Undo toast shows `Ctrl+Z` beside its
 button and the button names the shortcut in `aria-keyshortcuts`, so the way
-back is on the screen as well as in the announcement.
+back is on the screen as well as in the announcement. A screen that reports no
+hover gets neither: it has no keys to press, so the shortcut would be an offer
+its reader cannot take.
 
 **The Undo offer waits while the reader is still in the view.** Its eight
 seconds run while the pointer is outside the toast and focus is outside the
