@@ -569,7 +569,7 @@ function showToast(text: string, undo: FavoritesUndo, focusKey: string): void {
   // The toast arrives already filled, which a live region may not announce,
   // so the view's own polite region is what speaks it — and it names the way
   // back, because the Undo button is several tab stops away. The shortcut is
-  // named only when it would work: with keys to press, and from inside the view.
+  // named only where there are keys to press it on.
   const back = shortcutShown.value
     ? "Undo is available, or press Ctrl+Z."
     : "Undo is available.";
@@ -597,6 +597,13 @@ function dismissToast(): void {
   toast.value = null;
   clearToastTimer();
 }
+
+/** An offer the reader can no longer see is withdrawn, along with the key that takes it. */
+watch(viewShown, (shown) => {
+  if (!shown) {
+    dismissToast();
+  }
+});
 
 /**
  * The toast sticks to the bottom of the sidebar, so while it shows the
@@ -754,7 +761,7 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
  * stands. A text field keeps its own undo.
  */
 function onDocumentKey(event: KeyboardEvent): void {
-  if (!toast.value || event.defaultPrevented) {
+  if (!toast.value || !viewShown.value || event.defaultPrevented) {
     return;
   }
   if ((event.key !== "z" && event.key !== "Z") || !(event.ctrlKey || event.metaKey)) {

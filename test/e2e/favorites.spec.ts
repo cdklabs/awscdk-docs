@@ -960,20 +960,36 @@ test.describe('grouped favorites view', () => {
       await expect(toast).toHaveCount(0);
     });
 
-    test('Ctrl+Z in the search field is the field’s own undo, not the view’s', async ({ page }) => {
+    test('Ctrl+Z in the site search field is the field’s own undo, not the view’s', async ({ page }) => {
       await openView(page);
       const row = view(page).locator('.favorites-item').first();
       await row.hover();
       await row.getByRole('button', { name: /^Remove/ }).click();
       await expect(view(page).locator('.favorites-toast')).toBeVisible();
 
-      await view(page).getByRole('button', { name: 'New group' }).click();
-      const field = view(page).getByRole('textbox', { name: 'New group name' });
-      await field.fill('Mine');
+      // A text field outside the view, which is what the document guard is for.
+      await page.keyboard.press('Control+k');
+      const field = page.locator('#search-input');
+      await expect(field).toBeVisible();
+      await field.fill('Queue');
       await field.press('Control+z');
 
-      // The favorite is still gone: the key belonged to the field, even though
-      // the document handler would otherwise have taken it.
+      // The favorite is still gone: the key belonged to the field.
+      await expect(view(page).locator('.favorites-link')).toHaveCount(2);
+    });
+
+    test('leaving the Favorites view withdraws the offer and the key with it', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      await row.getByRole('button', { name: /^Remove/ }).click();
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+
+      await page.locator('#explorer-rail').getByRole('button', { name: 'API' }).click();
+      await page.keyboard.press('Control+z');
+
+      await page.locator('#explorer-rail').getByRole('button', { name: 'Favorites' }).click();
+      await expect(view(page).locator('.favorites-toast')).toHaveCount(0);
       await expect(view(page).locator('.favorites-link')).toHaveCount(2);
     });
 

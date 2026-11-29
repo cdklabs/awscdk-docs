@@ -169,10 +169,11 @@ start when the reader leaves the view rather than when the offer appears.
   and stays in the list keeps the offer in front of them, which is the cost of
   not losing it under a reader who is on their way to it.
 - Ctrl+Z belongs to the offer while it stands, anywhere outside a text field.
-  A reader who uses the key for something else of their own in that window gets
-  the favorite back instead. The window is short, the offer is on the screen
-  saying so, and the alternative is a shortcut that fails wherever the reader
-  actually went.
+  Leaving the Favorites view withdraws the offer, so the key never acts on
+  something the reader cannot see. A reader who uses the key for something of
+  their own in that window gets the favorite back instead. The window is short,
+  the offer is on the screen saying so, and the alternative is a shortcut that
+  fails wherever the reader actually went.
 - A tab still running the previous theme writes the old shape: it truncates the
   list to twenty and drops every `group`. A reader who stars a page in such a
   tab after a deploy loses the favorites past twenty and their own placements,
