@@ -1,7 +1,7 @@
-/* Monochrome UI glyphs as CSS masks over currentColor. Vite inlines each
- * `url()` into the stylesheet, so the geometry is fetched once with the CSS
- * instead of riding inline on every page. A glyph is sized by its own
- * `width`/`height`; the mask scales to fit. */
+/* Monochrome UI glyphs as CSS masks over currentColor. Each `url()` names a lucide-static icon where the library
+ * has one; Vite resolves it at build time and inlines it into the stylesheet, so the geometry is fetched once with
+ * the CSS instead of riding inline on every page. A glyph is sized by its own `width`/`height`; the mask scales
+ * to fit. */
 .glyph {
   display: inline-block;
   flex: none;
@@ -11,19 +11,19 @@
 }
 
 .glyph-sun {
-  --glyph: url("./icons/sun.svg");
+  --glyph: url("lucide-static/icons/sun.svg");
 }
 .glyph-moon {
   --glyph: url("./icons/moon.svg");
 }
 .glyph-monitor {
-  --glyph: url("./icons/monitor.svg");
+  --glyph: url("lucide-static/icons/monitor.svg");
 }
 .glyph-code {
-  --glyph: url("./icons/code.svg");
+  --glyph: url("lucide-static/icons/code.svg");
 }
 .glyph-link {
-  --glyph: url("./icons/link.svg");
+  --glyph: url("lucide-static/icons/link.svg");
 }
 .glyph-gear {
   --glyph: url("./icons/gear.svg");
@@ -53,5 +53,5 @@
   --glyph: url("./icons/star.svg");
 }
 .glyph-services {
-  --glyph: url("./icons/services.svg");
+  --glyph: url("lucide-static/icons/layout-grid.svg");
 }

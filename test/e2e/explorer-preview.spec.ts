@@ -674,9 +674,9 @@ test.describe('explorer preview Services view', () => {
     const box = await services.boundingBox();
     expect(box!.width).toBe(64);
     expect(box!.height).toBe(56);
-    // The glyph is the 2x2 grid of rounded squares, inlined as a mask like the other glyphs.
+    // The glyph is lucide's layout-grid, inlined as a mask like the other glyphs.
     await expect(services.locator('.glyph')).toHaveClass(/glyph-services/);
-    expect(await services.locator('.glyph').evaluate((el) => getComputedStyle(el).maskImage)).toMatch(/rect.*rx='1.5'/);
+    expect(await services.locator('.glyph').evaluate((el) => getComputedStyle(el).maskImage)).toMatch(/lucide-layout-grid/);
 
     await services.click();
     await expect(services).toHaveAttribute('aria-pressed', 'true');

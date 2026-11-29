@@ -153,14 +153,19 @@ visual review.
 
 ### Monochrome UI glyphs as CSS masks
 
-The first-party stroke glyphs in `docs/.vitepress/theme/icons/`
-(`sun`, `moon`, `monitor`, `code`, `link`, `gear`, `clear`, `locate`,
-`top`, and the `density-*` set) render as CSS `mask-image`, not inline SVG. An empty `aria-hidden` span
+Monochrome stroke glyphs in the chrome (theme, code, link, settings, clear,
+locate, back-to-top, density, API, favorites and Services controls) render as
+CSS `mask-image`, not inline SVG. An empty `aria-hidden` span
 with class `.glyph .glyph-<name>` carries the mask; `background-color:
 currentColor` paints it, so each glyph follows the theme. `glyphs.css` declares
-one `url("./icons/<name>.svg")` per glyph and Vite inlines each small file as a
-data URI into the single hashed stylesheet, fetched once with the CSS instead of
-riding inline on every one of the tens of thousands of pages. A mask uses the image's alpha
+one `url()` per glyph, naming the `lucide-static` icon by package path
+(`url("lucide-static/icons/<name>.svg")`); a glyph not yet sourced from the
+library keeps a first-party file in `docs/.vitepress/theme/icons/`. Vite resolves each `url()` at build time and
+inlines the small file as a data URI into the single hashed stylesheet, fetched
+once with the CSS instead of riding inline on every one of the tens of
+thousands of pages, so there is no runtime fetch and no copied library
+geometry. As with the home page icons, a library release that redraws a glyph
+in use is accepted as shipped. A mask uses the image's alpha
 only, so a glyph needing more than one color cannot be a mask and would return
 to inline SVG. The landing-page Lucide icons (page content) and VitePress's own
 search-button glyph stay inline.
