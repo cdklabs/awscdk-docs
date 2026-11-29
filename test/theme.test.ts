@@ -129,6 +129,25 @@ describe('CDK brand theme', () => {
         expect(contrast(cssVar(block(), '--explorer-sub'), cssVar(block(), '--vp-c-bg-alt'))).toBeGreaterThanOrEqual(7);
       });
 
+      // The grouped Favorites view also paints the token on `--vp-c-bg`: the menu's "Move to group" label and
+      // the toast's shortcut hint. There the target is AA, which the dark value meets at about 6.86:1.
+      test.each([
+        ['light', () => lightBlock],
+        ['dark', () => darkBlock],
+      ])('%s mode: --explorer-sub reaches AA on the menu and toast surface', (_mode, block) => {
+        expect(contrast(cssVar(block(), '--explorer-sub'), cssVar(block(), '--vp-c-bg'))).toBeGreaterThanOrEqual(AA);
+      });
+
+      // The grouped Favorites view bounds its menus, toast, name fields and shortcut hint with `--fv-edge`. They
+      // are painted on `--vp-c-bg`, and a border that carries meaning needs 3:1; the token's own comments claim
+      // 4.58:1 light and 4.7:1 dark.
+      test.each([
+        ['light', () => lightBlock],
+        ['dark', () => darkBlock],
+      ])('%s mode: --fv-edge reaches 3:1 on the surface it bounds', (_mode, block) => {
+        expect(contrast(cssVar(block(), '--fv-edge'), cssVar(block(), '--vp-c-bg'))).toBeGreaterThanOrEqual(3);
+      });
+
       test('light mode: body text on page background', () => {
         expect(
           contrast(cssVar(lightBlock, '--vp-c-text-1'), cssVar(lightBlock, '--vp-c-bg')),

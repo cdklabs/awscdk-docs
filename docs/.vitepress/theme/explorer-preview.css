@@ -83,7 +83,7 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 5px 4px;
   font-size: 14px;
   line-height: 1.5;
-  color: var(--vp-c-text-2);
+  color: var(--explorer-sub);
 }
 
 /* The rail. Left edge: where the sidebar's content starts today, less the 32px the sidebar pads it by,
