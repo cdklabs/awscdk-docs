@@ -91,14 +91,16 @@ describe('landing page', () => {
       return token![1];
     }
 
-    /** A lucide file's shape elements, whitespace-collapsed. */
-    function upstreamGeometry(name: string): string {
-      const src = readFileSync(
-        resolve(ROOT, `node_modules/lucide-static/icons/${name}.svg`),
-        'utf-8',
-      );
-      const open = src.indexOf('>', src.indexOf('<svg')) + 1;
-      return src.slice(open, src.lastIndexOf('</svg>')).replace(/\s+/g, ' ').trim();
+    /** An SVG document's root attributes and its shape elements, whitespace-collapsed. */
+    function svgParts(src: string): { attrs: Record<string, string>; shapes: string } {
+      const root = /<svg\b([^>]*)>([\s\S]*)<\/svg>/.exec(src);
+      expect(root).not.toBeNull();
+      const attrs = Object.fromEntries([...root![1].matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+      return { attrs, shapes: root![2].replace(/\s+/g, ' ').trim() };
+    }
+
+    function upstream(name: string) {
+      return svgParts(readFileSync(resolve(ROOT, `node_modules/lucide-static/icons/${name}.svg`), 'utf-8'));
     }
 
     test('the emoji are gone', () => {
@@ -117,13 +119,14 @@ describe('landing page', () => {
       '%s resolves the %s glyph as the package ships it',
       (title, name) => {
         expect(iconFor(title)).toBe(`lucide:${name}`);
-        const geometry = upstreamGeometry(name);
-        expect(geometry).toMatch(/^<(path|circle|rect|line|polyline|polygon|ellipse) /);
-        expect(resolveLucideIcon(`lucide:${name}`)).toBe(
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
-            ' stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-            `${geometry}</svg>`,
-        );
+        const shipped = upstream(name);
+        expect(shipped.shapes).toMatch(/^<(path|circle|rect|line|polyline|polygon|ellipse) /);
+        const resolved = svgParts(resolveLucideIcon(`lucide:${name}`));
+        // Same shapes and presentation as shipped, minus the sizing and class, with a lighter decorative stroke.
+        expect(resolved.shapes).toBe(shipped.shapes);
+        const kept = Object.entries(shipped.attrs).filter(([key]) => !['class', 'width', 'height'].includes(key));
+        expect(resolved.attrs).toEqual({ ...Object.fromEntries(kept), 'stroke-width': '1.5', 'aria-hidden': 'true' });
+        expect(resolved.attrs.stroke).toBe('currentColor');
       },
     );
 

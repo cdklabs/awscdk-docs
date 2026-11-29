@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { QUEUE_PAGE, CONSTRUCT_PAGE } from './fixture.js';
+import { glyphIcon, QUEUE_PAGE, CONSTRUCT_PAGE } from './fixture.js';
 
 // The Layout density picker (ADR 2026-10-23-layout-density): a third tri-state
 // group in the Settings menu, after Site theme and Code theme. Spacious /
@@ -67,6 +67,10 @@ test.describe('layout density picker', () => {
       els.map((el) => el.getAttribute('aria-label')),
     );
     expect(names).toEqual(['Spacious layout', 'Balanced layout', 'Compact layout']);
+    // Fewer rows read as looser: two, three and four.
+    const icons = [];
+    for (const button of await layout.getByRole('button').all()) icons.push(await glyphIcon(button.locator('.glyph')));
+    expect(icons).toEqual(['rows-2', 'rows-3', 'rows-4']);
     // Out of the box the layout is Balanced, with no attribute.
     await expect(layout.getByRole('button', { name: 'Balanced layout' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('html')).not.toHaveAttribute('data-density');
