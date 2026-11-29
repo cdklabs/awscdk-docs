@@ -36,7 +36,7 @@ const EXPLORER_VIEW_KEY = 'cdk-docs-explorer-view';
 const DEFAULT_EXPLORER_PREVIEW: ExplorerPreview = 'off';
 
 /** The view shown first, and after a stored value is missing or unknown. */
-const DEFAULT_EXPLORER_VIEW: ExplorerView = 'api';
+export const DEFAULT_EXPLORER_VIEW: ExplorerView = 'api';
 
 /** The shared switch position. SSR-safe default (off). */
 export const explorerPreview = ref<ExplorerPreview>(DEFAULT_EXPLORER_PREVIEW);
