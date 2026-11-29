@@ -56,9 +56,11 @@ import "./glyphs.css";
 let flashMember: (hash: string) => void = () => {};
 
 /**
- * The favorites section draws nothing in the server HTML and nothing at all
- * outside the API reference, so its view, menus and toast are fetched when a
- * reader first needs them rather than in the chunk every page loads.
+ * The favorites section is the only thing in the sidebar's header block that
+ * no page outside the API reference draws, and the sidebar slot renders only
+ * where there is a sidebar, so Home, Skills and Versions do not carry it. An
+ * API page fetches it either way, preview on or off: the check that decides
+ * what to draw lives inside the component.
  */
 const FavoritesList = defineAsyncComponent(() => import("./FavoritesList.vue"));
 

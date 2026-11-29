@@ -1463,7 +1463,7 @@ test.describe('grouped favorites view', () => {
   test.describe('bundle', () => {
     test.use({ viewport: { width: 1280, height: 900 } });
 
-    test('the view’s own code is fetched where the view appears, not on every page', async ({
+    test('the view’s own code is fetched where there is a sidebar, not on every page', async ({
       page,
     }) => {
       const fetched: string[] = [];
@@ -1480,6 +1480,13 @@ test.describe('grouped favorites view', () => {
       await expect(page.locator('.VPNavBar')).toBeVisible();
       expect(fetched).toEqual([]);
 
+      // An API page carries the sidebar, so it fetches the chunk with the
+      // preview off too: the component decides what to draw once it is there.
+      await page.goto(QUEUE_PAGE);
+      await expect(page.locator('.VPSidebar')).toBeVisible();
+      await expect.poll(() => fetched.length).toBeGreaterThan(0);
+
+      fetched.length = 0;
       await openView(page);
       await expect(view(page).locator('.favorites-item').first()).toBeVisible();
       expect(fetched.length).toBeGreaterThan(0);

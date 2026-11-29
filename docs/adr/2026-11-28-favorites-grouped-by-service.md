@@ -208,17 +208,22 @@ start when the reader leaves the view rather than when the offer appears.
   three stored values rather than per-action inverse logic. A snapshot is what
   makes "Undo" after a group delete restore the favorites, the group name and
   the alias together, which three separate inverses would have to keep in step.
-- The view's own code is fetched on demand. Nothing it draws is in the server
-  HTML and it renders only on an API page, so the theme loads the component
-  with a dynamic import. Measured on the fixture build `npx projen docs:e2e`
-  produces, with `gzip -c <file> | wc -c` over `docs/.vitepress/dist/assets`:
-  `theme.*.js` falls from 64,128 B to 59,624 B, and the view arrives in a chunk
-  of its own at 5,511 B. Only the script moves. VitePress does not split CSS,
-  so the view's rules stay in the one render-blocking stylesheet every page
-  loads. The category map stays in the shared chunk too, 3,177 B gzipped as
-  the JSON file on disk, because the page star places a favorite the moment it
-  is starred, anywhere in the reference. Moving the map as well would mean the
-  first render of the view showing rows in Ungrouped until it arrives.
+- The view's own code is fetched by the pages that have a sidebar. Nothing it
+  draws is in the server HTML, so the theme loads the component with a dynamic
+  import, and Home, Skills and Versions no longer carry it; an API page fetches
+  it either way, preview on or off, because the check that decides what to draw
+  lives inside the component. Measured on the fixture build (`projen
+  docs:generate`, `scripts/e2e-fixture-prune.cjs`, `vitepress build docs`) with
+  `gzip -c <file> | wc -c`, at 71fdbbe against main at 76cc97c: the shared
+  `theme.*.js` goes 54,292 → 59,664 B and `style.*.css` 33,970 → 34,677 B, and
+  the view adds a 5,591 B chunk of its own. So an API page carries 11,670 B
+  more than before and a page with no sidebar 6,079 B. Of the shared growth the
+  category map is 4,021 B: the same build with the map import stubbed out gives
+  55,643 B. The map stays shared because the page star places a favorite the
+  moment it is starred, anywhere in the reference; moving it as well would mean
+  the first render of the view showing rows in Ungrouped until it arrives.
+  VitePress does not split CSS, so the view's rules stay in the one
+  render-blocking stylesheet every page loads.
 
 This extends the favorites decision in
 docs/adr/2026-10-15-sidebar-navigation.md, which recorded the flat array, the
