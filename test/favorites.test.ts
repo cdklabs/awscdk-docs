@@ -810,25 +810,22 @@ describe('favorite pages', () => {
      * Module ids with an overview page and no category, which land in
      * Ungrouped. Every one of them has to be listed here, so a module with an
      * overview cannot slip in unnoticed: a failure here means deciding its
-     * category, not extending this list on sight.
+     * category, not extending this list on sight. These are the ids no sibling
+     * module places, so each one is an editorial decision of its own.
      */
     const UNMAPPED = [
       '@aws-cdk/metrics-facade-alpha',
       'aws-cdk-lib.amzn_sdc',
       'aws-cdk-lib.aws_artifact',
       'aws-cdk-lib.aws_awsexternalanthropic',
-      'aws-cdk-lib.aws_backupsearch',
       'aws-cdk-lib.aws_codetest',
-      'aws-cdk-lib.aws_cognitosync',
       'aws-cdk-lib.aws_controlcatalog',
       'aws-cdk-lib.aws_healthagent',
       'aws-cdk-lib.aws_iot1click',
-      'aws-cdk-lib.aws_licensemanagerusersubscriptions',
       'aws-cdk-lib.aws_polly',
       'aws-cdk-lib.aws_rtbfabric',
       'aws-cdk-lib.aws_scn',
       'aws-cdk-lib.aws_states',
-      'aws-cdk-lib.aws_thinclient',
       'aws-cdk-lib.aws_usernotifications',
       'aws-cdk-lib.aws_uxc',
       'aws-cdk-lib.interfaces',

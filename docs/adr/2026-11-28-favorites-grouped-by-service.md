@@ -193,7 +193,7 @@ start when the reader leaves the view rather than when the offer appears.
   site uses, so such a module the lookup cannot place surfaces as a failing
   build rather than as rows quietly piling up in Ungrouped. A submodule with no
   overview of its own is not in that ledger and so not in the check. The map the
-  view ships with leaves 19 documented module ids unplaced, which the test lists
+  view ships with leaves 15 documented module ids unplaced, which the test lists
   by name.
 - That test can hold back a CDK version bump. The only writer of the module
   ledger is the nightly refresh, so the release that first documents a new
