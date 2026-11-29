@@ -14,7 +14,7 @@
   --glyph: url("lucide-static/icons/sun.svg");
 }
 .glyph-moon {
-  --glyph: url("./icons/moon.svg");
+  --glyph: url("lucide-static/icons/moon.svg");
 }
 .glyph-monitor {
   --glyph: url("lucide-static/icons/monitor.svg");
@@ -25,17 +25,20 @@
 .glyph-link {
   --glyph: url("lucide-static/icons/link.svg");
 }
+.glyph-search {
+  --glyph: url("lucide-static/icons/search.svg");
+}
 .glyph-gear {
-  --glyph: url("./icons/gear.svg");
+  --glyph: url("lucide-static/icons/settings.svg");
 }
 .glyph-clear {
-  --glyph: url("./icons/clear.svg");
+  --glyph: url("lucide-static/icons/x.svg");
 }
 .glyph-locate {
   --glyph: url("./icons/locate.svg");
 }
 .glyph-top {
-  --glyph: url("./icons/top.svg");
+  --glyph: url("lucide-static/icons/arrow-up-to-line.svg");
 }
 .glyph-density-compact {
   --glyph: url("./icons/density-compact.svg");
@@ -47,10 +50,10 @@
   --glyph: url("./icons/density-spacious.svg");
 }
 .glyph-api {
-  --glyph: url("./icons/api.svg");
+  --glyph: url("lucide-static/icons/list-tree.svg");
 }
 .glyph-star {
-  --glyph: url("./icons/star.svg");
+  --glyph: url("lucide-static/icons/star.svg");
 }
 .glyph-services {
   --glyph: url("lucide-static/icons/layout-grid.svg");
