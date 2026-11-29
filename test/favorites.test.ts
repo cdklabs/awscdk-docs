@@ -430,7 +430,11 @@ describe('favorite pages', () => {
       {
         items: [
           { text: 'aws-cdk-lib', modules: ['aws-cdk-lib', 'constructs'] },
-          { text: 'aws-cdk-lib.triggers', modules: ['aws-cdk-lib.triggers'] },
+          {
+            text: 'aws-cdk-lib.triggers',
+            label: 'Triggers',
+            modules: ['aws-cdk-lib.triggers'],
+          },
         ],
       },
       {
@@ -462,8 +466,17 @@ describe('favorite pages', () => {
       // SQS pages, so a prefix match alone would label every page aws-cdk-lib.
       expect(serviceNameFor('/v2/docs/aws-cdk-lib.Stack', sections)).toBe('aws-cdk-lib');
       expect(serviceNameFor('/v2/docs/aws-cdk-lib.triggers.Trigger', sections)).toBe(
-        'aws-cdk-lib.triggers',
+        'Triggers',
       );
+    });
+
+    test('a Framework section reads as its friendly label, not its module name', () => {
+      // The Framework nav gives Triggers, Testing and Custom Resources a label,
+      // and the served skeleton carries it, so the row shows that name.
+      expect(serviceNameFor('/v2/docs/aws-cdk-lib.triggers.Trigger', sections)).toBe(
+        'Triggers',
+      );
+      expect(serviceNameFor('/v2/docs/aws-cdk-lib.Stack', sections)).toBe('aws-cdk-lib');
     });
 
     test('a page in neither list has no service', () => {
