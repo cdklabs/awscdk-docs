@@ -1019,6 +1019,19 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-link')).toHaveCount(2);
     });
 
+    test('Tab out of a menu lands on the control after its button', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      const actions = row.getByRole('button', { name: 'Actions for Queue' });
+      await actions.focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(row.getByRole('menuitem', { name: 'Move to group…' })).toBeFocused();
+
+      await page.keyboard.press('Tab');
+      await expect(row.getByRole('menu')).toHaveCount(0);
+      await expect(row.getByRole('button', { name: /^Remove/ })).toBeFocused();
+    });
+
     test('the row menu opens from the keyboard and Escape returns focus to its button', async ({ page }) => {
       await openView(page);
       const row = view(page).locator('.favorites-item').first();

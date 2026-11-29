@@ -352,6 +352,9 @@ function onMenuKey(event: KeyboardEvent, key: string): void {
     event.preventDefault();
     showMenuLevel();
   } else if (event.key === "Tab") {
+    // Focus first, or the browser is left recovering from a removed element
+    // and Tab moves from wherever it decides that was.
+    focus(`[data-fav-actions="${cssEscape(key)}"]`);
     openMenu.value = null;
   }
 }
