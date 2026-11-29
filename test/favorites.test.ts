@@ -867,8 +867,7 @@ describe('favorite pages', () => {
     test('every map key is one the lookup can build', () => {
       // The lookup builds `<package>`, `<package>.<submodule>`, and under
       // `interfaces` the service one level down. A key shaped any other way
-      // could never be read. The map as supplied held one three-part key,
-      // dropped here because the key read in its place says the same thing.
+      // could never be read.
       const unreachable = Object.keys(map.map).filter((key) => {
         const parts = key.split('.');
         return parts.length > 2 || (parts.length === 2 && !/^[a-z]/.test(parts[1]));
