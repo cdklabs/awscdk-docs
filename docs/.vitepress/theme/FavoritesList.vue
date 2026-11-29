@@ -24,6 +24,7 @@ import { apiSidebarAsset, loadApiSidebar, type ApiSidebarNode } from "./api-side
 import { explorerPreview, explorerView } from "./explorer-preview";
 import {
   favoritesStore,
+  GROUP_NAME_MAX_LENGTH,
   pageId,
   readCollapsed,
   serviceNameFor,
@@ -497,7 +498,7 @@ function submitName(): void {
         ? `A group named “${name}” already exists.`
         : check === "reserved"
           ? `“${UNGROUPED}” is reserved.`
-          : "A group name is 1 to 40 characters.";
+          : `A group name is 1 to ${GROUP_NAME_MAX_LENGTH} characters.`;
     // The message is a plain line under the field, which a screen reader
     // would otherwise never reach.
     announce(field.error);
@@ -773,6 +774,15 @@ function onDocumentKey(event: KeyboardEvent): void {
   if (!toast.value || !viewShown.value || event.defaultPrevented) {
     return;
   }
+  // Below 960px the view sits in a drawer that can be closed over it, and undo
+  // puts focus on a row, so a closed drawer counts as a hidden view.
+  const sidebar = document.querySelector(".VPSidebar");
+  if (
+    window.matchMedia("(max-width: 959px)").matches &&
+    !sidebar?.classList.contains("open")
+  ) {
+    return;
+  }
   if (
     (event.key !== "z" && event.key !== "Z") ||
     !(event.ctrlKey || event.metaKey) ||
@@ -847,7 +857,7 @@ function cssEscape(value: string): string {
             type="text"
             aria-label="New group name"
             placeholder="Group name"
-            maxlength="40"
+            :maxlength="GROUP_NAME_MAX_LENGTH"
             :value="nameField.value"
             @input="nameField.value = ($event.target as HTMLInputElement).value"
             :aria-invalid="nameField.error ? 'true' : undefined"
@@ -867,7 +877,7 @@ function cssEscape(value: string): string {
                   class="favorites-name-input"
                   type="text"
                   aria-label="Group name"
-                  maxlength="40"
+                  :maxlength="GROUP_NAME_MAX_LENGTH"
                   :value="nameField.value"
                   :aria-invalid="nameField.error ? 'true' : undefined"
                   :aria-describedby="nameField.error ? 'favorites-name-error' : undefined"

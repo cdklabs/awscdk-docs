@@ -173,12 +173,11 @@ start when the reader leaves the view rather than when the offer appears.
   and stays in the list keeps the offer in front of them, which is the cost of
   not losing it under a reader who is on their way to it.
 - Ctrl+Z belongs to the offer while it stands, anywhere outside a text field.
-  Leaving the Favorites view withdraws the offer. Closing the phone drawer does
-  not, because the view stays mounted inside it, so the key can still act for
-  those few seconds with the toast out of sight — on a touch screen the
-  shortcut is never advertised there. A reader who uses the key for something
-  of their own in that window gets the favorite back instead. The window is
-  short, the offer is on the screen saying so wherever it is visible, and the
+  Leaving the Favorites view withdraws the offer, and a closed phone drawer
+  counts as left: the view stays mounted inside it, so the key is refused
+  there rather than putting a row back out of sight. A reader who uses the key
+  for something of their own in that window gets the favorite back instead.
+  The window is short, the offer is on the screen saying so, and the
   alternative is a shortcut that fails wherever the reader actually went.
 - A tab still running the previous theme writes the old shape: it truncates the
   list to twenty and drops every `group`. A reader who stars a page in such a

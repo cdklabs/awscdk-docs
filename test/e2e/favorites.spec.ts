@@ -1333,6 +1333,31 @@ test.describe('grouped favorites view', () => {
       await expect(sidebar).not.toHaveClass(/open/);
     });
 
+    test('Ctrl+Z is refused once the drawer is closed over the offer', async ({ page }) => {
+      await openView(page);
+      await page.locator('.VPLocalNav button.menu').click();
+      const sidebar = page.locator('.VPSidebar');
+      await expect(sidebar).toHaveClass(/open/);
+
+      const row = view(page).locator('.favorites-item').first();
+      await row.getByRole('button', { name: 'Actions for Queue' }).click();
+      await row.getByRole('menuitem', { name: 'Remove from Favorites' }).click();
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+      // Escape with nothing open is the drawer's own close, as above.
+      await page.keyboard.press('Escape');
+      await expect(sidebar).not.toHaveClass(/open/);
+
+      await page.keyboard.press('Control+z');
+      // Putting the row back would land focus inside the closed drawer.
+      expect(
+        await page.evaluate(
+          () => document.activeElement?.closest('.VPSidebar') !== null,
+        ),
+      ).toBe(false);
+      await page.locator('.VPLocalNav button.menu').click();
+      await expect(view(page).locator('.favorites-link')).toHaveCount(2);
+    });
+
     test('an Escape whose release never arrives does not swallow the next one', async ({ page }) => {
       await openView(page);
       await page.locator('.VPLocalNav button.menu').click();
