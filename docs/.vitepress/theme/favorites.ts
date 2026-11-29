@@ -154,7 +154,7 @@ export function categoryFor(path: string): string | undefined {
   // Interface pages sit one level further down, under a shared `interfaces`
   // submodule per service, so the service's own key is what places them.
   if (parts[1] === "interfaces" && parts.length > 2 && /^[a-z]/.test(parts[2])) {
-    return CATEGORY_MAP[`${pkg}.${parts[2]}`] ?? CATEGORY_MAP[`${pkg}.interfaces`];
+    return CATEGORY_MAP[`${pkg}.${parts[2]}`];
   }
   if (parts.length > 1 && /^[a-z]/.test(parts[1])) {
     return CATEGORY_MAP[`${pkg}.${parts[1]}`];

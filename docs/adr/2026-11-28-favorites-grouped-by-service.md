@@ -210,12 +210,15 @@ start when the reader leaves the view rather than when the offer appears.
   the alias together, which three separate inverses would have to keep in step.
 - The view's own code is fetched on demand. Nothing it draws is in the server
   HTML and it renders only on an API page, so the theme loads the component
-  with a dynamic import: 5,511 B gzipped in a chunk of its own instead of in
-  the 59,624 B every page already loads. The category map stays in the shared
-  chunk, about 3.2 KB gzipped, because the page star places a favorite the
-  moment it is starred, anywhere in the reference. Moving the map too would
-  mean the first render of the view showing rows in Ungrouped until it
-  arrives.
+  with a dynamic import. Measured on the fixture build `npx projen docs:e2e`
+  produces, with `gzip -c <file> | wc -c` over `docs/.vitepress/dist/assets`:
+  `theme.*.js` falls from 64,128 B to 59,624 B, and the view arrives in a chunk
+  of its own at 5,511 B. Only the script moves. VitePress does not split CSS,
+  so the view's rules stay in the one render-blocking stylesheet every page
+  loads. The category map stays in the shared chunk too, 3,177 B gzipped as
+  the JSON file on disk, because the page star places a favorite the moment it
+  is starred, anywhere in the reference. Moving the map as well would mean the
+  first render of the view showing rows in Ungrouped until it arrives.
 
 This extends the favorites decision in
 docs/adr/2026-10-15-sidebar-navigation.md, which recorded the flat array, the

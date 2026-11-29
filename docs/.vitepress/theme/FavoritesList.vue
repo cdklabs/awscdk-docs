@@ -412,11 +412,14 @@ function placeMenu(panel: HTMLElement): void {
 function removeEntry(entry: FavoriteEntry): void {
   const group = groupOf(entry);
   const neighbor = neighborOf(entry, group);
+  // Read while the old list stands: the group may not survive the removal.
+  const at = groups.value.findIndex((g) => g.name === group);
+  const nearGroup = groups.value[at + 1]?.name ?? groups.value[at - 1]?.name;
   const undo = favoritesStore().snapshot();
   closeMenu();
   favoritesStore().remove(entry.path);
   showToast(`Removed “${rowName(entry)}” from Favorites.`, undo, entry.path);
-  focusAfter(neighbor, group);
+  focusAfter(neighbor, group, nearGroup);
 }
 
 /** The row link focus should land on after `entry` goes: the next row, else the previous. */
@@ -431,12 +434,17 @@ function neighborOf(entry: FavoriteEntry, group: string): string | undefined {
  * else the empty-state line. The last two are what catch a group that is no
  * longer rendered because its only favorite just went.
  */
-function focusAfter(path: string | undefined, group: string): void {
+function focusAfter(path: string | undefined, group: string, nearGroup?: string): void {
   void nextTick(() => {
     if (path && focus(`[data-fav-link="${cssEscape(path)}"]`)) {
       return;
     }
     if (focus(`[data-fav-group="${cssEscape(group)}"]`)) {
+      return;
+    }
+    // The group went with its last favorite, so the heading beside it is the
+    // nearest place to carry on from. The New group button is at the top.
+    if (nearGroup && focus(`[data-fav-group="${cssEscape(nearGroup)}"]`)) {
       return;
     }
     if (focus(".favorites-new-group")) {
@@ -720,7 +728,12 @@ function clearToastTimer(): void {
   }
 }
 
-function undoLast(): void {
+/**
+ * Put the last change back. Focus follows the restored row only for a reader
+ * who was in the view; a press from the page would otherwise lose their place
+ * in it, so they get the message instead.
+ */
+function undoLast(moveFocus = true): void {
   const current = toast.value;
   if (!current) {
     return;
@@ -733,6 +746,10 @@ function undoLast(): void {
     favoritesStore().setGroupCollapsed(groupOf(back), false);
   }
   dismissToast();
+  if (!moveFocus) {
+    announce("Undone.");
+    return;
+  }
   void nextTick(() => {
     if (!focus(`[data-fav-link="${cssEscape(current.focus)}"]`)) {
       focus(`[data-fav-group="${cssEscape(current.focus)}"]`);
@@ -800,7 +817,7 @@ function onDocumentKey(event: KeyboardEvent): void {
     return;
   }
   event.preventDefault();
-  undoLast();
+  undoLast(isInView(event.target));
 }
 
 // ---------------------------------------------------------------------------
@@ -1063,7 +1080,7 @@ function cssEscape(value: string): string {
           type="button"
           class="favorites-undo"
           :aria-keyshortcuts="shortcutShown ? 'Control+Z Meta+Z' : undefined"
-          @click="undoLast"
+          @click="undoLast()"
         >
           Undo
         </button>

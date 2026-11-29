@@ -578,6 +578,22 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('[data-fav-link$="aws_sqs.Queue"]')).toBeFocused();
     });
 
+    test('removing the last row of a group lands on the heading beside it', async ({ page }) => {
+      await openView(page, [
+        { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue', group: 'Aaa' },
+        { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic', group: 'Bbb' },
+        { path: '/v2/docs/constructs.Construct', title: 'Construct', group: 'Ccc' },
+      ]);
+      const row = view(page).locator('.favorites-item').nth(1);
+      await row.hover();
+      await row.getByRole('button', { name: /^Remove/ }).click();
+
+      // Bbb went with its only favorite, so the next heading takes focus
+      // rather than the New group button at the top of the view.
+      await expect(view(page).locator('[data-fav-group="Bbb"]')).toHaveCount(0);
+      await expect(view(page).locator('[data-fav-group="Ccc"]')).toBeFocused();
+    });
+
     test('a refused group name is announced and tied to the field', async ({ page }) => {
       await openView(page);
       await view(page).getByRole('button', { name: 'New group' }).click();
@@ -966,9 +982,26 @@ test.describe('grouped favorites view', () => {
       // The rail's own button is outside the view, so only a document-level
       // handler can still see the key the toast advertises.
       await page.locator('#explorer-rail button').first().focus();
+      const outside = page.locator('#explorer-rail button').first();
       await page.keyboard.press('Control+z');
       await expect(view(page).locator('.favorites-link')).toHaveCount(3);
       await expect(toast).toHaveCount(0);
+      // The reader was not in the view, so they keep their place and hear it.
+      await expect(outside).toBeFocused();
+      await expect(view(page).locator('.favorites-live')).toHaveText('Undone.');
+    });
+
+    test('Ctrl+Z from inside the view puts focus on the row it restored', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      await row.getByRole('button', { name: /^Remove/ }).click();
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+
+      await view(page).locator('.favorites-link').first().focus();
+      await page.keyboard.press('Control+z');
+      await expect(view(page).locator('.favorites-link')).toHaveCount(3);
+      await expect(view(page).locator('.favorites-link').first()).toBeFocused();
     });
 
     test('Ctrl+Shift+Z is redo, so it leaves the removal standing', async ({ page }) => {
