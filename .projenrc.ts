@@ -134,8 +134,8 @@ const project = new CdkTypeScriptProject({
     // Static local search: the index and the pagefind.js runtime ship in the output.
     'pagefind',
     'vitepress-plugin-pagefind',
-    // Generic UI glyphs for the home page feature cards: concept icons no brand set covers. SVGs are inlined
-    // into the rendered pages.
+    // Generic UI glyphs: the home page feature-card icons, inlined into the rendered pages, and the chrome mask
+    // glyphs in theme/glyphs.css, inlined into the shared stylesheet.
     'lucide-static',
   ],
 

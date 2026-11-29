@@ -182,6 +182,17 @@ test.describe('independent code-block theme', () => {
     await expect(panel.locator('.theme-picker-group-glyph')).toBeHidden();
   });
 
+  test('the picker glyphs paint the lucide icons they name', async ({ page }) => {
+    // An unresolved CSS url() only warns at build time, so read the inlined mask each glyph renders.
+    await page.goto(TOPIC_PAGE);
+    await openSettings(page);
+    const panel = page.locator('#settings-menu-panel');
+    for (const name of ['sun', 'monitor', 'code', 'link']) {
+      const mask = await panel.locator(`.glyph-${name}`).first().evaluate((el) => getComputedStyle(el).maskImage);
+      expect(mask).toMatch(new RegExp(`^url\\("data:image/svg\\+xml,.*lucide-${name}\\b`));
+    }
+  });
+
   test('a stored non-default choice is the one shown active on first load', async ({ page }) => {
     // A hydration mismatch the DOM hides. Both groups read their stored value
     // synchronously in setup(), so the client's first render already
