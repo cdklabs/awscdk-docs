@@ -182,8 +182,9 @@ test.describe('independent code-block theme', () => {
     await expect(panel.locator('.theme-picker-group-glyph')).toBeHidden();
   });
 
-  test('the picker glyphs paint the lucide icons they name', async ({ page }) => {
-    // An unresolved CSS url() only warns at build time, so read the inlined mask each glyph renders.
+  test('each picker glyph mask is the inlined lucide icon it names', async ({ page }) => {
+    // An unresolved CSS url() only warns at build time, so check each glyph's computed mask is the inlined lucide icon.
+    // The code glyph is hidden in this labeled panel, so it is checked for resolution only.
     await page.goto(TOPIC_PAGE);
     await openSettings(page);
     const panel = page.locator('#settings-menu-panel');
