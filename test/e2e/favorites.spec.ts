@@ -874,10 +874,10 @@ test.describe('grouped favorites view', () => {
     });
 
     test('a menu with no room below it opens upwards', async ({ page }) => {
-      // A short viewport, so the last row sits past the bottom of the sidebar
-      // and a menu under it would open out of sight. Opened from the keyboard:
-      // hovering a row down there scrolls the sidebar and takes the button out
-      // from under the pointer.
+      // A short viewport, with the row parked just above the bottom of the
+      // sidebar, so a menu under it would open out of sight. Opened from the
+      // keyboard: hovering a row down there scrolls the sidebar and takes the
+      // button out from under the pointer.
       await page.setViewportSize({ width: 1280, height: 360 });
       await openView(page, [
         ...STARRED,
@@ -886,6 +886,11 @@ test.describe('grouped favorites view', () => {
         { path: '/v2/docs/aws-cdk-lib.aws_scn.Thing', title: 'Thing' },
       ]);
       const row = view(page).locator('.favorites-item').last();
+      await row.evaluate((el) => {
+        const scroller = document.querySelector('.VPSidebar') as HTMLElement;
+        scroller.scrollTop +=
+          el.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom + 10;
+      });
       await row.getByRole('button', { name: /^Actions for / }).focus();
       await page.keyboard.press('ArrowDown');
       const menu = row.getByRole('menu');
@@ -895,6 +900,12 @@ test.describe('grouped favorites view', () => {
       const rowBox = (await row.boundingBox())!;
       const menuBox = (await menu.boundingBox())!;
       expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(rowBox.y + 2);
+
+      // Focusing the menu must not scroll it out of the sidebar: the header is
+      // static here, so its scroll padding would reserve the whole list.
+      const sidebar = (await page.locator('.VPSidebar').boundingBox())!;
+      expect(menuBox.y).toBeGreaterThanOrEqual(sidebar.y - 1);
+      expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(sidebar.y + sidebar.height + 1);
     });
 
     test('a tall menu with no room above it stays below its button', async ({ page }) => {
@@ -958,6 +969,21 @@ test.describe('grouped favorites view', () => {
       await page.keyboard.press('Control+z');
       await expect(view(page).locator('.favorites-link')).toHaveCount(3);
       await expect(toast).toHaveCount(0);
+    });
+
+    test('Ctrl+Shift+Z is redo, so it leaves the removal standing', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      await row.getByRole('button', { name: /^Remove/ }).click();
+
+      const toast = view(page).locator('.favorites-toast');
+      await expect(toast).toBeVisible();
+      await page.locator('#explorer-rail button').first().focus();
+      await page.keyboard.press('Control+Shift+z');
+
+      await expect(view(page).locator('.favorites-link')).toHaveCount(2);
+      await expect(toast).toBeVisible();
     });
 
     test('Ctrl+Z in the site search field is the field’s own undo, not the view’s', async ({ page }) => {

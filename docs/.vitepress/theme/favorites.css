@@ -105,6 +105,13 @@
   color: var(--explorer-sub);
 }
 
+/* The sidebar header is static in this view, not pinned, so focus scrolling has
+   no band to keep clear of it. The inline padding the sticky header sets is as
+   tall as the whole list here, which would scroll an open menu out of sight. */
+.VPSidebar:has(.favorites-grouped) {
+  scroll-padding-top: 0 !important;
+}
+
 .favorites-heading {
   margin: 0;
   font-size: 13px;

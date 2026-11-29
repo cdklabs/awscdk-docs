@@ -742,7 +742,13 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
   if (event.target instanceof HTMLInputElement) {
     return;
   }
-  if ((event.key === "z" || event.key === "Z") && (event.ctrlKey || event.metaKey)) {
+  // Shift or Alt makes it another chord, Ctrl+Shift+Z being redo.
+  if (
+    (event.key === "z" || event.key === "Z") &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey
+  ) {
     if (toast.value) {
       event.preventDefault();
       undoLast();
@@ -764,7 +770,12 @@ function onDocumentKey(event: KeyboardEvent): void {
   if (!toast.value || !viewShown.value || event.defaultPrevented) {
     return;
   }
-  if ((event.key !== "z" && event.key !== "Z") || !(event.ctrlKey || event.metaKey)) {
+  if (
+    (event.key !== "z" && event.key !== "Z") ||
+    !(event.ctrlKey || event.metaKey) ||
+    event.shiftKey ||
+    event.altKey
+  ) {
     return;
   }
   const target = event.target;
