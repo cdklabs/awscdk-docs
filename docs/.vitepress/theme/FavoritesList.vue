@@ -124,6 +124,8 @@ const visible = computed(() =>
     ? viewShown.value
     : route.path.includes(API_ROOT) && entries.value.length > 0,
 );
+/** The Undo shortcut is shown only where there are keys to press it on. */
+const shortcutShown = computed(() => !touchOnly.value);
 
 let unsubscribe: (() => void) | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -160,6 +162,7 @@ onMounted(() => {
   touchOnly.value = noHover?.matches ?? false;
   noHover?.addEventListener("change", onHoverChange);
   document.addEventListener("pointerdown", onOutsidePointerDown);
+  document.addEventListener("keydown", onDocumentKey);
   window.addEventListener("blur", forgetEscape);
 });
 /** A tap or click outside an open menu closes it, which Escape alone cannot do on a touch screen. */
@@ -183,6 +186,7 @@ onUnmounted(() => {
   noHover?.removeEventListener("change", onHoverChange);
   if (typeof document !== "undefined") {
     document.removeEventListener("pointerdown", onOutsidePointerDown);
+    document.removeEventListener("keydown", onDocumentKey);
     window.removeEventListener("blur", forgetEscape);
     const scroller = document.querySelector<HTMLElement>(".VPSidebar");
     if (scroller) {
@@ -565,10 +569,10 @@ function showToast(text: string, undo: FavoritesUndo, focusKey: string): void {
   // The toast arrives already filled, which a live region may not announce,
   // so the view's own polite region is what speaks it — and it names the way
   // back, because the Undo button is several tab stops away. The shortcut is
-  // named only where there are keys to press it on.
-  const back = touchOnly.value
-    ? "Undo is available."
-    : "Undo is available, or press Ctrl+Z.";
+  // named only when it would work: with keys to press, and from inside the view.
+  const back = shortcutShown.value
+    ? "Undo is available, or press Ctrl+Z."
+    : "Undo is available.";
   announce(`${text} ${back}`);
 }
 
@@ -742,6 +746,30 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
     event.preventDefault();
     removeEntry(entry);
   }
+}
+
+/**
+ * The toast advertises Ctrl+Z, and a reader who has moved on is exactly who
+ * needs it, so the key is taken from anywhere on the page while the offer
+ * stands. A text field keeps its own undo.
+ */
+function onDocumentKey(event: KeyboardEvent): void {
+  if (!toast.value || event.defaultPrevented) {
+    return;
+  }
+  if ((event.key !== "z" && event.key !== "Z") || !(event.ctrlKey || event.metaKey)) {
+    return;
+  }
+  const target = event.target;
+  if (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLElement && target.isContentEditable)
+  ) {
+    return;
+  }
+  event.preventDefault();
+  undoLast();
 }
 
 // ---------------------------------------------------------------------------
@@ -996,12 +1024,12 @@ function cssEscape(value: string): string {
         <button
           type="button"
           class="favorites-undo"
-          :aria-keyshortcuts="touchOnly ? undefined : 'Control+Z Meta+Z'"
+          :aria-keyshortcuts="shortcutShown ? 'Control+Z Meta+Z' : undefined"
           @click="undoLast"
         >
           Undo
         </button>
-        <kbd v-if="!touchOnly" class="favorites-toast-key" aria-hidden="true">Ctrl+Z</kbd>
+        <kbd v-if="shortcutShown" class="favorites-toast-key" aria-hidden="true">Ctrl+Z</kbd>
       </div>
       <span class="favorites-live" role="status" aria-live="polite">{{ announcement }}</span>
     </template>

@@ -116,6 +116,12 @@ test.describe('explorer preview on desktop', () => {
     await expect(section.locator('.favorites-empty')).toHaveText(
       /No favorites yet\.\s*Select Add to favorites \(☆\) on an API page to add it\./,
     );
+    // The view's helper text takes the Explorer's quieter ink, like its counts and carets.
+    const sub = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--explorer-sub').trim(),
+    );
+    expect(sub).toBe('#424650');
+    await expect(section.locator('.favorites-empty')).toHaveCSS('color', 'rgb(66, 70, 80)');
   });
 
   test('the switch and the view the reader chose survive a reload, and the head script sets both attributes first', async ({

@@ -127,9 +127,11 @@ reader on a phone would lose the whole drawer to the key that closed a menu.
 The view swallows that release only when it used the key; an Escape with
 nothing open still closes the drawer. The Undo toast shows `Ctrl+Z` beside its
 button and the button names the shortcut in `aria-keyshortcuts`, so the way
-back is on the screen as well as in the announcement. A screen that reports no
-hover gets neither: it has no keys to press, so the shortcut would be an offer
-its reader cannot take.
+back is on the screen as well as in the announcement. The key is taken on the
+document while the offer stands, not only inside the view: a reader who has
+moved on is exactly who needs it. A text field keeps its own undo, and a
+screen that reports no hover is never shown the shortcut at all, having no
+keys to press it on.
 
 **The Undo offer waits while the reader is still in the view.** Its eight
 seconds run while the pointer is outside the toast and focus is outside the
@@ -155,12 +157,22 @@ start when the reader leaves the view rather than when the offer appears.
   added for it later does reach it on the next read.
 - Three keys hold the reader's arrangement, so clearing site data loses the
   grouping along with the favorites. They are in this browser either way.
+- The default sidebar, with the preview off, now lists every favorite in its
+  flat section rather than the first twenty. That section is collapsed until
+  the reader opens it, and it scrolls with the sidebar, so a long list costs
+  scrolling rather than a lost favorite. Capping the display there would hide
+  favorites the reader can see in the grouped view, which is the worse of the
+  two.
 - The Undo offer usually outlives its eight seconds. A removal puts focus back
-  into the view, so the offer and the Ctrl+Z it names stay until the reader
-  moves focus out of the view, or until another change withdraws them. A
-  reader who removes a row with the mouse and stays in the list keeps the
-  offer in front of them, which is the cost of not losing it under a reader
-  who is on their way to it.
+  into the view, so the offer stays until the reader moves focus out of it, or
+  until another change withdraws it. A reader who removes a row with the mouse
+  and stays in the list keeps the offer in front of them, which is the cost of
+  not losing it under a reader who is on their way to it.
+- Ctrl+Z belongs to the offer while it stands, anywhere outside a text field.
+  A reader who uses the key for something else of their own in that window gets
+  the favorite back instead. The window is short, the offer is on the screen
+  saying so, and the alternative is a shortcut that fails wherever the reader
+  actually went.
 - A tab still running the previous theme writes the old shape: it truncates the
   list to twenty and drops every `group`. A reader who stars a page in such a
   tab after a deploy loses the favorites past twenty and their own placements,

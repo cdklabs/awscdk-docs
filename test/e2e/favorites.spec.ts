@@ -943,6 +943,40 @@ test.describe('grouped favorites view', () => {
       );
     });
 
+    test('the Undo shortcut works from outside the view, where the reader has moved on', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      await row.getByRole('button', { name: /^Remove/ }).click();
+
+      const toast = view(page).locator('.favorites-toast');
+      await expect(toast.locator('.favorites-toast-key')).toBeVisible();
+
+      // The rail's own button is outside the view, so only a document-level
+      // handler can still see the key the toast advertises.
+      await page.locator('#explorer-rail button').first().focus();
+      await page.keyboard.press('Control+z');
+      await expect(view(page).locator('.favorites-link')).toHaveCount(3);
+      await expect(toast).toHaveCount(0);
+    });
+
+    test('Ctrl+Z in the search field is the field’s own undo, not the view’s', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      await row.getByRole('button', { name: /^Remove/ }).click();
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+
+      await view(page).getByRole('button', { name: 'New group' }).click();
+      const field = view(page).getByRole('textbox', { name: 'New group name' });
+      await field.fill('Mine');
+      await field.press('Control+z');
+
+      // The favorite is still gone: the key belonged to the field, even though
+      // the document handler would otherwise have taken it.
+      await expect(view(page).locator('.favorites-link')).toHaveCount(2);
+    });
+
     test('the row menu opens from the keyboard and Escape returns focus to its button', async ({ page }) => {
       await openView(page);
       const row = view(page).locator('.favorites-item').first();
