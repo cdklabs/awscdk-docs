@@ -3,6 +3,7 @@
 // aws-codestar-alpha modules), at the historical /v2/docs/ canonical shape.
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { Locator } from '@playwright/test';
 
 export const TOPIC_PAGE = '/v2/docs/aws-cdk-lib.aws_sns.Topic.html';
 export const QUEUE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.Queue.html';
@@ -132,3 +133,12 @@ export const REPRESENTATIVE_PAGES = [
 // constant that lives in a .spec file is unpinnable, and a threshold nobody
 // pins is one a later edit can quietly narrow to 'critical' alone.
 export const FAILING_IMPACTS = ['critical', 'serious'] as const;
+
+/**
+ * The lucide icon a `.glyph` mask paints, read from its computed mask. An unresolved CSS `url()` only warns at
+ * build time, so this is what proves the icon reached the stylesheet.
+ */
+export async function glyphIcon(glyph: Locator): Promise<string | undefined> {
+  const mask = await glyph.evaluate((el) => getComputedStyle(el).maskImage);
+  return /^url\("data:image\/svg\+xml,.*lucide-(?!static)([a-z0-9-]+)/.exec(mask)?.[1];
+}

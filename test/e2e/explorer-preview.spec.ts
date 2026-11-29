@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFN_QUEUE_PAGE, CONSTRUCT_PAGE, QUEUE_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
+import { CFN_QUEUE_PAGE, CONSTRUCT_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -674,9 +674,11 @@ test.describe('explorer preview Services view', () => {
     const box = await services.boundingBox();
     expect(box!.width).toBe(64);
     expect(box!.height).toBe(56);
-    // The glyph is lucide's layout-grid, inlined as a mask like the other glyphs.
+    // Each rail glyph is a lucide icon, inlined as a mask like the other glyphs.
     await expect(services.locator('.glyph')).toHaveClass(/glyph-services/);
-    expect(await services.locator('.glyph').evaluate((el) => getComputedStyle(el).maskImage)).toMatch(/lucide-layout-grid/);
+    expect(await glyphIcon(services.locator('.glyph'))).toBe('layout-grid');
+    expect(await glyphIcon(rail(page).getByRole('button', { name: 'API' }).locator('.glyph'))).toBe('list-tree');
+    expect(await glyphIcon(rail(page).getByRole('button', { name: 'Favorites' }).locator('.glyph'))).toBe('star');
 
     await services.click();
     await expect(services).toHaveAttribute('aria-pressed', 'true');

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiSidebarAssetPath, TOPIC_PAGE } from './fixture.js';
+import { apiSidebarAssetPath, glyphIcon, TOPIC_PAGE } from './fixture.js';
 
 // In-sidebar symbol filter: the filter input sits at
 // the top of the sidebar and narrows the API sidebar tree IN PLACE — there is no popup listbox.
@@ -267,6 +267,7 @@ test.describe('in-sidebar symbol filter', () => {
     // (hidden from assistive tech — the input keeps the aria-label).
     await expect(icon).toBeVisible();
     await expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(await glyphIcon(icon)).toBe('search');
 
     // Resting state: the box border is transparent — the control reads
     // as a filled affordance, not an outlined bare input.
@@ -291,6 +292,7 @@ test.describe('in-sidebar symbol filter', () => {
     await input.fill('Queue');
     const clearButton = box.getByRole('button', { name: 'Clear filter' });
     await expect(clearButton).toBeVisible();
+    expect(await glyphIcon(clearButton.locator('.glyph'))).toBe('x');
     await clearButton.click();
     await expect(input).toHaveValue('');
   });

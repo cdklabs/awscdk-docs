@@ -115,7 +115,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <div class="nav-filter">
     <div class="nav-filter-box">
-      <span class="nav-filter-icon" aria-hidden="true" />
+      <span class="glyph glyph-search nav-filter-icon" aria-hidden="true" />
       <input
         ref="inputEl"
         v-model="query"
@@ -194,18 +194,13 @@ function onKeydown(e: KeyboardEvent) {
   outline-offset: -2px;
 }
 
-/* Same magnifier the navbar search button uses (its --icon SVG), masked so it
-   tracks the theme's text colors. */
+/* The shared search glyph, tinted with the theme's text colors. */
 .nav-filter-icon {
-  flex: none;
   width: 14px;
   height: 14px;
   margin-right: 8px;
   background-color: var(--vp-c-text-2);
   transition: background-color 0.25s;
-  mask: var(--nav-filter-icon) no-repeat center / contain;
-  -webkit-mask: var(--nav-filter-icon) no-repeat center / contain;
-  --nav-filter-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' stroke-width='1.6' viewBox='0 0 20 20'%3E%3Cpath fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' d='m14.386 14.386 4.088 4.088-4.088-4.088A7.533 7.533 0 1 1 3.733 3.733a7.533 7.533 0 0 1 10.653 10.653z'/%3E%3C/svg%3E");
 }
 
 .nav-filter-box:hover .nav-filter-icon,

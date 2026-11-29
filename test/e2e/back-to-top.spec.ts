@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
+import { glyphIcon, QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
 
 // Floating "back to top" control: returns the reader to the
 // top of the document with a duration-pinned ~300ms animation, driving
@@ -20,6 +20,7 @@ test.describe('floating back-to-top control', () => {
     // Past a viewport: visible.
     await page.evaluate(() => window.scrollTo(0, window.innerHeight + 200));
     await expect(control(page)).toBeVisible();
+    expect(await glyphIcon(control(page).locator('.glyph'))).toBe('arrow-up-to-line');
 
     // Back UNDER a viewport but not to the top: hidden again — no chrome
     // on a small scroll. Asserted as a TRANSITION from visible, not as a
