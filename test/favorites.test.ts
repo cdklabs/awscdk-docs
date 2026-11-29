@@ -577,6 +577,10 @@ describe('favorite pages', () => {
       expect(JSON.parse(storage.getItem(ALIASES_STORAGE_KEY)!)).toEqual({ Compute: 'Hosts' });
       store.renameGroup('Hosts', 'Compute');
       expect(JSON.parse(storage.getItem(ALIASES_STORAGE_KEY)!)).toEqual({});
+      // The map owns the name again, so it is not the reader's to keep.
+      expect(JSON.parse(storage.getItem(GROUPS_STORAGE_KEY) ?? '[]')).toEqual([]);
+      store.remove('/v2/docs/aws-cdk-lib.aws_lambda.Function');
+      expect(store.groupNames()).not.toContain('Compute');
     });
 
     test('renaming a group the reader made stores no alias', () => {

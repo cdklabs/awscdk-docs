@@ -416,9 +416,13 @@ export class FavoritesStore {
     this.entries = this.entries.map((entry) =>
       this.groupOf(entry) === from ? { ...entry, group: trimmed } : entry,
     );
+    // A rename back to a map name the group still fills leaves the map owning
+    // it again, so it goes when its last favorite does. Keeping it while it is
+    // empty would take away the name `submitName` focuses.
+    const backToMap = origins.includes(trimmed) && this.countIn(trimmed) > 0;
     this.groups = [
       ...this.groups.filter((n) => !sameName(n, from)),
-      trimmed,
+      ...(backToMap ? [] : [trimmed]),
     ];
     // The fold is the reader's choice about this group, so it follows the name.
     this.collapsedGroups = this.collapsedGroups.map((n) => (n === from ? trimmed : n));
