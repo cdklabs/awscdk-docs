@@ -459,6 +459,40 @@ function removeEntry(entry: FavoriteEntry): void {
 }
 
 /**
+ * Keep focus on the control the reader is using. A reorder re-renders the row
+ * or group, and a node that moves — or is built again in another group's list
+ * — loses focus, which would strand a reader mid-way through a run of presses.
+ */
+function keepFocus(): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !isInView(active)) {
+    return;
+  }
+  const selector = focusSelector(active);
+  if (selector) {
+    void nextTick(() => focus(selector));
+  }
+}
+
+/** A selector that finds the focused control again once the view has re-rendered. */
+function focusSelector(element: HTMLElement): string | undefined {
+  const { favLink, favActions, favGroup } = element.dataset;
+  if (favLink) {
+    return `[data-fav-link="${cssEscape(favLink)}"]`;
+  }
+  if (favActions) {
+    return `[data-fav-actions="${cssEscape(favActions)}"]`;
+  }
+  if (favGroup) {
+    return `[data-fav-group="${cssEscape(favGroup)}"]`;
+  }
+  const row = element.closest<HTMLElement>("[data-fav-row]")?.dataset.favRow;
+  return row && element.classList.contains("favorites-remove")
+    ? `[data-fav-row="${cssEscape(row)}"] .favorites-remove`
+    : undefined;
+}
+
+/**
  * Move a row one place, which also carries it into the group above or below at
  * the edges. A reorder loses nothing, so it offers no Undo of its own; it does
  * end an open offer, whose Undo would take the move back with it.
@@ -469,7 +503,8 @@ function moveRowBy(entry: FavoriteEntry, delta: -1 | 1): void {
     announce(`${rowName(entry)} is already ${delta === -1 ? "first" : "last"}.`);
     return;
   }
-  dismissToast(true);
+  keepFocus();
+  dismissToast();
   announce(
     result.crossed
       ? `Moved ${rowName(entry)} to ${result.group}, ${result.index} of ${result.total}.`
@@ -488,7 +523,8 @@ function moveGroupBy(name: string, delta: -1 | 1): void {
     announce(`${name} is already ${delta === -1 ? "first" : "last"}.`);
     return;
   }
-  dismissToast(true);
+  keepFocus();
+  dismissToast();
   announce(`${name}, group ${result.index} of ${result.total}.`);
 }
 
@@ -514,16 +550,20 @@ function moveRowFromMenu(entry: FavoriteEntry, delta: -1 | 1): void {
   if (!rowCanMove(entry, delta)) {
     return;
   }
-  closeMenu(entry.path);
+  closeMenu();
   moveRowBy(entry, delta);
+  // After the move has rendered: the row's own node is what moves, and a node
+  // the browser moves loses focus.
+  void nextTick(() => focus(`[data-fav-actions="${cssEscape(entry.path)}"]`));
 }
 
 function moveGroupFromMenu(name: string, delta: -1 | 1): void {
   if (!groupCanMove(name, delta)) {
     return;
   }
-  closeMenu(name);
+  closeMenu();
   moveGroupBy(name, delta);
+  void nextTick(() => focus(`[data-fav-actions="${cssEscape(name)}"]`));
 }
 
 // ---------------------------------------------------------------------------
@@ -727,11 +767,12 @@ function onDragUp(): void {
         )
       : undefined;
   if (result) {
-    dismissToast(true);
+    dismissToast();
+    const name = current?.service ? `${current.title} (${current.service})` : (current?.title ?? "");
     announce(
       result.crossed
-        ? `Moved ${current?.title} to ${result.group}, ${result.index} of ${result.total}.`
-        : `${current?.title}, ${result.index} of ${result.total} in ${result.group}.`,
+        ? `Moved ${name} to ${result.group}, ${result.index} of ${result.total}.`
+        : `${name}, ${result.index} of ${result.total} in ${result.group}.`,
     );
   }
   void nextTick(() => {
