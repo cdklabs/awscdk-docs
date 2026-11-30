@@ -188,7 +188,16 @@
   /* The heading takes the first line and the two tools share the second, left
      aligned: the head's own spacing would otherwise push them apart. */
   .favorites-grouped .favorites-reorder {
+    position: relative;
     margin-right: auto;
+  }
+
+  /* The same finger-sized area the other tools take, kept inside the button's
+     left edge so the 8px gap to New group's area stays. */
+  .favorites-grouped .favorites-reorder::before {
+    content: '';
+    position: absolute;
+    inset: -6px -8px -6px 0;
   }
 }
 

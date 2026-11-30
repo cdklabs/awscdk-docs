@@ -80,10 +80,10 @@ surface in both modes.
   no reordering of its own.
 - The preview-off section lists favorites in the stored array order, which
   matches the grouped view right after the migration, but not once the reader
-  has moved a group or sent a row into another group: a group's seats in the
-  array stay where they are, a drag or an arrow step that changes a row's group
-  adds one seat at the end of the array, taken by the last row of the group it
-  lands in, and `Move to group…` places the row beside its new group's rows.
+  has moved a group: a group's seats in the array stay where they are, so the
+  groups keep their old order there. Each group's rows do stay together: a row
+  that changes group takes the seat beside its new group's rows, whether a
+  drag, an arrow step or `Move to group…` put it there.
 - Undo of a removal or of a group delete restores the positions too, because
   the snapshot carries the array and the group order together.
 - Deleting a group sends its rows to the end of Ungrouped in their own order,

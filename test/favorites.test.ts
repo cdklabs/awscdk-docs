@@ -598,6 +598,22 @@ describe('favorite pages', () => {
       expect(store.placeRow(queue.path, 'Storage', 0)).toBeUndefined();
     });
 
+    test('a row that changes group sits with its new group in the stored array', () => {
+      const { store, storage } = withThree();
+      const titles = () =>
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title);
+      expect(titles()).toEqual(['Queue', 'Topic', 'Bucket']);
+
+      // Topic is the last row of the first group, so one step down carries it
+      // into Storage, where it takes the seat beside Bucket.
+      expect(store.moveRow(topic.path, 1)?.crossed).toBe(true);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue']],
+        ['Storage', ['Topic', 'Bucket']],
+      ]);
+      expect(titles()).toEqual(['Queue', 'Topic', 'Bucket']);
+    });
+
     test('a drop inside a group keeps that group together in the stored array', () => {
       const { store, storage } = withThree();
       // Queue and Topic are in one group, Bucket in another: moving Topic to

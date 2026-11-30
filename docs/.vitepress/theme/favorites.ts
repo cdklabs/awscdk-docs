@@ -275,10 +275,11 @@ export class FavoritesStore {
   }
 
   /**
-   * How many times the favorites, the groups or the aliases have changed. An
-   * Undo offer records this and is withdrawn once it moves, so Undo can never
-   * take back a change made after the action it offers to reverse. Folding a
-   * group does not count, here or in another tab: it changes no favorite.
+   * How many times the favorites, the groups, the aliases or the group order
+   * have changed. An Undo offer records this and is withdrawn once it moves, so
+   * Undo can never take back a change made after the action it offers to
+   * reverse. Folding a group does not count, here or in another tab: it changes
+   * no favorite.
    */
   revision(): number {
     return this.changes;
@@ -675,7 +676,10 @@ export class FavoritesStore {
     order.slice(0, seats.length).forEach((entry, i) => {
       next[seats[i]] = entry;
     });
-    this.entries = [...next, ...extra];
+    // A row joining this group takes the seat after the group's last one, so
+    // the group stays together in the array the flat list reads.
+    const tail = seats.length > 0 ? seats[seats.length - 1] + 1 : next.length;
+    this.entries = [...next.slice(0, tail), ...extra, ...next.slice(tail)];
   }
 
   /**
