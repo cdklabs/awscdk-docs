@@ -844,10 +844,19 @@ export class FavoritesStore {
   /** Give the entries the map can place their group, and write the result back once. */
   private placeUnplaced(): void {
     const next = this.entries.map((entry) => this.placed(entry));
-    if (next.every((entry, index) => entry === this.entries[index])) {
+    const placedNow = next.filter((entry, index) => entry !== this.entries[index]);
+    if (placedNow.length === 0) {
       return;
     }
-    this.entries = next;
+    // A row the map places only now was never placed by the reader, so it takes
+    // its A to Z seat in the group it has just joined, the way a new star does,
+    // rather than keeping the seat it held among the ungrouped rows.
+    let rows = next.filter((entry) => !placedNow.includes(entry));
+    for (const entry of placedNow) {
+      const at = this.placeInGroup(rows, entry, this.groupOf(entry));
+      rows = [...rows.slice(0, at), entry, ...rows.slice(at)];
+    }
+    this.entries = rows;
     this.write(STORAGE_KEY, this.entries);
   }
 

@@ -905,6 +905,33 @@ describe('favorite pages', () => {
       expect(shown(store).map(([name]) => name)).toEqual(['Application integration', 'Storage']);
     });
 
+    test('a row the map places on a later load takes its A to Z seat', () => {
+      const storage = new FakeStorage();
+      // Alarm was starred while the map could not place it, so it kept no group
+      // and sat with the ungrouped rows, after Storage's.
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: '/v2/docs/aws-cdk-lib.aws_sqs.QueuePolicy', title: 'Alarm' },
+        ]),
+      );
+      storage.setItem(
+        GROUP_ORDER_STORAGE_KEY,
+        JSON.stringify(['Application integration', 'Storage']),
+      );
+
+      const store = new FavoritesStore(storage);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Alarm', 'Queue']],
+        ['Storage', ['Bucket']],
+      ]);
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Alarm', 'Queue', 'Bucket']);
+    });
+
     test('a reorder in another tab arrives on reload, and is not written back over', () => {
       const { store, storage } = withThree();
       const other = new FavoritesStore(storage);
