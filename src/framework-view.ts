@@ -25,7 +25,10 @@ export interface FrameworkModule {
   readonly label: string;
 }
 
-/** The four groups Core opens to, in display order; a member is shown once, in its group, never under `Constructs` or `Types`. */
+/**
+ * The four groups Core opens to, in display order; a member is shown once, in its group, never under `Constructs`
+ * or `Types`.
+ */
 export const FRAMEWORK_CORE_GROUPS: readonly FrameworkCoreGroup[] = [
   { title: 'App structure', members: ['App', 'Stage', 'Stack', 'NestedStack'] },
   { title: 'Resources', members: ['Resource', 'CustomResource', 'CfnResource'] },

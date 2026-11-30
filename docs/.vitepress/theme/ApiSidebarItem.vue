@@ -203,7 +203,9 @@ onBeforeUnmount(() => {
   </li>
   <!-- A library heading of the Framework view (AWS CDK Library, Constructs
        library): not a control, over a list named by it. The package id sits
-       under the name on its own line. Its rows are one level in. -->
+       under the name on its own line. Its rows are one level in. While the
+       library's chunk is still in flight the heading shows the sidebar's
+       loading line rather than an empty list. -->
   <li
     v-else-if="node.library"
     class="api-sidebar-item api-sidebar-library"
@@ -214,7 +216,8 @@ onBeforeUnmount(() => {
       <span class="api-sidebar-library-name">{{ label }}</span>
       <span class="api-sidebar-library-id">{{ node.library }}</span>
     </p>
-    <ul class="api-sidebar-list" :aria-labelledby="libraryId">
+    <p v-if="isUnloadedChunk(node)" class="api-sidebar-status">Loading…</p>
+    <ul v-else class="api-sidebar-list" :aria-labelledby="libraryId">
       <ApiSidebarItem
         v-for="child in node.items"
         :key="child.text + (child.link || '')"

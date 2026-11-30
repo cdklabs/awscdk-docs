@@ -94,18 +94,6 @@ describe('explorer preview state', () => {
     expect(mod.DEFAULT_EXPLORER_VIEW).toBe('api');
   });
 
-  test('the pre-hydration script accepts every view the module accepts', async () => {
-    // The head script in config.mts repeats the allowed values so a reload never flashes another view.
-    const { readFileSync } = await import('fs');
-    const config = readFileSync(new URL('../docs/.vitepress/config.mts', import.meta.url), 'utf-8');
-    const check = config.match(/r\.setAttribute\("data-explorer-view", ([^)]*)\)/)?.[1] ?? '';
-    const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
-    for (const view of mod.EXPLORER_VIEWS) {
-      if (view.value === mod.DEFAULT_EXPLORER_VIEW) expect(check).toContain(`"${view.value}"`);
-      else expect(check).toContain(`v === "${view.value}"`);
-    }
-  });
-
   test('unknown stored values fall back to off and the API view', async () => {
     store['cdk-docs-explorer-preview'] = 'yes';
     store['cdk-docs-explorer-view'] = 'tree';

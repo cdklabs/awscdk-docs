@@ -2,13 +2,14 @@
 // "Locate current page" asks the API sidebar to reveal the active entry or flash it when already visible.
 //
 // In the Explorer's Services view a page that is in no service (a framework or `constructs` page), and in its
-// Framework view a page that is in no part of that view (a service page), has nothing to locate: the control stays in place and focusable but is dimmed (`aria-disabled`, not `disabled`, so keyboard
-// focus still reaches it), activation does nothing, and a tooltip says why. The tooltip shows on hover, on
-// keyboard focus and on activation; it stays while the pointer is over the control or the tooltip (the hover
-// handlers sit on the root that holds both, and the tooltip bridges the gap to the control), or the control has
-// focus, or it was activated (each trigger is tracked on its own), and it hides on Escape from anywhere, on a
-// tap elsewhere, and once no trigger holds (WCAG 1.4.13). It is always in the DOM while the control is dimmed,
-// so `aria-describedby` has a target.
+// Framework view a page that is in no part of that view (a service page), has nothing to locate: the control
+// stays in place and focusable but is dimmed (`aria-disabled`, not `disabled`, so keyboard focus still reaches
+// it), activation does nothing, and a tooltip says why. The tooltip shows on hover, on keyboard focus and on
+// activation; it stays while the pointer is over the control or the tooltip (the hover handlers sit on the root
+// that holds both, and the tooltip bridges the gap to the control), or the control has focus, or it was
+// activated (each trigger is tracked on its own), and it hides on Escape from anywhere, on a tap elsewhere, and
+// once no trigger holds (WCAG 1.4.13). It is always in the DOM while the control is dimmed, so
+// `aria-describedby` has a target.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useData, useRoute } from "vitepress";
 import { API_ROOT } from "../../../src/site-routes";

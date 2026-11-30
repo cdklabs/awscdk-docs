@@ -481,18 +481,6 @@ function mainOverview(overviews: readonly ApiSidebarNode[]): ApiSidebarNode | un
   return main ?? overviews[0];
 }
 
-/**
- * The rows of one open service, as the Services view lists them. In order, each part only when it has rows:
- * `Overview` (the main module's overview page), `Modules` (the other overview pages, named by module id with
- * the generated per-language labels, each counting the type rows of its module), `Constructs` (every construct,
- * flat, in the order of the generated service tree) and `Types` (one closed kind group per kind the service
- * has, merged across its resources, rows A to Z by display label; two nested types that share a short label show
- * their owner-qualified text). A kind group's `Type index` row (a kind-less leaf docgen adds
- * for types without a page of their own) is listed after the sorted type rows and left out of the type and
- * construct counts; while filtering, a service's count is its visible rows, this one included. With `flat` set
- * (the filter is active) the same rows come back as one flat list without parts or kind groups: overview,
- * modules, constructs, then the types kind by kind, so the filter prunes rows rather than groups.
- */
 // A short label names a nested type only under its owner's resource group, which a merged kind group has no
 // more; rows that share one show their owner-qualified text instead, so two `BlockDeviceMappingProperty`
 // rows read `CfnLaunchTemplate.BlockDeviceMappingProperty` and `CfnSpotFleet.BlockDeviceMappingProperty`.
@@ -535,6 +523,18 @@ function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
   return { text: 'Types', part: true, count, items: [...kinds] };
 }
 
+/**
+ * The rows of one open service, as the Services view lists them. In order, each part only when it has rows:
+ * `Overview` (the main module's overview page), `Modules` (the other overview pages, named by module id with
+ * the generated per-language labels, each counting the type rows of its module), `Constructs` (every construct,
+ * flat, in the order of the generated service tree) and `Types` (one closed kind group per kind the service
+ * has, merged across its resources, rows A to Z by display label; two nested types that share a short label show
+ * their owner-qualified text). A kind group's `Type index` row (a kind-less leaf docgen adds
+ * for types without a page of their own) is listed after the sorted type rows and left out of the type and
+ * construct counts; while filtering, a service's count is its visible rows, this one included. With `flat` set
+ * (the filter is active) the same rows come back as one flat list without parts or kind groups: overview,
+ * modules, constructs, then the types kind by kind, so the filter prunes rows rather than groups.
+ */
 export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
   const rows = serviceRows(items);
   const main = mainOverview(rows.overviews);
@@ -626,7 +626,10 @@ function isScopedPackage(id: string): boolean {
   return id.startsWith('@');
 }
 
-/** The Framework section's nodes (`aws-cdk-lib`, its three chunked modules, `constructs`); empty before the skeleton is loaded. */
+/**
+ * The Framework section's nodes (`aws-cdk-lib`, its three chunked modules, `constructs`); empty before the skeleton
+ * is loaded.
+ */
 export function frameworkSectionNodes(nodes: readonly ApiSidebarNode[]): readonly ApiSidebarNode[] {
   return nodes.find((node) => node.section && node.text === FRAMEWORK_SECTION)?.items ?? [];
 }
@@ -693,7 +696,9 @@ export function frameworkCoreItems(
     ];
   }
   const parts: ApiSidebarNode[] = [...groupNodes];
-  if (constructs.length > 0) parts.push({ text: 'Constructs', part: true, count: constructs.length, items: constructs });
+  if (constructs.length > 0) {
+    parts.push({ text: 'Constructs', part: true, count: constructs.length, items: constructs });
+  }
   if (kindGroups.length > 0) parts.push(typesPart(kindGroups));
   return parts;
 }
@@ -750,14 +755,38 @@ export function frameworkViewTree(
   modules: readonly { readonly section: string; readonly label: string }[],
   flat = false,
 ): ApiSidebarNode[] {
-  const sections = frameworkSectionNodes(nodes);
+  // `withChunk` keeps every untouched node's identity, so the Framework section node changes only when one of its
+  // own chunks lands: the tree is rebuilt then, and not for the hundreds of service chunks the filter streams in.
+  const section = nodes.find((node) => node.section && node.text === FRAMEWORK_SECTION);
+  if (!section) return [];
+  let cached = frameworkViewTrees.get(section);
+  if (!cached) {
+    cached = {};
+    frameworkViewTrees.set(section, cached);
+  }
+  const key = flat ? 'flat' : 'parts';
+  cached[key] ??= buildFrameworkViewTree(section.items ?? [], groups, modules, flat);
+  return cached[key];
+}
+
+// The derived trees by Framework section node, one with parts and one flat. The data file is fixed for the
+// session, so the section node is the only input that changes.
+const frameworkViewTrees = new WeakMap<ApiSidebarNode, { parts?: ApiSidebarNode[]; flat?: ApiSidebarNode[] }>();
+
+function buildFrameworkViewTree(
+  sections: readonly ApiSidebarNode[],
+  groups: readonly { readonly title: string; readonly members: readonly string[] }[],
+  modules: readonly { readonly section: string; readonly label: string }[],
+  flat: boolean,
+): ApiSidebarNode[] {
   const lib = sections.find((node) => node.text === CDK_LIB);
   if (!lib) return [];
   const libItems = isUnloadedChunk(lib) ? undefined : lib.items ?? [];
   const libRows: ApiSidebarNode[] = [];
   const overview = libItems?.find((node) => isLeaf(node) && node.kind === undefined && node.link);
   if (overview) libRows.push({ text: 'Overview', link: overview.link });
-  libRows.push(foldRow(FRAMEWORK_CORE, FRAMEWORK_CORE, libItems && frameworkCoreItems(libItems, groups, flat), lib.chunk));
+  const coreItems = libItems && frameworkCoreItems(libItems, groups, flat);
+  libRows.push(foldRow(FRAMEWORK_CORE, FRAMEWORK_CORE, coreItems, lib.chunk));
   const moduleRows: ApiSidebarNode[] = [];
   for (const module of modules) {
     // A module is a section of its own (its chunk) or a node inside the main library's chunk.
@@ -768,7 +797,13 @@ export function frameworkViewTree(
     const items = source && !isUnloadedChunk(source) ? source.items ?? [] : undefined;
     const chunk = section?.chunk ?? lib.chunk;
     moduleRows.push(
-      foldRow(module.section, module.label, items && serviceViewItems(items, flat), chunk, moduleRowText(module.section)),
+      foldRow(
+        module.section,
+        module.label,
+        items && serviceViewItems(items, flat),
+        chunk,
+        moduleRowText(module.section),
+      ),
     );
   }
   if (flat) libRows.push(...moduleRows);
@@ -788,7 +823,10 @@ export function frameworkViewTree(
   return tree;
 }
 
-/** Whether a leaf of the tree links to the normalized `activePath`: the Framework view's `Locate current page` has a target. */
+/**
+ * Whether a leaf of the tree links to the normalized `activePath`: the Framework view's `Locate current page` has a
+ * target.
+ */
 export function treeHasLink(nodes: readonly ApiSidebarNode[], activePath: string, base = '/'): boolean {
   for (const node of nodes) {
     if (isLeaf(node)) {

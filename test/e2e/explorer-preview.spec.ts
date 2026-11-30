@@ -1396,15 +1396,19 @@ test.describe('explorer preview Framework view', () => {
     await expect(foldRow(page, 'Testing')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('the head script restores the stored Framework view attribute before any bundle runs', async ({ page }) => {
-    await page.addInitScript(([preview, view]) => {
-      window.localStorage.setItem(preview, 'on');
-      window.localStorage.setItem(view, 'framework');
-    }, [PREVIEW_KEY, VIEW_KEY] as const);
-    await page.route('**/*.js', (route) => route.abort());
-    await page.goto(QUEUE_PAGE, { waitUntil: 'commit' });
-    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'framework');
-  });
+  // The head script repeats the allowed values, so every stored view the module accepts must come back before
+  // any bundle runs; the API view is the default and needs no stored value.
+  for (const view of ['services', 'framework', 'favorites'] as const) {
+    test(`the head script restores the stored ${view} view attribute before any bundle runs`, async ({ page }) => {
+      await page.addInitScript(([preview, key, value]) => {
+        window.localStorage.setItem(preview, 'on');
+        window.localStorage.setItem(key, value);
+      }, [PREVIEW_KEY, VIEW_KEY, view] as const);
+      await page.route('**/*.js', (route) => route.abort());
+      await page.goto(QUEUE_PAGE, { waitUntil: 'commit' });
+      await expect(page.locator('html')).toHaveAttribute('data-explorer-view', view);
+    });
+  }
 });
 
 test.describe('explorer preview Framework view on a phone', () => {

@@ -400,9 +400,18 @@ function unloadedServiceChunk(key: string): string | undefined {
 }
 
 // The Framework view lists every row of its five chunks at once (Core's count,
-// the module counts), so showing it fetches them all; about 84 KB in total.
+// the module counts), so showing it fetches them all (the ADR has the size).
+// A chunk whose fetch failed is retried the next time this runs.
 function loadFrameworkChunks() {
   for (const name of frameworkChunks(serviceTree.value)) loadChunk(name).catch(() => undefined);
+}
+
+// The chunks the filter needs: the whole corpus for the API and Services
+// views, only the Framework section's for the Framework view, which reads
+// nothing else.
+function loadFilterChunks() {
+  if (frameworkView.value) loadFrameworkChunks();
+  else loadAllChunks();
 }
 
 // The chunk files a group in the showing style needs but does not have yet.
@@ -497,7 +506,7 @@ function ensureLoaded() {
       initStyle(styleKey.value);
       status.value = "ready";
       // A query typed while the skeleton was in flight is already filtering.
-      if (filtering.value) loadAllChunks();
+      if (filtering.value) loadFilterChunks();
       if (frameworkView.value) loadFrameworkChunks();
       syncActive();
       loadOpenChunks();
@@ -628,6 +637,8 @@ watch([navStyle, servicesView, frameworkView], () => {
   if (styleKey.value === "package") ensurePackageTree();
   initStyle(styleKey.value);
   if (frameworkView.value) loadFrameworkChunks();
+  // A switch mid-filter: the new view's filtered tree needs its chunks.
+  if (filtering.value) loadFilterChunks();
   syncActive();
   loadOpenChunks();
   nextTick(() => {
@@ -706,7 +717,7 @@ onUnmounted(() => {
 watch(isApi, ensureLoaded);
 watch(filtering, (active) => {
   if (active) {
-    if (status.value === "ready") loadAllChunks();
+    if (status.value === "ready") loadFilterChunks();
     return;
   }
   // The filter ended (cleared, shortened, or Enter jumped): drop the folds
@@ -748,6 +759,8 @@ watch(activePath, (next, prev) => {
   if (!isApi.value) return;
   if (status.value === "ready") {
     loadActiveChunk().then(syncActive);
+    // A Framework chunk whose fetch failed gets another try on the next page.
+    if (frameworkView.value) loadFrameworkChunks();
   }
   nextTick(() => {
     const container = findScrollContainer();
