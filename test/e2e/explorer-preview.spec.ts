@@ -1434,11 +1434,22 @@ test.describe('explorer preview Framework view', () => {
     await expect(retry).toBeVisible();
     await expect(constructs.getByRole('list')).toHaveCount(0);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
-    // The retry fetches the chunk again; with every chunk here on a service page, Locate is dimmed.
+    // A retry that fails again goes through the loading line and back to the failure line, so both are announced.
+    held = true;
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('Loading…');
+    expect(release).toBeDefined();
+    release!(true);
+    await expect(status).toContainText('Could not load this list.');
+    await expect(retry).toBeFocused();
+    // The retry fetches the chunk again; the list replaces the line and focus lands on the library's title. With
+    // every chunk here on a service page, Locate is dimmed.
     held = false;
-    await retry.click();
+    await page.keyboard.press('Enter');
     await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
     await expect(constructs.getByRole('status')).toHaveCount(0);
+    await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
     await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
   });
 

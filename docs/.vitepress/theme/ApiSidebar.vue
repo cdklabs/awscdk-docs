@@ -406,7 +406,13 @@ function unloadedServiceChunk(key: string): string | undefined {
 // retry: a fold row fetches again when opened, a heading has no such trigger.
 const failedChunks = ref(new Set<string>());
 function loadFrameworkChunks() {
-  for (const name of frameworkChunks(serviceTree.value)) {
+  const names = frameworkChunks(serviceTree.value);
+  // A fetch that starts again is in flight, not failed: the heading goes back to its loading line, and a repeat
+  // failure is a change the live line announces.
+  if (names.some((name) => failedChunks.value.has(name))) {
+    failedChunks.value = new Set([...failedChunks.value].filter((name) => !names.includes(name)));
+  }
+  for (const name of names) {
     loadChunk(name).then(
       () => {
         if (!failedChunks.value.has(name)) return;

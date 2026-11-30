@@ -380,6 +380,14 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   padding-top: 4px;
 }
 
+/* The title takes focus only from a retry in its failure line, so the reader lands on the heading of the list that
+   just arrived. */
+.api-sidebar-library-title:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
 .api-sidebar-library + .api-sidebar-library > .api-sidebar-library-title {
   padding-top: 16px;
 }

@@ -78,6 +78,27 @@ const countNoun = computed(() => {
 const key = computed(() => groupKey(props.parentKey, props.node.text));
 // The id a library heading's list is named by (`aria-labelledby`); one per package, so it is unique on the page.
 const libraryId = computed(() => (props.node.library ? `api-sidebar-library-${props.node.library}` : undefined));
+// A retry from a library heading's failure line. The line goes back to `Loading…` meanwhile, which unmounts the
+// focused button, so focus is put back by hand once the outcome shows: on the new button when the fetch failed
+// again, on the heading's title (a stable target) when the list replaced the line.
+const titleEl = ref<HTMLElement | null>(null);
+const retryEl = ref<HTMLElement | null>(null);
+const retrying = ref(false);
+const libraryFailed = computed(
+  () => !!props.node.library && !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk),
+);
+function retryLibrary() {
+  retrying.value = true;
+  ctx.retryFrameworkChunks();
+}
+watch(
+  () => (!props.node.library ? "none" : isUnloadedChunk(props.node) ? (libraryFailed.value ? "failed" : "loading") : "loaded"),
+  (state) => {
+    if (state === "loading" || !retrying.value) return;
+    retrying.value = false;
+    nextTick(() => (state === "loaded" ? titleEl.value : retryEl.value)?.focus({ preventScroll: true }));
+  },
+);
 // The active language's display label: flips in place on a language switch while
 // the key, link target, and filter stay on the canonical `node.text`.
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
@@ -218,14 +239,14 @@ onBeforeUnmount(() => {
     :style="{ '--api-sidebar-depth': depth }"
     :data-library="node.library"
   >
-    <p :id="libraryId" class="api-sidebar-library-title">
+    <p ref="titleEl" :id="libraryId" class="api-sidebar-library-title" tabindex="-1">
       <span class="api-sidebar-library-name">{{ label }}</span>
       <span class="api-sidebar-library-id">{{ node.library }}</span>
     </p>
     <p v-if="isUnloadedChunk(node)" class="api-sidebar-status" role="status">
-      <template v-if="node.chunk && ctx.failedChunks.value.has(node.chunk)"
+      <template v-if="libraryFailed"
         >Could not load this list.
-        <button type="button" class="api-sidebar-retry" @click="ctx.retryFrameworkChunks()">Try again</button></template
+        <button ref="retryEl" type="button" class="api-sidebar-retry" @click="retryLibrary">Try again</button></template
       >
       <template v-else>Loading…</template>
     </p>

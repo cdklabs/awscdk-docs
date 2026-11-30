@@ -242,6 +242,22 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       });
     }
 
+    // A library heading whose chunk failed: the live failure line with its retry, in both modes.
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Framework view with a failed library chunk in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+        await open(page, { ...stored, [VIEW_KEY]: 'framework' });
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+        await expect(list.getByRole('status')).toContainText('Could not load this list.');
+        await expect(list.getByRole('button', { name: 'Try again' })).toBeVisible();
+        await audit(page, `the Framework view with a failed library chunk in ${mode} mode`, true);
+      });
+    }
+
     test('dark mode has no critical or serious violations', async ({ page }) => {
       await open(page, { 'vitepress-theme-appearance': 'dark', [VIEW_KEY]: 'favorites' });
       await expect(page.locator('html')).toHaveClass(/dark/);

@@ -372,7 +372,8 @@ export function activeAncestorKeys(
 /**
  * Prune a sidebar tree down to entries matching every query term (AND), for the
  * in-sidebar symbol filter. A term is satisfied for a node when it matches the
- * node's own text or any ancestor's text — the tree spreads a symbol's qualified
+ * node's own text (its `subtext` in place of `text` when it has one; never for a
+ * `library` heading) or any ancestor's text — the tree spreads a symbol's qualified
  * name across levels (Service -> Resource -> Kind -> type), so "s3 bucket" keeps
  * `Bucket` under the S3 section while dropping `Topic` under SNS. A node whose
  * path satisfies all terms is kept with its whole subtree; otherwise a group is
