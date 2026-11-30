@@ -541,6 +541,10 @@ test.describe('grouped favorites view', () => {
       // Ungrouped has no actions menu: it cannot be renamed or deleted.
       const ungrouped = view(page).locator('.favorites-group').last();
       await expect(ungrouped.getByRole('button', { name: /Actions for group/ })).toHaveCount(0);
+      // It never moves either, so its heading claims no keys.
+      await expect(ungrouped.locator('.favorites-group-toggle')).not.toHaveAttribute(
+        'aria-keyshortcuts',
+      );
     });
 
     test('a removal offers Undo, and Undo puts the row back where it was', async ({ page }) => {
@@ -1588,6 +1592,35 @@ test.describe('grouped favorites view', () => {
 
       await page.reload();
       expect(await stored(page, ORDER_KEY)).toEqual(['Application integration', 'Framework']);
+    });
+
+    test('every control that moves a row or group says which keys do it', async ({ page }) => {
+      await openView(page);
+      const queue = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await queue.hover();
+      const chord = 'Alt+ArrowUp Alt+ArrowDown';
+
+      await expect(queue.getByRole('link', { name: /^Queue/ })).toHaveAttribute(
+        'aria-keyshortcuts',
+        chord,
+      );
+      await expect(queue.getByRole('button', { name: /^Actions for Queue/ })).toHaveAttribute(
+        'aria-keyshortcuts',
+        chord,
+      );
+      await expect(queue.getByRole('button', { name: /^Remove Queue/ })).toHaveAttribute(
+        'aria-keyshortcuts',
+        chord,
+      );
+
+      const framework = view(page).locator('[data-fav-group-name="Framework"]');
+      await expect(framework.locator('.favorites-group-toggle')).toHaveAttribute(
+        'aria-keyshortcuts',
+        chord,
+      );
+      await expect(
+        framework.getByRole('button', { name: 'Actions for group Framework' }),
+      ).toHaveAttribute('aria-keyshortcuts', chord);
     });
 
     test('Alt and the arrows on a ⋯ button move, without opening its menu', async ({ page }) => {

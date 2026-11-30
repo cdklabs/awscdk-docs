@@ -1592,6 +1592,7 @@ function cssEscape(value: string): string {
                 :data-fav-actions="group.name"
                 :aria-label="`Actions for group ${group.name}`"
                 :title="`Actions for group ${group.name}`"
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 aria-haspopup="menu"
                 :aria-expanded="menuOpen('group', group.name)"
                 @click="toggleFor('group', group.name)"
@@ -1745,6 +1746,7 @@ function cssEscape(value: string): string {
                 :data-fav-actions="entry.path"
                 :aria-label="`Actions for ${rowName(entry)}`"
                 :title="`Actions for ${rowName(entry)}`"
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 aria-haspopup="menu"
                 :aria-expanded="menuOpen('row', entry.path)"
                 @click="toggleFor('row', entry.path)"
@@ -1758,6 +1760,7 @@ function cssEscape(value: string): string {
                 class="favorites-remove"
                 :aria-label="`Remove ${rowName(entry)} from Favorites`"
                 :title="`Remove ${rowName(entry)} from Favorites`"
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 @click="removeEntry(entry)"
                 @keydown="onViewKey($event, entry)"
               >
