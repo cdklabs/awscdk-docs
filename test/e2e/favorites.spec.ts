@@ -1386,6 +1386,46 @@ test.describe('grouped favorites view', () => {
       ).toBe(1);
     });
 
+    test('a drop on an empty group the reader made takes the row', async ({ page }) => {
+      await openView(page, STARRED, { [GROUPS_KEY]: JSON.stringify(['Aardvark']) });
+      const aardvark = view(page).locator('[data-fav-group-name="Aardvark"]');
+      await expect(aardvark.locator('.favorites-group-empty')).toBeVisible();
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await aimAt(page, aardvark.locator('.favorites-group-empty'));
+      // An empty group takes the row whole, so its heading says so.
+      await expect(aardvark).toHaveClass(/favorites-group-target/);
+      await page.mouse.up();
+
+      await expect(page.getByRole('list', { name: 'Aardvark' }).locator('.favorites-link')).toHaveText([
+        'Queue · SQS',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Moved Queue (SQS) to Aardvark, 1 of 1.',
+      );
+    });
+
+    test('a drop on an open heading puts the row first in that group', async ({ page }) => {
+      await openView(page);
+      const head = view(page)
+        .locator('[data-fav-group-name="Application integration"] .favorites-group-head');
+      await expect(head.locator('.favorites-group-toggle')).toHaveAttribute('aria-expanded', 'true');
+
+      await startDrag(page, '/v2/docs/constructs.Construct');
+      await aimAt(page, head);
+      await page.mouse.up();
+
+      await expect(page.getByRole('list', { name: 'Application integration' })
+        .locator('.favorites-link')).toHaveText([
+        'Construct · constructs',
+        'Queue · SQS',
+        'Topic · SNS',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Moved Construct (constructs) to Application integration, 1 of 3.',
+      );
+    });
+
     test('a release outside the view leaves the row where it was', async ({ page }) => {
       await openView(page);
 
@@ -1688,6 +1728,23 @@ test.describe('grouped favorites view', () => {
         '✓Application integration',
         'Ungrouped',
       ]);
+    });
+
+    test('a Mac keyboard reads the Option key in the hints', async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' });
+      });
+      await openView(page);
+
+      const queue = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await queue.hover();
+      await queue.getByRole('button', { name: /^Actions for Queue/ }).click();
+      await expect(queue.getByRole('menuitem', { name: 'Move up' }).locator('.favorites-menu-key')).toHaveText(
+        '⌥↑',
+      );
+      await expect(
+        queue.getByRole('menuitem', { name: 'Move down' }).locator('.favorites-menu-key'),
+      ).toHaveText('⌥↓');
     });
 
     test('every control that moves a row or group says which keys do it', async ({ page }) => {
@@ -2245,6 +2302,36 @@ test.describe('grouped favorites view', () => {
       await expect.poll(scrollTop, { timeout: 5000 }).toBeGreaterThan(20);
       await page.keyboard.press('Escape');
       await page.mouse.up();
+    });
+
+    test('an Undo offer and a name field survive the mode without losing focus', async ({
+      page,
+    }) => {
+      await openDrawer(page);
+      // A name field open, then the mode: its Escape had nowhere to send focus.
+      await view(page).getByRole('button', { name: 'New group' }).click();
+      await expect(view(page).getByRole('textbox', { name: 'New group name' })).toBeVisible();
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      await expect(view(page).getByRole('textbox', { name: 'New group name' })).toHaveCount(0);
+      await view(page).getByRole('button', { name: 'Done' }).click();
+
+      // A removal's offer, then the mode: Undo puts the row back and focus
+      // goes to one of its arrow buttons, the only control the mode draws.
+      const row = view(page).locator('.favorites-item').first();
+      await row.getByRole('button', { name: /^Actions for / }).click();
+      await row.getByRole('menuitem', { name: 'Remove from Favorites' }).click();
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      await view(page).getByRole('button', { name: 'Undo' }).click();
+
+      await expect(view(page).locator('.favorites-link')).toHaveCount(3);
+      const focused = await page.evaluate(() => ({
+        cls: document.activeElement?.getAttribute('class') ?? '',
+        row:
+          document.activeElement?.closest<HTMLElement>('[data-fav-row]')?.dataset.favRow ?? 'none',
+      }));
+      expect(focused.cls).toContain('favorites-step');
+      expect(focused.row).toBe('/v2/docs/aws-cdk-lib.aws_sqs.Queue');
     });
 
     test('the pinned bar never covers the control the keyboard reaches', async ({ page }) => {

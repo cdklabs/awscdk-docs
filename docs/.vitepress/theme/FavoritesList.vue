@@ -617,6 +617,9 @@ const reordering = ref(false);
 function startReorder(): void {
   reordering.value = true;
   closeMenu();
+  // A name field the mode would strip of its controls, leaving a reader's
+  // Escape with nowhere to send focus.
+  nameField.value = null;
   announce("Reorder mode. Use the up and down buttons on each row and group.");
   void nextTick(() => {
     document.querySelector<HTMLElement>(".favorites-section .favorites-reorder-done")?.focus();
@@ -1314,9 +1317,19 @@ function undoLast(moveFocus = true): void {
     return;
   }
   void nextTick(() => {
-    if (!focus(`[data-fav-link="${cssEscape(current.focus)}"]`)) {
-      focus(`[data-fav-group="${cssEscape(current.focus)}"]`);
+    // The row's link, or one of its arrow buttons in Reorder mode, where the
+    // title is text; a group name falls back to its heading.
+    if (focus(`[data-fav-link="${cssEscape(current.focus)}"]`)) {
+      return;
     }
+    if (
+      focus(
+        `[data-fav-row="${cssEscape(current.focus)}"] .favorites-step:not([aria-disabled="true"])`,
+      )
+    ) {
+      return;
+    }
+    focus(`[data-fav-group="${cssEscape(current.focus)}"]`);
   });
 }
 

@@ -228,7 +228,7 @@ export interface FavoritesUndo {
   groupOrder?: readonly string[];
 }
 
-/** What a move changed, which the view reads out: `Queue, 2 of 5 in Storage.` */
+/** What a move changed, which the view reads out: `Queue (SQS), 2 of 5 in Storage.` */
 export interface FavoriteMove {
   /** The row's title, or the group's name for a group move. */
   title: string;
