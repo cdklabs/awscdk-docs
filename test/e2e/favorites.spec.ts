@@ -1358,16 +1358,34 @@ test.describe('grouped favorites view', () => {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height - 8, { steps: 4 });
       // The pointer rests at the edge and the list comes to it.
       await expect.poll(scrollTop, { timeout: 5000 }).toBeGreaterThan(40);
+      // Then onto a row and out of the edge band, so the scrolling stops and
+      // the rows hold still however far the list got.
+      const aimX = box.x + box.width / 2;
+      const aimY = await page.evaluate((bottom) => {
+        const rows = [...document.querySelectorAll<HTMLElement>('.favorites-section .favorites-item')];
+        const last = rows
+          .map((row) => row.getBoundingClientRect())
+          .filter((rect) => rect.bottom <= bottom)
+          .pop();
+        return last ? last.top + last.height / 2 : 0;
+      }, box.y + box.height - 48);
+      expect(aimY).toBeGreaterThan(box.y);
+      await page.mouse.move(aimX, aimY, { steps: 2 });
       await page.waitForTimeout(150);
 
       // Whatever the scrolling brought under the pointer is what the line marks.
+      // The lifted card sits under the pointer too, so the row is read from the
+      // whole stack at that point rather than from the topmost element.
       const aimed = await page.evaluate(([x, y]) => {
-        const under = document.elementFromPoint(x, y)?.closest<HTMLElement>('.favorites-item');
+        const under = document
+          .elementsFromPoint(x, y)
+          .map((el) => el.closest<HTMLElement>('.favorites-item'))
+          .find((row) => row !== null);
         const lined = document.querySelector<HTMLElement>(
           '.favorites-section .favorites-drop-above, .favorites-section .favorites-drop-below',
         );
         return { under: under?.dataset.favRow ?? 'none', lined: lined?.dataset.favRow ?? 'none' };
-      }, [box.x + box.width / 2, box.y + box.height - 8] as const);
+      }, [aimX, aimY] as const);
       expect(aimed.under).not.toBe('none');
       expect(aimed.under).not.toBe('/v2/docs/aws-cdk-lib.aws_sqs.Queue');
       expect(aimed.lined).toBe(aimed.under);
@@ -1984,6 +2002,37 @@ test.describe('grouped favorites view', () => {
   // has no room for a handle's hover target, but the pointer rules apply.
   test.describe('narrow window with a pointer', () => {
     test.use({ viewport: { width: 375, height: 760 } });
+
+    test('Escape during a drag calls it off and leaves the drawer open', async ({ page }) => {
+      await openView(page);
+      await page.locator('.VPLocalNav button.menu').click();
+      await expect(view(page).locator('.favorites-item').first()).toBeVisible();
+      // The drawer slides in, so a drag measured mid-animation would grab at
+      // coordinates the handle has already left.
+      await expect
+        .poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x)
+        .toBeGreaterThanOrEqual(0);
+
+      // The drag holds focus on the sidebar, so this Escape never reaches the
+      // view's own keyup handler.
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic'), 'bottom');
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Queue · SQS',
+        'Topic · SNS',
+        'Construct · constructs',
+      ]);
+      await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
+
+      // The next Escape is the drawer's own again.
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.VPSidebar')).not.toHaveClass(/open/);
+    });
 
     test('a window grown past the drawer width leaves the mode', async ({ page }) => {
       await openView(page);

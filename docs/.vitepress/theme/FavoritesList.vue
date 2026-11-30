@@ -979,7 +979,29 @@ function onDragKey(event: KeyboardEvent): void {
   if (event.key === "Escape") {
     event.preventDefault();
     cancelDrag();
+    keepDragEscape();
   }
+}
+
+/**
+ * Keeps the Escape that called a drag off from also closing the drawer. The
+ * drag holds focus on the sidebar rather than inside the view, so the view's
+ * own keyup handler never sees that Escape; this one swallows it where the
+ * drawer listens, and gives up on the next key or on the window losing focus.
+ */
+function keepDragEscape(): void {
+  const stop = (): void => {
+    window.removeEventListener("keyup", swallow, true);
+    window.removeEventListener("blur", stop);
+  };
+  function swallow(event: KeyboardEvent): void {
+    stop();
+    if (event.key === "Escape") {
+      event.stopImmediatePropagation();
+    }
+  }
+  window.addEventListener("keyup", swallow, true);
+  window.addEventListener("blur", stop);
 }
 
 function cancelDrag(): void {
