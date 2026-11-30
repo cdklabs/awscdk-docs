@@ -267,6 +267,7 @@ export class FavoritesStore {
     this.entries = this.read();
     this.placeUnplaced();
     this.migrateOrder();
+    this.rememberShowing();
   }
 
   list(): readonly FavoriteEntry[] {
@@ -442,6 +443,17 @@ export class FavoritesStore {
       at === -1
         ? [...this.groupOrder, name]
         : [...this.groupOrder.slice(0, at), name, ...this.groupOrder.slice(at)];
+  }
+
+  /**
+   * Give every group that shows a place in the order. A group the map makes for
+   * a favorite on load gets one here, so it sorts by name from the start rather
+   * than sitting last until the reader's next write moves it.
+   */
+  private rememberShowing(): void {
+    for (const name of this.namedGroups().sort(byName)) {
+      this.rememberGroup(name);
+    }
   }
 
   /**
@@ -755,6 +767,7 @@ export class FavoritesStore {
     this.groupOrder = this.readGroupOrder();
     this.entries = this.read();
     this.placeUnplaced();
+    this.rememberShowing();
     if (JSON.stringify(this.snapshot()) !== before) {
       this.changes += 1;
     }

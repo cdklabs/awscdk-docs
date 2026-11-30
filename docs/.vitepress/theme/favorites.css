@@ -869,6 +869,13 @@
   inset: -8px;
 }
 
+/* The first step button of a heading sits 2px from the toggle, so its overlay
+   stops at that gap: reaching 8px there would turn a tap on the end of a group
+   name into a move. It still leaves a 38x44 area. */
+.favorites-grouped .favorites-group-toggle + .favorites-step::before {
+  left: -2px;
+}
+
 .favorites-step[aria-disabled='true'] {
   color: var(--vp-c-text-3);
   cursor: default;

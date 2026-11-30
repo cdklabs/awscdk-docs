@@ -1388,14 +1388,20 @@ test.describe('grouped favorites view', () => {
         'Policy (SQS), 2 of 3 in Application integration.',
       );
 
-      // A drop back on the row's own place moves nothing and says nothing.
+      // A drop back on the row's own place moves nothing and says nothing, so
+      // the message from before the drag is what the region still holds.
+      await view(page).locator('[data-fav-link="/v2/docs/aws-cdk-lib.aws_sqs.Queue"]').focus();
+      await page.keyboard.press('Alt+ArrowUp');
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Queue (SQS) is already first.',
+      );
       await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.QueuePolicy');
       await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic'), 'top');
       await page.mouse.up();
       await expect(page.getByRole('list', { name: 'Application integration' })
         .locator('.favorites-link')).toHaveText(['Queue · SQS', 'Policy · SQS', 'Topic · SNS']);
       await expect(view(page).locator('.favorites-live')).toHaveText(
-        'Policy (SQS), 2 of 3 in Application integration.',
+        'Queue (SQS) is already first.',
       );
     });
 
@@ -1582,6 +1588,37 @@ test.describe('grouped favorites view', () => {
 
       await page.reload();
       expect(await stored(page, ORDER_KEY)).toEqual(['Application integration', 'Framework']);
+    });
+
+    test('Alt and the arrows on a ⋯ button move, without opening its menu', async ({ page }) => {
+      await openView(page);
+      const queue = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await queue.hover();
+      await queue.getByRole('button', { name: /^Actions for Queue/ }).focus();
+      await page.keyboard.press('Alt+ArrowDown');
+
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+      // Plain ArrowDown is what opens the menu, so the chord must not.
+      await expect(queue.getByRole('menu')).toHaveCount(0);
+
+      const framework = view(page).locator('[data-fav-group-name="Framework"]');
+      await framework.locator('.favorites-group-head').hover();
+      await framework.getByRole('button', { name: 'Actions for group Framework' }).focus();
+      await page.keyboard.press('Alt+ArrowUp');
+
+      await expect(view(page).locator('.favorites-group-name')).toHaveText([
+        'Framework',
+        'Application integration',
+      ]);
+      await expect(framework.getByRole('menu')).toHaveCount(0);
+
+      // The plain key still opens it.
+      await page.keyboard.press('ArrowDown');
+      await expect(framework.getByRole('menu')).toBeVisible();
     });
 
     test('a reorder withdraws an open Undo offer, whose Undo would take the move back too', async ({
@@ -1937,17 +1974,21 @@ test.describe('grouped favorites view', () => {
       const hits = await view(page).evaluate((root) => {
         const label = (x: number, y: number) => {
           const hit = document.elementFromPoint(x, y);
-          const own = hit?.closest('.favorites-handle, .favorites-step, .favorites-link');
+          const own = hit?.closest(
+            '.favorites-handle, .favorites-step, .favorites-link, .favorites-group-toggle',
+          );
           return own?.getAttribute('class') ?? (hit?.tagName ?? 'none');
         };
         const row = root.querySelectorAll('.favorites-item')[1];
         const grip = row.querySelector('.favorites-handle')!.getBoundingClientRect();
         const title = row.querySelector('.favorites-link')!.getBoundingClientRect();
         const down = row.querySelectorAll('.favorites-step')[1].getBoundingClientRect();
+        const toggle = root.querySelector('.favorites-group-toggle')!.getBoundingClientRect();
         return {
           grip: label(grip.x + grip.width / 2, grip.y + grip.height / 2),
           title: label(title.x + title.width / 2, title.y + title.height / 2),
           lowerEdgeOfDown: label(down.x + down.width / 2, down.bottom - 1),
+          endOfHeading: label(toggle.right - 2, toggle.y + toggle.height / 2),
         };
       });
 
@@ -1955,6 +1996,8 @@ test.describe('grouped favorites view', () => {
       // A swipe that starts on the title belongs to the drawer, not to a drag.
       expect(hits.title).toContain('favorites-link');
       expect(hits.lowerEdgeOfDown).toContain('favorites-step');
+      // A tap at the end of a group name folds the group; it does not move it.
+      expect(hits.endOfHeading).toContain('favorites-group-toggle');
     });
 
     test('an arrow button moves a row and keeps the focus to move it again', async ({ page }) => {

@@ -1514,7 +1514,7 @@ function cssEscape(value: string): string {
                 aria-haspopup="menu"
                 :aria-expanded="menuOpen('group', group.name)"
                 @click="toggleFor('group', group.name)"
-                @keydown.down.prevent="openFor('group', group.name)"
+                @keydown.down.exact.prevent="openFor('group', group.name)"
                 @keydown="onGroupKey($event, group.name)"
               >
                 <span aria-hidden="true">⋯</span>
@@ -1667,7 +1667,7 @@ function cssEscape(value: string): string {
                 aria-haspopup="menu"
                 :aria-expanded="menuOpen('row', entry.path)"
                 @click="toggleFor('row', entry.path)"
-                @keydown.down.prevent="openFor('row', entry.path)"
+                @keydown.down.exact.prevent="openFor('row', entry.path)"
                 @keydown="onViewKey($event, entry)"
               >
                 <span aria-hidden="true">⋯</span>

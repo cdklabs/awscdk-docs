@@ -79,7 +79,9 @@ itself to; the new value reaches 7.88:1. A test pins both.
 - The preview-off section lists favorites in the stored array order, which
   matches the grouped view right after the migration, but not once the reader
   has moved a group or sent a row into another group: a group's seats in the
-  array stay where they are, and a row that changes group takes the last seat.
+  array stay where they are, a drag or an arrow step that changes a row's group
+  adds one seat at the end of the array, taken by the last row of the group it
+  lands in, and `Move to group…` places the row beside its new group's rows.
 - Undo of a removal or of a group delete restores the positions too, because
   the snapshot carries the array and the group order together.
 - Deleting a group sends its rows to the end of Ungrouped in their own order,

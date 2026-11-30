@@ -723,6 +723,17 @@ describe('favorite pages', () => {
       expect(shown(next).map(([name]) => name)).toEqual(['Storage', 'Application integration']);
     });
 
+    test('a group the map adds on load takes its A to Z place at once', () => {
+      const storage = new FakeStorage();
+      storage.setItem(STORAGE_KEY, JSON.stringify([bucket, queue]));
+      storage.setItem(GROUP_ORDER_STORAGE_KEY, JSON.stringify(['Storage']));
+
+      // Application integration is the map's answer for Queue and is not in
+      // the stored order, so it takes its place by name rather than sitting last.
+      const store = new FavoritesStore(storage);
+      expect(shown(store).map(([name]) => name)).toEqual(['Application integration', 'Storage']);
+    });
+
     test('a reorder in another tab arrives on reload, and is not written back over', () => {
       const { store, storage } = withThree();
       const other = new FavoritesStore(storage);
