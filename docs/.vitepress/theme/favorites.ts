@@ -56,6 +56,13 @@ export const ALIASES_STORAGE_KEY = "cdk-docs:favourites:aliases";
 /** Names of the groups the reader folded in the Favorites view. */
 export const COLLAPSED_GROUPS_STORAGE_KEY = "cdk-docs:favourites:collapsed-groups";
 
+/**
+ * The reader's group order, in display order, Ungrouped never stored. Its
+ * absence marks a reader whose favorites predate manual order: the store then
+ * writes today's order once, so nothing moves under them.
+ */
+export const GROUP_ORDER_STORAGE_KEY = "cdk-docs:favourites:group-order";
+
 /** The group of a favorite the map cannot place, and of one the reader moved out of every group. */
 export const UNGROUPED = "Ungrouped";
 
@@ -232,6 +239,7 @@ export class FavoritesStore {
   private groups: string[];
   private aliases: Record<string, string>;
   private collapsedGroups: string[];
+  private groupOrder: string[];
   private changes = 0;
   private readonly listeners = new Set<FavoritesListener>();
 
@@ -239,8 +247,10 @@ export class FavoritesStore {
     this.groups = this.readGroups();
     this.aliases = this.readAliases();
     this.collapsedGroups = this.readCollapsedGroups();
+    this.groupOrder = this.readGroupOrder();
     this.entries = this.read();
     this.placeUnplaced();
+    this.migrateOrder();
   }
 
   list(): readonly FavoriteEntry[] {
@@ -332,20 +342,38 @@ export class FavoritesStore {
     }
     const named = [...buckets.entries()]
       .filter(([name]) => name !== UNGROUPED)
-      .sort(([a], [b]) => byName(a, b));
+      .sort(([a], [b]) => this.byGroupOrder(a, b));
     const ungrouped = buckets.get(UNGROUPED) ?? [];
     const all = ungrouped.length > 0 ? [...named, [UNGROUPED, ungrouped] as const] : named;
-    return all.map(([name, entries]) => ({
-      name,
-      entries: [...entries].sort((a, b) => byName(a.title, b.title)),
-    }));
+    // Rows keep the order of the stored array, which is what a reorder writes.
+    return all.map(([name, entries]) => ({ name, entries: [...entries] }));
+  }
+
+  /**
+   * Group names in display order: the reader's order first, then any group the
+   * order does not name, A to Z, which is how a group reaches the order in the
+   * first place.
+   */
+  private byGroupOrder(a: string, b: string): number {
+    const at = this.groupOrder.findIndex((name) => sameName(name, a));
+    const bt = this.groupOrder.findIndex((name) => sameName(name, b));
+    if (at !== -1 && bt !== -1) {
+      return at - bt;
+    }
+    if (at !== -1) {
+      return -1;
+    }
+    if (bt !== -1) {
+      return 1;
+    }
+    return byName(a, b);
   }
 
   /** Group names a favorite can be moved into, in the order the menu shows them. */
   groupNames(): string[] {
     const names = new Set(this.grouped().map((g) => g.name));
     names.delete(UNGROUPED);
-    return [...names].sort(byName);
+    return [...names];
   }
 
   /** Whether `name` can be used for a new group, or for renaming `exclude`. */
@@ -662,6 +690,63 @@ export class FavoritesStore {
     );
   }
 
+  /** The stored group order, or undefined when the key is absent, which is what the migration looks for. */
+  private readGroupOrder(): string[] {
+    const raw = this.storage?.getItem(GROUP_ORDER_STORAGE_KEY);
+    if (raw === null || raw === undefined) {
+      return [];
+    }
+    return this.readArray(GROUP_ORDER_STORAGE_KEY)
+      .filter((n): n is string => typeof n === "string")
+      .filter((n) => !sameName(n, UNGROUPED));
+  }
+
+  /**
+   * Writes the order once for a reader whose favorites predate it: the entries
+   * are sorted into the order the view shows today, so the first load after the
+   * change moves nothing. A key that is there but not an array is rebuilt from
+   * the groups that show, A to Z, leaving the rows alone.
+   */
+  private migrateOrder(): void {
+    const stored = this.storage?.getItem(GROUP_ORDER_STORAGE_KEY);
+    if (stored === null || stored === undefined) {
+      const order = [...new Set(this.entries.map((e) => this.groupOf(e)))]
+        .filter((name) => !sameName(name, UNGROUPED))
+        .sort(byName);
+      this.groupOrder = [...new Set([...this.groups, ...order].filter((n) => !sameName(n, UNGROUPED)))].sort(
+        byName,
+      );
+      this.entries = this.inDisplayOrder();
+      this.write(STORAGE_KEY, this.entries);
+      this.write(GROUP_ORDER_STORAGE_KEY, this.groupOrder);
+      return;
+    }
+    if (this.groupOrder.length === 0 && this.namedGroups().length > 0) {
+      this.groupOrder = this.namedGroups().sort(byName);
+      this.write(GROUP_ORDER_STORAGE_KEY, this.groupOrder);
+    }
+  }
+
+  /** Every group that shows, Ungrouped left out. */
+  private namedGroups(): string[] {
+    const names = new Set([...this.groups, ...this.entries.map((e) => this.groupOf(e))]);
+    names.delete(UNGROUPED);
+    return [...names];
+  }
+
+  /** The entries sorted the way the view showed them before manual order: groups A to Z, rows A to Z. */
+  private inDisplayOrder(): FavoriteEntry[] {
+    const groups = [...this.namedGroups()].sort(byName);
+    const rank = (entry: FavoriteEntry): number => {
+      const name = this.groupOf(entry);
+      const at = groups.findIndex((g) => sameName(g, name));
+      return at === -1 ? groups.length : at;
+    };
+    return [...this.entries].sort(
+      (a, b) => rank(a) - rank(b) || byName(a.title, b.title),
+    );
+  }
+
   private readArray(key: string): unknown[] {
     try {
       const raw = this.storage?.getItem(key);
@@ -680,7 +765,14 @@ export class FavoritesStore {
     this.write(STORAGE_KEY, this.entries);
     this.write(GROUPS_STORAGE_KEY, this.groups);
     this.write(ALIASES_STORAGE_KEY, this.aliases);
+    this.write(GROUP_ORDER_STORAGE_KEY, this.orderToStore());
     this.notify();
+  }
+
+  /** The order without names no group answers to any more, which is what a write drops. */
+  private orderToStore(): string[] {
+    const showing = this.namedGroups();
+    return this.groupOrder.filter((name) => showing.some((n) => sameName(n, name)));
   }
 
   private write(key: string, value: unknown): void {
