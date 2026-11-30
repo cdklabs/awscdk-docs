@@ -50,11 +50,12 @@ A to Z place in the group order. A drag, Alt and the arrows, the menu items and
 the arrow buttons place things exactly where the reader aimed.
 
 **Three ways to move, one per input.** A drag handle for the pointer, Alt with
-the arrows for the keyboard, and menu items that say what the keys are. Phones
-get a Reorder mode instead of a handle on every row, because a row there has no
-hover to reveal one and a long press already belongs to the browser's own link
-menu. Group headings have no handle in any of them: an open group is too tall
-to aim at, and groups move rarely.
+the arrows for the keyboard, and menu items that say what the keys are. A
+screen that reports no hover gets a Reorder mode instead of a handle on every
+row, at any width: a row there has no hover to reveal one, a long press already
+belongs to the browser's own link menu, and a tablet in landscape has no keys
+to press either. Group headings have no handle in any of them: an open group is
+too tall to aim at, and groups move rarely.
 
 **A reorder offers no Undo.** Nothing is lost by it and the same control moves
 the row back, so a toast after every arrow press would only repeat what the
@@ -64,8 +65,9 @@ take the move back with it.
 **One new token.** `--explorer-sub-raised` (`#424650` light, `#b0b0b8` dark) is
 the quiet ink on a `--vp-c-bg` surface: the menu key hints, the dragged card's
 service line and the Reorder bar's hint. `--explorer-sub` is tuned for the
-sidebar and reaches 6.86:1 there in dark mode, below the 7:1 this view holds
-itself to; the new value reaches 7.88:1. A test pins both.
+sidebar and falls short of the 7:1 this view holds itself to once it is read on
+`--vp-c-bg` in dark mode. A test holds the new token at 7:1 or better on that
+surface in both modes.
 
 ## Consequences
 

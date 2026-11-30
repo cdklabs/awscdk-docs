@@ -650,13 +650,15 @@ function watchDrawer(): void {
 }
 
 /**
- * The mode belongs to the drawer width: the Reorder button, the taller rows
- * and the touch areas are all below the breakpoint. A window that grows past
- * it leaves the mode, and hands focus to the row or heading the reader was on,
- * since the control they held is one the mode drew.
+ * The mode belongs to a screen with no hover, at any width, and to a narrow
+ * window where the Reorder button shows. A window with a pointer that grows
+ * past the drawer width leaves the mode: there the handle, the keys and the
+ * menu items take over, and the taller rows and finger-sized areas go with it.
+ * Focus goes to the row or heading the reader was on, since the control they
+ * held is one the mode drew.
  */
 function onDrawerWidthChange(event: MediaQueryListEvent): void {
-  if (event.matches || !reordering.value) {
+  if (event.matches || !reordering.value || touchOnly.value) {
     return;
   }
   const active = document.activeElement;
@@ -887,7 +889,10 @@ function edgeScroll(x: number, y: number): void {
   }, 16);
 }
 
-function onDragUp(): void {
+function onDragUp(event: PointerEvent): void {
+  if (pending && event.pointerId !== pending.pointerId) {
+    return;
+  }
   const current = drag.value;
   const target = dropAt.value;
   const group = dropGroup.value;

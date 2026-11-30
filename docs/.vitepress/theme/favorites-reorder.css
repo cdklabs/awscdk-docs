@@ -190,7 +190,11 @@
   .favorites-grouped .favorites-reorder {
     margin-right: auto;
   }
+}
 
+/* Reorder is for a screen with no hover, whatever its width: a tablet in
+   landscape has no handle to reveal and no keys to press either. */
+@media (max-width: 959px), (hover: none) {
   .favorites-grouped .favorites-reorder {
     display: inline-flex;
   }
@@ -321,9 +325,10 @@
   text-decoration: none;
 }
 
-@media (max-width: 959px) {
+@media (max-width: 959px), (hover: none) {
   /* Rows and headings grow so the 44px areas of the buttons inside them do not
-     reach into the row next door. */
+     reach into the row next door. The mode is the only thing that draws those
+     buttons, so these rules apply wherever it runs. */
   .favorites-grouped .favorites-item:has(.favorites-step) {
     min-height: 44px;
   }

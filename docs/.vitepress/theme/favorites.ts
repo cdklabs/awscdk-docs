@@ -909,13 +909,19 @@ export class FavoritesStore {
 
   /** The stored group order, or an empty list when the key is absent or not an array. */
   private readGroupOrder(): string[] {
-    const raw = this.storage?.getItem(GROUP_ORDER_STORAGE_KEY);
-    if (raw === null || raw === undefined) {
-      return [];
-    }
     return this.readArray(GROUP_ORDER_STORAGE_KEY)
       .filter((n): n is string => typeof n === "string")
       .filter((n) => !sameName(n, UNGROUPED));
+  }
+
+  /** Whether the order key is stored at all. A storage that refuses to read counts as absent. */
+  private hasStoredOrder(): boolean {
+    try {
+      const raw = this.storage?.getItem(GROUP_ORDER_STORAGE_KEY);
+      return raw !== null && raw !== undefined;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -926,8 +932,7 @@ export class FavoritesStore {
    * is rebuilt from the groups that show, A to Z, leaving the rows alone.
    */
   private migrateOrder(): void {
-    const stored = this.storage?.getItem(GROUP_ORDER_STORAGE_KEY);
-    if (stored === null || stored === undefined) {
+    if (!this.hasStoredOrder()) {
       // Nothing to migrate and nothing to write: a reader with no favorites
       // keeps empty storage.
       if (this.entries.length === 0 && this.groups.length === 0) {

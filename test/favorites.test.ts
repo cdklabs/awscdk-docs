@@ -750,6 +750,22 @@ describe('favorite pages', () => {
       expect(shown(next).map(([name]) => name)).toEqual(['Storage', 'Application integration']);
     });
 
+    test('a storage that refuses to read leaves the store working, in memory', () => {
+      const refusing: StorageLike = {
+        getItem() {
+          throw new Error('storage is blocked');
+        },
+        setItem() {
+          throw new Error('storage is blocked');
+        },
+      };
+
+      const store = new FavoritesStore(refusing);
+      expect(store.list()).toEqual([]);
+      store.add(queue);
+      expect(shown(store)).toEqual([['Application integration', ['Queue']]]);
+    });
+
     test('a group the map adds on load takes its A to Z place at once', () => {
       const storage = new FakeStorage();
       storage.setItem(STORAGE_KEY, JSON.stringify([bucket, queue]));

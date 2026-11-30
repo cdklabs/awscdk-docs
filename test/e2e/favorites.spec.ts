@@ -1765,6 +1765,67 @@ test.describe('grouped favorites view', () => {
       // The reader is told about the button only, which it can reach.
       await expect(view(page).locator('.favorites-live')).toHaveText(/Undo is available\.$/);
     });
+
+    // With no hover there is no handle to reveal, and no keys either, so the
+    // mode is this reader's only quick way to reorder.
+    test('Reorder mode is offered here too, with rows a finger can hit', async ({ page }) => {
+      await openView(page);
+      const reorder = view(page).getByRole('button', { name: 'Reorder' });
+      await expect(reorder).toBeVisible();
+      await expect(view(page).locator('.favorites-handle')).toHaveCount(0);
+
+      await reorder.click();
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+      await expect(view(page).locator('.favorites-step')).toHaveCount(10);
+      await expect(view(page).locator('.favorites-handle')).toHaveCount(3);
+      const row = (await view(page).locator('.favorites-item').first().boundingBox())!;
+      expect(row.height).toBeGreaterThanOrEqual(44);
+
+      // And it moves a row, with the same announcement as anywhere else.
+      await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .getByRole('button', { name: 'Move Queue (SQS) down' })
+        .click();
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Queue (SQS), 2 of 2 in Application integration.',
+      );
+
+      await view(page).getByRole('button', { name: 'Done' }).click();
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toHaveCount(0);
+      await expect(reorder).toBeFocused();
+    });
+  });
+
+  // A narrow window with a mouse: the Reorder button shows because the head
+  // has no room for a handle's hover target, but the pointer rules apply.
+  test.describe('narrow window with a pointer', () => {
+    test.use({ viewport: { width: 375, height: 760 } });
+
+    test('a window grown past the drawer width leaves the mode', async ({ page }) => {
+      await openView(page);
+      await page.locator('.VPLocalNav button.menu').click();
+      await expect(view(page).locator('.favorites-item').first()).toBeVisible();
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+      await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic')
+        .getByRole('button', { name: 'Move Topic (SNS) up' })
+        .focus();
+
+      await page.setViewportSize({ width: 1280, height: 900 });
+      // The handle, the keys and the menu items take over here, so the mode
+      // and its finger-sized areas go.
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toHaveCount(0);
+      await expect(view(page).locator('.favorites-step')).toHaveCount(0);
+      await expect(view(page).getByRole('link')).toHaveCount(3);
+      // The button the reader held is gone, so its row's link takes the focus.
+      await expect(
+        view(page).locator('[data-fav-link="/v2/docs/aws-cdk-lib.aws_sns.Topic"]'),
+      ).toBeFocused();
+    });
   });
 
   test.describe('phone', () => {
@@ -2125,24 +2186,21 @@ test.describe('grouped favorites view', () => {
       expect(placed.focusedTop).toBeGreaterThanOrEqual(placed.barBottom - 1);
     });
 
-    test('a window grown past the drawer width leaves the mode', async ({ page }) => {
+    test('a window grown past the drawer width keeps the mode, with no hover to lose', async ({
+      page,
+    }) => {
       await openDrawer(page);
       await view(page).getByRole('button', { name: 'Reorder' }).click();
-      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
-      await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic')
-        .getByRole('button', { name: 'Move Topic (SNS) up' })
-        .focus();
+      const bar = view(page).getByRole('group', { name: 'Reorder favorites' });
+      await expect(bar).toBeVisible();
 
       await page.setViewportSize({ width: 1280, height: 900 });
-      // Only the drawer has the taller rows and the finger-sized areas these
-      // buttons need, so the mode goes with it.
-      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toHaveCount(0);
-      await expect(view(page).locator('.favorites-step')).toHaveCount(0);
-      await expect(view(page).getByRole('link')).toHaveCount(3);
-      // The button the reader held is gone, so its row's link takes the focus.
-      await expect(
-        view(page).locator('[data-fav-link="/v2/docs/aws-cdk-lib.aws_sns.Topic"]'),
-      ).toBeFocused();
+      // A tablet turned to landscape still has no hover and no keys, so the
+      // mode is the only way it reorders.
+      await expect(bar).toBeVisible();
+      await expect(view(page).locator('.favorites-step')).toHaveCount(10);
+      const row = (await view(page).locator('.favorites-item').first().boundingBox())!;
+      expect(row.height).toBeGreaterThanOrEqual(44);
     });
 
     test('the mode shows arrow buttons on rows and groups, and no handle before it', async ({
