@@ -141,12 +141,16 @@ const moveDownHint = computed(() => (onMac.value ? "⌥↓" : "Alt+↓"));
 
 /** How far the pointer travels before a press on a handle becomes a drag. */
 const DRAG_SLOP = 4;
+
+/** How far the dragged card is inset from the left of the view's column. */
+const DRAG_CARD_INSET = 24;
+
 /** How close to the edge of the scroller the pointer auto-scrolls it, and how fast at most. */
 const DRAG_EDGE = 40;
 const DRAG_SPEED = 12;
 
 /** The row being dragged, drawn as a card that follows the pointer. */
-const drag = ref<{ path: string; title: string; service?: string; y: number } | null>(null);
+const drag = ref<{ path: string; title: string; service?: string; x: number; y: number } | null>(null);
 /** Where the drop would land: an index inside a group, or a whole group when its heading takes it. */
 const dropAt = ref<{ group: string; index: number } | null>(null);
 const dropGroup = ref<string | null>(null);
@@ -650,11 +654,19 @@ function onHandleDown(event: PointerEvent, entry: FavoriteEntry): void {
   if (event.button !== 0 && event.pointerType === "mouse") {
     return;
   }
+  // No text selection under the hand that is dragging a row.
+  event.preventDefault();
   pending = { path: entry.path, pointerId: event.pointerId, y: event.clientY };
   window.addEventListener("pointermove", onDragMove);
   window.addEventListener("pointerup", onDragUp);
   window.addEventListener("pointercancel", cancelDrag);
   window.addEventListener("keydown", onDragKey);
+}
+
+/** The card is fixed to the viewport, so it is inset from the view's own column rather than the page. */
+function cardLeft(): number {
+  const column = document.querySelector<HTMLElement>(".favorites-section");
+  return (column?.getBoundingClientRect().left ?? 0) + DRAG_CARD_INSET;
 }
 
 function onDragMove(event: PointerEvent): void {
@@ -676,6 +688,7 @@ function onDragMove(event: PointerEvent): void {
       path: entry.path,
       title: entry.title,
       service: serviceOf(entry),
+      x: cardLeft(),
       y: event.clientY,
     };
   }
@@ -1720,7 +1733,7 @@ function cssEscape(value: string): string {
         v-if="drag"
         class="favorites-drag-card"
         aria-hidden="true"
-        :style="{ top: `${drag.y}px` }"
+        :style="{ top: `${drag.y}px`, left: `${drag.x}px` }"
       >
         <span class="favorites-handle favorites-handle-card">
           <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor">

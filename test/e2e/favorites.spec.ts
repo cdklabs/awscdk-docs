@@ -1295,8 +1295,22 @@ test.describe('grouped favorites view', () => {
       await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
       // The card carries the row, and the line shows the side it would land on.
       await expect(view(page).locator('.favorites-drag-card')).toContainText('Topic');
+      // Inset from the view's own column, rather than from the page the
+      // card is fixed to.
+      const card = (await view(page).locator('.favorites-drag-card').boundingBox())!;
+      const column = (await view(page).boundingBox())!;
+      expect(card.x).toBeCloseTo(column.x + 24, 0);
       await aimAt(page, queue, 'top');
       await expect(queue).toHaveClass(/favorites-drop-above/);
+      // The line starts from a ring, which is what the eye follows while aiming.
+      expect(
+        await queue.evaluate((el) => {
+          const ring = getComputedStyle(el, '::after');
+          return [ring.width, ring.height, ring.borderRadius];
+        }),
+      ).toEqual(['8px', '8px', '50%']);
+      // The press takes no text with it, so the row under the pointer is not selected.
+      expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('');
       await page.mouse.up();
 
       await expect(view(page).locator('.favorites-link')).toHaveText([
@@ -1741,6 +1755,27 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).getByRole('button', { name: 'New group' })).toHaveCount(0);
     });
 
+    test('the two tools share the line under the heading, left aligned', async ({ page }) => {
+      await openDrawer(page);
+      // One read of all three: the drawer slides in, so boxes taken at
+      // different moments would not line up.
+      const tools = await view(page).evaluate((root) => {
+        const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+        const head = box('.favorites-static-heading');
+        const newGroup = box('.favorites-new-group');
+        const reorder = box('.favorites-reorder');
+        return {
+          headBottom: head.bottom,
+          newGroup: { top: newGroup.top, right: newGroup.right },
+          reorder: { top: reorder.top, left: reorder.left },
+        };
+      });
+
+      expect(tools.newGroup.top).toBeGreaterThanOrEqual(tools.headBottom - 1);
+      expect(tools.reorder.top).toBeCloseTo(tools.newGroup.top, 0);
+      expect(tools.reorder.left - tools.newGroup.right).toBeCloseTo(8, 0);
+    });
+
     test('an arrow button moves a row and keeps the focus to move it again', async ({ page }) => {
       await openDrawer(page);
       await view(page).getByRole('button', { name: 'Reorder' }).click();
@@ -1792,6 +1827,38 @@ test.describe('grouped favorites view', () => {
 
       const ungrouped = view(page).locator('[data-fav-group-name="Ungrouped"]');
       await expect(ungrouped.locator('.favorites-group-head .favorites-step')).toHaveCount(0);
+    });
+
+    test('a long group name wraps beside the caret, with its count on the last line', async ({
+      page,
+    }) => {
+      await openView(page, [
+        {
+          path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue',
+          title: 'Queue',
+          group: 'Application integration and messaging',
+        },
+      ]);
+      await page.locator('.VPLocalNav button.menu').click();
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      const measures = await view(page).evaluate((root) => {
+        const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+        const head = box('.favorites-group-head');
+        const name = box('.favorites-group-name');
+        const count = box('.favorites-group-count');
+        return {
+          head: head.height,
+          name: { height: name.height, bottom: name.bottom, left: name.left },
+          count: { bottom: count.bottom, left: count.left },
+        };
+      });
+
+      expect(measures.head).toBeGreaterThanOrEqual(44);
+      // The name takes more than one line, and the count sits at the end of the last.
+      expect(measures.name.height).toBeGreaterThan(24);
+      expect(Math.abs(measures.count.bottom - measures.name.bottom)).toBeLessThan(2);
+      expect(measures.count.left).toBeGreaterThan(measures.name.left);
     });
 
     test('Done and Escape both leave the mode, and give the Reorder button back', async ({

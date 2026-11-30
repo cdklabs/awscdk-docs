@@ -655,7 +655,8 @@
   visibility: hidden;
 }
 
-/* The card follows the pointer. Fixed, so the sidebar can scroll under it. */
+/* The card follows the pointer. Fixed, so the sidebar can scroll under it; its
+   left comes from the view's own column, which the script measures. */
 .favorites-drag-card {
   position: fixed;
   left: 24px;
@@ -694,9 +695,10 @@
 }
 
 /* The line sits on the boundary between two rows and takes no space, so the
-   list does not shift while the reader aims. */
+   list does not shift while the reader aims. A ring marks the end it starts
+   from, which is what the eye follows while the pointer moves. */
 .favorites-drop-above::before,
-.favorites-drop-below::after {
+.favorites-drop-below::before {
   content: '';
   position: absolute;
   left: 8px;
@@ -706,12 +708,33 @@
   background-color: var(--vp-c-brand-1);
 }
 
+.favorites-drop-above::after,
+.favorites-drop-below::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--vp-c-brand-1);
+  border-radius: 50%;
+  background-color: var(--vp-c-bg-alt);
+}
+
 .favorites-drop-above::before {
   top: -1px;
 }
 
-.favorites-drop-below::after {
+.favorites-drop-above::after {
+  top: -4px;
+}
+
+.favorites-drop-below::before {
   bottom: -1px;
+}
+
+.favorites-drop-below::after {
+  bottom: -4px;
 }
 
 /* A folded or empty group takes the row as a whole, so its heading says so. */
@@ -743,6 +766,12 @@
 
   .favorites-grouped .favorites-new-group {
     margin-left: 0;
+  }
+
+  /* The heading takes the first line and the two tools share the second, left
+     aligned: the head's own spacing would otherwise push them apart. */
+  .favorites-grouped .favorites-reorder {
+    margin-right: auto;
   }
 
   .favorites-grouped .favorites-reorder {
@@ -868,5 +897,24 @@
 
   .favorites-grouped .favorites-group-head:has(.favorites-step) {
     min-height: 44px;
+  }
+
+  /* With the arrow buttons beside it a long name wraps, so the heading reads as
+     text with the caret beside it: the count then follows the name's last line
+     instead of floating next to the block. */
+  .favorites-grouped .favorites-group-head:has(.favorites-step) .favorites-group-toggle {
+    display: block;
+    position: relative;
+    padding: 12px 4px 12px 20px;
+  }
+
+  .favorites-grouped .favorites-group-head:has(.favorites-step) .favorites-caret {
+    position: absolute;
+    top: 14px;
+    left: 4px;
+  }
+
+  .favorites-grouped .favorites-group-head:has(.favorites-step) .favorites-group-count {
+    margin-left: 6px;
   }
 }
