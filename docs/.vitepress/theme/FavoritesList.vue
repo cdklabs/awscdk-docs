@@ -1514,7 +1514,7 @@ function cssEscape(value: string): string {
       >
         <span class="favorites-reorder-text">
           <span class="favorites-reorder-title">Reorder</span>
-          <span class="favorites-reorder-hint">Drag a row, or use ↑ ↓</span>
+          <span class="favorites-reorder-hint">Drag a handle, or use ↑ ↓</span>
         </span>
         <button type="button" class="favorites-reorder-done" @click="endReorder()">Done</button>
       </div>

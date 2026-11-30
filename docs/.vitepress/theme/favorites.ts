@@ -861,7 +861,8 @@ export class FavoritesStore {
   }
 
   private read(): FavoriteEntry[] {
-    // One spelling per group name, the reader's group list first, then the
+    // One spelling per group name: the reader's group list first, then the
+    // map's (an alias or a category the reader has not renamed), then the
     // first spelling each name arrives in.
     const spelling = new Map<string, string>();
     for (const name of this.groups) {

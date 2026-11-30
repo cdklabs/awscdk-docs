@@ -949,6 +949,22 @@ describe('favorite pages', () => {
       );
     });
 
+    test('a stored spelling gives way to the reader’s own group spelling', () => {
+      const storage = new FakeStorage();
+      storage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(['storage']));
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy', title: 'BucketPolicy' },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+      // The reader named the group, so the rows the map places join it rather
+      // than standing up a second group of the same name.
+      expect(shown(store)).toEqual([['storage', ['Bucket', 'BucketPolicy']]]);
+    });
+
     test('a reader with no favorites gets nothing written', () => {
       const storage = new FakeStorage();
       new FavoritesStore(storage);
