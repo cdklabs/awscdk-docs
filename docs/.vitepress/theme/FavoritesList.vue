@@ -828,7 +828,8 @@ function dropIndex(path: string, target: { group: string; index: number }): numb
   return from !== -1 && from < target.index ? target.index - 1 : target.index;
 }
 
-/** The group a row or heading element belongs to, read from the DOM the view wrote. */function groupOfRow(element: HTMLElement): string {
+/** The group a row or heading element belongs to, read from the DOM the view wrote. */
+function groupOfRow(element: HTMLElement): string {
   const list = element.closest<HTMLElement>(".favorites-group");
   return list?.dataset.favGroupName ?? UNGROUPED;
 }
