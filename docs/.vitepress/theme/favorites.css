@@ -721,3 +721,152 @@
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: -2px;
 }
+
+/* ---------- Reordering: the phone tools line and Reorder mode ---------- */
+
+/* Reorder is a phone tool: desktop has the handle, the keys and the menu
+   items. Below the drawer breakpoint the head wraps, so the heading keeps the
+   first line and the two tools share the second. */
+.favorites-reorder {
+  display: none;
+}
+
+@media (max-width: 959px) {
+  .favorites-grouped .favorites-view-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .favorites-grouped .favorites-static-heading {
+    width: 100%;
+  }
+
+  .favorites-grouped .favorites-new-group {
+    margin-left: 0;
+  }
+
+  .favorites-grouped .favorites-reorder {
+    display: inline-flex;
+  }
+}
+
+.favorites-reorder {
+  height: 28px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--vp-c-brand-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.favorites-reorder:hover {
+  background-color: var(--vp-c-default-soft);
+}
+
+/* The bar replaces the tools line and stays in sight while the reader works
+   down a long list. */
+.favorites-reorder-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--fv-edge);
+  border-radius: 8px;
+  background-color: var(--vp-c-bg);
+}
+
+.favorites-reorder-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.favorites-reorder-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.favorites-reorder-hint {
+  font-size: 12px;
+  color: var(--explorer-sub-raised);
+}
+
+.favorites-reorder-done {
+  position: relative;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 4px;
+  color: var(--vp-c-brand-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.favorites-reorder-done::before {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+}
+
+/* The arrow buttons sit where the row's own controls were. */
+.favorites-step {
+  position: relative;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--vp-c-text-2);
+}
+
+.favorites-step + .favorites-step {
+  margin-left: 16px;
+}
+
+.favorites-step::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.favorites-step[aria-disabled='true'] {
+  color: var(--vp-c-text-3);
+  cursor: default;
+}
+
+/* In the mode the handle is always there and takes a finger-sized area. */
+.favorites-grouped .favorites-handle-mode {
+  position: static;
+  width: 16px;
+  height: 28px;
+  opacity: 1;
+}
+
+.favorites-grouped .favorites-handle-mode::before {
+  content: '';
+  position: absolute;
+  inset: -8px -14px;
+}
+
+.favorites-link-static {
+  cursor: default;
+}
+
+@media (max-width: 959px) {
+  /* Rows and headings grow so the 44px areas of the buttons inside them do not
+     reach into the row next door. */
+  .favorites-grouped .favorites-item:has(.favorites-step) {
+    min-height: 44px;
+  }
+
+  .favorites-grouped .favorites-group-head:has(.favorites-step) {
+    min-height: 44px;
+  }
+}

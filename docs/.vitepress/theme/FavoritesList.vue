@@ -527,6 +527,77 @@ function moveGroupFromMenu(name: string, delta: -1 | 1): void {
 }
 
 // ---------------------------------------------------------------------------
+// Reorder mode (phones)
+// ---------------------------------------------------------------------------
+
+/** Phones have no hover and no handle at rest, so the whole view enters a mode. */
+const reordering = ref(false);
+
+function startReorder(): void {
+  reordering.value = true;
+  closeMenu();
+  announce("Reorder mode. Use the up and down buttons on each row and group.");
+  void nextTick(() => {
+    document.querySelector<HTMLElement>(".favorites-section .favorites-reorder-done")?.focus();
+  });
+}
+
+function endReorder(): void {
+  if (!reordering.value) {
+    return;
+  }
+  reordering.value = false;
+  announce("Reorder mode off.");
+  void nextTick(() => {
+    focus(".favorites-reorder");
+  });
+}
+
+// Leaving the view, or closing the drawer it sits in, ends the mode: it is
+// about this list and is never stored.
+watch(viewShown, (shown) => {
+  if (!shown) {
+    reordering.value = false;
+  }
+});
+
+/**
+ * One press of an arrow button in Reorder mode. Focus stays on the button, or
+ * crosses to its partner when the press used up the only direction left.
+ */
+function stepRow(entry: FavoriteEntry, delta: -1 | 1): void {
+  if (!rowCanMove(entry, delta)) {
+    return;
+  }
+  moveRowBy(entry, delta);
+  void nextTick(() => {
+    const row = document.querySelector<HTMLElement>(
+      `.favorites-section [data-fav-row="${cssEscape(entry.path)}"]`,
+    );
+    const buttons = [...(row?.querySelectorAll<HTMLElement>(".favorites-step") ?? [])];
+    const want = delta === -1 ? buttons[0] : buttons[1];
+    const other = delta === -1 ? buttons[1] : buttons[0];
+    (want?.getAttribute("aria-disabled") === "true" ? other : want)?.focus();
+  });
+}
+
+function stepGroup(name: string, delta: -1 | 1): void {
+  if (!groupCanMove(name, delta)) {
+    return;
+  }
+  moveGroupBy(name, delta);
+  void nextTick(() => {
+    const head = document.querySelector<HTMLElement>(
+      `.favorites-section [data-fav-group-name="${cssEscape(name)}"] .favorites-group-head`,
+    );
+    const buttons = [...(head?.querySelectorAll<HTMLElement>(".favorites-step") ?? [])];
+    const want = delta === -1 ? buttons[0] : buttons[1];
+    const other = delta === -1 ? buttons[1] : buttons[0];
+    (want?.getAttribute("aria-disabled") === "true" ? other : want)?.focus();
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Dragging a row
 // ---------------------------------------------------------------------------
 
@@ -1046,6 +1117,14 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
   if (event.target instanceof HTMLInputElement) {
     return;
   }
+  // Escape leaves Reorder mode before it reaches the drawer.
+  if (event.key === "Escape" && reordering.value) {
+    event.preventDefault();
+    event.stopPropagation();
+    escapeUsed = true;
+    endReorder();
+    return;
+  }
   // Alt and the arrows move what has focus. Prevented, or the page scrolls and
   // the browser treats the chord as a step through history.
   if (entry && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
@@ -1143,14 +1222,52 @@ function cssEscape(value: string): string {
         <h2 class="favorites-static-heading">
           <span aria-hidden="true">★ </span>Favorites ({{ entries.length }})
         </h2>
+        <!-- One button, wherever the line puts it: two would give the view two
+             controls with one name. -->
         <button
-          v-if="entries.length > 0"
+          v-if="entries.length > 0 && !reordering"
           type="button"
           class="favorites-new-group"
           @click="startCreate()"
         >
           <span class="favorites-plus" aria-hidden="true">+</span>New group
         </button>
+        <button
+          v-if="entries.length > 0 && !reordering"
+          type="button"
+          class="favorites-reorder"
+          aria-pressed="false"
+          @click="startReorder()"
+        >
+          <svg
+            class="favorites-reorder-icon"
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3.5 9.5v-7M1.5 4.5l2-2 2 2" />
+            <path d="M8.5 2.5v7M6.5 7.5l2 2 2-2" />
+          </svg>
+          Reorder
+        </button>
+      </div>
+      <div
+        v-if="reordering"
+        class="favorites-reorder-bar"
+        role="group"
+        aria-label="Reorder favorites"
+      >
+        <span class="favorites-reorder-text">
+          <span class="favorites-reorder-title">Reorder</span>
+          <span class="favorites-reorder-hint">Drag a row, or use ↑ ↓</span>
+        </span>
+        <button type="button" class="favorites-reorder-done" @click="endReorder()">Done</button>
       </div>
       <p v-if="entries.length === 0" class="favorites-empty" tabindex="-1">
         <strong>No favorites yet.</strong><br />
@@ -1222,8 +1339,52 @@ function cssEscape(value: string): string {
                 <span class="favorites-group-name">{{ group.name }}</span>
                 <span class="favorites-group-count">({{ group.entries.length }})</span>
               </button>
+              <template v-if="reordering && group.name !== UNGROUPED">
+                <button
+                  type="button"
+                  class="favorites-step"
+                  :aria-label="`Move group ${group.name} up`"
+                  :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
+                  @click="stepGroup(group.name, -1)"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 9l4-4 4 4" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="favorites-step"
+                  :aria-label="`Move group ${group.name} down`"
+                  :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
+                  @click="stepGroup(group.name, 1)"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 5l4 4 4-4" />
+                  </svg>
+                </button>
+              </template>
               <button
-                v-if="group.name !== UNGROUPED"
+                v-if="group.name !== UNGROUPED && !reordering"
                 type="button"
                 class="favorites-actions"
                 :data-fav-actions="group.name"
@@ -1283,6 +1444,7 @@ function cssEscape(value: string): string {
               v-for="entry in group.entries"
               :key="entry.path"
               class="favorites-item"
+              :data-fav-row="entry.path"
               :class="{
                 'favorites-item-dragging': drag?.path === entry.path,
                 'favorites-drop-above':
@@ -1295,8 +1457,9 @@ function cssEscape(value: string): string {
               }"
             >
               <span
-                v-if="!touchOnly"
+                v-if="!touchOnly || reordering"
                 class="favorites-handle"
+                :class="{ 'favorites-handle-mode': reordering }"
                 title="Drag to reorder"
                 aria-hidden="true"
                 @pointerdown="onHandleDown($event, entry)"
@@ -1311,6 +1474,7 @@ function cssEscape(value: string): string {
                 </svg>
               </span>
               <a
+                v-if="!reordering"
                 class="favorites-link"
                 :href="linkFor(entry)"
                 :title="pageId(entry.path) ?? entry.title"
@@ -1322,7 +1486,60 @@ function cssEscape(value: string): string {
                   >{{ ' ' }}<span aria-hidden="true">·&nbsp;</span>{{ serviceOf(entry) }}</span
                 ></a
               >
+              <!-- In the mode the title is plain text: a tap there would follow
+                   the link while the reader is arranging rows. -->
+              <span v-else class="favorites-link favorites-link-static"
+                >{{ entry.title
+                }}<span v-if="serviceOf(entry)" class="favorites-service"
+                  >{{ ' ' }}<span aria-hidden="true">·&nbsp;</span>{{ serviceOf(entry) }}</span
+                ></span
+              >
+              <template v-if="reordering">
+                <button
+                  type="button"
+                  class="favorites-step"
+                  :aria-label="`Move ${rowName(entry)} up`"
+                  :aria-disabled="rowCanMove(entry, -1) ? undefined : 'true'"
+                  @click="stepRow(entry, -1)"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 9l4-4 4 4" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="favorites-step"
+                  :aria-label="`Move ${rowName(entry)} down`"
+                  :aria-disabled="rowCanMove(entry, 1) ? undefined : 'true'"
+                  @click="stepRow(entry, 1)"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 5l4 4 4-4" />
+                  </svg>
+                </button>
+              </template>
               <button
+                v-if="!reordering"
                 type="button"
                 class="favorites-actions"
                 :data-fav-actions="entry.path"
