@@ -1801,6 +1801,30 @@ test.describe('grouped favorites view', () => {
       ).toHaveAttribute('aria-keyshortcuts', chord);
     });
 
+    test('Alt and the arrows on the ✕ move the row and keep focus there', async ({ page }) => {
+      await openView(page);
+      // Topic is the last row of its group, so down carries it into the next
+      // one, where the row is rebuilt and focus has to be put back by hand.
+      const topic = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
+      await topic.hover();
+      await topic.getByRole('button', { name: /^Remove Topic/ }).focus();
+      await page.keyboard.press('Alt+ArrowDown');
+
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Queue · SQS',
+        'Topic · SNS',
+        'Construct · constructs',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Moved Topic (SNS) to Framework, 1 of 2.',
+      );
+      await expect(
+        rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic').getByRole('button', {
+          name: /^Remove Topic/,
+        }),
+      ).toBeFocused();
+    });
+
     test('Alt and the arrows on a ⋯ button move, without opening its menu', async ({ page }) => {
       await openView(page);
       const queue = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
@@ -2428,7 +2452,7 @@ test.describe('grouped favorites view', () => {
       page,
     }) => {
       await openDrawer(page);
-      // A name field open, then the mode: its Escape had nowhere to send focus.
+      // Entering the mode closes an open name field, so no field is left without its controls.
       await view(page).getByRole('button', { name: 'New group' }).click();
       await expect(view(page).getByRole('textbox', { name: 'New group name' })).toBeVisible();
       await view(page).getByRole('button', { name: 'Reorder' }).click();
