@@ -671,9 +671,11 @@ watch([navStyle, servicesView, frameworkView], () => {
 
 // "Locate current page" has a target only when the showing list view can show
 // the page: in the Services view a page in no service (framework, `constructs`)
-// dims the control; in the Framework view a page that is no row of it (a
-// service page, a scoped package's page), once its chunks are here. In every
-// other view the control is always live.
+// dims the control; in the Framework view a page that is no row of it. A page a
+// Framework chunk owns waits for every Framework chunk (a module row renders
+// only once `aws-cdk-lib` is here), so it never flashes dimmed; a page no
+// Framework chunk owns (a service page) is dimmed at once. In every other view
+// the control is always live.
 watch(
   [servicesView, frameworkView, status, activePath, serviceTree, frameworkTree],
   () => {
@@ -683,8 +685,10 @@ watch(
       jumpToCurrentUnavailable.value =
         serviceForPath(serviceTree.value, activePath.value, DOCS_PREFIX) === undefined;
     } else if (frameworkView.value) {
-      const loaded = frameworkChunks(serviceTree.value).every((name) => chunkItems.has(name));
-      jumpToCurrentUnavailable.value = loaded && !treeHasLink(frameworkTree.value, activePath.value, base.value);
+      const names = frameworkChunks(serviceTree.value);
+      const owner = chunkForPath(serviceTree.value, activePath.value, DOCS_PREFIX);
+      const pending = owner !== undefined && names.includes(owner) && !names.every((name) => chunkItems.has(name));
+      jumpToCurrentUnavailable.value = !pending && !treeHasLink(frameworkTree.value, activePath.value, base.value);
     } else {
       jumpToCurrentUnavailable.value = false;
     }

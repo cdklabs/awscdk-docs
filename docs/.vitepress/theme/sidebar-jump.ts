@@ -20,7 +20,8 @@ export function requestJumpToCurrent(): void {
 /**
  * Whether the control has nothing to locate in the showing Explorer list view: in the Services view, the current
  * page is in no service (a framework or `constructs` page); in the Framework view, no row of the view links to it
- * once the Framework chunks are loaded (a service page). The sidebar sets it from the loaded skeleton and chunks
- * and the route; the control renders dimmed with a tooltip and activation does nothing. False in every other view.
+ * (a service page at once; a page a Framework chunk owns only once every Framework chunk is loaded). The sidebar
+ * sets it from the loaded skeleton and chunks and the route; the control renders dimmed with a tooltip and
+ * activation does nothing. False in every other view.
  */
 export const jumpToCurrentUnavailable = ref(false);

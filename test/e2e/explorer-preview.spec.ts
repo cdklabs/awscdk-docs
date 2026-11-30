@@ -1425,7 +1425,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(foldRow(page, 'Testing')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('a library whose chunk is loading shows the loading line and keeps Locate live; a failed chunk shows a retry that fetches it', async ({
+  test('a library whose chunk is loading shows the loading line; a failed chunk shows a retry that fetches it', async ({
     page,
   }) => {
     // The `constructs` chunk is held on first request, then refused; the other four land, so the list is
@@ -1445,29 +1445,36 @@ test.describe('explorer preview Framework view', () => {
     await expect(status).toHaveText('Loading…');
     await expect(constructs.getByRole('list')).toHaveCount(0);
     await expect(foldRow(page, 'Core')).toBeVisible();
-    // A service page is in no part of the view, but with one chunk missing the control stays live.
-    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
-    // The fetch fails: the heading says so and offers a retry; the list stays absent and Locate stays live.
+    // A service page is in no part of the view: no Framework chunk owns it, so the control is dimmed at once.
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    // The fetch fails: the heading says so and offers a retry; the list stays absent.
     expect(release).toBeDefined();
     release!(true);
     await expect(status).toContainText('Could not load this list.');
     const retry = status.getByRole('button', { name: 'Try again' });
     await expect(retry).toBeVisible();
     await expect(constructs.getByRole('list')).toHaveCount(0);
-    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
     // A retry that fails again goes through the loading line and back to the failure line, so both are announced.
     held = true;
+    // The failure line scrolled to the top: the title is above it, under the sticky header.
+    await status.evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await retry.focus();
     await page.keyboard.press('Enter');
     await expect(status).toHaveText('Loading…');
-    // The button is gone with the failure line, so focus is on the library's title while the fetch is in flight.
-    await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
+    // The button is gone with the failure line, so focus is on the library's title while the fetch is in flight,
+    // scrolled into view below the header.
+    const title = constructs.locator('.api-sidebar-library-title');
+    await expect(title).toBeFocused();
+    await expect(title).toBeInViewport();
+    const headerBottom = (await page.locator('.VPSidebar .sidebar-header').boundingBox())!;
+    expect((await title.boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom.y + headerBottom.height - 0.5);
     expect(release).toBeDefined();
     release!(true);
     await expect(status).toContainText('Could not load this list.');
     await expect(retry).toBeFocused();
-    // The retry fetches the chunk again; the list replaces the line and focus lands on the library's title. With
-    // every chunk here on a service page, Locate is dimmed.
+    // The retry fetches the chunk again; the list replaces the line and focus stays on the library's title. The
+    // service page's control stays dimmed.
     held = false;
     await page.keyboard.press('Enter');
     await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);

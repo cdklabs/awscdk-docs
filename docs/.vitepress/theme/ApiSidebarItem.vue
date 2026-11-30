@@ -80,7 +80,9 @@ const key = computed(() => groupKey(props.parentKey, props.node.text));
 const libraryId = computed(() => (props.node.library ? `api-sidebar-library-${props.node.library}` : undefined));
 // A retry from a library heading's failure line. The line goes back to `Loading…` at once, which unmounts the
 // focused button, so focus moves to the heading's title (a stable target) right away rather than to the body, and
-// back to the new button when the fetch fails again.
+// back to the new button when the fetch fails again. The title may sit under the sticky header when the failure
+// line was scrolled to the top, so the browser scrolls it into view if needed; its `scroll-margin-top` keeps it
+// below the header. The button comes back where it was, so that focus keeps the scroll position.
 const titleEl = ref<HTMLElement | null>(null);
 const retryEl = ref<HTMLElement | null>(null);
 const retrying = ref(false);
@@ -90,7 +92,7 @@ const libraryFailed = computed(
 function retryLibrary() {
   retrying.value = true;
   ctx.retryFrameworkChunks();
-  nextTick(() => titleEl.value?.focus({ preventScroll: true }));
+  nextTick(() => titleEl.value?.focus());
 }
 const libraryState = computed(() => {
   if (!props.node.library) return "none";
