@@ -161,8 +161,9 @@ start when the reader leaves the view rather than when the offer appears.
   storing the answer, which is what makes the written-back array the whole
   migration. A page the map cannot place keeps no `group` at all, so a category
   added for it later does reach it on the next read.
-- Three keys hold the reader's arrangement, so clearing site data loses the
-  grouping along with the favorites. They are in this browser either way.
+- Four keys hold the reader's arrangement, the group order among them, so
+  clearing site data loses the arrangement along with the favorites. They are
+  in this browser either way.
 - The default sidebar, with the preview off, now lists every favorite in its
   flat section rather than the first twenty. That section is collapsed until
   the reader opens it, and it scrolls with the sidebar, so a long list costs
@@ -207,9 +208,10 @@ start when the reader leaves the view rather than when the offer appears.
   A map group disappears when its last favorite goes, and comes back with the
   next page from that service.
 - The store grew from four operations to a dozen, and undo is a snapshot of the
-  three stored values rather than per-action inverse logic. A snapshot is what
-  makes "Undo" after a group delete restore the favorites, the group name and
-  the alias together, which three separate inverses would have to keep in step.
+  stored values — the favorites, the reader's groups, the aliases and the group
+  order — rather than per-action inverse logic. A snapshot is what makes "Undo"
+  after a group delete restore the favorites, the group name, the alias and the
+  places they held together, which separate inverses would have to keep in step.
 - The view's own code is fetched on demand. Nothing it draws is in the server
   HTML and it renders only on an API page, so the theme loads the component
   with a dynamic import. Measured on the fixture build `npx projen docs:e2e`

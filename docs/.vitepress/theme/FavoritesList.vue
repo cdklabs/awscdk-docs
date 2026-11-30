@@ -35,6 +35,9 @@ import {
   type FavoritesUndo,
 } from "./favorites";
 import { pageHref } from "./page-href";
+// The rules only this component's markup matches. VitePress builds one
+// stylesheet for the site, so this is for reading, not for loading.
+import "./favorites-reorder.css";
 
 /** How long an Undo offer stays, in milliseconds. */
 const TOAST_MS = 8000;
@@ -626,12 +629,36 @@ watch(viewShown, (shown) => {
 /**
  * The mode belongs to the drawer width: the Reorder button, the taller rows
  * and the touch areas are all below the breakpoint. A window that grows past
- * it leaves the mode, without reaching for a button that is no longer shown.
+ * it leaves the mode, and hands focus to the row or heading the reader was on,
+ * since the control they held is one the mode drew.
  */
 function onDrawerWidthChange(event: MediaQueryListEvent): void {
-  if (!event.matches) {
-    reordering.value = false;
+  if (event.matches || !reordering.value) {
+    return;
   }
+  const active = document.activeElement;
+  const held = isInView(active);
+  const row =
+    active instanceof HTMLElement
+      ? active.closest<HTMLElement>("[data-fav-row]")?.dataset.favRow
+      : undefined;
+  const group =
+    active instanceof HTMLElement
+      ? active.closest<HTMLElement>("[data-fav-group-name]")?.dataset.favGroupName
+      : undefined;
+  reordering.value = false;
+  if (!held) {
+    return;
+  }
+  void nextTick(() => {
+    if (row && focus(`[data-fav-link="${cssEscape(row)}"]`)) {
+      return;
+    }
+    if (group && focus(`[data-fav-group="${cssEscape(group)}"]`)) {
+      return;
+    }
+    focus(".favorites-new-group");
+  });
 }
 
 /**
@@ -1447,7 +1474,9 @@ function cssEscape(value: string): string {
                 class="favorites-group-toggle"
                 :data-fav-group="group.name"
                 :aria-expanded="!isCollapsed(group.name)"
-                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                :aria-keyshortcuts="
+                  group.name === UNGROUPED ? undefined : 'Alt+ArrowUp Alt+ArrowDown'
+                "
                 @click="toggleGroup(group.name)"
                 @keydown="onGroupKey($event, group.name)"
               >

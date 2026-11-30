@@ -697,7 +697,10 @@ export class FavoritesStore {
     if (sameName(was, name) && rows.findIndex((entry) => entry.path === key) === at) {
       return undefined;
     }
-    const moved = { ...current, group };
+    // The field is written only on a real change of group: for Ungrouped it
+    // would otherwise turn an absent group into an explicit null, which says
+    // the reader put it there and shuts the map out.
+    const moved = sameName(was, name) ? current : { ...current, group };
     const seats = [...without];
     seats.splice(at, 0, moved);
     this.entries = this.entries.filter((entry) => entry.path !== key);

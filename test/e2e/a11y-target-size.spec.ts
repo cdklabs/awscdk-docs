@@ -175,6 +175,14 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
           .getByRole('button', { name: /^Actions for / })
           .evaluate((el) => getComputedStyle(el, '::before').height);
         expect(parseFloat(overlay)).toBeGreaterThanOrEqual(40);
+
+        // Reorder mode draws controls of its own: a bar with Done, and an
+        // arrow pair on every row and named heading.
+        await page.keyboard.press('Escape');
+        await page.locator('.favorites-section').getByRole('button', { name: 'Reorder' }).click();
+        await expect(page.getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+        const reorder = await scan('.favorites-section');
+        expect(reorder, `target-size violations in Reorder mode at ${width}px:\n${reorder}`).toBe('');
       }
     });
   }

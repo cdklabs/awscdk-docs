@@ -1910,6 +1910,9 @@ test.describe('grouped favorites view', () => {
       await openDrawer(page);
       await view(page).getByRole('button', { name: 'Reorder' }).click();
       await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+      await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic')
+        .getByRole('button', { name: 'Move Topic (SNS) up' })
+        .focus();
 
       await page.setViewportSize({ width: 1280, height: 900 });
       // Only the drawer has the taller rows and the finger-sized areas these
@@ -1917,6 +1920,10 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toHaveCount(0);
       await expect(view(page).locator('.favorites-step')).toHaveCount(0);
       await expect(view(page).getByRole('link')).toHaveCount(3);
+      // The button the reader held is gone, so its row's link takes the focus.
+      await expect(
+        view(page).locator('[data-fav-link="/v2/docs/aws-cdk-lib.aws_sns.Topic"]'),
+      ).toBeFocused();
     });
 
     test('the mode shows arrow buttons on rows and groups, and no handle before it', async ({

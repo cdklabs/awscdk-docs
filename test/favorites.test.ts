@@ -607,6 +607,21 @@ describe('favorite pages', () => {
       ]);
     });
 
+    test('a drop inside Ungrouped leaves the group field alone, so the map can still place it', () => {
+      const storage = new FakeStorage();
+      const store = new FavoritesStore(storage);
+      // Two pages the map cannot place, so both sit in Ungrouped unasked.
+      store.add({ path: '/v2/docs/aws-cdk-lib.aws_scn.Thing', title: 'Thing' });
+      store.add({ path: '/v2/docs/aws-cdk-lib.aws_scn.Other', title: 'Other' });
+      expect(store.placeRow('/v2/docs/aws-cdk-lib.aws_scn.Thing', null, 0)?.group).toBe(UNGROUPED);
+
+      expect(shown(store)).toEqual([[UNGROUPED, ['Thing', 'Other']]]);
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!)).toEqual([
+        { path: '/v2/docs/aws-cdk-lib.aws_scn.Thing', title: 'Thing' },
+        { path: '/v2/docs/aws-cdk-lib.aws_scn.Other', title: 'Other' },
+      ]);
+    });
+
     test('a group moves one place and the order is stored', () => {
       const { store, storage } = withThree();
       expect(store.moveGroup('Storage', -1)).toEqual({
