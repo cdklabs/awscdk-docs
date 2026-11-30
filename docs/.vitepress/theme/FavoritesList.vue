@@ -128,6 +128,17 @@ const visible = computed(() =>
 /** The Undo shortcut is shown only where there are keys to press it on. */
 const shortcutShown = computed(() => !touchOnly.value);
 
+/** Mac spells the Alt key ⌥, and the menu hints have to match the keyboard in front of the reader. */
+const onMac = computed(
+  () =>
+    mounted.value &&
+    typeof navigator !== "undefined" &&
+    /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent),
+);
+
+const moveUpHint = computed(() => (onMac.value ? "⌥↑" : "Alt+↑"));
+const moveDownHint = computed(() => (onMac.value ? "⌥↓" : "Alt+↓"));
+
 let unsubscribe: (() => void) | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let toastLeft = TOAST_MS;
@@ -420,6 +431,74 @@ function removeEntry(entry: FavoriteEntry): void {
   favoritesStore().remove(entry.path);
   showToast(`Removed “${rowName(entry)}” from Favorites.`, undo, entry.path);
   focusAfter(neighbor, group, nearGroup);
+}
+
+/**
+ * Move a row one place, which also carries it into the group above or below at
+ * the edges. A reorder loses nothing, so it offers no Undo of its own; it does
+ * end an open offer, whose Undo would take the move back with it.
+ */
+function moveRowBy(entry: FavoriteEntry, delta: -1 | 1): void {
+  const result = favoritesStore().moveRow(entry.path, delta);
+  if (!result) {
+    announce(`${rowName(entry)} is already ${delta === -1 ? "first" : "last"}.`);
+    return;
+  }
+  dismissToast(true);
+  announce(
+    result.crossed
+      ? `Moved ${rowName(entry)} to ${result.group}, ${result.index} of ${result.total}.`
+      : `${rowName(entry)}, ${result.index} of ${result.total} in ${result.group}.`,
+  );
+}
+
+/** Move a named group one place. Ungrouped is always last and says so. */
+function moveGroupBy(name: string, delta: -1 | 1): void {
+  if (name === UNGROUPED) {
+    announce(`${UNGROUPED} is always last.`);
+    return;
+  }
+  const result = favoritesStore().moveGroup(name, delta);
+  if (!result) {
+    announce(`${name} is already ${delta === -1 ? "first" : "last"}.`);
+    return;
+  }
+  dismissToast(true);
+  announce(`${name}, group ${result.index} of ${result.total}.`);
+}
+
+/** Whether a row has anywhere to go: the two ends of the whole view are the only stops. */
+function rowCanMove(entry: FavoriteEntry, delta: -1 | 1): boolean {
+  const rows = groups.value.flatMap((group) => group.entries);
+  const at = rows.findIndex((e) => e.path === entry.path);
+  return delta === -1 ? at > 0 : at !== -1 && at < rows.length - 1;
+}
+
+/** Whether a named group has anywhere to go. Ungrouped never moves. */
+function groupCanMove(name: string, delta: -1 | 1): boolean {
+  if (name === UNGROUPED) {
+    return false;
+  }
+  const named = groups.value.map((g) => g.name).filter((n) => n !== UNGROUPED);
+  const at = named.indexOf(name);
+  return delta === -1 ? at > 0 : at !== -1 && at < named.length - 1;
+}
+
+/** Move a row from a menu item, then hand focus back to the button that opened it. */
+function moveRowFromMenu(entry: FavoriteEntry, delta: -1 | 1): void {
+  if (!rowCanMove(entry, delta)) {
+    return;
+  }
+  closeMenu(entry.path);
+  moveRowBy(entry, delta);
+}
+
+function moveGroupFromMenu(name: string, delta: -1 | 1): void {
+  if (!groupCanMove(name, delta)) {
+    return;
+  }
+  closeMenu(name);
+  moveGroupBy(name, delta);
 }
 
 /** The row link focus should land on after `entry` goes: the next row, else the previous. */
@@ -757,10 +836,26 @@ function undoLast(moveFocus = true): void {
   });
 }
 
+/** Alt and the arrows on a group heading or its ⋯ move the group. */
+function onGroupKey(event: KeyboardEvent, name: string): void {
+  if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
+    return;
+  }
+  event.preventDefault();
+  moveGroupBy(name, event.key === "ArrowUp" ? -1 : 1);
+}
+
 /** Delete removes the focused favorite; Ctrl+Z (Cmd+Z) takes the Undo the toast offers. */
 function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
   // A name field has its own undo, and Delete there edits text.
   if (event.target instanceof HTMLInputElement) {
+    return;
+  }
+  // Alt and the arrows move what has focus. Prevented, or the page scrolls and
+  // the browser treats the chord as a step through history.
+  if (entry && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+    event.preventDefault();
+    moveRowBy(entry, event.key === "ArrowUp" ? -1 : 1);
     return;
   }
   // Shift or Alt makes it another chord, Ctrl+Shift+Z being redo.
@@ -913,7 +1008,9 @@ function cssEscape(value: string): string {
                 class="favorites-group-toggle"
                 :data-fav-group="group.name"
                 :aria-expanded="!isCollapsed(group.name)"
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 @click="toggleGroup(group.name)"
+                @keydown="onGroupKey($event, group.name)"
               >
                 <span
                   class="favorites-caret"
@@ -935,6 +1032,7 @@ function cssEscape(value: string): string {
                 :aria-expanded="menuOpen('group', group.name)"
                 @click="toggleFor('group', group.name)"
                 @keydown.down.prevent="openFor('group', group.name)"
+                @keydown="onGroupKey($event, group.name)"
               >
                 <span aria-hidden="true">⋯</span>
               </button>
@@ -948,6 +1046,26 @@ function cssEscape(value: string): string {
               >
                 <button type="button" role="menuitem" class="favorites-menu-item" @click="startRename(group.name)">
                   Rename
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="favorites-menu-item"
+                  aria-keyshortcuts="Alt+ArrowUp"
+                  :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
+                  @click="moveGroupFromMenu(group.name, -1)"
+                >
+                  Move group up<span class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="favorites-menu-item"
+                  aria-keyshortcuts="Alt+ArrowDown"
+                  :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
+                  @click="moveGroupFromMenu(group.name, 1)"
+                >
+                  Move group down<span class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
                 </button>
                 <button type="button" role="menuitem" class="favorites-menu-item" @click="removeGroup(group.name)">
                   Delete group
@@ -1009,6 +1127,27 @@ function cssEscape(value: string): string {
                 @keydown="onMenuKey($event, entry.path)"
               >
                 <template v-if="openMenu?.level === 'menu'">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="favorites-menu-item"
+                    aria-keyshortcuts="Alt+ArrowUp"
+                    :aria-disabled="rowCanMove(entry, -1) ? undefined : 'true'"
+                    @click="moveRowFromMenu(entry, -1)"
+                  >
+                    Move up<span class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="favorites-menu-item"
+                    aria-keyshortcuts="Alt+ArrowDown"
+                    :aria-disabled="rowCanMove(entry, 1) ? undefined : 'true'"
+                    @click="moveRowFromMenu(entry, 1)"
+                  >
+                    Move down<span class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
+                  </button>
+                  <hr class="favorites-menu-divider" />
                   <button
                     type="button"
                     role="menuitem"

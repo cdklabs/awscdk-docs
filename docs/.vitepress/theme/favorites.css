@@ -387,6 +387,27 @@
   margin-left: auto;
 }
 
+/* The key that does the same as the item, on the right of it. Hidden below the
+   drawer breakpoint, where there is no keyboard to press it on. */
+.favorites-menu-key {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--explorer-sub-raised);
+  font-size: 12px;
+}
+
+@media (max-width: 959px) {
+  .favorites-menu-key {
+    display: none;
+  }
+}
+
+/* An item with nowhere to move to stays in the arrow-key order and says so. */
+.favorites-menu-item[aria-disabled="true"] {
+  color: var(--vp-c-text-3);
+  cursor: default;
+}
+
 .favorites-menu-check {
   display: inline-flex;
   width: 14px;

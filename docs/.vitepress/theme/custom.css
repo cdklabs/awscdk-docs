@@ -74,6 +74,13 @@
      test/theme.test.ts. */
   --explorer-sub: #424650;
 
+  /* The same quiet text, raised onto `--vp-c-bg`: the menu key hints, the
+     service on a dragged card and the Reorder bar's hint. `--explorer-sub` is
+     tuned for the sidebar surface and reaches only 6.86:1 there in dark mode;
+     this value reaches 7.88:1. Light mode keeps the same ink. Pinned in
+     test/theme.test.ts. */
+  --explorer-sub-raised: #424650;
+
   /* The Favorites view bounds its menus, toast and name fields with this, at
      4.58:1 or more on their own backgrounds. Its quiet text takes
      `--explorer-sub` above. */
@@ -124,6 +131,10 @@
 
   /* 7.48:1 on the sidebar surface, where `--vp-c-text-2` is 6.45:1. */
   --explorer-sub: #a4a4ad;
+
+  /* Lighter than `--explorer-sub`, which this scheme needs on the raised
+     surfaces: 7.88:1 on `--vp-c-bg`, where `--explorer-sub` is 6.86:1. */
+  --explorer-sub-raised: #b0b0b8;
 
   /* Shadowed, or the light value wins here too and the Favorites view's menu
      and toast edges go dark on dark. 4.7:1 in this scheme. */

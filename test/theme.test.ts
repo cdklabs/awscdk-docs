@@ -138,6 +138,18 @@ describe('CDK brand theme', () => {
         expect(contrast(cssVar(block(), '--explorer-sub'), cssVar(block(), '--vp-c-bg'))).toBeGreaterThanOrEqual(AA);
       });
 
+      // The grouped Favorites view raises the same quiet ink onto `--vp-c-bg` for the menu key hints, the
+      // dragged card's service line and the Reorder bar's hint. The view's target there is 7:1, which
+      // `--explorer-sub` misses in dark mode at 6.86:1.
+      test.each([
+        ['light', () => lightBlock],
+        ['dark', () => darkBlock],
+      ])('%s mode: --explorer-sub-raised reaches 7:1 on the raised surface', (_mode, block) => {
+        expect(
+          contrast(cssVar(block(), '--explorer-sub-raised'), cssVar(block(), '--vp-c-bg')),
+        ).toBeGreaterThanOrEqual(7);
+      });
+
       // The grouped Favorites view bounds its menus, toast, name fields and shortcut hint with `--fv-edge`. They
       // are painted on `--vp-c-bg`, and a border that carries meaning needs 3:1; the token's own comments claim
       // 4.58:1 light and 4.7:1 dark.
