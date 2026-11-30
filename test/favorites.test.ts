@@ -905,6 +905,28 @@ describe('favorite pages', () => {
       expect(shown(store)).toEqual([['Ungrouped', ['Bucket', 'Thing', 'Queue']]]);
     });
 
+    test('two spellings of one group name are one group', () => {
+      const storage = new FakeStorage();
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: queue.path, title: 'Queue', group: 'storage' },
+          { path: topic.path, title: 'Topic', group: 'storage' },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+      expect(shown(store)).toEqual([['Storage', ['Bucket', 'Queue', 'Topic']]]);
+
+      // Two groups overlapping seats would lose a row here and store another twice.
+      store.moveRow(topic.path, -1);
+      expect(shown(store)).toEqual([['Storage', ['Bucket', 'Topic', 'Queue']]]);
+      const paths = (JSON.parse(storage.getItem(STORAGE_KEY)!) as { path: string }[]).map(
+        (e) => e.path,
+      );
+      expect([...paths].sort()).toEqual([bucket.path, queue.path, topic.path].sort());
+    });
+
     test('a reader with no favorites gets nothing written', () => {
       const storage = new FakeStorage();
       new FavoritesStore(storage);

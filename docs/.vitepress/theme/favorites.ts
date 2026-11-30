@@ -861,6 +861,12 @@ export class FavoritesStore {
   }
 
   private read(): FavoriteEntry[] {
+    // One spelling per group name, the reader's group list first, then the
+    // first spelling each name arrives in.
+    const spelling = new Map<string, string>();
+    for (const name of this.groups) {
+      spelling.set(name.toLowerCase(), name);
+    }
     const parsed = this.readArray(STORAGE_KEY);
     return parsed
       .filter(
@@ -876,15 +882,31 @@ export class FavoritesStore {
           title: e.title,
         };
         if (e.group === null || (typeof e.group === "string" && e.group !== "")) {
-          // A stored case variant of Ungrouped is that one group, not a named
-          // one. The lists that gather a group's rows match the name exactly,
-          // so a variant would sit outside every group's seats and a reseat
-          // would write over it.
           entry.group =
-            typeof e.group === "string" && sameName(e.group, UNGROUPED) ? null : e.group;
+            typeof e.group === "string" ? this.oneSpelling(e.group, spelling) : e.group;
         }
         return entry;
       });
+  }
+
+  /**
+   * The one spelling a group name goes by, and no group at all for a variant of
+   * Ungrouped. A group's rows are gathered by its exact name while the seats
+   * they hold are found case-insensitively, so two spellings of one name would
+   * show as two groups whose seats overlap, and a reseat of either would write
+   * over rows of the other.
+   */
+  private oneSpelling(name: string, spelling: Map<string, string>): string | null {
+    if (sameName(name, UNGROUPED)) {
+      return null;
+    }
+    const key = name.toLowerCase();
+    const first = spelling.get(key);
+    if (first !== undefined) {
+      return first;
+    }
+    spelling.set(key, name);
+    return name;
   }
 
   private readGroups(): string[] {
