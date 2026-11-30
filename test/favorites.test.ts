@@ -651,6 +651,29 @@ describe('favorite pages', () => {
       ]);
     });
 
+    test('a drop inside a group leaves the other groups’ seats alone', () => {
+      const storage = new FakeStorage();
+      // Application integration's two rows sit either side of Storage's row.
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: topic.path, title: 'Topic', group: 'Application integration' },
+        ]),
+      );
+      storage.setItem(
+        GROUP_ORDER_STORAGE_KEY,
+        JSON.stringify(['Application integration', 'Storage']),
+      );
+      const store = new FavoritesStore(storage);
+
+      expect(store.placeRow(queue.path, 'Application integration', 2)?.index).toBe(2);
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Topic', 'Bucket', 'Queue']);
+    });
+
     test('a drop into Ungrouped takes it like any group', () => {
       const { store } = withThree();
       expect(store.placeRow(bucket.path, null, 0)?.group).toBe(UNGROUPED);
