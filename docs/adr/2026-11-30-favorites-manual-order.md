@@ -69,9 +69,11 @@ itself to; the new value reaches 7.88:1. A test pins both.
 
 ## Consequences
 
-- The preview-off sidebar section lists favorites in the stored order, which
-  after the migration is the grouped view's order with the headings left out.
-  That section has no reordering of its own.
+- The preview-off sidebar section lists favorites in the stored array order,
+  which matches the grouped view right after the migration, but not once the
+  reader has moved a group or sent a row into another group: a group's seats in
+  the array stay where they are, and a row that changes group takes the last
+  seat. That section has no reordering of its own.
 - Undo of a removal or of a group delete restores the positions too, because
   the snapshot carries the array and the group order together.
 - Deleting a group sends its rows to the end of Ungrouped in their own order,

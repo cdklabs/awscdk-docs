@@ -730,8 +730,18 @@ function aimDrop(x: number, y: number): void {
   dropGroup.value = null;
 }
 
-/** The group a row or heading element belongs to, read from the DOM the view wrote. */
-function groupOfRow(element: HTMLElement): string {
+/**
+ * The seat a drop means to the store. `dropAt` counts the rows as they are
+ * drawn, the dragged row among them, while the store counts the seats left
+ * once that row has gone: a drop below its own place is one seat lower.
+ */
+function dropIndex(path: string, target: { group: string; index: number }): number {
+  const rows = groups.value.find((g) => g.name === target.group)?.entries ?? [];
+  const from = rows.findIndex((entry) => entry.path === path);
+  return from !== -1 && from < target.index ? target.index - 1 : target.index;
+}
+
+/** The group a row or heading element belongs to, read from the DOM the view wrote. */function groupOfRow(element: HTMLElement): string {
   const list = element.closest<HTMLElement>(".favorites-group");
   return list?.dataset.favGroupName ?? UNGROUPED;
 }
@@ -771,7 +781,11 @@ function onDragUp(): void {
     return;
   }
   const result = target
-    ? favoritesStore().placeRow(path, target.group === UNGROUPED ? null : target.group, target.index)
+    ? favoritesStore().placeRow(
+        path,
+        target.group === UNGROUPED ? null : target.group,
+        dropIndex(path, target),
+      )
     : group
       ? favoritesStore().placeRow(
           path,
@@ -796,8 +810,7 @@ function onDragUp(): void {
   });
 }
 
-/** Escape leaves the row where it was, like a release outside the view. */
-function onDragKey(event: KeyboardEvent): void {
+/** Escape leaves the row where it was, like a release outside the view. */function onDragKey(event: KeyboardEvent): void {
   if (event.key === "Escape") {
     event.preventDefault();
     cancelDrag();
@@ -1290,7 +1303,6 @@ function cssEscape(value: string): string {
           v-if="entries.length > 0 && !reordering"
           type="button"
           class="favorites-reorder"
-          aria-pressed="false"
           @click="startReorder()"
         >
           <svg

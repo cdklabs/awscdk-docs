@@ -1331,6 +1331,35 @@ test.describe('grouped favorites view', () => {
       ]);
     });
 
+    test('a drag down lands in the gap the line showed, not the one below it', async ({ page }) => {
+      await openView(page, [
+        ...STARRED,
+        { path: '/v2/docs/aws-cdk-lib.aws_sqs.QueuePolicy', title: 'Policy' },
+      ]);
+      // Application integration holds Policy, Queue and Topic, A to Z.
+      await expect(page.getByRole('list', { name: 'Application integration' })
+        .locator('.favorites-link')).toHaveText(['Policy · SQS', 'Queue · SQS', 'Topic · SNS']);
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.QueuePolicy');
+      await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue'), 'bottom');
+      await page.mouse.up();
+      await expect(page.getByRole('list', { name: 'Application integration' })
+        .locator('.favorites-link')).toHaveText(['Queue · SQS', 'Policy · SQS', 'Topic · SNS']);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Policy (SQS), 2 of 3 in Application integration.',
+      );
+
+      // A drop back on the row's own place moves nothing and says nothing.
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.QueuePolicy');
+      await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic'), 'top');
+      await page.mouse.up();
+      await expect(page.getByRole('list', { name: 'Application integration' })
+        .locator('.favorites-link')).toHaveText(['Queue · SQS', 'Policy · SQS', 'Topic · SNS']);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Policy (SQS), 2 of 3 in Application integration.',
+      );
+    });
+
     test('a drag into another group moves the row there and says so', async ({ page }) => {
       await openView(page);
 
@@ -1774,6 +1803,35 @@ test.describe('grouped favorites view', () => {
       expect(tools.newGroup.top).toBeGreaterThanOrEqual(tools.headBottom - 1);
       expect(tools.reorder.top).toBeCloseTo(tools.newGroup.top, 0);
       expect(tools.reorder.left - tools.newGroup.right).toBeCloseTo(8, 0);
+    });
+
+    test('the handle takes a finger-sized area of its own, not the whole row', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      // What a touch would land on. The grip's area is drawn by a pseudo
+      // element, which hit-tests as the grip itself.
+      const hits = await view(page).evaluate((root) => {
+        const label = (x: number, y: number) => {
+          const hit = document.elementFromPoint(x, y);
+          const own = hit?.closest('.favorites-handle, .favorites-step, .favorites-link');
+          return own?.getAttribute('class') ?? (hit?.tagName ?? 'none');
+        };
+        const row = root.querySelectorAll('.favorites-item')[1];
+        const grip = row.querySelector('.favorites-handle')!.getBoundingClientRect();
+        const title = row.querySelector('.favorites-link')!.getBoundingClientRect();
+        const down = row.querySelectorAll('.favorites-step')[1].getBoundingClientRect();
+        return {
+          grip: label(grip.x + grip.width / 2, grip.y + grip.height / 2),
+          title: label(title.x + title.width / 2, title.y + title.height / 2),
+          lowerEdgeOfDown: label(down.x + down.width / 2, down.bottom - 1),
+        };
+      });
+
+      expect(hits.grip).toContain('favorites-handle');
+      // A swipe that starts on the title belongs to the drawer, not to a drag.
+      expect(hits.title).toContain('favorites-link');
+      expect(hits.lowerEdgeOfDown).toContain('favorites-step');
     });
 
     test('an arrow button moves a row and keeps the focus to move it again', async ({ page }) => {

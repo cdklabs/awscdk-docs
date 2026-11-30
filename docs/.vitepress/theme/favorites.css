@@ -676,8 +676,9 @@
   transform: translateY(-50%);
 }
 
-.favorites-handle-card {
-  position: static;
+/* The card's own grip, which the row rule would otherwise keep hidden. It stays
+   in the card's left padding, so the title does not shift for it. */
+.favorites-drag-card .favorites-handle-card {
   opacity: 1;
   color: var(--vp-c-text-1);
 }
@@ -870,9 +871,11 @@
   cursor: default;
 }
 
-/* In the mode the handle is always there and takes a finger-sized area. */
+/* In the mode the handle is always there and takes a finger-sized area. Its own
+   box is what the area grows from, so it does not reach over the row. */
 .favorites-grouped .favorites-handle-mode {
-  position: static;
+  position: relative;
+  top: 0;
   width: 16px;
   height: 28px;
   opacity: 1;

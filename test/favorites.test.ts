@@ -709,7 +709,7 @@ describe('favorite pages', () => {
     });
 
     test('a name in the order that no group answers to is dropped on the next write', () => {
-      const { store, storage } = withThree();
+      const { storage } = withThree();
       storage.setItem(
         GROUP_ORDER_STORAGE_KEY,
         JSON.stringify(['Storage', 'Gone', 'Application integration']),
@@ -721,6 +721,36 @@ describe('favorite pages', () => {
         'Application integration',
       ]);
       expect(shown(next).map(([name]) => name)).toEqual(['Storage', 'Application integration']);
+    });
+
+    test('a reorder in another tab arrives on reload, and is not written back over', () => {
+      const { store, storage } = withThree();
+      const other = new FavoritesStore(storage);
+      other.moveGroup('Storage', -1);
+
+      const before = store.revision();
+      store.reload();
+      expect(shown(store).map(([name]) => name)).toEqual(['Storage', 'Application integration']);
+      expect(store.revision()).not.toBe(before);
+
+      // The reloaded tab's own next write keeps the order it just read.
+      store.moveRow(queue.path, 1);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Storage',
+        'Application integration',
+      ]);
+    });
+
+    test('a group that loses its last row and gets one back takes its A to Z place', () => {
+      const { store, storage } = withThree();
+      store.moveGroup('Storage', -1);
+      store.remove(bucket.path);
+      store.add(bucket);
+      expect(shown(store).map(([name]) => name)).toEqual(['Application integration', 'Storage']);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Application integration',
+        'Storage',
+      ]);
     });
   });
 

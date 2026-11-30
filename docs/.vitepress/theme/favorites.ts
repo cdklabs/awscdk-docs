@@ -748,6 +748,7 @@ export class FavoritesStore {
     this.groups = this.readGroups();
     this.aliases = this.readAliases();
     this.collapsedGroups = this.readCollapsedGroups();
+    this.groupOrder = this.readGroupOrder();
     this.entries = this.read();
     this.placeUnplaced();
     if (JSON.stringify(this.snapshot()) !== before) {
@@ -881,7 +882,7 @@ export class FavoritesStore {
     );
   }
 
-  /** The stored group order, or undefined when the key is absent, which is what the migration looks for. */
+  /** The stored group order, or an empty list when the key is absent or not an array. */
   private readGroupOrder(): string[] {
     const raw = this.storage?.getItem(GROUP_ORDER_STORAGE_KEY);
     if (raw === null || raw === undefined) {
@@ -958,10 +959,13 @@ export class FavoritesStore {
 
   private persist(): void {
     this.changes += 1;
+    // Pruned in memory as well as on the way out, so a group that comes back
+    // in this session takes the same place it would take after a reload.
+    this.groupOrder = this.orderToStore();
     this.write(STORAGE_KEY, this.entries);
     this.write(GROUPS_STORAGE_KEY, this.groups);
     this.write(ALIASES_STORAGE_KEY, this.aliases);
-    this.write(GROUP_ORDER_STORAGE_KEY, this.orderToStore());
+    this.write(GROUP_ORDER_STORAGE_KEY, this.groupOrder);
     this.notify();
   }
 
