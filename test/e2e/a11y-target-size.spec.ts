@@ -170,9 +170,12 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
           .evaluate((el) => {
             const own = el.getBoundingClientRect();
             const area = getComputedStyle(el, '::before');
+            // The overlay's offsets are negative where it reaches past the
+            // handle, so they are subtracted. A positive inset shrinks the
+            // target instead, and must not read as growth.
             return {
-              width: own.width + Math.abs(parseFloat(area.left)) + Math.abs(parseFloat(area.right)),
-              height: own.height + Math.abs(parseFloat(area.top)) + Math.abs(parseFloat(area.bottom)),
+              width: Math.max(own.width, own.width - parseFloat(area.left) - parseFloat(area.right)),
+              height: Math.max(own.height, own.height - parseFloat(area.top) - parseFloat(area.bottom)),
             };
           });
         expect(grip.width).toBeGreaterThanOrEqual(24);
