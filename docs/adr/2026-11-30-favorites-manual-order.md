@@ -65,10 +65,14 @@ auto-scrolling is wider there, 48px against 40, because a finger aims less
 precisely than a pointer. Group headings have no handle in any of them: an open
 group is too tall to aim at, and groups move rarely.
 
-**A reorder offers no Undo.** Nothing is lost by it and the same control moves
-the row back, so a toast after every arrow press would only repeat what the
-live region already said. A reorder does end an open offer, whose Undo would
-take the move back with it.
+**A reorder offers no Undo.** The same control moves the row on again, and a
+toast after every arrow press would only repeat what the live region already
+said. One corner is not symmetric: a row stepped or dragged out of a map group
+it was the only row in empties that group, and an empty map group disappears,
+as the grouped record says, so the reverse step has no group to go back into.
+The reader can still carry the row anywhere, and make the group again by name,
+which is a smaller cost than a toast on every press. A reorder does end an open
+offer, whose Undo would take the move back with it.
 
 **One new token.** `--explorer-sub-raised` (`#424650` light, `#b0b0b8` dark) is
 the quiet ink on a `--vp-c-bg` surface: the menus' label and key hints, the

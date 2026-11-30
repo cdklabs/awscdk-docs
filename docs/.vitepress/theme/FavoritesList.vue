@@ -232,6 +232,9 @@ function onOutsidePointerDown(event: PointerEvent): void {
 onUnmounted(() => {
   unsubscribe?.();
   clearToastTimer();
+  // A drag in hand would otherwise keep its window listeners and its scroll
+  // timer after the view has gone.
+  endDrag();
   noHover?.removeEventListener("change", onHoverChange);
   drawerWidth?.removeEventListener("change", onDrawerWidthChange);
   drawerWatch?.disconnect();
@@ -520,8 +523,10 @@ function focusSelector(element: HTMLElement): string | undefined {
 
 /**
  * Move a row one place, which also carries it into the group above or below at
- * the edges. A reorder loses nothing, so it offers no Undo of its own; it does
- * end an open offer, whose Undo would take the move back with it.
+ * the edges. A reorder offers no Undo of its own: the same control moves the
+ * row on again. A step that empties a map group does remove it, since an empty
+ * map group does not show, and that one the step cannot take back. It does end
+ * an open offer, whose Undo would take the move back with it.
  */
 function moveRowBy(entry: FavoriteEntry, delta: -1 | 1): void {
   const result = favoritesStore().moveRow(entry.path, delta);

@@ -132,7 +132,7 @@ describe('CDK brand theme', () => {
       // The grouped Favorites view puts its quiet ink on `--vp-c-bg` panels too: the menu's "Move to group"
       // label and key hints, the toast's shortcut, the dragged card's service line and the Reorder bar's
       // hint. Those take `--explorer-sub-raised`, because the view's target there is 7:1, which the sidebar
-      // token misses in dark mode. Nothing paints `--explorer-sub` on that surface any more.
+      // token misses in dark mode.
       test.each([
         ['light', () => lightBlock],
         ['dark', () => darkBlock],
