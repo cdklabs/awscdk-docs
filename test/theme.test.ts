@@ -129,18 +129,10 @@ describe('CDK brand theme', () => {
         expect(contrast(cssVar(block(), '--explorer-sub'), cssVar(block(), '--vp-c-bg-alt'))).toBeGreaterThanOrEqual(7);
       });
 
-      // The grouped Favorites view also paints the token on `--vp-c-bg`: the menu's "Move to group" label and
-      // the toast's shortcut hint. There the target is AA, which the dark value meets at about 6.86:1.
-      test.each([
-        ['light', () => lightBlock],
-        ['dark', () => darkBlock],
-      ])('%s mode: --explorer-sub reaches AA on the menu and toast surface', (_mode, block) => {
-        expect(contrast(cssVar(block(), '--explorer-sub'), cssVar(block(), '--vp-c-bg'))).toBeGreaterThanOrEqual(AA);
-      });
-
-      // The grouped Favorites view raises the same quiet ink onto `--vp-c-bg` for the menu key hints, the
-      // dragged card's service line and the Reorder bar's hint. The view's target there is 7:1, which
-      // `--explorer-sub` misses in dark mode at 6.86:1.
+      // The grouped Favorites view puts its quiet ink on `--vp-c-bg` panels too: the menu's "Move to group"
+      // label and key hints, the toast's shortcut, the dragged card's service line and the Reorder bar's
+      // hint. Those take `--explorer-sub-raised`, because the view's target there is 7:1, which the sidebar
+      // token misses in dark mode. Nothing paints `--explorer-sub` on that surface any more.
       test.each([
         ['light', () => lightBlock],
         ['dark', () => darkBlock],

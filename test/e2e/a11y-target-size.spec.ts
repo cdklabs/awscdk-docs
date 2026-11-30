@@ -229,4 +229,43 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
 
     expect(detail, `axe violations on the filter hint:\n${detail}`).toBe('');
   });
+
+  // Reorder mode runs on any screen with no hover, not only on narrow ones,
+  // and the wide layout differs: the tools line does not wrap and the ✕ button
+  // is still drawn. The scan above never reaches it, being inside the narrow
+  // branch.
+  test.describe('wide touch screen', () => {
+    test.use({ viewport: { width: 1280, height: 900 }, hasTouch: true, isMobile: true });
+
+    test('Reorder mode meets the 24px floor here too', async ({ page }) => {
+      await page.addInitScript(() => {
+        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
+        window.localStorage.setItem('cdk-docs-explorer-view', 'favorites');
+        window.localStorage.setItem(
+          'cdk-docs:favourites',
+          JSON.stringify([
+            { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
+            { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
+            { path: '/v2/docs/constructs.Construct', title: 'Construct' },
+          ]),
+        );
+      });
+      await page.goto(TOPIC_PAGE);
+      await expect(page.locator('.favorites-static-heading')).toBeVisible();
+      await page.locator('.favorites-section').getByRole('button', { name: 'Reorder' }).click();
+      await expect(page.getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+
+      const results = await new AxeBuilder({ page })
+        .include('.favorites-section')
+        .options({ rules: { 'target-size': { enabled: true } } })
+        .withRules(['target-size'])
+        .analyze();
+      const detail = results.violations
+        .flatMap((violation) => violation.nodes)
+        .map((node) => `${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
+        .join('\n');
+
+      expect(detail, `target-size violations in Reorder mode at 1280px:\n${detail}`).toBe('');
+    });
+  });
 });

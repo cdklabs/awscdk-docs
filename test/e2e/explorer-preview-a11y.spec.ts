@@ -226,6 +226,20 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
     });
   });
 
+  // A wide screen that reports no hover runs Reorder mode too, and its layout
+  // differs from the phone's: the tools line does not wrap and the ✕ button is
+  // still drawn.
+  test.describe('wide touch screen', () => {
+    test.use({ viewport: { width: 1280, height: 900 }, hasTouch: true, isMobile: true });
+
+    test('Reorder mode has no critical or serious violations at 1280px', async ({ page }) => {
+      await open(page, { [VIEW_KEY]: 'favorites' });
+      await expect(page.locator('.favorites-static-heading')).toBeVisible();
+      await enterReorderMode(page);
+      await audit(page, 'the Favorites view in Reorder mode at 1280px');
+    });
+  });
+
   test.describe('phone', () => {
     test.use({ viewport: { width: 375, height: 760 }, hasTouch: true });
 
