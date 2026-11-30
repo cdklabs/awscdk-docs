@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE } from './fixture.js';
+import { glyphIcon, QUEUE_PAGE } from './fixture.js';
 
 // "Locate current page": a fixed sidebar control that reveals or flashes the active entry.
 test.describe('sidebar locate-current-page control', () => {
@@ -77,6 +77,7 @@ test.describe('sidebar locate-current-page control', () => {
     await waitForRevealToSettle(page);
 
     await expect(jumpButton(page)).toBeVisible();
+    expect(await glyphIcon(jumpButton(page).locator('.glyph'))).toBe('locate');
 
     // Measure at the top of the sidebar's scroll range. The header block
     // (filter, this button, favorites) is sticky, so it stays

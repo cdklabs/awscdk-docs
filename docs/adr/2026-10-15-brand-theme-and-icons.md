@@ -160,8 +160,9 @@ CSS `mask-image`, not inline SVG. An empty `aria-hidden` span
 with class `.glyph .glyph-<name>` carries the mask; `background-color:
 currentColor` paints it, so each glyph follows the theme. `glyphs.css` declares
 one `url()` per glyph, naming the `lucide-static` icon by package path
-(`url("lucide-static/icons/<name>.svg")`); a glyph not yet sourced from the
-library keeps a first-party file in `docs/.vitepress/theme/icons/`. Vite resolves each `url()` at build time and
+(`url("lucide-static/icons/<name>.svg")`). The repository draws no glyph of
+its own: every chrome glyph, like every home page icon, is a library icon. Vite
+resolves each `url()` at build time and
 inlines the small file as a data URI into the single hashed stylesheet, fetched
 once with the CSS instead of riding inline on every one of the tens of
 thousands of pages, so there is no runtime fetch and no copied library
