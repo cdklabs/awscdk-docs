@@ -1,6 +1,6 @@
 /*
   Reordering in the Favorites view: the drag handle, the dragged card, the drop
-  line, the menu key hints and the phone Reorder mode.
+  line, the menu key hints and Reorder mode.
 
   Its own file to keep favorites.css readable. VitePress builds one stylesheet
   for the whole site, so where a rule is imported does not change what a page

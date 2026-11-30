@@ -174,7 +174,7 @@ const noHover =
     ? undefined
     : window.matchMedia("(hover: none)");
 
-/** The width below which the sidebar is a drawer, which is where Reorder mode lives. */
+/** The width below which the sidebar is a drawer, and below which Reorder mode is offered whatever the input. */
 const drawerWidth =
   typeof window === "undefined" || !window.matchMedia
     ? undefined
@@ -1772,6 +1772,7 @@ function cssEscape(value: string): string {
                 <span aria-hidden="true">⋯</span>
               </button>
               <button
+                v-if="!reordering"
                 type="button"
                 class="favorites-remove"
                 :aria-label="`Remove ${rowName(entry)} from Favorites`"

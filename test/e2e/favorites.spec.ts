@@ -1830,6 +1830,9 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
       await expect(view(page).locator('.favorites-step')).toHaveCount(10);
       await expect(view(page).locator('.favorites-handle')).toHaveCount(3);
+      // A row in the mode holds its grip, its text and the two arrows, and
+      // nothing that removes a favorite by mistake.
+      await expect(view(page).getByRole('button', { name: /^Remove / })).toHaveCount(0);
       const row = (await view(page).locator('.favorites-item').first().boundingBox())!;
       expect(row.height).toBeGreaterThanOrEqual(44);
 
