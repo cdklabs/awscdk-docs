@@ -42,6 +42,9 @@ const TOAST_MS = 8000;
 /** The gap the toast keeps from the bottom of the sidebar, as the CSS sets it. */
 const TOAST_GAP = 16;
 
+/** The gap the Reorder bar keeps below itself, as the CSS sets it. */
+const REORDER_BAR_GAP = 8;
+
 /** Which menu is open: a row's (by page path) or a group heading's (by name). */
 interface OpenMenu {
   kind: "row" | "group";
@@ -167,6 +170,12 @@ const noHover =
     ? undefined
     : window.matchMedia("(hover: none)");
 
+/** The width below which the sidebar is a drawer, which is where Reorder mode lives. */
+const drawerWidth =
+  typeof window === "undefined" || !window.matchMedia
+    ? undefined
+    : window.matchMedia("(max-width: 959px)");
+
 function onHoverChange(event: MediaQueryListEvent): void {
   touchOnly.value = event.matches;
 }
@@ -192,6 +201,7 @@ onMounted(() => {
   loadServices();
   touchOnly.value = noHover?.matches ?? false;
   noHover?.addEventListener("change", onHoverChange);
+  drawerWidth?.addEventListener("change", onDrawerWidthChange);
   document.addEventListener("pointerdown", onOutsidePointerDown);
   document.addEventListener("keydown", onDocumentKey);
   window.addEventListener("blur", forgetEscape);
@@ -215,6 +225,7 @@ onUnmounted(() => {
   unsubscribe?.();
   clearToastTimer();
   noHover?.removeEventListener("change", onHoverChange);
+  drawerWidth?.removeEventListener("change", onDrawerWidthChange);
   if (typeof document !== "undefined") {
     document.removeEventListener("pointerdown", onOutsidePointerDown);
     document.removeEventListener("keydown", onDocumentKey);
@@ -222,6 +233,7 @@ onUnmounted(() => {
     const scroller = document.querySelector<HTMLElement>(".VPSidebar");
     if (scroller) {
       scroller.style.scrollPaddingBottom = "";
+      scroller.style.removeProperty("scroll-padding-top");
     }
   }
 });
@@ -532,11 +544,17 @@ function moveGroupBy(name: string, delta: -1 | 1): void {
   announce(`${name}, group ${result.index} of ${result.total}.`);
 }
 
-/** Whether a row has anywhere to go: the two ends of the whole view are the only stops. */
+/** Whether a row has anywhere to go: a neighboring row, or a neighboring group, empty or not. */
 function rowCanMove(entry: FavoriteEntry, delta: -1 | 1): boolean {
-  const rows = groups.value.flatMap((group) => group.entries);
-  const at = rows.findIndex((e) => e.path === entry.path);
-  return delta === -1 ? at > 0 : at !== -1 && at < rows.length - 1;
+  const list = groups.value;
+  const from = list.findIndex((g) => g.entries.some((e) => e.path === entry.path));
+  if (from === -1) {
+    return false;
+  }
+  const at = list[from].entries.findIndex((e) => e.path === entry.path);
+  return delta === -1
+    ? at > 0 || from > 0
+    : at < list[from].entries.length - 1 || from < list.length - 1;
 }
 
 /** Whether a named group has anywhere to go. Ungrouped never moves. */
@@ -603,6 +621,43 @@ watch(viewShown, (shown) => {
   if (!shown) {
     reordering.value = false;
   }
+});
+
+/**
+ * The mode belongs to the drawer width: the Reorder button, the taller rows
+ * and the touch areas are all below the breakpoint. A window that grows past
+ * it leaves the mode, without reaching for a button that is no longer shown.
+ */
+function onDrawerWidthChange(event: MediaQueryListEvent): void {
+  if (!event.matches) {
+    reordering.value = false;
+  }
+}
+
+/**
+ * While the bar is pinned to the top of the sidebar, the sidebar keeps its
+ * height clear when it scrolls something into view. Without that, a button
+ * under the bar counts as visible, nothing scrolls, and a keyboard reader
+ * focuses a control they cannot see. The grouped view's own rule sets the
+ * padding to 0, so this one has to be `important` to reach past it.
+ */
+watch(reordering, (on) => {
+  void nextTick(() => {
+    const scroller = document.querySelector<HTMLElement>(".VPSidebar");
+    if (!scroller) {
+      return;
+    }
+    const bar = document.querySelector<HTMLElement>(".favorites-section .favorites-reorder-bar");
+    if (on && bar) {
+      scroller.style.setProperty(
+        "scroll-padding-top",
+        `${bar.offsetHeight + REORDER_BAR_GAP}px`,
+        "important",
+      );
+    } else {
+      scroller.style.removeProperty("scroll-padding-top");
+    }
+  });
 });
 
 /**
@@ -1479,7 +1534,6 @@ function cssEscape(value: string): string {
                   type="button"
                   role="menuitem"
                   class="favorites-menu-item"
-                  aria-keyshortcuts="Alt+ArrowUp"
                   :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
                   @click="moveGroupFromMenu(group.name, -1)"
                 >
@@ -1489,7 +1543,6 @@ function cssEscape(value: string): string {
                   type="button"
                   role="menuitem"
                   class="favorites-menu-item"
-                  aria-keyshortcuts="Alt+ArrowDown"
                   :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
                   @click="moveGroupFromMenu(group.name, 1)"
                 >
@@ -1646,7 +1699,6 @@ function cssEscape(value: string): string {
                     type="button"
                     role="menuitem"
                     class="favorites-menu-item"
-                    aria-keyshortcuts="Alt+ArrowUp"
                     :aria-disabled="rowCanMove(entry, -1) ? undefined : 'true'"
                     @click="moveRowFromMenu(entry, -1)"
                   >
@@ -1656,7 +1708,6 @@ function cssEscape(value: string): string {
                     type="button"
                     role="menuitem"
                     class="favorites-menu-item"
-                    aria-keyshortcuts="Alt+ArrowDown"
                     :aria-disabled="rowCanMove(entry, 1) ? undefined : 'true'"
                     @click="moveRowFromMenu(entry, 1)"
                   >

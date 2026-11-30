@@ -666,7 +666,7 @@ describe('favorite pages', () => {
       ]);
     });
 
-    test('favorites stored before this change keep the order they showed', () => {
+    test('favorites with no stored group order keep the A to Z order on first load', () => {
       const storage = new FakeStorage();
       storage.setItem(
         STORAGE_KEY,

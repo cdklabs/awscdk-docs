@@ -298,6 +298,46 @@ test.describe('favorite pages', () => {
     await expect(page.locator('#favorites-list')).toBeHidden();
   });
 
+  // The preview-off section is the default. It reads the same stored array as
+  // the grouped view, as a flat list, so the order the grouped view writes is
+  // the order it shows.
+  test('the preview-off section lists favorites in the stored order', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (window.localStorage.getItem('cdk-docs:favourites') === null) {
+        window.localStorage.setItem(
+          'cdk-docs:favourites',
+          JSON.stringify([
+            { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
+            { path: '/v2/docs/aws-cdk-lib.aws_s3.Bucket', title: 'Bucket' },
+            { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
+          ]),
+        );
+      }
+      window.localStorage.setItem('cdk-docs:favourites:collapsed', 'false');
+    });
+    await page.goto(QUEUE_PAGE);
+
+    const list = page.locator('#favorites-list');
+    await expect(list).toBeVisible();
+    // Favorites with no stored group order are laid out group by group, rows
+    // A to Z: Application integration holds Queue and Topic, then Storage.
+    await expect(list.locator('.favorites-link')).toHaveText(['Queue', 'Topic', 'Bucket']);
+    expect(
+      await page.evaluate(() =>
+        (JSON.parse(window.localStorage.getItem('cdk-docs:favourites') ?? '[]') as {
+          title: string;
+        }[]).map((entry) => entry.title),
+      ),
+    ).toEqual(['Queue', 'Topic', 'Bucket']);
+
+    await page.reload();
+    await expect(page.locator('#favorites-list').locator('.favorites-link')).toHaveText([
+      'Queue',
+      'Topic',
+      'Bucket',
+    ]);
+  });
+
   test('unstarring removes the page from the favorites section', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
 
@@ -441,9 +481,8 @@ test.describe('grouped favorites view', () => {
         'title',
         'aws-cdk-lib.aws_sqs.Queue',
       );
-      // The map's answer is written back on the first read, and the array now
-      // holds the row order, so the first read also sorts it the way the view
-      // shows it.
+      // The map's answer is written back on the first read, and the array holds
+      // the row order, so that read also lays it out the way the view shows it.
       expect(await stored(page, FAVORITES_KEY)).toEqual([
         { path: STARRED[1].path, title: 'Queue', group: 'Application integration' },
         { path: STARRED[0].path, title: 'Topic', group: 'Application integration' },
@@ -1483,6 +1522,31 @@ test.describe('grouped favorites view', () => {
       await expect(actions).toBeFocused();
     });
 
+    test('an empty group the reader made is a place a row can move to', async ({ page }) => {
+      await openView(page, STARRED, { [GROUPS_KEY]: JSON.stringify(['Aardvark']) });
+      // The empty group sorts first, so the first row has somewhere above it.
+      await expect(view(page).locator('.favorites-group-name')).toHaveText([
+        'Aardvark',
+        'Application integration',
+        'Framework',
+      ]);
+
+      const queue = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await queue.hover();
+      await queue.getByRole('button', { name: /^Actions for Queue/ }).click();
+      await expect(queue.getByRole('menuitem', { name: 'Move up' })).not.toHaveAttribute(
+        'aria-disabled',
+      );
+      await queue.getByRole('menuitem', { name: 'Move up' }).click();
+
+      await expect(page.getByRole('list', { name: 'Aardvark' }).locator('.favorites-link')).toHaveText([
+        'Queue · SQS',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Moved Queue (SQS) to Aardvark, 1 of 1.',
+      );
+    });
+
     test('a group moves from its menu and from the keyboard, and the order is saved', async ({
       page,
     }) => {
@@ -1758,6 +1822,65 @@ test.describe('grouped favorites view', () => {
       await page.locator('.VPLocalNav button.menu').click();
       await expect(view(page).locator('.favorites-item').first()).toBeVisible();
     }
+
+    /** A list taller than the drawer, so the sidebar scrolls. */
+    const MANY = [
+      { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
+      { path: '/v2/docs/aws-cdk-lib.aws_sqs.QueuePolicy', title: 'Policy' },
+      { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
+      { path: '/v2/docs/aws-cdk-lib.aws_sns.Subscription', title: 'Subscription' },
+      { path: '/v2/docs/aws-cdk-lib.aws_lambda.Function', title: 'Function' },
+      { path: '/v2/docs/aws-cdk-lib.aws_lambda.Runtime', title: 'Runtime' },
+      { path: '/v2/docs/aws-cdk-lib.aws_s3.Bucket', title: 'Bucket' },
+      { path: '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy', title: 'BucketPolicy' },
+      { path: '/v2/docs/aws-cdk-lib.aws_ec2.Vpc', title: 'Vpc' },
+      { path: '/v2/docs/aws-cdk-lib.aws_iam.Role', title: 'Role' },
+      { path: '/v2/docs/aws-cdk-lib.aws_dynamodb.Table', title: 'Table' },
+      { path: '/v2/docs/constructs.Construct', title: 'Construct' },
+    ];
+
+    test('the pinned bar never covers the control the keyboard reaches', async ({ page }) => {
+      await openView(page, MANY);
+      await page.locator('.VPLocalNav button.menu').click();
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      // Scrolled to the end, then focus taken to a button above the fold: the
+      // sidebar keeps the bar's height clear, so the button is not under it.
+      await page.locator('.VPSidebar').evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await view(page)
+        .locator('.favorites-item')
+        .first()
+        .locator('.favorites-step')
+        .first()
+        .evaluate((el) => (el as HTMLElement).focus());
+
+      const placed = await view(page).evaluate((root) => {
+        const bar = root.querySelector('.favorites-reorder-bar')!.getBoundingClientRect();
+        const focused = document.activeElement!;
+        return {
+          barBottom: bar.bottom,
+          focusedTop: focused.getBoundingClientRect().top,
+          focusedClass: focused.getAttribute('class') ?? '',
+        };
+      });
+      expect(placed.focusedClass).toContain('favorites-step');
+      expect(placed.focusedTop).toBeGreaterThanOrEqual(placed.barBottom - 1);
+    });
+
+    test('a window grown past the drawer width leaves the mode', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+
+      await page.setViewportSize({ width: 1280, height: 900 });
+      // Only the drawer has the taller rows and the finger-sized areas these
+      // buttons need, so the mode goes with it.
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toHaveCount(0);
+      await expect(view(page).locator('.favorites-step')).toHaveCount(0);
+      await expect(view(page).getByRole('link')).toHaveCount(3);
+    });
 
     test('the mode shows arrow buttons on rows and groups, and no handle before it', async ({
       page,

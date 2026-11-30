@@ -57,9 +57,9 @@ export const ALIASES_STORAGE_KEY = "cdk-docs:favourites:aliases";
 export const COLLAPSED_GROUPS_STORAGE_KEY = "cdk-docs:favourites:collapsed-groups";
 
 /**
- * The reader's group order, in display order, Ungrouped never stored. Its
- * absence marks a reader whose favorites predate manual order: the store then
- * writes today's order once, so nothing moves under them.
+ * The reader's group order, in display order, Ungrouped never stored. An
+ * absent key marks favorites saved without one: the store then writes the
+ * order the grouped view shows for them, so that view moves nothing.
  */
 export const GROUP_ORDER_STORAGE_KEY = "cdk-docs:favourites:group-order";
 
@@ -217,7 +217,10 @@ export interface FavoriteGroup {
 /** Why a group name was refused. `ok` means it can be used. */
 export type GroupNameCheck = "ok" | "empty" | "reserved" | "too-long" | "duplicate";
 
-/** The favorites, reader groups, aliases and group order an action changed, which Undo puts back; folds are not part of it. */
+/**
+ * The favorites, reader groups, aliases and group order an action changed,
+ * which Undo puts back; folds are not part of it.
+ */
 export interface FavoritesUndo {
   entries: readonly FavoriteEntry[];
   groups: readonly string[];
@@ -339,9 +342,10 @@ export class FavoritesStore {
   }
 
   /**
-   * The view's groups: A to Z by name with Ungrouped last, each holding its
-   * favorites A to Z by title. A group the reader made stays listed while
-   * empty; Ungrouped shows only when something is in it.
+   * The view's groups: the reader's group order, then any group it does not
+   * name A to Z, with Ungrouped last. Each holds its favorites in stored-array
+   * order. A group the reader made stays listed while empty; Ungrouped shows
+   * only when something is in it.
    */
   grouped(): FavoriteGroup[] {
     const buckets = new Map<string, FavoriteEntry[]>();
@@ -894,16 +898,17 @@ export class FavoritesStore {
   }
 
   /**
-   * Writes the order once for a reader whose favorites predate it: the entries
-   * are sorted into the order the view shows today, so the first load after the
-   * change moves nothing. A key that is there but not an array is rebuilt from
-   * the groups that show, A to Z, leaving the rows alone.
+   * Writes the order once for favorites saved without one: the entries are
+   * sorted into the order the grouped view shows, so the first load after that
+   * moves nothing there. The preview-off section reads the same array as a flat
+   * list, so its rows take that order too. A key that is there but not an array
+   * is rebuilt from the groups that show, A to Z, leaving the rows alone.
    */
   private migrateOrder(): void {
     const stored = this.storage?.getItem(GROUP_ORDER_STORAGE_KEY);
     if (stored === null || stored === undefined) {
       // Nothing to migrate and nothing to write: a reader with no favorites
-      // keeps empty storage, as they had before this change.
+      // keeps empty storage.
       if (this.entries.length === 0 && this.groups.length === 0) {
         return;
       }
@@ -931,7 +936,7 @@ export class FavoritesStore {
     return [...names];
   }
 
-  /** The entries sorted the way the view showed them before manual order: groups A to Z, rows A to Z. */
+  /** The entries sorted groups A to Z with rows A to Z by title, which is the order a first load writes. */
   private inDisplayOrder(): FavoriteEntry[] {
     const groups = [...this.namedGroups()].sort(byName);
     const rank = (entry: FavoriteEntry): number => {

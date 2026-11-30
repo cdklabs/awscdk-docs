@@ -533,6 +533,9 @@
 .favorites-menu-item:focus-visible,
 .favorites-new-group:focus-visible,
 .favorites-name-input:focus-visible,
+.favorites-reorder:focus-visible,
+.favorites-reorder-done:focus-visible,
+.favorites-step:focus-visible,
 .favorites-undo:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: -2px;

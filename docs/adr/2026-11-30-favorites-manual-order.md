@@ -33,12 +33,12 @@ more is dropped on the next write, and a value that is not an array is rebuilt
 A to Z from the groups that show, without touching the rows. The key takes the
 British prefix the shipped keys already use.
 
-**The migration runs once and moves nothing.** The absence of the order key
-marks a reader whose favorites predate this change. The store then sorts the
-entries into the order the view showed before — groups A to Z, Ungrouped last,
-rows A to Z — writes the array back and writes the order. The reader sees the
-same list they saw yesterday, and the key's presence says the work is done. A
-reader with no favorites gets nothing written at all.
+**The migration runs once and moves nothing in this view.** The absence of the
+order key marks favorites saved without one. The store then sorts the entries
+into the order the grouped view showed for them — groups A to Z, Ungrouped
+last, rows A to Z — writes the array back and writes the order. The grouped
+view shows the same list it showed before, and the key's presence says the work
+is done. A reader with no favorites gets nothing written at all.
 
 **One insertion rule for everything the reader did not place.** A favorite
 added with the page star, and a row sent somewhere by `Move to group…`, goes to
@@ -69,11 +69,17 @@ itself to; the new value reaches 7.88:1. A test pins both.
 
 ## Consequences
 
-- The preview-off sidebar section lists favorites in the stored array order,
-  which matches the grouped view right after the migration, but not once the
-  reader has moved a group or sent a row into another group: a group's seats in
-  the array stay where they are, and a row that changes group takes the last
-  seat. That section has no reordering of its own.
+- The preview-off sidebar section, which is what a reader sees by default,
+  reads the same array as a flat list, so the migration re-sorts its rows once
+  into group-then-title order, and a page starred after that lands at its
+  group's A to Z place rather than at the end of the list. That is the price of
+  one stored order serving both lists, and the alternative — a second array for
+  the flat list — would mean two orders to keep in step for a section that has
+  no reordering of its own.
+- The preview-off section lists favorites in the stored array order, which
+  matches the grouped view right after the migration, but not once the reader
+  has moved a group or sent a row into another group: a group's seats in the
+  array stay where they are, and a row that changes group takes the last seat.
 - Undo of a removal or of a group delete restores the positions too, because
   the snapshot carries the array and the group order together.
 - Deleting a group sends its rows to the end of Ungrouped in their own order,
