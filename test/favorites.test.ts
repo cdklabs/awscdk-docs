@@ -692,13 +692,38 @@ describe('favorite pages', () => {
     });
 
     test('a deleted group’s rows go to the end of Ungrouped in their order', () => {
-      const { store } = withThree();
+      const { store, storage } = withThree();
       store.add(fn);
       store.move(fn.path, null);
       store.deleteGroup('Application integration');
       expect(shown(store)).toEqual([
         ['Storage', ['Bucket']],
         [UNGROUPED, ['Function', 'Queue', 'Topic']],
+      ]);
+      // And they take the seats beside Function rather than the end of the
+      // array, so Ungrouped is one run of rows in the flat list.
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title)).toEqual(
+        ['Bucket', 'Function', 'Queue', 'Topic'],
+      );
+    });
+
+    test('rows a deleted group sheds keep Ungrouped together in the array', () => {
+      const { store, storage } = withThree();
+      // A group the reader made, with a row moved into it, takes a seat after
+      // the rows that were there.
+      store.createGroup('Zebra');
+      store.move(bucket.path, 'Zebra');
+      store.move(queue.path, null);
+      store.deleteGroup('Application integration');
+
+      // Bucket holds the seat it had, and the two rows Ungrouped gains sit
+      // together after the row already there.
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Bucket', 'Queue', 'Topic']);
+      expect(shown(store)).toEqual([
+        ['Zebra', ['Bucket']],
+        [UNGROUPED, ['Queue', 'Topic']],
       ]);
     });
 

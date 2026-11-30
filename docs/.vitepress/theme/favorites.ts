@@ -571,8 +571,10 @@ export class FavoritesStore {
       rows.push({ ...entry, group: null });
       return false;
     });
-    // The group's rows go to the end of Ungrouped, keeping their own order.
-    this.entries = [...this.entries, ...rows];
+    // The group's rows go to the end of Ungrouped, keeping their own order and
+    // the seats Ungrouped already holds, so that group stays together.
+    const ungrouped = this.entries.filter((entry) => this.groupOf(entry) === UNGROUPED);
+    this.reseat(UNGROUPED, [...ungrouped, ...rows]);
     this.groups = this.groups.filter((n) => !sameName(n, name));
     this.groupOrder = this.groupOrder.filter((n) => !sameName(n, name));
     // Or a group recreated under the same name would come back folded.
