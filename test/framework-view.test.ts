@@ -1,0 +1,298 @@
+import {
+  filterSidebarTree,
+  frameworkChunks,
+  frameworkCoreItems,
+  frameworkViewTree,
+  treeHasLink,
+  unlistedFrameworkModules,
+  withChunk,
+  type ApiSidebarNode,
+} from '../docs/.vitepress/theme/api-sidebar.js';
+import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from '../src/framework-view.js';
+
+// The Framework view (docs/adr/2026-11-30-explorer-framework-view.md): the hand-kept order in
+// src/framework-view.ts, and the tree api-sidebar.ts derives from the Framework section's chunks.
+// The fixture is a small generated-shaped tree; test/api-layout.test.ts checks the same functions
+// against the real generated skeleton and chunks.
+
+const DOCS = '/v2/docs/';
+
+function leaf(id: string, extra: Partial<ApiSidebarNode> = {}): ApiSidebarNode {
+  return { text: id.split('.').pop()!, link: `${DOCS}${id}`, kind: 'class', ...extra };
+}
+function construct(id: string, level: 'L1' | 'L2' = 'L2'): ApiSidebarNode {
+  return leaf(id, { kind: 'construct', level });
+}
+function overview(id: string): ApiSidebarNode {
+  return { text: 'Overview', link: `${DOCS}${id}-readme` };
+}
+function kindGroup(text: string, items: ApiSidebarNode[]): ApiSidebarNode {
+  return { text, kindGroup: true, collapsed: true, items };
+}
+
+// The main library's chunk: its own types, two nested modules and a scoped package the view leaves out.
+const LIB_ITEMS: ApiSidebarNode[] = [
+  overview('aws-cdk-lib'),
+  kindGroup('Constructs', [
+    construct('aws-cdk-lib.App'),
+    construct('aws-cdk-lib.Stack'),
+    construct('aws-cdk-lib.CfnResource', 'L1'),
+    construct('aws-cdk-lib.CfnOutput', 'L1'),
+    construct('aws-cdk-lib.CfnHook', 'L1'),
+  ]),
+  kindGroup('Others', [
+    leaf('aws-cdk-lib.Token'),
+    leaf('aws-cdk-lib.Duration'),
+    leaf('aws-cdk-lib.Arn'),
+    leaf('aws-cdk-lib.Annotations'),
+    { text: 'Type index', link: `${DOCS}aws-cdk-lib-types` },
+  ]),
+  {
+    text: 'aws-cdk-lib.region_info',
+    collapsed: true,
+    modules: ['aws-cdk-lib.region_info'],
+    items: [overview('aws-cdk-lib.region_info'), kindGroup('Others', [leaf('aws-cdk-lib.region_info.Fact')])],
+  },
+  {
+    text: 'aws-cdk-lib.pipelines',
+    collapsed: true,
+    modules: ['aws-cdk-lib.pipelines'],
+    items: [
+      overview('aws-cdk-lib.pipelines'),
+      {
+        text: 'CodePipeline',
+        collapsed: true,
+        items: [construct('aws-cdk-lib.pipelines.CodePipeline'), kindGroup('Others', [leaf('aws-cdk-lib.pipelines.CodePipelineProps')])],
+      },
+    ],
+  },
+  {
+    text: '@aws-cdk/integ-tests-alpha',
+    collapsed: true,
+    modules: ['@aws-cdk_integ-tests-alpha'],
+    items: [overview('@aws-cdk_integ-tests-alpha'), construct('@aws-cdk_integ-tests-alpha.IntegTest')],
+  },
+];
+const TRIGGERS_ITEMS: ApiSidebarNode[] = [
+  overview('aws-cdk-lib.triggers'),
+  { text: 'Trigger', collapsed: true, items: [construct('aws-cdk-lib.triggers.Trigger'), kindGroup('Others', [leaf('aws-cdk-lib.triggers.TriggerProps')])] },
+];
+const CONSTRUCTS_ITEMS: ApiSidebarNode[] = [
+  overview('constructs'),
+  kindGroup('Constructs', [construct('constructs.Construct')]),
+  kindGroup('Mixins', [leaf('constructs.IMixin', { kind: 'mixin' })]),
+  kindGroup('Others', [leaf('constructs.Node'), leaf('constructs.Dependable')]),
+];
+const SKELETON: ApiSidebarNode[] = [
+  {
+    text: 'Framework',
+    section: true,
+    collapsed: false,
+    items: [
+      { text: 'aws-cdk-lib', collapsed: true, modules: ['aws-cdk-lib', 'aws-cdk-lib.region_info', 'aws-cdk-lib.pipelines', '@aws-cdk_integ-tests-alpha'], chunk: 'lib' },
+      { text: 'aws-cdk-lib.triggers', collapsed: true, modules: ['aws-cdk-lib.triggers'], label: 'Triggers', chunk: 'triggers' },
+      { text: 'constructs', collapsed: true, modules: ['constructs'], chunk: 'constructs' },
+    ],
+  },
+  {
+    text: 'Services',
+    section: true,
+    collapsed: false,
+    items: [{ text: 'S3', collapsed: true, modules: ['aws-cdk-lib.aws_s3'], chunk: 's3', count: 1 }],
+  },
+];
+const GROUPS = [
+  { title: 'App structure', members: ['App', 'Stack', 'Missing'] },
+  { title: 'Resources', members: ['CfnResource'] },
+  { title: 'Values and tools', members: ['Duration', 'Token'] },
+  { title: 'Nothing documented', members: ['Gone'] },
+];
+const MODULES = [
+  { section: 'aws-cdk-lib.triggers', label: 'Triggers' },
+  { section: 'aws-cdk-lib.pipelines', label: 'CDK Pipelines' },
+  { section: 'aws-cdk-lib.region_info', label: 'Region information' },
+  { section: 'aws-cdk-lib.absent', label: 'Not in this build' },
+];
+
+function loaded(): ApiSidebarNode[] {
+  let tree = withChunk(SKELETON, 'lib', LIB_ITEMS);
+  tree = withChunk(tree, 'triggers', TRIGGERS_ITEMS);
+  return withChunk(tree, 'constructs', CONSTRUCTS_ITEMS);
+}
+function links(nodes: readonly ApiSidebarNode[]): string[] {
+  return nodes.flatMap((node) => (node.items?.length ? links(node.items) : node.link ? [node.link] : []));
+}
+const texts = (nodes: readonly ApiSidebarNode[] | undefined) => (nodes ?? []).map((node) => node.text);
+
+describe('the data file', () => {
+  test('Core opens to four groups in a fixed order, the modules come most used first', () => {
+    expect(FRAMEWORK_CORE_GROUPS.map((group) => group.title)).toEqual([
+      'App structure',
+      'Resources',
+      'CloudFormation',
+      'Values and tools',
+    ]);
+    expect(FRAMEWORK_CORE_GROUPS[0].members).toEqual(['App', 'Stage', 'Stack', 'NestedStack']);
+    expect(FRAMEWORK_MODULES.map((module) => module.section)).toEqual([
+      'aws-cdk-lib.custom_resources',
+      'aws-cdk-lib.assertions',
+      'aws-cdk-lib.triggers',
+      'aws-cdk-lib.pipelines',
+      'aws-cdk-lib.cloudformation_include',
+      'aws-cdk-lib.region_info',
+      'aws-cdk-lib.cloud_assembly_schema',
+      'aws-cdk-lib.cx_api',
+    ]);
+  });
+
+  test('no member and no module is listed twice', () => {
+    const members = FRAMEWORK_CORE_GROUPS.flatMap((group) => group.members);
+    expect(new Set(members).size).toBe(members.length);
+    const sections = FRAMEWORK_MODULES.map((module) => module.section);
+    expect(new Set(sections).size).toBe(sections.length);
+    for (const module of FRAMEWORK_MODULES) expect(module.section.startsWith('aws-cdk-lib.')).toBe(true);
+  });
+});
+
+describe('frameworkCoreItems', () => {
+  test('lists the groups in the listed order, then the other constructs, then the other types once each', () => {
+    const items = frameworkCoreItems(LIB_ITEMS, GROUPS);
+    expect(texts(items)).toEqual(['App structure', 'Resources', 'Values and tools', 'Constructs', 'Types']);
+    // A group lists the members the build documents, in the listed order (not A to Z); a group with none is gone.
+    expect(texts(items[0].items)).toEqual(['App', 'Stack']);
+    expect(items[0]).toMatchObject({ part: true, count: 2 });
+    expect(texts(items[2].items)).toEqual(['Duration', 'Token']);
+    // The other constructs in tree order; a grouped one is not repeated.
+    expect(texts(items[3].items)).toEqual(['CfnOutput', 'CfnHook']);
+    expect(items[3]).toMatchObject({ part: true, count: 2 });
+    // The other types as closed kind groups, A to Z, the kind-less `Type index` row last and not counted.
+    expect(items[4]).toMatchObject({ part: true, count: 2 });
+    expect(items[4].items![0]).toMatchObject({ text: 'Others', kindGroup: true, collapsed: true, count: 2 });
+    expect(texts(items[4].items![0].items)).toEqual(['Annotations', 'Arn', 'Type index']);
+    // The nested modules and the scoped package are not Core's rows.
+    const all = links(items);
+    expect(all).not.toContain(`${DOCS}aws-cdk-lib.region_info.Fact`);
+    expect(all).not.toContain(`${DOCS}@aws-cdk_integ-tests-alpha.IntegTest`);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  test('flat: group members, then constructs, then types, with no sub-headings', () => {
+    expect(texts(frameworkCoreItems(LIB_ITEMS, GROUPS, true))).toEqual([
+      'App', 'Stack', 'CfnResource', 'Duration', 'Token', 'CfnOutput', 'CfnHook', 'Annotations', 'Arn', 'Type index',
+    ]);
+  });
+});
+
+describe('frameworkViewTree', () => {
+  test('is empty before the skeleton is loaded', () => {
+    expect(frameworkViewTree([], GROUPS, MODULES)).toEqual([]);
+  });
+
+  test('names the chunks the view fetches, in skeleton order', () => {
+    expect(frameworkChunks(SKELETON)).toEqual(['lib', 'triggers', 'constructs']);
+  });
+
+  test('two library headings over Overview, Core, Modules and the constructs rows', () => {
+    const tree = frameworkViewTree(loaded(), GROUPS, MODULES);
+    expect(tree.map((node) => [node.text, node.library])).toEqual([
+      ['AWS CDK Library', 'aws-cdk-lib'],
+      ['Constructs library', 'constructs'],
+    ]);
+    const lib = tree[0].items!;
+    expect(texts(lib)).toEqual(['Overview', 'Core', 'Modules']);
+    expect(lib[0].link).toBe(`${DOCS}aws-cdk-lib-readme`);
+    // Core counts its type rows: 3 grouped constructs, 2 grouped types, 2 other constructs, 2 other types.
+    expect(lib[1]).toMatchObject({ text: 'Core', collapsed: true, typeCount: true, count: 9 });
+    expect(lib[1].chunk).toBeUndefined();
+    expect(texts(lib[1].items)).toEqual(['App structure', 'Resources', 'Values and tools', 'Constructs', 'Types']);
+    // Modules in the data-file order, a module of its own chunk and nested ones alike; one the build lacks is skipped.
+    expect(lib[2]).toMatchObject({ text: 'Modules', part: true, count: 3 });
+    expect(lib[2].items!.map((node) => [node.text, node.label, node.subtext, node.count])).toEqual([
+      ['aws-cdk-lib.triggers', 'Triggers', 'triggers', 2],
+      ['aws-cdk-lib.pipelines', 'CDK Pipelines', 'pipelines', 2],
+      ['aws-cdk-lib.region_info', 'Region information', 'region_info', 1],
+    ]);
+    for (const module of lib[2].items!) expect(module).toMatchObject({ collapsed: true, typeCount: true });
+    // An open module: Overview, Constructs (when it has any), Types as closed kind groups.
+    expect(texts(lib[2].items![0].items)).toEqual(['Overview', 'Constructs', 'Types']);
+    expect(texts(lib[2].items![2].items)).toEqual(['Overview', 'Types']);
+    // The constructs library: the same three parts under its heading.
+    const constructs = tree[1].items!;
+    expect(texts(constructs)).toEqual(['Overview', 'Constructs', 'Types']);
+    expect(texts(constructs[2].items)).toEqual(['Mixins', 'Others']);
+  });
+
+  test('every Framework page except the scoped packages is a row, once', () => {
+    const tree = loaded();
+    const rows = links(frameworkViewTree(tree, GROUPS, MODULES));
+    const framework = tree[0].items!.flatMap((section) =>
+      (section.items ?? []).filter((node) => !node.text.startsWith('@')),
+    );
+    expect(rows.sort()).toEqual(links(framework).sort());
+    expect(new Set(rows).size).toBe(rows.length);
+    expect(rows).not.toContain(`${DOCS}@aws-cdk_integ-tests-alpha.IntegTest`);
+  });
+
+  test('a fold row whose chunk is not here yet names it and shows no count', () => {
+    const tree = frameworkViewTree(withChunk(SKELETON, 'lib', LIB_ITEMS), GROUPS, MODULES);
+    const lib = tree[0].items!;
+    expect(lib[1]).toMatchObject({ text: 'Core', count: 9 });
+    const triggers = lib[2].items![0];
+    expect(triggers).toMatchObject({ text: 'aws-cdk-lib.triggers', label: 'Triggers', chunk: 'triggers' });
+    expect(triggers.count).toBeUndefined();
+    expect(triggers.items).toBeUndefined();
+    expect(tree[1]).toMatchObject({ text: 'Constructs library', chunk: 'constructs' });
+    // Before the main chunk: Core and the nested modules name it; nothing is dropped for good.
+    const bare = frameworkViewTree(SKELETON, GROUPS, MODULES);
+    expect(texts(bare[0].items)).toEqual(['Core', 'Modules']);
+    expect(bare[0].items![0]).toMatchObject({ text: 'Core', chunk: 'lib' });
+    // Until the main chunk is here, no listed module is known to be missing, so each keeps its closed row.
+    expect(bare[0].items![1].items!.map((node) => node.chunk)).toEqual(['triggers', 'lib', 'lib', 'lib']);
+  });
+
+  test('flat: fold rows hold one flat list each and the module rows sit under the heading', () => {
+    const tree = frameworkViewTree(loaded(), GROUPS, MODULES, true);
+    const lib = tree[0].items!;
+    expect(texts(lib)).toEqual(['Overview', 'Core', 'aws-cdk-lib.triggers', 'aws-cdk-lib.pipelines', 'aws-cdk-lib.region_info']);
+    expect(lib[1].items!.every((node) => node.link !== undefined)).toBe(true);
+    expect(texts(lib[2].items)).toEqual(['Overview', 'Trigger', 'TriggerProps']);
+    expect(texts(tree[1].items)).toEqual(['Overview', 'Construct', 'IMixin', 'Dependable', 'Node']);
+  });
+
+  test('the filter keeps a fold row with matching rows, a fold row whose name matches with all, and never a bare heading', () => {
+    const tree = frameworkViewTree(loaded(), GROUPS, MODULES, true);
+    const matches = (text: string, term: string) => text.toLowerCase().includes(term);
+    // `stack` matches a Core row only: the Constructs library heading goes, Core keeps the one row.
+    const stack = filterSidebarTree(tree, ['stack'], matches);
+    expect(texts(stack)).toEqual(['AWS CDK Library']);
+    expect(texts(stack[0].items)).toEqual(['Core']);
+    expect(texts(stack[0].items![0].items)).toEqual(['Stack']);
+    // A module's label or id keeps all of its rows.
+    const pipelines = filterSidebarTree(tree, ['cdk pipelines'.split(' ')[1]], matches);
+    expect(texts(pipelines[0].items)).toEqual(['aws-cdk-lib.pipelines']);
+    expect(texts(pipelines[0].items![0].items)).toEqual(['Overview', 'CodePipeline', 'CodePipelineProps']);
+    // The library heading's own name is no match: `library` finds nothing.
+    expect(filterSidebarTree(tree, ['library'], matches)).toEqual([]);
+    // A row of the constructs library is listed under its heading.
+    const node = filterSidebarTree(tree, ['node'], matches);
+    expect(node.map((n) => n.text)).toEqual(['Constructs library']);
+    expect(texts(node[0].items)).toEqual(['Node']);
+  });
+
+  test('treeHasLink says whether Locate current page has a target', () => {
+    const tree = frameworkViewTree(loaded(), GROUPS, MODULES);
+    expect(treeHasLink(tree, 'v2/docs/aws-cdk-lib.Stack')).toBe(true);
+    expect(treeHasLink(tree, 'v2/docs/aws-cdk-lib-readme')).toBe(true);
+    expect(treeHasLink(tree, 'v2/docs/aws-cdk-lib.pipelines.CodePipelineProps')).toBe(true);
+    expect(treeHasLink(tree, 'v2/docs/constructs.Node')).toBe(true);
+    expect(treeHasLink(tree, 'v2/docs/aws-cdk-lib.aws_s3.Bucket')).toBe(false);
+    expect(treeHasLink(tree, 'v2/docs/@aws-cdk_integ-tests-alpha.IntegTest')).toBe(false);
+  });
+
+  test('unlistedFrameworkModules names a main-library module the data file does not know', () => {
+    const tree = loaded();
+    expect(unlistedFrameworkModules(tree, MODULES)).toEqual([]);
+    expect(unlistedFrameworkModules(tree, MODULES.slice(0, 2))).toEqual(['aws-cdk-lib.region_info']);
+    expect(unlistedFrameworkModules(SKELETON, MODULES)).toEqual([]);
+  });
+});

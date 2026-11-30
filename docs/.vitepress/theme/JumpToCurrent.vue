@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // "Locate current page" asks the API sidebar to reveal the active entry or flash it when already visible.
 //
-// In the Explorer's Services view a page that is in no service (a framework or `constructs` page) has nothing to
-// locate: the control stays in place and focusable but is dimmed (`aria-disabled`, not `disabled`, so keyboard
+// In the Explorer's Services view a page that is in no service (a framework or `constructs` page), and in its
+// Framework view a page that is in no part of that view (a service page), has nothing to locate: the control stays in place and focusable but is dimmed (`aria-disabled`, not `disabled`, so keyboard
 // focus still reaches it), activation does nothing, and a tooltip says why. The tooltip shows on hover, on
 // keyboard focus and on activation; it stays while the pointer is over the control or the tooltip (the hover
 // handlers sit on the root that holds both, and the tooltip bridges the gap to the control), or the control has
@@ -14,6 +14,7 @@ import { useData, useRoute } from "vitepress";
 import { API_ROOT } from "../../../src/site-routes";
 import { normalizePath } from "./api-sidebar";
 import { swallowEscapeRelease } from "./escape-release";
+import { EXPLORER_VIEWS, explorerView } from "./explorer-preview";
 import { jumpToCurrentUnavailable, requestJumpToCurrent } from "./sidebar-jump";
 
 const route = useRoute();
@@ -23,6 +24,10 @@ const base = computed(() => site.value.base || "/");
 const activePath = computed(() => normalizePath(route.path, base.value));
 const show = computed(() => activePath.value.startsWith(API_ROOT.replace(/^\//, "")));
 const unavailable = computed(() => jumpToCurrentUnavailable.value);
+// The tooltip names the view the page is not in (`This page is not in Services`), from the rail's own table.
+const viewLabel = computed(
+  () => EXPLORER_VIEWS.find((view) => view.value === explorerView.value)?.label ?? explorerView.value,
+);
 
 const TOOLTIP_ID = "sidebar-jump-current-tip";
 const rootEl = ref<HTMLElement | null>(null);
@@ -113,7 +118,7 @@ onBeforeUnmount(() => {
       role="tooltip"
       class="sidebar-jump-current-tip"
       :class="{ open: tipOpen }"
-    >This page is not in Services</span>
+    >This page is not in {{ viewLabel }}</span>
   </span>
 </template>
 

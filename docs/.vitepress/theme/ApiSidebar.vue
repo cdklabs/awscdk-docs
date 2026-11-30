@@ -9,6 +9,8 @@ import {
   chunkForPath,
   chunkNames,
   filterSidebarTree,
+  frameworkChunks,
+  frameworkViewTree,
   groupKeys,
   loadApiSidebar,
   normalizePath,
@@ -16,12 +18,14 @@ import {
   retainedGroupKeys,
   serviceForPath,
   servicesViewTree,
+  treeHasLink,
   unloadedChunkForKey,
   withChunk,
   type ApiSidebarNode,
 } from "./api-sidebar";
 import { buildPackageSidebar, decodePackageModules } from "./api-sidebar-package";
 import { API_ROOT } from "../../../src/site-routes";
+import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from "../../../src/framework-view";
 import { splitTerms, termRank } from "./filterSymbols";
 import { pageHref } from "./page-href";
 import { activeLanguage, initLanguageState } from "./language-state";
@@ -103,15 +107,33 @@ const servicesView = computed(
 const servicesTree = computed(() =>
   servicesView.value ? servicesViewTree(serviceTree.value, filtering.value) : [],
 );
+// The Explorer preview's Framework view: the two libraries of the generated
+// tree's Framework section, Core in the hand-kept groups of src/framework-view.ts
+// and the modules most used first (docs/adr/2026-11-30-explorer-framework-view.md).
+// Derived from the Framework section's five chunks, which the view fetches
+// together when first shown, so every count is built from the rows.
+const frameworkView = computed(
+  () => mounted.value && explorerPreview.value === "on" && explorerView.value === "framework",
+);
+const frameworkTree = computed(() =>
+  frameworkView.value
+    ? frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, filtering.value)
+    : [],
+);
+// The Services and Framework views are the Explorer's list views: counts on
+// their rows, the parts and the sub-headings they share.
+const listView = computed(() => servicesView.value || frameworkView.value);
 const tree = computed(() => {
   if (servicesView.value) return servicesTree.value;
+  if (frameworkView.value) return frameworkTree.value;
   return navStyle.value === "package" ? packageTree.value : serviceTree.value;
 });
 // The style whose open set and stores the showing tree uses. The Services
-// view keys its services at the root (`S3`) and the API view keys them under
-// `Services`, so both live in the service style's store without a clash,
-// and the package style never applies to the Services view.
-const styleKey = computed<NavStyle>(() => (servicesView.value ? "service" : navStyle.value));
+// view keys its services at the root (`S3`), the Framework view its libraries
+// (`AWS CDK Library` › `Core`) and the API view keys them under `Framework` and
+// `Services`, so all three live in the service style's store without a clash,
+// and the package style never applies to the list views.
+const styleKey = computed<NavStyle>(() => (listView.value ? "service" : navStyle.value));
 const status = ref<"idle" | "loading" | "ready" | "error">("idle");
 // One open set per style: the two trees share no group keys, and a reader
 // who folds a package must find it folded when they come back to that style.
@@ -121,6 +143,11 @@ function setExpanded(next: Set<string>) {
   expandedByStyle.value = { ...expandedByStyle.value, [styleKey.value]: next };
 }
 const rootEl = ref<HTMLElement | null>(null);
+const navLabel = computed(() => {
+  if (servicesView.value) return "Services";
+  if (frameworkView.value) return "Framework";
+  return "API reference navigation";
+});
 
 // Persistent disclosure memory: which groups the reader unfolded or
 // folded by hand. Uses localStorage (not sessionStorage) so the choice
@@ -145,12 +172,15 @@ const scrollMemories = {
   service: createScrollMemory(sessionStore, styleStorageKey(SCROLL_STORE_KEY, "service")),
   package: createScrollMemory(sessionStore, styleStorageKey(SCROLL_STORE_KEY, "package")),
 };
-// The Services view is a third list, so it keeps a third store: a position
-// saved in it points nowhere useful in the API view's trees and the reverse.
+// The Services and Framework views are lists of their own, so each keeps a store
+// of its own: a position saved in one points nowhere useful in another tree.
 const servicesScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:services`);
-const scrollMemory = computed(() =>
-  servicesView.value ? servicesScrollMemory : scrollMemories[navStyle.value],
-);
+const frameworkScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:framework`);
+const scrollMemory = computed(() => {
+  if (servicesView.value) return servicesScrollMemory;
+  if (frameworkView.value) return frameworkScrollMemory;
+  return scrollMemories[navStyle.value];
+});
 let scrollContainer: HTMLElement | null = null;
 let lastSidebarScroll = 0; // performance.now() of the last sidebar scroll
 let traversal = false; // set by popstate, consumed by the route watcher
@@ -359,9 +389,20 @@ function unloadedPackageChunks(key: string, rebuild = true): string[] {
 }
 
 // The chunk a service-style key still misses: a section of the API view's
-// tree, or a service of the Services view (the same chunk file either way).
+// tree, a service of the Services view, or a fold row of the Framework view
+// (the same chunk files either way).
 function unloadedServiceChunk(key: string): string | undefined {
-  return unloadedChunkForKey(serviceTree.value, key) ?? unloadedChunkForKey(servicesTree.value, key);
+  return (
+    unloadedChunkForKey(serviceTree.value, key) ??
+    unloadedChunkForKey(servicesTree.value, key) ??
+    unloadedChunkForKey(frameworkTree.value, key)
+  );
+}
+
+// The Framework view lists every row of its five chunks at once (Core's count,
+// the module counts), so showing it fetches them all; about 84 KB in total.
+function loadFrameworkChunks() {
+  for (const name of frameworkChunks(serviceTree.value)) loadChunk(name).catch(() => undefined);
 }
 
 // The chunk files a group in the showing style needs but does not have yet.
@@ -385,9 +426,10 @@ function loadOpenPackageChunks() {
 // closed headings are preloaded, so without this its child list would render
 // empty under an open caret.
 function loadOpenServiceChunks() {
-  // Only the showing list: the store also holds the other view's open groups (the API view's under
-  // `Services`, the Services view's at the root), whose chunks this view never shows.
-  const showing = servicesView.value ? servicesTree.value : serviceTree.value;
+  // Only the showing list: the store also holds the other views' open groups (the API view's under
+  // `Services`, the Services view's at the root, the Framework view's under its libraries), whose chunks this
+  // view never shows.
+  const showing = tree.value;
   for (const key of expandedByStyle.value.service) {
     const chunk = unloadedChunkForKey(showing, key);
     if (chunk) loadChunk(chunk).catch(() => undefined);
@@ -426,6 +468,8 @@ function initStyle(style: NavStyle) {
   // does not have.
   if (style === "service") {
     for (const key of retainedGroupKeys(servicesViewTree(serviceTree.value), stored)) live.add(key);
+    const framework = frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
+    for (const key of retainedGroupKeys(framework, stored)) live.add(key);
   }
   memory.prune(live);
   expandedByStyle.value = {
@@ -454,6 +498,7 @@ function ensureLoaded() {
       status.value = "ready";
       // A query typed while the skeleton was in flight is already filtering.
       if (filtering.value) loadAllChunks();
+      if (frameworkView.value) loadFrameworkChunks();
       syncActive();
       loadOpenChunks();
       revealOnLoad();
@@ -573,15 +618,16 @@ function toggle(key: string) {
 // A style or view switch regroups the data already here: no new skeleton, no
 // new status. The new style gets its defaults and stored choices on first
 // use, the active page is revealed in it, and the packages it has open fetch
-// any chunk they still miss. The Services view and the API view share the
-// service style, so a switch between them reveals the page and loads what
-// the open services need without re-initializing the store.
-watch([navStyle, servicesView], () => {
+// any chunk they still miss. The Services view, the Framework view and the API
+// view share the service style, so a switch between them reveals the page and
+// loads what the open groups need without re-initializing the store.
+watch([navStyle, servicesView, frameworkView], () => {
   // Folds made while filtering belong to the tree they were made in.
   filterCollapsed.value = new Set();
   if (status.value !== "ready") return;
   if (styleKey.value === "package") ensurePackageTree();
   initStyle(styleKey.value);
+  if (frameworkView.value) loadFrameworkChunks();
   syncActive();
   loadOpenChunks();
   nextTick(() => {
@@ -590,16 +636,25 @@ watch([navStyle, servicesView], () => {
   });
 });
 
-// "Locate current page" has a target only when the Services view can show the
-// page: a page in no service (framework, `constructs`) dims the control. In
-// every other view the control is always live.
+// "Locate current page" has a target only when the showing list view can show
+// the page: in the Services view a page in no service (framework, `constructs`)
+// dims the control; in the Framework view a page that is no row of it (a
+// service page, a scoped package's page), once its chunks are here. In every
+// other view the control is always live.
 watch(
-  [servicesView, status, activePath, serviceTree],
+  [servicesView, frameworkView, status, activePath, serviceTree, frameworkTree],
   () => {
-    jumpToCurrentUnavailable.value =
-      servicesView.value &&
-      status.value === "ready" &&
-      serviceForPath(serviceTree.value, activePath.value, DOCS_PREFIX) === undefined;
+    if (status.value !== "ready") {
+      jumpToCurrentUnavailable.value = false;
+    } else if (servicesView.value) {
+      jumpToCurrentUnavailable.value =
+        serviceForPath(serviceTree.value, activePath.value, DOCS_PREFIX) === undefined;
+    } else if (frameworkView.value) {
+      const loaded = frameworkChunks(serviceTree.value).every((name) => chunkItems.has(name));
+      jumpToCurrentUnavailable.value = loaded && !treeHasLink(frameworkTree.value, activePath.value, base.value);
+    } else {
+      jumpToCurrentUnavailable.value = false;
+    }
   },
   { immediate: true },
 );
@@ -620,6 +675,7 @@ provide("apiSidebar", {
   sticky,
   findScrollContainer,
   servicesView,
+  frameworkView,
 });
 
 onMounted(() => {
@@ -709,7 +765,12 @@ watch(activePath, (next, prev) => {
 </script>
 
 <template>
-  <div v-if="isApi" ref="rootEl" class="api-sidebar" :class="{ 'services-view': servicesView, filtering }">
+  <div
+    v-if="isApi"
+    ref="rootEl"
+    class="api-sidebar"
+    :class="{ 'services-view': servicesView, 'framework-view': frameworkView, 'list-view': listView, filtering }"
+  >
     <p v-if="status === 'loading' || status === 'idle'" class="api-sidebar-status">
       Loading API index…
     </p>
@@ -726,15 +787,16 @@ watch(activePath, (next, prev) => {
     </p>
     <!-- The Services view lists the services themselves as the roots, at the
          depth they have under the API view's Services heading, so their rows
-         indent as they do there. -->
-    <nav v-else class="api-sidebar-nav" :aria-label="servicesView ? 'Services' : 'API reference navigation'">
+         indent as they do there. The Framework view's roots are its library
+         headings, whose rows sit one level in, at the depth of a service's. -->
+    <nav v-else class="api-sidebar-nav" :aria-label="navLabel">
       <ul class="api-sidebar-list">
         <ApiSidebarItem
           v-for="node in displayTree"
           :key="node.text"
           :node="node"
           :parent-key="''"
-          :depth="servicesView ? 1 : 0"
+          :depth="listView ? 1 : 0"
         />
       </ul>
     </nav>

@@ -31,7 +31,7 @@ async function audit(page: Page, label: string, withTree = false): Promise<void>
   expect(detail, `axe-core found gating violations on ${label}:\n${detail}`).toBe('');
 }
 
-async function open(page: Page, stored: Record<string, string>): Promise<void> {
+async function open(page: Page, stored: Record<string, string>, path = QUEUE_PAGE): Promise<void> {
   await page.addInitScript(
     ([entries, favorites]) => {
       for (const [key, value] of Object.entries(entries as Record<string, string>)) window.localStorage.setItem(key, value);
@@ -39,7 +39,7 @@ async function open(page: Page, stored: Record<string, string>): Promise<void> {
     },
     [{ [PREVIEW_KEY]: 'on', ...stored }, FAVORITES] as const,
   );
-  await page.goto(QUEUE_PAGE);
+  await page.goto(path);
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
   await expect(page.locator('#explorer-rail')).toBeAttached();
@@ -205,6 +205,40 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await locate.hover();
         await expect(page.getByRole('tooltip')).toBeVisible();
         await audit(page, `the dimmed Locate control with its tooltip in ${mode} mode`, true);
+      });
+    }
+
+    // The Framework view with Core open, a module open, the filter active, and the dimmed Locate control with its
+    // tooltip showing on a service page (docs/adr/2026-11-30-explorer-framework-view.md).
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Framework view in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await open(page, { ...stored, [VIEW_KEY]: 'framework' }, CONSTRUCT_PAGE);
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+        await expect(list.getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
+        await audit(page, `the Framework view in ${mode} mode`, true);
+        const core = list.getByRole('button', { name: /^Core, / });
+        await core.click();
+        await expect(list.locator('.api-sidebar-part[data-part="App structure"]').getByRole('link').first()).toBeVisible();
+        await audit(page, `the Framework view with Core open in ${mode} mode`, true);
+        await core.click();
+        const module = list.getByRole('button', { name: /^Custom Resources, / });
+        await module.click();
+        await expect(module).toHaveAttribute('aria-expanded', 'true');
+        await audit(page, `the Framework view with a module open in ${mode} mode`, true);
+        await page.getByPlaceholder('Filter navigation…').fill('stack');
+        await expect(list.getByRole('button', { name: /^Core, \d+ match/ })).toBeVisible();
+        await audit(page, `the filtered Framework view in ${mode} mode`, true);
+        await page.getByPlaceholder('Filter navigation…').fill('');
+        await page.goto(QUEUE_PAGE);
+        const locate = page.locator('button.sidebar-jump-current');
+        await expect(locate).toHaveAttribute('aria-disabled', 'true');
+        await locate.hover();
+        await expect(page.getByRole('tooltip')).toHaveText('This page is not in Framework');
+        await audit(page, `the dimmed Locate control with its tooltip in the Framework view in ${mode} mode`, true);
       });
     }
 

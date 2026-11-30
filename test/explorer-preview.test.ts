@@ -71,6 +71,41 @@ describe('explorer preview state', () => {
     // checks the attribute it sets before any bundle runs.
   });
 
+  test('a stored framework view is read on init and selects', async () => {
+    store['cdk-docs-explorer-preview'] = 'on';
+    store['cdk-docs-explorer-view'] = 'framework';
+    const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
+    expect(mod.isExplorerView('framework')).toBe(true);
+    mod.initExplorerPreview();
+    expect(mod.explorerView.value).toBe('framework');
+    expect(attributes['data-explorer-view']).toBe('framework');
+    mod.setExplorerView('api');
+    mod.setExplorerView('framework');
+    expect(store['cdk-docs-explorer-view']).toBe('framework');
+    expect(attributes['data-explorer-view']).toBe('framework');
+  });
+
+  test('the rail reads Services, Framework, API, Favorites, each with a label and a glyph', async () => {
+    const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
+    expect(mod.EXPLORER_VIEWS.map((view) => view.value)).toEqual(['services', 'framework', 'api', 'favorites']);
+    const framework = mod.EXPLORER_VIEWS.find((view) => view.value === 'framework')!;
+    expect(framework.label).toBe('Framework');
+    expect(framework.glyph).toBe('glyph-framework');
+    expect(mod.DEFAULT_EXPLORER_VIEW).toBe('api');
+  });
+
+  test('the pre-hydration script accepts every view the module accepts', async () => {
+    // The head script in config.mts repeats the allowed values so a reload never flashes another view.
+    const { readFileSync } = await import('fs');
+    const config = readFileSync(new URL('../docs/.vitepress/config.mts', import.meta.url), 'utf-8');
+    const check = config.match(/r\.setAttribute\("data-explorer-view", ([^)]*)\)/)?.[1] ?? '';
+    const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
+    for (const view of mod.EXPLORER_VIEWS) {
+      if (view.value === mod.DEFAULT_EXPLORER_VIEW) expect(check).toContain(`"${view.value}"`);
+      else expect(check).toContain(`v === "${view.value}"`);
+    }
+  });
+
   test('unknown stored values fall back to off and the API view', async () => {
     store['cdk-docs-explorer-preview'] = 'yes';
     store['cdk-docs-explorer-view'] = 'tree';

@@ -126,7 +126,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   box-sizing: border-box;
   width: 64px;
   height: 56px;
-  padding: 4px 2px;
+  /* No side padding: `Framework` in bold 11px is 62.6px wide, wider than the 60px content box the 2px sides left. */
+  padding: 4px 0;
   border-radius: 8px;
   color: var(--vp-c-text-1);
   transition: color 0.25s, background-color 0.25s;
@@ -146,12 +147,14 @@ html[data-explorer-preview="on"] .favorites-empty {
   color: var(--vp-c-brand-2);
 }
 
+/* The selected marker sits outside the button, in the 3.5px gap between the rail's edge and the button, so it
+   never covers the first letter of a label as wide as the button (`Framework`). */
 .explorer-rail-button.selected::before {
   content: "";
   position: absolute;
   top: 8px;
   bottom: 8px;
-  left: 2px;
+  left: -3px;
   width: 3px;
   border-radius: 2px;
   background-color: var(--vp-c-brand-2);
@@ -174,6 +177,7 @@ html[data-explorer-preview="on"] .favorites-empty {
   font-size: 11px;
   font-weight: 600;
   line-height: 14px;
+  white-space: nowrap;
 }
 
 .explorer-rail-button.selected .explorer-rail-label {
@@ -256,28 +260,42 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /*
- * Services view: one A to Z list of services in the API sidebar's own markup (ApiSidebar.vue renders the derived
- * tree with `.services-view` on its root), so density, indent, guide lines, sticky headings and level tags come
- * from api-sidebar.css unchanged. The rules here are what differs: the quieter `--explorer-sub` ink on everything
- * but the service names and the active row, the counts at the right edge, the part sub-headings, the mono module
- * rows and the tag space on untagged construct rows. Below 960px the rows are drawer rows like the API view's and
+ * List views (Services and Framework): lists in the API sidebar's own markup (ApiSidebar.vue renders the derived
+ * tree with `.list-view` and the view's own class on its root), so density, indent, guide lines, sticky headings
+ * and level tags come from api-sidebar.css unchanged. The rules here are what differs: the quieter
+ * `--explorer-sub` ink on everything but the fold row names and the active row, the counts at the right edge, the
+ * part sub-headings, the mono module rows and the tag space on untagged construct rows. The Framework view adds
+ * its library headings and the two-line module rows. Below 960px the rows are drawer rows like the API view's and
  * take the 44px height from responsive.css.
  */
 
-/* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service names keep
-   `--vp-c-text-1` from the group rule, the active row keeps its accent, hover keeps brand-1. */
-.services-view .api-sidebar-link,
-.services-view .api-sidebar-caret,
-.services-view .api-sidebar-item[data-kind-group] > .api-sidebar-group {
+/* The Locate current page label at rest takes the same quiet ink in every list view (8.76:1 light, 7.48:1 dark on
+   the sidebar surface, where `--vp-c-text-2` is 5.21 and 6.45); hover keeps its color. The control sits in the
+   sidebar header, outside the list's root, so the rule keys on the view attribute the head script sets. */
+html[data-explorer-view="services"] .sidebar-jump-current,
+html[data-explorer-view="framework"] .sidebar-jump-current {
   color: var(--explorer-sub);
 }
 
-.services-view .api-sidebar-link:hover,
-.services-view .api-sidebar-item[data-kind-group] > .api-sidebar-group:hover {
+html[data-explorer-view="services"] .sidebar-jump-current:hover,
+html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   color: var(--vp-c-brand-1);
 }
 
-.services-view .api-sidebar-link.active {
+/* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service and fold row
+   names keep `--vp-c-text-1` from the group rule, the active row keeps its accent, hover keeps brand-1. */
+.list-view .api-sidebar-link,
+.list-view .api-sidebar-caret,
+.list-view .api-sidebar-item[data-kind-group] > .api-sidebar-group {
+  color: var(--explorer-sub);
+}
+
+.list-view .api-sidebar-link:hover,
+.list-view .api-sidebar-item[data-kind-group] > .api-sidebar-group:hover {
+  color: var(--vp-c-brand-1);
+}
+
+.list-view .api-sidebar-link.active {
   color: var(--vp-c-brand-2);
 }
 
@@ -336,6 +354,64 @@ html[data-explorer-preview="on"] .favorites-empty {
    name in the Constructs list starts at the same x. The filtered list is one flat list of rows with and without
    tags, so there every untagged row keeps the space too. */
 .api-sidebar-part[data-part="Constructs"] .api-sidebar-link > .api-sidebar-name:first-child,
-.services-view.filtering .api-sidebar-link > .api-sidebar-name:first-child {
+.framework-view .api-sidebar-part .api-sidebar-link > .api-sidebar-name:first-child,
+.list-view.filtering .api-sidebar-link > .api-sidebar-name:first-child {
   margin-left: 28px;
+}
+
+/*
+ * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is not a control and never pins: the
+ * name in the text color, the package id under it in the code font and the quieter ink. The first heading sits
+ * 4px under the header block, the second 16px under the rows before it.
+ */
+.api-sidebar-library-title {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 12px 4px 2px;
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent));
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--vp-c-text-1);
+}
+
+.api-sidebar-library:first-child > .api-sidebar-library-title {
+  padding-top: 4px;
+}
+
+.api-sidebar-library + .api-sidebar-library > .api-sidebar-library-title {
+  padding-top: 16px;
+}
+
+.api-sidebar-library-id {
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--explorer-sub);
+}
+
+/* Fold rows (`Core`, a module): the name at 14px weight 600, the count at the right, and a module's id on a
+   second line under the name, in the code font and the quieter ink. The row wraps so the id takes its own line,
+   starting under the name (past the caret). */
+.framework-view .api-sidebar-group {
+  flex-wrap: wrap;
+}
+
+.framework-view .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group > .api-sidebar-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+
+.api-sidebar-subtext {
+  /* The caret is 16px wide; the id starts under the name. */
+  flex: 0 0 100%;
+  padding-left: 16px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--explorer-sub);
 }

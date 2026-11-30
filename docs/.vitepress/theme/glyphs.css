@@ -60,3 +60,6 @@
 .glyph-ellipsis {
   --glyph: url("lucide-static/icons/ellipsis.svg");
 }
+.glyph-framework {
+  --glyph: url("./icons/framework.svg");
+}

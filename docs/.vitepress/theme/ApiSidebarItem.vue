@@ -24,8 +24,10 @@ interface ApiSidebarContext {
   sticky: StickyHeadings;
   /** The sidebar's scroll container, once mounted. */
   findScrollContainer: () => HTMLElement | null;
-  /** True while the Explorer's Services view is showing; only it renders counts. */
+  /** True while the Explorer's Services view is showing. */
   servicesView: Ref<boolean>;
+  /** True while the Explorer's Framework view is showing. Only the two list views render counts. */
+  frameworkView: Ref<boolean>;
 }
 
 const props = defineProps<{
@@ -41,13 +43,14 @@ const ctx = inject<ApiSidebarContext>("apiSidebar")!;
 const isGroup = computed(
   () => !!props.node.chunk || (Array.isArray(props.node.items) && props.node.items.length > 0),
 );
-// The number at a row's right edge, in the Services view only: a closed
-// service's construct count from the skeleton (which the API view's service
-// rows carry too, and do not show), a part's or kind group's row count, a
-// module's type count. While filtering, a service's count is its matching
-// rows, so it follows the pruned items rather than the skeleton.
+// The number at a row's right edge, in the Services and Framework views only:
+// a closed service's construct count from the skeleton (which the API view's
+// service rows carry too, and do not show), a part's or kind group's row
+// count, a module's type count, `Core`'s type rows. While filtering, a fold
+// row's count is its matching rows, so it follows the pruned items rather
+// than the skeleton.
 const count = computed(() => {
-  if (!ctx.servicesView.value || props.node.count === undefined) return undefined;
+  if (!(ctx.servicesView.value || ctx.frameworkView.value) || props.node.count === undefined) return undefined;
   if (ctx.filtering.value && isGroup.value && !props.node.kindGroup) {
     // A name match keeps a service whose chunk is still in flight; no count until its rows are here.
     return isUnloadedChunk(props.node) ? undefined : props.node.items?.length ?? 0;
@@ -56,7 +59,7 @@ const count = computed(() => {
 });
 // A row with a count reads as one name with it: `S3, 16 constructs` (or
 // `S3, 5 matches` while filtering), `Others, 12 types`, `aws_s3_assets, 3
-// types`. The name is composed from the row's own content (the visible name,
+// types`, `Core, 329 types`. The name is composed from the row's own content (the visible name,
 // then the count with hidden text around it) rather than an `aria-label`: an
 // override would have to repeat the visible text exactly, count included, to
 // keep label-in-name (WCAG 2.5.3), and the count is itself part of the
@@ -65,9 +68,12 @@ const countNoun = computed(() => {
   if (count.value === undefined || props.node.part) return undefined;
   if (props.node.kindGroup || props.node.moduleRow) return count.value === 1 ? " type" : " types";
   if (ctx.filtering.value) return count.value === 1 ? " match" : " matches";
+  if (props.node.typeCount) return count.value === 1 ? " type" : " types";
   return count.value === 1 ? " construct" : " constructs";
 });
 const key = computed(() => groupKey(props.parentKey, props.node.text));
+// The id a library heading's list is named by (`aria-labelledby`); one per package, so it is unique on the page.
+const libraryId = computed(() => (props.node.library ? `api-sidebar-library-${props.node.library}` : undefined));
 // The active language's display label: flips in place on a language switch while
 // the key, link target, and filter stay on the canonical `node.text`.
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
@@ -195,8 +201,32 @@ onBeforeUnmount(() => {
       />
     </ul>
   </li>
+  <!-- A library heading of the Framework view (AWS CDK Library, Constructs
+       library): not a control, over a list named by it. The package id sits
+       under the name on its own line. Its rows are one level in. -->
+  <li
+    v-else-if="node.library"
+    class="api-sidebar-item api-sidebar-library"
+    :style="{ '--api-sidebar-depth': depth }"
+    :data-library="node.library"
+  >
+    <p :id="libraryId" class="api-sidebar-library-title">
+      <span class="api-sidebar-library-name">{{ label }}</span>
+      <span class="api-sidebar-library-id">{{ node.library }}</span>
+    </p>
+    <ul class="api-sidebar-list" :aria-labelledby="libraryId">
+      <ApiSidebarItem
+        v-for="child in node.items"
+        :key="child.text + (child.link || '')"
+        :node="child"
+        :parent-key="key"
+        :depth="depth + 1"
+      />
+    </ul>
+  </li>
   <!-- A part of an open service in the Services view (Modules, Constructs,
-       Types): a sub-heading that is not a control, over a list named by it.
+       Types), or a group of Core in the Framework view: a sub-heading that is
+       not a control, over a list named by it.
        Its rows sit at the part's own depth, under the service's row, so the
        part adds a heading but no indent. -->
   <li
@@ -230,13 +260,16 @@ onBeforeUnmount(() => {
     >
       <span class="api-sidebar-caret" :class="{ open }" aria-hidden="true">›</span>
       <!-- The row's name and count are flex items, which the name computation separates with a space, so the
-           hidden comma ends the name span and the hidden noun ends the count: `S3, 16 constructs`. -->
+           hidden comma ends the name span and the hidden noun ends the count: `S3, 16 constructs`. A Framework
+           module row's second line (its module id) wraps under them and stays out of the name, which the label
+           and the count already make unique: `Custom Resources, 18 types`. -->
       <span class="api-sidebar-text"
         >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
       >
       <span v-if="countNoun !== undefined" class="api-sidebar-count"
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
       >
+      <span v-if="node.subtext" class="api-sidebar-subtext" aria-hidden="true">{{ node.subtext }}</span>
     </button>
     <a
       v-else

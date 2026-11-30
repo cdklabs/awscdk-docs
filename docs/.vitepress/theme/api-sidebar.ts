@@ -108,6 +108,23 @@ export interface ApiSidebarNode {
   readonly part?: boolean;
   /** A module row of the Services view: the overview link of a service's other module, named by its id. */
   readonly moduleRow?: boolean;
+  /**
+   * A library heading of the Framework view (`AWS CDK Library`, `Constructs library`): a non-interactive heading
+   * over its rows, carrying the package id (`aws-cdk-lib`, `constructs`) shown under the name. Not a fold, so it
+   * takes no expansion-state key, and the filter never matches its name: a term matches a row or the fold row
+   * that holds it. Client-derived only.
+   */
+  readonly library?: string;
+  /**
+   * The second line of a fold row of the Framework view: a module row shows its label and, under it, the module
+   * id without the library prefix (`custom_resources`). Client-derived only.
+   */
+  readonly subtext?: string;
+  /**
+   * A fold row whose `count` is a number of type rows (`Core`, a Framework module), so it reads `Core, 329
+   * types` rather than as a service's construct count. Client-derived only.
+   */
+  readonly typeCount?: boolean;
   readonly items?: ApiSidebarNode[];
 }
 
@@ -370,9 +387,13 @@ export function filterSidebarTree(
   const out: ApiSidebarNode[] = [];
   for (const node of nodes) {
     // A friendly label (`Testing` for `aws-cdk-lib.assertions`) is matched as well as the module name it stands for.
-    const remaining = terms.filter(
-      (term) => !termMatches(node.text, term) && !(node.label !== undefined && termMatches(node.label, term)),
-    );
+    // A library heading of the Framework view is no row and holds no rows of its own, so its name matches nothing:
+    // it stays only while one of its rows does.
+    const remaining = node.library
+      ? terms
+      : terms.filter(
+        (term) => !termMatches(node.text, term) && !(node.label !== undefined && termMatches(node.label, term)),
+      );
     if (remaining.length === 0) {
       out.push(node);
       continue;
@@ -472,24 +493,52 @@ function mainOverview(overviews: readonly ApiSidebarNode[]): ApiSidebarNode | un
  * (the filter is active) the same rows come back as one flat list without parts or kind groups: overview,
  * modules, constructs, then the types kind by kind, so the filter prunes rows rather than groups.
  */
+// A short label names a nested type only under its owner's resource group, which a merged kind group has no
+// more; rows that share one show their owner-qualified text instead, so two `BlockDeviceMappingProperty`
+// rows read `CfnLaunchTemplate.BlockDeviceMappingProperty` and `CfnSpotFleet.BlockDeviceMappingProperty`.
+function qualifyCollisions(group: readonly ApiSidebarNode[]): ApiSidebarNode[] {
+  const uses = new Map<string, number>();
+  for (const row of group) if (row.label !== undefined) uses.set(row.label, (uses.get(row.label) ?? 0) + 1);
+  return group.map((row) => {
+    if (row.label === undefined || uses.get(row.label)! < 2) return row;
+    const { label: _label, ...qualified } = row;
+    return qualified;
+  });
+}
+
+// A type row has a `kind`; a kind group's `Type index` leaf has none and is listed, not counted.
+function isTypeRow(row: ApiSidebarNode): boolean {
+  return row.kind !== undefined;
+}
+
+/**
+ * The closed kind groups of a `Types` part: one per kind in `SERVICE_KIND_ORDER`, then any kind the generator adds
+ * later in tree order, each holding its type rows A to Z by display label (owner-qualified when two share a short
+ * label) and then its kind-less `Type index` rows. The count is the type rows.
+ */
+function kindGroupNodes(kinds: ReadonlyMap<string, readonly ApiSidebarNode[]>): ApiSidebarNode[] {
+  const kindNames = [
+    ...SERVICE_KIND_ORDER.filter((kind) => kinds.has(kind)),
+    ...[...kinds.keys()].filter((kind) => !SERVICE_KIND_ORDER.includes(kind)),
+  ];
+  return kindNames.map((kind) => {
+    const all = qualifyCollisions(kinds.get(kind)!);
+    const typed = all.filter(isTypeRow).sort((a, b) => compareRowText(a.label ?? a.text, b.label ?? b.text));
+    const leaves = [...typed, ...all.filter((row) => !isTypeRow(row))];
+    return { text: kind, kindGroup: true, collapsed: true, count: typed.length, items: leaves };
+  });
+}
+
+/** The `Types` part over a list of kind groups, counting their type rows. */
+function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
+  const count = kinds.reduce((sum, kind) => sum + (kind.count ?? 0), 0);
+  return { text: 'Types', part: true, count, items: [...kinds] };
+}
+
 export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
-  // A short label names a nested type only under its owner's resource group, which a merged kind group has no
-  // more; rows that share one show their owner-qualified text instead, so two `BlockDeviceMappingProperty`
-  // rows read `CfnLaunchTemplate.BlockDeviceMappingProperty` and `CfnSpotFleet.BlockDeviceMappingProperty`.
-  const qualifyCollisions = (group: readonly ApiSidebarNode[]): ApiSidebarNode[] => {
-    const uses = new Map<string, number>();
-    for (const row of group) if (row.label !== undefined) uses.set(row.label, (uses.get(row.label) ?? 0) + 1);
-    return group.map((row) => {
-      if (row.label === undefined || uses.get(row.label)! < 2) return row;
-      const { label: _label, ...qualified } = row;
-      return qualified;
-    });
-  };
   const rows = serviceRows(items);
   const main = mainOverview(rows.overviews);
   const overview: ApiSidebarNode[] = main ? [{ text: 'Overview', link: main.link }] : [];
-  // A type row has a `kind`; a kind group's `Type index` leaf has none and is listed, not counted.
-  const isTypeRow = (row: ApiSidebarNode): boolean => row.kind !== undefined;
   // Every type row of the service, for the per-module counts.
   const typeIds = [...rows.constructs, ...[...rows.kinds.values()].flat()]
     .filter(isTypeRow)
@@ -510,26 +559,14 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false)
     });
   // The known kinds in their fixed order, then any kind group the generator adds later, in tree order, so no
   // row is ever dropped.
-  const kindNames = [
-    ...SERVICE_KIND_ORDER.filter((kind) => rows.kinds.has(kind)),
-    ...[...rows.kinds.keys()].filter((kind) => !SERVICE_KIND_ORDER.includes(kind)),
-  ];
-  const kinds: ApiSidebarNode[] = kindNames.map((kind) => {
-    const all = qualifyCollisions(rows.kinds.get(kind)!);
-    const typed = all.filter(isTypeRow).sort((a, b) => compareRowText(a.label ?? a.text, b.label ?? b.text));
-    const leaves = [...typed, ...all.filter((row) => !isTypeRow(row))];
-    return { text: kind, kindGroup: true, collapsed: true, count: typed.length, items: leaves };
-  });
+  const kinds = kindGroupNodes(rows.kinds);
   if (flat) return [...overview, ...modules, ...rows.constructs, ...kinds.flatMap((kind) => kind.items ?? [])];
   const parts: ApiSidebarNode[] = [];
   if (modules.length > 0) parts.push({ text: 'Modules', part: true, items: modules });
   if (rows.constructs.length > 0) {
     parts.push({ text: 'Constructs', part: true, count: rows.constructs.length, items: [...rows.constructs] });
   }
-  if (kinds.length > 0) {
-    const count = kinds.reduce((sum, kind) => sum + (kind.count ?? 0), 0);
-    parts.push({ text: 'Types', part: true, count, items: kinds });
-  }
+  if (kinds.length > 0) parts.push(typesPart(kinds));
   return [...overview, ...parts];
 }
 
@@ -557,6 +594,210 @@ function serviceViewNode(service: ApiSidebarNode, flat: boolean): ApiSidebarNode
   const key = flat ? 'flat' : 'parts';
   cached[key] ??= { ...service, items: serviceViewItems(service.items ?? [], flat) };
   return cached[key];
+}
+
+// ---------------------------------------------------------------------------
+// Framework view: the framework part of the CDK, derived from the Framework section's chunks
+// ---------------------------------------------------------------------------
+
+/** The generated tree's fixed Framework section. */
+const FRAMEWORK_SECTION = 'Framework';
+
+/** The main library's section and page id. */
+const CDK_LIB = 'aws-cdk-lib';
+
+/** The constructs library's section and page id. */
+const CONSTRUCTS_LIB = 'constructs';
+
+/** The library headings of the view, by package id. */
+export const FRAMEWORK_LIBRARIES: Readonly<Record<string, string>> = {
+  [CDK_LIB]: 'AWS CDK Library',
+  [CONSTRUCTS_LIB]: 'Constructs library',
+};
+
+/** The fold row of the main library's own types. */
+export const FRAMEWORK_CORE = 'Core';
+
+/** The sub-heading over the main library's module rows. */
+const FRAMEWORK_MODULES_PART = 'Modules';
+
+/** Whether a section name or page id is one of the scoped `@aws-cdk/` packages the view leaves to a Packages view. */
+function isScopedPackage(id: string): boolean {
+  return id.startsWith('@');
+}
+
+/** The Framework section's nodes (`aws-cdk-lib`, its three chunked modules, `constructs`); empty before the skeleton is loaded. */
+export function frameworkSectionNodes(nodes: readonly ApiSidebarNode[]): readonly ApiSidebarNode[] {
+  return nodes.find((node) => node.section && node.text === FRAMEWORK_SECTION)?.items ?? [];
+}
+
+/** The chunk files the Framework view lists, in skeleton order; the view fetches them all when first shown. */
+export function frameworkChunks(nodes: readonly ApiSidebarNode[]): string[] {
+  return frameworkSectionNodes(nodes).flatMap((node) => (node.chunk ? [node.chunk] : []));
+}
+
+/**
+ * The modules of the main library's chunk that the view does not know: `aws-cdk-lib` modules in the chunk that are
+ * neither a scoped package nor listed in `modules`. Empty on the data the list was written for; a test fails when a
+ * release adds one, so the list is updated on purpose rather than the module silently left out.
+ */
+export function unlistedFrameworkModules(
+  nodes: readonly ApiSidebarNode[],
+  modules: readonly { readonly section: string }[],
+): string[] {
+  const lib = frameworkSectionNodes(nodes).find((node) => node.text === CDK_LIB);
+  const listed = new Set(modules.map((module) => module.section));
+  return (lib?.items ?? [])
+    .filter((node) => node.modules && !isScopedPackage(node.text) && !listed.has(node.text))
+    .map((node) => node.text);
+}
+
+/**
+ * The rows of the main library's own types (`Core`), from its chunk's top-level rows (its modules and the scoped
+ * packages left aside). In order: the groups of `groups`, each a sub-heading with the members the build documents
+ * in the listed order; `Constructs`, the other construct rows in tree order; `Types`, closed kind groups of the
+ * other type rows. Each page appears once: a row a group lists is not repeated. With `flat` set the same rows come
+ * back as one list, group members first, then constructs, then types kind by kind.
+ */
+export function frameworkCoreItems(
+  libItems: readonly ApiSidebarNode[],
+  groups: readonly { readonly title: string; readonly members: readonly string[] }[],
+  flat = false,
+): ApiSidebarNode[] {
+  const own = libItems.filter((node) => !node.modules);
+  const rows = serviceRows(own);
+  const byId = new Map<string, ApiSidebarNode>();
+  for (const row of [...rows.constructs, ...[...rows.kinds.values()].flat()]) byId.set(pageId(row.link), row);
+  const grouped = new Set<ApiSidebarNode>();
+  const groupNodes: ApiSidebarNode[] = [];
+  for (const group of groups) {
+    const members = group.members
+      .map((name) => byId.get(`${CDK_LIB}.${name}`))
+      .filter((row): row is ApiSidebarNode => row !== undefined);
+    if (members.length === 0) continue;
+    for (const row of members) grouped.add(row);
+    groupNodes.push({ text: group.title, part: true, count: members.length, items: members });
+  }
+  const constructs = rows.constructs.filter((row) => !grouped.has(row));
+  const kinds = new Map<string, ApiSidebarNode[]>();
+  for (const [kind, list] of rows.kinds) {
+    const left = list.filter((row) => !grouped.has(row));
+    if (left.length > 0) kinds.set(kind, left);
+  }
+  const kindGroups = kindGroupNodes(kinds);
+  if (flat) {
+    return [
+      ...groupNodes.flatMap((group) => group.items ?? []),
+      ...constructs,
+      ...kindGroups.flatMap((kind) => kind.items ?? []),
+    ];
+  }
+  const parts: ApiSidebarNode[] = [...groupNodes];
+  if (constructs.length > 0) parts.push({ text: 'Constructs', part: true, count: constructs.length, items: constructs });
+  if (kindGroups.length > 0) parts.push(typesPart(kindGroups));
+  return parts;
+}
+
+/** The number of type rows under a list of parts or kind groups: every leaf with a `kind`. */
+function typeRowCount(items: readonly ApiSidebarNode[]): number {
+  let count = 0;
+  for (const node of items) {
+    if (isLeaf(node)) {
+      if (isTypeRow(node)) count += 1;
+    } else {
+      count += typeRowCount(node.items ?? []);
+    }
+  }
+  return count;
+}
+
+/**
+ * A fold row of the Framework view (`Core` or a module): `text` is its stable key, `label` the shown name, `count`
+ * its type rows. One whose chunk is still in flight keeps the chunk name, so the sidebar fetches it on open as it
+ * does a closed service, and shows no count until the rows are here.
+ */
+function foldRow(
+  text: string,
+  label: string,
+  items: ApiSidebarNode[] | undefined,
+  chunk: string | undefined,
+  subtext?: string,
+): ApiSidebarNode {
+  const row: ApiSidebarNode = {
+    text,
+    ...(label !== text ? { label } : {}),
+    ...(subtext !== undefined ? { subtext } : {}),
+    collapsed: true,
+    typeCount: true,
+  };
+  if (!items) return { ...row, chunk };
+  return { ...row, count: typeRowCount(items), items };
+}
+
+/**
+ * The Framework view's tree: the `AWS CDK Library` heading over `Overview`, the `Core` fold row, and a `Modules`
+ * sub-heading with one fold row per entry of `modules` in that order (a module the build does not document is
+ * skipped); then the `Constructs library` heading over its Overview, constructs and types. Every row comes from
+ * the Framework section's five chunks; a fold row whose chunk is not here yet is a closed row naming it. The
+ * library headings are the roots, so `Core` keys as `AWS CDK Library` › `Core` and a module under `Modules`. With
+ * `flat` set (the filter is active) each fold row holds one flat list of its rows, the `Modules` sub-heading is
+ * gone and the module rows sit under the library heading, so the filter prunes rows and keeps the list order.
+ * Empty before the skeleton is loaded.
+ */
+export function frameworkViewTree(
+  nodes: readonly ApiSidebarNode[],
+  groups: readonly { readonly title: string; readonly members: readonly string[] }[],
+  modules: readonly { readonly section: string; readonly label: string }[],
+  flat = false,
+): ApiSidebarNode[] {
+  const sections = frameworkSectionNodes(nodes);
+  const lib = sections.find((node) => node.text === CDK_LIB);
+  if (!lib) return [];
+  const libItems = isUnloadedChunk(lib) ? undefined : lib.items ?? [];
+  const libRows: ApiSidebarNode[] = [];
+  const overview = libItems?.find((node) => isLeaf(node) && node.kind === undefined && node.link);
+  if (overview) libRows.push({ text: 'Overview', link: overview.link });
+  libRows.push(foldRow(FRAMEWORK_CORE, FRAMEWORK_CORE, libItems && frameworkCoreItems(libItems, groups, flat), lib.chunk));
+  const moduleRows: ApiSidebarNode[] = [];
+  for (const module of modules) {
+    // A module is a section of its own (its chunk) or a node inside the main library's chunk.
+    const section = sections.find((node) => node.text === module.section);
+    const nested = libItems?.find((node) => node.text === module.section);
+    const source = section ?? nested;
+    if (!source && libItems) continue;
+    const items = source && !isUnloadedChunk(source) ? source.items ?? [] : undefined;
+    const chunk = section?.chunk ?? lib.chunk;
+    moduleRows.push(
+      foldRow(module.section, module.label, items && serviceViewItems(items, flat), chunk, moduleRowText(module.section)),
+    );
+  }
+  if (flat) libRows.push(...moduleRows);
+  else if (moduleRows.length > 0) {
+    libRows.push({ text: FRAMEWORK_MODULES_PART, part: true, count: moduleRows.length, items: moduleRows });
+  }
+  const tree: ApiSidebarNode[] = [{ text: FRAMEWORK_LIBRARIES[CDK_LIB], library: CDK_LIB, items: libRows }];
+  const constructs = sections.find((node) => node.text === CONSTRUCTS_LIB);
+  if (constructs) {
+    const items = isUnloadedChunk(constructs) ? undefined : serviceViewItems(constructs.items ?? [], flat);
+    tree.push({
+      text: FRAMEWORK_LIBRARIES[CONSTRUCTS_LIB],
+      library: CONSTRUCTS_LIB,
+      ...(items ? { items } : { chunk: constructs.chunk }),
+    });
+  }
+  return tree;
+}
+
+/** Whether a leaf of the tree links to the normalized `activePath`: the Framework view's `Locate current page` has a target. */
+export function treeHasLink(nodes: readonly ApiSidebarNode[], activePath: string, base = '/'): boolean {
+  for (const node of nodes) {
+    if (isLeaf(node)) {
+      if (isActiveLink(node.link, activePath, base)) return true;
+    } else if (treeHasLink(node.items ?? [], activePath, base)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
