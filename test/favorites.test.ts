@@ -598,6 +598,18 @@ describe('favorite pages', () => {
       expect(store.placeRow(queue.path, 'Storage', 0)).toBeUndefined();
     });
 
+    test('a drop inside a group keeps that group together in the stored array', () => {
+      const { store, storage } = withThree();
+      // Queue and Topic are in one group, Bucket in another: moving Topic to
+      // the top of its own group must not push Queue past Bucket.
+      expect(store.placeRow(topic.path, 'Application integration', 0)?.index).toBe(1);
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title)).toEqual([
+        'Topic',
+        'Queue',
+        'Bucket',
+      ]);
+    });
+
     test('a drop into Ungrouped takes it like any group', () => {
       const { store } = withThree();
       expect(store.placeRow(bucket.path, null, 0)?.group).toBe(UNGROUPED);

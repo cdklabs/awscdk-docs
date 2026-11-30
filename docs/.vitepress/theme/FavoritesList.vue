@@ -729,7 +729,7 @@ function stepGroup(name: string, delta: -1 | 1): void {
 
 /**
  * A press on a handle arms a drag; the drag itself starts once the pointer has
- * travelled, so a press that does not move leaves the row alone. One path
+ * traveled, so a press that does not move leaves the row alone. One path
  * serves mouse, pen and touch, which is what pointer events are for.
  */
 function onHandleDown(event: PointerEvent, entry: FavoriteEntry): void {
@@ -789,8 +789,13 @@ function aimDrop(x: number, y: number): void {
   if (row) {
     const group = groupOfRow(row);
     const rows = groups.value.find((g) => g.name === group)?.entries ?? [];
-    const path = row.querySelector<HTMLElement>("[data-fav-link]")?.dataset.favLink;
-    const at = rows.findIndex((e) => e.path === path);
+    // From the row itself: in Reorder mode the title is a span with no link.
+    const at = rows.findIndex((e) => e.path === row.dataset.favRow);
+    if (at === -1) {
+      dropAt.value = null;
+      dropGroup.value = null;
+      return;
+    }
     const box = row.getBoundingClientRect();
     dropAt.value = { group, index: y < box.top + box.height / 2 ? at : at + 1 };
     dropGroup.value = null;
@@ -885,16 +890,25 @@ function onDragUp(): void {
     );
   }
   void nextTick(() => {
-    const link = document.querySelector<HTMLElement>(
-      `.favorites-section [data-fav-link="${cssEscape(path)}"]`,
-    );
-    link?.focus({ preventScroll: true });
+    // The row's link, or in Reorder mode one of its arrow buttons: the row is
+    // rebuilt by the move, so focus has to be taken again either way.
+    const row = `.favorites-section [data-fav-row="${cssEscape(path)}"]`;
+    const target =
+      document.querySelector<HTMLElement>(`${row} [data-fav-link]`) ??
+      document.querySelector<HTMLElement>(`${row} .favorites-step:not([aria-disabled="true"])`);
+    target?.focus({ preventScroll: true });
   });
 }
 
-/** Escape leaves the row where it was, like a release outside the view. */function onDragKey(event: KeyboardEvent): void {
+/**
+ * Escape leaves the row where it was, like a release outside the view. The
+ * release is swallowed with it, so the phone drawer does not close over a drag
+ * the reader only wanted to call off.
+ */
+function onDragKey(event: KeyboardEvent): void {
   if (event.key === "Escape") {
     event.preventDefault();
+    escapeUsed = true;
     cancelDrag();
   }
 }
@@ -1264,6 +1278,14 @@ function onGroupKey(event: KeyboardEvent, name: string): void {
 function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
   // A name field has its own undo, and Delete there edits text.
   if (event.target instanceof HTMLInputElement) {
+    return;
+  }
+  // A drag in hand is what Escape cancels first, before the mode it runs in.
+  if (event.key === "Escape" && (drag.value || pending)) {
+    event.preventDefault();
+    event.stopPropagation();
+    escapeUsed = true;
+    cancelDrag();
     return;
   }
   // Escape leaves Reorder mode before it reaches the drawer.

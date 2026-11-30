@@ -703,7 +703,12 @@ export class FavoritesStore {
     const moved = sameName(was, name) ? current : { ...current, group };
     const seats = [...without];
     seats.splice(at, 0, moved);
-    this.entries = this.entries.filter((entry) => entry.path !== key);
+    // The row keeps its seat in its own group: taking it out first would leave
+    // that group one seat short, and reseat would push its last row to the end
+    // of the array, outside the group the flat list shows it in.
+    if (!sameName(was, name)) {
+      this.entries = this.entries.filter((entry) => entry.path !== key);
+    }
     this.reseat(name, seats);
     if (group !== null) {
       this.rememberGroup(group);

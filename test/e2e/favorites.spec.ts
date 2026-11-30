@@ -1876,6 +1876,57 @@ test.describe('grouped favorites view', () => {
       { path: '/v2/docs/constructs.Construct', title: 'Construct' },
     ];
 
+    test('a drag in the mode lands where it was dropped, and keeps a button in focus', async ({
+      page,
+    }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      // Queue and Topic share a group, Construct is alone in its own.
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic'), 'bottom');
+      await page.mouse.up();
+
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Queue (SQS), 2 of 2 in Application integration.',
+      );
+      // The row has no link in the mode, so one of its arrow buttons takes focus.
+      const focused = await page.evaluate(() => ({
+        cls: document.activeElement?.getAttribute('class') ?? '',
+        row:
+          document.activeElement?.closest<HTMLElement>('[data-fav-row]')?.dataset.favRow ?? 'none',
+      }));
+      expect(focused.cls).toContain('favorites-step');
+      expect(focused.row).toBe('/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+    });
+
+    test('Escape during a drag in the mode calls the drag off and keeps the mode', async ({
+      page,
+    }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic'), 'bottom');
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Queue · SQS',
+        'Topic · SNS',
+        'Construct · constructs',
+      ]);
+      // The key the drag took is not the key that leaves the mode.
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+      await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
+    });
+
     test('the pinned bar never covers the control the keyboard reaches', async ({ page }) => {
       await openView(page, MANY);
       await page.locator('.VPLocalNav button.menu').click();
