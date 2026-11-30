@@ -1,0 +1,90 @@
+# Favorites in the Reader's Own Order
+
+## Status
+Accepted
+
+## Context
+
+The grouped Favorites view sorts groups A to Z with Ungrouped last and rows A
+to Z by title, which
+[favorites grouped by service](./2026-11-28-favorites-grouped-by-service.md)
+recorded as a rule a reader can see rather than one they have to learn. It also
+said manual order would be a separate feature with its own storage.
+
+Sorting by name is a poor fit for how favorites are used. A reader keeps a
+handful of pages they open daily and a long tail they keep for reference, and
+the alphabet scatters the two. The same holds for groups: `AI and ML` and
+`Analytics` always come first and a group the reader made lands wherever its
+name falls, so the group someone works in every day can sit at the bottom.
+
+## Decision
+
+**The stored array is the row order.** `cdk-docs:favourites` keeps its key and
+its shape; what changes is that the order of the entries is now what the view
+shows, group by group. The rows of one group need not sit together in the
+array, and every write keeps their order among themselves. Nothing new is
+stored per row, so a favorite stays one small object.
+
+**A new key holds the group order.** `cdk-docs:favourites:group-order` is a
+JSON array of group names in display order. Ungrouped is never in it: it is
+always last. A rename replaces the name in place, so the group keeps the slot
+the reader gave it, and a delete removes it. A name no group answers to any
+more is dropped on the next write, and a value that is not an array is rebuilt
+A to Z from the groups that show, without touching the rows. The key takes the
+British prefix the shipped keys already use.
+
+**The migration runs once and moves nothing.** The absence of the order key
+marks a reader whose favorites predate this change. The store then sorts the
+entries into the order the view showed before — groups A to Z, Ungrouped last,
+rows A to Z — writes the array back and writes the order. The reader sees the
+same list they saw yesterday, and the key's presence says the work is done. A
+reader with no favorites gets nothing written at all.
+
+**One insertion rule for everything the reader did not place.** A favorite
+added with the page star, and a row sent somewhere by `Move to group…`, goes to
+its A to Z place in that group: before the first row whose title sorts after
+it, else after the last. This holds in a group the reader ordered by hand, so
+there is one rule rather than two, and a group nobody has reordered stays A to
+Z on its own. A new group, whether the map made it or the reader did, takes its
+A to Z place in the group order. A drag, Alt and the arrows, the menu items and
+the arrow buttons place things exactly where the reader aimed.
+
+**Three ways to move, one per input.** A drag handle for the pointer, Alt with
+the arrows for the keyboard, and menu items that say what the keys are. Phones
+get a Reorder mode instead of a handle on every row, because a row there has no
+hover to reveal one and a long press already belongs to the browser's own link
+menu. Group headings have no handle in any of them: an open group is too tall
+to aim at, and groups move rarely.
+
+**A reorder offers no Undo.** Nothing is lost by it and the same control moves
+the row back, so a toast after every arrow press would only repeat what the
+live region already said. A reorder does end an open offer, whose Undo would
+take the move back with it.
+
+**One new token.** `--explorer-sub-raised` (`#424650` light, `#b0b0b8` dark) is
+the quiet ink on a `--vp-c-bg` surface: the menu key hints, the dragged card's
+service line and the Reorder bar's hint. `--explorer-sub` is tuned for the
+sidebar and reaches 6.86:1 there in dark mode, below the 7:1 this view holds
+itself to; the new value reaches 7.88:1. A test pins both.
+
+## Consequences
+
+- The preview-off sidebar section lists favorites in the stored order, which
+  after the migration is the grouped view's order with the headings left out.
+  That section has no reordering of its own.
+- Undo of a removal or of a group delete restores the positions too, because
+  the snapshot carries the array and the group order together.
+- Deleting a group sends its rows to the end of Ungrouped in their own order,
+  rather than scattering them A to Z.
+- A reader who reorders on one device sees that order on that device only.
+  Favorites have always been per browser, and the order follows them.
+- Cross-tab sync keeps working: the new key starts with `cdk-docs:favourites`,
+  which is the prefix the storage listener already watches.
+- The order costs a few hundred bytes for two dozen groups, one short string
+  each.
+- Reorder mode is not stored. A reload starts outside it, which is what a mode
+  for one sitting should do.
+
+This extends [favorites grouped by service](./2026-11-28-favorites-grouped-by-service.md),
+whose A to Z rule now describes only what nobody has placed by hand, and the
+storage recorded in [sidebar navigation](./2026-10-15-sidebar-navigation.md).

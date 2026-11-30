@@ -119,7 +119,9 @@ reader can see beats one they have to learn, and it holds whoever named the
 group: a group the reader made sorts in among the map's. For map groups alone
 that order is also the order of the category list in the map file. Manual order
 is a separate feature with its own storage and its own interaction, and it is
-not in this change.
+not in this change. It has since shipped, and
+[favorites in the reader's own order](./2026-11-30-favorites-manual-order.md)
+narrows this rule to what the reader has not placed by hand.
 
 **The twenty-favorite cap is gone**, with the message on the page star that
 announced it. The grouped list is the reason the cap existed, and it no longer
