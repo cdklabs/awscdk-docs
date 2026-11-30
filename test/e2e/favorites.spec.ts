@@ -2341,6 +2341,22 @@ test.describe('grouped favorites view', () => {
       expect(focused.row).toBe('/v2/docs/aws-cdk-lib.aws_sqs.Queue');
     });
 
+    test('the pinned bar keeps its band clear, and Done gives it back', async ({ page }) => {
+      await openDrawer(page);
+      const sidebar = page.locator('.VPSidebar');
+      const padding = () => sidebar.evaluate((el) => getComputedStyle(el).scrollPaddingTop);
+      // The grouped view scrolls with no band of its own.
+      expect(await padding()).toBe('0px');
+
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const bar = (await view(page).locator('.favorites-reorder-bar').boundingBox())!;
+      await expect.poll(padding).not.toBe('0px');
+      expect(parseFloat(await padding())).toBeGreaterThanOrEqual(bar.height);
+
+      await view(page).getByRole('button', { name: 'Done' }).click();
+      await expect.poll(padding).toBe('0px');
+    });
+
     test('the pinned bar never covers the control the keyboard reaches', async ({ page }) => {
       await openView(page, MANY);
       await page.locator('.VPLocalNav button.menu').click();

@@ -173,6 +173,15 @@
 
 /* ---------- Reordering: the tools line and Reorder mode ---------- */
 
+/* While the bar is pinned, the sidebar keeps its height clear so a focused
+   control is never scrolled under it. Two other writers reach this property:
+   the grouped view sets it to 0, and the sticky headings write it inline, so
+   this rule takes both with the narrower selector and reads the bar's measured
+   height from a property of its own. */
+.VPSidebar:has(.favorites-grouped):has(.favorites-reorder-bar) {
+  scroll-padding-top: var(--fv-reorder-pad, 56px) !important;
+}
+
 /* Reorder is for a screen with no hover, and for a window below the drawer
    breakpoint; elsewhere the handle, the keys and the menu items do the job.
    Below that breakpoint the head wraps, so the heading keeps the first line

@@ -167,8 +167,6 @@ const dropGroup = ref<string | null>(null);
 let pending: { path: string; pointerId: number; y: number } | undefined;
 let scrollTimer: number | undefined;
 let drawerWatch: MutationObserver | undefined;
-/** The sidebar's own top scroll padding, kept while the Reorder bar borrows it. */
-let paddingBefore: { value: string; priority: string } | undefined;
 
 let unsubscribe: (() => void) | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -187,6 +185,12 @@ const drawerWidth =
 
 function onHoverChange(event: MediaQueryListEvent): void {
   touchOnly.value = event.matches;
+  // A wide screen that gains a pointer, a 2-in-1 with a trackpad attached,
+  // leaves the mode the way a widening pointer window does: the taller rows
+  // and the finger-sized areas are gone there.
+  if (!event.matches && reordering.value && !drawerWidth?.matches) {
+    leaveMode();
+  }
 }
 
 function refresh(): void {
@@ -248,7 +252,7 @@ onUnmounted(() => {
     const scroller = document.querySelector<HTMLElement>(".VPSidebar");
     if (scroller) {
       scroller.style.scrollPaddingBottom = "";
-      restorePadding(scroller);
+      scroller.style.removeProperty("--fv-reorder-pad");
     }
   }
 });
@@ -687,6 +691,14 @@ function onDrawerWidthChange(event: MediaQueryListEvent): void {
   if (event.matches || !reordering.value || touchOnly.value) {
     return;
   }
+  leaveMode();
+}
+
+/**
+ * Leave the mode and hand focus to the row or heading the reader was on, since
+ * the control they held is one the mode drew.
+ */
+function leaveMode(): void {
   const active = document.activeElement;
   const held = isInView(active);
   const row =
@@ -716,8 +728,9 @@ function onDrawerWidthChange(event: MediaQueryListEvent): void {
  * While the bar is pinned to the top of the sidebar, the sidebar keeps its
  * height clear when it scrolls something into view. Without that, a button
  * under the bar counts as visible, nothing scrolls, and a keyboard reader
- * focuses a control they cannot see. The grouped view's own rule sets the
- * padding to 0, so this one has to be `important` to reach past it.
+ * focuses a control they cannot see. The height goes into a property of this
+ * view's own, which a stylesheet rule reads: `scroll-padding-top` itself is
+ * written inline by the sticky headings, and the grouped view sets it to 0.
  */
 watch(reordering, (on) => {
   void nextTick(() => {
@@ -727,38 +740,12 @@ watch(reordering, (on) => {
     }
     const bar = document.querySelector<HTMLElement>(".favorites-section .favorites-reorder-bar");
     if (on && bar) {
-      paddingBefore ??= {
-        value: scroller.style.getPropertyValue("scroll-padding-top"),
-        priority: scroller.style.getPropertyPriority("scroll-padding-top"),
-      };
-      scroller.style.setProperty(
-        "scroll-padding-top",
-        `${bar.offsetHeight + REORDER_BAR_GAP}px`,
-        "important",
-      );
+      scroller.style.setProperty("--fv-reorder-pad", `${bar.offsetHeight + REORDER_BAR_GAP}px`);
     } else {
-      restorePadding(scroller);
+      scroller.style.removeProperty("--fv-reorder-pad");
     }
   });
 });
-
-/**
- * Put the sidebar's own top padding back. The API and Services trees set it
- * inline so a focused row clears their sticky heading, and removing the
- * property would leave them with none until they wrote it again.
- */
-function restorePadding(scroller: HTMLElement): void {
-  if (!paddingBefore) {
-    scroller.style.removeProperty("scroll-padding-top");
-    return;
-  }
-  scroller.style.setProperty(
-    "scroll-padding-top",
-    paddingBefore.value,
-    paddingBefore.priority,
-  );
-  paddingBefore = undefined;
-}
 
 /**
  * One press of an arrow button in Reorder mode. Focus stays on the button, or
