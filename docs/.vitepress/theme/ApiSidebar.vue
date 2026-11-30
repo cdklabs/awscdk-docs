@@ -413,8 +413,20 @@ function loadFrameworkChunks() {
     failedChunks.value = new Set([...failedChunks.value].filter((name) => !names.includes(name)));
   }
   for (const name of names) {
+    const landing = !chunkItems.has(name);
     loadChunk(name).then(
       () => {
+        // The active page's own chunk is fetched on load, but its row may come with another: a page of a module
+        // that has a chunk of its own sits under the `AWS CDK Library` heading, whose rows come with the
+        // `aws-cdk-lib` chunk. When a chunk lands while the view shows, reveal the page as the load does; only on
+        // landing, so a fold the reader closed meanwhile stays closed.
+        if (landing && frameworkView.value) {
+          syncActive();
+          nextTick(() => {
+            const container = findScrollContainer();
+            if (container) scrollActiveIntoView(container);
+          });
+        }
         if (!failedChunks.value.has(name)) return;
         const next = new Set(failedChunks.value);
         next.delete(name);
@@ -672,12 +684,13 @@ watch([navStyle, servicesView, frameworkView], () => {
 // "Locate current page" has a target only when the showing list view can show
 // the page: in the Services view a page in no service (framework, `constructs`)
 // dims the control; in the Framework view a page that is no row of it. A page a
-// Framework chunk owns waits for every Framework chunk (a module row renders
-// only once `aws-cdk-lib` is here), so it never flashes dimmed; a page no
-// Framework chunk owns (a service page) is dimmed at once. In every other view
-// the control is always live.
+// Framework chunk owns waits for every Framework chunk to settle, loaded or
+// failed (a module row renders only once `aws-cdk-lib` is here), so it never
+// flashes dimmed and a failed chunk leaves no live control with nothing to
+// locate; a page no Framework chunk owns (a service page) is dimmed at once. In
+// every other view the control is always live.
 watch(
-  [servicesView, frameworkView, status, activePath, serviceTree, frameworkTree],
+  [servicesView, frameworkView, status, activePath, serviceTree, frameworkTree, failedChunks],
   () => {
     if (status.value !== "ready") {
       jumpToCurrentUnavailable.value = false;
@@ -687,7 +700,8 @@ watch(
     } else if (frameworkView.value) {
       const names = frameworkChunks(serviceTree.value);
       const owner = chunkForPath(serviceTree.value, activePath.value, DOCS_PREFIX);
-      const pending = owner !== undefined && names.includes(owner) && !names.every((name) => chunkItems.has(name));
+      const settled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);
+      const pending = owner !== undefined && names.includes(owner) && !names.every(settled);
       jumpToCurrentUnavailable.value = !pending && !treeHasLink(frameworkTree.value, activePath.value, base.value);
     } else {
       jumpToCurrentUnavailable.value = false;

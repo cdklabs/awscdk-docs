@@ -1,6 +1,7 @@
 // Pages that exist in the e2e fixture build (scripts/e2e-fixture-prune.cjs
-// keeps the aws-sns, aws-sqs and region-info services and the constructs and
-// aws-codestar-alpha modules), at the historical /v2/docs/ canonical shape.
+// keeps the aws-sns, aws-sqs, region-info and triggers services and the
+// constructs and aws-codestar-alpha modules), at the historical /v2/docs/
+// canonical shape.
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Locator } from '@playwright/test';
@@ -26,6 +27,11 @@ export const QUEUE_GRANTS_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.QueueGrants.html'
  * `Deprecated` and carries the reason as a note. The fixture keeps `region-info` for this one page.
  */
 export const DEPRECATED_TYPE_PAGE = '/v2/docs/aws-cdk-lib.region_info.Default.html';
+/**
+ * A page of a framework module that has a sidebar chunk of its own (`aws-cdk-lib.triggers`), while its row in the
+ * Explorer's Framework view sits under the `aws-cdk-lib` library, whose chunk is another file.
+ */
+export const TRIGGER_PAGE = '/v2/docs/aws-cdk-lib.triggers.Trigger.html';
 /**
  * A type page of an experimental package: it carries the experimental banner above the title and the only link in
  * the chip row, the Experimental chip, which points at the stability guide.

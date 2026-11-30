@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFN_QUEUE_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
+import { CFN_QUEUE_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -1503,6 +1503,54 @@ test.describe('explorer preview Framework view', () => {
     await expect(lib.locator('.api-sidebar-library-title')).toBeFocused();
   });
 
+  test('a page of a module with its own chunk is revealed once the aws-cdk-lib chunk lands', async ({ page }) => {
+    // The page's own chunk (`triggers`) is fetched on load; its row sits under the `AWS CDK Library` heading, whose
+    // rows come with the `aws-cdk-lib` chunk, held here until the page has settled.
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    const lib = library(page, 'aws-cdk-lib');
+    await expect(lib.getByRole('status')).toHaveText('Loading…');
+    await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);
+    // A page a Framework chunk owns waits for every chunk: the control is live, not dimmed.
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    expect(release).toBeDefined();
+    release!();
+    // The module row opens for the page and its row is selected and in view, as on a plain load.
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    const row = list(page).getByRole('link', { name: 'Trigger', exact: true });
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await expect(row).toBeInViewport();
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    // A plain load of the same page, every chunk here: the same state.
+    await page.unroute(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/);
+    await page.reload();
+    await dismissConsent(page);
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('a failed chunk counts as settled: Locate is dimmed on a page whose row it would hold', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
+    // A region_info page: its row comes with the `aws-cdk-lib` chunk, which fails.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    const lib = library(page, 'aws-cdk-lib');
+    await expect(lib.getByRole('status')).toContainText('Could not load this list.');
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('This page is not in Framework');
+    // A retry that succeeds brings the row, and the control goes live again.
+    blocked = false;
+    await lib.getByRole('button', { name: 'Try again' }).click();
+    await expect(list(page).getByRole('link', { name: 'Default', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+  });
+
   test('a failed Framework chunk is fetched again on the next client-side route change', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
@@ -1590,5 +1638,34 @@ test.describe('explorer preview Framework view on a phone', () => {
     await construct.scrollIntoViewIfNeeded();
     expect((await construct.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(construct).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('the retry in a failed library heading has a 44px touch target in the drawer', async ({ page }) => {
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await page.locator('.VPLocalNav button.menu').click();
+    const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+    const retry = list.getByRole('button', { name: 'Try again' });
+    // Centered, so the points just outside the button are on screen.
+    await retry.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const box = (await retry.boundingBox())!;
+    expect(box.height).toBeLessThan(44);
+    // The transparent overlay extends the hit area to 44px, as the type page's chips do.
+    const overlay = await retry.evaluate((el) => {
+      const style = getComputedStyle(el, '::before');
+      return { position: style.position, height: Number.parseFloat(style.height) };
+    });
+    expect(overlay.position).toBe('absolute');
+    expect(overlay.height).toBeGreaterThanOrEqual(44);
+    // A tap 8px under the painted button lands on it (the drawer may still be settling its scroll, so poll).
+    await expect
+      .poll(async () => {
+        const b = (await retry.boundingBox())!;
+        return page.evaluate(
+          ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent?.trim() ?? null,
+          [b.x + b.width / 2, b.y + b.height + 8] as const,
+        );
+      })
+      .toBe('Try again');
   });
 });
