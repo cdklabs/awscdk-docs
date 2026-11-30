@@ -153,10 +153,10 @@ const DRAG_CARD_INSET = 24;
 
 /** How close to the edge of the scroller the pointer auto-scrolls it, and how fast at most. */
 const DRAG_EDGE = 40;
+const DRAG_SPEED = 12;
 
 /** The same edge in Reorder mode, where a finger aims less precisely than a pointer. */
 const DRAG_EDGE_MODE = 48;
-const DRAG_SPEED = 12;
 
 /** The row being dragged, drawn as a card that follows the pointer. */
 const drag = ref<{ path: string; title: string; service?: string; x: number; y: number } | null>(null);
