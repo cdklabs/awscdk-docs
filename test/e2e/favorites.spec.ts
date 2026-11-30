@@ -1800,7 +1800,7 @@ test.describe('grouped favorites view', () => {
       await expect(down).toBeFocused();
     });
 
-    test('an arrow button moves a group, and Ungrouped stays last without buttons', async ({
+    test('an arrow button moves a group, and focus crosses to its partner at the end', async ({
       page,
     }) => {
       await openDrawer(page);
