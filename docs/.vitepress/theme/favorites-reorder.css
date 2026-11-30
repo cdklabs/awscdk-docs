@@ -310,8 +310,15 @@
   inset: -8px -14px;
 }
 
+/* In the mode the title is text, so it drops the link's hover styling with its
+   link role. */
 .favorites-link-static {
   cursor: default;
+}
+
+.favorites-grouped .favorites-link.favorites-link-static:hover {
+  color: var(--vp-c-text-1);
+  text-decoration: none;
 }
 
 @media (max-width: 959px) {

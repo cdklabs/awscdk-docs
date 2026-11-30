@@ -1329,6 +1329,63 @@ test.describe('grouped favorites view', () => {
       expect(await ratio()).toBeGreaterThanOrEqual(3);
     });
 
+    test('the sidebar scrolls at its edge, and the drop follows what is under the pointer', async ({
+      page,
+    }) => {
+      // A short window, so the list is taller than the sidebar and the
+      // scrolling has somewhere to go.
+      await page.setViewportSize({ width: 1280, height: 420 });
+      await openView(page, [
+        { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
+        { path: '/v2/docs/aws-cdk-lib.aws_sqs.QueuePolicy', title: 'Policy' },
+        { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
+        { path: '/v2/docs/aws-cdk-lib.aws_sns.Subscription', title: 'Subscription' },
+        { path: '/v2/docs/aws-cdk-lib.aws_lambda.Function', title: 'Function' },
+        { path: '/v2/docs/aws-cdk-lib.aws_lambda.Runtime', title: 'Runtime' },
+        { path: '/v2/docs/aws-cdk-lib.aws_s3.Bucket', title: 'Bucket' },
+        { path: '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy', title: 'BucketPolicy' },
+        { path: '/v2/docs/aws-cdk-lib.aws_ec2.Vpc', title: 'Vpc' },
+        { path: '/v2/docs/aws-cdk-lib.aws_iam.Role', title: 'Role' },
+        { path: '/v2/docs/aws-cdk-lib.aws_dynamodb.Table', title: 'Table' },
+        { path: '/v2/docs/constructs.Construct', title: 'Construct' },
+      ]);
+      const sidebar = page.locator('.VPSidebar');
+      const scrollTop = () => sidebar.evaluate((el) => el.scrollTop);
+      expect(await scrollTop()).toBe(0);
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      const box = (await sidebar.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height - 8, { steps: 4 });
+      // The pointer rests at the edge and the list comes to it.
+      await expect.poll(scrollTop, { timeout: 5000 }).toBeGreaterThan(40);
+      await page.waitForTimeout(150);
+
+      // Whatever the scrolling brought under the pointer is what the line marks.
+      const aimed = await page.evaluate(([x, y]) => {
+        const under = document.elementFromPoint(x, y)?.closest<HTMLElement>('.favorites-item');
+        const lined = document.querySelector<HTMLElement>(
+          '.favorites-section .favorites-drop-above, .favorites-section .favorites-drop-below',
+        );
+        return { under: under?.dataset.favRow ?? 'none', lined: lined?.dataset.favRow ?? 'none' };
+      }, [box.x + box.width / 2, box.y + box.height - 8] as const);
+      expect(aimed.under).not.toBe('none');
+      expect(aimed.under).not.toBe('/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      expect(aimed.lined).toBe(aimed.under);
+
+      await page.mouse.up();
+      // So the row lands beside it, rather than beside a row that has scrolled by.
+      const order = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.favorites-section .favorites-item')].map(
+          (row) => row.dataset.favRow,
+        ),
+      );
+      expect(
+        Math.abs(
+          order.indexOf('/v2/docs/aws-cdk-lib.aws_sqs.Queue') - order.indexOf(aimed.under),
+        ),
+      ).toBe(1);
+    });
+
     test('a drag puts a row where it was dropped inside its group, and that holds over a reload', async ({
       page,
     }) => {
@@ -1960,6 +2017,53 @@ test.describe('grouped favorites view', () => {
       await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
     });
 
+    test('a touch drags a row by its handle, and a cancelled touch leaves it', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      const grip = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .locator('.favorites-handle')
+        .boundingBox())!;
+      const target = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic').boundingBox())!;
+      const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+      const to = { x: target.x + 40, y: target.y + target.height - 2 };
+
+      // Real touch input, which is what the bar invites: the handle takes the
+      // gesture instead of the drawer scrolling under it.
+      const touch = await page.context().newCDPSession(page);
+      const points = (x: number, y: number) => [{ x, y, id: 1 }];
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(from.x, from.y) });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(from.x, from.y + 10) });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(to.x, to.y) });
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Queue (SQS), 2 of 2 in Application integration.',
+      );
+
+      // A gesture the browser takes away, such as a system swipe, leaves the
+      // list as it was.
+      const again = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .locator('.favorites-handle')
+        .boundingBox())!;
+      const back = { x: again.x + again.width / 2, y: again.y + again.height / 2 };
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(back.x, back.y) });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(back.x, back.y - 20) });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+    });
+
     test('closing the drawer, or going to another page, leaves the mode', async ({ page }) => {
       await openDrawer(page);
       await view(page).getByRole('button', { name: 'Reorder' }).click();
@@ -1976,9 +2080,9 @@ test.describe('grouped favorites view', () => {
       await expect(bar).toHaveCount(0);
       await expect(view(page).getByRole('link')).toHaveCount(3);
 
-      // A page the reader goes to is a new list to read, not one to arrange.
-      // The step back is a client-side one, so the view stays put while the
-      // route under it changes.
+      // A page the reader goes to ends the mode too, because the layout closes
+      // the drawer on the way: the step back is a client-side one, so the view
+      // stays put while the route under it changes.
       await view(page).getByRole('link', { name: /^Topic/ }).click();
       await expect(page).toHaveURL(/aws_sns\.Topic/);
       await page.locator('.VPLocalNav button.menu').click();

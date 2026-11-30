@@ -630,18 +630,11 @@ watch(viewShown, (shown) => {
   }
 });
 
-// A page the reader goes to is a new list to read, not one to arrange.
-watch(
-  () => route.path,
-  () => {
-    reordering.value = false;
-  },
-);
-
 /**
- * The drawer closing ends the mode too. A reader who reopens it would
- * otherwise meet a list whose titles are plain text, with nothing on the
- * screen saying why they no longer open.
+ * The drawer closing ends the mode too, which also covers going to another
+ * page: the layout closes the drawer on every route change. A reader who
+ * reopened it would otherwise meet a list whose titles are plain text, with
+ * nothing on the screen saying why they no longer open.
  */
 function watchDrawer(): void {
   const sidebar = document.querySelector(".VPSidebar");
@@ -807,7 +800,7 @@ function onDragMove(event: PointerEvent): void {
   event.preventDefault();
   drag.value.y = event.clientY;
   aimDrop(event.clientX, event.clientY);
-  edgeScroll(event.clientY);
+  edgeScroll(event.clientX, event.clientY);
 }
 
 /** Read the row or heading under the pointer and set where the drop would land. */
@@ -864,8 +857,12 @@ function groupOfRow(element: HTMLElement): string {
   return list?.dataset.favGroupName ?? UNGROUPED;
 }
 
-/** While the pointer rests near an edge of the sidebar, the sidebar follows it. */
-function edgeScroll(y: number): void {
+/**
+ * While the pointer rests near an edge of the sidebar, the sidebar follows it.
+ * Each step re-aims the drop: the list moves under a still pointer, so the row
+ * it was over is not the row it is over once the scrolling has carried on.
+ */
+function edgeScroll(x: number, y: number): void {
   const scroller = document.querySelector<HTMLElement>(".VPSidebar");
   if (!scroller) {
     return;
@@ -886,6 +883,7 @@ function edgeScroll(y: number): void {
   }
   scrollTimer = window.setInterval(() => {
     scroller.scrollTop += step;
+    aimDrop(x, y);
   }, 16);
 }
 
