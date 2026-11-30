@@ -1459,6 +1459,13 @@ test.describe('grouped favorites view', () => {
       expect(card.x).toBeCloseTo(column.x + 24, 0);
       await aimAt(page, queue, 'top');
       await expect(queue).toHaveClass(/favorites-drop-above/);
+      // The page says a row is in hand, which the card cannot say itself.
+      expect(
+        await page.evaluate(() => [
+          getComputedStyle(document.body).cursor,
+          getComputedStyle(document.querySelector('.favorites-link')!).cursor,
+        ]),
+      ).toEqual(['grabbing', 'grabbing']);
       // The line starts from a ring, which is what the eye follows while aiming.
       expect(
         await queue.evaluate((el) => {

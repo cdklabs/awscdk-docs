@@ -89,9 +89,16 @@
   border-radius: 4px;
   background-color: var(--vp-c-bg);
   box-shadow: 0 4px 16px rgba(0, 7, 22, 0.22);
-  cursor: grabbing;
   pointer-events: none;
   transform: translateY(-50%);
+}
+
+/* While a row is in hand the whole page says so: the card cannot carry the
+   cursor itself, taking no pointer events, and a drag that leaves the sidebar
+   should not pick up the hand or the I-beam under it. */
+:root:has(.favorites-drag-card),
+:root:has(.favorites-drag-card) * {
+  cursor: grabbing !important;
 }
 
 /* The card's own grip, which the row rule would otherwise keep hidden. It stays
