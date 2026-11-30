@@ -2683,6 +2683,19 @@ test.describe('grouped favorites view', () => {
       expect(measures.count.left).toBeGreaterThan(measures.name.left);
     });
 
+    test('Escape on a row keeps the reader’s place in the list', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const held = '/v2/docs/aws-cdk-lib.aws_sns.Topic';
+      await rowOf(page, held).locator('.favorites-step').first().focus();
+
+      await page.keyboard.press('Escape');
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toHaveCount(0);
+      // The Reorder button is at the top, which a long list would be lost from.
+      await expect(view(page).locator(`[data-fav-link="${held}"]`)).toBeFocused();
+      await expect(view(page).locator('.favorites-live')).toHaveText('Reorder mode off.');
+    });
+
     test('Done and Escape both leave the mode, and give the Reorder button back', async ({
       page,
     }) => {

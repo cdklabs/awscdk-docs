@@ -86,11 +86,12 @@ record now sends every panel's quiet text here.
 
 - The preview-off sidebar section, which is what a reader sees by default,
   reads the same array as a flat list, so the migration re-sorts its rows once
-  into group-then-title order, and a page starred after that lands at its
-  group's A to Z place rather than at the end of the list. That is the price of
-  one stored order serving both lists, and the alternative — a second array for
-  the flat list — would mean two orders to keep in step for a section that has
-  no reordering of its own.
+  into group-then-title order, and a page starred after that lands at its A to
+  Z place among its group's rows. A page whose group holds no rows yet goes to
+  the end of the array instead, since that group has no seats there to join.
+  That is the price of one stored order serving both lists, and the
+  alternative — a second array for the flat list — would mean two orders to
+  keep in step for a section that has no reordering of its own.
 - The preview-off section lists favorites in the stored array order, which
   matches the grouped view right after the migration, but not once the reader
   has moved a group: a group's seats in the array stay where they are, so the

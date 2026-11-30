@@ -585,6 +585,21 @@ describe('favorite pages', () => {
       ]);
     });
 
+    test('a page whose group has no rows yet is stored at the end', () => {
+      const { store, storage } = withThree();
+      store.add(fn);
+      // Compute holds no seats in the array, so there is no A to Z place to
+      // take; the grouped view still shows the group in its own.
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Queue', 'Topic', 'Bucket', 'Function']);
+      expect(shown(store).map(([name]) => name)).toEqual([
+        'Application integration',
+        'Compute',
+        'Storage',
+      ]);
+    });
+
     test('nothing moves past the two ends of the view', () => {
       const { store } = withThree();
       expect(store.moveRow(queue.path, -1)).toBeUndefined();

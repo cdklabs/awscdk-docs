@@ -643,6 +643,38 @@ function endReorder(): void {
   });
 }
 
+/**
+ * Leave the mode by Escape. A reader holding a control the mode drew keeps
+ * their place in the list, since the Reorder button is at the top and a long
+ * list would lose them; from anywhere else, Done and Escape agree.
+ */
+function endReorderByKey(): void {
+  const active = document.activeElement;
+  const row =
+    active instanceof HTMLElement
+      ? active.closest<HTMLElement>("[data-fav-row]")?.dataset.favRow
+      : undefined;
+  const group =
+    active instanceof HTMLElement
+      ? active.closest<HTMLElement>("[data-fav-group-name]")?.dataset.favGroupName
+      : undefined;
+  if (row === undefined && group === undefined) {
+    endReorder();
+    return;
+  }
+  reordering.value = false;
+  announce("Reorder mode off.");
+  void nextTick(() => {
+    if (row && focus(`[data-fav-link="${cssEscape(row)}"]`)) {
+      return;
+    }
+    if (group && focus(`[data-fav-group="${cssEscape(group)}"]`)) {
+      return;
+    }
+    focus(".favorites-reorder");
+  });
+}
+
 // Leaving the Favorites view ends the mode: it is about this list and is never
 // stored.
 watch(viewShown, (shown) => {
@@ -1394,7 +1426,7 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
     event.preventDefault();
     event.stopPropagation();
     escapeUsed = true;
-    endReorder();
+    endReorderByKey();
     return;
   }
   // Alt and the arrows move what has focus. Prevented, or the page scrolls and
@@ -1536,7 +1568,7 @@ function cssEscape(value: string): string {
       >
         <span class="favorites-reorder-text">
           <span class="favorites-reorder-title">Reorder</span>
-          <span class="favorites-reorder-hint">Drag a handle, or use ↑ ↓</span>
+          <span class="favorites-reorder-hint">Drag a handle, or use the arrow buttons</span>
         </span>
         <button type="button" class="favorites-reorder-done" @click="endReorder()">Done</button>
       </div>
