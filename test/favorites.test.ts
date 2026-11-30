@@ -694,6 +694,13 @@ describe('favorite pages', () => {
       expect(store.moveGroup('Storage', -1)).toBeUndefined();
     });
 
+    test('the Move to group list follows the reader’s group order', () => {
+      const { store } = withThree();
+      expect(store.groupNames()).toEqual(['Application integration', 'Storage']);
+      store.moveGroup('Storage', -1);
+      expect(store.groupNames()).toEqual(['Storage', 'Application integration']);
+    });
+
     test('Ungrouped stays last and never moves', () => {
       const { store } = withThree();
       store.move(bucket.path, null);

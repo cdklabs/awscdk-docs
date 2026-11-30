@@ -1651,6 +1651,28 @@ test.describe('grouped favorites view', () => {
       expect(await stored(page, ORDER_KEY)).toEqual(['Application integration', 'Framework']);
     });
 
+    test('the Move to group list is in the reader’s group order', async ({ page }) => {
+      await openView(page);
+      const framework = view(page).locator('[data-fav-group-name="Framework"]');
+      await framework.locator('.favorites-group-toggle').focus();
+      await page.keyboard.press('Alt+ArrowUp');
+      await expect(view(page).locator('.favorites-group-name')).toHaveText([
+        'Framework',
+        'Application integration',
+      ]);
+
+      const row = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await row.hover();
+      await row.getByRole('button', { name: /^Actions for Queue/ }).click();
+      await row.getByRole('menuitem', { name: 'Move to group…' }).click();
+      // The groups read as the view reads them, not A to Z.
+      await expect(row.getByRole('menuitemradio')).toHaveText([
+        'Framework',
+        '✓Application integration',
+        'Ungrouped',
+      ]);
+    });
+
     test('every control that moves a row or group says which keys do it', async ({ page }) => {
       await openView(page);
       const queue = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
