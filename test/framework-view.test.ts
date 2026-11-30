@@ -8,6 +8,7 @@ import {
   withChunk,
   type ApiSidebarNode,
 } from '../docs/.vitepress/theme/api-sidebar.js';
+import { FRAMEWORK_NAV } from '../src/docgen/framework-nav.js';
 import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from '../src/framework-view.js';
 
 // The Framework view (docs/adr/2026-11-30-explorer-framework-view.md): the hand-kept order in
@@ -145,6 +146,16 @@ describe('the data file', () => {
     ]);
   });
 
+  test('a module label the generated sidebar also carries is the same here', () => {
+    // Docgen labels three modules in the skeleton (`Testing` for `aws-cdk-lib.assertions`); the view's label for the
+    // same section must not drift from it.
+    for (const entry of FRAMEWORK_NAV.topLevel) {
+      if (entry.label === undefined) continue;
+      const module = FRAMEWORK_MODULES.find((m) => m.section === entry.section);
+      expect(module?.label).toBe(entry.label);
+    }
+  });
+
   test('no member and no module is listed twice', () => {
     const members = FRAMEWORK_CORE_GROUPS.flatMap((group) => group.members);
     expect(new Set(members).size).toBe(members.length);
@@ -272,7 +283,7 @@ describe('frameworkViewTree', () => {
     const pipelines = filterSidebarTree(tree, ['pipelines'], matches);
     expect(texts(pipelines[0].items)).toEqual(['aws-cdk-lib.pipelines']);
     expect(texts(pipelines[0].items![0].items)).toEqual(['Overview', 'CodePipeline', 'CodePipelineProps']);
-    const label = filterSidebarTree(tree, ['region information'.split(' ')[0]], matches);
+    const label = filterSidebarTree(tree, ['information'], matches);
     expect(texts(label[0].items)).toEqual(['aws-cdk-lib.region_info']);
     expect(texts(label[0].items![0].items)).toEqual(['Overview', 'Fact']);
     expect(filterSidebarTree(tree, ['aws-cdk-lib'], matches)).toEqual([]);

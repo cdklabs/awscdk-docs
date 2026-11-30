@@ -28,6 +28,10 @@ interface ApiSidebarContext {
   servicesView: Ref<boolean>;
   /** True while the Explorer's Framework view is showing. Only the two list views render counts. */
   frameworkView: Ref<boolean>;
+  /** Chunk files whose last fetch failed; a library heading of the Framework view says so and offers a retry. */
+  failedChunks: Ref<Set<string>>;
+  /** Fetches the Framework view's chunks again. */
+  retryFrameworkChunks: () => void;
 }
 
 const props = defineProps<{
@@ -205,7 +209,9 @@ onBeforeUnmount(() => {
        library): not a control, over a list named by it. The package id sits
        under the name on its own line. Its rows are one level in. While the
        library's chunk is still in flight the heading shows the sidebar's
-       loading line rather than an empty list. -->
+       loading line rather than an empty list; once its fetch has failed, a
+       failure line with a retry, since the heading itself is no control that
+       would fetch again. The line is live, so the change is announced. -->
   <li
     v-else-if="node.library"
     class="api-sidebar-item api-sidebar-library"
@@ -216,7 +222,13 @@ onBeforeUnmount(() => {
       <span class="api-sidebar-library-name">{{ label }}</span>
       <span class="api-sidebar-library-id">{{ node.library }}</span>
     </p>
-    <p v-if="isUnloadedChunk(node)" class="api-sidebar-status">Loading…</p>
+    <p v-if="isUnloadedChunk(node)" class="api-sidebar-status" role="status">
+      <template v-if="node.chunk && ctx.failedChunks.value.has(node.chunk)"
+        >Could not load this list.
+        <button type="button" class="api-sidebar-retry" @click="ctx.retryFrameworkChunks()">Try again</button></template
+      >
+      <template v-else>Loading…</template>
+    </p>
     <ul v-else class="api-sidebar-list" :aria-labelledby="libraryId">
       <ApiSidebarItem
         v-for="child in node.items"

@@ -1404,27 +1404,57 @@ test.describe('explorer preview Framework view', () => {
     await expect(foldRow(page, 'Testing')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('a library whose chunk is still loading shows the loading line and keeps Locate live; the chunk is retried on the next page', async ({
+  test('a library whose chunk is loading shows the loading line and keeps Locate live; a failed chunk shows a retry that fetches it', async ({
     page,
   }) => {
-    // The `constructs` chunk fails on first load; the other four land, so the list is otherwise complete.
-    let blocked = true;
-    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
+    // The `constructs` chunk is held on first request, then refused; the other four land, so the list is
+    // otherwise complete.
+    let release: ((fail: boolean) => void) | undefined;
+    let held = true;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+      if (!held) return route.continue();
+      const fail = await new Promise<boolean>((resolve) => {
+        release = resolve;
+      });
+      return fail ? route.abort() : route.continue();
+    });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
     const constructs = library(page, 'constructs');
-    await expect(constructs.locator('.api-sidebar-status')).toHaveText('Loading…');
+    const status = constructs.getByRole('status');
+    await expect(status).toHaveText('Loading…');
     await expect(constructs.getByRole('list')).toHaveCount(0);
     await expect(foldRow(page, 'Core')).toBeVisible();
     // A service page is in no part of the view, but with one chunk missing the control stays live.
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
-    // The next client-side route change fetches the missing chunk again.
+    // The fetch fails: the heading says so and offers a retry; the list stays absent and Locate stays live.
+    expect(release).toBeDefined();
+    release!(true);
+    await expect(status).toContainText('Could not load this list.');
+    const retry = status.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await expect(constructs.getByRole('list')).toHaveCount(0);
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    // The retry fetches the chunk again; with every chunk here on a service page, Locate is dimmed.
+    held = false;
+    await retry.click();
+    await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
+    await expect(constructs.getByRole('status')).toHaveCount(0);
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('a failed Framework chunk is fetched again on the next client-side route change', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    const constructs = library(page, 'constructs');
+    await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
     blocked = false;
     await foldRow(page, 'Region information').click();
     await foldItem(page, 'Region information').getByRole('button', { name: /^Others, / }).click();
     await list(page).getByRole('link', { name: 'Default', exact: true }).click();
     await expect(page).toHaveURL(/region_info\.Default/);
     await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
-    await expect(constructs.locator('.api-sidebar-status')).toHaveCount(0);
+    await expect(constructs.getByRole('status')).toHaveCount(0);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
     // Back on the service page with every chunk here, the control is dimmed.
     await page.goBack();

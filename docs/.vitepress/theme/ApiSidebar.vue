@@ -401,9 +401,24 @@ function unloadedServiceChunk(key: string): string | undefined {
 
 // The Framework view lists every row of its five chunks at once (Core's count,
 // the module counts), so showing it fetches them all (the ADR has the size).
-// A chunk whose fetch failed is retried the next time this runs.
+// A chunk whose fetch failed is retried the next time this runs, and is noted
+// in `failedChunks` meanwhile, so a library heading can say so and offer a
+// retry: a fold row fetches again when opened, a heading has no such trigger.
+const failedChunks = ref(new Set<string>());
 function loadFrameworkChunks() {
-  for (const name of frameworkChunks(serviceTree.value)) loadChunk(name).catch(() => undefined);
+  for (const name of frameworkChunks(serviceTree.value)) {
+    loadChunk(name).then(
+      () => {
+        if (!failedChunks.value.has(name)) return;
+        const next = new Set(failedChunks.value);
+        next.delete(name);
+        failedChunks.value = next;
+      },
+      () => {
+        failedChunks.value = new Set([...failedChunks.value, name]);
+      },
+    );
+  }
 }
 
 // The chunks the filter needs: the whole corpus for the API and Services
@@ -687,6 +702,8 @@ provide("apiSidebar", {
   findScrollContainer,
   servicesView,
   frameworkView,
+  failedChunks,
+  retryFrameworkChunks: loadFrameworkChunks,
 });
 
 onMounted(() => {
