@@ -161,6 +161,24 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       const rows = await scan('.favorites-section');
       expect(rows, `target-size violations on the Favorites rows at ${width}px:\n${rows}`).toBe('');
 
+      // The drag handle is aria-hidden and not focusable, so axe skips it: its
+      // own area is measured here instead.
+      if (width >= 960) {
+        const grip = await page
+          .locator('.favorites-section .favorites-handle')
+          .first()
+          .evaluate((el) => {
+            const own = el.getBoundingClientRect();
+            const area = getComputedStyle(el, '::before');
+            return {
+              width: own.width + Math.abs(parseFloat(area.left)) + Math.abs(parseFloat(area.right)),
+              height: own.height + Math.abs(parseFloat(area.top)) + Math.abs(parseFloat(area.bottom)),
+            };
+          });
+        expect(grip.width).toBeGreaterThanOrEqual(24);
+        expect(grip.height).toBeGreaterThanOrEqual(24);
+      }
+
       const row = page.locator('.favorites-section .favorites-item').first();
       await row.getByRole('button', { name: /^Actions for / }).click();
       await expect(row.getByRole('menu')).toBeVisible();

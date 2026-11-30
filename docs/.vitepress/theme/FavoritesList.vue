@@ -167,6 +167,8 @@ const dropGroup = ref<string | null>(null);
 let pending: { path: string; pointerId: number; y: number } | undefined;
 let scrollTimer: number | undefined;
 let drawerWatch: MutationObserver | undefined;
+/** The sidebar's own top scroll padding, kept while the Reorder bar borrows it. */
+let paddingBefore: { value: string; priority: string } | undefined;
 
 let unsubscribe: (() => void) | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -246,7 +248,7 @@ onUnmounted(() => {
     const scroller = document.querySelector<HTMLElement>(".VPSidebar");
     if (scroller) {
       scroller.style.scrollPaddingBottom = "";
-      scroller.style.removeProperty("scroll-padding-top");
+      restorePadding(scroller);
     }
   }
 });
@@ -725,16 +727,38 @@ watch(reordering, (on) => {
     }
     const bar = document.querySelector<HTMLElement>(".favorites-section .favorites-reorder-bar");
     if (on && bar) {
+      paddingBefore ??= {
+        value: scroller.style.getPropertyValue("scroll-padding-top"),
+        priority: scroller.style.getPropertyPriority("scroll-padding-top"),
+      };
       scroller.style.setProperty(
         "scroll-padding-top",
         `${bar.offsetHeight + REORDER_BAR_GAP}px`,
         "important",
       );
     } else {
-      scroller.style.removeProperty("scroll-padding-top");
+      restorePadding(scroller);
     }
   });
 });
+
+/**
+ * Put the sidebar's own top padding back. The API and Services trees set it
+ * inline so a focused row clears their sticky heading, and removing the
+ * property would leave them with none until they wrote it again.
+ */
+function restorePadding(scroller: HTMLElement): void {
+  if (!paddingBefore) {
+    scroller.style.removeProperty("scroll-padding-top");
+    return;
+  }
+  scroller.style.setProperty(
+    "scroll-padding-top",
+    paddingBefore.value,
+    paddingBefore.priority,
+  );
+  paddingBefore = undefined;
+}
 
 /**
  * One press of an arrow button in Reorder mode. Focus stays on the button, or

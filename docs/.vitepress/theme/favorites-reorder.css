@@ -54,6 +54,14 @@
   color: var(--vp-c-text-1);
 }
 
+/* The grip is 16px of ink, and a pointer target wants 24. The area grows to
+   the left, into the column's own margin, so it never reaches the row link. */
+.favorites-grouped .favorites-handle::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0 -2px -8px;
+}
+
 /* The row keeps its place in the list while the card carries it, so the list
    does not jump under the reader's hand. */
 .favorites-item-dragging {
