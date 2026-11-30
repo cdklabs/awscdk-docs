@@ -244,21 +244,28 @@ describe('frameworkViewTree', () => {
     expect(rows).not.toContain(`${DOCS}@aws-cdk_integ-tests-alpha.IntegTest`);
   });
 
-  test('a fold row whose chunk is not here yet names it and shows no count', () => {
+  test('a module row whose own chunk is not here yet names it and shows no count', () => {
     const tree = frameworkViewTree(withChunk(SKELETON, 'lib', LIB_ITEMS), GROUPS, MODULES);
     const lib = tree[0].items!;
     expect(lib[1]).toMatchObject({ text: 'Core', count: 9 });
+    expect(lib[1].chunk).toBeUndefined();
     const triggers = lib[2].items![0];
     expect(triggers).toMatchObject({ text: 'aws-cdk-lib.triggers', label: 'Triggers', chunk: 'triggers' });
     expect(triggers.count).toBeUndefined();
     expect(triggers.items).toBeUndefined();
+    // A nested module comes with the main chunk and never names one.
+    expect(lib[2].items![1].chunk).toBeUndefined();
     expect(tree[1]).toMatchObject({ text: 'Constructs library', chunk: 'constructs' });
-    // Before the main chunk: Core and the nested modules name it; nothing is dropped for good.
-    const bare = frameworkViewTree(SKELETON, GROUPS, MODULES);
-    expect(texts(bare[0].items)).toEqual(['Core', 'Modules']);
-    expect(bare[0].items![0]).toMatchObject({ text: 'Core', chunk: 'lib' });
-    // Until the main chunk is here, no listed module is known to be missing, so each keeps its closed row.
-    expect(bare[0].items![1].items!.map((node) => node.chunk)).toEqual(['triggers', 'lib', 'lib', 'lib']);
+    expect(tree[1].items).toBeUndefined();
+  });
+
+  test('a library heading whose own chunk is not here yet names it and lists nothing', () => {
+    // Before the main chunk: its heading names the chunk; the constructs library is unaffected.
+    const bare = frameworkViewTree(withChunk(SKELETON, 'constructs', CONSTRUCTS_ITEMS), GROUPS, MODULES);
+    expect(bare[0]).toMatchObject({ text: 'AWS CDK Library', library: 'aws-cdk-lib', chunk: 'lib' });
+    expect(bare[0].items).toBeUndefined();
+    expect(texts(bare[1].items)).toEqual(['Overview', 'Constructs', 'Types']);
+    expect(frameworkViewTree(SKELETON, GROUPS, MODULES).map((node) => node.chunk)).toEqual(['lib', 'constructs']);
   });
 
   test('flat: fold rows hold one flat list each and the module rows sit under the heading', () => {

@@ -235,10 +235,11 @@ onBeforeUnmount(() => {
   <!-- A library heading of the Framework view (AWS CDK Library, Constructs
        library): not a control, over a list named by it. The package id sits
        under the name on its own line. Its rows are one level in. While the
-       library's chunk is still in flight the heading shows the sidebar's
-       loading line rather than an empty list; once its fetch has failed, a
-       failure line with a retry, since the heading itself is no control that
-       would fetch again. The line is live, so the change is announced. -->
+       library's own chunk (`aws-cdk-lib`, `constructs`) is still in flight the
+       heading shows the sidebar's loading line rather than an empty list; once
+       its fetch has failed, a failure line with a retry, since the heading
+       itself is no control that would fetch again. The line is live, so the
+       change is announced. -->
   <li
     v-else-if="node.library"
     class="api-sidebar-item api-sidebar-library"

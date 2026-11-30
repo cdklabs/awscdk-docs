@@ -97,13 +97,15 @@ export interface ApiSidebarNode {
   readonly chunk?: string;
   /**
    * A number shown at the row's right edge. On a Services section of the served skeleton, docgen's construct
-   * count (`src/sidebar-rows.ts`); on the rows the Services view derives (`servicesViewTree`), the row count of
-   * the `Constructs` and `Types` parts and of a kind group, and a module row's type count. Absent everywhere else.
+   * count (`src/sidebar-rows.ts`); on the rows the list views derive (`servicesViewTree`, `frameworkViewTree`),
+   * the row count of a part and of a kind group, a module row's type count, and a Framework fold row's (`Core`, a
+   * module) type rows. Absent everywhere else.
    */
   readonly count?: number;
   /**
-   * A part of an open service in the Services view (`Modules`, `Constructs`, `Types`): a non-interactive
-   * sub-heading whose rows are always visible and sit at the part's own depth. Client-derived only.
+   * A part of an open service in the Services view (`Modules`, `Constructs`, `Types`), or a Core group or the
+   * `Modules` sub-heading of the Framework view: a non-interactive sub-heading whose rows are always visible and
+   * sit at the part's own depth. Client-derived only.
    */
   readonly part?: boolean;
   /** A module row of the Services view: the overview link of a service's other module, named by its id. */
@@ -747,7 +749,8 @@ function foldRow(
  * The Framework view's tree: the `AWS CDK Library` heading over `Overview`, the `Core` fold row, and a `Modules`
  * sub-heading with one fold row per entry of `modules` in that order (a module the build does not document is
  * skipped); then the `Constructs library` heading over its Overview, constructs and types. Every row comes from
- * the Framework section's five chunks; a fold row whose chunk is not here yet is a closed row naming it. The
+ * the Framework section's five chunks; a library heading whose chunk is not here yet names it and lists nothing,
+ * and a module row whose own chunk is not here yet is a closed row naming it, fetched when opened. The
  * library headings are the roots, so `Core` keys as `AWS CDK Library` › `Core` and a module under `Modules`. With
  * `flat` set (the filter is active) each fold row holds one flat list of its rows, the `Modules` sub-heading is
  * gone and the module rows sit under the library heading, so the filter prunes rows and keeps the list order.
@@ -791,27 +794,34 @@ function buildFrameworkViewTree(
 ): ApiSidebarNode[] {
   const lib = sections.find((node) => node.text === CDK_LIB);
   if (!lib) return [];
-  const libItems = isUnloadedChunk(lib) ? undefined : lib.items ?? [];
+  // Until the main library's chunk is here, its heading names the chunk and lists nothing: Overview, Core's rows
+  // and five of the eight module rows all come from that chunk, so a list of closed rows without counts would
+  // only be replaced once it lands. The heading shows the loading or failure line meanwhile, as `constructs` does.
+  if (isUnloadedChunk(lib)) {
+    return [
+      { text: FRAMEWORK_LIBRARIES[CDK_LIB], library: CDK_LIB, chunk: lib.chunk },
+      ...constructsLibrary(sections, flat),
+    ];
+  }
+  const libItems = lib.items ?? [];
   const libRows: ApiSidebarNode[] = [];
-  const overview = libItems?.find((node) => isLeaf(node) && node.kind === undefined && node.link);
+  const overview = libItems.find((node) => isLeaf(node) && node.kind === undefined && node.link);
   if (overview) libRows.push({ text: 'Overview', link: overview.link });
-  const coreItems = libItems && frameworkCoreItems(libItems, groups, flat);
-  libRows.push(foldRow(FRAMEWORK_CORE, FRAMEWORK_CORE, coreItems, lib.chunk));
+  libRows.push(foldRow(FRAMEWORK_CORE, FRAMEWORK_CORE, frameworkCoreItems(libItems, groups, flat), undefined));
   const moduleRows: ApiSidebarNode[] = [];
   for (const module of modules) {
-    // A module is a section of its own (its chunk) or a node inside the main library's chunk.
+    // A module is a section of its own (its chunk, fetched when the row is opened) or a node inside the main
+    // library's chunk; one the build does not document is skipped.
     const section = sections.find((node) => node.text === module.section);
-    const nested = libItems?.find((node) => node.text === module.section);
-    const source = section ?? nested;
-    if (!source && libItems) continue;
-    const items = source && !isUnloadedChunk(source) ? source.items ?? [] : undefined;
-    const chunk = section?.chunk ?? lib.chunk;
+    const source = section ?? libItems.find((node) => node.text === module.section);
+    if (!source) continue;
+    const items = isUnloadedChunk(source) ? undefined : source.items ?? [];
     moduleRows.push(
       foldRow(
         module.section,
         module.label,
         items && serviceViewItems(items, flat),
-        chunk,
+        section?.chunk,
         moduleRowText(module.section),
       ),
     );
@@ -820,17 +830,27 @@ function buildFrameworkViewTree(
   else if (moduleRows.length > 0) {
     libRows.push({ text: FRAMEWORK_MODULES_PART, part: true, count: moduleRows.length, items: moduleRows });
   }
-  const tree: ApiSidebarNode[] = [{ text: FRAMEWORK_LIBRARIES[CDK_LIB], library: CDK_LIB, items: libRows }];
+  return [
+    { text: FRAMEWORK_LIBRARIES[CDK_LIB], library: CDK_LIB, items: libRows },
+    ...constructsLibrary(sections, flat),
+  ];
+}
+
+/**
+ * The `constructs` library heading over its rows, or naming its chunk while that is not here; none without the
+ * section.
+ */
+function constructsLibrary(sections: readonly ApiSidebarNode[], flat: boolean): ApiSidebarNode[] {
   const constructs = sections.find((node) => node.text === CONSTRUCTS_LIB);
-  if (constructs) {
-    const items = isUnloadedChunk(constructs) ? undefined : serviceViewItems(constructs.items ?? [], flat);
-    tree.push({
+  if (!constructs) return [];
+  const items = isUnloadedChunk(constructs) ? undefined : serviceViewItems(constructs.items ?? [], flat);
+  return [
+    {
       text: FRAMEWORK_LIBRARIES[CONSTRUCTS_LIB],
       library: CONSTRUCTS_LIB,
       ...(items ? { items } : { chunk: constructs.chunk }),
-    });
-  }
-  return tree;
+    },
+  ];
 }
 
 /**

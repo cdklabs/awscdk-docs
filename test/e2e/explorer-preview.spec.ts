@@ -1160,13 +1160,18 @@ test.describe('explorer preview Framework view', () => {
     await expect(framework).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('framework');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'framework');
-    // The selected marker sits left of the button, clear of the label.
+    // The selected label is bold, so wider: it still fits inside the button, and the marker sits left of the
+    // button, clear of it.
+    await expect(label).toHaveCSS('font-weight', '700');
+    const selectedLabel = (await label.boundingBox())!;
+    expect(selectedLabel.x).toBeGreaterThanOrEqual(box.x);
+    expect(selectedLabel.x + selectedLabel.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
     const marker = await framework.evaluate((el) => {
       const style = getComputedStyle(el, '::before');
       return { left: style.left, width: style.width };
     });
     expect(marker).toEqual({ left: '-3px', width: '3px' });
-    expect(box.x).toBeLessThanOrEqual(labelBox.x);
+    expect(box.x).toBeLessThanOrEqual(selectedLabel.x);
 
     // The filter and Locate stay; the API view's section titles are gone; no letter row, no index.
     await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
@@ -1469,6 +1474,26 @@ test.describe('explorer preview Framework view', () => {
     await expect(constructs.getByRole('status')).toHaveCount(0);
     await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
     await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('the AWS CDK Library heading has the same loading and failure lines for its own chunk', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
+    const lib = library(page, 'aws-cdk-lib');
+    const status = lib.getByRole('status');
+    await expect(status).toContainText('Could not load this list.');
+    await expect(lib.getByRole('list')).toHaveCount(0);
+    await expect(foldRow(page, 'Core')).toHaveCount(0);
+    // The constructs library is here, with the current page's row.
+    await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
+    blocked = false;
+    await status.getByRole('button', { name: 'Try again' }).click();
+    await expect(lib.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'false');
+    await expect(lib.locator('.api-sidebar-part[data-part="Modules"] .api-sidebar-part-title')).toHaveText(/^Modules\s*8$/);
+    await expect(lib.getByRole('status')).toHaveCount(0);
+    await expect(lib.locator('.api-sidebar-library-title')).toBeFocused();
   });
 
   test('a failed Framework chunk is fetched again on the next client-side route change', async ({ page }) => {
