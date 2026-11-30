@@ -138,13 +138,47 @@ describe('CDK brand theme', () => {
         expect(contrast(cssVar(block(), '--explorer-sub'), cssVar(block(), '--vp-c-bg'))).toBeGreaterThanOrEqual(AA);
       });
 
-      // A hovered or focused Favorites row or group heading lays `--vp-c-default-soft` (a translucent VitePress
-      // token) over the sidebar. Composited, that surface is #e7e9ee in light and #1d242b in dark, and the
-      // service name, group count and caret on it take `--explorer-sub-hover`: 7.77:1 light, 7.28:1 dark.
+      // A hovered or focused Favorites row or group heading lays `--vp-c-default-soft` over the sidebar. That
+      // token is VitePress's translucent `--vp-c-gray-soft`, so the surface is composited here from the shipped
+      // tint and this theme's `--vp-c-bg-alt` (#e7e9ee light, #1d242b dark today), and follows either if it
+      // changes. The service name, group count and caret on it take `--explorer-sub-hover`: 7.77:1 light,
+      // 7.28:1 dark.
+      const vitepressVars = readFileSync(
+        resolve(ROOT, 'node_modules/vitepress/dist/client/theme-default/styles/vars.css'),
+        'utf-8',
+      );
+      // vars.css repeats `:root` and `.dark` per color family; the gray family's tint is declared once in each,
+      // light first.
+      const grayTints = [
+        ...vitepressVars.matchAll(/--vp-c-gray-soft:\s*rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/g),
+      ].map((m) => m.slice(1, 5).map(Number));
+      const hoverSurface = (tint: number[] | undefined, base: string): string => {
+        if (!tint) {
+          throw new Error('--vp-c-gray-soft not found as an rgba() tint');
+        }
+        const alpha = tint[3];
+        return (
+          '#' +
+          [0, 1, 2]
+            .map((i) => {
+              const under = parseInt(base.slice(2 * i + 1, 2 * i + 3), 16);
+              const value = Math.round(tint[i] * alpha + under * (1 - alpha));
+              return value.toString(16).padStart(2, '0');
+            })
+            .join('')
+        );
+      };
+
+      test('the hover surface is VitePress --vp-c-gray-soft, as the composite assumes', () => {
+        expect(vitepressVars).toMatch(/--vp-c-default-soft:\s*var\(--vp-c-gray-soft\)/);
+      });
+
       test.each([
-        ['light', () => lightBlock, '#e7e9ee'],
-        ['dark', () => darkBlock, '#1d242b'],
-      ])('%s mode: --explorer-sub-hover reaches 7:1 on the hover surface', (_mode, block, surface) => {
+        ['light', () => lightBlock, 0],
+        ['dark', () => darkBlock, 1],
+      ])('%s mode: --explorer-sub-hover reaches 7:1 on the hover surface', (_mode, block, tintIndex) => {
+        expect(grayTints).toHaveLength(2);
+        const surface = hoverSurface(grayTints[tintIndex], cssVar(block(), '--vp-c-bg-alt'));
         expect(contrast(cssVar(block(), '--explorer-sub-hover'), surface)).toBeGreaterThanOrEqual(7);
         expect(contrast(cssVar(block(), '--explorer-sub-hover'), cssVar(block(), '--vp-c-bg-alt'))).toBeGreaterThanOrEqual(7);
       });

@@ -791,7 +791,7 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
 }
 
 /**
- * The toast advertises Ctrl+Z, and a reader who has moved on is exactly who
+ * The toast advertises the Undo shortcut (Ctrl+Z, or ⌘Z on Apple platforms), and a reader who has moved on is exactly who
  * needs it, so the key is taken from anywhere on the page while the offer
  * stands. A text field keeps its own undo.
  */

@@ -62,7 +62,12 @@ names, carets and helper text are painted with `--explorer-sub`, the token the
 Services view defines for the same job, rather than a second name for the same
 color. Most of it sits on the sidebar surface, where the token reaches 7:1; the
 menu label and the shortcut hint sit on `--vp-c-bg`, where it reaches AA, and a
-test pins both. The menus, the toast and the name fields keep their own
+test pins both. A hovered or focused row and a hovered group heading are darker
+(`--vp-c-default-soft` over the sidebar), and there `--explorer-sub` drops below
+7:1 in dark mode, so those three take `--explorer-sub-hover` instead. Its light
+value is the same as `--explorer-sub` on purpose, since light mode already
+clears 7:1 there, and a third test pins it at 7:1 on that surface. The menus,
+the toast and the name fields keep their own
 `--fv-edge`, which has no counterpart. So the token outlives either view alone,
 which the Services record now says.
 
