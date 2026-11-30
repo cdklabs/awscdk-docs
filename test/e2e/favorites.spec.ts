@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { QUEUE_PAGE, SNS_OVERVIEW_PAGE, SQS_OVERVIEW_PAGE, TOPIC_PAGE } from './fixture.js';
 
 // Favorite pages: the doc-before star toggles a localStorage
@@ -352,6 +352,7 @@ test.describe('grouped favorites view', () => {
   const GROUPS_KEY = 'cdk-docs:favourites:groups';
   const ALIASES_KEY = 'cdk-docs:favourites:aliases';
   const COLLAPSED_KEY = 'cdk-docs:favourites:collapsed-groups';
+  const ORDER_KEY = 'cdk-docs:favourites:group-order';
 
   const STARRED = [
     { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
@@ -393,6 +394,30 @@ test.describe('grouped favorites view', () => {
 
   const stored = (page: Page, key: string) =>
     page.evaluate((k) => JSON.parse(window.localStorage.getItem(k) ?? 'null'), key);
+
+  const rowOf = (page: Page, path: string) => view(page).locator(`[data-fav-row="${path}"]`);
+
+  /** Press a row's handle and travel far enough that the drag is live. */
+  async function startDrag(page: Page, path: string): Promise<void> {
+    const grip = (await rowOf(page, path).locator('.favorites-handle').boundingBox())!;
+    const x = grip.x + grip.width / 2;
+    const y = grip.y + grip.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 8);
+  }
+
+  /** Aim a live drag at a row or heading. Which half of a row decides the side it lands on. */
+  async function aimAt(
+    page: Page,
+    target: Locator,
+    side: 'top' | 'bottom' | 'middle' = 'middle',
+  ): Promise<void> {
+    const box = (await target.boundingBox())!;
+    const offset =
+      side === 'top' ? 2 : side === 'bottom' ? box.height - 2 : Math.round(box.height / 2);
+    await page.mouse.move(box.x + Math.round(box.width / 2), box.y + offset, { steps: 4 });
+  }
 
   test.describe('desktop', () => {
     test.use({ viewport: { width: 1280, height: 900 } });
@@ -1260,6 +1285,215 @@ test.describe('grouped favorites view', () => {
       await page.evaluate(() => document.documentElement.classList.add('dark'));
       expect(await ratio()).toBeGreaterThanOrEqual(3);
     });
+
+    test('a drag puts a row where it was dropped inside its group, and that holds over a reload', async ({
+      page,
+    }) => {
+      await openView(page);
+      const queue = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
+      // The card carries the row, and the line shows the side it would land on.
+      await expect(view(page).locator('.favorites-drag-card')).toContainText('Topic');
+      await aimAt(page, queue, 'top');
+      await expect(queue).toHaveClass(/favorites-drop-above/);
+      await page.mouse.up();
+
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Topic (SNS), 1 of 2 in Application integration.',
+      );
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+
+      await page.reload();
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+    });
+
+    test('a drag into another group moves the row there and says so', async ({ page }) => {
+      await openView(page);
+
+      await startDrag(page, '/v2/docs/constructs.Construct');
+      await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue'), 'top');
+      await page.mouse.up();
+
+      await expect(page.getByRole('list', { name: 'Application integration' })
+        .locator('.favorites-link')).toHaveText(['Construct · constructs', 'Queue · SQS', 'Topic · SNS']);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Moved Construct (constructs) to Application integration, 1 of 3.',
+      );
+      // Framework held that one row, so the map group it came from is gone.
+      await expect(view(page).locator('.favorites-group-name')).toHaveText([
+        'Application integration',
+      ]);
+      expect(await stored(page, FAVORITES_KEY)).toEqual(
+        expect.arrayContaining([
+          { path: '/v2/docs/constructs.Construct', title: 'Construct', group: 'Application integration' },
+        ]),
+      );
+    });
+
+    test('a drop on a folded group opens it and puts the row at the end', async ({ page }) => {
+      await openView(page);
+      const framework = view(page).locator('[data-fav-group-name="Framework"]');
+      const toggle = framework.locator('.favorites-group-toggle');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await aimAt(page, framework.locator('.favorites-group-head'));
+      // A folded group takes the row whole, so its heading says so rather than a line.
+      await expect(framework).toHaveClass(/favorites-group-target/);
+      await page.mouse.up();
+
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByRole('list', { name: 'Framework' }).locator('.favorites-link')).toHaveText([
+        'Construct · constructs',
+        'Queue · SQS',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText('Moved Queue (SQS) to Framework, 2 of 2.');
+      expect(await stored(page, COLLAPSED_KEY)).toEqual([]);
+    });
+
+    test('Escape during a drag leaves the row where it was', async ({ page }) => {
+      await openView(page);
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
+      await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue'), 'top');
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Queue · SQS',
+        'Topic · SNS',
+        'Construct · constructs',
+      ]);
+    });
+
+    test('Alt and the arrows move the focused row, across groups at the ends', async ({ page }) => {
+      await openView(page);
+      const live = view(page).locator('.favorites-live');
+      await view(page).locator('[data-fav-link="/v2/docs/aws-cdk-lib.aws_sqs.Queue"]').focus();
+
+      await page.keyboard.press('Alt+ArrowDown');
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+      await expect(live).toHaveText('Queue (SQS), 2 of 2 in Application integration.');
+
+      // One more step at the group's end carries the row into the next group.
+      await page.keyboard.press('Alt+ArrowDown');
+      await expect(page.getByRole('list', { name: 'Framework' }).locator('.favorites-link')).toHaveText([
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+      await expect(live).toHaveText('Moved Queue (SQS) to Framework, 1 of 2.');
+      // Focus stays on the row it moved, so the next press moves it again.
+      await expect(
+        view(page).locator('[data-fav-link="/v2/docs/aws-cdk-lib.aws_sqs.Queue"]'),
+      ).toBeFocused();
+
+      // The last row of the last group has nowhere to go, and hears that.
+      await page.keyboard.press('Alt+ArrowDown');
+      await expect(live).toHaveText('Queue (SQS), 2 of 2 in Framework.');
+      await page.keyboard.press('Alt+ArrowDown');
+      await expect(live).toHaveText('Queue (SQS) is already last.');
+    });
+
+    test('the row menu moves a row, names the keys, and refuses at the ends', async ({ page }) => {
+      await openView(page);
+      const queue = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      const actions = queue.getByRole('button', { name: /^Actions for Queue/ });
+      await queue.hover();
+      await actions.click();
+
+      // The first row of the first group has nothing above it.
+      await expect(queue.getByRole('menuitem', { name: 'Move up' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await expect(queue.getByRole('menuitem', { name: 'Move up' }).locator('.favorites-menu-key')).toHaveText(
+        'Alt+↑',
+      );
+      await expect(queue.getByRole('menuitem', { name: 'Move down' })).not.toHaveAttribute(
+        'aria-disabled',
+      );
+
+      await queue.getByRole('menuitem', { name: 'Move down' }).click();
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+      // The menu closes and focus goes back to the button that opened it.
+      await expect(queue.getByRole('menu')).toHaveCount(0);
+      await expect(actions).toBeFocused();
+    });
+
+    test('a group moves from its menu and from the keyboard, and the order is saved', async ({
+      page,
+    }) => {
+      await openView(page);
+      const framework = view(page).locator('[data-fav-group-name="Framework"]');
+      const head = framework.locator('.favorites-group-head');
+      const actions = head.getByRole('button', { name: 'Actions for group Framework' });
+      await actions.click();
+      // Framework is last of the two named groups.
+      await expect(head.getByRole('menuitem', { name: 'Move group down' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+
+      await head.getByRole('menuitem', { name: 'Move group up' }).click();
+      await expect(view(page).locator('.favorites-group-name')).toHaveText([
+        'Framework',
+        'Application integration',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText('Framework, group 1 of 2.');
+      await expect(actions).toBeFocused();
+      expect(await stored(page, ORDER_KEY)).toEqual(['Framework', 'Application integration']);
+
+      // Alt and the arrows reach the same move from the heading itself.
+      await framework.locator('.favorites-group-toggle').focus();
+      await page.keyboard.press('Alt+ArrowDown');
+      await expect(view(page).locator('.favorites-group-name')).toHaveText([
+        'Application integration',
+        'Framework',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText('Framework, group 2 of 2.');
+      await expect(framework.locator('.favorites-group-toggle')).toBeFocused();
+
+      await page.reload();
+      expect(await stored(page, ORDER_KEY)).toEqual(['Application integration', 'Framework']);
+    });
+
+    test('a reorder withdraws an open Undo offer, whose Undo would take the move back too', async ({
+      page,
+    }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      await row.getByRole('button', { name: /^Remove Queue/ }).click();
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+
+      await view(page).locator('[data-fav-link="/v2/docs/aws-cdk-lib.aws_sns.Topic"]').focus();
+      await page.keyboard.press('Alt+ArrowDown');
+      await expect(view(page).locator('.favorites-toast')).toHaveCount(0);
+
+      // The key the toast offered is gone with it, so Queue stays removed.
+      await page.keyboard.press('Control+z');
+      await expect(view(page).locator('.favorites-link')).toHaveCount(2);
+    });
   });
 
   // A tablet in landscape takes the desktop rules and has no hover, so without
@@ -1467,6 +1701,117 @@ test.describe('grouped favorites view', () => {
       const undoBox = (await undo.boundingBox())!;
       expect(undoBox.x + undoBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width);
       expect(undoBox.x).toBeGreaterThanOrEqual(sidebarBox.x);
+    });
+  });
+
+  // A phone has no hover to reveal a drag handle, and a long press there
+  // already belongs to the browser, so reordering is a mode the reader enters.
+  test.describe('phone reorder mode', () => {
+    test.use({ viewport: { width: 375, height: 760 }, hasTouch: true, isMobile: true });
+
+    /** The view in the drawer, with the given pages starred and Reorder off. */
+    async function openDrawer(page: Page): Promise<void> {
+      await openView(page);
+      await page.locator('.VPLocalNav button.menu').click();
+      await expect(view(page).locator('.favorites-item').first()).toBeVisible();
+    }
+
+    test('the mode shows arrow buttons on rows and groups, and no handle before it', async ({
+      page,
+    }) => {
+      await openDrawer(page);
+      // Nothing to grab at rest: the handle would need a hover to be found.
+      await expect(view(page).locator('.favorites-handle')).toHaveCount(0);
+
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const bar = view(page).getByRole('group', { name: 'Reorder favorites' });
+      await expect(bar).toBeVisible();
+      await expect(bar.getByRole('button', { name: 'Done' })).toBeFocused();
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Reorder mode. Use the up and down buttons on each row and group.',
+      );
+
+      // Every row and named group can be moved, and the row titles are text:
+      // a tap on one would otherwise leave the page being arranged.
+      await expect(view(page).locator('.favorites-handle')).toHaveCount(3);
+      await expect(view(page).locator('.favorites-step')).toHaveCount(10);
+      await expect(view(page).locator('.favorites-link')).toHaveCount(3);
+      await expect(view(page).getByRole('link')).toHaveCount(0);
+      await expect(view(page).getByRole('button', { name: /^Actions for / })).toHaveCount(0);
+      await expect(view(page).getByRole('button', { name: 'New group' })).toHaveCount(0);
+    });
+
+    test('an arrow button moves a row and keeps the focus to move it again', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      const queue = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      // The first row of the first group has nothing above it.
+      await expect(queue.getByRole('button', { name: 'Move Queue (SQS) up' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      const down = queue.getByRole('button', { name: 'Move Queue (SQS) down' });
+      await down.click();
+
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText(
+        'Queue (SQS), 2 of 2 in Application integration.',
+      );
+      await expect(down).toBeFocused();
+    });
+
+    test('an arrow button moves a group, and Ungrouped stays last without buttons', async ({
+      page,
+    }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      const framework = view(page).locator('[data-fav-group-name="Framework"]');
+      await framework.getByRole('button', { name: 'Move group Framework up' }).click();
+      await expect(view(page).locator('.favorites-group-name')).toHaveText([
+        'Framework',
+        'Application integration',
+      ]);
+      await expect(view(page).locator('.favorites-live')).toHaveText('Framework, group 1 of 2.');
+      // The press used up the only direction left, so focus crosses to its partner.
+      await expect(framework.getByRole('button', { name: 'Move group Framework down' })).toBeFocused();
+    });
+
+    test('Ungrouped is always last, so its heading has no arrows', async ({ page }) => {
+      await openView(page, [
+        { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
+        { path: '/v2/docs/aws-cdk-lib.aws_scn.Thing', title: 'Thing' },
+      ]);
+      await page.locator('.VPLocalNav button.menu').click();
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      const ungrouped = view(page).locator('[data-fav-group-name="Ungrouped"]');
+      await expect(ungrouped.locator('.favorites-group-head .favorites-step')).toHaveCount(0);
+    });
+
+    test('Done and Escape both leave the mode, and give the Reorder button back', async ({
+      page,
+    }) => {
+      await openDrawer(page);
+      const reorder = view(page).getByRole('button', { name: 'Reorder' });
+      await reorder.click();
+      await view(page).getByRole('button', { name: 'Done' }).click();
+
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toHaveCount(0);
+      await expect(view(page).locator('.favorites-live')).toHaveText('Reorder mode off.');
+      await expect(reorder).toBeFocused();
+      await expect(view(page).getByRole('link')).toHaveCount(3);
+
+      // Escape takes the reader out of the mode before it reaches the drawer.
+      await reorder.click();
+      await page.keyboard.press('Escape');
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toHaveCount(0);
+      await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
     });
   });
 
