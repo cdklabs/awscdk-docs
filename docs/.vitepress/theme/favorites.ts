@@ -876,7 +876,12 @@ export class FavoritesStore {
           title: e.title,
         };
         if (e.group === null || (typeof e.group === "string" && e.group !== "")) {
-          entry.group = e.group;
+          // A stored case variant of Ungrouped is that one group, not a named
+          // one. The lists that gather a group's rows match the name exactly,
+          // so a variant would sit outside every group's seats and a reseat
+          // would write over it.
+          entry.group =
+            typeof e.group === "string" && sameName(e.group, UNGROUPED) ? null : e.group;
         }
         return entry;
       });

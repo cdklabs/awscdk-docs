@@ -573,6 +573,19 @@ describe('favorite pages', () => {
       ]);
     });
 
+    test('a step across an edge opens the folded group it lands in', () => {
+      const { store } = withThree();
+      store.setGroupCollapsed('Storage', true);
+      // A row stepped into a folded group would be out of sight, with no link
+      // for the focus to land on.
+      expect(store.moveRow(topic.path, 1)?.crossed).toBe(true);
+      expect(store.isGroupCollapsed('Storage')).toBe(false);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue']],
+        ['Storage', ['Topic', 'Bucket']],
+      ]);
+    });
+
     test('nothing moves past the two ends of the view', () => {
       const { store } = withThree();
       expect(store.moveRow(queue.path, -1)).toBeUndefined();
@@ -869,6 +882,27 @@ describe('favorite pages', () => {
         'Application integration',
       ]);
       expect(shown(next).map(([name]) => name)).toEqual(['Storage', 'Application integration']);
+    });
+
+    test('a stored group that spells Ungrouped in another case is that group', () => {
+      const storage = new FakeStorage();
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: '/v2/docs/aws-cdk-lib.aws_sns.Thing', title: 'Thing', group: 'ungrouped' },
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+          { path: bucket.path, title: 'Bucket', group: null },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue']],
+        ['Ungrouped', ['Bucket', 'Thing']],
+      ]);
+      // The rows of Ungrouped are gathered by its exact name, so a variant left
+      // standing would sit outside its seats and be written over by a reseat.
+      store.deleteGroup('Application integration');
+      expect(shown(store)).toEqual([['Ungrouped', ['Bucket', 'Thing', 'Queue']]]);
     });
 
     test('a reader with no favorites gets nothing written', () => {
