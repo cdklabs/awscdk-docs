@@ -1927,6 +1927,37 @@ test.describe('grouped favorites view', () => {
       await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
     });
 
+    test('closing the drawer, or going to another page, leaves the mode', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const bar = view(page).getByRole('group', { name: 'Reorder favorites' });
+      await expect(bar).toBeVisible();
+
+      // The backdrop beside the drawer is how a reader closes it.
+      await page.locator('.VPBackdrop').evaluate((el) => (el as HTMLElement).click());
+      await expect(page.locator('.VPSidebar')).not.toHaveClass(/open/);
+
+      await page.locator('.VPLocalNav button.menu').click();
+      await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
+      // The list the reader comes back to opens its pages again.
+      await expect(bar).toHaveCount(0);
+      await expect(view(page).getByRole('link')).toHaveCount(3);
+
+      // A page the reader goes to is a new list to read, not one to arrange.
+      // The step back is a client-side one, so the view stays put while the
+      // route under it changes.
+      await view(page).getByRole('link', { name: /^Topic/ }).click();
+      await expect(page).toHaveURL(/aws_sns\.Topic/);
+      await page.locator('.VPLocalNav button.menu').click();
+      await expect(view(page).locator('.favorites-item').first()).toBeVisible();
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      await expect(bar).toBeVisible();
+
+      await page.goBack();
+      await expect(page).toHaveURL(/aws_sqs\.Queue/);
+      await expect(bar).toHaveCount(0);
+    });
+
     test('the pinned bar never covers the control the keyboard reaches', async ({ page }) => {
       await openView(page, MANY);
       await page.locator('.VPLocalNav button.menu').click();

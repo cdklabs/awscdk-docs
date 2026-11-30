@@ -163,6 +163,7 @@ const dropGroup = ref<string | null>(null);
 
 let pending: { path: string; pointerId: number; y: number } | undefined;
 let scrollTimer: number | undefined;
+let drawerWatch: MutationObserver | undefined;
 
 let unsubscribe: (() => void) | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -205,6 +206,7 @@ onMounted(() => {
   touchOnly.value = noHover?.matches ?? false;
   noHover?.addEventListener("change", onHoverChange);
   drawerWidth?.addEventListener("change", onDrawerWidthChange);
+  watchDrawer();
   document.addEventListener("pointerdown", onOutsidePointerDown);
   document.addEventListener("keydown", onDocumentKey);
   window.addEventListener("blur", forgetEscape);
@@ -229,6 +231,8 @@ onUnmounted(() => {
   clearToastTimer();
   noHover?.removeEventListener("change", onHoverChange);
   drawerWidth?.removeEventListener("change", onDrawerWidthChange);
+  drawerWatch?.disconnect();
+  drawerWatch = undefined;
   if (typeof document !== "undefined") {
     document.removeEventListener("pointerdown", onOutsidePointerDown);
     document.removeEventListener("keydown", onDocumentKey);
@@ -618,13 +622,39 @@ function endReorder(): void {
   });
 }
 
-// Leaving the view, or closing the drawer it sits in, ends the mode: it is
-// about this list and is never stored.
+// Leaving the Favorites view ends the mode: it is about this list and is never
+// stored.
 watch(viewShown, (shown) => {
   if (!shown) {
     reordering.value = false;
   }
 });
+
+// A page the reader goes to is a new list to read, not one to arrange.
+watch(
+  () => route.path,
+  () => {
+    reordering.value = false;
+  },
+);
+
+/**
+ * The drawer closing ends the mode too. A reader who reopens it would
+ * otherwise meet a list whose titles are plain text, with nothing on the
+ * screen saying why they no longer open.
+ */
+function watchDrawer(): void {
+  const sidebar = document.querySelector(".VPSidebar");
+  if (!sidebar || typeof MutationObserver === "undefined") {
+    return;
+  }
+  drawerWatch = new MutationObserver(() => {
+    if (reordering.value && drawerWidth?.matches && !sidebar.classList.contains("open")) {
+      reordering.value = false;
+    }
+  });
+  drawerWatch.observe(sidebar, { attributes: true, attributeFilter: ["class"] });
+}
 
 /**
  * The mode belongs to the drawer width: the Reorder button, the taller rows
@@ -902,14 +932,13 @@ function onDragUp(): void {
 }
 
 /**
- * Escape leaves the row where it was, like a release outside the view. The
- * release is swallowed with it, so the phone drawer does not close over a drag
- * the reader only wanted to call off.
+ * Escape leaves the row where it was, like a release outside the view. This is
+ * the path for a drag the reader started and then moved focus out of; a drag
+ * with focus inside the view is called off by the view's own handler.
  */
 function onDragKey(event: KeyboardEvent): void {
   if (event.key === "Escape") {
     event.preventDefault();
-    escapeUsed = true;
     cancelDrag();
   }
 }
