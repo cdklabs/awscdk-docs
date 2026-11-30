@@ -54,8 +54,16 @@ the arrows for the keyboard, and menu items that say what the keys are. A
 screen that reports no hover gets a Reorder mode instead of a handle on every
 row, at any width: a row there has no hover to reveal one, a long press already
 belongs to the browser's own link menu, and a tablet in landscape has no keys
-to press either. Group headings have no handle in any of them: an open group is
-too tall to aim at, and groups move rarely.
+to press either. A window narrower than the drawer breakpoint gets the mode
+too, whatever it points with, because the head has no room there for the tools
+beside the heading; such a window leaves the mode when it widens past the
+breakpoint, where the handle and the keys take over. In the mode only the
+handle starts a drag: a browser reads `touch-action` when the touch starts and
+commits to a scroll on the first movement, so a press held anywhere on the row
+cannot drag it and leave the list scrollable by touch. The handle's edge for
+auto-scrolling is wider there, 48px against 40, because a finger aims less
+precisely than a pointer. Group headings have no handle in any of them: an open
+group is too tall to aim at, and groups move rarely.
 
 **A reorder offers no Undo.** Nothing is lost by it and the same control moves
 the row back, so a toast after every arrow press would only repeat what the

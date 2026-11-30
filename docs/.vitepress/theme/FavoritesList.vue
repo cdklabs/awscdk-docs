@@ -153,6 +153,9 @@ const DRAG_CARD_INSET = 24;
 
 /** How close to the edge of the scroller the pointer auto-scrolls it, and how fast at most. */
 const DRAG_EDGE = 40;
+
+/** The same edge in Reorder mode, where a finger aims less precisely than a pointer. */
+const DRAG_EDGE_MODE = 48;
 const DRAG_SPEED = 12;
 
 /** The row being dragged, drawn as a card that follows the pointer. */
@@ -883,13 +886,14 @@ function edgeScroll(x: number, y: number): void {
     return;
   }
   const box = scroller.getBoundingClientRect();
+  const edge = reordering.value ? DRAG_EDGE_MODE : DRAG_EDGE;
   const above = y - box.top;
   const below = box.bottom - y;
   const step =
-    above < DRAG_EDGE
-      ? -Math.ceil(((DRAG_EDGE - above) / DRAG_EDGE) * DRAG_SPEED)
-      : below < DRAG_EDGE
-        ? Math.ceil(((DRAG_EDGE - below) / DRAG_EDGE) * DRAG_SPEED)
+    above < edge
+      ? -Math.ceil(((edge - above) / edge) * DRAG_SPEED)
+      : below < edge
+        ? Math.ceil(((edge - below) / edge) * DRAG_SPEED)
         : 0;
   window.clearInterval(scrollTimer);
   scrollTimer = undefined;

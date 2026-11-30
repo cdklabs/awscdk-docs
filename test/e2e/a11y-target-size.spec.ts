@@ -231,9 +231,8 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
   });
 
   // Reorder mode runs on any screen with no hover, not only on narrow ones,
-  // and the wide layout differs: the tools line does not wrap and the ✕ button
-  // is still drawn. The scan above never reaches it, being inside the narrow
-  // branch.
+  // and the wide layout differs: the tools line does not wrap. The scan above
+  // never reaches it, being inside the narrow branch.
   test.describe('wide touch screen', () => {
     test.use({ viewport: { width: 1280, height: 900 }, hasTouch: true, isMobile: true });
 

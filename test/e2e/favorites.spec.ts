@@ -2228,6 +2228,25 @@ test.describe('grouped favorites view', () => {
       await expect(bar).toHaveCount(0);
     });
 
+    test('the mode scrolls from a wider edge, where a finger aims', async ({ page }) => {
+      await openView(page, MANY);
+      await page.locator('.VPLocalNav button.menu').click();
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      const sidebar = page.locator('.VPSidebar');
+      const scrollTop = () => sidebar.evaluate((el) => el.scrollTop);
+      expect(await scrollTop()).toBe(0);
+
+      // 44px from the bottom: inside the mode's 48px edge, outside the 40px
+      // one a pointer gets.
+      await startDrag(page, MANY[0].path);
+      const box = (await sidebar.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height - 44, { steps: 4 });
+      await expect.poll(scrollTop, { timeout: 5000 }).toBeGreaterThan(20);
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+    });
+
     test('the pinned bar never covers the control the keyboard reaches', async ({ page }) => {
       await openView(page, MANY);
       await page.locator('.VPLocalNav button.menu').click();
