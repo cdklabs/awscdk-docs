@@ -750,11 +750,35 @@ describe('favorite pages', () => {
         ['Storage', ['Bucket']],
         [UNGROUPED, ['Function', 'Queue', 'Topic']],
       ]);
-      // And they take the seats beside Function rather than the end of the
-      // array, so Ungrouped is one run of rows in the flat list.
+      // And they take the seats Ungrouped already holds, so it reads as one run
+      // of rows in the flat list.
       expect(JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title)).toEqual(
         ['Bucket', 'Function', 'Queue', 'Topic'],
       );
+    });
+
+    test('a deleted group’s rows join Ungrouped’s seats, not the end of the array', () => {
+      const storage = new FakeStorage();
+      // Ungrouped's row sits before the other groups in the array, so its seats
+      // and the array's end are different places.
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: '/v2/docs/aws-cdk-lib.aws_scn.Thing', title: 'Thing', group: null },
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+        ]),
+      );
+      storage.setItem(
+        GROUP_ORDER_STORAGE_KEY,
+        JSON.stringify(['Application integration', 'Storage']),
+      );
+      const store = new FavoritesStore(storage);
+
+      store.deleteGroup('Application integration');
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Thing', 'Queue', 'Bucket']);
     });
 
     test('rows a deleted group sheds keep Ungrouped together in the array', () => {
