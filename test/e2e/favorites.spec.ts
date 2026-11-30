@@ -1386,6 +1386,23 @@ test.describe('grouped favorites view', () => {
       ).toBe(1);
     });
 
+    test('a release outside the view leaves the row where it was', async ({ page }) => {
+      await openView(page);
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
+      // Out over the page, where no row and no heading can take the drop.
+      const doc = (await page.locator('.vp-doc').boundingBox())!;
+      await page.mouse.move(doc.x + doc.width / 2, doc.y + 40, { steps: 6 });
+      await page.mouse.up();
+
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Queue · SQS',
+        'Topic · SNS',
+        'Construct · constructs',
+      ]);
+    });
+
     test('a drag puts a row where it was dropped inside its group, and that holds over a reload', async ({
       page,
     }) => {
@@ -2442,6 +2459,15 @@ test.describe('grouped favorites view', () => {
       await page.keyboard.press('Escape');
       await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toHaveCount(0);
       await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
+
+      // The mode is for one sitting and is never stored, so a reload is out of it.
+      await reorder.click();
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+      await page.reload();
+      await page.locator('.VPLocalNav button.menu').click();
+      await expect(view(page).locator('.favorites-item').first()).toBeVisible();
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toHaveCount(0);
+      await expect(view(page).getByRole('link')).toHaveCount(3);
     });
   });
 
