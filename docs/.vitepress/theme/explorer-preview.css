@@ -399,7 +399,6 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
 .framework-view .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group > .api-sidebar-text {
   font-size: 14px;
   font-weight: 600;
-  color: var(--vp-c-text-1);
 }
 
 .api-sidebar-subtext {

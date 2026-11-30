@@ -268,8 +268,8 @@ describe('frameworkViewTree', () => {
     expect(texts(stack[0].items)).toEqual(['Core']);
     expect(texts(stack[0].items![0].items)).toEqual(['Stack']);
     // A module's label or its shown id keeps all of its rows; the full section name, which the row never shows,
-    // is no match, so `aws` finds no module by name.
-    const pipelines = filterSidebarTree(tree, ['cdk pipelines'.split(' ')[1]], matches);
+    // is no match, so `aws-cdk-lib` finds no module by name.
+    const pipelines = filterSidebarTree(tree, ['pipelines'], matches);
     expect(texts(pipelines[0].items)).toEqual(['aws-cdk-lib.pipelines']);
     expect(texts(pipelines[0].items![0].items)).toEqual(['Overview', 'CodePipeline', 'CodePipelineProps']);
     const label = filterSidebarTree(tree, ['region information'.split(' ')[0]], matches);

@@ -1388,9 +1388,9 @@ test.describe('explorer preview Framework view', () => {
     await expect(foldRow(page, 'Testing')).toHaveAccessibleName(`Testing, assertions, ${testingRows} matches`);
     await filter.fill('assertions');
     await expect(foldRow(page, 'Testing')).toHaveAccessibleName(`Testing, assertions, ${testingRows} matches`);
-    // The full section name is not shown, so it is no match: `aws` finds Core's `Aws…` rows, not every module.
+    // The full section name `aws-cdk-lib` is not shown, so it matches no module.
     await filter.fill('aws-cdk-lib');
-    await expect(library(page, 'aws-cdk-lib').locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group')).toHaveCount(0);
+    await expect(page.locator('.api-sidebar').getByRole('status')).toHaveText('No matching entries');
     // A library heading's own name is no match.
     await filter.fill('library');
     await expect(page.locator('.api-sidebar').getByRole('status')).toHaveText('No matching entries');
@@ -1430,6 +1430,35 @@ test.describe('explorer preview Framework view', () => {
     await page.goBack();
     await expect(page).toHaveURL(/aws_sqs\.Queue/);
     await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('a filter in the Framework view fetches only the Framework chunks; switching view mid-filter loads the other tree', async ({
+    page,
+  }) => {
+    const chunkRequests: string[] = [];
+    page.on('request', (request) => {
+      const match = /\/api-sidebar\/chunks\/([^?]+)/.exec(request.url());
+      if (match) chunkRequests.push(match[1]);
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await expect(foldRow(page, 'Core')).toBeVisible();
+    // A chunk file is `<section>.<hash>.js`; the Framework section has five.
+    const framework = ['aws-cdk-lib', 'aws-cdk-lib.custom_resources', 'aws-cdk-lib.assertions', 'aws-cdk-lib.triggers', 'constructs'];
+    const isFramework = (name: string) => framework.includes(name.replace(/\.[0-9a-f]+\.js$/, ''));
+    // The load fetches the active page's own chunk (SQS) as in every view; from here on, only the filter fetches.
+    await page.waitForTimeout(500);
+    const beforeFilter = chunkRequests.length;
+    // A service type matches nothing here, and the filter asks for no chunk outside the Framework section.
+    await page.getByPlaceholder('Filter navigation…').fill('Topic');
+    await expect(page.locator('.api-sidebar').getByRole('status')).toHaveText('No matching entries');
+    await page.waitForTimeout(500);
+    const outside = chunkRequests.slice(beforeFilter).filter((name) => !isFramework(name));
+    expect(outside, 'no chunk outside the Framework section was fetched for the filter').toEqual([]);
+    // Switching to the API view with the filter still active loads what that tree needs: the SNS row appears.
+    await rail(page).getByRole('button', { name: 'API' }).click();
+    const api = page.getByRole('navigation', { name: 'API reference navigation' });
+    await expect(api.getByRole('link', { name: 'Topic (L2 construct)', exact: true })).toBeVisible();
+    expect(chunkRequests.slice(beforeFilter).some((name) => !isFramework(name)), 'the API view filter fetched the service chunks').toBe(true);
   });
 
   // The head script repeats the allowed values, so every stored view the module accepts must come back before
