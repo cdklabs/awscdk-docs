@@ -353,10 +353,17 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
 }
 
 /* A construct row without a level tag keeps the tag's space (22px minimum tag width plus its 6px gap), so every
-   name in the Constructs list starts at the same x. The filtered list is one flat list of rows with and without
-   tags, so there every untagged row keeps the space too. */
+   name in the Constructs list starts at the same x. In the Framework view the same holds for a part's own rows
+   (Core's groups mix tagged constructs with untagged types); rows nested deeper, in a kind group, have no tagged
+   neighbor and keep their indent. The filtered list is one flat list of rows with and without tags, so there
+   every untagged row keeps the space too. */
 .api-sidebar-part[data-part="Constructs"] .api-sidebar-link > .api-sidebar-name:first-child,
-.framework-view .api-sidebar-part .api-sidebar-link > .api-sidebar-name:first-child,
+.framework-view
+  .api-sidebar-part
+  > .api-sidebar-list
+  > .api-sidebar-item
+  > .api-sidebar-link
+  > .api-sidebar-name:first-child,
 .list-view.filtering .api-sidebar-link > .api-sidebar-name:first-child {
   margin-left: 28px;
 }

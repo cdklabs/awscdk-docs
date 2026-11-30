@@ -78,9 +78,9 @@ const countNoun = computed(() => {
 const key = computed(() => groupKey(props.parentKey, props.node.text));
 // The id a library heading's list is named by (`aria-labelledby`); one per package, so it is unique on the page.
 const libraryId = computed(() => (props.node.library ? `api-sidebar-library-${props.node.library}` : undefined));
-// A retry from a library heading's failure line. The line goes back to `Loading…` meanwhile, which unmounts the
-// focused button, so focus is put back by hand once the outcome shows: on the new button when the fetch failed
-// again, on the heading's title (a stable target) when the list replaced the line.
+// A retry from a library heading's failure line. The line goes back to `Loading…` at once, which unmounts the
+// focused button, so focus moves to the heading's title (a stable target) right away rather than to the body, and
+// back to the new button when the fetch fails again.
 const titleEl = ref<HTMLElement | null>(null);
 const retryEl = ref<HTMLElement | null>(null);
 const retrying = ref(false);
@@ -90,13 +90,19 @@ const libraryFailed = computed(
 function retryLibrary() {
   retrying.value = true;
   ctx.retryFrameworkChunks();
+  nextTick(() => titleEl.value?.focus({ preventScroll: true }));
 }
+const libraryState = computed(() => {
+  if (!props.node.library) return "none";
+  if (!isUnloadedChunk(props.node)) return "loaded";
+  return libraryFailed.value ? "failed" : "loading";
+});
 watch(
-  () => (!props.node.library ? "none" : isUnloadedChunk(props.node) ? (libraryFailed.value ? "failed" : "loading") : "loaded"),
+  libraryState,
   (state) => {
     if (state === "loading" || !retrying.value) return;
     retrying.value = false;
-    nextTick(() => (state === "loaded" ? titleEl.value : retryEl.value)?.focus({ preventScroll: true }));
+    if (state === "failed") nextTick(() => retryEl.value?.focus({ preventScroll: true }));
   },
 );
 // The active language's display label: flips in place on a language switch while

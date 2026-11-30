@@ -1455,6 +1455,8 @@ test.describe('explorer preview Framework view', () => {
     await retry.focus();
     await page.keyboard.press('Enter');
     await expect(status).toHaveText('Loading…');
+    // The button is gone with the failure line, so focus is on the library's title while the fetch is in flight.
+    await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
     expect(release).toBeDefined();
     release!(true);
     await expect(status).toContainText('Could not load this list.');
