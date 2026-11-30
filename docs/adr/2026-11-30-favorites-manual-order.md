@@ -99,6 +99,12 @@ record now sends every panel's quiet text here.
   drag, an arrow step or `Move to group…` put it there.
 - Undo of a removal or of a group delete restores the positions too, because
   the snapshot carries the array and the group order together.
+- A tab still running the previous theme writes the old shape until it is
+  reloaded: it appends a new star to the end of the array, leaves a row it
+  moves to another group in its old seat, and renames a group without carrying
+  that group's place in the order, which then falls back to its A to Z place.
+  Nothing in the new theme can reach a page that is already loaded, so this is
+  the cost of the change rather than something to fix in code.
 - Deleting a group sends its rows to the end of Ungrouped in their own order,
   rather than scattering them A to Z.
 - A reader who reorders on one device sees that order on that device only.
