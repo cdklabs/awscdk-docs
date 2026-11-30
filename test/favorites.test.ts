@@ -304,8 +304,13 @@ describe('favorite pages', () => {
       const css = readFileSync(resolve(THEME_DIR, 'favorites.css'), 'utf-8');
       expect(css).toContain('var(--vp-c-brand-1)');
       expect(css).toContain('var(--vp-c-bg-soft)');
-      // No hard-coded colors that would break one of the two modes.
-      expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+      // No hard-coded colors that would break one of the two modes, in either
+      // of the view's stylesheets.
+      for (const file of ['favorites.css', 'favorites-reorder.css']) {
+        expect(readFileSync(resolve(THEME_DIR, file), 'utf-8')).not.toMatch(
+          /#[0-9a-fA-F]{3,8}\b/,
+        );
+      }
     });
 
   });
@@ -764,6 +769,13 @@ describe('favorite pages', () => {
         'Application integration',
       ]);
       expect(shown(next).map(([name]) => name)).toEqual(['Storage', 'Application integration']);
+    });
+
+    test('a reader with no favorites gets nothing written', () => {
+      const storage = new FakeStorage();
+      new FavoritesStore(storage);
+      expect(storage.getItem(STORAGE_KEY)).toBeNull();
+      expect(storage.getItem(GROUP_ORDER_STORAGE_KEY)).toBeNull();
     });
 
     test('a storage that refuses to read leaves the store working, in memory', () => {

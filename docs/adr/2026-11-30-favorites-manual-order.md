@@ -63,11 +63,12 @@ live region already said. A reorder does end an open offer, whose Undo would
 take the move back with it.
 
 **One new token.** `--explorer-sub-raised` (`#424650` light, `#b0b0b8` dark) is
-the quiet ink on a `--vp-c-bg` surface: the menu key hints, the dragged card's
-service line and the Reorder bar's hint. `--explorer-sub` is tuned for the
-sidebar and falls short of the 7:1 this view holds itself to once it is read on
-`--vp-c-bg` in dark mode. A test holds the new token at 7:1 or better on that
-surface in both modes.
+the quiet ink on a `--vp-c-bg` surface: the menus' label and key hints, the
+toast's shortcut, the dragged card's service line and the Reorder bar's hint.
+`--explorer-sub` is tuned for the sidebar and falls short of the 7:1 this view
+holds itself to once it is read on `--vp-c-bg` in dark mode. A test holds the
+new token at 7:1 or better on that surface in both modes, and the grouped
+record now sends every panel's quiet text here.
 
 ## Consequences
 

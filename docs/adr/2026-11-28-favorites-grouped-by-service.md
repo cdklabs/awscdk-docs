@@ -60,11 +60,14 @@ Ungrouped without failing a build.
 **The view's quiet text takes the Explorer's own token.** Counts, service
 names, carets and helper text are painted with `--explorer-sub`, the token the
 Services view defines for the same job, rather than a second name for the same
-color. Most of it sits on the sidebar surface, where the token reaches 7:1; the
-menu label and the shortcut hint sit on `--vp-c-bg`, where it reaches AA, and a
-test pins both. The menus, the toast and the name fields keep their own
-`--fv-edge`, which has no counterpart. So the token outlives either view alone,
-which the Services record now says.
+color. Most of it sits on the sidebar surface, where the token reaches 7:1, and
+a test pins that. Quiet text on a `--vp-c-bg` panel — the menu label, the
+shortcut hint and what
+[favorites in the reader's own order](./2026-11-30-favorites-manual-order.md)
+adds there — takes `--explorer-sub-raised` instead, which that record explains:
+the sidebar token reaches only AA on that surface in dark mode. The menus, the
+toast and the name fields keep their own `--fv-edge`, which has no counterpart.
+So the token outlives either view alone, which the Services record now says.
 
 **The service name on a row comes from the sidebar skeleton, not from the map.**
 A row reads `Queue · SQS`, and that second word is the name the Explorer's own

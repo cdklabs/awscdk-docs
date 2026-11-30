@@ -39,7 +39,7 @@ export const COLLAPSED_STORAGE_KEY = "cdk-docs:favourites:collapsed";
  * favorites in it stays alive; names that only come from the category map are
  * not listed here, because the map recreates them.
  *
- * This key and the two below sit under the shipped `cdk-docs:favourites`
+ * This key and the others below sit under the shipped `cdk-docs:favourites`
  * prefix, spelling and all. The cross-tab listener reloads on one prefix, so a
  * second spelling would mean a second check that is easy to forget, and every
  * reader of the favorites data would have two namespaces to know about.

@@ -1766,6 +1766,16 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-live')).toHaveText(/Undo is available\.$/);
     });
 
+    // A screen that reports no hover has no keys to press either, so the
+    // menus leave the hints out, as the toast leaves out its Ctrl+Z.
+    test('the move items carry no key hints here', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.getByRole('button', { name: /^Actions for / }).click();
+      await expect(row.getByRole('menuitem', { name: 'Move up' })).toBeVisible();
+      await expect(row.locator('.favorites-menu-key')).toHaveCount(0);
+    });
+
     // With no hover there is no handle to reveal, and no keys either, so the
     // mode is this reader's only quick way to reorder.
     test('Reorder mode is offered here too, with rows a finger can hit', async ({ page }) => {

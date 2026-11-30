@@ -1622,7 +1622,7 @@ function cssEscape(value: string): string {
                   :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
                   @click="moveGroupFromMenu(group.name, -1)"
                 >
-                  Move group up<span class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
+                  Move group up<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
                 </button>
                 <button
                   type="button"
@@ -1631,7 +1631,7 @@ function cssEscape(value: string): string {
                   :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
                   @click="moveGroupFromMenu(group.name, 1)"
                 >
-                  Move group down<span class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
+                  Move group down<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
                 </button>
                 <button type="button" role="menuitem" class="favorites-menu-item" @click="removeGroup(group.name)">
                   Delete group
@@ -1789,7 +1789,7 @@ function cssEscape(value: string): string {
                     :aria-disabled="rowCanMove(entry, -1) ? undefined : 'true'"
                     @click="moveRowFromMenu(entry, -1)"
                   >
-                    Move up<span class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
+                    Move up<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
                   </button>
                   <button
                     type="button"
@@ -1798,7 +1798,7 @@ function cssEscape(value: string): string {
                     :aria-disabled="rowCanMove(entry, 1) ? undefined : 'true'"
                     @click="moveRowFromMenu(entry, 1)"
                   >
-                    Move down<span class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
+                    Move down<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
                   </button>
                   <hr class="favorites-menu-divider" />
                   <button
