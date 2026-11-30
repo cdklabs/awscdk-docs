@@ -1899,6 +1899,50 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).getByRole('link')).toHaveCount(3);
     });
 
+    // A 2-in-1 that gets a trackpad attached reports a hover mid-session. The
+    // mode's taller rows and finger-sized areas belong to the no-hover screen,
+    // so gaining one leaves the mode, as widening a pointer window does.
+    test('a screen that gains a hover leaves the mode', async ({ page }) => {
+      // `(hover: none)` cannot be changed from the test, so that one query is
+      // answered by a stub the test can flip; every other query stays real.
+      await page.addInitScript(() => {
+        const real = window.matchMedia.bind(window);
+        const listeners = new Set<(event: MediaQueryListEvent) => void>();
+        const stub = {
+          media: '(hover: none)',
+          matches: true,
+          onchange: null,
+          addEventListener: (_type: string, fn: (event: MediaQueryListEvent) => void) =>
+            listeners.add(fn),
+          removeEventListener: (_type: string, fn: (event: MediaQueryListEvent) => void) =>
+            listeners.delete(fn),
+          addListener: (fn: (event: MediaQueryListEvent) => void) => listeners.add(fn),
+          removeListener: (fn: (event: MediaQueryListEvent) => void) => listeners.delete(fn),
+          dispatchEvent: () => true,
+        };
+        (window as unknown as { gainHover: () => void }).gainHover = () => {
+          stub.matches = false;
+          for (const fn of listeners) {
+            fn({ matches: false, media: stub.media } as MediaQueryListEvent);
+          }
+        };
+        window.matchMedia = ((query: string) =>
+          query === '(hover: none)' ? stub : real(query)) as typeof window.matchMedia;
+      });
+      await openView(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const bar = view(page).getByRole('group', { name: 'Reorder favorites' });
+      await expect(bar).toBeVisible();
+
+      // The reader is holding a row's arrow button, a control only the mode draws.
+      const held = '/v2/docs/aws-cdk-lib.aws_sqs.Queue';
+      await rowOf(page, held).locator('.favorites-step').first().focus();
+      await page.evaluate(() => (window as unknown as { gainHover: () => void }).gainHover());
+
+      await expect(bar).toHaveCount(0);
+      await expect(view(page).locator(`[data-fav-link="${held}"]`)).toBeFocused();
+    });
+
     // With no hover there is no handle to reveal, and no keys either, so the
     // mode is this reader's only quick way to reorder.
     test('Reorder mode is offered here too, with rows a finger can hit', async ({ page }) => {
@@ -2290,6 +2334,26 @@ test.describe('grouped favorites view', () => {
       await page.goBack();
       await expect(page).toHaveURL(/aws_sqs\.Queue/);
       await expect(bar).toHaveCount(0);
+    });
+
+    test('another Explorer view, and back, leaves the mode behind', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const bar = view(page).getByRole('group', { name: 'Reorder favorites' });
+      await expect(bar).toBeVisible();
+
+      // The list stays mounted behind the other view, so leaving it has to end
+      // the mode on its own.
+      const views = page.getByRole('button', { name: /^Views/ });
+      await views.click();
+      await page.getByRole('button', { name: 'API', exact: true }).click();
+      await expect(views).toContainText('API');
+
+      await views.click();
+      await page.getByRole('button', { name: 'Favorites', exact: true }).click();
+      await expect(views).toContainText('Favorites');
+      await expect(bar).toHaveCount(0);
+      await expect(view(page).getByRole('link')).toHaveCount(3);
     });
 
     test('the mode scrolls from a wider edge, where a finger aims', async ({ page }) => {
