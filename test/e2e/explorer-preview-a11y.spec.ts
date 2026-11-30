@@ -297,6 +297,34 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       });
     }
 
+    // The Framework view in the drawer: the library headings and two-line module rows as drawer rows, a module
+    // open, and the live failure line with its Try again overlay, which exists only below 960px, in both modes.
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Framework view in the drawer in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await open(page, { ...stored, [VIEW_KEY]: 'framework' }, CONSTRUCT_PAGE);
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        await page.locator('.VPLocalNav button.menu').click();
+        const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+        await expect(list.getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
+        await expect(page.getByRole('button', { name: /^Views/ })).toContainText('Framework');
+        await audit(page, `the Framework view in the drawer in ${mode} mode`, true);
+        const module = list.getByRole('button', { name: /^Custom Resources, / });
+        await module.scrollIntoViewIfNeeded();
+        await module.click();
+        await expect(module).toHaveAttribute('aria-expanded', 'true');
+        await audit(page, `the Framework view in the drawer with a module open in ${mode} mode`, true);
+        await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+        await page.goto(QUEUE_PAGE);
+        await page.locator('.VPLocalNav button.menu').click();
+        await expect(list.getByRole('status')).toContainText('Could not load this list.');
+        await expect(list.getByRole('button', { name: 'Try again' })).toBeVisible();
+        await audit(page, `the Framework view in the drawer with a failed library chunk in ${mode} mode`, true);
+      });
+    }
+
     // Split in two, so the per-test budget holds: the phone drawer is slower
     // to settle than the desktop sidebar, and each audit is a scan of its own.
     test('the Favorites view and both menu levels have no critical or serious violations at 375px', async ({

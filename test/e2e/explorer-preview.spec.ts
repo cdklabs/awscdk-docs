@@ -1104,7 +1104,8 @@ test.describe('explorer preview Services view on a phone', () => {
 
 // The Framework view (docs/adr/2026-11-30-explorer-framework-view.md): two library headings, Core in its
 // hand-kept groups, the modules most used first, the constructs library. The fixture keeps the complete sidebar
-// skeleton and chunks, so the list is the real one; only the `constructs` and `region_info` pages exist as pages.
+// skeleton and chunks, so the list is the real one; only the `constructs`, `region_info` and `triggers` pages exist
+// as pages.
 test.describe('explorer preview Framework view', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -1533,6 +1534,65 @@ test.describe('explorer preview Framework view', () => {
     await dismissConsent(page);
     await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
     await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('a landing reveals the page only once, and not over a remembered scroll position or a focused retry', async ({
+    page,
+  }) => {
+    // On the Construct page with `constructs` failed: the reader opens Core and closes Triggers, then retries from
+    // the heading. The landing that brings the Construct row opens no fold the reader closed and does not scroll
+    // the focused title away.
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
+    const constructs = library(page, 'constructs');
+    await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
+    await foldRow(page, 'Core').click();
+    await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'true');
+    await foldRow(page, 'Triggers').click();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    await foldRow(page, 'Triggers').click();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    const retry = constructs.getByRole('button', { name: 'Try again' });
+    await retry.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    blocked = false;
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    const title = constructs.locator('.api-sidebar-library-title');
+    await expect(title).toBeFocused();
+    await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(title).toBeInViewport();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('a landing does not scroll over the position a reload put back', async ({ page }) => {
+    // First visit: scroll the sidebar on the Trigger page, so the route has a remembered position.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+    const sidebar = page.locator('.VPSidebar');
+    await sidebar.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await page.waitForTimeout(300);
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(0);
+    // Reload with the `aws-cdk-lib` chunk held: the position comes back first, and the landing leaves it.
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await page.reload();
+    await dismissConsent(page);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    expect(release).toBeDefined();
+    release!();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.waitForTimeout(500);
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(0);
   });
 
   test('a failed chunk counts as settled: Locate is dimmed on a page whose row it would hold', async ({ page }) => {

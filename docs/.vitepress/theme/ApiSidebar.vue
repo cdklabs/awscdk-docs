@@ -412,19 +412,28 @@ function loadFrameworkChunks() {
   if (names.some((name) => failedChunks.value.has(name))) {
     failedChunks.value = new Set([...failedChunks.value].filter((name) => !names.includes(name)));
   }
+  // The active page's own chunk is fetched on load, but its row may come with another: a page of a module that
+  // has a chunk of its own sits under the `AWS CDK Library` heading, whose rows come with the `aws-cdk-lib` chunk.
+  // The landing that first puts the active row in the tree reveals the page as the load does: its folds open, and
+  // it scrolls into view unless a remembered position for the route was put back (as on a reload) or focus is in
+  // the sidebar (a retry just put it on the library's title). Other landings change nothing the reader sees.
+  const hadActiveRow = frameworkView.value && treeHasLink(frameworkTree.value, activePath.value, base.value);
   for (const name of names) {
     const landing = !chunkItems.has(name);
     loadChunk(name).then(
       () => {
-        // The active page's own chunk is fetched on load, but its row may come with another: a page of a module
-        // that has a chunk of its own sits under the `AWS CDK Library` heading, whose rows come with the
-        // `aws-cdk-lib` chunk. When a chunk lands while the view shows, reveal the page as the load does; only on
-        // landing, so a fold the reader closed meanwhile stays closed.
-        if (landing && frameworkView.value) {
+        if (
+          landing &&
+          frameworkView.value &&
+          !hadActiveRow &&
+          treeHasLink(frameworkTree.value, activePath.value, base.value)
+        ) {
           syncActive();
           nextTick(() => {
             const container = findScrollContainer();
-            if (container) scrollActiveIntoView(container);
+            if (!container || scrollMemory.value.get(activePath.value) !== undefined) return;
+            if (rootEl.value?.contains(document.activeElement)) return;
+            scrollActiveIntoView(container);
           });
         }
         if (!failedChunks.value.has(name)) return;
