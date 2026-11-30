@@ -173,7 +173,7 @@ The AWS CDK API Reference uses code and assets from the packages listed below.
   License: MIT
   Repository: https://github.com/DefinitelyTyped/DefinitelyTyped
 
-@types/node@26.6.6
+@types/node@26.6.11
   License: MIT
   Repository: https://github.com/DefinitelyTyped/DefinitelyTyped
 
