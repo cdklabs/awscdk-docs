@@ -363,6 +363,16 @@
   height: 16px;
 }
 
+/* The mask paints through `background-color`, which forced colors flatten to
+   the canvas, so the dots would vanish and leave an empty button. Below 960px
+   this menu is the only way to remove a favorite, so keep them in text color. */
+@media (forced-colors: active) {
+  .glyph.favorites-actions-glyph {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+
 /* ---------- Menus ---------- */
 
 .favorites-menu {

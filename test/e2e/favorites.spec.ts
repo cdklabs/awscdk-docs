@@ -1037,33 +1037,61 @@ test.describe('grouped favorites view', () => {
         expect(colors.heading).toBe(colors.text1);
         expect(colors.star).toBe(colors.brand2);
       });
-
-      test(`${scheme}: quiet text on a hovered row or heading takes the hover token`, async ({ page }) => {
-        await page.addInitScript((value) => {
-          window.localStorage.setItem('vitepress-theme-appearance', value);
-        }, scheme);
-        await openView(page);
-        const hoverToken = () =>
-          page.evaluate(() => {
-            const probe = document.createElement('span');
-            probe.style.color = 'var(--explorer-sub-hover)';
-            document.querySelector('.favorites-section')!.appendChild(probe);
-            const value = getComputedStyle(probe).color;
-            probe.remove();
-            return value;
-          });
-        const expected = await hoverToken();
-
-        const row = view(page).locator('[data-fav-link$="aws_sqs.Queue"]').locator('..');
-        await row.hover();
-        await expect(row.locator('.favorites-service')).toHaveCSS('color', expected);
-
-        const toggle = view(page).locator('.favorites-group-toggle').first();
-        await toggle.hover();
-        await expect(toggle.locator('.favorites-group-count')).toHaveCSS('color', expected);
-        await expect(toggle.locator('.favorites-caret')).toHaveCSS('color', expected);
-      });
     }
+
+    // Dark only: in light mode `--explorer-sub-hover` reuses the `--explorer-sub` value, so a light run would pass
+    // with or without the hover rules. The light 7:1 check lives in test/theme.test.ts.
+    test('dark: quiet text on a hovered or focused row or heading takes the hover token', async ({ page }) => {
+      await page.addInitScript(() => {
+        window.localStorage.setItem('vitepress-theme-appearance', 'dark');
+      });
+      await openView(page);
+      const expected = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--explorer-sub-hover)';
+        document.querySelector('.favorites-section')!.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      });
+
+      const link = view(page).locator('[data-fav-link$="aws_sqs.Queue"]');
+      const row = link.locator('..');
+      const service = row.locator('.favorites-service');
+      // At rest the service name is not the hover color, so the hover rule is what changes it.
+      await expect(service).not.toHaveCSS('color', expected);
+      await row.hover();
+      await expect(service).toHaveCSS('color', expected);
+
+      // A focused row lays the same surface, so it takes the same color without a pointer on it.
+      await page.mouse.move(0, 0);
+      await expect(service).not.toHaveCSS('color', expected);
+      await link.focus();
+      await expect(service).toHaveCSS('color', expected);
+      await link.blur();
+
+      const toggle = view(page).locator('.favorites-group-toggle').first();
+      await expect(toggle.locator('.favorites-group-count')).not.toHaveCSS('color', expected);
+      await toggle.hover();
+      await expect(toggle.locator('.favorites-group-count')).toHaveCSS('color', expected);
+      await expect(toggle.locator('.favorites-caret')).toHaveCSS('color', expected);
+    });
+
+    test('in forced colors the ⋯ dots keep the system text color', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      const { dots, text } = await row.locator('.glyph-ellipsis').evaluate((el) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'CanvasText';
+        document.body.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return { dots: getComputedStyle(el).backgroundColor, text: value };
+      });
+      expect(dots).toBe(text);
+    });
 
     test('hovering a row underlines its title, not its service name', async ({ page }) => {
       await openView(page);
