@@ -841,6 +841,10 @@ test.describe('explorer preview Services view', () => {
     await expect(row).toHaveAttribute('aria-current', 'page');
     await expect(row).toBeFocused();
     await expect(row).toBeInViewport();
+    // The label at rest (the pointer moved off it) takes the list views' quiet ink; the Framework view checks the
+    // same.
+    await page.mouse.move(0, 0);
+    await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('color', 'rgb(66, 70, 80)');
 
     // A route change to a page in no service dims the control; the tooltip shows on hover and on focus.
     await page.goto(CONSTRUCT_PAGE);
@@ -1133,13 +1137,24 @@ test.describe('explorer preview Framework view', () => {
     const mask = await framework.locator('.glyph').evaluate((el) => decodeURIComponent(getComputedStyle(el).maskImage));
     expect(mask).toContain('M12 3l9 4.5-9 4.5-9-4.5z');
     expect(mask).toContain('M3 16.5l9 4.5 9-4.5');
-    // The label fits on one line inside the button.
+    // The label fits on one line inside the button, and the focus ring draws outside the button, so it clears
+    // the label too.
     const label = framework.locator('.explorer-rail-label');
     await expect(label).toHaveCSS('white-space', 'nowrap');
     const labelBox = (await label.boundingBox())!;
     expect(labelBox.x).toBeGreaterThanOrEqual(box.x);
     expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
     expect(labelBox.height).toBeLessThan(20);
+    await framework.focus();
+    await expect(framework).toBeFocused();
+    const ring = await framework.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { width: style.outlineWidth, offset: style.outlineOffset };
+    });
+    expect(ring).toEqual({ width: '2px', offset: '0px' });
+    // With the ring outside the box, its inner edge is the button's edge: the label clears it on both sides.
+    expect(labelBox.x).toBeGreaterThanOrEqual(box.x);
+    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
 
     await framework.click();
     await expect(framework).toHaveAttribute('aria-pressed', 'true');
@@ -1369,7 +1384,8 @@ test.describe('explorer preview Framework view', () => {
     // Modules with matches follow, in the data-file order, each with only its matching rows; no Modules heading.
     await expect(library(page, 'aws-cdk-lib').locator('.api-sidebar-part[data-part="Modules"]')).toHaveCount(0);
     const openRows = library(page, 'aws-cdk-lib').locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-text');
-    // The name span holds the label, a hidden comma and, on a module row, the id; the label is the part before the comma.
+    // The name span holds the label, a hidden comma and, on a module row, the id; the label is the part before
+    // the comma.
     const openNames = (await openRows.allTextContents()).map((t) => t.split(',')[0]);
     expect(openNames[0]).toBe('Core');
     expect(openNames).toContain('CDK Pipelines');

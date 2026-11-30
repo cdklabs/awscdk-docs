@@ -137,9 +137,11 @@ html[data-explorer-preview="on"] .favorites-empty {
   background-color: var(--vp-c-default-soft);
 }
 
+/* The focus ring draws outside the button, in the rail's gutter, so it covers no label as wide as the button
+   (`Framework`); on the selected button it draws over the marker, which sits in the same gutter. */
 .explorer-rail-button:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
+  outline-offset: 0;
 }
 
 .explorer-rail-button.selected {
@@ -369,7 +371,8 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   flex-direction: column;
   margin: 0;
   padding: 12px 4px 2px;
-  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent));
+  /* 4px of left padding at the depth's indent, so the focus ring (inset 2px) clears the first letter. */
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
   font-size: 14px;
   font-weight: 700;
   line-height: 20px;
