@@ -304,8 +304,9 @@ describe('favorite pages', () => {
       const css = readFileSync(resolve(THEME_DIR, 'favorites.css'), 'utf-8');
       expect(css).toContain('var(--vp-c-brand-1)');
       expect(css).toContain('var(--vp-c-bg-soft)');
-      // No hard-coded colors that would break one of the two modes, in either
-      // of the view's stylesheets.
+      // No hex literal in either of the view's stylesheets, in any rule that
+      // paints ink or a surface. The one color written out is the lifted
+      // surfaces' shadow, which the theme writes out at every such surface.
       for (const file of ['favorites.css', 'favorites-reorder.css']) {
         expect(readFileSync(resolve(THEME_DIR, file), 'utf-8')).not.toMatch(
           /#[0-9a-fA-F]{3,8}\b/,
