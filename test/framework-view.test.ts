@@ -267,10 +267,15 @@ describe('frameworkViewTree', () => {
     expect(texts(stack)).toEqual(['AWS CDK Library']);
     expect(texts(stack[0].items)).toEqual(['Core']);
     expect(texts(stack[0].items![0].items)).toEqual(['Stack']);
-    // A module's label or id keeps all of its rows.
+    // A module's label or its shown id keeps all of its rows; the full section name, which the row never shows,
+    // is no match, so `aws` finds no module by name.
     const pipelines = filterSidebarTree(tree, ['cdk pipelines'.split(' ')[1]], matches);
     expect(texts(pipelines[0].items)).toEqual(['aws-cdk-lib.pipelines']);
     expect(texts(pipelines[0].items![0].items)).toEqual(['Overview', 'CodePipeline', 'CodePipelineProps']);
+    const label = filterSidebarTree(tree, ['region information'.split(' ')[0]], matches);
+    expect(texts(label[0].items)).toEqual(['aws-cdk-lib.region_info']);
+    expect(texts(label[0].items![0].items)).toEqual(['Overview', 'Fact']);
+    expect(filterSidebarTree(tree, ['aws-cdk-lib'], matches)).toEqual([]);
     // The library heading's own name is no match: `library` finds nothing.
     expect(filterSidebarTree(tree, ['library'], matches)).toEqual([]);
     // A row of the constructs library is listed under its heading.
@@ -287,6 +292,16 @@ describe('frameworkViewTree', () => {
     expect(treeHasLink(tree, 'v2/docs/constructs.Node')).toBe(true);
     expect(treeHasLink(tree, 'v2/docs/aws-cdk-lib.aws_s3.Bucket')).toBe(false);
     expect(treeHasLink(tree, 'v2/docs/@aws-cdk_integ-tests-alpha.IntegTest')).toBe(false);
+  });
+
+  test('the cached tree is rebuilt when the data lists change', () => {
+    const tree = loaded();
+    const first = frameworkViewTree(tree, GROUPS, MODULES);
+    expect(frameworkViewTree(tree, GROUPS, MODULES)).toBe(first);
+    const fewer = frameworkViewTree(tree, GROUPS, MODULES.slice(0, 1));
+    expect(fewer).not.toBe(first);
+    expect(texts(fewer[0].items![2].items)).toEqual(['aws-cdk-lib.triggers']);
+    expect(frameworkViewTree(withChunk(tree, 'lib', [...LIB_ITEMS]), GROUPS, MODULES)).not.toBe(first);
   });
 
   test('unlistedFrameworkModules names a main-library module the data file does not know', () => {

@@ -117,7 +117,8 @@ export interface ApiSidebarNode {
   readonly library?: string;
   /**
    * The second line of a fold row of the Framework view: a module row shows its label and, under it, the module
-   * id without the library prefix (`custom_resources`). Client-derived only.
+   * id without the library prefix (`custom_resources`). The filter matches it in place of `text`. Client-derived
+   * only.
    */
   readonly subtext?: string;
   /**
@@ -386,13 +387,15 @@ export function filterSidebarTree(
 ): ApiSidebarNode[] {
   const out: ApiSidebarNode[] = [];
   for (const node of nodes) {
-    // A friendly label (`Testing` for `aws-cdk-lib.assertions`) is matched as well as the module name it stands for.
-    // A library heading of the Framework view is no row and holds no rows of its own, so its name matches nothing:
-    // it stays only while one of its rows does.
+    // A friendly label (`Testing` for `aws-cdk-lib.assertions`) is matched as well as the module name it stands for;
+    // a row that shows a short id under its label (`assertions`) matches on that id rather than on the full section
+    // name, which it never shows. A library heading of the Framework view is no row and holds no rows of its own,
+    // so its name matches nothing: it stays only while one of its rows does.
     const remaining = node.library
       ? terms
       : terms.filter(
-        (term) => !termMatches(node.text, term) && !(node.label !== undefined && termMatches(node.label, term)),
+        (term) =>
+          !termMatches(node.subtext ?? node.text, term) && !(node.label !== undefined && termMatches(node.label, term)),
       );
     if (remaining.length === 0) {
       out.push(node);
@@ -760,8 +763,8 @@ export function frameworkViewTree(
   const section = nodes.find((node) => node.section && node.text === FRAMEWORK_SECTION);
   if (!section) return [];
   let cached = frameworkViewTrees.get(section);
-  if (!cached) {
-    cached = {};
+  if (!cached || cached.groups !== groups || cached.modules !== modules) {
+    cached = { groups, modules };
     frameworkViewTrees.set(section, cached);
   }
   const key = flat ? 'flat' : 'parts';
@@ -769,9 +772,15 @@ export function frameworkViewTree(
   return cached[key];
 }
 
-// The derived trees by Framework section node, one with parts and one flat. The data file is fixed for the
-// session, so the section node is the only input that changes.
-const frameworkViewTrees = new WeakMap<ApiSidebarNode, { parts?: ApiSidebarNode[]; flat?: ApiSidebarNode[] }>();
+// The derived trees by Framework section node, one with parts and one flat, for the data lists they were built
+// from. The app passes the same two constants every time, so the section node is the only input that changes.
+interface FrameworkViewCache {
+  readonly groups: readonly { readonly title: string; readonly members: readonly string[] }[];
+  readonly modules: readonly { readonly section: string; readonly label: string }[];
+  parts?: ApiSidebarNode[];
+  flat?: ApiSidebarNode[];
+}
+const frameworkViewTrees = new WeakMap<ApiSidebarNode, FrameworkViewCache>();
 
 function buildFrameworkViewTree(
   sections: readonly ApiSidebarNode[],

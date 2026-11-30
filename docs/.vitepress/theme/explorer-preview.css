@@ -393,17 +393,9 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
 }
 
 /* Fold rows (`Core`, a module): the name at 14px weight 600, the count at the right, and a module's id on a
-   second line under the name, in the code font and the quieter ink. The row wraps so the id takes its own line,
-   starting under the name (past the caret). The name starts from zero width and grows, so a long name wraps
-   inside its box beside the caret, as in the other views, and only the full-width id moves to the next line. */
-.framework-view .api-sidebar-group {
-  flex-wrap: wrap;
-}
-
-.framework-view .api-sidebar-group > .api-sidebar-text {
-  flex: 1 1 0;
-}
-
+   second line under the name, in the code font and the quieter ink. The id is a block inside the name span, so
+   the button stays a single flex line (the caret and the count on the first text line, the nesting guide over the
+   row's full height) and the id starts under the name. */
 .framework-view .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group > .api-sidebar-text {
   font-size: 14px;
   font-weight: 600;
@@ -411,9 +403,7 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
 }
 
 .api-sidebar-subtext {
-  /* The caret is 16px wide; the id starts under the name. */
-  flex: 0 0 100%;
-  padding-left: 16px;
+  display: block;
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
   font-weight: 400;

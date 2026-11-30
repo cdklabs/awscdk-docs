@@ -264,15 +264,18 @@ onBeforeUnmount(() => {
       <span class="api-sidebar-caret" :class="{ open }" aria-hidden="true">›</span>
       <!-- The row's name and count are flex items, which the name computation separates with a space, so the
            hidden comma ends the name span and the hidden noun ends the count: `S3, 16 constructs`. A Framework
-           module row's second line (its module id) wraps under them and stays out of the name, which the label
-           and the count already make unique: `Custom Resources, 18 types`. -->
+           module row's second line (its module id) is a block inside the name span, so the button stays one flex
+           line and the nesting guide runs its full height; the id is part of the name, since several labels share
+           no word with their id (`Testing` over `assertions`): `Testing, assertions, 10 types`. -->
       <span class="api-sidebar-text"
-        >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
+        >{{ label }}<span v-if="countNoun !== undefined || node.subtext" class="api-sidebar-hidden">,</span
+        ><span v-if="node.subtext" class="api-sidebar-subtext"
+          >{{ node.subtext }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
+        ></span
       >
       <span v-if="countNoun !== undefined" class="api-sidebar-count"
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
       >
-      <span v-if="node.subtext" class="api-sidebar-subtext" aria-hidden="true">{{ node.subtext }}</span>
     </button>
     <a
       v-else

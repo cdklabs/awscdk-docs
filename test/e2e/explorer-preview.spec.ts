@@ -1192,7 +1192,8 @@ test.describe('explorer preview Framework view', () => {
       /^Cloud assembly schema/,
       /^Cloud executable API/,
     ]);
-    await expect(moduleRows.locator('.api-sidebar-subtext')).toHaveText([
+    // The id ends with an unpainted comma, part of the row's name.
+    expect((await moduleRows.locator('.api-sidebar-subtext').allTextContents()).map((t) => t.replace(/,$/, ''))).toEqual([
       'custom_resources',
       'assertions',
       'triggers',
@@ -1207,8 +1208,11 @@ test.describe('explorer preview Framework view', () => {
       await expect(row).toHaveAttribute('aria-expanded', 'false');
       expect(await countOf(row)).toBeGreaterThan(0);
     }
+    // A module row's name carries its id after the label: several labels share no word with their id.
     const triggers = foldRow(page, 'Triggers');
-    await expect(triggers).toHaveAccessibleName(`Triggers, ${await countOf(triggers)} types`);
+    await expect(triggers).toHaveAccessibleName(`Triggers, triggers, ${await countOf(triggers)} types`);
+    const testingRow = foldRow(page, 'Testing');
+    await expect(testingRow).toHaveAccessibleName(`Testing, assertions, ${await countOf(testingRow)} types`);
 
     // The constructs library: Overview, two constructs, closed kind groups.
     const constructs = library(page, 'constructs');
@@ -1365,7 +1369,8 @@ test.describe('explorer preview Framework view', () => {
     // Modules with matches follow, in the data-file order, each with only its matching rows; no Modules heading.
     await expect(library(page, 'aws-cdk-lib').locator('.api-sidebar-part[data-part="Modules"]')).toHaveCount(0);
     const openRows = library(page, 'aws-cdk-lib').locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-text');
-    const openNames = (await openRows.allTextContents()).map((t) => t.replace(/,$/, ''));
+    // The name span holds the label, a hidden comma and, on a module row, the id; the label is the part before the comma.
+    const openNames = (await openRows.allTextContents()).map((t) => t.split(',')[0]);
     expect(openNames[0]).toBe('Core');
     expect(openNames).toContain('CDK Pipelines');
     expect(openNames).not.toContain('Testing');
@@ -1380,9 +1385,12 @@ test.describe('explorer preview Framework view', () => {
     const testingItem = foldItem(page, 'Testing');
     await expect(testingItem.getByRole('link', { name: 'Overview' })).toBeVisible();
     const testingRows = await testingItem.getByRole('link').count();
-    await expect(foldRow(page, 'Testing')).toHaveAccessibleName(`Testing, ${testingRows} matches`);
+    await expect(foldRow(page, 'Testing')).toHaveAccessibleName(`Testing, assertions, ${testingRows} matches`);
     await filter.fill('assertions');
-    await expect(foldRow(page, 'Testing')).toHaveAccessibleName(`Testing, ${testingRows} matches`);
+    await expect(foldRow(page, 'Testing')).toHaveAccessibleName(`Testing, assertions, ${testingRows} matches`);
+    // The full section name is not shown, so it is no match: `aws` finds Core's `Aws…` rows, not every module.
+    await filter.fill('aws-cdk-lib');
+    await expect(library(page, 'aws-cdk-lib').locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group')).toHaveCount(0);
     // A library heading's own name is no match.
     await filter.fill('library');
     await expect(page.locator('.api-sidebar').getByRole('status')).toHaveText('No matching entries');
@@ -1394,6 +1402,34 @@ test.describe('explorer preview Framework view', () => {
     await filter.fill('');
     await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'false');
     await expect(foldRow(page, 'Testing')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('a library whose chunk is still loading shows the loading line and keeps Locate live; the chunk is retried on the next page', async ({
+    page,
+  }) => {
+    // The `constructs` chunk fails on first load; the other four land, so the list is otherwise complete.
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    const constructs = library(page, 'constructs');
+    await expect(constructs.locator('.api-sidebar-status')).toHaveText('Loading…');
+    await expect(constructs.getByRole('list')).toHaveCount(0);
+    await expect(foldRow(page, 'Core')).toBeVisible();
+    // A service page is in no part of the view, but with one chunk missing the control stays live.
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    // The next client-side route change fetches the missing chunk again.
+    blocked = false;
+    await foldRow(page, 'Region information').click();
+    await foldItem(page, 'Region information').getByRole('button', { name: /^Others, / }).click();
+    await list(page).getByRole('link', { name: 'Default', exact: true }).click();
+    await expect(page).toHaveURL(/region_info\.Default/);
+    await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
+    await expect(constructs.locator('.api-sidebar-status')).toHaveCount(0);
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    // Back on the service page with every chunk here, the control is dimmed.
+    await page.goBack();
+    await expect(page).toHaveURL(/aws_sqs\.Queue/);
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
   });
 
   // The head script repeats the allowed values, so every stored view the module accepts must come back before
