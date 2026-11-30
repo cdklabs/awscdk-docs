@@ -791,9 +791,10 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
 }
 
 /**
- * The toast advertises the Undo shortcut (Ctrl+Z, or ⌘Z on Apple platforms), and a reader who has moved on is exactly who
- * needs it, so the key is taken from anywhere on the page while the offer
- * stands. A text field keeps its own undo.
+ * The toast advertises the Undo shortcut (Ctrl+Z, or ⌘Z on Apple platforms),
+ * and a reader who has moved on is exactly who needs it, so the key is taken
+ * from anywhere on the page while the offer stands. A text field keeps its own
+ * undo.
  */
 function onDocumentKey(event: KeyboardEvent): void {
   if (!toast.value || !viewShown.value || event.defaultPrevented) {

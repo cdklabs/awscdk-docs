@@ -951,6 +951,10 @@ test.describe('grouped favorites view', () => {
     });
 
     test('the toast shows the Undo shortcut and names it on the button', async ({ page }) => {
+      // Pinned off Apple platforms, where the chip reads ⌘Z instead; the host's own platform never decides it.
+      await page.addInitScript(() => {
+        Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'Linux x86_64' });
+      });
       await openView(page);
       const row = view(page).locator('.favorites-item').first();
       await row.hover();
