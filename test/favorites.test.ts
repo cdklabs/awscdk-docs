@@ -577,6 +577,36 @@ describe('favorite pages', () => {
       ]);
     });
 
+    test('a drop puts a row where the reader aimed', () => {
+      const { store } = withThree();
+      // Into the group beside it, at its end.
+      expect(store.placeRow(queue.path, 'Storage', 1)).toEqual({
+        title: 'Queue',
+        group: 'Storage',
+        index: 2,
+        total: 2,
+        crossed: true,
+      });
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Topic']],
+        ['Storage', ['Bucket', 'Queue']],
+      ]);
+      // And inside one group, past its own old place.
+      expect(store.placeRow(queue.path, 'Storage', 0)?.index).toBe(1);
+      expect(shown(store)[1]).toEqual(['Storage', ['Queue', 'Bucket']]);
+      // A drop on its own place changes nothing and says nothing.
+      expect(store.placeRow(queue.path, 'Storage', 0)).toBeUndefined();
+    });
+
+    test('a drop into Ungrouped takes it like any group', () => {
+      const { store } = withThree();
+      expect(store.placeRow(bucket.path, null, 0)?.group).toBe(UNGROUPED);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        [UNGROUPED, ['Bucket']],
+      ]);
+    });
+
     test('a group moves one place and the order is stored', () => {
       const { store, storage } = withThree();
       expect(store.moveGroup('Storage', -1)).toEqual({

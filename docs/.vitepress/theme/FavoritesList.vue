@@ -139,6 +139,21 @@ const onMac = computed(
 const moveUpHint = computed(() => (onMac.value ? "⌥↑" : "Alt+↑"));
 const moveDownHint = computed(() => (onMac.value ? "⌥↓" : "Alt+↓"));
 
+/** How far the pointer travels before a press on a handle becomes a drag. */
+const DRAG_SLOP = 4;
+/** How close to the edge of the scroller the pointer auto-scrolls it, and how fast at most. */
+const DRAG_EDGE = 40;
+const DRAG_SPEED = 12;
+
+/** The row being dragged, drawn as a card that follows the pointer. */
+const drag = ref<{ path: string; title: string; service?: string; y: number } | null>(null);
+/** Where the drop would land: an index inside a group, or a whole group when its heading takes it. */
+const dropAt = ref<{ group: string; index: number } | null>(null);
+const dropGroup = ref<string | null>(null);
+
+let pending: { path: string; pointerId: number; y: number } | undefined;
+let scrollTimer: number | undefined;
+
 let unsubscribe: (() => void) | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let toastLeft = TOAST_MS;
@@ -330,7 +345,17 @@ function showGroupLevel(): void {
 function showMenuLevel(): void {
   if (openMenu.value) {
     openMenu.value = { ...openMenu.value, level: "menu" };
-    focusFirstItem();
+    // Back to the item that opened the group list, not to the top of the menu:
+    // that is where the reader was.
+    void nextTick(() => {
+      const panel = document.querySelector<HTMLElement>(".favorites-menu");
+      const opener = panel?.querySelector<HTMLElement>('[aria-haspopup="menu"]');
+      if (opener) {
+        opener.focus();
+        return;
+      }
+      focusFirstItem();
+    });
   }
 }
 
@@ -499,6 +524,176 @@ function moveGroupFromMenu(name: string, delta: -1 | 1): void {
   }
   closeMenu(name);
   moveGroupBy(name, delta);
+}
+
+// ---------------------------------------------------------------------------
+// Dragging a row
+// ---------------------------------------------------------------------------
+
+/**
+ * A press on a handle arms a drag; the drag itself starts once the pointer has
+ * travelled, so a press that does not move leaves the row alone. One path
+ * serves mouse, pen and touch, which is what pointer events are for.
+ */
+function onHandleDown(event: PointerEvent, entry: FavoriteEntry): void {
+  if (event.button !== 0 && event.pointerType === "mouse") {
+    return;
+  }
+  pending = { path: entry.path, pointerId: event.pointerId, y: event.clientY };
+  window.addEventListener("pointermove", onDragMove);
+  window.addEventListener("pointerup", onDragUp);
+  window.addEventListener("pointercancel", cancelDrag);
+  window.addEventListener("keydown", onDragKey);
+}
+
+function onDragMove(event: PointerEvent): void {
+  if (!pending || event.pointerId !== pending.pointerId) {
+    return;
+  }
+  if (!drag.value) {
+    if (Math.abs(event.clientY - pending.y) < DRAG_SLOP) {
+      return;
+    }
+    const entry = favoritesStore()
+      .list()
+      .find((e) => e.path === pending?.path);
+    if (!entry) {
+      cancelDrag();
+      return;
+    }
+    drag.value = {
+      path: entry.path,
+      title: entry.title,
+      service: serviceOf(entry),
+      y: event.clientY,
+    };
+  }
+  event.preventDefault();
+  drag.value.y = event.clientY;
+  aimDrop(event.clientX, event.clientY);
+  edgeScroll(event.clientY);
+}
+
+/** Read the row or heading under the pointer and set where the drop would land. */
+function aimDrop(x: number, y: number): void {
+  const under = document.elementFromPoint(x, y);
+  const row = under instanceof Element ? under.closest<HTMLElement>(".favorites-item") : null;
+  const head = under instanceof Element ? under.closest<HTMLElement>(".favorites-group-head") : null;
+  const empty = under instanceof Element ? under.closest<HTMLElement>(".favorites-group-empty") : null;
+  if (row) {
+    const group = groupOfRow(row);
+    const rows = groups.value.find((g) => g.name === group)?.entries ?? [];
+    const path = row.querySelector<HTMLElement>("[data-fav-link]")?.dataset.favLink;
+    const at = rows.findIndex((e) => e.path === path);
+    const box = row.getBoundingClientRect();
+    dropAt.value = { group, index: y < box.top + box.height / 2 ? at : at + 1 };
+    dropGroup.value = null;
+    return;
+  }
+  if (head || empty) {
+    const group = groupOfRow((head ?? empty) as HTMLElement);
+    // A folded heading, or an empty group's line, takes the row at the end.
+    if (head && !isCollapsed(group) && (groups.value.find((g) => g.name === group)?.entries.length ?? 0) > 0) {
+      dropAt.value = { group, index: 0 };
+      dropGroup.value = null;
+      return;
+    }
+    dropGroup.value = group;
+    dropAt.value = null;
+    return;
+  }
+  dropAt.value = null;
+  dropGroup.value = null;
+}
+
+/** The group a row or heading element belongs to, read from the DOM the view wrote. */
+function groupOfRow(element: HTMLElement): string {
+  const list = element.closest<HTMLElement>(".favorites-group");
+  return list?.dataset.favGroupName ?? UNGROUPED;
+}
+
+/** While the pointer rests near an edge of the sidebar, the sidebar follows it. */
+function edgeScroll(y: number): void {
+  const scroller = document.querySelector<HTMLElement>(".VPSidebar");
+  if (!scroller) {
+    return;
+  }
+  const box = scroller.getBoundingClientRect();
+  const above = y - box.top;
+  const below = box.bottom - y;
+  const step =
+    above < DRAG_EDGE
+      ? -Math.ceil(((DRAG_EDGE - above) / DRAG_EDGE) * DRAG_SPEED)
+      : below < DRAG_EDGE
+        ? Math.ceil(((DRAG_EDGE - below) / DRAG_EDGE) * DRAG_SPEED)
+        : 0;
+  window.clearInterval(scrollTimer);
+  scrollTimer = undefined;
+  if (step === 0) {
+    return;
+  }
+  scrollTimer = window.setInterval(() => {
+    scroller.scrollTop += step;
+  }, 16);
+}
+
+function onDragUp(): void {
+  const current = drag.value;
+  const target = dropAt.value;
+  const group = dropGroup.value;
+  const path = current?.path;
+  endDrag();
+  if (!path) {
+    return;
+  }
+  const result = target
+    ? favoritesStore().placeRow(path, target.group === UNGROUPED ? null : target.group, target.index)
+    : group
+      ? favoritesStore().placeRow(
+          path,
+          group === UNGROUPED ? null : group,
+          groups.value.find((g) => g.name === group)?.entries.length ?? 0,
+        )
+      : undefined;
+  if (result) {
+    dismissToast(true);
+    announce(
+      result.crossed
+        ? `Moved ${current?.title} to ${result.group}, ${result.index} of ${result.total}.`
+        : `${current?.title}, ${result.index} of ${result.total} in ${result.group}.`,
+    );
+  }
+  void nextTick(() => {
+    const link = document.querySelector<HTMLElement>(
+      `.favorites-section [data-fav-link="${cssEscape(path)}"]`,
+    );
+    link?.focus({ preventScroll: true });
+  });
+}
+
+/** Escape leaves the row where it was, like a release outside the view. */
+function onDragKey(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    cancelDrag();
+  }
+}
+
+function cancelDrag(): void {
+  endDrag();
+}
+
+function endDrag(): void {
+  pending = undefined;
+  drag.value = null;
+  dropAt.value = null;
+  dropGroup.value = null;
+  window.clearInterval(scrollTimer);
+  scrollTimer = undefined;
+  window.removeEventListener("pointermove", onDragMove);
+  window.removeEventListener("pointerup", onDragUp);
+  window.removeEventListener("pointercancel", cancelDrag);
+  window.removeEventListener("keydown", onDragKey);
 }
 
 /** The row link focus should land on after `entry` goes: the next row, else the previous. */
@@ -981,7 +1176,13 @@ function cssEscape(value: string): string {
             {{ nameField.error }}
           </p>
         </div>
-        <div v-for="group in groups" :key="group.name" class="favorites-group">
+        <div
+          v-for="group in groups"
+          :key="group.name"
+          class="favorites-group"
+          :data-fav-group-name="group.name"
+          :class="{ 'favorites-group-target': dropGroup === group.name }"
+        >
           <div class="favorites-group-head">
             <template v-if="nameField && nameField.mode === 'rename' && nameField.target === group.name">
               <div class="favorites-name-field favorites-rename-field">
@@ -1078,12 +1279,43 @@ function cssEscape(value: string): string {
             class="favorites-list"
             :aria-label="group.name"
           >
-            <li v-for="entry in group.entries" :key="entry.path" class="favorites-item">
+            <li
+              v-for="entry in group.entries"
+              :key="entry.path"
+              class="favorites-item"
+              :class="{
+                'favorites-item-dragging': drag?.path === entry.path,
+                'favorites-drop-above':
+                  dropAt?.group === group.name &&
+                  dropAt.index === group.entries.indexOf(entry),
+                'favorites-drop-below':
+                  dropAt?.group === group.name &&
+                  dropAt.index === group.entries.length &&
+                  group.entries.indexOf(entry) === group.entries.length - 1,
+              }"
+            >
+              <span
+                v-if="!touchOnly"
+                class="favorites-handle"
+                title="Drag to reorder"
+                aria-hidden="true"
+                @pointerdown="onHandleDown($event, entry)"
+              >
+                <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor">
+                  <circle cx="2" cy="2" r="1.25" />
+                  <circle cx="6" cy="2" r="1.25" />
+                  <circle cx="2" cy="7" r="1.25" />
+                  <circle cx="6" cy="7" r="1.25" />
+                  <circle cx="2" cy="12" r="1.25" />
+                  <circle cx="6" cy="12" r="1.25" />
+                </svg>
+              </span>
               <a
                 class="favorites-link"
                 :href="linkFor(entry)"
                 :title="pageId(entry.path) ?? entry.title"
                 :data-fav-link="entry.path"
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 @keydown="onViewKey($event, entry)"
                 >{{ entry.title
                 }}<span v-if="serviceOf(entry)" class="favorites-service"
@@ -1226,6 +1458,27 @@ function cssEscape(value: string): string {
         <kbd v-if="shortcutShown" class="favorites-toast-key" aria-hidden="true">Ctrl+Z</kbd>
       </div>
       <span class="favorites-live" role="status" aria-live="polite">{{ announcement }}</span>
+      <div
+        v-if="drag"
+        class="favorites-drag-card"
+        aria-hidden="true"
+        :style="{ top: `${drag.y}px` }"
+      >
+        <span class="favorites-handle favorites-handle-card">
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor">
+            <circle cx="2" cy="2" r="1.25" />
+            <circle cx="6" cy="2" r="1.25" />
+            <circle cx="2" cy="7" r="1.25" />
+            <circle cx="6" cy="7" r="1.25" />
+            <circle cx="2" cy="12" r="1.25" />
+            <circle cx="6" cy="12" r="1.25" />
+          </svg>
+        </span>
+        <span class="favorites-drag-title"
+          >{{ drag.title
+          }}<span v-if="drag.service" class="favorites-drag-service"> · {{ drag.service }}</span></span
+        >
+      </div>
     </template>
     <template v-else>
       <button

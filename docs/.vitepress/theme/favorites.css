@@ -612,3 +612,112 @@
     opacity: 1;
   }
 }
+
+/* ---------- Reordering: handle, card and drop line ---------- */
+
+/* The grip sits in the row's own left padding, so the title does not move for
+   it. It appears with the row's other controls and is not a tab stop: the
+   keyboard moves rows with Alt and the arrows. */
+.favorites-grouped .favorites-handle {
+  position: absolute;
+  top: 3.5px;
+  left: 0;
+  display: inline-flex;
+  width: 16px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--vp-c-text-2);
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+}
+
+.favorites-grouped .favorites-item:hover .favorites-handle,
+.favorites-grouped .favorites-item:focus-within .favorites-handle {
+  opacity: 1;
+}
+
+.favorites-grouped .favorites-handle:hover {
+  background-color: var(--vp-c-default-soft);
+  color: var(--vp-c-text-1);
+}
+
+/* The row keeps its place in the list while the card carries it, so the list
+   does not jump under the reader's hand. */
+.favorites-item-dragging {
+  opacity: 0.4;
+}
+
+.favorites-item-dragging .favorites-actions,
+.favorites-item-dragging .favorites-remove {
+  visibility: hidden;
+}
+
+/* The card follows the pointer. Fixed, so the sidebar can scroll under it. */
+.favorites-drag-card {
+  position: fixed;
+  left: 24px;
+  z-index: 30;
+  display: flex;
+  width: 216px;
+  min-height: 31px;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 15px;
+  border: 1px solid var(--fv-edge);
+  border-radius: 4px;
+  background-color: var(--vp-c-bg);
+  box-shadow: 0 4px 16px rgb(0 7 22 / 22%);
+  cursor: grabbing;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.favorites-handle-card {
+  position: static;
+  opacity: 1;
+  color: var(--vp-c-text-1);
+}
+
+.favorites-drag-title {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--vp-c-text-1);
+  overflow-wrap: anywhere;
+}
+
+.favorites-drag-service {
+  font-size: 12px;
+  color: var(--explorer-sub-raised);
+}
+
+/* The line sits on the boundary between two rows and takes no space, so the
+   list does not shift while the reader aims. */
+.favorites-drop-above::before,
+.favorites-drop-below::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--vp-c-brand-1);
+}
+
+.favorites-drop-above::before {
+  top: -1px;
+}
+
+.favorites-drop-below::after {
+  bottom: -1px;
+}
+
+/* A folded or empty group takes the row as a whole, so its heading says so. */
+.favorites-group-target .favorites-group-head {
+  border-radius: 4px;
+  background-color: var(--vp-c-brand-soft);
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+}

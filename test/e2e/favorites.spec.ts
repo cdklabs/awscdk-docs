@@ -416,10 +416,12 @@ test.describe('grouped favorites view', () => {
         'title',
         'aws-cdk-lib.aws_sqs.Queue',
       );
-      // The map's answer is written back on the first read.
+      // The map's answer is written back on the first read, and the array now
+      // holds the row order, so the first read also sorts it the way the view
+      // shows it.
       expect(await stored(page, FAVORITES_KEY)).toEqual([
-        { path: STARRED[0].path, title: 'Topic', group: 'Application integration' },
         { path: STARRED[1].path, title: 'Queue', group: 'Application integration' },
+        { path: STARRED[0].path, title: 'Topic', group: 'Application integration' },
         { path: STARRED[2].path, title: 'Construct', group: 'Framework' },
       ]);
     });
@@ -646,10 +648,11 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-group-count')).toHaveText(['(1)', '(2)']);
       await page.reload();
       await expect(view(page).locator('.favorites-group-count')).toHaveText(['(1)', '(2)']);
+      // Queue lands at its A to Z place in Framework, which is after Construct.
       expect(await stored(page, FAVORITES_KEY)).toEqual([
         { path: STARRED[0].path, title: 'Topic', group: 'Application integration' },
-        { path: STARRED[1].path, title: 'Queue', group: 'Framework' },
         { path: STARRED[2].path, title: 'Construct', group: 'Framework' },
+        { path: STARRED[1].path, title: 'Queue', group: 'Framework' },
       ]);
     });
 
@@ -706,9 +709,12 @@ test.describe('grouped favorites view', () => {
       await field.fill('Messaging');
       await field.press('Enter');
 
+      // The rename keeps the group's place in the reader's order, so Messaging
+      // stays where Application integration was rather than sorting after
+      // Framework.
       await expect(view(page).locator('.favorites-group-name')).toHaveText([
-        'Framework',
         'Messaging',
+        'Framework',
       ]);
       expect(await stored(page, ALIASES_KEY)).toEqual({
         'Application integration': 'Messaging',
@@ -1058,7 +1064,7 @@ test.describe('grouped favorites view', () => {
       const actions = row.getByRole('button', { name: 'Actions for Queue' });
       await actions.focus();
       await page.keyboard.press('ArrowDown');
-      await expect(row.getByRole('menuitem', { name: 'Move to group…' })).toBeFocused();
+      await expect(row.getByRole('menuitem', { name: 'Move up' })).toBeFocused();
 
       await page.keyboard.press('Tab');
       await expect(row.getByRole('menu')).toHaveCount(0);
@@ -1071,8 +1077,8 @@ test.describe('grouped favorites view', () => {
       const actions = row.getByRole('button', { name: 'Actions for Queue' });
       await actions.focus();
       await page.keyboard.press('ArrowDown');
-      await expect(row.getByRole('menuitem', { name: 'Move to group…' })).toBeFocused();
-      await page.keyboard.press('ArrowDown');
+      await expect(row.getByRole('menuitem', { name: 'Move up' })).toBeFocused();
+      await page.keyboard.press('End');
       await expect(row.getByRole('menuitem', { name: 'Remove from Favorites' })).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(actions).toBeFocused();
@@ -1085,6 +1091,10 @@ test.describe('grouped favorites view', () => {
       const actions = row.getByRole('button', { name: 'Actions for Queue' });
       await actions.focus();
       await page.keyboard.press('ArrowDown');
+      // Move up, Move down, then Move to group…, which is the one that opens a level.
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await expect(row.getByRole('menuitem', { name: 'Move to group…' })).toBeFocused();
 
       // Right opens the group list, and Escape there goes back one level
       // rather than closing the menu.

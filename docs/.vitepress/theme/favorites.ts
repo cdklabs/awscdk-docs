@@ -662,6 +662,44 @@ export class FavoritesStore {
     this.entries = [...next, ...extra];
   }
 
+  /**
+   * Put a favorite at an exact place: `index` counts the rows of `group` after
+   * the row has left wherever it was. This is what a drop does, where the
+   * reader aimed rather than stepped.
+   */
+  placeRow(path: string, group: string | null, index: number): FavoriteMove | undefined {
+    const key = normalizePath(path);
+    const name = group ?? UNGROUPED;
+    const current = this.entries.find((entry) => entry.path === key);
+    if (!current) {
+      return undefined;
+    }
+    const was = this.groupOf(current);
+    const rows = this.grouped().find((g) => sameName(g.name, name))?.entries ?? [];
+    const without = rows.filter((entry) => entry.path !== key);
+    const at = Math.max(0, Math.min(index, without.length));
+    if (sameName(was, name) && rows.findIndex((entry) => entry.path === key) === at) {
+      return undefined;
+    }
+    const moved = { ...current, group };
+    const seats = [...without];
+    seats.splice(at, 0, moved);
+    this.entries = this.entries.filter((entry) => entry.path !== key);
+    this.reseat(name, seats);
+    if (group !== null) {
+      this.rememberGroup(group);
+    }
+    this.unfold(name);
+    this.persist();
+    return {
+      title: current.title,
+      group: name,
+      index: at + 1,
+      total: seats.length,
+      crossed: !sameName(was, name),
+    };
+  }
+
   /** Move a named group one place. Ungrouped never moves and is always last. */
   moveGroup(name: string, delta: -1 | 1): FavoriteMove | undefined {
     const named = this.grouped()
@@ -863,6 +901,11 @@ export class FavoritesStore {
   private migrateOrder(): void {
     const stored = this.storage?.getItem(GROUP_ORDER_STORAGE_KEY);
     if (stored === null || stored === undefined) {
+      // Nothing to migrate and nothing to write: a reader with no favorites
+      // keeps empty storage, as they had before this change.
+      if (this.entries.length === 0 && this.groups.length === 0) {
+        return;
+      }
       const order = [...new Set(this.entries.map((e) => this.groupOf(e)))]
         .filter((name) => !sameName(name, UNGROUPED))
         .sort(byName);
