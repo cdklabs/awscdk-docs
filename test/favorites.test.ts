@@ -8,6 +8,7 @@ import {
   COLLAPSED_GROUPS_STORAGE_KEY,
   COLLAPSED_STORAGE_KEY,
   FavoritesStore,
+  GROUP_ORDER_STORAGE_KEY,
   GROUPS_STORAGE_KEY,
   normalizePath,
   pageId,
@@ -485,6 +486,211 @@ describe('favorite pages', () => {
     test('a page in neither list has no service', () => {
       expect(serviceNameFor('/v2/docs/pkg.Thing', sections)).toBeUndefined();
       expect(serviceNameFor('/v2/', sections)).toBeUndefined();
+    });
+  });
+
+  describe('the reader’s own order', () => {
+    const topic = { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' };
+    const fn = { path: '/v2/docs/aws-cdk-lib.aws_lambda.Function', title: 'Function' };
+
+    function withThree(): { store: FavoritesStore; storage: FakeStorage } {
+      const storage = new FakeStorage();
+      const store = new FavoritesStore(storage);
+      store.add(queue);
+      store.add(topic);
+      store.add(bucket);
+      return { store, storage };
+    }
+
+    const shown = (store: FavoritesStore) =>
+      store.grouped().map((group) => [group.name, group.entries.map((e) => e.title)]);
+
+    test('a starred page lands at its A to Z place in its group', () => {
+      const { store } = withThree();
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        ['Storage', ['Bucket']],
+      ]);
+      store.add({ path: '/v2/docs/aws-cdk-lib.aws_sqs.QueuePolicy', title: 'Alarm' });
+      expect(shown(store)[0]).toEqual(['Application integration', ['Alarm', 'Queue', 'Topic']]);
+    });
+
+    test('a group the reader ordered by hand still takes a new row A to Z', () => {
+      const { store } = withThree();
+      store.moveRow(topic.path, -1);
+      expect(shown(store)[0]).toEqual(['Application integration', ['Topic', 'Queue']]);
+      // The rule reads the rows as they stand: Topic is the first that sorts
+      // after Rule, so Rule goes before it, even though the reader put Topic
+      // at the top.
+      store.add({ path: '/v2/docs/aws-cdk-lib.aws_sns.Subscription', title: 'Rule' });
+      expect(shown(store)[0]).toEqual([
+        'Application integration',
+        ['Rule', 'Topic', 'Queue'],
+      ]);
+    });
+
+    test('a row moves inside its group and the array holds the order', () => {
+      const { store, storage } = withThree();
+      expect(store.moveRow(queue.path, 1)).toEqual({
+        title: 'Queue',
+        group: 'Application integration',
+        index: 2,
+        total: 2,
+      });
+      expect(shown(store)[0]).toEqual(['Application integration', ['Topic', 'Queue']]);
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title)).toEqual([
+        'Topic',
+        'Queue',
+        'Bucket',
+      ]);
+    });
+
+    test('a row at a group’s edge crosses into the group beside it', () => {
+      const { store } = withThree();
+      // Last row of the first group, so down lands at the start of the next.
+      expect(store.moveRow(topic.path, 1)).toEqual({
+        title: 'Topic',
+        group: 'Storage',
+        index: 1,
+        total: 2,
+        crossed: true,
+      });
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue']],
+        ['Storage', ['Topic', 'Bucket']],
+      ]);
+      // And back up to the end of the group above.
+      expect(store.moveRow(topic.path, -1)?.index).toBe(2);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        ['Storage', ['Bucket']],
+      ]);
+    });
+
+    test('nothing moves past the two ends of the view', () => {
+      const { store } = withThree();
+      expect(store.moveRow(queue.path, -1)).toBeUndefined();
+      expect(store.moveRow(bucket.path, 1)).toBeUndefined();
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        ['Storage', ['Bucket']],
+      ]);
+    });
+
+    test('a group moves one place and the order is stored', () => {
+      const { store, storage } = withThree();
+      expect(store.moveGroup('Storage', -1)).toEqual({
+        title: 'Storage',
+        group: 'Storage',
+        index: 1,
+        total: 2,
+      });
+      expect(shown(store).map(([name]) => name)).toEqual([
+        'Storage',
+        'Application integration',
+      ]);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Storage',
+        'Application integration',
+      ]);
+      expect(store.moveGroup('Storage', -1)).toBeUndefined();
+    });
+
+    test('Ungrouped stays last and never moves', () => {
+      const { store } = withThree();
+      store.move(bucket.path, null);
+      expect(shown(store).map(([name]) => name)).toEqual([
+        'Application integration',
+        UNGROUPED,
+      ]);
+      expect(store.moveGroup(UNGROUPED, -1)).toBeUndefined();
+    });
+
+    test('a rename keeps the group where the reader put it', () => {
+      const { store } = withThree();
+      store.moveGroup('Storage', -1);
+      store.renameGroup('Storage', 'Zulu');
+      expect(shown(store).map(([name]) => name)).toEqual(['Zulu', 'Application integration']);
+    });
+
+    test('a deleted group’s rows go to the end of Ungrouped in their order', () => {
+      const { store } = withThree();
+      store.add(fn);
+      store.move(fn.path, null);
+      store.deleteGroup('Application integration');
+      expect(shown(store)).toEqual([
+        ['Storage', ['Bucket']],
+        [UNGROUPED, ['Function', 'Queue', 'Topic']],
+      ]);
+    });
+
+    test('Undo puts a row and a group back where they were', () => {
+      const { store } = withThree();
+      const undo = store.snapshot();
+      store.moveRow(queue.path, 1);
+      store.moveGroup('Storage', -1);
+      store.restore(undo);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        ['Storage', ['Bucket']],
+      ]);
+    });
+
+    test('favorites stored before this change keep the order they showed', () => {
+      const storage = new FakeStorage();
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: topic.path, title: 'Topic', group: 'Application integration' },
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        ['Storage', ['Bucket']],
+      ]);
+      // Written once, so the next load reads an order rather than making one.
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Application integration',
+        'Storage',
+      ]);
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title)).toEqual([
+        'Queue',
+        'Topic',
+        'Bucket',
+      ]);
+    });
+
+    test('an order key that is not an array is rebuilt, leaving the rows alone', () => {
+      const { store, storage } = withThree();
+      store.moveRow(queue.path, 1);
+      storage.setItem(GROUP_ORDER_STORAGE_KEY, '"nonsense"');
+      const next = new FavoritesStore(storage);
+      expect(shown(next)).toEqual([
+        ['Application integration', ['Topic', 'Queue']],
+        ['Storage', ['Bucket']],
+      ]);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Application integration',
+        'Storage',
+      ]);
+    });
+
+    test('a name in the order that no group answers to is dropped on the next write', () => {
+      const { store, storage } = withThree();
+      storage.setItem(
+        GROUP_ORDER_STORAGE_KEY,
+        JSON.stringify(['Storage', 'Gone', 'Application integration']),
+      );
+      const next = new FavoritesStore(storage);
+      next.moveRow(queue.path, 1);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Storage',
+        'Application integration',
+      ]);
+      expect(shown(next).map(([name]) => name)).toEqual(['Storage', 'Application integration']);
     });
   });
 

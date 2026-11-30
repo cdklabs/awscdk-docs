@@ -217,11 +217,24 @@ export interface FavoriteGroup {
 /** Why a group name was refused. `ok` means it can be used. */
 export type GroupNameCheck = "ok" | "empty" | "reserved" | "too-long" | "duplicate";
 
-/** The favorites, reader groups and aliases an action changed, which Undo puts back; folds are not part of it. */
+/** The favorites, reader groups, aliases and group order an action changed, which Undo puts back; folds are not part of it. */
 export interface FavoritesUndo {
   entries: readonly FavoriteEntry[];
   groups: readonly string[];
   aliases: Readonly<Record<string, string>>;
+  groupOrder?: readonly string[];
+}
+
+/** What a move changed, which the view reads out: `Queue, 2 of 5 in Storage.` */
+export interface FavoriteMove {
+  /** The row's title, or the group's name for a group move. */
+  title: string;
+  group: string;
+  /** One-based place among the rows of the group, or among the named groups. */
+  index: number;
+  total: number;
+  /** Whether the row landed in another group. */
+  crossed?: boolean;
 }
 
 function sameName(a: string, b: string): boolean {
@@ -279,9 +292,13 @@ export class FavoritesStore {
       return false;
     }
     const placedEntry = this.placed({ path, title: entry.title });
-    this.entries = [...this.entries, placedEntry];
+    const group = this.groupOf(placedEntry);
+    // A to Z inside its group, so a starred page lands where its name says.
+    const at = this.placeInGroup(this.entries, placedEntry, group);
+    this.entries = [...this.entries.slice(0, at), placedEntry, ...this.entries.slice(at)];
+    this.rememberGroup(group);
     // A folded group would hide the favorite that was just added.
-    this.unfold(this.groupOf(placedEntry));
+    this.unfold(group);
     this.persist();
     return true;
   }
@@ -400,28 +417,67 @@ export class FavoritesStore {
     if (this.checkGroupName(name) !== "ok") {
       return false;
     }
-    this.groups = [...this.groups, name.trim()];
+    const trimmed = name.trim();
+    this.groups = [...this.groups, trimmed];
+    this.rememberGroup(trimmed);
     this.persist();
     return true;
+  }
+
+  /**
+   * Give a group a place in the reader's order: its A to Z place among the
+   * names already there, so a new group lands where its name says and the
+   * reader can then move it.
+   */
+  private rememberGroup(name: string): void {
+    if (sameName(name, UNGROUPED) || this.groupOrder.some((n) => sameName(n, name))) {
+      return;
+    }
+    const at = this.groupOrder.findIndex((n) => byName(n, name) > 0);
+    this.groupOrder =
+      at === -1
+        ? [...this.groupOrder, name]
+        : [...this.groupOrder.slice(0, at), name, ...this.groupOrder.slice(at)];
+  }
+
+  /**
+   * The array index a favorite takes in `group`: before the first row of that
+   * group whose title sorts after it, else after the group's last row. A group
+   * the reader ordered by hand follows the same rule, so one rule covers both.
+   */
+  private placeInGroup(entries: readonly FavoriteEntry[], entry: FavoriteEntry, group: string): number {
+    let last = entries.length;
+    for (let i = 0; i < entries.length; i += 1) {
+      if (!sameName(this.groupOf(entries[i]), group)) {
+        continue;
+      }
+      if (byName(entries[i].title, entry.title) > 0) {
+        return i;
+      }
+      last = i + 1;
+    }
+    return last;
   }
 
   /** Put a favorite in a group, or in Ungrouped with `null`. The map is not asked for it again. */
   move(path: string, group: string | null): boolean {
     const key = normalizePath(path);
     const target = group === null ? null : group.trim();
-    let moved = false;
-    this.entries = this.entries.map((entry) => {
-      if (entry.path !== key || this.groupOf(entry) === (target ?? UNGROUPED)) {
-        return entry;
-      }
-      moved = true;
-      return { ...entry, group: target };
-    });
-    if (moved) {
-      this.unfold(target ?? UNGROUPED);
-      this.persist();
+    const name = target ?? UNGROUPED;
+    const current = this.entries.find((entry) => entry.path === key);
+    if (!current || sameName(this.groupOf(current), name)) {
+      return false;
     }
-    return moved;
+    const moved = { ...current, group: target };
+    const rest = this.entries.filter((entry) => entry.path !== key);
+    const at = this.placeInGroup(rest, moved, name);
+    this.entries = [...rest.slice(0, at), moved, ...rest.slice(at)];
+    if (target !== null) {
+      this.rememberGroup(target);
+    }
+    this.unfold(name);
+    this.persist();
+    return true;
   }
 
   /**
@@ -461,6 +517,11 @@ export class FavoritesStore {
     // The fold is the reader's choice about this group, so it follows the name.
     this.collapsedGroups = this.collapsedGroups.map((n) => (n === from ? trimmed : n));
     this.write(COLLAPSED_GROUPS_STORAGE_KEY, this.collapsedGroups);
+    // The reader's place for this group is about the group, not its name.
+    this.groupOrder = this.groupOrder.map((n) => (sameName(n, from) ? trimmed : n));
+    if (!backToMap) {
+      this.rememberGroup(trimmed);
+    }
     for (const origin of origins) {
       // Exact, so a case-only rename keeps an alias, pointing at the new
       // spelling.
@@ -484,14 +545,19 @@ export class FavoritesStore {
     }
     const undo = this.snapshot();
     let moved = false;
-    this.entries = this.entries.map((entry) => {
+    const rows: FavoriteEntry[] = [];
+    this.entries = this.entries.filter((entry) => {
       if (this.groupOf(entry) !== name) {
-        return entry;
+        return true;
       }
       moved = true;
-      return { ...entry, group: null };
+      rows.push({ ...entry, group: null });
+      return false;
     });
+    // The group's rows go to the end of Ungrouped, keeping their own order.
+    this.entries = [...this.entries, ...rows];
     this.groups = this.groups.filter((n) => !sameName(n, name));
+    this.groupOrder = this.groupOrder.filter((n) => !sameName(n, name));
     // Or a group recreated under the same name would come back folded.
     this.unfold(name);
     // A favorite that lands in a group unfolds it, here as on a move.
@@ -516,6 +582,7 @@ export class FavoritesStore {
       entries: this.entries.map((entry) => ({ ...entry })),
       groups: [...this.groups],
       aliases: { ...this.aliases },
+      groupOrder: [...this.groupOrder],
     };
   }
 
@@ -524,7 +591,93 @@ export class FavoritesStore {
     this.entries = undo.entries.map((entry) => ({ ...entry }));
     this.groups = [...undo.groups];
     this.aliases = { ...undo.aliases };
+    this.groupOrder = [...(undo.groupOrder ?? this.groupOrder)];
     this.persist();
+  }
+
+  /**
+   * Move a favorite one place in the reader's order. It crosses into the group
+   * above or below at the ends, Ungrouped included, so one key reaches every
+   * place. Returns what the view announces, or undefined when nothing moved.
+   */
+  moveRow(path: string, delta: -1 | 1): FavoriteMove | undefined {
+    const key = normalizePath(path);
+    const groups = this.grouped();
+    const from = groups.findIndex((group) => group.entries.some((e) => e.path === key));
+    if (from === -1) {
+      return undefined;
+    }
+    const rows = groups[from].entries;
+    const at = rows.findIndex((e) => e.path === key);
+    const entry = rows[at];
+    const next = at + delta;
+    if (next >= 0 && next < rows.length) {
+      const order = [...rows];
+      order.splice(at, 1);
+      order.splice(next, 0, entry);
+      this.reseat(groups[from].name, order);
+      this.persist();
+      return { title: entry.title, group: groups[from].name, index: next + 1, total: rows.length };
+    }
+    const toward = from + delta;
+    const target = groups[toward];
+    if (!target) {
+      return undefined;
+    }
+    const moved = { ...entry, group: target.name === UNGROUPED ? null : target.name };
+    const rest = this.entries.filter((e) => e.path !== key);
+    const edge = delta === -1 ? target.entries.length : 0;
+    const seats = [...target.entries];
+    seats.splice(edge, 0, moved);
+    this.entries = rest;
+    this.reseat(target.name, seats);
+    this.unfold(target.name);
+    this.persist();
+    return {
+      title: entry.title,
+      group: target.name,
+      index: edge + 1,
+      total: seats.length,
+      crossed: true,
+    };
+  }
+
+  /**
+   * Lay a group's rows out in `order`, in the array seats that group already
+   * holds. A group's rows need not sit together in the array; only their order
+   * among themselves is what the view reads.
+   */
+  private reseat(group: string, order: readonly FavoriteEntry[]): void {
+    const seats: number[] = [];
+    this.entries.forEach((entry, index) => {
+      if (sameName(this.groupOf(entry), group)) {
+        seats.push(index);
+      }
+    });
+    const next = [...this.entries];
+    const extra = order.slice(seats.length);
+    order.slice(0, seats.length).forEach((entry, i) => {
+      next[seats[i]] = entry;
+    });
+    this.entries = [...next, ...extra];
+  }
+
+  /** Move a named group one place. Ungrouped never moves and is always last. */
+  moveGroup(name: string, delta: -1 | 1): FavoriteMove | undefined {
+    const named = this.grouped()
+      .map((group) => group.name)
+      .filter((n) => !sameName(n, UNGROUPED));
+    const at = named.findIndex((n) => sameName(n, name));
+    const next = at + delta;
+    if (at === -1 || next < 0 || next >= named.length) {
+      return undefined;
+    }
+    const order = [...named];
+    order.splice(at, 1);
+    order.splice(next, 0, named[at]);
+    this.groupOrder = order;
+    this.persist();
+    return { title: named[at], group: named[at], index: next + 1, total: named.length };
   }
 
   /** Whether the reader folded this group. */
