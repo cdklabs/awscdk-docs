@@ -127,6 +127,13 @@ const visible = computed(() =>
 );
 /** The Undo shortcut is shown only where there are keys to press it on. */
 const shortcutShown = computed(() => !touchOnly.value);
+// Apple platforms press Command for Undo, and macOS writes it ⌘Z. The chip is
+// aria-hidden, so the symbol is never spoken; the hint says the word, which a
+// screen reader reads whole where it would spell out "Cmd". Read in onMounted,
+// so the server render and first client render agree on Ctrl+Z.
+const applePlatform = ref(false);
+const undoKeyChip = computed(() => (applePlatform.value ? "⌘Z" : "Ctrl+Z"));
+const undoKeySpoken = computed(() => (applePlatform.value ? "Command+Z" : "Ctrl+Z"));
 
 let unsubscribe: (() => void) | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -161,6 +168,7 @@ onMounted(() => {
   unsubscribe = favoritesStore().subscribe(refresh);
   loadServices();
   touchOnly.value = noHover?.matches ?? false;
+  applePlatform.value = /Mac|iPhone|iPad/.test(navigator.platform);
   noHover?.addEventListener("change", onHoverChange);
   document.addEventListener("pointerdown", onOutsidePointerDown);
   document.addEventListener("keydown", onDocumentKey);
@@ -583,7 +591,7 @@ function showToast(text: string, undo: FavoritesUndo, focusKey: string): void {
   // back, because the Undo button is several tab stops away. The shortcut is
   // named only where there are keys to press it on.
   const back = shortcutShown.value
-    ? "Undo is available, or press Ctrl+Z."
+    ? `Undo is available, or press ${undoKeySpoken.value}.`
     : "Undo is available.";
   announce(`${text} ${back}`);
 }
@@ -851,7 +859,7 @@ function cssEscape(value: string): string {
     <template v-if="viewShown">
       <div class="favorites-view-head">
         <h2 class="favorites-static-heading">
-          <span aria-hidden="true">★ </span>Favorites ({{ entries.length }})
+          <span class="favorites-static-star" aria-hidden="true">★ </span>Favorites ({{ entries.length }})
         </h2>
         <button
           v-if="entries.length > 0"
@@ -936,7 +944,7 @@ function cssEscape(value: string): string {
                 @click="toggleFor('group', group.name)"
                 @keydown.down.prevent="openFor('group', group.name)"
               >
-                <span aria-hidden="true">⋯</span>
+                <span class="glyph glyph-ellipsis favorites-actions-glyph" aria-hidden="true" />
               </button>
               <div
                 v-if="menuOpen('group', group.name)"
@@ -967,8 +975,8 @@ function cssEscape(value: string): string {
                 :title="pageId(entry.path) ?? entry.title"
                 :data-fav-link="entry.path"
                 @keydown="onViewKey($event, entry)"
-                >{{ entry.title
-                }}<span v-if="serviceOf(entry)" class="favorites-service"
+                ><span class="favorites-title">{{ entry.title }}</span
+                ><span v-if="serviceOf(entry)" class="favorites-service"
                   >{{ ' ' }}<span aria-hidden="true">·&nbsp;</span>{{ serviceOf(entry) }}</span
                 ></a
               >
@@ -984,7 +992,7 @@ function cssEscape(value: string): string {
                 @keydown.down.prevent="openFor('row', entry.path)"
                 @keydown="onViewKey($event, entry)"
               >
-                <span aria-hidden="true">⋯</span>
+                <span class="glyph glyph-ellipsis favorites-actions-glyph" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -1084,7 +1092,7 @@ function cssEscape(value: string): string {
         >
           Undo
         </button>
-        <kbd v-if="shortcutShown" class="favorites-toast-key" aria-hidden="true">Ctrl+Z</kbd>
+        <kbd v-if="shortcutShown" class="favorites-toast-key" aria-hidden="true">{{ undoKeyChip }}</kbd>
       </div>
       <span class="favorites-live" role="status" aria-live="polite">{{ announcement }}</span>
     </template>

@@ -138,6 +138,17 @@ describe('CDK brand theme', () => {
         expect(contrast(cssVar(block(), '--explorer-sub'), cssVar(block(), '--vp-c-bg'))).toBeGreaterThanOrEqual(AA);
       });
 
+      // A hovered or focused Favorites row or group heading lays `--vp-c-default-soft` (a translucent VitePress
+      // token) over the sidebar. Composited, that surface is #e7e9ee in light and #1d242b in dark, and the
+      // service name, group count and caret on it take `--explorer-sub-hover`: 7.77:1 light, 7.28:1 dark.
+      test.each([
+        ['light', () => lightBlock, '#e7e9ee'],
+        ['dark', () => darkBlock, '#1d242b'],
+      ])('%s mode: --explorer-sub-hover reaches 7:1 on the hover surface', (_mode, block, surface) => {
+        expect(contrast(cssVar(block(), '--explorer-sub-hover'), surface)).toBeGreaterThanOrEqual(7);
+        expect(contrast(cssVar(block(), '--explorer-sub-hover'), cssVar(block(), '--vp-c-bg-alt'))).toBeGreaterThanOrEqual(7);
+      });
+
       // The grouped Favorites view bounds its menus, toast, name fields and shortcut hint with `--fv-edge`. They
       // are painted on `--vp-c-bg`, and a border that carries meaning needs 3:1; the token's own comments claim
       // 4.58:1 light and 4.7:1 dark.

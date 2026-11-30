@@ -129,8 +129,10 @@ needs one.
 field, and the sidebar closes the phone drawer when the key is released, so a
 reader on a phone would lose the whole drawer to the key that closed a menu.
 The view swallows that release only when it used the key; an Escape with
-nothing open still closes the drawer. The Undo toast shows `Ctrl+Z` beside its
-button and the button names the shortcut in `aria-keyshortcuts`, so the way
+nothing open still closes the drawer. The Undo toast shows the shortcut beside
+its button (`⌘Z` on Apple platforms, `Ctrl+Z` elsewhere; the announcement says
+`Command+Z` or `Ctrl+Z`) and the button names both keys in
+`aria-keyshortcuts`, so the way
 back is on the screen as well as in the announcement. The key is taken on the
 document while the offer stands, not only inside the view: a reader who has
 moved on is exactly who needs it. A text field keeps its own undo, and a

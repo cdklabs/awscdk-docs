@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE, SNS_OVERVIEW_PAGE, SQS_OVERVIEW_PAGE, TOPIC_PAGE } from './fixture.js';
+import { glyphIcon, QUEUE_PAGE, SNS_OVERVIEW_PAGE, SQS_OVERVIEW_PAGE, TOPIC_PAGE } from './fixture.js';
 
 // Favorite pages: the doc-before star toggles a localStorage
 // entry; starred pages appear in the sidebar's Favorites quick-access
@@ -968,6 +968,150 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-live')).toHaveText(
         /Undo is available, or press Ctrl\+Z\.$/,
       );
+    });
+
+    for (const platform of ['MacIntel', 'iPhone', 'iPad']) {
+      test(`on ${platform} the toast shows ⌘Z and the hint says Command+Z`, async ({ page }) => {
+        await page.addInitScript((value) => {
+          Object.defineProperty(Navigator.prototype, 'platform', { get: () => value });
+        }, platform);
+        await openView(page);
+        const row = view(page).locator('.favorites-item').first();
+        await row.hover();
+        await row.getByRole('button', { name: /^Remove/ }).click();
+
+        const toast = view(page).locator('.favorites-toast');
+        await expect(toast.locator('.favorites-toast-key')).toHaveText('⌘Z');
+        await expect(toast.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+          'aria-keyshortcuts',
+          'Control+Z Meta+Z',
+        );
+        await expect(view(page).locator('.favorites-live')).toHaveText(
+          /Undo is available, or press Command\+Z\.$/,
+        );
+        // Either key still takes the offer.
+        await page.keyboard.press('Meta+z');
+        await expect(view(page).locator('.favorites-link')).toHaveCount(3);
+      });
+    }
+
+    for (const platform of ['Linux x86_64', 'Win32']) {
+      test(`on ${platform} the toast keeps Ctrl+Z`, async ({ page }) => {
+        await page.addInitScript((value) => {
+          Object.defineProperty(Navigator.prototype, 'platform', { get: () => value });
+        }, platform);
+        await openView(page);
+        const row = view(page).locator('.favorites-item').first();
+        await row.hover();
+        await row.getByRole('button', { name: /^Remove/ }).click();
+
+        await expect(view(page).locator('.favorites-toast-key')).toHaveText('Ctrl+Z');
+        await expect(view(page).locator('.favorites-live')).toHaveText(
+          /Undo is available, or press Ctrl\+Z\.$/,
+        );
+      });
+    }
+
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`${scheme}: the heading reads as text, with a brand ★`, async ({ page }) => {
+        await page.addInitScript((value) => {
+          window.localStorage.setItem('vitepress-theme-appearance', value);
+        }, scheme);
+        await openView(page);
+        const colors = await page.evaluate(() => {
+          const resolve = (token: string) => {
+            const probe = document.createElement('span');
+            probe.style.color = `var(${token})`;
+            document.querySelector('.favorites-section')!.appendChild(probe);
+            const value = getComputedStyle(probe).color;
+            probe.remove();
+            return value;
+          };
+          return {
+            heading: getComputedStyle(document.querySelector('.favorites-static-heading')!).color,
+            star: getComputedStyle(document.querySelector('.favorites-static-star')!).color,
+            text1: resolve('--vp-c-text-1'),
+            brand2: resolve('--vp-c-brand-2'),
+          };
+        });
+        expect(colors.heading).toBe(colors.text1);
+        expect(colors.star).toBe(colors.brand2);
+      });
+
+      test(`${scheme}: quiet text on a hovered row or heading takes the hover token`, async ({ page }) => {
+        await page.addInitScript((value) => {
+          window.localStorage.setItem('vitepress-theme-appearance', value);
+        }, scheme);
+        await openView(page);
+        const hoverToken = () =>
+          page.evaluate(() => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--explorer-sub-hover)';
+            document.querySelector('.favorites-section')!.appendChild(probe);
+            const value = getComputedStyle(probe).color;
+            probe.remove();
+            return value;
+          });
+        const expected = await hoverToken();
+
+        const row = view(page).locator('[data-fav-link$="aws_sqs.Queue"]').locator('..');
+        await row.hover();
+        await expect(row.locator('.favorites-service')).toHaveCSS('color', expected);
+
+        const toggle = view(page).locator('.favorites-group-toggle').first();
+        await toggle.hover();
+        await expect(toggle.locator('.favorites-group-count')).toHaveCSS('color', expected);
+        await expect(toggle.locator('.favorites-caret')).toHaveCSS('color', expected);
+      });
+    }
+
+    test('hovering a row underlines its title, not its service name', async ({ page }) => {
+      await openView(page);
+      const link = view(page).locator('[data-fav-link$="aws_sqs.Queue"]');
+      await expect(link.locator('.favorites-title')).toHaveText('Queue');
+      await link.hover();
+      await expect(link).toHaveCSS('text-decoration-line', 'none');
+      await expect(link.locator('.favorites-title')).toHaveCSS('text-decoration-line', 'underline');
+      await expect(link.locator('.favorites-service')).toHaveCSS('text-decoration-line', 'none');
+      const brand2 = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--vp-c-brand-2)';
+        document.querySelector('.favorites-section')!.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      });
+      await expect(link.locator('.favorites-title')).toHaveCSS('color', brand2);
+    });
+
+    test('both ⋯ buttons draw the lucide ellipsis, 16px and centered', async ({ page }) => {
+      await openView(page);
+      const heading = view(page).locator('.favorites-group-head').first();
+      const row = view(page).locator('.favorites-item').first();
+      await heading.hover();
+      const headingButton = heading.locator('.favorites-actions');
+      await row.hover();
+      const rowButton = row.locator('.favorites-actions');
+      for (const button of [headingButton, rowButton]) {
+        const glyph = button.locator('.glyph-ellipsis');
+        expect(await glyphIcon(glyph)).toBe('ellipsis');
+        const g = (await glyph.boundingBox())!;
+        const b = (await button.boundingBox())!;
+        expect(g.width).toBeCloseTo(16, 1);
+        expect(g.height).toBeCloseTo(16, 1);
+        expect(Math.abs(g.x + g.width / 2 - (b.x + b.width / 2))).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(g.y + g.height / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(0.5);
+      }
+    });
+
+    test('a group name starts 20px into its heading, 6px before its count', async ({ page }) => {
+      await openView(page);
+      const toggle = view(page).locator('.favorites-group-toggle').first();
+      const t = (await toggle.boundingBox())!;
+      const name = (await toggle.locator('.favorites-group-name').boundingBox())!;
+      const count = (await toggle.locator('.favorites-group-count').boundingBox())!;
+      expect(name.x - t.x).toBeCloseTo(20, 0);
+      expect(count.x - (name.x + name.width)).toBeCloseTo(6, 0);
     });
 
     test('the Undo shortcut works from outside the view, where the reader has moved on', async ({ page }) => {

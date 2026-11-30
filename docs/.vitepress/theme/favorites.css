@@ -226,7 +226,9 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 6px;
+  /* No gap: the name starts right after the 16px caret, 4px right of the row
+     names (the toggle's own padding). The count keeps 6px by its margin. */
+  gap: 0;
   min-width: 0;
   padding: 5px 4px;
   border-radius: 4px;
@@ -235,6 +237,11 @@
 
 .favorites-group-toggle:hover {
   background-color: var(--vp-c-default-soft);
+}
+
+/* On the hover surface `--explorer-sub` drops to 6.34:1 in dark mode. */
+.favorites-group-toggle:hover :is(.favorites-group-count, .favorites-caret) {
+  color: var(--explorer-sub-hover);
 }
 
 /* A group name is a reader's own text and the field takes 40 characters, so it
@@ -249,6 +256,7 @@
 }
 
 .favorites-group-count {
+  margin-left: 6px;
   font-size: 13px;
   font-weight: 400;
   line-height: 1.5;
@@ -288,8 +296,14 @@
   text-overflow: clip;
 }
 
+/* The underline goes on the title span only: a decoration the `<a>` draws
+   would run under the service name too, and no child can take it off. */
 .favorites-grouped .favorites-link:hover {
   color: var(--vp-c-brand-2);
+  text-decoration: none;
+}
+
+.favorites-grouped .favorites-link:hover .favorites-title {
   text-decoration: underline;
 }
 
@@ -299,13 +313,14 @@
   font-size: 12px;
   font-weight: 400;
   color: var(--explorer-sub);
-  text-decoration: none;
   white-space: normal;
 }
 
+/* On a hovered or focused row the surface is `--vp-c-default-soft`, where
+   `--explorer-sub` is 6.34:1 in dark mode. */
+.favorites-grouped .favorites-item:is(:hover, :focus-within) .favorites-service,
 .favorites-link:hover .favorites-service {
-  color: var(--explorer-sub);
-  text-decoration: none;
+  color: var(--explorer-sub-hover);
 }
 
 /* The two row buttons and the heading button. Hidden until the row is hovered,
@@ -340,6 +355,12 @@
 .favorites-grouped .favorites-remove:hover {
   background-color: var(--vp-c-default-soft);
   color: var(--vp-c-text-1);
+}
+
+/* The lucide ellipsis: at 16px the dots span 12px, about as heavy as the ✕. */
+.favorites-actions-glyph {
+  width: 16px;
+  height: 16px;
 }
 
 /* ---------- Menus ---------- */
