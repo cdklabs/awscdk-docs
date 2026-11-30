@@ -927,6 +927,28 @@ describe('favorite pages', () => {
       expect([...paths].sort()).toEqual([bucket.path, queue.path, topic.path].sort());
     });
 
+    test('a stored spelling gives way to the one the map places rows under', () => {
+      const storage = new FakeStorage();
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: bucket.path, title: 'Bucket', group: 'storage' },
+          { path: '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy', title: 'BucketPolicy' },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+      expect(shown(store)).toEqual([['Storage', ['Bucket', 'BucketPolicy']]]);
+
+      store.moveRow(bucket.path, 1);
+      expect(shown(store)).toEqual([['Storage', ['BucketPolicy', 'Bucket']]]);
+      const paths = (JSON.parse(storage.getItem(STORAGE_KEY)!) as { path: string }[]).map(
+        (e) => e.path,
+      );
+      expect([...paths].sort()).toEqual(
+        [bucket.path, '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy'].sort(),
+      );
+    });
+
     test('a reader with no favorites gets nothing written', () => {
       const storage = new FakeStorage();
       new FavoritesStore(storage);

@@ -905,8 +905,23 @@ export class FavoritesStore {
     if (first !== undefined) {
       return first;
     }
-    spelling.set(key, name);
-    return name;
+    const mapped = this.mapSpelling(name) ?? name;
+    spelling.set(key, mapped);
+    return mapped;
+  }
+
+  /**
+   * The spelling the map gives a name, so a stored variant cannot sit beside
+   * the name the rows the map places will take: a reader's alias, or a category
+   * the reader has not renamed.
+   */
+  private mapSpelling(name: string): string | undefined {
+    const alias = Object.values(this.aliases).find((value) => sameName(value, name));
+    if (alias !== undefined) {
+      return alias;
+    }
+    const category = CATEGORY_NAMES.find((value) => sameName(value, name));
+    return category !== undefined && this.aliases[category] === undefined ? category : undefined;
   }
 
   private readGroups(): string[] {
