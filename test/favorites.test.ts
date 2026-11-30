@@ -619,6 +619,26 @@ describe('favorite pages', () => {
       expect(titles()).toEqual(['Queue', 'Topic', 'Bucket']);
     });
 
+    test('a row that joins a middle group takes the seat beside it, not the end', () => {
+      const storage = new FakeStorage();
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: fn.path, title: 'Function', group: 'Compute' },
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+
+      // Queue is alone in the first group, so one step down carries it into
+      // Compute, which sits between the other two in the array.
+      expect(store.moveRow(queue.path, 1)?.crossed).toBe(true);
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Queue', 'Function', 'Bucket']);
+    });
+
     test('a drop inside a group keeps that group together in the stored array', () => {
       const { store, storage } = withThree();
       // Queue and Topic are in one group, Bucket in another: moving Topic to

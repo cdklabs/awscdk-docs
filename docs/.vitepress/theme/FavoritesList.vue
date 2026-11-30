@@ -596,10 +596,14 @@ function moveGroupFromMenu(name: string, delta: -1 | 1): void {
 }
 
 // ---------------------------------------------------------------------------
-// Reorder mode (phones)
+// Reorder mode (screens with no hover, and narrow windows)
 // ---------------------------------------------------------------------------
 
-/** Phones have no hover and no handle at rest, so the whole view enters a mode. */
+/**
+ * A screen with no hover has no handle to reveal at rest, so the whole view
+ * enters a mode instead. A narrow window with a pointer gets it too, where the
+ * head has no room for the tools beside the heading.
+ */
 const reordering = ref(false);
 
 function startReorder(): void {
@@ -630,11 +634,20 @@ watch(viewShown, (shown) => {
   }
 });
 
+// A page the reader follows a link to is a new list to read, not one to
+// arrange. The drawer closing covers this below the breakpoint; a screen with
+// no hover and no drawer needs it said here.
+watch(
+  () => route.path,
+  () => {
+    reordering.value = false;
+  },
+);
+
 /**
- * The drawer closing ends the mode too, which also covers going to another
- * page: the layout closes the drawer on every route change. A reader who
- * reopened it would otherwise meet a list whose titles are plain text, with
- * nothing on the screen saying why they no longer open.
+ * The drawer closing ends the mode. A reader who reopened it would otherwise
+ * meet a list whose titles are plain text, with nothing on the screen saying
+ * why they no longer open.
  */
 function watchDrawer(): void {
   const sidebar = document.querySelector(".VPSidebar");

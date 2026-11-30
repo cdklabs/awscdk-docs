@@ -156,11 +156,12 @@
   outline-offset: -2px;
 }
 
-/* ---------- Reordering: the phone tools line and Reorder mode ---------- */
+/* ---------- Reordering: the tools line and Reorder mode ---------- */
 
-/* Reorder is a phone tool: desktop has the handle, the keys and the menu
-   items. Below the drawer breakpoint the head wraps, so the heading keeps the
-   first line and the two tools share the second. */
+/* Reorder is for a screen with no hover, and for a window below the drawer
+   breakpoint; elsewhere the handle, the keys and the menu items do the job.
+   Below that breakpoint the head wraps, so the heading keeps the first line
+   and the two tools share the second. */
 .favorites-reorder {
   display: none;
 }

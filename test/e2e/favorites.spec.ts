@@ -1776,6 +1776,26 @@ test.describe('grouped favorites view', () => {
       await expect(row.locator('.favorites-menu-key')).toHaveCount(0);
     });
 
+    test('following a link ends the mode, with no drawer to close here', async ({ page }) => {
+      await openView(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const bar = view(page).getByRole('group', { name: 'Reorder favorites' });
+      await expect(bar).toBeVisible();
+
+      // Done first, so the list has links again, then a favorite is followed
+      // and the mode entered on the page it lands on.
+      await view(page).getByRole('button', { name: 'Done' }).click();
+      await view(page).getByRole('link', { name: /^Topic/ }).click();
+      await expect(page).toHaveURL(/aws_sns\.Topic/);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      await expect(bar).toBeVisible();
+
+      await page.goBack();
+      await expect(page).toHaveURL(/aws_sqs\.Queue/);
+      await expect(bar).toHaveCount(0);
+      await expect(view(page).getByRole('link')).toHaveCount(3);
+    });
+
     // With no hover there is no handle to reveal, and no keys either, so the
     // mode is this reader's only quick way to reorder.
     test('Reorder mode is offered here too, with rows a finger can hit', async ({ page }) => {
