@@ -407,11 +407,11 @@ function unloadedServiceChunk(key: string): string | undefined {
 const failedChunks = ref(new Set<string>());
 // The route whose row a Framework landing has revealed; later landings for that route leave the view alone.
 let frameworkRevealedPath: string | undefined;
-function loadFrameworkChunks() {
+function loadFrameworkChunks(retry = false) {
   const names = frameworkChunks(serviceTree.value);
-  // A fetch that starts again is in flight, not failed: the heading goes back to its loading line, and a repeat
-  // failure is a change the live line announces.
-  if (names.some((name) => failedChunks.value.has(name))) {
+  // Only a retry the reader asked for goes back to the loading line, so a repeat failure is a change the live line
+  // announces; a background retry (a route change, a filter, a view switch) stays quiet until it lands.
+  if (retry && names.some((name) => failedChunks.value.has(name))) {
     failedChunks.value = new Set([...failedChunks.value].filter((name) => !names.includes(name)));
   }
   // The active page's own chunk is fetched on load, but its row may come with another: a page of a module that
@@ -744,7 +744,7 @@ provide("apiSidebar", {
   servicesView,
   frameworkView,
   failedChunks,
-  retryFrameworkChunks: loadFrameworkChunks,
+  retryFrameworkChunks: () => loadFrameworkChunks(true),
 });
 
 onMounted(() => {

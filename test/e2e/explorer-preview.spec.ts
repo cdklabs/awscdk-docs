@@ -1636,15 +1636,57 @@ test.describe('explorer preview Framework view', () => {
     const constructs = library(page, 'constructs');
     await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
     const filter = page.getByPlaceholder('Filter navigation…');
-    await filter.fill('construct');
-    // The heading is not a match and has no rows yet, but it stays: the reader sees the list was not searched.
+    // A term no loaded row matches: only the failed heading keeps the tree from being empty, so the reader sees the
+    // list was not searched instead of a false "No matching entries".
+    await filter.fill('zzzz');
     await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
     await expect(constructs.getByRole('button', { name: 'Try again' })).toBeVisible();
-    await expect(list(page).getByText('No matching entries')).toHaveCount(0);
+    await expect(library(page, 'aws-cdk-lib')).toHaveCount(0);
+    await expect(page.locator('.api-sidebar').getByText('No matching entries')).toHaveCount(0);
+    // Once the retry brings the rows the list is searched too, and nothing matches.
     blocked = false;
     await constructs.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('.api-sidebar').getByText('No matching entries')).toBeVisible();
+    await filter.fill('');
     await expect(constructs.getByRole('status')).toHaveCount(0);
     await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toBeVisible();
+  });
+
+  test('a background retry of a failed chunk keeps the failure line; only Try again shows the loading line', async ({
+    page,
+  }) => {
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    const status = library(page, 'constructs').getByRole('status');
+    await expect(status).toContainText('Could not load this list.');
+    // Record every text the live line takes from here on.
+    await status.evaluate((el) => {
+      const seen: string[] = [];
+      new MutationObserver(() => seen.push(el.textContent ?? '')).observe(el, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      (window as unknown as { __statusTexts: string[] }).__statusTexts = seen;
+    });
+    const texts = () => page.evaluate(() => (window as unknown as { __statusTexts: string[] }).__statusTexts);
+    // A route change retries the chunk in the background: the line never goes back to "Loading…".
+    await foldRow(page, 'Region information').click();
+    await foldItem(page, 'Region information').getByRole('button', { name: /^Others, / }).click();
+    await list(page).getByRole('link', { name: 'Default', exact: true }).click();
+    await expect(page).toHaveURL(/region_info\.Default/);
+    await page.waitForTimeout(500);
+    await expect(status).toContainText('Could not load this list.');
+    expect((await texts()).filter((text) => text.includes('Loading'))).toEqual([]);
+    // So does a filter.
+    await page.getByPlaceholder('Filter navigation…').fill('zzzz');
+    await page.waitForTimeout(500);
+    await expect(status).toContainText('Could not load this list.');
+    expect((await texts()).filter((text) => text.includes('Loading'))).toEqual([]);
+    // Try again is the reader's own request, and the line says so.
+    await library(page, 'constructs').getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(async () => (await texts()).some((text) => text.includes('Loading'))).toBe(true);
+    await expect(status).toContainText('Could not load this list.');
   });
 
   test('a landing does not scroll over the position a reload put back', async ({ page }) => {
