@@ -417,17 +417,14 @@ function loadFrameworkChunks() {
   // The landing that first puts the active row in the tree reveals the page as the load does: its folds open, and
   // it scrolls into view unless a remembered position for the route was put back (as on a reload) or focus is in
   // the sidebar (a retry just put it on the library's title). Other landings change nothing the reader sees.
-  const hadActiveRow = frameworkView.value && treeHasLink(frameworkTree.value, activePath.value, base.value);
+  // One reveal per batch: once a landing has shown the row, the batch's later landings leave the view alone.
+  let revealed = frameworkView.value && treeHasLink(frameworkTree.value, activePath.value, base.value);
   for (const name of names) {
     const landing = !chunkItems.has(name);
     loadChunk(name).then(
       () => {
-        if (
-          landing &&
-          frameworkView.value &&
-          !hadActiveRow &&
-          treeHasLink(frameworkTree.value, activePath.value, base.value)
-        ) {
+        if (landing && frameworkView.value && !revealed && treeHasLink(frameworkTree.value, activePath.value, base.value)) {
+          revealed = true;
           syncActive();
           nextTick(() => {
             const container = findScrollContainer();

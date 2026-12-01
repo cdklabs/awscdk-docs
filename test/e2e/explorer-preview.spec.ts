@@ -1566,6 +1566,41 @@ test.describe('explorer preview Framework view', () => {
     await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'true');
   });
 
+  test('only the landing that brings the page row reveals it; a later landing leaves a closed fold closed', async ({
+    page,
+  }) => {
+    // On the Trigger page both library chunks land late. The `aws-cdk-lib` landing brings the Trigger row and
+    // reveals it; the reader then closes Triggers. The `constructs` landing that follows brings rows the page is not
+    // among, so it opens nothing and moves nothing.
+    const held = new Map<string, () => void>();
+    const hold = (name: string, pattern: RegExp) =>
+      page.route(pattern, async (route) => {
+        await new Promise<void>((resolve) => {
+          held.set(name, resolve);
+        });
+        return route.continue();
+      });
+    await hold('aws-cdk-lib', /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/);
+    await hold('constructs', /\/api-sidebar\/chunks\/constructs\./);
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    expect(held.get('aws-cdk-lib')).toBeDefined();
+    expect(held.get('constructs')).toBeDefined();
+    held.get('aws-cdk-lib')!();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+    await foldRow(page, 'Triggers').click();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    const sidebar = page.locator('.VPSidebar');
+    const before = await sidebar.evaluate((el) => el.scrollTop);
+    held.get('constructs')!();
+    await expect(list(page).getByRole('list', { name: 'Constructs library' })).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(before);
+  });
+
   test('a landing does not scroll over the position a reload put back', async ({ page }) => {
     // First visit: scroll the sidebar on the Trigger page, so the route has a remembered position.
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
