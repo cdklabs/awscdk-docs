@@ -65,9 +65,14 @@ a test pins that. Quiet text on a `--vp-c-bg` panel — the menu label, the
 shortcut hint and what
 [favorites in the reader's own order](./2026-11-30-favorites-manual-order.md)
 adds there — takes `--explorer-sub-raised` instead, which that record explains:
-the sidebar token reaches only AA on that surface in dark mode. The menus, the
-toast and the name fields keep their own `--fv-edge`, which has no counterpart.
-So the token outlives either view alone, which the Services record now says.
+the sidebar token reaches only AA on that surface in dark mode. A hovered or
+focused row and a hovered group heading are darker (`--vp-c-default-soft` over
+the sidebar), and there `--explorer-sub` drops below 7:1 in dark mode, so those
+three take `--explorer-sub-hover` instead. Its light value is the same as
+`--explorer-sub` on purpose, since light mode already clears 7:1 there, and a
+test pins it at 7:1 on that surface. The menus, the toast and the name fields
+keep their own `--fv-edge`, which has no counterpart. So the token outlives
+either view alone, which the Services record now says.
 
 **The service name on a row comes from the sidebar skeleton, not from the map.**
 A row reads `Queue · SQS`, and that second word is the name the Explorer's own
@@ -134,8 +139,10 @@ needs one.
 field, and the sidebar closes the phone drawer when the key is released, so a
 reader on a phone would lose the whole drawer to the key that closed a menu.
 The view swallows that release only when it used the key; an Escape with
-nothing open still closes the drawer. The Undo toast shows `Ctrl+Z` beside its
-button and the button names the shortcut in `aria-keyshortcuts`, so the way
+nothing open still closes the drawer. The Undo toast shows the shortcut beside
+its button (`⌘Z` on Apple platforms, `Ctrl+Z` elsewhere; the announcement says
+`Command+Z` or `Ctrl+Z`) and the button names both keys in
+`aria-keyshortcuts`, so the way
 back is on the screen as well as in the announcement. The key is taken on the
 document while the offer stands, not only inside the view: a reader who has
 moved on is exactly who needs it. A text field keeps its own undo, and a

@@ -75,7 +75,13 @@ html[data-explorer-preview="on"] .favorites-static-heading {
   font-size: 13px;
   font-weight: 700;
   line-height: 1.5;
-  color: var(--vp-c-brand-1);
+  /* Navigation text, not a link: 17.15:1 light, 10.89:1 dark on the sidebar. */
+  color: var(--vp-c-text-1);
+}
+
+/* The ★ keeps a brand accent: 12.11:1 light, 10.68:1 dark on the sidebar. */
+html[data-explorer-preview="on"] .favorites-static-star {
+  color: var(--vp-c-brand-2);
 }
 
 html[data-explorer-preview="on"] .favorites-empty {

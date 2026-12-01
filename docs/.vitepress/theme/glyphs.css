@@ -57,3 +57,6 @@
 .glyph-services {
   --glyph: url("lucide-static/icons/layout-grid.svg");
 }
+.glyph-ellipsis {
+  --glyph: url("lucide-static/icons/ellipsis.svg");
+}
