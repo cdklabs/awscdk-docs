@@ -1729,7 +1729,17 @@ test.describe('explorer preview Framework view', () => {
     const lib = library(page, 'aws-cdk-lib');
     await expect(lib.getByRole('status')).toContainText('Could not load this list.');
     await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    // The page is in the view; its list is what is missing, and the tooltip says that rather than the page.
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
+    // A service page in the same state is in no part of the view, so its tooltip keeps saying so.
+    await page.goto(QUEUE_PAGE);
+    await dismissConsent(page);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toContainText('Could not load this list.');
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('This page is not in Framework');
+    await page.goto(DEPRECATED_TYPE_PAGE);
+    await dismissConsent(page);
+    await expect(lib.getByRole('status')).toContainText('Could not load this list.');
     // A retry that succeeds brings the row, and the control goes live again.
     blocked = false;
     await lib.getByRole('button', { name: 'Try again' }).click();

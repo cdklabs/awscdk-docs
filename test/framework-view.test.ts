@@ -326,6 +326,9 @@ describe('frameworkViewTree', () => {
     const tree = loaded();
     expect(unlistedFrameworkModules(tree, MODULES)).toEqual([]);
     expect(unlistedFrameworkModules(tree, MODULES.slice(0, 2))).toEqual(['aws-cdk-lib.region_info']);
+    // A module shipped as a Framework section of its own is reported too, from the skeleton alone.
+    expect(unlistedFrameworkModules(tree, MODULES.slice(1))).toEqual(['aws-cdk-lib.triggers']);
     expect(unlistedFrameworkModules(SKELETON, MODULES)).toEqual([]);
+    expect(unlistedFrameworkModules(SKELETON, MODULES.slice(1))).toEqual(['aws-cdk-lib.triggers']);
   });
 });

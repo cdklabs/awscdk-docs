@@ -32,7 +32,7 @@ import { activeLanguage, initLanguageState } from "./language-state";
 import { initNavStyle, navStyle, styleStorageKey, type NavStyle } from "./nav-style";
 import { explorerPreview, explorerView } from "./explorer-preview";
 import { sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
-import { jumpToCurrentRequest, jumpToCurrentUnavailable } from "./sidebar-jump";
+import { jumpToCurrentRequest, jumpToCurrentUnavailable, jumpToCurrentUnavailableReason } from "./sidebar-jump";
 import { animateScrollTop } from "./smooth-scroll";
 import { enclosingStickyHeight, StickyHeadings } from "./sidebar-sticky";
 import { createCollapseMemory, effectiveExpanded, EXPANDED_STORE_KEY } from "./sidebar-collapse";
@@ -719,6 +719,9 @@ watch(
       const settled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);
       const pending = owner !== undefined && names.includes(owner) && !names.every(settled);
       jumpToCurrentUnavailable.value = !pending && !treeHasLink(frameworkTree.value, activePath.value, base.value);
+      // A page whose own chunk failed is in the view; its list is what is missing, and the tooltip says so.
+      jumpToCurrentUnavailableReason.value =
+        owner !== undefined && failedChunks.value.has(owner) ? "list-failed" : "not-in-view";
     } else {
       jumpToCurrentUnavailable.value = false;
     }

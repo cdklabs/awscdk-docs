@@ -16,7 +16,7 @@ import { API_ROOT } from "../../../src/site-routes";
 import { normalizePath } from "./api-sidebar";
 import { swallowEscapeRelease } from "./escape-release";
 import { EXPLORER_VIEWS, explorerView } from "./explorer-preview";
-import { jumpToCurrentUnavailable, requestJumpToCurrent } from "./sidebar-jump";
+import { jumpToCurrentUnavailable, jumpToCurrentUnavailableReason, requestJumpToCurrent } from "./sidebar-jump";
 
 const route = useRoute();
 const { site } = useData();
@@ -25,9 +25,15 @@ const base = computed(() => site.value.base || "/");
 const activePath = computed(() => normalizePath(route.path, base.value));
 const show = computed(() => activePath.value.startsWith(API_ROOT.replace(/^\//, "")));
 const unavailable = computed(() => jumpToCurrentUnavailable.value);
-// The tooltip names the view the page is not in (`This page is not in Services`), from the rail's own table.
+// The tooltip names the view the page is not in (`This page is not in Services`), from the rail's own table, or
+// says the view's list did not load when the page is in the view but its own chunk failed.
 const viewLabel = computed(
   () => EXPLORER_VIEWS.find((view) => view.value === explorerView.value)?.label ?? explorerView.value,
+);
+const tipText = computed(() =>
+  jumpToCurrentUnavailableReason.value === "list-failed"
+    ? `The ${viewLabel.value} list did not load`
+    : `This page is not in ${viewLabel.value}`,
 );
 
 const TOOLTIP_ID = "sidebar-jump-current-tip";
@@ -119,7 +125,7 @@ onBeforeUnmount(() => {
       role="tooltip"
       class="sidebar-jump-current-tip"
       :class="{ open: tipOpen }"
-    >This page is not in {{ viewLabel }}</span>
+    >{{ tipText }}</span>
   </span>
 </template>
 

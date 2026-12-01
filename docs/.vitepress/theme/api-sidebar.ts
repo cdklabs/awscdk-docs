@@ -653,18 +653,23 @@ export function frameworkChunks(nodes: readonly ApiSidebarNode[]): string[] {
 }
 
 /**
- * The modules of the main library's chunk that the view does not know: `aws-cdk-lib` modules in the chunk that are
- * neither a scoped package nor listed in `modules`. Empty on the data the list was written for; a test fails when a
- * release adds one, so the list is updated on purpose rather than the module silently left out.
+ * The modules of the main library that the view does not know: `aws-cdk-lib` modules, nested in the library's
+ * chunk or shipped as a Framework section of their own, that are neither a scoped package nor listed in `modules`.
+ * Empty on the data the list was written for; a test fails when a release adds one, so the list is updated on
+ * purpose rather than the module silently left out.
  */
 export function unlistedFrameworkModules(
   nodes: readonly ApiSidebarNode[],
   modules: readonly { readonly section: string }[],
 ): string[] {
-  const lib = frameworkSectionNodes(nodes).find((node) => node.text === CDK_LIB);
+  const sections = frameworkSectionNodes(nodes);
+  const lib = sections.find((node) => node.text === CDK_LIB);
   const listed = new Set(modules.map((module) => module.section));
-  return (lib?.items ?? [])
-    .filter((node) => node.modules && !isScopedPackage(node.text) && !listed.has(node.text))
+  return [
+    ...(lib?.items ?? []).filter((node) => node.modules),
+    ...sections.filter((node) => node.text.startsWith(CDK_LIB_PREFIX)),
+  ]
+    .filter((node) => !isScopedPackage(node.text) && !listed.has(node.text))
     .map((node) => node.text);
 }
 

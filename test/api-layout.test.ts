@@ -201,7 +201,12 @@ describe('API page layout', () => {
 
       test('no module of the main library is missing from the data file', () => {
         // A new `aws-cdk-lib` module that is not a service must be added to FRAMEWORK_MODULES on purpose.
-        expect(unlistedFrameworkModules(loadedTree(), FRAMEWORK_MODULES)).toEqual([]);
+        const tree = loadedTree();
+        expect(unlistedFrameworkModules(tree, FRAMEWORK_MODULES)).toEqual([]);
+        // The guard sees a module nested in the library's chunk and one shipped as a section of its own.
+        const without = (section: string) => FRAMEWORK_MODULES.filter((module) => module.section !== section);
+        expect(unlistedFrameworkModules(tree, without('aws-cdk-lib.pipelines'))).toEqual(['aws-cdk-lib.pipelines']);
+        expect(unlistedFrameworkModules(tree, without('aws-cdk-lib.triggers'))).toEqual(['aws-cdk-lib.triggers']);
       });
 
       test('every Framework page except the scoped packages is a row of the view, once, and the counts are the rows', () => {
