@@ -1058,6 +1058,21 @@ describe('favorite pages', () => {
       ]);
     });
 
+    test('a group an older tab adds takes its A to Z place on reload', () => {
+      const { store, storage } = withThree();
+      // A tab on the previous theme appends a Lambda page and writes no group
+      // order, so the group arrives unplaced.
+      const saved = JSON.parse(storage.getItem(STORAGE_KEY)!);
+      storage.setItem(STORAGE_KEY, JSON.stringify([...saved, { path: fn.path, title: fn.title }]));
+
+      store.reload();
+      expect(shown(store).map(([name]) => name)).toEqual([
+        'Application integration',
+        'Compute',
+        'Storage',
+      ]);
+    });
+
     test('a group that loses its last row and gets one back takes its A to Z place', () => {
       const { store, storage } = withThree();
       store.moveGroup('Storage', -1);
