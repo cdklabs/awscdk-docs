@@ -1601,6 +1601,52 @@ test.describe('explorer preview Framework view', () => {
     expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(before);
   });
 
+  test('a landing started on an earlier route leaves the page a later route revealed alone', async ({ page }) => {
+    // On a service page `constructs` is still in flight. The reader moves to the Trigger page, which is revealed, and
+    // closes Triggers. The late `constructs` landing belongs to the service page's batch and reopens nothing.
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    expect(release).toBeDefined();
+    await foldRow(page, 'Triggers').click();
+    await list(page).getByRole('link', { name: 'Trigger', exact: true }).click();
+    await expect(page).toHaveURL(/triggers\.Trigger/);
+    await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+    await foldRow(page, 'Triggers').click();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    const sidebar = page.locator('.VPSidebar');
+    const before = await sidebar.evaluate((el) => el.scrollTop);
+    release!();
+    await expect(list(page).getByRole('list', { name: 'Constructs library' })).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(before);
+  });
+
+  test('a library whose chunk failed keeps its failure line and retry while the filter is active', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const constructs = library(page, 'constructs');
+    await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
+    const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.fill('construct');
+    // The heading is not a match and has no rows yet, but it stays: the reader sees the list was not searched.
+    await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
+    await expect(constructs.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(list(page).getByText('No matching entries')).toHaveCount(0);
+    blocked = false;
+    await constructs.getByRole('button', { name: 'Try again' }).click();
+    await expect(constructs.getByRole('status')).toHaveCount(0);
+    await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toBeVisible();
+  });
+
   test('a landing does not scroll over the position a reload put back', async ({ page }) => {
     // First visit: scroll the sidebar on the Trigger page, so the route has a remembered position.
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);

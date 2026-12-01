@@ -390,6 +390,12 @@ export function filterSidebarTree(
 ): ApiSidebarNode[] {
   const out: ApiSidebarNode[] = [];
   for (const node of nodes) {
+    // A library heading whose chunk is loading or failed has no rows to search yet: it stays as it is, so its
+    // live line and retry still render and the filter never claims to have searched a list it does not have.
+    if (node.library && isUnloadedChunk(node)) {
+      out.push(node);
+      continue;
+    }
     // A friendly label (`Testing` for `aws-cdk-lib.assertions`) is matched as well as the module name it stands for;
     // a row that shows a short id under its label (`assertions`) matches on that id rather than on the full section
     // name, which it never shows. A library heading of the Framework view is no row and holds no rows of its own,

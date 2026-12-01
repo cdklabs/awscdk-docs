@@ -405,6 +405,8 @@ function unloadedServiceChunk(key: string): string | undefined {
 // in `failedChunks` meanwhile, so a library heading can say so and offer a
 // retry: a fold row fetches again when opened, a heading has no such trigger.
 const failedChunks = ref(new Set<string>());
+// The route whose row a Framework landing has revealed; later landings for that route leave the view alone.
+let frameworkRevealedPath: string | undefined;
 function loadFrameworkChunks() {
   const names = frameworkChunks(serviceTree.value);
   // A fetch that starts again is in flight, not failed: the heading goes back to its loading line, and a repeat
@@ -416,15 +418,23 @@ function loadFrameworkChunks() {
   // has a chunk of its own sits under the `AWS CDK Library` heading, whose rows come with the `aws-cdk-lib` chunk.
   // The landing that first puts the active row in the tree reveals the page as the load does: its folds open, and
   // it scrolls into view unless a remembered position for the route was put back (as on a reload) or focus is in
-  // the sidebar (a retry just put it on the library's title). Other landings change nothing the reader sees.
-  // One reveal per batch: once a landing has shown the row, the batch's later landings leave the view alone.
-  let revealed = frameworkView.value && treeHasLink(frameworkTree.value, activePath.value, base.value);
+  // the sidebar (a retry just put it on the library's title). Other landings change nothing the reader sees: the
+  // route is marked revealed once its row is in the tree, so a landing from any batch, including one started on an
+  // earlier route, skips a route already shown.
+  if (frameworkView.value && treeHasLink(frameworkTree.value, activePath.value, base.value)) {
+    frameworkRevealedPath = activePath.value;
+  }
   for (const name of names) {
     const landing = !chunkItems.has(name);
     loadChunk(name).then(
       () => {
-        if (landing && frameworkView.value && !revealed && treeHasLink(frameworkTree.value, activePath.value, base.value)) {
-          revealed = true;
+        if (
+          landing &&
+          frameworkView.value &&
+          frameworkRevealedPath !== activePath.value &&
+          treeHasLink(frameworkTree.value, activePath.value, base.value)
+        ) {
+          frameworkRevealedPath = activePath.value;
           syncActive();
           nextTick(() => {
             const container = findScrollContainer();

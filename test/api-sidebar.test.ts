@@ -408,6 +408,17 @@ describe('filterSidebarTree', () => {
     expect(find('assertions')).toEqual(['aws-cdk-lib.assertions']);
     expect(find('testing template')).toEqual(['aws-cdk-lib.assertions']);
   });
+
+  test('a library heading whose chunk has not landed stays while filtering; a loaded one stays only with matching rows', () => {
+    const framework: ApiSidebarNode[] = [
+      { text: 'AWS CDK Library', library: 'aws-cdk-lib', items: [{ text: 'Trigger', link: '/t' }] },
+      { text: 'Constructs library', library: 'constructs', chunk: 'constructs', items: [] },
+    ];
+    const find = (query: string) => filterSidebarTree(framework, splitTerms(query), matcher);
+    expect(find('zzzz').map((n) => n.text)).toEqual(['Constructs library']);
+    expect(find('zzzz')[0]).toBe(framework[1]);
+    expect(find('trigger').map((n) => n.text)).toEqual(['AWS CDK Library', 'Constructs library']);
+  });
 });
 
 describe('sidebar width and name wrapping', () => {
