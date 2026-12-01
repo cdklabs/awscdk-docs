@@ -255,7 +255,9 @@ onBeforeUnmount(() => {
     <p v-if="isUnloadedChunk(node)" class="api-sidebar-status" role="status">
       <template v-if="libraryFailed"
         >Could not load this list.
-        <button ref="retryEl" type="button" class="api-sidebar-retry" @click="retryLibrary">Try again</button></template
+        <button ref="retryEl" type="button" class="api-sidebar-retry" :aria-describedby="libraryId" @click="retryLibrary">
+          Try again
+        </button></template
       >
       <template v-else>Loading…</template>
     </p>

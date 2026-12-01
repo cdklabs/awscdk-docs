@@ -1454,6 +1454,9 @@ test.describe('explorer preview Framework view', () => {
     await expect(status).toContainText('Could not load this list.');
     const retry = status.getByRole('button', { name: 'Try again' });
     await expect(retry).toBeVisible();
+    // The retry says which library it is for, so two failed headings do not read as two identical controls.
+    await expect(retry).toHaveAttribute('aria-describedby', 'api-sidebar-library-constructs');
+    await expect(constructs.locator('#api-sidebar-library-constructs')).toContainText('Constructs library');
     await expect(constructs.getByRole('list')).toHaveCount(0);
     await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
     // A retry that fails again goes through the loading line and back to the failure line, so both are announced.

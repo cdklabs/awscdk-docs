@@ -112,8 +112,9 @@ export interface ApiSidebarNode {
   readonly moduleRow?: boolean;
   /**
    * A library heading of the Framework view (`AWS CDK Library`, `Constructs library`): a non-interactive heading
-   * over its rows, carrying the package id (`aws-cdk-lib`, `constructs`) shown under the name. Not a fold, so it
-   * takes no expansion-state key, and the filter never matches its name: a term matches a row or the fold row
+   * over its rows, carrying the package id (`aws-cdk-lib`, `constructs`) shown under the name. Not a fold (no caret,
+   * never toggled), but its text is the first segment of every row key beneath it (`AWS CDK Library` › `Core`), so
+   * renaming it drops the stored folds. The filter never matches its name: a term matches a row or the fold row
    * that holds it. Client-derived only.
    */
   readonly library?: string;
