@@ -163,6 +163,17 @@
   bottom: -4px;
 }
 
+/* Forced colors flatten a background to the canvas, and the line is nothing
+   but a background, so it is painted with a system color instead. The ring
+   beside it is a border, which forced colors keep. */
+@media (forced-colors: active) {
+  .favorites-drop-above::before,
+  .favorites-drop-below::before {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}
+
 /* A folded or empty group takes the row as a whole, so its heading says so. */
 .favorites-group-target .favorites-group-head {
   border-radius: 4px;

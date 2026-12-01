@@ -447,6 +447,32 @@ test.describe('grouped favorites view', () => {
     await page.mouse.move(x, y + 8);
   }
 
+  /**
+   * The contrast of what an element is painted with against the first surface
+   * behind it that paints anything. Measured on the rendered page, because a
+   * token name says nothing about the color the element ends up with.
+   */
+  const contrastOf = (target: Locator) =>
+    target.evaluate((el) => {
+      const channels = (value: string) => (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const luminance = (value: string) =>
+        channels(value)
+          .map((channel) => {
+            const unit = channel / 255;
+            return unit <= 0.04045 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+          })
+          .reduce((sum, linear, index) => sum + [0.2126, 0.7152, 0.0722][index] * linear, 0);
+      const ink = luminance(getComputedStyle(el).color);
+      let surface: Element | null = el;
+      let paint = getComputedStyle(el).backgroundColor;
+      while (surface && paint === 'rgba(0, 0, 0, 0)') {
+        surface = surface.parentElement;
+        if (surface) paint = getComputedStyle(surface).backgroundColor;
+      }
+      const behind = luminance(paint);
+      return (Math.max(ink, behind) + 0.05) / (Math.min(ink, behind) + 0.05);
+    });
+
   /** Aim a live drag at a row or heading. Which half of a row decides the side it lands on. */
   async function aimAt(
     page: Page,
@@ -1155,6 +1181,28 @@ test.describe('grouped favorites view', () => {
       await expect(toggle.locator('.favorites-caret')).toHaveCSS('color', expected);
     });
 
+    test('in forced colors the drop line is painted with a system color', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await openView(page);
+      const queue = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
+      await aimAt(page, queue, 'top');
+      await expect(queue).toHaveClass(/favorites-drop-above/);
+
+      // A plain background is flattened to the canvas here, so the line would
+      // be invisible without a system color of its own.
+      const { line, highlight } = await queue.evaluate((el) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'Highlight';
+        document.body.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return { line: getComputedStyle(el, '::before').backgroundColor, highlight: value };
+      });
+      expect(line).toBe(highlight);
+      await page.mouse.up();
+    });
+
     test('in forced colors the ⋯ dots keep the system text color', async ({ page }) => {
       await page.emulateMedia({ forcedColors: 'active' });
       await openView(page);
@@ -1476,33 +1524,46 @@ test.describe('grouped favorites view', () => {
       const caret = view(page).locator('.favorites-group-toggle .favorites-caret').first();
       await expect(caret).toBeVisible();
 
-      // Measured on the rendered page: a token name says nothing about what
-      // the glyph ends up painted with.
-      const ratio = () =>
-        caret.evaluate((el) => {
-          const channels = (value: string) =>
-            (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
-          const luminance = (value: string) =>
-            channels(value)
-              .map((channel) => {
-                const unit = channel / 255;
-                return unit <= 0.04045 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
-              })
-              .reduce((sum, linear, index) => sum + [0.2126, 0.7152, 0.0722][index] * linear, 0);
-          const ink = luminance(getComputedStyle(el).color);
-          let surface: Element | null = el;
-          let paint = getComputedStyle(el).backgroundColor;
-          while (surface && paint === 'rgba(0, 0, 0, 0)') {
-            surface = surface.parentElement;
-            if (surface) paint = getComputedStyle(surface).backgroundColor;
-          }
-          const behind = luminance(paint);
-          return (Math.max(ink, behind) + 0.05) / (Math.min(ink, behind) + 0.05);
-        });
-
-      expect(await ratio()).toBeGreaterThanOrEqual(3);
+      expect(await contrastOf(caret)).toBeGreaterThanOrEqual(3);
       await page.evaluate(() => document.documentElement.classList.add('dark'));
-      expect(await ratio()).toBeGreaterThanOrEqual(3);
+      expect(await contrastOf(caret)).toBeGreaterThanOrEqual(3);
+    });
+
+    test('the quiet text on a menu and on a dragged card meets 7:1 in both themes', async ({
+      page,
+    }) => {
+      await openView(page);
+      const row = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await row.hover();
+      await row.getByRole('button', { name: /^Actions for Queue/ }).click();
+
+      // The key hints beside Move up and Move down.
+      const key = row.locator('.favorites-menu-key').first();
+      await expect(key).toBeVisible();
+      expect(await contrastOf(key)).toBeGreaterThanOrEqual(7);
+      await page.evaluate(() => document.documentElement.classList.add('dark'));
+      expect(await contrastOf(key)).toBeGreaterThanOrEqual(7);
+
+      // The label over the group list, which replaces that menu.
+      await page.evaluate(() => document.documentElement.classList.remove('dark'));
+      await row.getByRole('menuitem', { name: 'Move to group…' }).click();
+      const label = view(page).locator('.favorites-menu-label').first();
+      await expect(label).toBeVisible();
+      expect(await contrastOf(label)).toBeGreaterThanOrEqual(7);
+      await page.evaluate(() => document.documentElement.classList.add('dark'));
+      expect(await contrastOf(label)).toBeGreaterThanOrEqual(7);
+
+      // The service on the card that follows the pointer sits on the same
+      // raised surface as the menus.
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => document.documentElement.classList.remove('dark'));
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      const service = view(page).locator('.favorites-drag-card .favorites-drag-service');
+      await expect(service).toBeVisible();
+      expect(await contrastOf(service)).toBeGreaterThanOrEqual(7);
+      await page.evaluate(() => document.documentElement.classList.add('dark'));
+      expect(await contrastOf(service)).toBeGreaterThanOrEqual(7);
+      await page.mouse.up();
     });
 
     test('the sidebar scrolls at its edge, and the drop follows what is under the pointer', async ({
@@ -2576,6 +2637,17 @@ test.describe('grouped favorites view', () => {
       ]);
     });
 
+    test('the bar’s hint meets 7:1 in both themes', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const hint = view(page).locator('.favorites-reorder-hint');
+      await expect(hint).toBeVisible();
+
+      expect(await contrastOf(hint)).toBeGreaterThanOrEqual(7);
+      await page.evaluate(() => document.documentElement.classList.add('dark'));
+      expect(await contrastOf(hint)).toBeGreaterThanOrEqual(7);
+    });
+
     test('a second finger on another handle cannot steer the row in hand', async ({ page }) => {
       await openDrawer(page);
       await view(page).getByRole('button', { name: 'Reorder' }).click();
@@ -2913,6 +2985,14 @@ test.describe('grouped favorites view', () => {
       await view(page).getByRole('button', { name: 'Reorder' }).click();
 
       const ungrouped = view(page).locator('[data-fav-group-name="Ungrouped"]');
+      await expect(ungrouped.locator('.favorites-group-name')).toHaveText('Ungrouped');
+      // The mode does draw arrows on a named group, so their absence below is
+      // about Ungrouped and not about the mode.
+      await expect(
+        view(page).locator(
+          '[data-fav-group-name="Application integration"] .favorites-group-head .favorites-step',
+        ),
+      ).toHaveCount(2);
       await expect(ungrouped.locator('.favorites-group-head .favorites-step')).toHaveCount(0);
     });
 
