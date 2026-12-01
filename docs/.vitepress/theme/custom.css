@@ -74,6 +74,11 @@
      test/theme.test.ts. */
   --explorer-sub: #424650;
 
+  /* `--explorer-sub` where it sits on a hovered row or group heading
+     (`--vp-c-default-soft` over the sidebar, #e7e9ee): 7.77:1. Light needs no
+     change, so it is the same value. Pinned at 7:1 in test/theme.test.ts. */
+  --explorer-sub-hover: #424650;
+
   /* The Favorites view bounds its menus, toast and name fields with this, at
      4.58:1 or more on their own backgrounds. Its quiet text takes
      `--explorer-sub` above. */
@@ -124,6 +129,10 @@
 
   /* 7.48:1 on the sidebar surface, where `--vp-c-text-2` is 6.45:1. */
   --explorer-sub: #a4a4ad;
+
+  /* On the hover surface (#1d242b) `--explorer-sub` is 6.34:1; this is 7.28:1
+     there and 8.59:1 on the plain sidebar. */
+  --explorer-sub-hover: #b0b0b8;
 
   /* Shadowed, or the light value wins here too and the Favorites view's menu
      and toast edges go dark on dark. 4.7:1 in this scheme. */
