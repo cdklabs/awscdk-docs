@@ -837,6 +837,11 @@ function stepGroup(name: string, delta: -1 | 1): void {
  * serves mouse, pen and touch, which is what pointer events are for.
  */
 function onHandleDown(event: PointerEvent, entry: FavoriteEntry): void {
+  // A press while a row is already in hand is ignored, or a second finger on
+  // another handle would steer the first row's card and drop it where it aimed.
+  if (pending) {
+    return;
+  }
   if (event.button !== 0 && event.pointerType === "mouse") {
     return;
   }

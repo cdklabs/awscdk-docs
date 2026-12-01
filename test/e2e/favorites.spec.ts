@@ -2576,6 +2576,49 @@ test.describe('grouped favorites view', () => {
       ]);
     });
 
+    test('a second finger on another handle cannot steer the row in hand', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      const held = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .locator('.favorites-handle')
+        .boundingBox())!;
+      const other = (await rowOf(page, '/v2/docs/constructs.Construct')
+        .locator('.favorites-handle')
+        .boundingBox())!;
+      const topic = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic').boundingBox())!;
+      const first = { x: held.x + held.width / 2, y: held.y + held.height / 2 };
+      const second = { x: other.x + other.width / 2, y: other.y + other.height / 2 };
+
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      // The first finger lifts Queue but stays inside its own row.
+      await send('touchStart', [{ ...first, id: 1 }]);
+      await send('touchMove', [{ x: first.x, y: first.y + 8, id: 1 }]);
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+
+      // The second finger presses the Construct handle and aims below Topic,
+      // which is where Queue would land if that press took the drag over.
+      await send('touchStart', [
+        { x: first.x, y: first.y + 8, id: 1 },
+        { ...second, id: 2 },
+      ]);
+      await send('touchMove', [
+        { x: first.x, y: first.y + 8, id: 1 },
+        { x: topic.x + 40, y: topic.y + topic.height - 2, id: 2 },
+      ]);
+      await send('touchEnd', []);
+
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Queue · SQS',
+        'Topic · SNS',
+        'Construct · constructs',
+      ]);
+    });
+
     test('closing the drawer, or going to another page, leaves the mode', async ({ page }) => {
       await openDrawer(page);
       await view(page).getByRole('button', { name: 'Reorder' }).click();
