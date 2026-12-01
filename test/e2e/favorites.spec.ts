@@ -2097,6 +2097,28 @@ test.describe('grouped favorites view', () => {
       await expect(row.locator('.favorites-menu-key')).toHaveCount(0);
     });
 
+    // The hints are hidden here, so announcing the chord would send a reader
+    // after a key the screen has no way to press.
+    test('no control announces the Alt chord here', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await expect(row.getByRole('link')).not.toHaveAttribute('aria-keyshortcuts');
+      await expect(row.getByRole('button', { name: /^Actions for / })).not.toHaveAttribute(
+        'aria-keyshortcuts',
+      );
+      await expect(row.getByRole('button', { name: /^Remove/ })).not.toHaveAttribute(
+        'aria-keyshortcuts',
+      );
+
+      const head = view(page).locator('.favorites-group-head').first();
+      await expect(head.locator('.favorites-group-toggle')).not.toHaveAttribute(
+        'aria-keyshortcuts',
+      );
+      await expect(head.getByRole('button', { name: /^Actions for group / })).not.toHaveAttribute(
+        'aria-keyshortcuts',
+      );
+    });
+
     test('following a link ends the mode, with no drawer to close here', async ({ page }) => {
       await openView(page);
       await view(page).getByRole('button', { name: 'Reorder' }).click();

@@ -145,6 +145,15 @@ const undoKeySpoken = computed(() => (applePlatform.value ? "Command+Z" : "Ctrl+
 const moveUpHint = computed(() => (applePlatform.value ? "⌥↑" : "Alt+↑"));
 const moveDownHint = computed(() => (applePlatform.value ? "⌥↓" : "Alt+↓"));
 
+/**
+ * The Alt chord is announced only where the visible key hints are shown. A
+ * screen without hover has the arrow buttons of Reorder mode instead, and
+ * usually no key to press the chord on.
+ */
+const moveChord = computed(() =>
+  shortcutShown.value ? "Alt+ArrowUp Alt+ArrowDown" : undefined,
+);
+
 /** How far the pointer travels before a press on a handle becomes a drag. */
 const DRAG_SLOP = 4;
 
@@ -1633,9 +1642,7 @@ function cssEscape(value: string): string {
                 class="favorites-group-toggle"
                 :data-fav-group="group.name"
                 :aria-expanded="!isCollapsed(group.name)"
-                :aria-keyshortcuts="
-                  group.name === UNGROUPED ? undefined : 'Alt+ArrowUp Alt+ArrowDown'
-                "
+                :aria-keyshortcuts="group.name === UNGROUPED ? undefined : moveChord"
                 @click="toggleGroup(group.name)"
                 @keydown="onGroupKey($event, group.name)"
               >
@@ -1699,7 +1706,7 @@ function cssEscape(value: string): string {
                 :data-fav-actions="group.name"
                 :aria-label="`Actions for group ${group.name}`"
                 :title="`Actions for group ${group.name}`"
-                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                :aria-keyshortcuts="moveChord"
                 aria-haspopup="menu"
                 :aria-expanded="menuOpen('group', group.name)"
                 @click="toggleFor('group', group.name)"
@@ -1787,7 +1794,7 @@ function cssEscape(value: string): string {
                 :href="linkFor(entry)"
                 :title="pageId(entry.path) ?? entry.title"
                 :data-fav-link="entry.path"
-                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                :aria-keyshortcuts="moveChord"
                 @keydown="onViewKey($event, entry)"
                 ><span class="favorites-title">{{ entry.title }}</span
                 ><span v-if="serviceOf(entry)" class="favorites-service"
@@ -1853,7 +1860,7 @@ function cssEscape(value: string): string {
                 :data-fav-actions="entry.path"
                 :aria-label="`Actions for ${rowName(entry)}`"
                 :title="`Actions for ${rowName(entry)}`"
-                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                :aria-keyshortcuts="moveChord"
                 aria-haspopup="menu"
                 :aria-expanded="menuOpen('row', entry.path)"
                 @click="toggleFor('row', entry.path)"
@@ -1868,7 +1875,7 @@ function cssEscape(value: string): string {
                 class="favorites-remove"
                 :aria-label="`Remove ${rowName(entry)} from Favorites`"
                 :title="`Remove ${rowName(entry)} from Favorites`"
-                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                :aria-keyshortcuts="moveChord"
                 @click="removeEntry(entry)"
                 @keydown="onViewKey($event, entry)"
               >
