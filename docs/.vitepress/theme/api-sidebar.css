@@ -102,8 +102,8 @@
   clip: rect(0 0 0 0);
 }
 
-/* The retry in a failure line (a fold row's, a Framework library heading's) reads as a link, like the fallback link of the sidebar's own
-   error line. */
+/* The retry in a failure line (a fold row's, a Framework library heading's) reads as a link, like the fallback
+   link of the sidebar's own error line. */
 .api-sidebar-retry {
   padding: 0;
   border: 0;

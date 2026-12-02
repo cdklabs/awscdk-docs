@@ -714,6 +714,19 @@ test.describe('in-sidebar symbol filter', () => {
       expect(await storedRaw(page)).toBeNull();
     });
 
+    test('in the API view, a section whose chunk failed during the filter says so before any click', async ({ page }) => {
+      // The filter's own fetch of the SNS chunk fails: the section the name keeps is closed and its line says why.
+      await page.route('**/api-sidebar/chunks/sns.*', (route) => route.abort());
+      await page.goto(QUEUE_PAGE);
+      await waitForSidebar(page);
+      await filterInput(page).fill('SNS');
+      const sns = page.getByRole('button', { name: 'SNS', exact: true });
+      const item = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: sns }).last();
+      await expect(sns).toHaveAttribute('aria-expanded', 'false');
+      await expect(item.getByRole('status')).toContainText('Could not load this list.');
+      await expect(item.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription('SNS');
+    });
+
     test('in the API view, a section kept by name while its chunk is missing stays closed and says why', async ({ page }) => {
       // The SNS chunk is held, then refused: the section stays as a closed row; a click fetches and the row's live
       // line reads `Loading…`; the failure is noted so the line says so and offers a retry; the retry fetches, and

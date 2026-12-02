@@ -1726,6 +1726,8 @@ test.describe('explorer preview Framework view', () => {
     await expect(rowStatus).toContainText('Could not load this list.');
     await expect(triggers).toHaveAttribute('aria-describedby', (await rowStatus.getAttribute('id'))!);
     await expect(triggers).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
+    // The retry is described by the row's button, so two failed rows' retries never read alike.
+    await expect(rowStatus.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription(/^Triggers, triggers/);
     // `Try again` fetches as a click on the row does; held in flight, the same line (still mounted, so the change
     // is announced) reads `Loading…`, the retry is gone so focus moves to the row's button, and when the fetch
     // fails once more the line goes back to the failure.
@@ -1749,6 +1751,34 @@ test.describe('explorer preview Framework view', () => {
     // With the rows here, a term none of them matches is reported as such.
     await filter.fill('zzzz');
     await expect(page.locator('.api-sidebar').getByText('No matching entries')).toBeVisible();
+  });
+
+  test('a fetched module row with no matching rows goes with a note, and focus returns to the filter', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const triggers = foldRow(page, 'Triggers');
+    await expect(triggers).toHaveAttribute('aria-expanded', 'false');
+    const filter = page.getByPlaceholder('Filter navigation…');
+    // `Stack` matches Core rows and no Triggers row; the unloaded Triggers row is kept all the same.
+    await filter.fill('Stack');
+    await expect(foldRow(page, 'Core')).toBeVisible();
+    await expect(triggers).toBeVisible();
+    const rowStatus = foldItem(page, 'Triggers').getByRole('status');
+    await expect(rowStatus).toContainText('Could not load this list.');
+    // The retry puts focus on the row's button; the rows come and none match, so the row goes. Focus is not lost
+    // with it: the root's live line says what happened and the filter input has focus again.
+    blocked = false;
+    await rowStatus.getByRole('button', { name: 'Try again' }).click();
+    await expect(triggers).toHaveCount(0);
+    await expect(filter).toBeFocused();
+    const note = page.locator('.api-sidebar > .api-sidebar-status');
+    await expect(note).toHaveText('No matches in Triggers.');
+    expect((await note.boundingBox())!.height).toBeLessThanOrEqual(1);
+    await expect(foldRow(page, 'Core')).toBeVisible();
+    // A new query starts the note over.
+    await filter.fill('Stacks');
+    await expect(note).toBeEmpty();
   });
 
   test('a background retry of a failed chunk keeps the failure line; only Try again shows the loading line', async ({

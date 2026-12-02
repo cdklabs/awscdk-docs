@@ -32,6 +32,8 @@ interface ApiSidebarContext {
   failedChunks: Ref<Set<string>>;
   /** Fetches the Framework view's chunks again. */
   retryFrameworkChunks: () => void;
+  /** A row the reader fetched while filtering is gone with focus on it: the filter pruned the rows that came. */
+  rowPruned: (label: string) => void;
 }
 
 const props = defineProps<{
@@ -128,6 +130,8 @@ const rowLine = computed<"loading" | "failed" | undefined>(() => {
   return rowChunkFailed.value ? "failed" : undefined;
 });
 const rowStatusId = computed(() => `api-sidebar-row-status-${key.value.replace(/[^\w-]+/g, "-")}`);
+// The retry describes itself by the row's button, which names the row, so several retries never read alike.
+const rowButtonId = computed(() => `api-sidebar-row-button-${key.value.replace(/[^\w-]+/g, "-")}`);
 watch([() => isUnloadedChunk(props.node), rowChunkFailed, () => ctx.filtering.value], ([unloaded, failed, on]) => {
   if (!unloaded || failed || !on) rowFetching.value = false;
 });
@@ -245,6 +249,9 @@ watch(
 onBeforeUnmount(() => {
   if (headingEl.value) ctx.unwatchHeading(headingEl.value);
   if (itemEl.value) ctx.sticky.unregister(itemEl.value);
+  // A row the reader fetched while filtering goes when none of the rows that came match: focus was on its button
+  // (a click, or the retry moved it there), so the root says so and puts focus back on the filter.
+  if (ctx.filtering.value && itemEl.value && itemEl.value.contains(document.activeElement)) ctx.rowPruned(label.value);
 });
 </script>
 
@@ -339,6 +346,7 @@ onBeforeUnmount(() => {
     <button
       v-if="isGroup"
       ref="headingEl"
+      :id="rowButtonId"
       type="button"
       class="api-sidebar-group"
       :aria-expanded="open"
@@ -393,7 +401,7 @@ onBeforeUnmount(() => {
       <template v-if="rowLine === 'loading'">Loading…</template>
       <template v-else-if="rowLine === 'failed'"
         >Could not load this list.
-        <button type="button" class="api-sidebar-retry" :aria-describedby="rowStatusId" @click="retryRow">
+        <button type="button" class="api-sidebar-retry" :aria-describedby="rowButtonId" @click="retryRow">
           Try again
         </button></template
       >

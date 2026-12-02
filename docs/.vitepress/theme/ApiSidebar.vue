@@ -315,6 +315,20 @@ const filtering = computed(() => filterTerms.value.length > 0);
 // and it is never written to storage. Editing the query keeps it, so refining
 // a search does not undo the reader's own clicks.
 const filterCollapsed = ref(new Set<string>());
+// What became of a fetch the reader asked for while filtering when the row it was for is gone: the rows came and
+// none matched, so the filter pruned the row, button and live line together. The root's own live line says so and
+// focus goes back to the filter input; a new query starts the note over.
+const filterNote = ref("");
+watch(filterTerms, () => {
+  filterNote.value = "";
+});
+function rowPruned(label: string) {
+  filterNote.value = `No matches in ${label}.`;
+  nextTick(() => {
+    const input = rootEl.value?.closest(".VPSidebar")?.querySelector<HTMLElement>(".nav-filter-input");
+    input?.focus();
+  });
+}
 const displayTree = computed(() =>
   filtering.value
     ? filterSidebarTree(
@@ -785,6 +799,7 @@ provide("apiSidebar", {
   frameworkView,
   failedChunks,
   retryFrameworkChunks: () => loadFrameworkChunks(true),
+  rowPruned,
 });
 
 onMounted(() => {
@@ -889,18 +904,22 @@ watch(activePath, (next, prev) => {
       Could not load the API index.
       <a :href="pageHref(API_ROOT)">Browse the API reference →</a>
     </p>
+    <!-- While filtering the root keeps one live line: `No matching entries` over an empty tree, otherwise the
+         note about a fetched row the filter pruned, clipped out of sight while it has nothing to say. -->
     <p
-      v-else-if="filtering && displayTree.length === 0"
+      v-else-if="filtering"
       class="api-sidebar-status"
+      :class="{ 'api-sidebar-status-quiet': displayTree.length > 0 }"
       role="status"
     >
-      No matching entries
+      <template v-if="displayTree.length === 0">No matching entries</template>
+      <template v-else>{{ filterNote }}</template>
     </p>
     <!-- The Services view lists the services themselves as the roots, at the
          depth they have under the API view's Services heading, so their rows
          indent as they do there. The Framework view's roots are its library
          headings, whose rows sit one level in, at the depth of a service's. -->
-    <nav v-else class="api-sidebar-nav" :aria-label="navLabel">
+    <nav v-if="status === 'ready' && (!filtering || displayTree.length > 0)" class="api-sidebar-nav" :aria-label="navLabel">
       <ul class="api-sidebar-list">
         <ApiSidebarItem
           v-for="node in displayTree"
