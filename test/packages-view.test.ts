@@ -303,6 +303,16 @@ describe('packagesViewTree', () => {
     expect(retainedGroupKeys(packagesViewTree(skeleton()), stored).has(stored[0])).toBe(true);
   });
 
+  test('stored folds under a package own rows are kept until those rows load', () => {
+    const stored = ['aws-cdk-lib\u0000Types\u0000Others', 'constructs\u0000Types\u0000Mixins'];
+    const kept = retainedGroupKeys(packagesViewTree(skeleton()), stored);
+    expect(stored.every((key) => kept.has(key))).toBe(true);
+    // Once loaded, a key that no longer exists is pruned.
+    const loadedKept = retainedGroupKeys(packagesViewTree(loaded(...ALL)), stored);
+    expect(loadedKept.has('aws-cdk-lib\u0000Types\u0000Others')).toBe(true);
+    expect(loadedKept.has('constructs\u0000Types\u0000Mixins')).toBe(false);
+  });
+
   test('treeHasLink says whether Locate current page has a target once the page chunk is here', () => {
     const view = packagesViewTree(loaded(...ALL));
     expect(treeHasLink(view, 'v2/docs/aws-cdk-lib.aws_s3.Bucket')).toBe(true);

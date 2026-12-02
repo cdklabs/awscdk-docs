@@ -2034,6 +2034,26 @@ test.describe('explorer preview Packages view', () => {
     await expect(retry).toHaveCount(0);
   });
 
+  test('an open module whose chunk failed shows a retry that fetches it', async ({ page }) => {
+    let fail = true;
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (fail ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const sns = moduleRow(page, 'aws_sns');
+    await sns.click();
+    await expect(sns).toHaveAttribute('aria-expanded', 'true');
+    const item = moduleItem(page, 'aws_sns');
+    const status = item.locator(':scope > .api-sidebar-status');
+    await expect(status).toHaveAttribute('role', 'status');
+    await expect(status).toContainText('Could not load this list.');
+    const retry = item.getByRole('button', { name: 'Try again' });
+    fail = false;
+    await retry.click();
+    await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(status).toHaveCount(0);
+    // The retry unmounted with the line, so focus went to the row's own button.
+    await expect(sns).toBeFocused();
+  });
+
   test('the package heading stays pinned while its package scrolls, and an open module row pins under it', async ({
     page,
   }) => {
@@ -2196,6 +2216,53 @@ test.describe('explorer rail on a short viewport', () => {
       // The column keeps its width: no scrollbar takes space from the buttons.
       const widths = await rail(page).evaluate((el) => ({ client: el.clientWidth, offset: el.offsetWidth }));
       expect(widths.offset - widths.client).toBeLessThanOrEqual(1);
+    });
+  }
+});
+
+test.describe('explorer preview Packages view on a short viewport', () => {
+  // The pinned band is the header block, the package heading and an open module row; on a short viewport it must
+  // still leave room for the rows under it.
+  for (const viewport of [
+    { width: 320, height: 256 },
+    { width: 1280, height: 320 },
+  ]) {
+    test(`at ${viewport.width}x${viewport.height} only the package heading pins and a focused row stays in view`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+      if (viewport.width < 960) await page.locator('.VPLocalNav button.menu').click();
+      const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+      const lib = list.locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
+      const sqs = lib.getByRole('button', { name: /^aws_sqs, / });
+      await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+      // An open module row does not pin here: three pinned layers would leave too little room.
+      await expect(sqs).toHaveCSS('position', 'static');
+      await sqs.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop += 200));
+      const title = lib.locator('.api-sidebar-package-title');
+      const header = page.locator('.sidebar-header');
+      await expect
+        .poll(async () => {
+          const t = (await title.boundingBox())!;
+          const h = (await header.boundingBox())!;
+          return Math.round(t.y - (h.y + h.height));
+        })
+        .toBe(0);
+      const band = (await title.boundingBox())!;
+      // At least one 44px row fits under the pinned band.
+      expect(viewport.height - (band.y + band.height)).toBeGreaterThanOrEqual(44);
+      // A row focused by keyboard lands fully below the band.
+      const row = lib.getByRole('link', { name: 'CfnQueue (L1 construct)' });
+      await row.focus();
+      await expect
+        .poll(async () => {
+          const r = (await row.boundingBox())!;
+          const t = (await title.boundingBox())!;
+          return r.y >= t.y + t.height - 0.5 && r.y + r.height <= viewport.height + 0.5;
+        })
+        .toBe(true);
     });
   }
 });

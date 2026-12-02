@@ -273,8 +273,11 @@ export function retainedGroupKeys(
   const unloaded: string[] = [];
   const walk = (items: readonly ApiSidebarNode[], parentKey: string): void => {
     for (const node of items) {
-      if (isLeaf(node)) continue;
       const key = groupKey(parentKey, node.text);
+      // A package heading whose own rows are not loaded yet keeps the folds stored under it, as an unloaded section
+      // does; it may have no items of its own, so this comes before the leaf check.
+      if (node.ownChunk) unloaded.push(key + KEY_SEP);
+      if (isLeaf(node)) continue;
       if (isUnloadedChunk(node)) unloaded.push(key + KEY_SEP);
       else walk(node.items ?? [], key);
     }
@@ -461,10 +464,7 @@ export function compareRowText(a: string, b: string): number {
 }
 
 /** The page id of a generated link: its last path segment, less a readme's `-readme` suffix. */
-export function pageId(link: string | undefined): string {
-  const last = (link ?? '').replace(/\/+$/, '').split('/').pop() ?? '';
-  return last.replace(/-readme$/, '');
-}
+export const pageId = rowPageId;
 
 /**
  * A module's display id, from its overview page id: `aws-cdk-lib.aws_s3_assets` is `aws_s3_assets`, and a scoped

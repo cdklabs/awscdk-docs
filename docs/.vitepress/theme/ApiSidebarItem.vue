@@ -216,8 +216,8 @@ function onToggle() {
 // A closed group backed by a chunk file hands its heading to the root, which fetches
 // any chunk it still misses once the heading has been in view for a moment.
 const headingEl = ref<HTMLElement | null>(null);
-// A module row of the Packages view is not preloaded: a list of 673 closed module rows would fetch every chunk the
-// reader scrolls past, so its chunk is fetched when the row is opened.
+// A module row of the Packages view is not preloaded: a list of hundreds of closed module rows would fetch every
+// chunk the reader scrolls past, so its chunk is fetched when the row is opened.
 const preloadable = computed(
   () =>
     isGroup.value &&
@@ -235,10 +235,36 @@ watch(
   { flush: "post", immediate: true },
 );
 
+// An open module row of the Packages view waits for its chunk with a loading
+// line, or a failure line and a retry. The retry unmounts with the line, so
+// focus moves to the row's own button, and back to the new retry if the
+// fetch fails again.
+const moduleRetryEl = ref<HTMLElement | null>(null);
+const moduleRetrying = ref(false);
+const moduleWaiting = computed(() => !!props.node.packageModule && open.value && isUnloadedChunk(props.node));
+const moduleFailed = computed(
+  () => moduleWaiting.value && !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk),
+);
+function retryModule() {
+  if (!props.node.chunk) return;
+  moduleRetrying.value = true;
+  ctx.retryChunk(props.node.chunk);
+  nextTick(() => headingEl.value?.focus());
+}
+watch(moduleFailed, (failed) => {
+  if (!moduleRetrying.value) return;
+  if (failed) nextTick(() => moduleRetryEl.value?.focus({ preventScroll: true }));
+  else if (!moduleWaiting.value) moduleRetrying.value = false;
+});
+
 // Eligible to pin under the header: a collapsible group that is not a kind
-// group. Only those `<li>`s are handed to the sticky tracker.
+// group. Only those `<li>`s are handed to the sticky tracker. A closed module
+// row of the Packages view never pins (there are hundreds of them), so it is
+// handed over only while open.
 const itemEl = ref<HTMLElement | null>(null);
-const sticky = computed(() => isGroup.value && !props.node.kindGroup);
+const sticky = computed(
+  () => isGroup.value && !props.node.kindGroup && (!props.node.packageModule || open.value),
+);
 watch(
   [itemEl, sticky],
   ([el, eligible], [prevEl]) => {
@@ -471,6 +497,24 @@ onBeforeUnmount(() => {
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
       ></a
     >
+
+    <!-- An open module row of the Packages view whose chunk is not here yet:
+         the sidebar's loading line, or once the fetch has failed a failure
+         line with a retry. Live, so the change is announced. -->
+    <p v-if="moduleWaiting" class="api-sidebar-status" role="status">
+      <template v-if="moduleFailed"
+        >Could not load this list.
+        <button
+          ref="moduleRetryEl"
+          type="button"
+          class="api-sidebar-retry"
+          @click="retryModule"
+        >
+          Try again
+        </button></template
+      >
+      <template v-else>Loading…</template>
+    </p>
 
     <!-- Collapsed subtrees are not rendered. `v-show` would create every
          descendant and only set `display: none`, putting the whole ~96,500-node
