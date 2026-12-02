@@ -1,6 +1,5 @@
-/* Monochrome UI glyphs as CSS masks over currentColor. Each `url()` names a lucide-static icon by package path, or
- * a first-party icon in `./icons/`; Vite resolves it at build time and inlines it into the stylesheet, so the
- * geometry is fetched once with the CSS instead of riding inline on every page. A glyph is sized by its own
+/* Monochrome UI glyphs as CSS masks over currentColor. Each `url()` names a lucide-static icon by package path;
+ * Vite resolves it at build time and inlines it into the stylesheet, so the geometry is fetched once with the CSS instead of riding inline on every page. A glyph is sized by its own
  * `width`/`height`; the mask scales to fit. */
 .glyph {
   display: inline-block;
@@ -62,5 +61,5 @@
   --glyph: url("lucide-static/icons/ellipsis.svg");
 }
 .glyph-framework {
-  --glyph: url("./icons/framework.svg");
+  --glyph: url("lucide-static/icons/layers.svg");
 }
