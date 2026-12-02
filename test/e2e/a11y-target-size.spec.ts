@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { REPRESENTATIVE_PAGES, TOPIC_PAGE } from './fixture.js';
+import { CONSTRUCT_PAGE, REPRESENTATIVE_PAGES, TOPIC_PAGE } from './fixture.js';
 
 // Gates WCAG 2.5.8 target size (minimum) across the audited page set.
 //
@@ -63,6 +63,40 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
         .join('\n');
 
       expect(detail, `target-size violations with the menu open:\n${detail}`).toBe('');
+    });
+  }
+
+  // The Explorer's Framework view renders only with the preview on and that view stored, so the page scans above
+  // never measure its fold rows, kind groups or the `Try again` of a failed library chunk; the retry exists only
+  // once a chunk fails. Scan the view with Core open and with the `constructs` chunk refused, on desktop and at a
+  // phone width where the drawer applies.
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 760 }]) {
+    test(`the Framework view meets the 24px floor at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.addInitScript(() => {
+        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
+        window.localStorage.setItem('cdk-docs-explorer-view', 'framework');
+      });
+      await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+      await page.goto(CONSTRUCT_PAGE);
+      await expect(page.locator('.VPNav')).toBeVisible();
+      if (viewport.width < 960) await page.locator('.VPLocalNav button.menu').click();
+      const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+      await expect(list.getByRole('button', { name: 'Try again' })).toBeVisible();
+      const core = list.getByRole('button', { name: /^Core, / });
+      await core.click();
+      await expect(core).toHaveAttribute('aria-expanded', 'true');
+
+      const results = await new AxeBuilder({ page })
+        .options({ rules: { 'target-size': { enabled: true } } })
+        .withRules(['target-size'])
+        .analyze();
+      const detail = results.violations
+        .flatMap((violation) => violation.nodes)
+        .map((node) => `${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
+        .join('\n');
+
+      expect(detail, `target-size violations in the Framework view at ${viewport.width}px:\n${detail}`).toBe('');
     });
   }
 

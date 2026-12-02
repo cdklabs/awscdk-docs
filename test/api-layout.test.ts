@@ -4,10 +4,18 @@ import { join, resolve } from 'path';
 import { gzipSync } from 'zlib';
 import { hashedAssetPath } from './hashed-assets.js';
 import { buildPackageSidebar, decodePackageModules } from '../docs/.vitepress/theme/api-sidebar-package.js';
-import { serviceViewItems } from '../docs/.vitepress/theme/api-sidebar.js';
+import {
+  frameworkChunks,
+  frameworkViewTree,
+  serviceViewItems,
+  unlistedFrameworkModules,
+  withChunk,
+  type ApiSidebarNode,
+} from '../docs/.vitepress/theme/api-sidebar.js';
 import { assetHash } from '../src/docgen/asset-hash.js';
 import { generateDocs } from '../src/docgen/index.js';
 import { renderExpandableProps, renderTypeMetadata, TypeMetadataRow } from '../src/docgen/layout.js';
+import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from '../src/framework-view.js';
 import { constructCount } from '../src/sidebar-rows.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -156,6 +164,70 @@ describe('API page layout', () => {
       }).toEqual({ missing: [], extra: [], duplicates: [] });
       expect(packageModules.length).toBeGreaterThan(100);
       expect(skeleton.slice(1).every((root: any) => root.packageModules === undefined)).toBe(true);
+    });
+
+    // The Explorer's Framework view (docs/adr/2026-11-30-explorer-framework-view.md) is derived from the Framework
+    // section's chunks and the hand-kept order in src/framework-view.ts; these pin the two on the generated data.
+    describe('the Framework view', () => {
+      function loadedTree(): ApiSidebarNode[] {
+        let tree: ApiSidebarNode[] = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
+        for (const chunk of frameworkChunks(tree)) {
+          tree = withChunk(tree, chunk, JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', chunk), 'utf-8')));
+        }
+        return tree;
+      }
+      const links = (nodes: readonly ApiSidebarNode[]): string[] =>
+        nodes.flatMap((node) => (node.items?.length ? links(node.items) : node.link ? [node.link] : []));
+      // A type row carries a `kind`; an overview and a kind group's `Type index` row do not.
+      const typeRows = (nodes: readonly ApiSidebarNode[]): number =>
+        nodes.reduce((sum, node) => sum + (node.items?.length ? typeRows(node.items) : node.kind ? 1 : 0), 0);
+
+      test('every Core group member and every module of the data file exists in the generated tree', () => {
+        const tree = frameworkViewTree(loadedTree(), FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
+        const core = tree[0].items!.find((node) => node.text === 'Core')!;
+        for (const group of FRAMEWORK_CORE_GROUPS) {
+          const part = core.items!.find((node) => node.text === group.title);
+          expect(part?.items?.map((row) => row.text)).toEqual([...group.members]);
+          expect(part?.count).toBe(group.members.length);
+        }
+        const modules = tree[0].items!.find((node) => node.text === 'Modules')!;
+        expect(modules.items!.map((node) => node.text)).toEqual(FRAMEWORK_MODULES.map((module) => module.section));
+        for (const row of modules.items!) {
+          expect(row.chunk).toBeUndefined();
+          expect(row.count).toBeGreaterThan(0);
+          expect(row.items![0]).toMatchObject({ text: 'Overview' });
+        }
+      });
+
+      test('no module of the main library is missing from the data file', () => {
+        // A new `aws-cdk-lib` module that is not a service must be added to FRAMEWORK_MODULES on purpose.
+        const tree = loadedTree();
+        expect(unlistedFrameworkModules(tree, FRAMEWORK_MODULES)).toEqual([]);
+        // The guard sees a module nested in the library's chunk and one shipped as a section of its own.
+        const without = (section: string) => FRAMEWORK_MODULES.filter((module) => module.section !== section);
+        expect(unlistedFrameworkModules(tree, without('aws-cdk-lib.pipelines'))).toEqual(['aws-cdk-lib.pipelines']);
+        expect(unlistedFrameworkModules(tree, without('aws-cdk-lib.triggers'))).toEqual(['aws-cdk-lib.triggers']);
+      });
+
+      test('every Framework page except the scoped packages is a row of the view, once, and the counts are the rows', () => {
+        const tree = loadedTree();
+        const view = frameworkViewTree(tree, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
+        const rows = links(view);
+        expect(new Set(rows).size).toBe(rows.length);
+        const framework = tree.find((node) => node.text === 'Framework')!.items!;
+        const pages = links(framework.flatMap((section) => section.items!.filter((node) => !node.text.startsWith('@'))));
+        expect([...rows].sort()).toEqual([...pages].sort());
+        // Core's count and a module's count are their type rows; Core has a few hundred of them.
+        const lib = view[0].items!;
+        const core = lib.find((node) => node.text === 'Core')!;
+        expect(core.count).toBe(typeRows(core.items!));
+        expect(core.count).toBeGreaterThan(200);
+        for (const row of lib.find((node) => node.text === 'Modules')!.items!) {
+          expect(row.count).toBe(typeRows(row.items!));
+        }
+        // The constructs library lists its Overview, its constructs and its types.
+        expect(view[1].items!.map((node) => node.text)).toEqual(['Overview', 'Constructs', 'Types']);
+      });
     });
 
     test('package metadata stays within the ten percent gzip limit', () => {

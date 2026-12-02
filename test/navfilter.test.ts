@@ -404,7 +404,7 @@ describe('filter-session folds', () => {
 
   test('the session set resets on a navigation style or Explorer view switch', () => {
     const sidebar = readFileSync(resolve(THEME_DIR, 'ApiSidebar.vue'), 'utf-8');
-    const watchBody = /watch\(\[navStyle, servicesView\], \(\) => \{[\s\S]*?\n\}\);/.exec(sidebar)?.[0] ?? '';
+    const watchBody = /watch\(\[navStyle, servicesView, frameworkView\], \(\) => \{[\s\S]*?\n\}\);/.exec(sidebar)?.[0] ?? '';
     // Before the ready check, so a switch while the skeleton is in flight
     // still starts the new style's filtered tree fully open.
     expect(watchBody).toMatch(/filterCollapsed\.value = new Set\(\);[\s\S]*?if \(status\.value !== "ready"\) return;/);

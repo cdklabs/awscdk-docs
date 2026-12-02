@@ -71,6 +71,29 @@ describe('explorer preview state', () => {
     // checks the attribute it sets before any bundle runs.
   });
 
+  test('a stored framework view is read on init and selects', async () => {
+    store['cdk-docs-explorer-preview'] = 'on';
+    store['cdk-docs-explorer-view'] = 'framework';
+    const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
+    expect(mod.isExplorerView('framework')).toBe(true);
+    mod.initExplorerPreview();
+    expect(mod.explorerView.value).toBe('framework');
+    expect(attributes['data-explorer-view']).toBe('framework');
+    mod.setExplorerView('api');
+    mod.setExplorerView('framework');
+    expect(store['cdk-docs-explorer-view']).toBe('framework');
+    expect(attributes['data-explorer-view']).toBe('framework');
+  });
+
+  test('the rail reads Services, Framework, API, Favorites, each with a label and a glyph', async () => {
+    const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
+    expect(mod.EXPLORER_VIEWS.map((view) => view.value)).toEqual(['services', 'framework', 'api', 'favorites']);
+    const framework = mod.EXPLORER_VIEWS.find((view) => view.value === 'framework')!;
+    expect(framework.label).toBe('Framework');
+    expect(framework.glyph).toBe('glyph-framework');
+    expect(mod.DEFAULT_EXPLORER_VIEW).toBe('api');
+  });
+
   test('unknown stored values fall back to off and the API view', async () => {
     store['cdk-docs-explorer-preview'] = 'yes';
     store['cdk-docs-explorer-view'] = 'tree';

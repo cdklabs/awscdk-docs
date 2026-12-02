@@ -126,7 +126,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   box-sizing: border-box;
   width: 64px;
   height: 56px;
-  padding: 4px 2px;
+  /* No side padding: `Framework` in bold 11px is 62.6px wide, wider than the 60px content box the 2px sides left. */
+  padding: 4px 0;
   border-radius: 8px;
   color: var(--vp-c-text-1);
   transition: color 0.25s, background-color 0.25s;
@@ -136,9 +137,11 @@ html[data-explorer-preview="on"] .favorites-empty {
   background-color: var(--vp-c-default-soft);
 }
 
+/* The focus ring draws outside the button, in the rail's gutter, so it covers no label as wide as the button
+   (`Framework`); on the selected button it draws over the marker, which sits in the same gutter. */
 .explorer-rail-button:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
+  outline-offset: 0;
 }
 
 .explorer-rail-button.selected {
@@ -146,12 +149,14 @@ html[data-explorer-preview="on"] .favorites-empty {
   color: var(--vp-c-brand-2);
 }
 
+/* The selected marker sits outside the button, in the 3.5px gap between the rail's edge and the button, so it
+   never covers the first letter of a label as wide as the button (`Framework`). */
 .explorer-rail-button.selected::before {
   content: "";
   position: absolute;
   top: 8px;
   bottom: 8px;
-  left: 2px;
+  left: -3px;
   width: 3px;
   border-radius: 2px;
   background-color: var(--vp-c-brand-2);
@@ -174,6 +179,7 @@ html[data-explorer-preview="on"] .favorites-empty {
   font-size: 11px;
   font-weight: 600;
   line-height: 14px;
+  white-space: nowrap;
 }
 
 .explorer-rail-button.selected .explorer-rail-label {
@@ -256,28 +262,42 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /*
- * Services view: one A to Z list of services in the API sidebar's own markup (ApiSidebar.vue renders the derived
- * tree with `.services-view` on its root), so density, indent, guide lines, sticky headings and level tags come
- * from api-sidebar.css unchanged. The rules here are what differs: the quieter `--explorer-sub` ink on everything
- * but the service names and the active row, the counts at the right edge, the part sub-headings, the mono module
- * rows and the tag space on untagged construct rows. Below 960px the rows are drawer rows like the API view's and
+ * List views (Services and Framework): lists in the API sidebar's own markup (ApiSidebar.vue renders the derived
+ * tree with `.list-view` and the view's own class on its root), so density, indent, guide lines, sticky headings
+ * and level tags come from api-sidebar.css unchanged. The rules here are what differs: the quieter
+ * `--explorer-sub` ink on everything but the fold row names and the active row, the counts at the right edge, the
+ * part sub-headings, the mono module rows and the tag space on untagged construct rows. The Framework view adds
+ * its library headings and the two-line module rows. Below 960px the rows are drawer rows like the API view's and
  * take the 44px height from responsive.css.
  */
 
-/* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service names keep
-   `--vp-c-text-1` from the group rule, the active row keeps its accent, hover keeps brand-1. */
-.services-view .api-sidebar-link,
-.services-view .api-sidebar-caret,
-.services-view .api-sidebar-item[data-kind-group] > .api-sidebar-group {
+/* The Locate current page label at rest takes the same quiet ink in every list view (8.76:1 light, 7.48:1 dark on
+   the sidebar surface, where `--vp-c-text-2` is 5.21 and 6.45); hover keeps its color. The control sits in the
+   sidebar header, outside the list's root, so the rule keys on the view attribute the head script sets. */
+html[data-explorer-view="services"] .sidebar-jump-current,
+html[data-explorer-view="framework"] .sidebar-jump-current {
   color: var(--explorer-sub);
 }
 
-.services-view .api-sidebar-link:hover,
-.services-view .api-sidebar-item[data-kind-group] > .api-sidebar-group:hover {
+html[data-explorer-view="services"] .sidebar-jump-current:hover,
+html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   color: var(--vp-c-brand-1);
 }
 
-.services-view .api-sidebar-link.active {
+/* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service and fold row
+   names keep `--vp-c-text-1` from the group rule, the active row keeps its accent, hover keeps brand-1. */
+.list-view .api-sidebar-link,
+.list-view .api-sidebar-caret,
+.list-view .api-sidebar-item[data-kind-group] > .api-sidebar-group {
+  color: var(--explorer-sub);
+}
+
+.list-view .api-sidebar-link:hover,
+.list-view .api-sidebar-item[data-kind-group] > .api-sidebar-group:hover {
+  color: var(--vp-c-brand-1);
+}
+
+.list-view .api-sidebar-link.active {
   color: var(--vp-c-brand-2);
 }
 
@@ -333,9 +353,117 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* A construct row without a level tag keeps the tag's space (22px minimum tag width plus its 6px gap), so every
-   name in the Constructs list starts at the same x. The filtered list is one flat list of rows with and without
-   tags, so there every untagged row keeps the space too. */
+   name in the Constructs list starts at the same x. In the Framework view the same holds for a part's own rows
+   (Core's groups mix tagged constructs with untagged types); rows nested deeper, in a kind group, have no tagged
+   neighbor and keep their indent. The filtered list is one flat list of rows with and without tags, so there
+   every untagged row keeps the space too. */
 .api-sidebar-part[data-part="Constructs"] .api-sidebar-link > .api-sidebar-name:first-child,
-.services-view.filtering .api-sidebar-link > .api-sidebar-name:first-child {
+.framework-view
+  .api-sidebar-part
+  > .api-sidebar-list
+  > .api-sidebar-item
+  > .api-sidebar-link
+  > .api-sidebar-name:first-child,
+.list-view.filtering .api-sidebar-link > .api-sidebar-name:first-child {
   margin-left: 28px;
+}
+
+/*
+ * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is not a control and never pins: the
+ * name in the text color, the package id under it in the code font and the quieter ink. The first heading sits
+ * 4px under the header block, the second 16px under the rows before it.
+ */
+.api-sidebar-library-title {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 12px 4px 2px;
+  /* 4px of left padding at the depth's indent, so the focus ring (inset 2px) clears the first letter. */
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--vp-c-text-1);
+}
+
+.api-sidebar-library:first-child > .api-sidebar-library-title {
+  padding-top: 4px;
+}
+
+/* The title takes focus only from a retry in its failure line, so the reader lands on the heading of the list that
+   is loading or just arrived; when the browser scrolls it into view, it stays below the sticky header. */
+.api-sidebar-library-title {
+  scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
+}
+
+.api-sidebar-library-title:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.api-sidebar-library + .api-sidebar-library > .api-sidebar-library-title {
+  padding-top: 16px;
+}
+
+.api-sidebar-library-id {
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--explorer-sub);
+}
+
+/* The retry in a library heading's failure line reads as a link, like the fallback link of the sidebar's own
+   error line. */
+.api-sidebar-retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.api-sidebar-retry:hover {
+  color: var(--vp-c-brand-2);
+}
+
+.api-sidebar-retry:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Below 960px the retry is one 13px line in the drawer, so a transparent overlay gives it the 44px touch target
+   the rows around it have (WCAG 2.5.5), as the type page's stability chip does in responsive.css. */
+@media (max-width: 959px) {
+  .VPSidebar .api-sidebar-retry {
+    position: relative;
+  }
+
+  .VPSidebar .api-sidebar-retry::before {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
+/* Fold rows (`Core`, a module): the name at 14px weight 600, the count at the right, and a module's id on a
+   second line under the name, in the code font and the quieter ink. The id is a block inside the name span, so
+   the button stays a single flex line (the caret and the count on the first text line, the nesting guide over the
+   row's full height) and the id starts under the name. */
+.framework-view .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group > .api-sidebar-text {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.api-sidebar-subtext {
+  display: block;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--explorer-sub);
 }

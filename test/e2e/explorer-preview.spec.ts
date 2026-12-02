@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFN_QUEUE_PAGE, CONSTRUCT_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
+import { CFN_QUEUE_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -52,7 +52,7 @@ test.describe('explorer preview on desktop', () => {
 
     await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
     await expect(rail(page)).toBeVisible();
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'API', 'Favorites']);
     await expect(rail(page).getByRole('button', { name: 'Settings' })).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'API' })).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toHaveAttribute('aria-pressed', 'false');
@@ -284,6 +284,16 @@ test.describe('explorer preview on desktop', () => {
     expect(selected.marker, 'the selected marker differs from the rail background').not.toBe(selected.background);
     expect((await colors('Favorites')).marker, 'the other buttons have no marker').toMatch(/, 0\)$/);
     expect((await colors('Services')).marker, 'the other buttons have no marker').toMatch(/, 0\)$/);
+    expect((await colors('Framework')).marker, 'the other buttons have no marker').toMatch(/, 0\)$/);
+    // The marker sits in the gutter left of the button (docs/adr/2026-11-30-explorer-framework-view.md), so it
+    // covers no label, `Framework` included.
+    const marker = await rail(page)
+      .getByRole('button', { name: 'API' })
+      .evaluate((el) => {
+        const style = getComputedStyle(el, '::before');
+        return { left: style.left, width: style.width };
+      });
+    expect(marker).toEqual({ left: '-3px', width: '3px' });
     await page.locator('.VPNavBar .settings-trigger').click();
     const panel = page.locator('#settings-menu-panel');
     // The pressed switch segment stands out from the panel,
@@ -409,6 +419,8 @@ test.describe('explorer preview on desktop', () => {
   test('each rail button is a Tab stop in order', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await rail(page).getByRole('button', { name: 'Services' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'API' })).toBeFocused();
     await page.keyboard.press('Tab');
@@ -681,7 +693,7 @@ test.describe('explorer preview Services view', () => {
   test('the rail lists Services first with its glyph; selecting it shows one A to Z list with counts', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     const services = rail(page).getByRole('button', { name: 'Services' });
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'API', 'Favorites']);
     await expect(services).toHaveAttribute('aria-pressed', 'false');
     const box = await services.boundingBox();
     expect(box!.width).toBe(64);
@@ -829,6 +841,10 @@ test.describe('explorer preview Services view', () => {
     await expect(row).toHaveAttribute('aria-current', 'page');
     await expect(row).toBeFocused();
     await expect(row).toBeInViewport();
+    // The label at rest (the pointer moved off it) takes the list views' quiet ink; the Framework view checks the
+    // same.
+    await page.mouse.move(0, 0);
+    await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('color', 'rgb(66, 70, 80)');
 
     // A route change to a page in no service dims the control; the tooltip shows on hover and on focus.
     await page.goto(CONSTRUCT_PAGE);
@@ -1054,7 +1070,7 @@ test.describe('explorer preview Services view on a phone', () => {
     const views = page.getByRole('button', { name: /^Views/ });
     await expect(views).toContainText('API');
     await views.click();
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'API', 'Favorites']);
     await rail(page).getByRole('button', { name: 'Services' }).click();
     await expect(rail(page)).toBeHidden();
     await expect(views).toBeFocused();
@@ -1083,5 +1099,782 @@ test.describe('explorer preview Services view on a phone', () => {
     expect(await hitAt(queueBox.x + queueBox.width / 2, queueBox.y + queueBox.height - 3)).toContain('aws_sqs.Queue.html');
     expect(await hitAt(queueBox.x + queueBox.width / 2, cfnBox.y - 1)).toContain('aws_sqs.Queue.html');
     expect(await hitAt(cfnBox.x + cfnBox.width / 2, cfnBox.y + 3)).toContain('aws_sqs.CfnQueue.html');
+  });
+});
+
+// The Framework view (docs/adr/2026-11-30-explorer-framework-view.md): two library headings, Core in its
+// hand-kept groups, the modules most used first, the constructs library. The fixture keeps the complete sidebar
+// skeleton and chunks, so the list is the real one; only the `constructs`, `region_info` and `triggers` pages exist
+// as pages.
+test.describe('explorer preview Framework view', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  const list = (page: Page) => page.getByRole('navigation', { name: 'Framework', exact: true });
+  const library = (page: Page, id: string) => list(page).locator(`.api-sidebar-library[data-library="${id}"]`);
+  const foldRow = (page: Page, name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
+  // The `<li>` of a fold row, whose child list holds the row's parts and rows.
+  const foldItem = (page: Page, name: string) =>
+    list(page).locator('.api-sidebar-item').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) }).last();
+  const countOf = async (row: ReturnType<Page['locator']>) =>
+    Number.parseInt((await row.locator('.api-sidebar-count').first().textContent()) ?? '', 10);
+  const locate = (page: Page) => page.locator('button.sidebar-jump-current');
+  const names = async (rows: ReturnType<Page['locator']>) =>
+    (await rows.locator('.api-sidebar-name').allTextContents()).map((t) => t.replace(/,$/, ''));
+  // The direct children of a fold row's list: link rows and part sub-headings, in order.
+  const childNames = (item: ReturnType<Page['locator']>) =>
+    item.locator(
+      ':scope > .api-sidebar-list > .api-sidebar-item > a .api-sidebar-name, :scope > .api-sidebar-list > .api-sidebar-part > .api-sidebar-part-title .api-sidebar-part-name',
+    );
+
+  test('the rail lists Framework below Services with its glyph; selecting it shows the two libraries', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const framework = rail(page).getByRole('button', { name: 'Framework' });
+    await expect(framework).toHaveAttribute('aria-pressed', 'false');
+    const box = (await framework.boundingBox())!;
+    expect(box.width).toBe(64);
+    expect(box.height).toBe(56);
+    // A first-party glyph: three stacked layers, inlined as a mask like the other glyphs.
+    await expect(framework.locator('.glyph')).toHaveClass(/glyph-framework/);
+    const mask = await framework.locator('.glyph').evaluate((el) => decodeURIComponent(getComputedStyle(el).maskImage));
+    expect(mask).toContain('M12 3l9 4.5-9 4.5-9-4.5z');
+    expect(mask).toContain('M3 16.5l9 4.5 9-4.5');
+    // The label fits on one line inside the button, and the focus ring draws outside the button, so it clears
+    // the label too.
+    const label = framework.locator('.explorer-rail-label');
+    await expect(label).toHaveCSS('white-space', 'nowrap');
+    const labelBox = (await label.boundingBox())!;
+    expect(labelBox.x).toBeGreaterThanOrEqual(box.x);
+    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+    expect(labelBox.height).toBeLessThan(20);
+    await framework.focus();
+    await expect(framework).toBeFocused();
+    const ring = await framework.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { width: style.outlineWidth, offset: style.outlineOffset };
+    });
+    expect(ring).toEqual({ width: '2px', offset: '0px' });
+    // With the ring outside the box, its inner edge is the button's edge: the label clears it on both sides.
+    expect(labelBox.x).toBeGreaterThanOrEqual(box.x);
+    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+
+    await framework.click();
+    await expect(framework).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('framework');
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'framework');
+    // The selected label is bold, so wider: it still fits inside the button, and the marker sits left of the
+    // button, clear of it.
+    await expect(label).toHaveCSS('font-weight', '700');
+    const selectedLabel = (await label.boundingBox())!;
+    expect(selectedLabel.x).toBeGreaterThanOrEqual(box.x);
+    expect(selectedLabel.x + selectedLabel.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+    const marker = await framework.evaluate((el) => {
+      const style = getComputedStyle(el, '::before');
+      return { left: style.left, width: style.width };
+    });
+    expect(marker).toEqual({ left: '-3px', width: '3px' });
+    expect(box.x).toBeLessThanOrEqual(selectedLabel.x);
+
+    // The filter and Locate stay; the API view's section titles are gone; no letter row, no index.
+    await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
+    await expect(locate(page)).toBeVisible();
+    await expect(page.locator('.api-sidebar.framework-view')).toBeVisible();
+    await expect(page.locator('.api-sidebar-section-title')).toHaveCount(0);
+    // Two library headings: name and package id, not controls, each naming the list under it.
+    const headings = list(page).locator('.api-sidebar-library-title');
+    await expect(headings.locator('.api-sidebar-library-name')).toHaveText(['AWS CDK Library', 'Constructs library']);
+    await expect(headings.locator('.api-sidebar-library-id')).toHaveText(['aws-cdk-lib', 'constructs']);
+    await expect(headings.first()).toHaveCSS('font-size', '14px');
+    await expect(headings.first()).toHaveCSS('font-weight', '700');
+    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('font-size', '12px');
+    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('color', 'rgb(66, 70, 80)');
+    await expect(list(page).getByRole('list', { name: 'AWS CDK Library' })).toBeVisible();
+    await expect(list(page).getByRole('list', { name: 'Constructs library' })).toBeVisible();
+
+    // `aws-cdk-lib`: Overview, a closed Core row with its count, a Modules sub-heading and eight module rows.
+    const lib = library(page, 'aws-cdk-lib');
+    await expect(lib.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', /aws-cdk-lib-readme/);
+    const core = foldRow(page, 'Core');
+    await expect(core).toHaveAttribute('aria-expanded', 'false');
+    const coreCount = await countOf(core);
+    expect(coreCount).toBeGreaterThan(200);
+    await expect(core).toHaveAccessibleName(`Core, ${coreCount} types`);
+    await expect(core.locator('.api-sidebar-text')).toHaveCSS('font-size', '14px');
+    await expect(core.locator('.api-sidebar-text')).toHaveCSS('font-weight', '600');
+    const modules = lib.locator('.api-sidebar-part[data-part="Modules"]');
+    await expect(modules.locator('.api-sidebar-part-title')).toHaveText(/^Modules\s*8$/);
+    const moduleRows = modules.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    await expect(moduleRows.locator('.api-sidebar-text')).toHaveText([
+      /^Custom Resources/,
+      /^Testing/,
+      /^Triggers/,
+      /^CDK Pipelines/,
+      /^CloudFormation include/,
+      /^Region information/,
+      /^Cloud assembly schema/,
+      /^Cloud executable API/,
+    ]);
+    // The id ends with an unpainted comma, part of the row's name.
+    expect((await moduleRows.locator('.api-sidebar-subtext').allTextContents()).map((t) => t.replace(/,$/, ''))).toEqual([
+      'custom_resources',
+      'assertions',
+      'triggers',
+      'pipelines',
+      'cloudformation_include',
+      'region_info',
+      'cloud_assembly_schema',
+      'cx_api',
+    ]);
+    await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-size', '12px');
+    for (const row of await moduleRows.all()) {
+      await expect(row).toHaveAttribute('aria-expanded', 'false');
+      expect(await countOf(row)).toBeGreaterThan(0);
+    }
+    // A module row's name carries its id after the label: several labels share no word with their id.
+    const triggers = foldRow(page, 'Triggers');
+    await expect(triggers).toHaveAccessibleName(`Triggers, triggers, ${await countOf(triggers)} types`);
+    const testingRow = foldRow(page, 'Testing');
+    await expect(testingRow).toHaveAccessibleName(`Testing, assertions, ${await countOf(testingRow)} types`);
+
+    // The constructs library: Overview, two constructs, closed kind groups.
+    const constructs = library(page, 'constructs');
+    await expect(constructs.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', /constructs-readme/);
+    expect(await names(constructs.locator('.api-sidebar-part[data-part="Constructs"]').getByRole('link'))).toEqual(['Construct', 'RootConstruct']);
+    const kinds = constructs.locator('.api-sidebar-part[data-part="Types"] .api-sidebar-item[data-kind-group] > .api-sidebar-group');
+    await expect(kinds.locator('.api-sidebar-text')).toHaveText([/^Mixins/, /^Others/]);
+    await expect(kinds.first()).toHaveAttribute('aria-expanded', 'false');
+    // Quiet ink on the rows and counts; a construct row without a tag keeps the tag's space.
+    const construct = constructs.getByRole('link', { name: 'Construct', exact: true });
+    await expect(construct).toHaveCSS('color', 'rgb(66, 70, 80)');
+    await expect(core.locator('.api-sidebar-count')).toHaveCSS('color', 'rgb(66, 70, 80)');
+    await expect(construct.locator('.api-sidebar-name')).toHaveCSS('margin-left', '28px');
+  });
+
+  test('Core opens to its groups, then Constructs and Types; a module opens to Overview, Constructs and Types', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const core = foldRow(page, 'Core');
+    const coreCount = await countOf(core);
+    await core.click();
+    await expect(core).toHaveAttribute('aria-expanded', 'true');
+    const coreItem = foldItem(page, 'Core');
+    await expect(childNames(coreItem)).toHaveText(['App structure', 'Resources', 'CloudFormation', 'Values and tools', 'Constructs', 'Types']);
+    const group = (name: string) => coreItem.locator(`:scope > .api-sidebar-list > .api-sidebar-part[data-part="${name}"]`);
+    // The groups list their members in the listed order, not A to Z, with the level tags.
+    expect(await names(group('App structure').getByRole('link'))).toEqual(['App', 'Stage', 'Stack', 'NestedStack']);
+    expect(await names(group('Resources').getByRole('link'))).toEqual(['Resource', 'CustomResource', 'CfnResource']);
+    expect(await names(group('CloudFormation').getByRole('link'))).toEqual(['CfnOutput', 'CfnParameter', 'CfnCondition', 'CfnMapping']);
+    expect(await names(group('Values and tools').getByRole('link'))).toEqual([
+      'Aspects', 'Tags', 'Duration', 'Size', 'SecretValue', 'Fn', 'Token', 'RemovalPolicy',
+    ]);
+    await expect(group('App structure').getByRole('link', { name: 'Stack (L2 construct)', exact: true })).toBeVisible();
+    await expect(group('Resources').getByRole('link', { name: 'CfnResource (L1 construct)', exact: true })).toBeVisible();
+    await expect(group('App structure').locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText('4');
+    await expect(group('App structure').getByRole('list', { name: 'App structure' })).toBeVisible();
+    // A row without a tag lines up with the tagged ones.
+    const tagged = (await group('App structure').getByRole('link').first().locator('.api-sidebar-name').boundingBox())!;
+    const untagged = (await group('Values and tools').getByRole('link').first().locator('.api-sidebar-name').boundingBox())!;
+    expect(untagged.x).toBeCloseTo(tagged.x, 0);
+    // The other constructs, flat, none of them grouped; the other types as closed kind groups, none grouped.
+    const otherConstructs = await names(group('Constructs').getByRole('link'));
+    expect(otherConstructs.length).toBeGreaterThan(20);
+    expect(otherConstructs).not.toContain('Stack');
+    expect(otherConstructs).not.toContain('CfnResource');
+    await expect(group('Constructs').locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(String(otherConstructs.length));
+    const others = group('Types').getByRole('button', { name: /^Others, / });
+    await expect(others).toHaveAttribute('aria-expanded', 'false');
+    await others.click();
+    const otherTypes = await names(group('Types').getByRole('link'));
+    expect(otherTypes).not.toContain('Duration');
+    expect(otherTypes).not.toContain('Token');
+    expect(otherTypes).toEqual([...otherTypes].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+    // Every row inside Core once, and the count on the row is their number.
+    const inside = await coreItem.locator('a.api-sidebar-link').evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+    expect(new Set(inside).size).toBe(inside.length);
+    const typeCount = Number(await group('Types').locator('.api-sidebar-part-title .api-sidebar-count').textContent());
+    expect(coreCount).toBe(11 + 8 + otherConstructs.length + typeCount);
+    // Closing Core hides its rows again.
+    await core.click();
+    await expect(core).toHaveAttribute('aria-expanded', 'false');
+    await expect(coreItem.locator(':scope > .api-sidebar-list')).toHaveCount(0);
+
+    // A module with constructs: Overview, Constructs, Types. One without: Overview and Types.
+    await foldRow(page, 'Triggers').click();
+    const triggersItem = foldItem(page, 'Triggers');
+    await expect(childNames(triggersItem)).toHaveText(['Overview', 'Constructs', 'Types']);
+    await expect(triggersItem.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', /aws-cdk-lib\.triggers-readme/);
+    await expect(triggersItem.getByRole('link', { name: 'Trigger', exact: true })).toBeVisible();
+    await foldRow(page, 'Testing').click();
+    await expect(childNames(foldItem(page, 'Testing'))).toHaveText(['Overview', 'Types']);
+    // The folds survive a reload; so does the view.
+    await page.reload();
+    await dismissConsent(page);
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'framework');
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    await expect(foldRow(page, 'Testing')).toHaveAttribute('aria-expanded', 'true');
+    await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('Locate current page opens the fold rows and selects the row; on a page in no part of the view it is dimmed with a tooltip', async ({
+    page,
+  }) => {
+    // A `constructs` page: its row is a construct row under the Constructs library, selected on load.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
+    await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('color', 'rgb(66, 70, 80)');
+    // A page inside a kind group of a module: the module and the kind group open for it on load, and Locate
+    // brings the row back after the module was closed.
+    await page.goto(DEPRECATED_TYPE_PAGE);
+    await dismissConsent(page);
+    await expect(foldRow(page, 'Region information')).toHaveAttribute('aria-expanded', 'true');
+    const row = list(page).getByRole('link', { name: 'Default' });
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await foldRow(page, 'Region information').click();
+    await expect(row).toBeHidden();
+    await locate(page).click();
+    await expect(foldRow(page, 'Region information')).toHaveAttribute('aria-expanded', 'true');
+    await expect(row).toBeVisible();
+    await expect(row).toBeFocused();
+    // A page in a kind group of the constructs library opens the kind group.
+    await page.goto(IMIXIN_PAGE);
+    await dismissConsent(page);
+    await expect(library(page, 'constructs').getByRole('button', { name: /^Mixins, / })).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).getByRole('link', { name: 'IMixin' })).toHaveAttribute('aria-current', 'page');
+
+    // A service page is in no part of the view: dimmed, inert, described by the tooltip; the route change updates it.
+    await page.goto(QUEUE_PAGE);
+    await dismissConsent(page);
+    const dimmed = locate(page);
+    await expect(dimmed).toHaveAttribute('aria-disabled', 'true');
+    await expect(dimmed).not.toHaveAttribute('disabled');
+    await expect(dimmed).toHaveCSS('cursor', 'not-allowed');
+    const tip = page.getByRole('tooltip', { includeHidden: true });
+    await expect(tip).toHaveText('This page is not in Framework');
+    await expect(dimmed).toHaveAttribute('aria-describedby', (await tip.getAttribute('id'))!);
+    await expect(tip).toBeHidden();
+    await dimmed.hover();
+    await expect(tip).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(tip).toBeHidden();
+    await dimmed.focus();
+    await expect(tip).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+    await expect(dimmed).toBeFocused();
+    // A dimmed control is not `disabled`, so the click lands and does nothing (`force` skips the enabled check).
+    await dimmed.click({ force: true });
+    await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);
+    // Back to a framework page: live again.
+    await page.goto(CONSTRUCT_PAGE);
+    await dismissConsent(page);
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+  });
+
+  test('the filter keeps the fold rows with matches, open and flat, with the match count; a name match keeps every row', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.fill('stack');
+    const core = foldRow(page, 'Core');
+    await expect(core).toHaveAttribute('aria-expanded', 'true');
+    const coreItem = foldItem(page, 'Core');
+    // Core's rows flat, no sub-headings, group members first; the count is the matches.
+    await expect(coreItem.locator('.api-sidebar-part')).toHaveCount(0);
+    const rows = await names(coreItem.getByRole('link'));
+    expect(rows.slice(0, 2)).toEqual(['Stack', 'NestedStack']);
+    // A term matches a row's canonical text: a nested type shows its short label and matches on its owner-qualified
+    // name (`CfnStackSet.AutoDeploymentProperty`), kept in the link's title as in the API view.
+    const matched = await coreItem.getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''));
+    for (const row of matched) expect(row.toLowerCase()).toContain('stack');
+    await expect(core).toHaveAccessibleName(`Core, ${rows.length} matches`);
+    // Modules with matches follow, in the data-file order, each with only its matching rows; no Modules heading.
+    await expect(library(page, 'aws-cdk-lib').locator('.api-sidebar-part[data-part="Modules"]')).toHaveCount(0);
+    const openRows = library(page, 'aws-cdk-lib').locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-text');
+    // The name span holds the label, a hidden comma and, on a module row, the id; the label is the part before
+    // the comma.
+    const openNames = (await openRows.allTextContents()).map((t) => t.split(',')[0]);
+    expect(openNames[0]).toBe('Core');
+    expect(openNames).toContain('CDK Pipelines');
+    expect(openNames).not.toContain('Testing');
+    expect(openNames.indexOf('CDK Pipelines')).toBeLessThan(openNames.indexOf('Cloud assembly schema'));
+    // No row of the constructs library matches, so its heading is gone.
+    await expect(library(page, 'constructs')).toHaveCount(0);
+
+    // A module's label keeps every row of it; its id does too.
+    await filter.fill('testing');
+    await expect(foldRow(page, 'Testing')).toHaveAttribute('aria-expanded', 'true');
+    await expect(foldRow(page, 'Core')).toHaveCount(0);
+    const testingItem = foldItem(page, 'Testing');
+    await expect(testingItem.getByRole('link', { name: 'Overview' })).toBeVisible();
+    const testingRows = await testingItem.getByRole('link').count();
+    await expect(foldRow(page, 'Testing')).toHaveAccessibleName(`Testing, assertions, ${testingRows} matches`);
+    await filter.fill('assertions');
+    await expect(foldRow(page, 'Testing')).toHaveAccessibleName(`Testing, assertions, ${testingRows} matches`);
+    // The full section name `aws-cdk-lib` is not shown, so it matches no module.
+    await filter.fill('aws-cdk-lib');
+    await expect(page.locator('.api-sidebar').getByRole('status')).toHaveText('No matching entries');
+    // A library heading's own name is no match.
+    await filter.fill('library');
+    await expect(page.locator('.api-sidebar').getByRole('status')).toHaveText('No matching entries');
+    // A constructs row is listed under its heading, flat.
+    await filter.fill('IMixin');
+    await expect(library(page, 'constructs').locator('.api-sidebar-part')).toHaveCount(0);
+    expect(await names(library(page, 'constructs').getByRole('link'))).toEqual(['IMixin']);
+    // Clearing the filter brings the closed list back, with nothing saved from the filtered folds.
+    await filter.fill('');
+    await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'false');
+    await expect(foldRow(page, 'Testing')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('a library whose chunk is loading shows the loading line; a failed chunk shows a retry that fetches it', async ({
+    page,
+  }) => {
+    // The `constructs` chunk is held on first request, then refused; the other four land, so the list is
+    // otherwise complete.
+    let release: ((fail: boolean) => void) | undefined;
+    let held = true;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+      if (!held) return route.continue();
+      const fail = await new Promise<boolean>((resolve) => {
+        release = resolve;
+      });
+      return fail ? route.abort() : route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    const constructs = library(page, 'constructs');
+    const status = constructs.getByRole('status');
+    await expect(status).toHaveText('Loading…');
+    await expect(constructs.getByRole('list')).toHaveCount(0);
+    await expect(foldRow(page, 'Core')).toBeVisible();
+    // A service page is in no part of the view: no Framework chunk owns it, so the control is dimmed at once.
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    // The fetch fails: the heading says so and offers a retry; the list stays absent.
+    expect(release).toBeDefined();
+    release!(true);
+    await expect(status).toContainText('Could not load this list.');
+    const retry = status.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    // The retry says which library it is for, so two failed headings do not read as two identical controls.
+    await expect(retry).toHaveAttribute('aria-describedby', 'api-sidebar-library-constructs');
+    await expect(constructs.locator('#api-sidebar-library-constructs')).toContainText('Constructs library');
+    await expect(constructs.getByRole('list')).toHaveCount(0);
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    // A retry that fails again goes through the loading line and back to the failure line, so both are announced.
+    held = true;
+    // The failure line scrolled to the top: the title is above it, under the sticky header.
+    await status.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('Loading…');
+    // The button is gone with the failure line, so focus is on the library's title while the fetch is in flight,
+    // scrolled into view below the header.
+    const title = constructs.locator('.api-sidebar-library-title');
+    await expect(title).toBeFocused();
+    await expect(title).toBeInViewport();
+    const headerBottom = (await page.locator('.VPSidebar .sidebar-header').boundingBox())!;
+    expect((await title.boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom.y + headerBottom.height - 0.5);
+    expect(release).toBeDefined();
+    release!(true);
+    await expect(status).toContainText('Could not load this list.');
+    await expect(retry).toBeFocused();
+    // The retry fetches the chunk again; the list replaces the line and focus stays on the library's title. The
+    // service page's control stays dimmed.
+    held = false;
+    await page.keyboard.press('Enter');
+    await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
+    await expect(constructs.getByRole('status')).toHaveCount(0);
+    await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('the AWS CDK Library heading has the same loading and failure lines for its own chunk', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
+    const lib = library(page, 'aws-cdk-lib');
+    const status = lib.getByRole('status');
+    await expect(status).toContainText('Could not load this list.');
+    await expect(lib.getByRole('list')).toHaveCount(0);
+    await expect(foldRow(page, 'Core')).toHaveCount(0);
+    // The constructs library is here, with the current page's row.
+    await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
+    blocked = false;
+    await status.getByRole('button', { name: 'Try again' }).click();
+    await expect(lib.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'false');
+    await expect(lib.locator('.api-sidebar-part[data-part="Modules"] .api-sidebar-part-title')).toHaveText(/^Modules\s*8$/);
+    await expect(lib.getByRole('status')).toHaveCount(0);
+    await expect(lib.locator('.api-sidebar-library-title')).toBeFocused();
+  });
+
+  test('a page of a module with its own chunk is revealed once the aws-cdk-lib chunk lands', async ({ page }) => {
+    // The page's own chunk (`triggers`) is fetched on load; its row sits under the `AWS CDK Library` heading, whose
+    // rows come with the `aws-cdk-lib` chunk, held here until the page has settled.
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    const lib = library(page, 'aws-cdk-lib');
+    await expect(lib.getByRole('status')).toHaveText('Loading…');
+    await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);
+    // A page a Framework chunk owns waits for every chunk: the control is live, not dimmed.
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    expect(release).toBeDefined();
+    release!();
+    // The module row opens for the page and its row is selected and in view, as on a plain load.
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    const row = list(page).getByRole('link', { name: 'Trigger', exact: true });
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await expect(row).toBeInViewport();
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    // A plain load of the same page, every chunk here: the same state.
+    await page.unroute(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/);
+    await page.reload();
+    await dismissConsent(page);
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('a landing reveals the page only once, and not over a remembered scroll position or a focused retry', async ({
+    page,
+  }) => {
+    // On the Construct page with `constructs` failed: the reader opens Core and closes Triggers, then retries from
+    // the heading. The landing that brings the Construct row opens no fold the reader closed and does not scroll
+    // the focused title away.
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
+    const constructs = library(page, 'constructs');
+    await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
+    await foldRow(page, 'Core').click();
+    await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'true');
+    await foldRow(page, 'Triggers').click();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    await foldRow(page, 'Triggers').click();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    const retry = constructs.getByRole('button', { name: 'Try again' });
+    await retry.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    blocked = false;
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    const title = constructs.locator('.api-sidebar-library-title');
+    await expect(title).toBeFocused();
+    await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(title).toBeInViewport();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('only the landing that brings the page row reveals it; a later landing leaves a closed fold closed', async ({
+    page,
+  }) => {
+    // On the Trigger page both library chunks land late. The `aws-cdk-lib` landing brings the Trigger row and
+    // reveals it; the reader then closes Triggers. The `constructs` landing that follows brings rows the page is not
+    // among, so it opens nothing and moves nothing.
+    const held = new Map<string, () => void>();
+    const hold = (name: string, pattern: RegExp) =>
+      page.route(pattern, async (route) => {
+        await new Promise<void>((resolve) => {
+          held.set(name, resolve);
+        });
+        return route.continue();
+      });
+    await hold('aws-cdk-lib', /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/);
+    await hold('constructs', /\/api-sidebar\/chunks\/constructs\./);
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    expect(held.get('aws-cdk-lib')).toBeDefined();
+    expect(held.get('constructs')).toBeDefined();
+    held.get('aws-cdk-lib')!();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+    await foldRow(page, 'Triggers').click();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    const sidebar = page.locator('.VPSidebar');
+    const before = await sidebar.evaluate((el) => el.scrollTop);
+    held.get('constructs')!();
+    await expect(list(page).getByRole('list', { name: 'Constructs library' })).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(before);
+  });
+
+  test('a landing started on an earlier route leaves the page a later route revealed alone', async ({ page }) => {
+    // On a service page `constructs` is still in flight. The reader moves to the Trigger page, which is revealed, and
+    // closes Triggers. The late `constructs` landing belongs to the service page's batch and reopens nothing.
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    expect(release).toBeDefined();
+    await foldRow(page, 'Triggers').click();
+    await list(page).getByRole('link', { name: 'Trigger', exact: true }).click();
+    await expect(page).toHaveURL(/triggers\.Trigger/);
+    await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+    await foldRow(page, 'Triggers').click();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    const sidebar = page.locator('.VPSidebar');
+    const before = await sidebar.evaluate((el) => el.scrollTop);
+    release!();
+    await expect(list(page).getByRole('list', { name: 'Constructs library' })).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'false');
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(before);
+  });
+
+  test('a library whose chunk failed keeps its failure line and retry while the filter is active', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const constructs = library(page, 'constructs');
+    await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
+    const filter = page.getByPlaceholder('Filter navigation…');
+    // A term no loaded row matches: only the failed heading keeps the tree from being empty, so the reader sees the
+    // list was not searched instead of a false "No matching entries".
+    await filter.fill('zzzz');
+    await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
+    await expect(constructs.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(library(page, 'aws-cdk-lib')).toHaveCount(0);
+    await expect(page.locator('.api-sidebar').getByText('No matching entries')).toHaveCount(0);
+    // Once the retry brings the rows the list is searched too, and nothing matches.
+    blocked = false;
+    await constructs.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('.api-sidebar').getByText('No matching entries')).toBeVisible();
+    await filter.fill('');
+    await expect(constructs.getByRole('status')).toHaveCount(0);
+    await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toBeVisible();
+  });
+
+  test('a background retry of a failed chunk keeps the failure line; only Try again shows the loading line', async ({
+    page,
+  }) => {
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    const status = library(page, 'constructs').getByRole('status');
+    await expect(status).toContainText('Could not load this list.');
+    // Record every text the live line takes from here on.
+    await status.evaluate((el) => {
+      const seen: string[] = [];
+      new MutationObserver(() => seen.push(el.textContent ?? '')).observe(el, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      (window as unknown as { __statusTexts: string[] }).__statusTexts = seen;
+    });
+    const texts = () => page.evaluate(() => (window as unknown as { __statusTexts: string[] }).__statusTexts);
+    // A route change retries the chunk in the background: the line never goes back to "Loading…".
+    await foldRow(page, 'Region information').click();
+    await foldItem(page, 'Region information').getByRole('button', { name: /^Others, / }).click();
+    await list(page).getByRole('link', { name: 'Default', exact: true }).click();
+    await expect(page).toHaveURL(/region_info\.Default/);
+    await page.waitForTimeout(500);
+    await expect(status).toContainText('Could not load this list.');
+    expect((await texts()).filter((text) => text.includes('Loading'))).toEqual([]);
+    // So does a filter.
+    await page.getByPlaceholder('Filter navigation…').fill('zzzz');
+    await page.waitForTimeout(500);
+    await expect(status).toContainText('Could not load this list.');
+    expect((await texts()).filter((text) => text.includes('Loading'))).toEqual([]);
+    // Try again is the reader's own request, and the line says so.
+    await library(page, 'constructs').getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(async () => (await texts()).some((text) => text.includes('Loading'))).toBe(true);
+    await expect(status).toContainText('Could not load this list.');
+  });
+
+  test('a landing does not scroll over the position a reload put back', async ({ page }) => {
+    // First visit: scroll the sidebar on the Trigger page, so the route has a remembered position.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+    const sidebar = page.locator('.VPSidebar');
+    await sidebar.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await page.waitForTimeout(300);
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(0);
+    // Reload with the `aws-cdk-lib` chunk held: the position comes back first, and the landing leaves it.
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await page.reload();
+    await dismissConsent(page);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    expect(release).toBeDefined();
+    release!();
+    await expect(foldRow(page, 'Triggers')).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.waitForTimeout(500);
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(0);
+  });
+
+  test('a failed chunk counts as settled: Locate is dimmed on a page whose row it would hold', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
+    // A region_info page: its row comes with the `aws-cdk-lib` chunk, which fails.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    const lib = library(page, 'aws-cdk-lib');
+    await expect(lib.getByRole('status')).toContainText('Could not load this list.');
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    // The page is in the view; its list is what is missing, and the tooltip says that rather than the page.
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
+    // The Services list did load: the page is in no service, and its tooltip says that, not the Framework reason.
+    await rail(page).getByRole('button', { name: 'Services' }).click();
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('This page is not in Services');
+    await rail(page).getByRole('button', { name: 'Framework' }).click();
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
+    // A page of a module with a chunk of its own: that chunk loads, but its row sits under the library heading,
+    // whose rows come with the failed `aws-cdk-lib` chunk, so the list is still what is missing.
+    await page.goto(TRIGGER_PAGE);
+    await dismissConsent(page);
+    await expect(lib.getByRole('status')).toContainText('Could not load this list.');
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
+    // A service page in the same state is in no part of the view, so its tooltip keeps saying so.
+    await page.goto(QUEUE_PAGE);
+    await dismissConsent(page);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toContainText('Could not load this list.');
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('This page is not in Framework');
+    await page.goto(DEPRECATED_TYPE_PAGE);
+    await dismissConsent(page);
+    await expect(lib.getByRole('status')).toContainText('Could not load this list.');
+    // A retry that succeeds brings the row, and the control goes live again.
+    blocked = false;
+    await lib.getByRole('button', { name: 'Try again' }).click();
+    await expect(list(page).getByRole('link', { name: 'Default', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+  });
+
+  test('a failed Framework chunk is fetched again on the next client-side route change', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    const constructs = library(page, 'constructs');
+    await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
+    blocked = false;
+    await foldRow(page, 'Region information').click();
+    await foldItem(page, 'Region information').getByRole('button', { name: /^Others, / }).click();
+    await list(page).getByRole('link', { name: 'Default', exact: true }).click();
+    await expect(page).toHaveURL(/region_info\.Default/);
+    await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
+    await expect(constructs.getByRole('status')).toHaveCount(0);
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    // Back on the service page with every chunk here, the control is dimmed.
+    await page.goBack();
+    await expect(page).toHaveURL(/aws_sqs\.Queue/);
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('a filter in the Framework view fetches only the Framework chunks; switching view mid-filter loads the other tree', async ({
+    page,
+  }) => {
+    const chunkRequests: string[] = [];
+    page.on('request', (request) => {
+      const match = /\/api-sidebar\/chunks\/([^?]+)/.exec(request.url());
+      if (match) chunkRequests.push(match[1]);
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await expect(foldRow(page, 'Core')).toBeVisible();
+    // A chunk file is `<section>.<hash>.js`; the Framework section has five.
+    const framework = ['aws-cdk-lib', 'aws-cdk-lib.custom_resources', 'aws-cdk-lib.assertions', 'aws-cdk-lib.triggers', 'constructs'];
+    const isFramework = (name: string) => framework.includes(name.replace(/\.[0-9a-f]+\.js$/, ''));
+    // The load fetches the active page's own chunk (SQS) as in every view; from here on, only the filter fetches.
+    await page.waitForTimeout(500);
+    const beforeFilter = chunkRequests.length;
+    // A service type matches nothing here, and the filter asks for no chunk outside the Framework section.
+    await page.getByPlaceholder('Filter navigation…').fill('Topic');
+    await expect(page.locator('.api-sidebar').getByRole('status')).toHaveText('No matching entries');
+    await page.waitForTimeout(500);
+    const outside = chunkRequests.slice(beforeFilter).filter((name) => !isFramework(name));
+    expect(outside, 'no chunk outside the Framework section was fetched for the filter').toEqual([]);
+    // Switching to the API view with the filter still active loads what that tree needs: the SNS row appears.
+    await rail(page).getByRole('button', { name: 'API' }).click();
+    const api = page.getByRole('navigation', { name: 'API reference navigation' });
+    await expect(api.getByRole('link', { name: 'Topic (L2 construct)', exact: true })).toBeVisible();
+    expect(chunkRequests.slice(beforeFilter).some((name) => !isFramework(name)), 'the API view filter fetched the service chunks').toBe(true);
+  });
+
+  // The head script repeats the allowed values, so every stored view the module accepts must come back before
+  // any bundle runs; the API view is the default and needs no stored value.
+  for (const view of ['services', 'framework', 'favorites'] as const) {
+    test(`the head script restores the stored ${view} view attribute before any bundle runs`, async ({ page }) => {
+      await page.addInitScript(([preview, key, value]) => {
+        window.localStorage.setItem(preview, 'on');
+        window.localStorage.setItem(key, value);
+      }, [PREVIEW_KEY, VIEW_KEY, view] as const);
+      await page.route('**/*.js', (route) => route.abort());
+      await page.goto(QUEUE_PAGE, { waitUntil: 'commit' });
+      await expect(page.locator('html')).toHaveAttribute('data-explorer-view', view);
+    });
+  }
+});
+
+test.describe('explorer preview Framework view on a phone', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('the Views button reads Framework, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' }, false, CONSTRUCT_PAGE);
+    await page.locator('.VPLocalNav button.menu').click();
+    const views = page.getByRole('button', { name: /^Views/ });
+    await views.click();
+    await rail(page).getByRole('button', { name: 'Framework' }).click();
+    await expect(rail(page)).toBeHidden();
+    await expect(views).toBeFocused();
+    await expect(views).toContainText('Framework');
+    await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-framework/);
+    const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+    await expect(list).toBeVisible();
+    const core = list.getByRole('button', { name: /^Core, / });
+    expect((await core.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const module = list.getByRole('button', { name: /^Custom Resources, / });
+    expect((await module.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const construct = list.getByRole('link', { name: 'Construct', exact: true });
+    await construct.scrollIntoViewIfNeeded();
+    expect((await construct.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(construct).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('the retry in a failed library heading has a 44px touch target in the drawer', async ({ page }) => {
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await page.locator('.VPLocalNav button.menu').click();
+    const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+    const retry = list.getByRole('button', { name: 'Try again' });
+    // Centered, so the points just outside the button are on screen.
+    await retry.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const box = (await retry.boundingBox())!;
+    expect(box.height).toBeLessThan(44);
+    // The transparent overlay extends the hit area to 44px, as the type page's chips do.
+    const overlay = await retry.evaluate((el) => {
+      const style = getComputedStyle(el, '::before');
+      return { position: style.position, height: Number.parseFloat(style.height) };
+    });
+    expect(overlay.position).toBe('absolute');
+    expect(overlay.height).toBeGreaterThanOrEqual(44);
+    // A tap 8px under the painted button lands on it (the drawer may still be settling its scroll, so poll).
+    await expect
+      .poll(async () => {
+        const b = (await retry.boundingBox())!;
+        return page.evaluate(
+          ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent?.trim() ?? null,
+          [b.x + b.width / 2, b.y + b.height + 8] as const,
+        );
+      })
+      .toBe('Try again');
   });
 });

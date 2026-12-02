@@ -9,7 +9,7 @@
 // left intact, so the interactive features under test see the same data as in production.
 //
 // Env: E2E_FIXTURE_SERVICES — comma-separated aws-cdk-lib service dirs to keep (default:
-// aws-sns,aws-sqs,region-info).
+// aws-sns,aws-sqs,region-info,triggers).
 // E2E_FIXTURE_MODULES — comma-separated standalone module docIds or their historical directory slugs (e.g.
 // `constructs`, `aws-cdk-aws-glue-alpha`) to keep besides aws-cdk-lib (default:
 // constructs,aws-cdk-aws-codestar-alpha). Every other standalone module tree is dropped to keep the
@@ -21,7 +21,9 @@ const { unitFor } = require('./shard-prune.cjs');
 
 // `region-info` is in the default set for one page: `region_info.Default` is the only small, stable-package
 // submodule carrying a type whose own stability is `deprecated`, which the type-page header renders differently.
-const DEFAULT_SERVICES = 'aws-sns,aws-sqs,region-info';
+// `triggers` is the smallest framework module with a sidebar chunk of its own, so one fixture page is owned by a
+// chunk other than `aws-cdk-lib` while its row sits under that library in the Explorer's Framework view.
+const DEFAULT_SERVICES = 'aws-sns,aws-sqs,region-info,triggers';
 // `aws-codestar-alpha` is the smallest experimental package, kept so one page in the fixture carries the
 // experimental banner and the Experimental stability chip.
 const DEFAULT_MODULES = 'constructs,aws-cdk-aws-codestar-alpha';

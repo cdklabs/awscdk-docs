@@ -24,8 +24,14 @@ interface ApiSidebarContext {
   sticky: StickyHeadings;
   /** The sidebar's scroll container, once mounted. */
   findScrollContainer: () => HTMLElement | null;
-  /** True while the Explorer's Services view is showing; only it renders counts. */
+  /** True while the Explorer's Services view is showing. */
   servicesView: Ref<boolean>;
+  /** True while the Explorer's Framework view is showing. Only the two list views render counts. */
+  frameworkView: Ref<boolean>;
+  /** Chunk files whose last fetch failed; a library heading of the Framework view says so and offers a retry. */
+  failedChunks: Ref<Set<string>>;
+  /** Fetches the Framework view's chunks again. */
+  retryFrameworkChunks: () => void;
 }
 
 const props = defineProps<{
@@ -41,13 +47,14 @@ const ctx = inject<ApiSidebarContext>("apiSidebar")!;
 const isGroup = computed(
   () => !!props.node.chunk || (Array.isArray(props.node.items) && props.node.items.length > 0),
 );
-// The number at a row's right edge, in the Services view only: a closed
-// service's construct count from the skeleton (which the API view's service
-// rows carry too, and do not show), a part's or kind group's row count, a
-// module's type count. While filtering, a service's count is its matching
-// rows, so it follows the pruned items rather than the skeleton.
+// The number at a row's right edge, in the Services and Framework views only:
+// a closed service's construct count from the skeleton (which the API view's
+// service rows carry too, and do not show), a part's or kind group's row
+// count, a module's type count, `Core`'s type rows. While filtering, a fold
+// row's count is its matching rows, so it follows the pruned items rather
+// than the skeleton.
 const count = computed(() => {
-  if (!ctx.servicesView.value || props.node.count === undefined) return undefined;
+  if (!(ctx.servicesView.value || ctx.frameworkView.value) || props.node.count === undefined) return undefined;
   if (ctx.filtering.value && isGroup.value && !props.node.kindGroup) {
     // A name match keeps a service whose chunk is still in flight; no count until its rows are here.
     return isUnloadedChunk(props.node) ? undefined : props.node.items?.length ?? 0;
@@ -56,7 +63,7 @@ const count = computed(() => {
 });
 // A row with a count reads as one name with it: `S3, 16 constructs` (or
 // `S3, 5 matches` while filtering), `Others, 12 types`, `aws_s3_assets, 3
-// types`. The name is composed from the row's own content (the visible name,
+// types`, `Core, 329 types`. The name is composed from the row's own content (the visible name,
 // then the count with hidden text around it) rather than an `aria-label`: an
 // override would have to repeat the visible text exactly, count included, to
 // keep label-in-name (WCAG 2.5.3), and the count is itself part of the
@@ -65,9 +72,41 @@ const countNoun = computed(() => {
   if (count.value === undefined || props.node.part) return undefined;
   if (props.node.kindGroup || props.node.moduleRow) return count.value === 1 ? " type" : " types";
   if (ctx.filtering.value) return count.value === 1 ? " match" : " matches";
+  if (props.node.typeCount) return count.value === 1 ? " type" : " types";
   return count.value === 1 ? " construct" : " constructs";
 });
 const key = computed(() => groupKey(props.parentKey, props.node.text));
+// The id a library heading's list is named by (`aria-labelledby`); one per package, so it is unique on the page.
+const libraryId = computed(() => (props.node.library ? `api-sidebar-library-${props.node.library}` : undefined));
+// A retry from a library heading's failure line. The line goes back to `Loading…` at once, which unmounts the
+// focused button, so focus moves to the heading's title (a stable target) right away rather than to the body, and
+// back to the new button when the fetch fails again. The title may sit under the sticky header when the failure
+// line was scrolled to the top, so the browser scrolls it into view if needed; its `scroll-margin-top` keeps it
+// below the header. The button comes back where it was, so that focus keeps the scroll position.
+const titleEl = ref<HTMLElement | null>(null);
+const retryEl = ref<HTMLElement | null>(null);
+const retrying = ref(false);
+const libraryFailed = computed(
+  () => !!props.node.library && !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk),
+);
+function retryLibrary() {
+  retrying.value = true;
+  ctx.retryFrameworkChunks();
+  nextTick(() => titleEl.value?.focus());
+}
+const libraryState = computed(() => {
+  if (!props.node.library) return "none";
+  if (!isUnloadedChunk(props.node)) return "loaded";
+  return libraryFailed.value ? "failed" : "loading";
+});
+watch(
+  libraryState,
+  (state) => {
+    if (state === "loading" || !retrying.value) return;
+    retrying.value = false;
+    if (state === "failed") nextTick(() => retryEl.value?.focus({ preventScroll: true }));
+  },
+);
 // The active language's display label: flips in place on a language switch while
 // the key, link target, and filter stay on the canonical `node.text`.
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
@@ -195,8 +234,46 @@ onBeforeUnmount(() => {
       />
     </ul>
   </li>
+  <!-- A library heading of the Framework view (AWS CDK Library, Constructs
+       library): not a control, over a list named by it. The package id sits
+       under the name on its own line. Its rows are one level in. While the
+       library's own chunk (`aws-cdk-lib`, `constructs`) is still in flight the
+       heading shows the sidebar's loading line rather than an empty list; once
+       its fetch has failed, a failure line with a retry, since the heading
+       itself is no control that would fetch again. The line is live, so the
+       change is announced. -->
+  <li
+    v-else-if="node.library"
+    class="api-sidebar-item api-sidebar-library"
+    :style="{ '--api-sidebar-depth': depth }"
+    :data-library="node.library"
+  >
+    <p ref="titleEl" :id="libraryId" class="api-sidebar-library-title" tabindex="-1">
+      <span class="api-sidebar-library-name">{{ label }}</span>
+      <span class="api-sidebar-library-id">{{ node.library }}</span>
+    </p>
+    <p v-if="isUnloadedChunk(node)" class="api-sidebar-status" role="status">
+      <template v-if="libraryFailed"
+        >Could not load this list.
+        <button ref="retryEl" type="button" class="api-sidebar-retry" :aria-describedby="libraryId" @click="retryLibrary">
+          Try again
+        </button></template
+      >
+      <template v-else>Loading…</template>
+    </p>
+    <ul v-else class="api-sidebar-list" :aria-labelledby="libraryId">
+      <ApiSidebarItem
+        v-for="child in node.items"
+        :key="child.text + (child.link || '')"
+        :node="child"
+        :parent-key="key"
+        :depth="depth + 1"
+      />
+    </ul>
+  </li>
   <!-- A part of an open service in the Services view (Modules, Constructs,
-       Types): a sub-heading that is not a control, over a list named by it.
+       Types), or a group of Core in the Framework view: a sub-heading that is
+       not a control, over a list named by it.
        Its rows sit at the part's own depth, under the service's row, so the
        part adds a heading but no indent. -->
   <li
@@ -230,9 +307,15 @@ onBeforeUnmount(() => {
     >
       <span class="api-sidebar-caret" :class="{ open }" aria-hidden="true">›</span>
       <!-- The row's name and count are flex items, which the name computation separates with a space, so the
-           hidden comma ends the name span and the hidden noun ends the count: `S3, 16 constructs`. -->
+           hidden comma ends the name span and the hidden noun ends the count: `S3, 16 constructs`. A Framework
+           module row's second line (its module id) is a block inside the name span, so the button stays one flex
+           line and the nesting guide runs its full height; the id is part of the name, since several labels share
+           no word with their id (`Testing` over `assertions`): `Testing, assertions, 10 types`. -->
       <span class="api-sidebar-text"
-        >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
+        >{{ label }}<span v-if="countNoun !== undefined || node.subtext" class="api-sidebar-hidden">,</span
+        ><span v-if="node.subtext" class="api-sidebar-subtext"
+          >{{ node.subtext }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
+        ></span
       >
       <span v-if="countNoun !== undefined" class="api-sidebar-count"
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
