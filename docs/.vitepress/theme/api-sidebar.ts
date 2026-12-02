@@ -424,7 +424,9 @@ export function namesPackage(id: string, term: string): boolean {
  * Prune a sidebar tree down to entries matching every query term (AND), for the
  * in-sidebar symbol filter. A term is satisfied for a node when it matches the
  * node's own text (its `subtext` in place of `text` when it has one; never for a
- * `library` heading) or any ancestor's text — the tree spreads a symbol's qualified
+ * `library` heading; and, in the Packages view, a package heading or a module row
+ * is met only by a term that names it, `namesPackage` and `namesModule`, never by
+ * part of its name) or any ancestor's text — the tree spreads a symbol's qualified
  * name across levels (Service -> Resource -> Kind -> type), so "s3 bucket" keeps
  * `Bucket` under the S3 section while dropping `Topic` under SNS. A node whose
  * path satisfies all terms is kept with its whole subtree; otherwise a group is
@@ -450,8 +452,9 @@ export function filterSidebarTree(
     // name, which it never shows. A library heading of the Framework view is no row and holds no rows of its own,
     // so its name matches nothing: it stays only while one of its rows does.
     // A package heading of the Packages view is met only by a term that names the package: its whole id or the
-    // name after the `@aws-cdk/` scope. Words most package ids share (`aws`, `cdk`, `alpha`) would otherwise keep
-    // every row of nearly every package.
+    // name after the `@aws-cdk/` scope. A module row is met only by its id, its last segment, or that segment
+    // without `aws_` (`namesModule`). Words most ids share (`aws`, `cdk`, `alpha`, `aws_s`) would otherwise keep
+    // every row of nearly every package or module.
     const meets = (term: string): boolean => {
       if (node.library) return false;
       if (node.packageHeading) return namesPackage(node.text, term);
@@ -768,6 +771,19 @@ export function frameworkCoreItems(
   }
   if (kindGroups.length > 0) parts.push(typesPart(kindGroups));
   return parts;
+}
+
+/** The number of rows listed under a list of nodes: every leaf with a link, an Overview and a `Type index` included. */
+export function linkRowCount(items: readonly ApiSidebarNode[]): number {
+  let count = 0;
+  for (const node of items) {
+    if (isLeaf(node)) {
+      if (node.link) count += 1;
+    } else {
+      count += linkRowCount(node.items ?? []);
+    }
+  }
+  return count;
 }
 
 /** The number of type rows under a list of parts or kind groups: every leaf with a `kind`. */

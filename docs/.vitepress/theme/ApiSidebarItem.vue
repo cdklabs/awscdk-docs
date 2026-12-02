@@ -6,7 +6,7 @@ import {
   groupKey,
   isActiveLink,
   isUnloadedChunk,
-  typeRowCount,
+  linkRowCount,
   type ApiSidebarNode,
 } from "./api-sidebar";
 import { pageHref } from "./page-href";
@@ -77,9 +77,10 @@ const count = computed(() => {
   const listView = ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value;
   if (!listView || props.node.count === undefined) return undefined;
   if (ctx.filtering.value && (props.node.packageHeading || props.node.packageModule)) {
-    // No count until every row it would count is here, as for a service still in flight.
+    // No count until every row it would count is here, as for a service still in flight. The matches are every
+    // listed row, an Overview included, so `N matches` equals what is listed under it.
     if (isUnloadedChunk(props.node) || props.node.rowsPending) return undefined;
-    return typeRowCount(props.node.items ?? []);
+    return linkRowCount(props.node.items ?? []);
   }
   if (ctx.filtering.value && isGroup.value && !props.node.kindGroup) {
     // A name match keeps a service whose chunk is still in flight; no count until its rows are here.

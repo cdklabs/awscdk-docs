@@ -2139,6 +2139,11 @@ test.describe('explorer preview Packages view', () => {
     for (const name of await links.locator('.api-sidebar-name').allTextContents()) expect(name.toLowerCase()).toContain('queuepolicy');
     // The heading counts its matches.
     await expect.poll(async () => countOf(pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title'))).toBeGreaterThanOrEqual(shown);
+    // A kept Overview row is a match like any other: the count equals the rows listed.
+    await page.getByPlaceholder('Filter navigation…').fill('sqs overview');
+    await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(links).toHaveCount(1);
+    await expect(sqs).toHaveAccessibleName('aws_sqs, 1 match');
     // A package name keeps every row of the package.
     await page.getByPlaceholder('Filter navigation…').fill('aws-codestar-alpha');
     const codestar = pkg(page, '@aws-cdk/aws-codestar-alpha');
