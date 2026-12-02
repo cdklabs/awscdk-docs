@@ -124,8 +124,9 @@
   border-radius: 2px;
 }
 
-/* Below 960px the retry is one 13px line in the drawer, so a transparent overlay gives it the 44px touch target
-   the rows around it have (WCAG 2.5.5), as the type page's stability chip does in responsive.css. */
+/* Below 960px the retry is one short line in the drawer (13px under a library heading, 12px under a fold row), so a
+   transparent overlay gives it the 44px touch target the rows around it have (WCAG 2.5.5), as the type page's
+   stability chip does in responsive.css. */
 @media (max-width: 959px) {
   .VPSidebar .api-sidebar-retry {
     position: relative;

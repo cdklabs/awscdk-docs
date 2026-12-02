@@ -444,7 +444,7 @@ describe('filterSidebarTree', () => {
     expect(find('zzzz').map((n) => n.text)).toEqual(['AWS CDK Library']);
     expect(find('zzzz')[0].items?.map((n) => n.text)).toEqual(['aws-cdk-lib.triggers']);
     expect(find('zzzz')[0].items?.[0]).toBe(triggers);
-    // A loaded fold row with no matching rows is dropped as before; the unloaded one stays beside a match.
+    // The unloaded row stays beside a loaded row that matches.
     expect(find('stack')[0].items?.map((n) => n.text)).toEqual(['Core', 'aws-cdk-lib.triggers']);
     // Once the chunk is here the row is searched like any other and goes when nothing in it matches.
     const loaded = { ...triggers, chunk: undefined, count: 1, items: [{ text: 'Trigger', link: '/trigger' }] };
