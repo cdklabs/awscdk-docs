@@ -708,6 +708,8 @@ watch([navStyle, servicesView, frameworkView], () => {
 watch(
   [servicesView, frameworkView, status, activePath, serviceTree, frameworkTree, failedChunks],
   () => {
+    // Every branch starts from the plain reason; only the Framework branch has a failed list to name.
+    jumpToCurrentUnavailableReason.value = "not-in-view";
     if (status.value !== "ready") {
       jumpToCurrentUnavailable.value = false;
     } else if (servicesView.value) {
@@ -720,8 +722,7 @@ watch(
       const pending = owner !== undefined && names.includes(owner) && !names.every(settled);
       jumpToCurrentUnavailable.value = !pending && !treeHasLink(frameworkTree.value, activePath.value, base.value);
       // A page whose own chunk failed is in the view; its list is what is missing, and the tooltip says so.
-      jumpToCurrentUnavailableReason.value =
-        owner !== undefined && failedChunks.value.has(owner) ? "list-failed" : "not-in-view";
+      if (owner !== undefined && failedChunks.value.has(owner)) jumpToCurrentUnavailableReason.value = "list-failed";
     } else {
       jumpToCurrentUnavailable.value = false;
     }

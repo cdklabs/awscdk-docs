@@ -1731,6 +1731,12 @@ test.describe('explorer preview Framework view', () => {
     await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
     // The page is in the view; its list is what is missing, and the tooltip says that rather than the page.
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
+    // The Services list did load: the page is in no service, and its tooltip says that, not the Framework reason.
+    await rail(page).getByRole('button', { name: 'Services' }).click();
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('This page is not in Services');
+    await rail(page).getByRole('button', { name: 'Framework' }).click();
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
     // A service page in the same state is in no part of the view, so its tooltip keeps saying so.
     await page.goto(QUEUE_PAGE);
     await dismissConsent(page);
