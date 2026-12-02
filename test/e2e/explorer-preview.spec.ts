@@ -1774,11 +1774,13 @@ test.describe('explorer preview Framework view', () => {
     await expect(filter).toBeFocused();
     const note = page.locator('.api-sidebar > .api-sidebar-status');
     await expect(note).toHaveText('No matches in Triggers.');
-    expect((await note.boundingBox())!.height).toBeLessThanOrEqual(1);
+    await expect(note).toBeVisible();
+    expect((await note.boundingBox())!.height).toBeGreaterThan(1);
     await expect(foldRow(page, 'Core')).toBeVisible();
-    // A new query starts the note over.
+    // A new query starts the note over, and the line is out of sight again.
     await filter.fill('Stacks');
     await expect(note).toBeEmpty();
+    expect((await note.boundingBox())!.height).toBeLessThanOrEqual(1);
     // Only a row the reader fetched earns the note: folding Core while one of its links has focus unmounts that
     // link with focus inside it, and nothing is said, nor does focus move to the filter.
     const core = foldRow(page, 'Core');

@@ -126,7 +126,9 @@ export interface ApiSidebarNode {
   readonly subtext?: string;
   /**
    * A fold row whose `count` is a number of type rows (`Core`, a Framework module), so it reads `Core, 329
-   * types` rather than as a service's construct count. Client-derived only.
+   * types` rather than as a service's construct count. The filter reads it too: a node with `typeCount` whose
+   * chunk has not landed is kept unsearched (`filterSidebarTree`), so only Framework fold rows may set it.
+   * Client-derived only.
    */
   readonly typeCount?: boolean;
   readonly items?: ApiSidebarNode[];

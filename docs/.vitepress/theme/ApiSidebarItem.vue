@@ -28,7 +28,10 @@ interface ApiSidebarContext {
   servicesView: Ref<boolean>;
   /** True while the Explorer's Framework view is showing. Only the two list views render counts. */
   frameworkView: Ref<boolean>;
-  /** Chunk files whose last fetch failed; a fold row kept closed by the filter, and a Framework library heading, say so and offer a retry. */
+  /**
+   * Chunk files whose last fetch failed; a fold row kept closed by the filter, and a Framework library heading,
+   * say so and offer a retry.
+   */
   failedChunks: Ref<Set<string>>;
   /** Fetches the Framework view's chunks again. */
   retryFrameworkChunks: () => void;
