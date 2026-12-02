@@ -112,6 +112,12 @@ async function openDrawer(page: Page): Promise<void> {
   await expect(page.locator('.favorites-static-heading')).toBeVisible();
 }
 
+/** Turns on Reorder mode, where the rows and groups carry arrow buttons. */
+async function enterReorderMode(page: Page): Promise<void> {
+  await page.locator('.favorites-section').getByRole('button', { name: 'Reorder' }).click();
+  await expect(page.getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+}
+
 /**
  * The states of the Favorites view that exist only while something is open:
  * each menu level, a refused name and the Undo toast.
@@ -220,6 +226,24 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
     });
   });
 
+  // A wide screen that reports no hover runs Reorder mode too, and its layout
+  // differs from the phone's: the heading, New group and Reorder share one
+  // line instead of wrapping.
+  test.describe('wide touch screen', () => {
+    test.use({ viewport: { width: 1280, height: 900 }, hasTouch: true, isMobile: true });
+
+    test('the tools line and Reorder mode have no critical or serious violations at 1280px', async ({
+      page,
+    }) => {
+      await open(page, { [VIEW_KEY]: 'favorites' });
+      await expect(page.locator('.favorites-static-heading')).toBeVisible();
+      // The mode hides New group and Reorder, so their line is audited first.
+      await audit(page, 'the Favorites view tools line at 1280px');
+      await enterReorderMode(page);
+      await audit(page, 'the Favorites view in Reorder mode at 1280px');
+    });
+  });
+
   test.describe('phone', () => {
     test.use({ viewport: { width: 375, height: 760 }, hasTouch: true });
 
@@ -272,6 +296,20 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       await page.keyboard.press('Escape');
       await showToast(page);
       await audit(page, 'the Favorites view with the Undo toast showing at 375px');
+    });
+
+    test('Reorder mode has no critical or serious violations at 375px, in both themes', async ({
+      page,
+    }) => {
+      await openDrawer(page);
+      await enterReorderMode(page);
+      await audit(page, 'the Favorites view in Reorder mode at 375px');
+
+      await open(page, { [VIEW_KEY]: 'favorites', 'vitepress-theme-appearance': 'dark' });
+      await expect(page.locator('html')).toHaveClass(/dark/);
+      await page.locator('.VPLocalNav button.menu').click();
+      await enterReorderMode(page);
+      await audit(page, 'the Favorites view in Reorder mode at 375px in dark mode');
     });
 
     test('the unfolded rail and the Views button have no critical or serious violations', async ({ page }) => {

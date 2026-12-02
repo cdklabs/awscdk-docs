@@ -161,6 +161,27 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       const rows = await scan('.favorites-section');
       expect(rows, `target-size violations on the Favorites rows at ${width}px:\n${rows}`).toBe('');
 
+      // The drag handle is aria-hidden and not focusable, so axe skips it: its
+      // own area is measured here instead.
+      if (width >= 960) {
+        const grip = await page
+          .locator('.favorites-section .favorites-handle')
+          .first()
+          .evaluate((el) => {
+            const own = el.getBoundingClientRect();
+            const area = getComputedStyle(el, '::before');
+            // The overlay's offsets are negative where it reaches past the
+            // handle, so they are subtracted. A positive inset shrinks the
+            // target instead, and must not read as growth.
+            return {
+              width: Math.max(own.width, own.width - parseFloat(area.left) - parseFloat(area.right)),
+              height: Math.max(own.height, own.height - parseFloat(area.top) - parseFloat(area.bottom)),
+            };
+          });
+        expect(grip.width).toBeGreaterThanOrEqual(24);
+        expect(grip.height).toBeGreaterThanOrEqual(24);
+      }
+
       const row = page.locator('.favorites-section .favorites-item').first();
       await row.getByRole('button', { name: /^Actions for / }).click();
       await expect(row.getByRole('menu')).toBeVisible();
@@ -175,6 +196,14 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
           .getByRole('button', { name: /^Actions for / })
           .evaluate((el) => getComputedStyle(el, '::before').height);
         expect(parseFloat(overlay)).toBeGreaterThanOrEqual(40);
+
+        // Reorder mode draws controls of its own: a bar with Done, and an
+        // arrow pair on every row and named heading.
+        await page.keyboard.press('Escape');
+        await page.locator('.favorites-section').getByRole('button', { name: 'Reorder' }).click();
+        await expect(page.getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+        const reorder = await scan('.favorites-section');
+        expect(reorder, `target-size violations in Reorder mode at ${width}px:\n${reorder}`).toBe('');
       }
     });
   }
@@ -220,5 +249,61 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       .join('\n');
 
     expect(detail, `axe violations on the filter hint:\n${detail}`).toBe('');
+  });
+
+  // Reorder mode runs on any screen with no hover, not only on narrow ones,
+  // and the wide layout differs: the heading, New group and Reorder share one
+  // line instead of wrapping. The scan above never reaches it, being inside
+  // the narrow branch.
+  test.describe('wide touch screen', () => {
+    test.use({ viewport: { width: 1280, height: 900 }, hasTouch: true, isMobile: true });
+
+    test('the tools line and Reorder mode meet the 24px floor here too', async ({ page }) => {
+      await page.addInitScript(() => {
+        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
+        window.localStorage.setItem('cdk-docs-explorer-view', 'favorites');
+        window.localStorage.setItem(
+          'cdk-docs:favourites',
+          JSON.stringify([
+            { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
+            { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
+            { path: '/v2/docs/constructs.Construct', title: 'Construct' },
+          ]),
+        );
+      });
+      await page.goto(TOPIC_PAGE);
+      await expect(page.locator('.favorites-static-heading')).toBeVisible();
+
+      const scanSection = async () => {
+        const results = await new AxeBuilder({ page })
+          .include('.favorites-section')
+          .options({ rules: { 'target-size': { enabled: true } } })
+          .withRules(['target-size'])
+          .analyze();
+        return results.violations
+          .flatMap((violation) => violation.nodes)
+          .map((node) => `${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
+          .join('\n');
+      };
+
+      // New group and Reorder are gone once the mode is on, so the line they
+      // share is scanned first.
+      const tools = await scanSection();
+      expect(tools, `target-size violations on the tools line at 1280px:\n${tools}`).toBe('');
+
+      // The three of them hold one 256px column, so Reorder must not be
+      // pushed past the section's own edge.
+      const [section, reorder] = await Promise.all([
+        page.locator('.favorites-section').boundingBox(),
+        page.locator('.favorites-section .favorites-reorder').boundingBox(),
+      ]);
+      expect(reorder!.x + reorder!.width).toBeLessThanOrEqual(section!.x + section!.width);
+
+      await page.locator('.favorites-section').getByRole('button', { name: 'Reorder' }).click();
+      await expect(page.getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+
+      const mode = await scanSection();
+      expect(mode, `target-size violations in Reorder mode at 1280px:\n${mode}`).toBe('');
+    });
   });
 });

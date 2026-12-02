@@ -35,12 +35,18 @@ import {
   type FavoritesUndo,
 } from "./favorites";
 import { pageHref } from "./page-href";
+// The rules only this component's markup matches. VitePress builds one
+// stylesheet for the site, so this is for reading, not for loading.
+import "./favorites-reorder.css";
 
 /** How long an Undo offer stays, in milliseconds. */
 const TOAST_MS = 8000;
 
 /** The gap the toast keeps from the bottom of the sidebar, as the CSS sets it. */
 const TOAST_GAP = 16;
+
+/** The gap the Reorder bar keeps below itself, as the CSS sets it. */
+const REORDER_BAR_GAP = 8;
 
 /** Which menu is open: a row's (by page path) or a group heading's (by name). */
 interface OpenMenu {
@@ -127,13 +133,49 @@ const visible = computed(() =>
 );
 /** The Undo shortcut is shown only where there are keys to press it on. */
 const shortcutShown = computed(() => !touchOnly.value);
-// Apple platforms press Command for Undo, and macOS writes it ⌘Z. The chip is
+// Apple platforms press Command for Undo, and macOS writes it ⌘Z; they also
+// spell Alt as ⌥, so the menu hints read that way there. The chip is
 // aria-hidden, so the symbol is never spoken; the hint says the word, which a
 // screen reader reads whole where it would spell out "Cmd". Read in onMounted,
-// so the server render and first client render agree on Ctrl+Z.
+// so the server render and first client render agree on the Ctrl+Z spelling.
 const applePlatform = ref(false);
 const undoKeyChip = computed(() => (applePlatform.value ? "⌘Z" : "Ctrl+Z"));
 const undoKeySpoken = computed(() => (applePlatform.value ? "Command+Z" : "Ctrl+Z"));
+
+const moveUpHint = computed(() => (applePlatform.value ? "⌥↑" : "Alt+↑"));
+const moveDownHint = computed(() => (applePlatform.value ? "⌥↓" : "Alt+↓"));
+
+/**
+ * The Alt chord is announced only where the visible key hints are shown. A
+ * screen without hover has the arrow buttons of Reorder mode instead, and
+ * usually no key to press the chord on.
+ */
+const moveChord = computed(() =>
+  shortcutShown.value ? "Alt+ArrowUp Alt+ArrowDown" : undefined,
+);
+
+/** How far the pointer travels before a press on a handle becomes a drag. */
+const DRAG_SLOP = 4;
+
+/** How far the dragged card is inset from the left of the view's column. */
+const DRAG_CARD_INSET = 24;
+
+/** How close to the edge of the scroller the pointer auto-scrolls it, and how fast at most. */
+const DRAG_EDGE = 40;
+const DRAG_SPEED = 12;
+
+/** The same edge in Reorder mode, where a finger aims less precisely than a pointer. */
+const DRAG_EDGE_MODE = 48;
+
+/** The row being dragged, drawn as a card that follows the pointer. */
+const drag = ref<{ path: string; title: string; service?: string; x: number; y: number } | null>(null);
+/** Where the drop would land: an index inside a group, or a whole group when its heading takes it. */
+const dropAt = ref<{ group: string; index: number } | null>(null);
+const dropGroup = ref<string | null>(null);
+
+let pending: { path: string; pointerId: number; y: number } | undefined;
+let scrollTimer: number | undefined;
+let drawerWatch: MutationObserver | undefined;
 
 let unsubscribe: (() => void) | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -144,8 +186,20 @@ const noHover =
     ? undefined
     : window.matchMedia("(hover: none)");
 
+/** The width below which the sidebar is a drawer, and below which Reorder mode is offered whatever the input. */
+const drawerWidth =
+  typeof window === "undefined" || !window.matchMedia
+    ? undefined
+    : window.matchMedia("(max-width: 959px)");
+
 function onHoverChange(event: MediaQueryListEvent): void {
   touchOnly.value = event.matches;
+  // A wide screen that gains a pointer, a 2-in-1 with a trackpad attached,
+  // leaves the mode the way a widening pointer window does: the taller rows
+  // and the finger-sized areas are gone there.
+  if (!event.matches && reordering.value && !drawerWidth?.matches) {
+    leaveMode();
+  }
 }
 
 function refresh(): void {
@@ -168,8 +222,12 @@ onMounted(() => {
   unsubscribe = favoritesStore().subscribe(refresh);
   loadServices();
   touchOnly.value = noHover?.matches ?? false;
-  applePlatform.value = /Mac|iPhone|iPad/.test(navigator.platform);
+  applePlatform.value = /mac|iphone|ipad|ipod/i.test(
+    navigator.platform || navigator.userAgent,
+  );
   noHover?.addEventListener("change", onHoverChange);
+  drawerWidth?.addEventListener("change", onDrawerWidthChange);
+  watchDrawer();
   document.addEventListener("pointerdown", onOutsidePointerDown);
   document.addEventListener("keydown", onDocumentKey);
   window.addEventListener("blur", forgetEscape);
@@ -192,7 +250,13 @@ function onOutsidePointerDown(event: PointerEvent): void {
 onUnmounted(() => {
   unsubscribe?.();
   clearToastTimer();
+  // A drag in hand would otherwise keep its window listeners and its scroll
+  // timer after the view has gone.
+  endDrag();
   noHover?.removeEventListener("change", onHoverChange);
+  drawerWidth?.removeEventListener("change", onDrawerWidthChange);
+  drawerWatch?.disconnect();
+  drawerWatch = undefined;
   if (typeof document !== "undefined") {
     document.removeEventListener("pointerdown", onOutsidePointerDown);
     document.removeEventListener("keydown", onDocumentKey);
@@ -200,6 +264,7 @@ onUnmounted(() => {
     const scroller = document.querySelector<HTMLElement>(".VPSidebar");
     if (scroller) {
       scroller.style.scrollPaddingBottom = "";
+      scroller.style.removeProperty("--fv-reorder-pad");
     }
   }
 });
@@ -327,7 +392,17 @@ function showGroupLevel(): void {
 function showMenuLevel(): void {
   if (openMenu.value) {
     openMenu.value = { ...openMenu.value, level: "menu" };
-    focusFirstItem();
+    // Back to the item that opened the group list, not to the top of the menu:
+    // that is where the reader was.
+    void nextTick(() => {
+      const panel = document.querySelector<HTMLElement>(".favorites-menu");
+      const opener = panel?.querySelector<HTMLElement>('[aria-haspopup="menu"]');
+      if (opener) {
+        opener.focus();
+        return;
+      }
+      focusFirstItem();
+    });
   }
 }
 
@@ -428,6 +503,571 @@ function removeEntry(entry: FavoriteEntry): void {
   favoritesStore().remove(entry.path);
   showToast(`Removed “${rowName(entry)}” from Favorites.`, undo, entry.path);
   focusAfter(neighbor, group, nearGroup);
+}
+
+/**
+ * Keep focus on the control the reader is using. A reorder re-renders the row
+ * or group, and a node that moves — or is built again in another group's list
+ * — loses focus, which would strand a reader mid-way through a run of presses.
+ */
+function keepFocus(): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !isInView(active)) {
+    return;
+  }
+  const selector = focusSelector(active);
+  if (selector) {
+    void nextTick(() => focus(selector));
+  }
+}
+
+/** A selector that finds the focused control again once the view has re-rendered. */
+function focusSelector(element: HTMLElement): string | undefined {
+  const { favLink, favActions, favGroup } = element.dataset;
+  if (favLink) {
+    return `[data-fav-link="${cssEscape(favLink)}"]`;
+  }
+  if (favActions) {
+    return `[data-fav-actions="${cssEscape(favActions)}"]`;
+  }
+  if (favGroup) {
+    return `[data-fav-group="${cssEscape(favGroup)}"]`;
+  }
+  const row = element.closest<HTMLElement>("[data-fav-row]")?.dataset.favRow;
+  return row && element.classList.contains("favorites-remove")
+    ? `[data-fav-row="${cssEscape(row)}"] .favorites-remove`
+    : undefined;
+}
+
+/**
+ * Move a row one place, which also carries it into the group above or below at
+ * the edges. A reorder offers no Undo of its own: the same control moves the
+ * row on again. A step that empties a map group does remove it, since an empty
+ * map group does not show, and that one the step cannot take back. It does end
+ * an open offer, whose Undo would take the move back with it.
+ */
+function moveRowBy(entry: FavoriteEntry, delta: -1 | 1): void {
+  const result = favoritesStore().moveRow(entry.path, delta);
+  if (!result) {
+    announce(`${rowName(entry)} is already ${delta === -1 ? "first" : "last"}.`);
+    return;
+  }
+  keepFocus();
+  dismissToast();
+  announce(
+    result.crossed
+      ? `Moved ${rowName(entry)} to ${result.group}, ${result.index} of ${result.total}.`
+      : `${rowName(entry)}, ${result.index} of ${result.total} in ${result.group}.`,
+  );
+}
+
+/** Move a named group one place. Ungrouped is always last and says so. */
+function moveGroupBy(name: string, delta: -1 | 1): void {
+  if (name === UNGROUPED) {
+    announce(`${UNGROUPED} is always last.`);
+    return;
+  }
+  const result = favoritesStore().moveGroup(name, delta);
+  if (!result) {
+    announce(`${name} is already ${delta === -1 ? "first" : "last"}.`);
+    return;
+  }
+  keepFocus();
+  dismissToast();
+  announce(`${name}, group ${result.index} of ${result.total}.`);
+}
+
+/** Whether a row has anywhere to go: a neighboring row, or a neighboring group, empty or not. */
+function rowCanMove(entry: FavoriteEntry, delta: -1 | 1): boolean {
+  const list = groups.value;
+  const from = list.findIndex((g) => g.entries.some((e) => e.path === entry.path));
+  if (from === -1) {
+    return false;
+  }
+  const at = list[from].entries.findIndex((e) => e.path === entry.path);
+  return delta === -1
+    ? at > 0 || from > 0
+    : at < list[from].entries.length - 1 || from < list.length - 1;
+}
+
+/** Whether a named group has anywhere to go. Ungrouped never moves. */
+function groupCanMove(name: string, delta: -1 | 1): boolean {
+  if (name === UNGROUPED) {
+    return false;
+  }
+  const named = groups.value.map((g) => g.name).filter((n) => n !== UNGROUPED);
+  const at = named.indexOf(name);
+  return delta === -1 ? at > 0 : at !== -1 && at < named.length - 1;
+}
+
+/** Move a row from a menu item, then hand focus back to the button that opened it. */
+function moveRowFromMenu(entry: FavoriteEntry, delta: -1 | 1): void {
+  if (!rowCanMove(entry, delta)) {
+    return;
+  }
+  closeMenu();
+  moveRowBy(entry, delta);
+  // After the move has rendered: the row's own node is what moves, and a node
+  // the browser moves loses focus.
+  void nextTick(() => focus(`[data-fav-actions="${cssEscape(entry.path)}"]`));
+}
+
+function moveGroupFromMenu(name: string, delta: -1 | 1): void {
+  if (!groupCanMove(name, delta)) {
+    return;
+  }
+  closeMenu();
+  moveGroupBy(name, delta);
+  void nextTick(() => focus(`[data-fav-actions="${cssEscape(name)}"]`));
+}
+
+// ---------------------------------------------------------------------------
+// Reorder mode (screens with no hover, and narrow windows)
+// ---------------------------------------------------------------------------
+
+/**
+ * A screen with no hover has no handle to reveal at rest, so the whole view
+ * enters a mode instead. A narrow window with a pointer gets it too, where the
+ * head has no room for the tools beside the heading.
+ */
+const reordering = ref(false);
+
+function startReorder(): void {
+  reordering.value = true;
+  closeMenu();
+  // A name field the mode would strip of its controls, leaving a reader's
+  // Escape with nowhere to send focus.
+  nameField.value = null;
+  announce("Reorder mode. Use the up and down buttons on each row and group.");
+  void nextTick(() => {
+    document.querySelector<HTMLElement>(".favorites-section .favorites-reorder-done")?.focus();
+  });
+}
+
+function endReorder(): void {
+  if (!reordering.value) {
+    return;
+  }
+  reordering.value = false;
+  announce("Reorder mode off.");
+  void nextTick(() => {
+    focus(".favorites-reorder");
+  });
+}
+
+/**
+ * Leave the mode by Escape. A reader holding a control the mode drew keeps
+ * their place in the list, since the Reorder button is at the top and a long
+ * list would lose them; from anywhere else, Done and Escape agree.
+ */
+function endReorderByKey(): void {
+  const active = document.activeElement;
+  const row =
+    active instanceof HTMLElement
+      ? active.closest<HTMLElement>("[data-fav-row]")?.dataset.favRow
+      : undefined;
+  const group =
+    active instanceof HTMLElement
+      ? active.closest<HTMLElement>("[data-fav-group-name]")?.dataset.favGroupName
+      : undefined;
+  if (row === undefined && group === undefined) {
+    endReorder();
+    return;
+  }
+  reordering.value = false;
+  announce("Reorder mode off.");
+  void nextTick(() => {
+    if (row && focus(`[data-fav-link="${cssEscape(row)}"]`)) {
+      return;
+    }
+    if (group && focus(`[data-fav-group="${cssEscape(group)}"]`)) {
+      return;
+    }
+    focus(".favorites-reorder");
+  });
+}
+
+// Leaving the Favorites view ends the mode: it is about this list and is never
+// stored.
+watch(viewShown, (shown) => {
+  if (!shown) {
+    reordering.value = false;
+  }
+});
+
+// A page the reader follows a link to is a new list to read, not one to
+// arrange. The drawer closing covers this below the breakpoint; a screen with
+// no hover and no drawer needs it said here.
+watch(
+  () => route.path,
+  () => {
+    reordering.value = false;
+  },
+);
+
+/**
+ * The drawer closing ends the mode. A reader who reopened it would otherwise
+ * meet a list whose titles are plain text, with nothing on the screen saying
+ * why they no longer open.
+ */
+function watchDrawer(): void {
+  const sidebar = document.querySelector(".VPSidebar");
+  if (!sidebar || typeof MutationObserver === "undefined") {
+    return;
+  }
+  drawerWatch = new MutationObserver(() => {
+    if (reordering.value && drawerWidth?.matches && !sidebar.classList.contains("open")) {
+      reordering.value = false;
+    }
+  });
+  drawerWatch.observe(sidebar, { attributes: true, attributeFilter: ["class"] });
+}
+
+/**
+ * The mode belongs to a screen with no hover, at any width, and to a narrow
+ * window where the Reorder button shows. A window with a pointer that grows
+ * past the drawer width leaves the mode: there the handle, the keys and the
+ * menu items take over, and the taller rows and finger-sized areas go with it.
+ * Focus goes to the row or heading the reader was on, since the control they
+ * held is one the mode drew.
+ */
+function onDrawerWidthChange(event: MediaQueryListEvent): void {
+  if (event.matches || !reordering.value || touchOnly.value) {
+    return;
+  }
+  leaveMode();
+}
+
+/**
+ * Leave the mode and hand focus to the row or heading the reader was on, since
+ * the control they held is one the mode drew.
+ */
+function leaveMode(): void {
+  const active = document.activeElement;
+  const held = isInView(active);
+  const row =
+    active instanceof HTMLElement
+      ? active.closest<HTMLElement>("[data-fav-row]")?.dataset.favRow
+      : undefined;
+  const group =
+    active instanceof HTMLElement
+      ? active.closest<HTMLElement>("[data-fav-group-name]")?.dataset.favGroupName
+      : undefined;
+  reordering.value = false;
+  if (!held) {
+    return;
+  }
+  void nextTick(() => {
+    if (row && focus(`[data-fav-link="${cssEscape(row)}"]`)) {
+      return;
+    }
+    if (group && focus(`[data-fav-group="${cssEscape(group)}"]`)) {
+      return;
+    }
+    focus(".favorites-new-group");
+  });
+}
+
+/**
+ * While the bar is pinned to the top of the sidebar, the sidebar keeps its
+ * height clear when it scrolls something into view. Without that, a button
+ * under the bar counts as visible, nothing scrolls, and a keyboard reader
+ * focuses a control they cannot see. The height goes into a property of this
+ * view's own, which a stylesheet rule reads: `scroll-padding-top` itself is
+ * written inline by the sticky headings, and the grouped view sets it to 0.
+ */
+watch(reordering, (on) => {
+  void nextTick(() => {
+    const scroller = document.querySelector<HTMLElement>(".VPSidebar");
+    if (!scroller) {
+      return;
+    }
+    const bar = document.querySelector<HTMLElement>(".favorites-section .favorites-reorder-bar");
+    if (on && bar) {
+      scroller.style.setProperty("--fv-reorder-pad", `${bar.offsetHeight + REORDER_BAR_GAP}px`);
+    } else {
+      scroller.style.removeProperty("--fv-reorder-pad");
+    }
+  });
+});
+
+/**
+ * One press of an arrow button in Reorder mode. Focus stays on the button, or
+ * crosses to its partner when the press used up the only direction left.
+ */
+function stepRow(entry: FavoriteEntry, delta: -1 | 1): void {
+  if (!rowCanMove(entry, delta)) {
+    return;
+  }
+  moveRowBy(entry, delta);
+  void nextTick(() => {
+    const row = document.querySelector<HTMLElement>(
+      `.favorites-section [data-fav-row="${cssEscape(entry.path)}"]`,
+    );
+    const buttons = [...(row?.querySelectorAll<HTMLElement>(".favorites-step") ?? [])];
+    const want = delta === -1 ? buttons[0] : buttons[1];
+    const other = delta === -1 ? buttons[1] : buttons[0];
+    (want?.getAttribute("aria-disabled") === "true" ? other : want)?.focus();
+  });
+}
+
+function stepGroup(name: string, delta: -1 | 1): void {
+  if (!groupCanMove(name, delta)) {
+    return;
+  }
+  moveGroupBy(name, delta);
+  void nextTick(() => {
+    const head = document.querySelector<HTMLElement>(
+      `.favorites-section [data-fav-group-name="${cssEscape(name)}"] .favorites-group-head`,
+    );
+    const buttons = [...(head?.querySelectorAll<HTMLElement>(".favorites-step") ?? [])];
+    const want = delta === -1 ? buttons[0] : buttons[1];
+    const other = delta === -1 ? buttons[1] : buttons[0];
+    (want?.getAttribute("aria-disabled") === "true" ? other : want)?.focus();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Dragging a row
+// ---------------------------------------------------------------------------
+
+/**
+ * A press on a handle arms a drag; the drag itself starts once the pointer has
+ * traveled, so a press that does not move leaves the row alone. One path
+ * serves mouse, pen and touch, which is what pointer events are for.
+ */
+function onHandleDown(event: PointerEvent, entry: FavoriteEntry): void {
+  // A press while a row is already in hand is ignored, or a second finger on
+  // another handle would steer the first row's card and drop it where it aimed.
+  if (pending) {
+    return;
+  }
+  if (event.button !== 0 && event.pointerType === "mouse") {
+    return;
+  }
+  // No text selection under the hand that is dragging a row.
+  event.preventDefault();
+  pending = { path: entry.path, pointerId: event.pointerId, y: event.clientY };
+  window.addEventListener("pointermove", onDragMove);
+  window.addEventListener("pointerup", onDragUp);
+  window.addEventListener("pointercancel", cancelDrag);
+  window.addEventListener("keydown", onDragKey);
+}
+
+/** The card is fixed to the viewport, so it is inset from the view's own column rather than the page. */
+function cardLeft(): number {
+  const column = document.querySelector<HTMLElement>(".favorites-section");
+  return (column?.getBoundingClientRect().left ?? 0) + DRAG_CARD_INSET;
+}
+
+function onDragMove(event: PointerEvent): void {
+  if (!pending || event.pointerId !== pending.pointerId) {
+    return;
+  }
+  if (!drag.value) {
+    if (Math.abs(event.clientY - pending.y) < DRAG_SLOP) {
+      return;
+    }
+    const entry = favoritesStore()
+      .list()
+      .find((e) => e.path === pending?.path);
+    if (!entry) {
+      cancelDrag();
+      return;
+    }
+    drag.value = {
+      path: entry.path,
+      title: entry.title,
+      service: serviceOf(entry),
+      x: cardLeft(),
+      y: event.clientY,
+    };
+  }
+  event.preventDefault();
+  drag.value.y = event.clientY;
+  aimDrop(event.clientX, event.clientY);
+  edgeScroll(event.clientX, event.clientY);
+}
+
+/** Read the row or heading under the pointer and set where the drop would land. */
+function aimDrop(x: number, y: number): void {
+  const under = document.elementFromPoint(x, y);
+  const row = under instanceof Element ? under.closest<HTMLElement>(".favorites-item") : null;
+  const head = under instanceof Element ? under.closest<HTMLElement>(".favorites-group-head") : null;
+  const empty = under instanceof Element ? under.closest<HTMLElement>(".favorites-group-empty") : null;
+  if (row) {
+    const group = groupOfRow(row);
+    const rows = groups.value.find((g) => g.name === group)?.entries ?? [];
+    // From the row itself: in Reorder mode the title is a span with no link.
+    const at = rows.findIndex((e) => e.path === row.dataset.favRow);
+    if (at === -1) {
+      dropAt.value = null;
+      dropGroup.value = null;
+      return;
+    }
+    const box = row.getBoundingClientRect();
+    dropAt.value = { group, index: y < box.top + box.height / 2 ? at : at + 1 };
+    dropGroup.value = null;
+    return;
+  }
+  if (head || empty) {
+    const group = groupOfRow((head ?? empty) as HTMLElement);
+    // A folded heading, or an empty group's line, takes the row at the end.
+    if (head && !isCollapsed(group) && (groups.value.find((g) => g.name === group)?.entries.length ?? 0) > 0) {
+      dropAt.value = { group, index: 0 };
+      dropGroup.value = null;
+      return;
+    }
+    dropGroup.value = group;
+    dropAt.value = null;
+    return;
+  }
+  dropAt.value = null;
+  dropGroup.value = null;
+}
+
+/**
+ * The seat a drop means to the store. `dropAt` counts the rows as they are
+ * drawn, the dragged row among them, while the store counts the seats left
+ * once that row has gone: a drop below its own place is one seat lower.
+ */
+function dropIndex(path: string, target: { group: string; index: number }): number {
+  const rows = groups.value.find((g) => g.name === target.group)?.entries ?? [];
+  const from = rows.findIndex((entry) => entry.path === path);
+  return from !== -1 && from < target.index ? target.index - 1 : target.index;
+}
+
+/** The group a row or heading element belongs to, read from the DOM the view wrote. */
+function groupOfRow(element: HTMLElement): string {
+  const list = element.closest<HTMLElement>(".favorites-group");
+  return list?.dataset.favGroupName ?? UNGROUPED;
+}
+
+/**
+ * While the pointer rests near an edge of the sidebar, the sidebar follows it.
+ * Each step re-aims the drop: the list moves under a still pointer, so the row
+ * it was over is not the row it is over once the scrolling has carried on.
+ */
+function edgeScroll(x: number, y: number): void {
+  const scroller = document.querySelector<HTMLElement>(".VPSidebar");
+  if (!scroller) {
+    return;
+  }
+  const box = scroller.getBoundingClientRect();
+  const edge = reordering.value ? DRAG_EDGE_MODE : DRAG_EDGE;
+  const above = y - box.top;
+  const below = box.bottom - y;
+  const step =
+    above < edge
+      ? -Math.ceil(((edge - above) / edge) * DRAG_SPEED)
+      : below < edge
+        ? Math.ceil(((edge - below) / edge) * DRAG_SPEED)
+        : 0;
+  window.clearInterval(scrollTimer);
+  scrollTimer = undefined;
+  if (step === 0) {
+    return;
+  }
+  scrollTimer = window.setInterval(() => {
+    scroller.scrollTop += step;
+    aimDrop(x, y);
+  }, 16);
+}
+
+function onDragUp(event: PointerEvent): void {
+  if (pending && event.pointerId !== pending.pointerId) {
+    return;
+  }
+  const current = drag.value;
+  const target = dropAt.value;
+  const group = dropGroup.value;
+  const path = current?.path;
+  endDrag();
+  if (!path) {
+    return;
+  }
+  const result = target
+    ? favoritesStore().placeRow(
+        path,
+        target.group === UNGROUPED ? null : target.group,
+        dropIndex(path, target),
+      )
+    : group
+      ? favoritesStore().placeRow(
+          path,
+          group === UNGROUPED ? null : group,
+          groups.value.find((g) => g.name === group)?.entries.length ?? 0,
+        )
+      : undefined;
+  if (result) {
+    dismissToast();
+    const name = current?.service ? `${current.title} (${current.service})` : (current?.title ?? "");
+    announce(
+      result.crossed
+        ? `Moved ${name} to ${result.group}, ${result.index} of ${result.total}.`
+        : `${name}, ${result.index} of ${result.total} in ${result.group}.`,
+    );
+  }
+  void nextTick(() => {
+    // The row's link, or in Reorder mode one of its arrow buttons: the row is
+    // rebuilt by the move, so focus has to be taken again either way.
+    const row = `.favorites-section [data-fav-row="${cssEscape(path)}"]`;
+    const target =
+      document.querySelector<HTMLElement>(`${row} [data-fav-link]`) ??
+      document.querySelector<HTMLElement>(`${row} .favorites-step:not([aria-disabled="true"])`);
+    target?.focus({ preventScroll: true });
+  });
+}
+
+/**
+ * Escape leaves the row where it was, like a release outside the view. This is
+ * the path for a drag the reader started and then moved focus out of; a drag
+ * with focus inside the view is called off by the view's own handler.
+ */
+function onDragKey(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    cancelDrag();
+    keepDragEscape();
+  }
+}
+
+/**
+ * Keeps the Escape that called a drag off from also closing the drawer. The
+ * drag holds focus on the sidebar rather than inside the view, so the view's
+ * own keyup handler never sees that Escape; this one swallows it where the
+ * drawer listens, and gives up on the next key or on the window losing focus.
+ */
+function keepDragEscape(): void {
+  const stop = (): void => {
+    window.removeEventListener("keyup", swallow, true);
+    window.removeEventListener("blur", stop);
+  };
+  function swallow(event: KeyboardEvent): void {
+    stop();
+    if (event.key === "Escape") {
+      event.stopImmediatePropagation();
+    }
+  }
+  window.addEventListener("keyup", swallow, true);
+  window.addEventListener("blur", stop);
+}
+
+function cancelDrag(): void {
+  endDrag();
+}
+
+function endDrag(): void {
+  pending = undefined;
+  drag.value = null;
+  dropAt.value = null;
+  dropGroup.value = null;
+  window.clearInterval(scrollTimer);
+  scrollTimer = undefined;
+  window.removeEventListener("pointermove", onDragMove);
+  window.removeEventListener("pointerup", onDragUp);
+  window.removeEventListener("pointercancel", cancelDrag);
+  window.removeEventListener("keydown", onDragKey);
 }
 
 /** The row link focus should land on after `entry` goes: the next row, else the previous. */
@@ -759,16 +1399,58 @@ function undoLast(moveFocus = true): void {
     return;
   }
   void nextTick(() => {
-    if (!focus(`[data-fav-link="${cssEscape(current.focus)}"]`)) {
-      focus(`[data-fav-group="${cssEscape(current.focus)}"]`);
+    // The row's link, or one of its arrow buttons in Reorder mode, where the
+    // title is text; a group name falls back to its heading.
+    if (focus(`[data-fav-link="${cssEscape(current.focus)}"]`)) {
+      return;
     }
+    if (
+      focus(
+        `[data-fav-row="${cssEscape(current.focus)}"] .favorites-step:not([aria-disabled="true"])`,
+      )
+    ) {
+      return;
+    }
+    focus(`[data-fav-group="${cssEscape(current.focus)}"]`);
   });
+}
+
+/** Alt and the arrows on a group heading or its ⋯ move the group. */
+function onGroupKey(event: KeyboardEvent, name: string): void {
+  if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
+    return;
+  }
+  event.preventDefault();
+  moveGroupBy(name, event.key === "ArrowUp" ? -1 : 1);
 }
 
 /** Delete removes the focused favorite; Ctrl+Z (Cmd+Z) takes the Undo the toast offers. */
 function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
   // A name field has its own undo, and Delete there edits text.
   if (event.target instanceof HTMLInputElement) {
+    return;
+  }
+  // A drag in hand is what Escape cancels first, before the mode it runs in.
+  if (event.key === "Escape" && (drag.value || pending)) {
+    event.preventDefault();
+    event.stopPropagation();
+    escapeUsed = true;
+    cancelDrag();
+    return;
+  }
+  // Escape leaves Reorder mode before it reaches the drawer.
+  if (event.key === "Escape" && reordering.value) {
+    event.preventDefault();
+    event.stopPropagation();
+    escapeUsed = true;
+    endReorderByKey();
+    return;
+  }
+  // Alt and the arrows move what has focus. Prevented, or the page scrolls and
+  // the browser treats the chord as a step through history.
+  if (entry && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+    event.preventDefault();
+    moveRowBy(entry, event.key === "ArrowUp" ? -1 : 1);
     return;
   }
   // Shift or Alt makes it another chord, Ctrl+Shift+Z being redo.
@@ -862,14 +1544,51 @@ function cssEscape(value: string): string {
         <h2 class="favorites-static-heading">
           <span class="favorites-static-star" aria-hidden="true">★ </span>Favorites ({{ entries.length }})
         </h2>
+        <!-- One button, wherever the line puts it: two would give the view two
+             controls with one name. -->
         <button
-          v-if="entries.length > 0"
+          v-if="entries.length > 0 && !reordering"
           type="button"
           class="favorites-new-group"
           @click="startCreate()"
         >
           <span class="favorites-plus" aria-hidden="true">+</span>New group
         </button>
+        <button
+          v-if="entries.length > 0 && !reordering"
+          type="button"
+          class="favorites-reorder"
+          @click="startReorder()"
+        >
+          <svg
+            class="favorites-reorder-icon"
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3.5 9.5v-7M1.5 4.5l2-2 2 2" />
+            <path d="M8.5 2.5v7M6.5 7.5l2 2 2-2" />
+          </svg>
+          Reorder
+        </button>
+      </div>
+      <div
+        v-if="reordering"
+        class="favorites-reorder-bar"
+        role="group"
+        aria-label="Reorder favorites"
+      >
+        <span class="favorites-reorder-text">
+          <span class="favorites-reorder-title">Reorder</span>
+          <span class="favorites-reorder-hint">Drag a handle, or use the arrow buttons</span>
+        </span>
+        <button type="button" class="favorites-reorder-done" @click="endReorder()">Done</button>
       </div>
       <p v-if="entries.length === 0" class="favorites-empty" tabindex="-1">
         <strong>No favorites yet.</strong><br />
@@ -895,7 +1614,13 @@ function cssEscape(value: string): string {
             {{ nameField.error }}
           </p>
         </div>
-        <div v-for="group in groups" :key="group.name" class="favorites-group">
+        <div
+          v-for="group in groups"
+          :key="group.name"
+          class="favorites-group"
+          :data-fav-group-name="group.name"
+          :class="{ 'favorites-group-target': dropGroup === group.name }"
+        >
           <div class="favorites-group-head">
             <template v-if="nameField && nameField.mode === 'rename' && nameField.target === group.name">
               <div class="favorites-name-field favorites-rename-field">
@@ -922,7 +1647,9 @@ function cssEscape(value: string): string {
                 class="favorites-group-toggle"
                 :data-fav-group="group.name"
                 :aria-expanded="!isCollapsed(group.name)"
+                :aria-keyshortcuts="group.name === UNGROUPED ? undefined : moveChord"
                 @click="toggleGroup(group.name)"
+                @keydown="onGroupKey($event, group.name)"
               >
                 <span
                   class="favorites-caret"
@@ -933,17 +1660,63 @@ function cssEscape(value: string): string {
                 <span class="favorites-group-name">{{ group.name }}</span>
                 <span class="favorites-group-count">({{ group.entries.length }})</span>
               </button>
+              <template v-if="reordering && group.name !== UNGROUPED">
+                <button
+                  type="button"
+                  class="favorites-step"
+                  :aria-label="`Move group ${group.name} up`"
+                  :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
+                  @click="stepGroup(group.name, -1)"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 9l4-4 4 4" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="favorites-step"
+                  :aria-label="`Move group ${group.name} down`"
+                  :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
+                  @click="stepGroup(group.name, 1)"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 5l4 4 4-4" />
+                  </svg>
+                </button>
+              </template>
               <button
-                v-if="group.name !== UNGROUPED"
+                v-if="group.name !== UNGROUPED && !reordering"
                 type="button"
                 class="favorites-actions"
                 :data-fav-actions="group.name"
                 :aria-label="`Actions for group ${group.name}`"
                 :title="`Actions for group ${group.name}`"
+                :aria-keyshortcuts="moveChord"
                 aria-haspopup="menu"
                 :aria-expanded="menuOpen('group', group.name)"
                 @click="toggleFor('group', group.name)"
-                @keydown.down.prevent="openFor('group', group.name)"
+                @keydown.down.exact.prevent="openFor('group', group.name)"
+                @keydown="onGroupKey($event, group.name)"
               >
                 <span class="glyph glyph-ellipsis favorites-actions-glyph" aria-hidden="true" />
               </button>
@@ -958,6 +1731,24 @@ function cssEscape(value: string): string {
                 <button type="button" role="menuitem" class="favorites-menu-item" @click="startRename(group.name)">
                   Rename
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="favorites-menu-item"
+                  :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
+                  @click="moveGroupFromMenu(group.name, -1)"
+                >
+                  Move group up<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="favorites-menu-item"
+                  :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
+                  @click="moveGroupFromMenu(group.name, 1)"
+                >
+                  Move group down<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
+                </button>
                 <button type="button" role="menuitem" class="favorites-menu-item" @click="removeGroup(group.name)">
                   Delete group
                 </button>
@@ -969,37 +1760,127 @@ function cssEscape(value: string): string {
             class="favorites-list"
             :aria-label="group.name"
           >
-            <li v-for="entry in group.entries" :key="entry.path" class="favorites-item">
+            <li
+              v-for="entry in group.entries"
+              :key="entry.path"
+              class="favorites-item"
+              :data-fav-row="entry.path"
+              :class="{
+                'favorites-item-dragging': drag?.path === entry.path,
+                'favorites-drop-above':
+                  dropAt?.group === group.name &&
+                  dropAt.index === group.entries.indexOf(entry),
+                'favorites-drop-below':
+                  dropAt?.group === group.name &&
+                  dropAt.index === group.entries.length &&
+                  group.entries.indexOf(entry) === group.entries.length - 1,
+              }"
+            >
+              <span
+                v-if="!touchOnly || reordering"
+                class="favorites-handle"
+                :class="{ 'favorites-handle-mode': reordering }"
+                title="Drag to reorder"
+                aria-hidden="true"
+                @pointerdown="onHandleDown($event, entry)"
+              >
+                <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor">
+                  <circle cx="2" cy="2" r="1.25" />
+                  <circle cx="6" cy="2" r="1.25" />
+                  <circle cx="2" cy="7" r="1.25" />
+                  <circle cx="6" cy="7" r="1.25" />
+                  <circle cx="2" cy="12" r="1.25" />
+                  <circle cx="6" cy="12" r="1.25" />
+                </svg>
+              </span>
               <a
+                v-if="!reordering"
                 class="favorites-link"
                 :href="linkFor(entry)"
                 :title="pageId(entry.path) ?? entry.title"
                 :data-fav-link="entry.path"
+                :aria-keyshortcuts="moveChord"
                 @keydown="onViewKey($event, entry)"
                 ><span class="favorites-title">{{ entry.title }}</span
                 ><span v-if="serviceOf(entry)" class="favorites-service"
                   >{{ ' ' }}<span aria-hidden="true">·&nbsp;</span>{{ serviceOf(entry) }}</span
                 ></a
               >
+              <!-- In the mode the title is plain text: a tap there would follow
+                   the link while the reader is arranging rows. -->
+              <span v-else class="favorites-link favorites-link-static"
+                >{{ entry.title
+                }}<span v-if="serviceOf(entry)" class="favorites-service"
+                  >{{ ' ' }}<span aria-hidden="true">·&nbsp;</span>{{ serviceOf(entry) }}</span
+                ></span
+              >
+              <template v-if="reordering">
+                <button
+                  type="button"
+                  class="favorites-step"
+                  :aria-label="`Move ${rowName(entry)} up`"
+                  :aria-disabled="rowCanMove(entry, -1) ? undefined : 'true'"
+                  @click="stepRow(entry, -1)"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 9l4-4 4 4" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="favorites-step"
+                  :aria-label="`Move ${rowName(entry)} down`"
+                  :aria-disabled="rowCanMove(entry, 1) ? undefined : 'true'"
+                  @click="stepRow(entry, 1)"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 5l4 4 4-4" />
+                  </svg>
+                </button>
+              </template>
               <button
+                v-if="!reordering"
                 type="button"
                 class="favorites-actions"
                 :data-fav-actions="entry.path"
                 :aria-label="`Actions for ${rowName(entry)}`"
                 :title="`Actions for ${rowName(entry)}`"
+                :aria-keyshortcuts="moveChord"
                 aria-haspopup="menu"
                 :aria-expanded="menuOpen('row', entry.path)"
                 @click="toggleFor('row', entry.path)"
-                @keydown.down.prevent="openFor('row', entry.path)"
+                @keydown.down.exact.prevent="openFor('row', entry.path)"
                 @keydown="onViewKey($event, entry)"
               >
                 <span class="glyph glyph-ellipsis favorites-actions-glyph" aria-hidden="true" />
               </button>
               <button
+                v-if="!reordering"
                 type="button"
                 class="favorites-remove"
                 :aria-label="`Remove ${rowName(entry)} from Favorites`"
                 :title="`Remove ${rowName(entry)} from Favorites`"
+                :aria-keyshortcuts="moveChord"
                 @click="removeEntry(entry)"
                 @keydown="onViewKey($event, entry)"
               >
@@ -1018,6 +1899,25 @@ function cssEscape(value: string): string {
                 @keydown="onMenuKey($event, entry.path)"
               >
                 <template v-if="openMenu?.level === 'menu'">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="favorites-menu-item"
+                    :aria-disabled="rowCanMove(entry, -1) ? undefined : 'true'"
+                    @click="moveRowFromMenu(entry, -1)"
+                  >
+                    Move up<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="favorites-menu-item"
+                    :aria-disabled="rowCanMove(entry, 1) ? undefined : 'true'"
+                    @click="moveRowFromMenu(entry, 1)"
+                  >
+                    Move down<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
+                  </button>
+                  <hr class="favorites-menu-divider" />
                   <button
                     type="button"
                     role="menuitem"
@@ -1096,6 +1996,27 @@ function cssEscape(value: string): string {
         <kbd v-if="shortcutShown" class="favorites-toast-key" aria-hidden="true">{{ undoKeyChip }}</kbd>
       </div>
       <span class="favorites-live" role="status" aria-live="polite">{{ announcement }}</span>
+      <div
+        v-if="drag"
+        class="favorites-drag-card"
+        aria-hidden="true"
+        :style="{ top: `${drag.y}px`, left: `${drag.x}px` }"
+      >
+        <span class="favorites-handle favorites-handle-card">
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor">
+            <circle cx="2" cy="2" r="1.25" />
+            <circle cx="6" cy="2" r="1.25" />
+            <circle cx="2" cy="7" r="1.25" />
+            <circle cx="6" cy="7" r="1.25" />
+            <circle cx="2" cy="12" r="1.25" />
+            <circle cx="6" cy="12" r="1.25" />
+          </svg>
+        </span>
+        <span class="favorites-drag-title"
+          >{{ drag.title
+          }}<span v-if="drag.service" class="favorites-drag-service"> · {{ drag.service }}</span></span
+        >
+      </div>
     </template>
     <template v-else>
       <button

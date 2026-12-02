@@ -69,10 +69,15 @@
 
   /* Explorer preview: the quiet sidebar text of the Services view (counts, sub-headings, kind group names, carets
      and row text) and of the grouped Favorites view (counts, service names, carets and helper text). On the
-     sidebar surface (`--vp-c-bg-alt`) it is 8.76:1, where `--vp-c-text-2` is 5.21:1, and the Favorites menu and
-     toast put it on `--vp-c-bg` as well. Pinned at 7:1 on the sidebar surface and at AA on the other in
+     sidebar surface (`--vp-c-bg-alt`) it is 8.76:1, where `--vp-c-text-2` is 5.21:1. Pinned at 7:1 there in
      test/theme.test.ts. */
   --explorer-sub: #424650;
+
+  /* The same quiet text, raised onto `--vp-c-bg`: the Favorites menus' label
+     and key hints, the toast's shortcut, the service on a dragged card and the
+     Reorder bar's hint. `--explorer-sub` is tuned for the sidebar surface and
+     reaches only AA on this one in dark mode. Pinned in test/theme.test.ts. */
+  --explorer-sub-raised: #424650;
 
   /* `--explorer-sub` where it sits on a hovered row or group heading
      (`--vp-c-default-soft` over the sidebar, #e7e9ee): 7.77:1. Light needs no
@@ -80,8 +85,8 @@
   --explorer-sub-hover: #424650;
 
   /* The Favorites view bounds its menus, toast and name fields with this, at
-     4.58:1 or more on their own backgrounds. Its quiet text takes
-     `--explorer-sub` above. */
+     4.58:1 or more on their own backgrounds. The quiet text inside them takes
+     `--explorer-sub-raised` above. */
   --fv-edge: #656871;
 }
 
@@ -129,6 +134,10 @@
 
   /* 7.48:1 on the sidebar surface, where `--vp-c-text-2` is 6.45:1. */
   --explorer-sub: #a4a4ad;
+
+  /* Lighter than `--explorer-sub`, which this scheme needs on the raised
+     surfaces: 7.88:1 on `--vp-c-bg`, where `--explorer-sub` is 6.86:1. */
+  --explorer-sub-raised: #b0b0b8;
 
   /* On the hover surface (#1d242b) `--explorer-sub` is 6.34:1; this is 7.28:1
      there and 8.59:1 on the plain sidebar. */

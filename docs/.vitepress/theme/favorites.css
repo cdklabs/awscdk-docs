@@ -428,7 +428,7 @@
 .favorites-menu-label {
   margin: 0;
   padding: 4px 8px;
-  color: var(--explorer-sub);
+  color: var(--explorer-sub-raised);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.5;
@@ -522,7 +522,7 @@
   padding: 1px 4px;
   border: 1px solid var(--fv-edge);
   border-radius: 4px;
-  color: var(--explorer-sub);
+  color: var(--explorer-sub-raised);
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
   line-height: 1.4;
@@ -543,6 +543,9 @@
 .favorites-menu-item:focus-visible,
 .favorites-new-group:focus-visible,
 .favorites-name-input:focus-visible,
+.favorites-reorder:focus-visible,
+.favorites-reorder-done:focus-visible,
+.favorites-step:focus-visible,
 .favorites-undo:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: -2px;

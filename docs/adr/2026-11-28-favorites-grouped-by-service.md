@@ -60,16 +60,19 @@ Ungrouped without failing a build.
 **The view's quiet text takes the Explorer's own token.** Counts, service
 names, carets and helper text are painted with `--explorer-sub`, the token the
 Services view defines for the same job, rather than a second name for the same
-color. Most of it sits on the sidebar surface, where the token reaches 7:1; the
-menu label and the shortcut hint sit on `--vp-c-bg`, where it reaches AA, and a
-test pins both. A hovered or focused row and a hovered group heading are darker
-(`--vp-c-default-soft` over the sidebar), and there `--explorer-sub` drops below
-7:1 in dark mode, so those three take `--explorer-sub-hover` instead. Its light
-value is the same as `--explorer-sub` on purpose, since light mode already
-clears 7:1 there, and a third test pins it at 7:1 on that surface. The menus,
-the toast and the name fields keep their own
-`--fv-edge`, which has no counterpart. So the token outlives either view alone,
-which the Services record now says.
+color. Most of it sits on the sidebar surface, where the token reaches 7:1, and
+a test pins that. Quiet text on a `--vp-c-bg` panel — the menu label, the
+shortcut hint and what
+[favorites in the reader's own order](./2026-11-30-favorites-manual-order.md)
+adds there — takes `--explorer-sub-raised` instead, which that record explains:
+the sidebar token reaches only AA on that surface in dark mode. A hovered or
+focused row and a hovered group heading are darker (`--vp-c-default-soft` over
+the sidebar), and there `--explorer-sub` drops below 7:1 in dark mode, so those
+three take `--explorer-sub-hover` instead. Its light value is the same as
+`--explorer-sub` on purpose, since light mode already clears 7:1 there, and a
+test pins it at 7:1 on that surface. The menus, the toast and the name fields
+keep their own `--fv-edge`, which has no counterpart. So the token outlives
+either view alone, which the Services record now says.
 
 **The service name on a row comes from the sidebar skeleton, not from the map.**
 A row reads `Queue · SQS`, and that second word is the name the Explorer's own
@@ -124,7 +127,9 @@ reader can see beats one they have to learn, and it holds whoever named the
 group: a group the reader made sorts in among the map's. For map groups alone
 that order is also the order of the category list in the map file. Manual order
 is a separate feature with its own storage and its own interaction, and it is
-not in this change.
+not in this change. It has since shipped, and
+[favorites in the reader's own order](./2026-11-30-favorites-manual-order.md)
+narrows this rule to what the reader has not placed by hand.
 
 **The twenty-favorite cap is gone**, with the message on the page star that
 announced it. The grouped list is the reason the cap existed, and it no longer
@@ -166,8 +171,9 @@ start when the reader leaves the view rather than when the offer appears.
   storing the answer, which is what makes the written-back array the whole
   migration. A page the map cannot place keeps no `group` at all, so a category
   added for it later does reach it on the next read.
-- Three keys hold the reader's arrangement, so clearing site data loses the
-  grouping along with the favorites. They are in this browser either way.
+- Four keys hold the reader's arrangement, the group order among them, so
+  clearing site data loses the arrangement along with the favorites. They are
+  in this browser either way.
 - The default sidebar, with the preview off, now lists every favorite in its
   flat section rather than the first twenty. That section is collapsed until
   the reader opens it, and it scrolls with the sidebar, so a long list costs
@@ -212,9 +218,10 @@ start when the reader leaves the view rather than when the offer appears.
   A map group disappears when its last favorite goes, and comes back with the
   next page from that service.
 - The store grew from four operations to a dozen, and undo is a snapshot of the
-  three stored values rather than per-action inverse logic. A snapshot is what
-  makes "Undo" after a group delete restore the favorites, the group name and
-  the alias together, which three separate inverses would have to keep in step.
+  stored values — the favorites, the reader's groups, the aliases and the group
+  order — rather than per-action inverse logic. A snapshot is what makes "Undo"
+  after a group delete restore the favorites, the group name, the alias and the
+  places they held together, which separate inverses would have to keep in step.
 - The view's own code is fetched on demand. Nothing it draws is in the server
   HTML and it renders only on an API page, so the theme loads the component
   with a dynamic import. Measured on the fixture build `npx projen docs:e2e`

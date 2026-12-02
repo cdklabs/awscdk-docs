@@ -8,6 +8,7 @@ import {
   COLLAPSED_GROUPS_STORAGE_KEY,
   COLLAPSED_STORAGE_KEY,
   FavoritesStore,
+  GROUP_ORDER_STORAGE_KEY,
   GROUPS_STORAGE_KEY,
   normalizePath,
   pageId,
@@ -303,8 +304,13 @@ describe('favorite pages', () => {
       const css = readFileSync(resolve(THEME_DIR, 'favorites.css'), 'utf-8');
       expect(css).toContain('var(--vp-c-brand-1)');
       expect(css).toContain('var(--vp-c-bg-soft)');
-      // No hard-coded colors that would break one of the two modes.
-      expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+      // No hex literal anywhere in either of the view's stylesheets: colors
+      // come from theme variables, and the one shadow is written as rgba().
+      for (const file of ['favorites.css', 'favorites-reorder.css']) {
+        expect(readFileSync(resolve(THEME_DIR, file), 'utf-8')).not.toMatch(
+          /#[0-9a-fA-F]{3,8}\b/,
+        );
+      }
     });
 
   });
@@ -485,6 +491,606 @@ describe('favorite pages', () => {
     test('a page in neither list has no service', () => {
       expect(serviceNameFor('/v2/docs/pkg.Thing', sections)).toBeUndefined();
       expect(serviceNameFor('/v2/', sections)).toBeUndefined();
+    });
+  });
+
+  describe('the reader’s own order', () => {
+    const topic = { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' };
+    const fn = { path: '/v2/docs/aws-cdk-lib.aws_lambda.Function', title: 'Function' };
+
+    function withThree(): { store: FavoritesStore; storage: FakeStorage } {
+      const storage = new FakeStorage();
+      const store = new FavoritesStore(storage);
+      store.add(queue);
+      store.add(topic);
+      store.add(bucket);
+      return { store, storage };
+    }
+
+    const shown = (store: FavoritesStore) =>
+      store.grouped().map((group) => [group.name, group.entries.map((e) => e.title)]);
+
+    test('a starred page lands at its A to Z place in its group', () => {
+      const { store } = withThree();
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        ['Storage', ['Bucket']],
+      ]);
+      store.add({ path: '/v2/docs/aws-cdk-lib.aws_sqs.QueuePolicy', title: 'Alarm' });
+      expect(shown(store)[0]).toEqual(['Application integration', ['Alarm', 'Queue', 'Topic']]);
+    });
+
+    test('a group the reader ordered by hand still takes a new row A to Z', () => {
+      const { store } = withThree();
+      store.moveRow(topic.path, -1);
+      expect(shown(store)[0]).toEqual(['Application integration', ['Topic', 'Queue']]);
+      // The rule reads the rows as they stand: Topic is the first that sorts
+      // after Rule, so Rule goes before it, even though the reader put Topic
+      // at the top.
+      store.add({ path: '/v2/docs/aws-cdk-lib.aws_sns.Subscription', title: 'Rule' });
+      expect(shown(store)[0]).toEqual([
+        'Application integration',
+        ['Rule', 'Topic', 'Queue'],
+      ]);
+    });
+
+    test('a row moves inside its group and the array holds the order', () => {
+      const { store, storage } = withThree();
+      expect(store.moveRow(queue.path, 1)).toEqual({
+        title: 'Queue',
+        group: 'Application integration',
+        index: 2,
+        total: 2,
+      });
+      expect(shown(store)[0]).toEqual(['Application integration', ['Topic', 'Queue']]);
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title)).toEqual([
+        'Topic',
+        'Queue',
+        'Bucket',
+      ]);
+    });
+
+    test('a row at a group’s edge crosses into the group beside it', () => {
+      const { store } = withThree();
+      // Last row of the first group, so down lands at the start of the next.
+      expect(store.moveRow(topic.path, 1)).toEqual({
+        title: 'Topic',
+        group: 'Storage',
+        index: 1,
+        total: 2,
+        crossed: true,
+      });
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue']],
+        ['Storage', ['Topic', 'Bucket']],
+      ]);
+      // And back up to the end of the group above.
+      expect(store.moveRow(topic.path, -1)?.index).toBe(2);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        ['Storage', ['Bucket']],
+      ]);
+    });
+
+    test('a step across an edge opens the folded group it lands in', () => {
+      const { store } = withThree();
+      store.setGroupCollapsed('Storage', true);
+      // A row stepped into a folded group would be out of sight, with no link
+      // for the focus to land on.
+      expect(store.moveRow(topic.path, 1)?.crossed).toBe(true);
+      expect(store.isGroupCollapsed('Storage')).toBe(false);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue']],
+        ['Storage', ['Topic', 'Bucket']],
+      ]);
+    });
+
+    test('a page whose group has no rows yet is stored at the end', () => {
+      const { store, storage } = withThree();
+      store.add(fn);
+      // Compute holds no seats in the array, so there is no A to Z place to
+      // take; the grouped view still shows the group in its own.
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Queue', 'Topic', 'Bucket', 'Function']);
+      expect(shown(store).map(([name]) => name)).toEqual([
+        'Application integration',
+        'Compute',
+        'Storage',
+      ]);
+    });
+
+    test('nothing moves past the two ends of the view', () => {
+      const { store } = withThree();
+      expect(store.moveRow(queue.path, -1)).toBeUndefined();
+      expect(store.moveRow(bucket.path, 1)).toBeUndefined();
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        ['Storage', ['Bucket']],
+      ]);
+    });
+
+    test('a drop puts a row where the reader aimed', () => {
+      const { store } = withThree();
+      // Into the group beside it, at its end.
+      expect(store.placeRow(queue.path, 'Storage', 1)).toEqual({
+        title: 'Queue',
+        group: 'Storage',
+        index: 2,
+        total: 2,
+        crossed: true,
+      });
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Topic']],
+        ['Storage', ['Bucket', 'Queue']],
+      ]);
+      // And inside one group, past its own old place.
+      expect(store.placeRow(queue.path, 'Storage', 0)?.index).toBe(1);
+      expect(shown(store)[1]).toEqual(['Storage', ['Queue', 'Bucket']]);
+      // A drop on its own place changes nothing and says nothing.
+      expect(store.placeRow(queue.path, 'Storage', 0)).toBeUndefined();
+    });
+
+    test('a row that changes group sits with its new group in the stored array', () => {
+      const { store, storage } = withThree();
+      const titles = () =>
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title);
+      expect(titles()).toEqual(['Queue', 'Topic', 'Bucket']);
+
+      // Topic is the last row of the first group, so one step down carries it
+      // into Storage, where it takes the seat beside Bucket.
+      expect(store.moveRow(topic.path, 1)?.crossed).toBe(true);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue']],
+        ['Storage', ['Topic', 'Bucket']],
+      ]);
+      expect(titles()).toEqual(['Queue', 'Topic', 'Bucket']);
+    });
+
+    test('a row that joins a middle group takes the seat beside it, not the end', () => {
+      const storage = new FakeStorage();
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: fn.path, title: 'Function', group: 'Compute' },
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+
+      // Queue is alone in the first group, so one step down carries it into
+      // Compute, which sits between the other two in the array.
+      expect(store.moveRow(queue.path, 1)?.crossed).toBe(true);
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Queue', 'Function', 'Bucket']);
+    });
+
+    test('a drop inside a group keeps that group together in the stored array', () => {
+      const { store, storage } = withThree();
+      // Queue and Topic are in one group, Bucket in another: moving Topic to
+      // the top of its own group must not push Queue past Bucket.
+      expect(store.placeRow(topic.path, 'Application integration', 0)?.index).toBe(1);
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title)).toEqual([
+        'Topic',
+        'Queue',
+        'Bucket',
+      ]);
+    });
+
+    test('a drop inside a group leaves the other groups’ seats alone', () => {
+      const storage = new FakeStorage();
+      // Application integration's two rows sit either side of Storage's row.
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: topic.path, title: 'Topic', group: 'Application integration' },
+        ]),
+      );
+      storage.setItem(
+        GROUP_ORDER_STORAGE_KEY,
+        JSON.stringify(['Application integration', 'Storage']),
+      );
+      const store = new FavoritesStore(storage);
+
+      expect(store.placeRow(queue.path, 'Application integration', 2)?.index).toBe(2);
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Topic', 'Bucket', 'Queue']);
+    });
+
+    test('a drop into Ungrouped takes it like any group', () => {
+      const { store } = withThree();
+      expect(store.placeRow(bucket.path, null, 0)?.group).toBe(UNGROUPED);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        [UNGROUPED, ['Bucket']],
+      ]);
+    });
+
+    test('a drop inside Ungrouped leaves the group field alone, so the map can still place it', () => {
+      const storage = new FakeStorage();
+      const store = new FavoritesStore(storage);
+      // Two pages the map cannot place, so both sit in Ungrouped unasked.
+      store.add({ path: '/v2/docs/aws-cdk-lib.aws_scn.Thing', title: 'Thing' });
+      store.add({ path: '/v2/docs/aws-cdk-lib.aws_scn.Other', title: 'Other' });
+      expect(store.placeRow('/v2/docs/aws-cdk-lib.aws_scn.Thing', null, 0)?.group).toBe(UNGROUPED);
+
+      expect(shown(store)).toEqual([[UNGROUPED, ['Thing', 'Other']]]);
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!)).toEqual([
+        { path: '/v2/docs/aws-cdk-lib.aws_scn.Thing', title: 'Thing' },
+        { path: '/v2/docs/aws-cdk-lib.aws_scn.Other', title: 'Other' },
+      ]);
+    });
+
+    test('a group moves one place and the order is stored', () => {
+      const { store, storage } = withThree();
+      expect(store.moveGroup('Storage', -1)).toEqual({
+        title: 'Storage',
+        group: 'Storage',
+        index: 1,
+        total: 2,
+      });
+      expect(shown(store).map(([name]) => name)).toEqual([
+        'Storage',
+        'Application integration',
+      ]);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Storage',
+        'Application integration',
+      ]);
+      expect(store.moveGroup('Storage', -1)).toBeUndefined();
+    });
+
+    test('the Move to group list follows the reader’s group order', () => {
+      const { store } = withThree();
+      expect(store.groupNames()).toEqual(['Application integration', 'Storage']);
+      store.moveGroup('Storage', -1);
+      expect(store.groupNames()).toEqual(['Storage', 'Application integration']);
+    });
+
+    test('Ungrouped stays last and never moves', () => {
+      const { store } = withThree();
+      store.move(bucket.path, null);
+      expect(shown(store).map(([name]) => name)).toEqual([
+        'Application integration',
+        UNGROUPED,
+      ]);
+      expect(store.moveGroup(UNGROUPED, -1)).toBeUndefined();
+    });
+
+    test('a rename keeps the group where the reader put it', () => {
+      const { store } = withThree();
+      store.moveGroup('Storage', -1);
+      store.renameGroup('Storage', 'Zulu');
+      expect(shown(store).map(([name]) => name)).toEqual(['Zulu', 'Application integration']);
+    });
+
+    test('a deleted group’s rows go to the end of Ungrouped in their order', () => {
+      const { store, storage } = withThree();
+      store.add(fn);
+      store.move(fn.path, null);
+      store.deleteGroup('Application integration');
+      expect(shown(store)).toEqual([
+        ['Storage', ['Bucket']],
+        [UNGROUPED, ['Function', 'Queue', 'Topic']],
+      ]);
+      // And they take the seats Ungrouped already holds, so it reads as one run
+      // of rows in the flat list.
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title)).toEqual(
+        ['Bucket', 'Function', 'Queue', 'Topic'],
+      );
+    });
+
+    test('a deleted group’s rows join Ungrouped’s seats, not the end of the array', () => {
+      const storage = new FakeStorage();
+      // Ungrouped's row sits before the other groups in the array, so its seats
+      // and the array's end are different places.
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: '/v2/docs/aws-cdk-lib.aws_scn.Thing', title: 'Thing', group: null },
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+        ]),
+      );
+      storage.setItem(
+        GROUP_ORDER_STORAGE_KEY,
+        JSON.stringify(['Application integration', 'Storage']),
+      );
+      const store = new FavoritesStore(storage);
+
+      store.deleteGroup('Application integration');
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Thing', 'Queue', 'Bucket']);
+    });
+
+    test('rows a deleted group sheds keep Ungrouped together in the array', () => {
+      const { store, storage } = withThree();
+      // A group the reader made, with a row moved into it, takes a seat after
+      // the rows that were there.
+      store.createGroup('Zebra');
+      store.move(bucket.path, 'Zebra');
+      store.move(queue.path, null);
+      store.deleteGroup('Application integration');
+
+      // Bucket holds the seat it had, and the two rows Ungrouped gains sit
+      // together after the row already there.
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Bucket', 'Queue', 'Topic']);
+      expect(shown(store)).toEqual([
+        ['Zebra', ['Bucket']],
+        [UNGROUPED, ['Queue', 'Topic']],
+      ]);
+    });
+
+    test('Undo puts a row and a group back where they were', () => {
+      const { store } = withThree();
+      const undo = store.snapshot();
+      store.moveRow(queue.path, 1);
+      store.moveGroup('Storage', -1);
+      store.restore(undo);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        ['Storage', ['Bucket']],
+      ]);
+    });
+
+    test('favorites with no stored group order keep the A to Z order on first load', () => {
+      const storage = new FakeStorage();
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: topic.path, title: 'Topic', group: 'Application integration' },
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue', 'Topic']],
+        ['Storage', ['Bucket']],
+      ]);
+      // Written once, so the next load reads an order rather than making one.
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Application integration',
+        'Storage',
+      ]);
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title)).toEqual([
+        'Queue',
+        'Topic',
+        'Bucket',
+      ]);
+    });
+
+    test('an order key that is not an array is rebuilt, leaving the rows alone', () => {
+      const { store, storage } = withThree();
+      store.moveRow(queue.path, 1);
+      storage.setItem(GROUP_ORDER_STORAGE_KEY, '"nonsense"');
+      const next = new FavoritesStore(storage);
+      expect(shown(next)).toEqual([
+        ['Application integration', ['Topic', 'Queue']],
+        ['Storage', ['Bucket']],
+      ]);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Application integration',
+        'Storage',
+      ]);
+    });
+
+    test('a name in the order that no group answers to is dropped on the next write', () => {
+      const { storage } = withThree();
+      storage.setItem(
+        GROUP_ORDER_STORAGE_KEY,
+        JSON.stringify(['Storage', 'Gone', 'Application integration']),
+      );
+      const next = new FavoritesStore(storage);
+      next.moveRow(queue.path, 1);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Storage',
+        'Application integration',
+      ]);
+      expect(shown(next).map(([name]) => name)).toEqual(['Storage', 'Application integration']);
+    });
+
+    test('a stored group that spells Ungrouped in another case is that group', () => {
+      const storage = new FakeStorage();
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: '/v2/docs/aws-cdk-lib.aws_sns.Thing', title: 'Thing', group: 'ungrouped' },
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+          { path: bucket.path, title: 'Bucket', group: null },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Queue']],
+        ['Ungrouped', ['Bucket', 'Thing']],
+      ]);
+      // The rows of Ungrouped are gathered by its exact name, so a variant left
+      // standing would sit outside its seats and be written over by a reseat.
+      store.deleteGroup('Application integration');
+      expect(shown(store)).toEqual([['Ungrouped', ['Bucket', 'Thing', 'Queue']]]);
+    });
+
+    test('two spellings of one group name are one group', () => {
+      const storage = new FakeStorage();
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: queue.path, title: 'Queue', group: 'storage' },
+          { path: topic.path, title: 'Topic', group: 'storage' },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+      expect(shown(store)).toEqual([['Storage', ['Bucket', 'Queue', 'Topic']]]);
+
+      // Two groups overlapping seats would lose a row here and store another twice.
+      store.moveRow(topic.path, -1);
+      expect(shown(store)).toEqual([['Storage', ['Bucket', 'Topic', 'Queue']]]);
+      const paths = (JSON.parse(storage.getItem(STORAGE_KEY)!) as { path: string }[]).map(
+        (e) => e.path,
+      );
+      expect([...paths].sort()).toEqual([bucket.path, queue.path, topic.path].sort());
+    });
+
+    test('a stored spelling gives way to the one the map places rows under', () => {
+      const storage = new FakeStorage();
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: bucket.path, title: 'Bucket', group: 'storage' },
+          { path: '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy', title: 'BucketPolicy' },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+      expect(shown(store)).toEqual([['Storage', ['Bucket', 'BucketPolicy']]]);
+
+      store.moveRow(bucket.path, 1);
+      expect(shown(store)).toEqual([['Storage', ['BucketPolicy', 'Bucket']]]);
+      const paths = (JSON.parse(storage.getItem(STORAGE_KEY)!) as { path: string }[]).map(
+        (e) => e.path,
+      );
+      expect([...paths].sort()).toEqual(
+        [bucket.path, '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy'].sort(),
+      );
+    });
+
+    test('a stored spelling gives way to the reader’s own group spelling', () => {
+      const storage = new FakeStorage();
+      storage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(['storage']));
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy', title: 'BucketPolicy' },
+        ]),
+      );
+      const store = new FavoritesStore(storage);
+      // The reader named the group, so the rows the map places join it rather
+      // than standing up a second group of the same name.
+      expect(shown(store)).toEqual([['storage', ['Bucket', 'BucketPolicy']]]);
+    });
+
+    test('a reader with no favorites gets nothing written', () => {
+      const storage = new FakeStorage();
+      new FavoritesStore(storage);
+      expect(storage.getItem(STORAGE_KEY)).toBeNull();
+      expect(storage.getItem(GROUP_ORDER_STORAGE_KEY)).toBeNull();
+    });
+
+    test('a group kept after unstarring everything is written into the order', () => {
+      const storage = new FakeStorage();
+      storage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(['Mine']));
+      new FavoritesStore(storage);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual(['Mine']);
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!)).toEqual([]);
+    });
+
+    test('a storage that refuses to read leaves the store working, in memory', () => {
+      const refusing: StorageLike = {
+        getItem() {
+          throw new Error('storage is blocked');
+        },
+        setItem() {
+          throw new Error('storage is blocked');
+        },
+      };
+
+      const store = new FavoritesStore(refusing);
+      expect(store.list()).toEqual([]);
+      store.add(queue);
+      expect(shown(store)).toEqual([['Application integration', ['Queue']]]);
+    });
+
+    test('a group the map adds on load takes its A to Z place at once', () => {
+      const storage = new FakeStorage();
+      storage.setItem(STORAGE_KEY, JSON.stringify([bucket, queue]));
+      storage.setItem(GROUP_ORDER_STORAGE_KEY, JSON.stringify(['Storage']));
+
+      // Application integration is the map's answer for Queue and is not in
+      // the stored order, so it takes its place by name rather than sitting last.
+      const store = new FavoritesStore(storage);
+      expect(shown(store).map(([name]) => name)).toEqual(['Application integration', 'Storage']);
+    });
+
+    test('a row the map places on a later load takes its A to Z seat', () => {
+      const storage = new FakeStorage();
+      // Alarm was starred while the map could not place it, so it kept no group
+      // and sat with the ungrouped rows, after Storage's.
+      storage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { path: queue.path, title: 'Queue', group: 'Application integration' },
+          { path: bucket.path, title: 'Bucket', group: 'Storage' },
+          { path: '/v2/docs/aws-cdk-lib.aws_sqs.QueuePolicy', title: 'Alarm' },
+        ]),
+      );
+      storage.setItem(
+        GROUP_ORDER_STORAGE_KEY,
+        JSON.stringify(['Application integration', 'Storage']),
+      );
+
+      const store = new FavoritesStore(storage);
+      expect(shown(store)).toEqual([
+        ['Application integration', ['Alarm', 'Queue']],
+        ['Storage', ['Bucket']],
+      ]);
+      expect(
+        JSON.parse(storage.getItem(STORAGE_KEY)!).map((e: { title: string }) => e.title),
+      ).toEqual(['Alarm', 'Queue', 'Bucket']);
+    });
+
+    test('a reorder in another tab arrives on reload, and is not written back over', () => {
+      const { store, storage } = withThree();
+      const other = new FavoritesStore(storage);
+      other.moveGroup('Storage', -1);
+
+      const before = store.revision();
+      store.reload();
+      expect(shown(store).map(([name]) => name)).toEqual(['Storage', 'Application integration']);
+      expect(store.revision()).not.toBe(before);
+
+      // The reloaded tab's own next write keeps the order it just read.
+      store.moveRow(queue.path, 1);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Storage',
+        'Application integration',
+      ]);
+    });
+
+    test('a group an older tab adds takes its A to Z place on reload', () => {
+      const { store, storage } = withThree();
+      // A tab on the previous theme appends a Lambda page and writes no group
+      // order, so the group arrives unplaced.
+      const saved = JSON.parse(storage.getItem(STORAGE_KEY)!);
+      storage.setItem(STORAGE_KEY, JSON.stringify([...saved, { path: fn.path, title: fn.title }]));
+
+      store.reload();
+      expect(shown(store).map(([name]) => name)).toEqual([
+        'Application integration',
+        'Compute',
+        'Storage',
+      ]);
+    });
+
+    test('a group that loses its last row and gets one back takes its A to Z place', () => {
+      const { store, storage } = withThree();
+      store.moveGroup('Storage', -1);
+      store.remove(bucket.path);
+      store.add(bucket);
+      expect(shown(store).map(([name]) => name)).toEqual(['Application integration', 'Storage']);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual([
+        'Application integration',
+        'Storage',
+      ]);
     });
   });
 

@@ -1,0 +1,411 @@
+/*
+  Reordering in the Favorites view: the drag handle, the dragged card, the drop
+  line, the menu key hints and Reorder mode.
+
+  Its own file to keep favorites.css readable. VitePress builds one stylesheet
+  for the whole site, so where a rule is imported does not change what a page
+  downloads; FavoritesList.vue imports this one because it is the only
+  component whose markup these rules match.
+*/
+
+/* The key that does the same as the item, on the right of it. The view leaves
+   it out where there are no keys to press, as it does the toast's shortcut. */
+.favorites-menu-key {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--explorer-sub-raised);
+  font-size: 12px;
+}
+
+/* The hover surface under an item is darker than the panel the token is tuned
+   for, where it drops under 7:1 in dark mode, so the hint takes the body color
+   there. */
+.favorites-menu-item:hover .favorites-menu-key {
+  color: var(--vp-c-text-1);
+}
+
+/* An item with nowhere to move to stays in the arrow-key order and says so. */
+.favorites-menu-item[aria-disabled="true"] {
+  color: var(--vp-c-text-3);
+  cursor: default;
+}
+
+/* ---------- Reordering: handle, card and drop line ---------- */
+
+/* The grip sits in the row's own left padding, so the title does not move for
+   it. It appears with the row's other controls and is not a tab stop: the
+   keyboard moves rows with Alt and the arrows. */
+.favorites-grouped .favorites-handle {
+  position: absolute;
+  top: 3.5px;
+  left: 0;
+  display: inline-flex;
+  width: 16px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--vp-c-text-2);
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+}
+
+.favorites-grouped .favorites-item:hover .favorites-handle,
+.favorites-grouped .favorites-item:focus-within .favorites-handle {
+  opacity: 1;
+}
+
+.favorites-grouped .favorites-handle:hover {
+  background-color: var(--vp-c-default-soft);
+  color: var(--vp-c-text-1);
+}
+
+/* The grip is 16px of ink, and a pointer target wants 24. The area grows to
+   the left, into the column's own margin, so it never reaches the row link. */
+.favorites-grouped .favorites-handle::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0 -2px -8px;
+}
+
+/* The row keeps its place in the list while the card carries it, so the list
+   does not jump under the reader's hand. */
+.favorites-item-dragging {
+  opacity: 0.4;
+}
+
+.favorites-item-dragging .favorites-actions,
+.favorites-item-dragging .favorites-remove {
+  visibility: hidden;
+}
+
+/* The card follows the pointer. Fixed, so the sidebar can scroll under it; its
+   left comes from the view's own column, which the script measures. */
+.favorites-drag-card {
+  position: fixed;
+  left: 24px;
+  z-index: 30;
+  display: flex;
+  width: 216px;
+  min-height: 31px;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 15px;
+  border: 1px solid var(--fv-edge);
+  border-radius: 4px;
+  background-color: var(--vp-c-bg);
+  box-shadow: 0 4px 16px rgba(0, 7, 22, 0.22);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* While a row is in hand the whole page says so: the card cannot carry the
+   cursor itself, taking no pointer events, and a drag that leaves the sidebar
+   should not pick up the hand or the I-beam under it. */
+:root:has(.favorites-drag-card),
+:root:has(.favorites-drag-card) * {
+  cursor: grabbing !important;
+}
+
+/* The card's own grip, which the row rule would otherwise keep hidden. It stays
+   in the card's left padding, so the title does not shift for it. */
+.favorites-drag-card .favorites-handle-card {
+  opacity: 1;
+  color: var(--vp-c-text-1);
+}
+
+.favorites-drag-title {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--vp-c-text-1);
+  overflow-wrap: anywhere;
+}
+
+.favorites-drag-service {
+  font-size: 12px;
+  color: var(--explorer-sub-raised);
+}
+
+/* The line sits on the boundary between two rows and takes no space, so the
+   list does not shift while the reader aims. A ring marks the end it starts
+   from, which is what the eye follows while the pointer moves. */
+.favorites-drop-above::before,
+.favorites-drop-below::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--vp-c-brand-1);
+}
+
+.favorites-drop-above::after,
+.favorites-drop-below::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--vp-c-brand-1);
+  border-radius: 50%;
+  background-color: var(--vp-c-bg-alt);
+}
+
+.favorites-drop-above::before {
+  top: -1px;
+}
+
+.favorites-drop-above::after {
+  top: -4px;
+}
+
+.favorites-drop-below::before {
+  bottom: -1px;
+}
+
+.favorites-drop-below::after {
+  bottom: -4px;
+}
+
+/* Forced colors flatten a background to the canvas, and the line is nothing
+   but a background, so it is painted with a system color instead. The ring
+   beside it is a border, which forced colors keep. */
+@media (forced-colors: active) {
+  .favorites-drop-above::before,
+  .favorites-drop-below::before {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}
+
+/* A folded or empty group takes the row as a whole, so its heading says so. */
+.favorites-group-target .favorites-group-head {
+  border-radius: 4px;
+  background-color: var(--vp-c-brand-soft);
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+}
+
+/* ---------- Reordering: the tools line and Reorder mode ---------- */
+
+/* While the bar is pinned, the sidebar keeps its height clear so a focused
+   control is never scrolled under it. Two other writers reach this property:
+   the grouped view sets it to 0, and the sticky headings write it inline, so
+   this rule takes both with the narrower selector and reads the bar's measured
+   height from a property of its own. */
+.VPSidebar:has(.favorites-grouped):has(.favorites-reorder-bar) {
+  scroll-padding-top: var(--fv-reorder-pad, 56px) !important;
+}
+
+/* Reorder is for a screen with no hover, and for a window below the drawer
+   breakpoint; elsewhere the handle, the keys and the menu items do the job.
+   Wherever it is shown the head wraps, so the heading keeps the first line and
+   the two tools share the second: the three of them do not fit the sidebar's
+   256px column on one line at any width. */
+.favorites-reorder {
+  display: none;
+}
+
+@media (max-width: 959px), (hover: none) {
+  .favorites-grouped .favorites-view-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .favorites-grouped .favorites-static-heading {
+    width: 100%;
+  }
+
+  .favorites-grouped .favorites-new-group {
+    margin-left: 0;
+  }
+
+  /* Shown on a screen with no hover, which has no handle to reveal and no
+     keys to press, and in a window narrow enough for the drawer. The heading
+     takes the first line and the two tools share the second, left aligned:
+     the head's own spacing would otherwise push them apart. */
+  .favorites-grouped .favorites-reorder {
+    display: inline-flex;
+    position: relative;
+    margin-right: auto;
+  }
+
+  /* The same finger-sized area the other tools take, kept inside the button's
+     left edge so the 8px gap to New group's area stays. */
+  .favorites-grouped .favorites-reorder::before {
+    content: '';
+    position: absolute;
+    inset: -6px -8px -6px 0;
+  }
+}
+
+.favorites-reorder {
+  height: 28px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--vp-c-brand-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.favorites-reorder:hover {
+  background-color: var(--vp-c-default-soft);
+}
+
+/* The bar replaces the tools line and stays in sight while the reader works
+   down a long list. */
+.favorites-reorder-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--fv-edge);
+  border-radius: 8px;
+  background-color: var(--vp-c-bg);
+}
+
+.favorites-reorder-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.favorites-reorder-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.favorites-reorder-hint {
+  font-size: 12px;
+  color: var(--explorer-sub-raised);
+}
+
+.favorites-reorder-done {
+  position: relative;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 4px;
+  color: var(--vp-c-brand-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.favorites-reorder-done::before {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+}
+
+/* The arrow buttons sit where the row's own controls were. */
+.favorites-step {
+  position: relative;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--vp-c-text-2);
+}
+
+.favorites-step + .favorites-step {
+  margin-left: 16px;
+}
+
+.favorites-step::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+/* The first step button of a heading sits 2px from the toggle, so its overlay
+   stops at that gap: reaching 8px there would turn a tap on the end of a group
+   name into a move. It still leaves a 38x44 area. */
+.favorites-grouped .favorites-group-toggle + .favorites-step::before {
+  left: -2px;
+}
+
+.favorites-step[aria-disabled='true'] {
+  color: var(--vp-c-text-3);
+  cursor: default;
+}
+
+/* Forced colors replace author colors, and aria-disabled gets none of the
+   browser's own GrayText the way a disabled control does, so a control with
+   nowhere to go would look live there. */
+@media (forced-colors: active) {
+  .favorites-step[aria-disabled='true'],
+  .favorites-menu-item[aria-disabled='true'] {
+    forced-color-adjust: none;
+    color: GrayText;
+  }
+}
+
+/* In the mode the handle is always there and takes a finger-sized area. Its own
+   box is what the area grows from, so it does not reach over the row. */
+.favorites-grouped .favorites-handle-mode {
+  position: relative;
+  top: 0;
+  width: 16px;
+  height: 28px;
+  opacity: 1;
+}
+
+.favorites-grouped .favorites-handle-mode::before {
+  content: '';
+  position: absolute;
+  inset: -8px -14px;
+}
+
+/* In the mode the title is text, so it drops the link's hover styling with its
+   link role. */
+.favorites-link-static {
+  cursor: default;
+}
+
+.favorites-grouped .favorites-link.favorites-link-static:hover {
+  color: var(--vp-c-text-1);
+  text-decoration: none;
+}
+
+@media (max-width: 959px), (hover: none) {
+  /* Rows and headings grow so the 44px areas of the buttons inside them do not
+     reach into the row next door. The mode is the only thing that draws those
+     buttons, so these rules apply wherever it runs. */
+  .favorites-grouped .favorites-item:has(.favorites-step) {
+    min-height: 44px;
+  }
+
+  .favorites-grouped .favorites-group-head:has(.favorites-step) {
+    min-height: 44px;
+  }
+
+  /* With the arrow buttons beside it a long name wraps, so the heading reads as
+     text with the caret beside it: the count then follows the name's last line
+     instead of floating next to the block. */
+  .favorites-grouped .favorites-group-head:has(.favorites-step) .favorites-group-toggle {
+    display: block;
+    position: relative;
+    padding: 12px 4px 12px 20px;
+  }
+
+  .favorites-grouped .favorites-group-head:has(.favorites-step) .favorites-caret {
+    position: absolute;
+    top: 14px;
+    left: 4px;
+  }
+
+  .favorites-grouped .favorites-group-head:has(.favorites-step) .favorites-group-count {
+    margin-left: 6px;
+  }
+}
