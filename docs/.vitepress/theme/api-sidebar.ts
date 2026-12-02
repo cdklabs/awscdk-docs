@@ -150,6 +150,11 @@ export interface ApiSidebarNode {
   readonly ownChunk?: string;
   /** A module row of the Packages view: a fold row named by its module id, in the code font. Client-derived only. */
   readonly packageModule?: boolean;
+  /**
+   * On a package heading, set while the package's own rows or any of its modules' rows are not loaded yet, so a
+   * filtered heading shows no count until every row it would count is here. Client-derived only.
+   */
+  readonly rowsPending?: boolean;
   readonly items?: ApiSidebarNode[];
 }
 
@@ -396,6 +401,13 @@ export function activeAncestorKeys(
   return keys;
 }
 
+/** Whether a filter term names a package: its whole id, or its name after the scope (`aws-codestar-alpha`). */
+export function namesPackage(id: string, term: string): boolean {
+  const wanted = term.toLowerCase();
+  const name = id.toLowerCase();
+  return wanted === name || (name.startsWith('@') && wanted === name.slice(name.indexOf('/') + 1));
+}
+
 /**
  * Prune a sidebar tree down to entries matching every query term (AND), for the
  * in-sidebar symbol filter. A term is satisfied for a node when it matches the
@@ -425,12 +437,15 @@ export function filterSidebarTree(
     // a row that shows a short id under its label (`assertions`) matches on that id rather than on the full section
     // name, which it never shows. A library heading of the Framework view is no row and holds no rows of its own,
     // so its name matches nothing: it stays only while one of its rows does.
-    const remaining = node.library
-      ? terms
-      : terms.filter(
-        (term) =>
-          !termMatches(node.subtext ?? node.text, term) && !(node.label !== undefined && termMatches(node.label, term)),
-      );
+    // A package heading of the Packages view is met only by a term that names the package: its whole id or the
+    // name after the `@aws-cdk/` scope. Words most package ids share (`aws`, `cdk`, `alpha`) would otherwise keep
+    // every row of nearly every package.
+    const meets = (term: string): boolean => {
+      if (node.library) return false;
+      if (node.packageHeading) return namesPackage(node.text, term);
+      return termMatches(node.subtext ?? node.text, term) || (node.label !== undefined && termMatches(node.label, term));
+    };
+    const remaining = terms.filter((term) => !meets(term));
     if (remaining.length === 0) {
       out.push(node);
       continue;
@@ -1115,11 +1130,14 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
         items.push({ text: PACKAGE_MODULES_PART, part: true, count: moduleRows.length, items: moduleRows });
       }
       const count = (root?.count ?? 0) + modules.reduce((sum, module) => sum + module.count, 0);
+      const ownPending = root !== undefined && !rootLoaded;
+      const pending = ownPending || modules.some((module) => isUnloadedChunk(module.section));
       return {
         text: shown,
         packageHeading: true,
         count,
-        ...(root !== undefined && !rootLoaded ? { ownChunk: root.section.chunk } : {}),
+        ...(root !== undefined && ownPending ? { ownChunk: root.section.chunk } : {}),
+        ...(pending ? { rowsPending: true } : {}),
         items,
       };
     });

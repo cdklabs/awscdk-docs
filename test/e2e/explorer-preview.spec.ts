@@ -2046,6 +2046,8 @@ test.describe('explorer preview Packages view', () => {
     await expect(status).toHaveAttribute('role', 'status');
     await expect(status).toContainText('Could not load this list.');
     const retry = item.getByRole('button', { name: 'Try again' });
+    // The retry says which list it fetches.
+    await expect(retry).toHaveAccessibleDescription(/^aws_sns, /);
     fail = false;
     await retry.click();
     await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();

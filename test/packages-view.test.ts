@@ -283,9 +283,17 @@ describe('packagesViewTree', () => {
     const s3 = filterSidebarTree(view, ['interfaces.aws_s3'], match);
     expect(texts(s3[0].items)).toEqual(['interfaces.aws_s3']);
     expect(texts(s3[0].items![0].items)).toEqual(['IBucketRef']);
-    const alpha = filterSidebarTree(view, ['s3tables'], match);
-    expect(texts(alpha)).toEqual(['@aws-cdk/aws-s3tables-alpha']);
-    expect(typeRowCount(alpha[0].items!)).toBe(1);
+    for (const term of ['aws-s3tables-alpha', '@aws-cdk/aws-s3tables-alpha', 'AWS-S3TABLES-ALPHA']) {
+      const alpha = filterSidebarTree(view, [term], match);
+      expect(texts(alpha)).toEqual(['@aws-cdk/aws-s3tables-alpha']);
+      expect(typeRowCount(alpha[0].items!)).toBe(1);
+    }
+    // A word many package ids share is no package name: it keeps only the rows it matches.
+    expect(filterSidebarTree(view, ['alpha'], match)).toEqual([]);
+    const aws = filterSidebarTree(view, ['aws'], match);
+    expect(texts(aws)).toEqual(['aws-cdk-lib']);
+    expect(texts(aws[0].items)).toEqual(['aws_s3', 'interfaces.aws_s3']);
+    expect(filterSidebarTree(view, ['s3tables'], match)).toEqual([]);
     // A package term and a row term together.
     const both = filterSidebarTree(view, ['constructs', 'construct'], match);
     expect(texts(both)).toEqual(['constructs']);

@@ -77,7 +77,9 @@ const count = computed(() => {
   const listView = ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value;
   if (!listView || props.node.count === undefined) return undefined;
   if (ctx.filtering.value && (props.node.packageHeading || props.node.packageModule)) {
-    return isUnloadedChunk(props.node) ? undefined : typeRowCount(props.node.items ?? []);
+    // No count until every row it would count is here, as for a service still in flight.
+    if (isUnloadedChunk(props.node) || props.node.rowsPending) return undefined;
+    return typeRowCount(props.node.items ?? []);
   }
   if (ctx.filtering.value && isGroup.value && !props.node.kindGroup) {
     // A name match keeps a service whose chunk is still in flight; no count until its rows are here.
@@ -240,6 +242,11 @@ watch(
 // focus moves to the row's own button, and back to the new retry if the
 // fetch fails again.
 const moduleRetryEl = ref<HTMLElement | null>(null);
+// The id the retry is described by: the module row's own button, by package id and module id (the package id is
+// the first segment of the row's key), so each `Try again` says which list it fetches.
+const moduleRowId = computed(() =>
+  props.node.packageModule ? `api-sidebar-module-${props.parentKey.split("\u0000")[0]}-${props.node.text}` : undefined,
+);
 const moduleRetrying = ref(false);
 const moduleWaiting = computed(() => !!props.node.packageModule && open.value && isUnloadedChunk(props.node));
 const moduleFailed = computed(
@@ -455,6 +462,7 @@ onBeforeUnmount(() => {
     <button
       v-if="isGroup"
       ref="headingEl"
+      :id="moduleRowId"
       type="button"
       class="api-sidebar-group"
       :aria-expanded="open"
@@ -508,6 +516,7 @@ onBeforeUnmount(() => {
           ref="moduleRetryEl"
           type="button"
           class="api-sidebar-retry"
+          :aria-describedby="moduleRowId"
           @click="retryModule"
         >
           Try again

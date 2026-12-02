@@ -304,6 +304,14 @@ describe('API page layout', () => {
       const withoutModules = skeleton.map(({ packageModules: _packageModules, ...root }: any) => root);
       const gzip = (value: unknown): number => gzipSync(JSON.stringify(value)).length;
       expect(gzip(skeleton)).toBeLessThanOrEqual(gzip(withoutModules) * 1.1);
+      // The Packages view's module row counts ride in the same skeleton every reader downloads; bound them on their
+      // own, against the skeleton without them. On this four-package build they add 12.4% (14.5% on the full module
+      // set, 12.4 KB to 14.2 KB); the bound leaves a little room.
+      const withoutModuleRows = skeleton.map((root: any) => ({
+        ...root,
+        items: root.items.map(({ moduleRows: _moduleRows, ...section }: any) => section),
+      }));
+      expect(gzip(skeleton)).toBeLessThanOrEqual(gzip(withoutModuleRows) * 1.15);
 
       const chunksDir = join(publicDir, 'api-sidebar', 'chunks');
       const sizes = readdirSync(chunksDir).map((file) => {
