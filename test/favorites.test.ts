@@ -986,6 +986,14 @@ describe('favorite pages', () => {
       expect(storage.getItem(GROUP_ORDER_STORAGE_KEY)).toBeNull();
     });
 
+    test('a group kept after unstarring everything is written into the order', () => {
+      const storage = new FakeStorage();
+      storage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(['Mine']));
+      new FavoritesStore(storage);
+      expect(JSON.parse(storage.getItem(GROUP_ORDER_STORAGE_KEY)!)).toEqual(['Mine']);
+      expect(JSON.parse(storage.getItem(STORAGE_KEY)!)).toEqual([]);
+    });
+
     test('a storage that refuses to read leaves the store working, in memory', () => {
       const refusing: StorageLike = {
         getItem() {

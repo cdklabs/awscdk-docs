@@ -38,7 +38,9 @@ order key marks favorites saved without one. The store then sorts the entries
 into the order the grouped view showed for them — groups A to Z, Ungrouped
 last, rows A to Z — writes the array back and writes the order. The grouped
 view shows the same list it showed before, and the key's presence says the work
-is done. A reader with no favorites gets nothing written at all.
+is done. A reader with no favorites and no groups of their own gets nothing
+written at all; a reader who kept a group after unstarring everything has that
+group name written, so the group they made outlives the rows.
 
 **One insertion rule for everything the reader did not place.** A favorite
 added with the page star, and a row sent somewhere by `Move to group…`, goes to
