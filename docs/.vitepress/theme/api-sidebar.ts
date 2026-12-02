@@ -206,6 +206,12 @@ export function chunkAsset(chunk: string): string {
   return `/api-sidebar/chunks/${chunk}`;
 }
 
+/** The first segment of a group key: the text of its root node (a package id in the Packages view). */
+export function rootKeyOf(key: string): string {
+  const end = key.indexOf(KEY_SEP);
+  return end === -1 ? key : key.slice(0, end);
+}
+
 /** Stable key for a group node: the path of its ancestor texts. */
 export function groupKey(parentKey: string, text: string): string {
   return parentKey ? `${parentKey}${KEY_SEP}${text}` : text;

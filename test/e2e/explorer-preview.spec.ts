@@ -1964,8 +1964,12 @@ test.describe('explorer preview Packages view', () => {
     await expect(sns).toHaveAttribute('aria-expanded', 'false');
     await expect(sns).toHaveAccessibleName(`aws_sns, ${await countOf(sns)} types`);
     expect(await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
-    // The first render fetched no chunk but the page's own (`aws_sqs`, which opens for the page).
+    // The first render fetched no chunk but the page's own (`aws_sqs`, which opens for the page). The `sqs` entry is
+    // the control that the listener sees chunk requests at all. With the reader at `aws_sqs`, the pinned
+    // `aws-cdk-lib` heading fetched nothing: its own rows load only when their place is in view.
+    expect(chunks).toContain('sqs');
     expect(chunks.every((name) => name === 'sqs')).toBe(true);
+    expect(chunks).not.toContain('aws-cdk-lib');
   });
 
   test('opening a module loads its one chunk and lists Overview, Constructs and Types; the fold is saved', async ({
@@ -2196,35 +2200,60 @@ test.describe('explorer preview Packages view on a phone', () => {
 });
 
 test.describe('explorer rail on a short viewport', () => {
-  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window. Five buttons need 304px.
+  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). Five
+  // 56px buttons need 304px; below 400px of height they are 46px and fit in 254px.
+  const showRail = async (page: Page, width: number) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    if (width < 960) {
+      await page.locator('.VPLocalNav button.menu').click();
+      await page.getByRole('button', { name: /^Views/ }).click();
+    }
+    await expect(rail(page)).toBeVisible();
+  };
+
   for (const viewport of [
     { width: 320, height: 256 },
     { width: 1280, height: 320 },
   ]) {
-    test(`at ${viewport.width}x${viewport.height} the rail scrolls, so a focused last button is in view`, async ({
-      page,
-    }) => {
+    test(`at ${viewport.width}x${viewport.height} all five rail buttons fit without scrolling`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      await open(page, { [PREVIEW_KEY]: 'on' });
-      if (viewport.width < 960) {
-        await page.locator('.VPLocalNav button.menu').click();
-        await page.getByRole('button', { name: /^Views/ }).click();
+      await showRail(page, viewport.width);
+      const buttons = rail(page).getByRole('button');
+      await expect(buttons).toHaveCount(5);
+      for (const button of await buttons.all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       }
-      await expect(rail(page)).toBeVisible();
-      const last = rail(page).getByRole('button', { name: 'Favorites' });
-      await last.focus();
-      await expect(last).toBeFocused();
-      await expect
-        .poll(async () => {
-          const box = (await last.boundingBox())!;
-          return box.y >= 0 && box.y + box.height <= viewport.height;
-        })
-        .toBe(true);
-      // The column keeps its width: no scrollbar takes space from the buttons.
-      const widths = await rail(page).evaluate((el) => ({ client: el.clientWidth, offset: el.offsetWidth }));
-      expect(widths.offset - widths.client).toBeLessThanOrEqual(1);
+      const fit = await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight);
+      expect(fit).toBe(true);
     });
   }
+
+  test('on a viewport shorter still the rail scrolls by wheel and by focus, with no scrollbar taking width', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 200 });
+    await showRail(page, 320);
+    const last = rail(page).getByRole('button', { name: 'Favorites' });
+    const inView = async () => {
+      const box = (await last.boundingBox())!;
+      return box.y >= 0 && box.y + box.height <= 200;
+    };
+    expect(await inView()).toBe(false);
+    // A pointer user: the wheel over the rail scrolls it.
+    const railBox = (await rail(page).boundingBox())!;
+    await page.mouse.move(railBox.x + railBox.width / 2, railBox.y + 40);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(inView).toBe(true);
+    // A keyboard user: focus brings a button into view.
+    await rail(page).evaluate((el) => (el.scrollTop = 0));
+    await last.focus();
+    await expect.poll(inView).toBe(true);
+    // The column keeps its width: no scrollbar takes space from the buttons.
+    const widths = await rail(page).evaluate((el) => ({ client: el.clientWidth, offset: el.offsetWidth }));
+    expect(widths.offset - widths.client).toBeLessThanOrEqual(1);
+  });
 });
 
 test.describe('explorer preview Packages view on a short viewport', () => {

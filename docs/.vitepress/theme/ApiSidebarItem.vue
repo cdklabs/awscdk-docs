@@ -7,6 +7,7 @@ import {
   isActiveLink,
   isUnloadedChunk,
   linkRowCount,
+  rootKeyOf,
   type ApiSidebarNode,
 } from "./api-sidebar";
 import { pageHref } from "./page-href";
@@ -71,8 +72,8 @@ const isGroup = computed(
 // row count, a module's type count, `Core`'s type rows, a package's or a package
 // module's construct and type rows. While filtering, a fold row's count is its
 // matching rows, so it follows the pruned items rather than the skeleton; in the
-// Packages view those are its type rows, as unfiltered, so an Overview row kept
-// by a matching name is not counted.
+// Packages view those are every listed row, an Overview and a `Type index` row
+// included, so the count equals what is listed under it.
 const count = computed(() => {
   const listView = ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value;
   if (!listView || props.node.count === undefined) return undefined;
@@ -246,7 +247,7 @@ const moduleRetryEl = ref<HTMLElement | null>(null);
 // The id the retry is described by: the module row's own button, by package id and module id (the package id is
 // the first segment of the row's key), so each `Try again` says which list it fetches.
 const moduleRowId = computed(() =>
-  props.node.packageModule ? `api-sidebar-module-${props.parentKey.split("\u0000")[0]}-${props.node.text}` : undefined,
+  props.node.packageModule ? `api-sidebar-module-${rootKeyOf(props.parentKey)}-${props.node.text}` : undefined,
 );
 const moduleRetrying = ref(false);
 const moduleWaiting = computed(() => !!props.node.packageModule && open.value && isUnloadedChunk(props.node));
