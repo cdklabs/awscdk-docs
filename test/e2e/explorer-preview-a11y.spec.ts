@@ -227,13 +227,18 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
   });
 
   // A wide screen that reports no hover runs Reorder mode too, and its layout
-  // differs from the phone's: the tools line does not wrap.
+  // differs from the phone's: the heading, New group and Reorder share one
+  // line instead of wrapping.
   test.describe('wide touch screen', () => {
     test.use({ viewport: { width: 1280, height: 900 }, hasTouch: true, isMobile: true });
 
-    test('Reorder mode has no critical or serious violations at 1280px', async ({ page }) => {
+    test('the tools line and Reorder mode have no critical or serious violations at 1280px', async ({
+      page,
+    }) => {
       await open(page, { [VIEW_KEY]: 'favorites' });
       await expect(page.locator('.favorites-static-heading')).toBeVisible();
+      // The mode hides New group and Reorder, so their line is audited first.
+      await audit(page, 'the Favorites view tools line at 1280px');
       await enterReorderMode(page);
       await audit(page, 'the Favorites view in Reorder mode at 1280px');
     });

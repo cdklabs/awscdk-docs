@@ -252,12 +252,13 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
   });
 
   // Reorder mode runs on any screen with no hover, not only on narrow ones,
-  // and the wide layout differs: the tools line does not wrap. The scan above
-  // never reaches it, being inside the narrow branch.
+  // and the wide layout differs: the heading, New group and Reorder share one
+  // line instead of wrapping. The scan above never reaches it, being inside
+  // the narrow branch.
   test.describe('wide touch screen', () => {
     test.use({ viewport: { width: 1280, height: 900 }, hasTouch: true, isMobile: true });
 
-    test('Reorder mode meets the 24px floor here too', async ({ page }) => {
+    test('the tools line and Reorder mode meet the 24px floor here too', async ({ page }) => {
       await page.addInitScript(() => {
         window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
         window.localStorage.setItem('cdk-docs-explorer-view', 'favorites');
@@ -272,20 +273,37 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       });
       await page.goto(TOPIC_PAGE);
       await expect(page.locator('.favorites-static-heading')).toBeVisible();
+
+      const scanSection = async () => {
+        const results = await new AxeBuilder({ page })
+          .include('.favorites-section')
+          .options({ rules: { 'target-size': { enabled: true } } })
+          .withRules(['target-size'])
+          .analyze();
+        return results.violations
+          .flatMap((violation) => violation.nodes)
+          .map((node) => `${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
+          .join('\n');
+      };
+
+      // New group and Reorder are gone once the mode is on, so the line they
+      // share is scanned first.
+      const tools = await scanSection();
+      expect(tools, `target-size violations on the tools line at 1280px:\n${tools}`).toBe('');
+
+      // The three of them hold one 256px column, so Reorder must not be
+      // pushed past the section's own edge.
+      const [section, reorder] = await Promise.all([
+        page.locator('.favorites-section').boundingBox(),
+        page.locator('.favorites-section .favorites-reorder').boundingBox(),
+      ]);
+      expect(reorder!.x + reorder!.width).toBeLessThanOrEqual(section!.x + section!.width);
+
       await page.locator('.favorites-section').getByRole('button', { name: 'Reorder' }).click();
       await expect(page.getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
 
-      const results = await new AxeBuilder({ page })
-        .include('.favorites-section')
-        .options({ rules: { 'target-size': { enabled: true } } })
-        .withRules(['target-size'])
-        .analyze();
-      const detail = results.violations
-        .flatMap((violation) => violation.nodes)
-        .map((node) => `${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
-        .join('\n');
-
-      expect(detail, `target-size violations in Reorder mode at 1280px:\n${detail}`).toBe('');
+      const mode = await scanSection();
+      expect(mode, `target-size violations in Reorder mode at 1280px:\n${mode}`).toBe('');
     });
   });
 });
