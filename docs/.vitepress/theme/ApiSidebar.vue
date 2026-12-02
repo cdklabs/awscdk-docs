@@ -15,6 +15,7 @@ import {
   groupKeys,
   loadApiSidebar,
   normalizePath,
+  packagesLocateUnavailable,
   packagesViewTree,
   preOpenedRootKeys,
   retainedGroupKeys,
@@ -782,10 +783,14 @@ watch(
       // Every page of the tree is a row of the Packages view; only an overview page no sidebar lists is not. A page
       // no chunk owns is in no row. Until the page's own chunk is here (it is fetched on load), or after its fetch
       // failed, the control stays live, so a page that has a row never flashes the dimmed state.
-      const owner = chunkForPath(serviceTree.value, activePath.value, DOCS_PREFIX);
-      jumpToCurrentUnavailable.value =
-        owner === undefined ||
-        (chunkItems.has(owner) && !treeHasLink(packagesTree.value, activePath.value, base.value));
+      jumpToCurrentUnavailable.value = packagesLocateUnavailable(
+        serviceTree.value,
+        packagesTree.value,
+        activePath.value,
+        DOCS_PREFIX,
+        (name) => chunkItems.has(name),
+        base.value,
+      );
     } else {
       jumpToCurrentUnavailable.value = false;
     }

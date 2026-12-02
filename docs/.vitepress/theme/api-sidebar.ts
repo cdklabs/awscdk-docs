@@ -401,6 +401,18 @@ export function activeAncestorKeys(
   return keys;
 }
 
+/**
+ * Whether a filter term names a module of the Packages view, by its id without the package prefix: the whole id
+ * (`interfaces.aws_s3`), its last dotted segment (`aws_s3`), or that segment without the `aws_` service prefix
+ * (`s3`). Part of a name is no match: `aws` or `aws_s` would keep hundreds of modules whole.
+ */
+export function namesModule(id: string, term: string): boolean {
+  const wanted = term.toLowerCase();
+  const name = id.toLowerCase();
+  const last = name.slice(name.lastIndexOf('.') + 1);
+  return wanted === name || wanted === last || (last.startsWith('aws_') && wanted === last.slice('aws_'.length));
+}
+
 /** Whether a filter term names a package: its whole id, or its name after the scope (`aws-codestar-alpha`). */
 export function namesPackage(id: string, term: string): boolean {
   const wanted = term.toLowerCase();
@@ -443,6 +455,7 @@ export function filterSidebarTree(
     const meets = (term: string): boolean => {
       if (node.library) return false;
       if (node.packageHeading) return namesPackage(node.text, term);
+      if (node.packageModule) return namesModule(node.text, term);
       return termMatches(node.subtext ?? node.text, term) || (node.label !== undefined && termMatches(node.label, term));
     };
     const remaining = terms.filter((term) => !meets(term));
@@ -1141,6 +1154,24 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
         items,
       };
     });
+}
+
+/**
+ * Whether the Packages view's `Locate current page` has nothing to locate: no chunk owns the page, or the owning
+ * chunk is loaded (`loaded`) and no row of the view links to the page (an overview page no sidebar lists). While
+ * the owning chunk is not loaded, or its fetch failed, the control stays live, so a page that has a row never
+ * flashes the dimmed state.
+ */
+export function packagesLocateUnavailable(
+  tree: readonly ApiSidebarNode[],
+  view: readonly ApiSidebarNode[],
+  activePath: string,
+  docsPrefix: string,
+  loaded: (chunk: string) => boolean,
+  base = '/',
+): boolean {
+  const owner = chunkForPath(tree, activePath, docsPrefix);
+  return owner === undefined || (loaded(owner) && !treeHasLink(view, activePath, base));
 }
 
 /** The chunk a package heading's own rows still wait for, by the heading's key (its text). */

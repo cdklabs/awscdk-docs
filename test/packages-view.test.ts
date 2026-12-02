@@ -1,6 +1,7 @@
 import {
   filterSidebarTree,
   packageDisplayId,
+  packagesLocateUnavailable,
   packagesViewTree,
   retainedGroupKeys,
   treeHasLink,
@@ -288,12 +289,17 @@ describe('packagesViewTree', () => {
       expect(texts(alpha)).toEqual(['@aws-cdk/aws-s3tables-alpha']);
       expect(typeRowCount(alpha[0].items!)).toBe(1);
     }
-    // A word many package ids share is no package name: it keeps only the rows it matches.
+    // A word many package or module ids share is no name: it keeps only the rows it matches.
     expect(filterSidebarTree(view, ['alpha'], match)).toEqual([]);
-    const aws = filterSidebarTree(view, ['aws'], match);
-    expect(texts(aws)).toEqual(['aws-cdk-lib']);
-    expect(texts(aws[0].items)).toEqual(['aws_s3', 'interfaces.aws_s3']);
+    expect(filterSidebarTree(view, ['aws'], match)).toEqual([]);
+    expect(filterSidebarTree(view, ['aws_s'], match)).toEqual([]);
     expect(filterSidebarTree(view, ['s3tables'], match)).toEqual([]);
+    // A module is named by its id, its last segment, or that segment without `aws_`.
+    for (const term of ['aws_s3', 's3', 'S3']) {
+      const s3rows = filterSidebarTree(view, [term], match);
+      expect(texts(s3rows[0].items)).toEqual(['aws_s3', 'interfaces.aws_s3']);
+      expect(typeRowCount(s3rows[0].items!)).toBe(7);
+    }
     // A package term and a row term together.
     const both = filterSidebarTree(view, ['constructs', 'construct'], match);
     expect(texts(both)).toEqual(['constructs']);
@@ -319,6 +325,23 @@ describe('packagesViewTree', () => {
     const loadedKept = retainedGroupKeys(packagesViewTree(loaded(...ALL)), stored);
     expect(loadedKept.has('aws-cdk-lib\u0000Types\u0000Others')).toBe(true);
     expect(loadedKept.has('constructs\u0000Types\u0000Mixins')).toBe(false);
+  });
+
+  test('Locate is dimmed for a page with no row once its chunk is loaded, and never for a page with a row', () => {
+    const unloaded = skeleton();
+    const withS3 = loaded('s3.json');
+    const check = (tree: ApiSidebarNode[], path: string, isLoaded: (chunk: string) => boolean) =>
+      packagesLocateUnavailable(tree, packagesViewTree(tree), path, 'v2/docs/', isLoaded);
+    const readme = 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme';
+    const bucket = 'v2/docs/aws-cdk-lib.aws_s3.Bucket';
+    // The owning chunk is not loaded yet (or failed): live.
+    expect(check(unloaded, readme, () => false)).toBe(false);
+    expect(check(unloaded, bucket, () => false)).toBe(false);
+    // Loaded: an overview page no sidebar lists has no row; a type page has one.
+    expect(check(withS3, readme, (chunk) => chunk === 's3.json')).toBe(true);
+    expect(check(withS3, bucket, (chunk) => chunk === 's3.json')).toBe(false);
+    // A page no chunk owns is dimmed at once.
+    expect(check(unloaded, 'v2/docs/aws-construct-library', () => false)).toBe(true);
   });
 
   test('treeHasLink says whether Locate current page has a target once the page chunk is here', () => {
