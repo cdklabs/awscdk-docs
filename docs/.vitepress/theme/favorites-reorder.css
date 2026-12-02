@@ -223,9 +223,12 @@
     margin-left: 0;
   }
 
-  /* The heading takes the first line and the two tools share the second, left
-     aligned: the head's own spacing would otherwise push them apart. */
+  /* Shown on a screen with no hover, which has no handle to reveal and no
+     keys to press, and in a window narrow enough for the drawer. The heading
+     takes the first line and the two tools share the second, left aligned:
+     the head's own spacing would otherwise push them apart. */
   .favorites-grouped .favorites-reorder {
+    display: inline-flex;
     position: relative;
     margin-right: auto;
   }
@@ -236,14 +239,6 @@
     content: '';
     position: absolute;
     inset: -6px -8px -6px 0;
-  }
-}
-
-/* Reorder is for a screen with no hover, whatever its width: a tablet in
-   landscape has no handle to reveal and no keys to press either. */
-@media (max-width: 959px), (hover: none) {
-  .favorites-grouped .favorites-reorder {
-    display: inline-flex;
   }
 }
 
