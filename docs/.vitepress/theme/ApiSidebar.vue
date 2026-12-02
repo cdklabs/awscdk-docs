@@ -10,6 +10,7 @@ import {
   chunkNames,
   filterSidebarTree,
   frameworkChunks,
+  frameworkSectionNodes,
   frameworkViewTree,
   groupKeys,
   loadApiSidebar,
@@ -721,8 +722,14 @@ watch(
       const settled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);
       const pending = owner !== undefined && names.includes(owner) && !names.every(settled);
       jumpToCurrentUnavailable.value = !pending && !treeHasLink(frameworkTree.value, activePath.value, base.value);
-      // A page whose own chunk failed is in the view; its list is what is missing, and the tooltip says so.
-      if (owner !== undefined && failedChunks.value.has(owner)) jumpToCurrentUnavailableReason.value = "list-failed";
+      // A Framework page whose row depends on a failed chunk is in the view; its list is what is missing, and the
+      // tooltip says so. A module with a chunk of its own still has its row under the `AWS CDK Library` heading,
+      // whose rows come with the `aws-cdk-lib` chunk, so that chunk failing counts as well.
+      const libChunk = frameworkSectionNodes(serviceTree.value).find((node) => node.text === "aws-cdk-lib")?.chunk;
+      const rowChunks = owner !== undefined && names.includes(owner) ? [owner, libChunk] : [];
+      if (rowChunks.some((name) => name !== undefined && failedChunks.value.has(name))) {
+        jumpToCurrentUnavailableReason.value = "list-failed";
+      }
     } else {
       jumpToCurrentUnavailable.value = false;
     }

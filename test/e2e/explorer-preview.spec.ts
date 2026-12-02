@@ -1737,6 +1737,13 @@ test.describe('explorer preview Framework view', () => {
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('This page is not in Services');
     await rail(page).getByRole('button', { name: 'Framework' }).click();
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
+    // A page of a module with a chunk of its own: that chunk loads, but its row sits under the library heading,
+    // whose rows come with the failed `aws-cdk-lib` chunk, so the list is still what is missing.
+    await page.goto(TRIGGER_PAGE);
+    await dismissConsent(page);
+    await expect(lib.getByRole('status')).toContainText('Could not load this list.');
+    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
     // A service page in the same state is in no part of the view, so its tooltip keeps saying so.
     await page.goto(QUEUE_PAGE);
     await dismissConsent(page);
