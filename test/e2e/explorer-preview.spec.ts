@@ -1782,8 +1782,8 @@ test.describe('explorer preview Framework view', () => {
     await expect(note).toBeEmpty();
     expect((await note.boundingBox())!.height).toBeLessThanOrEqual(1);
 
-    // Only a row the reader fetched earns the note: folding Core while one of its links has focus unmounts that
-    // link with focus inside it, and nothing is said, nor does focus move to the filter.
+    // A row neither fetched nor kept unsearched earns no note: folding Core while one of its links has focus
+    // unmounts that link with focus inside it, and nothing is said, nor does focus move to the filter.
     const core = foldRow(page, 'Core');
     await expect(core).toHaveAttribute('aria-expanded', 'true');
     const link = foldItem(page, 'Core').getByRole('link').first();

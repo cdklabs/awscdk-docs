@@ -917,8 +917,9 @@ watch(activePath, (next, prev) => {
       <a :href="pageHref(API_ROOT)">Browse the API reference →</a>
     </p>
     <!-- While filtering the root keeps one live line: `No matching entries` over an empty tree, otherwise the
-         note about a fetched row the filter pruned, shown while it says so (a sighted reader sees where the row
-         went too) and clipped out of sight while it has nothing to say. -->
+         note about a row the filter pruned after its rows came (one the reader fetched, or one kept unsearched),
+         shown while it says so (a sighted reader sees where the row went too) and clipped out of sight while it
+         has nothing to say. -->
     <p
       v-else-if="filtering"
       class="api-sidebar-status"
