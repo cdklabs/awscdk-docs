@@ -1965,6 +1965,25 @@ describe('section modules and splitSidebarChunks', () => {
     expect(s3[0]).toEqual({ text: 'Overview', link: expect.any(String) });
   });
 
+  test('every section carries one row count per module id, by the longest module id that prefixes a page', () => {
+    const tree = buildServiceSidebar([
+      ...entries,
+      entry({ name: 'CfnBucket', kind: 'Construct (L1)', link: '/v2/docs/aws-cdk-lib.aws_s3.CfnBucket' }),
+      entry({ name: 'BucketProps', kind: 'Struct', link: '/v2/docs/aws-cdk-lib.aws_s3.BucketProps' }),
+    ]);
+    const { skeleton } = splitSidebarChunks(tree);
+    const sections = skeleton.flatMap((root) => root.items ?? []);
+    const rows = (text: string) => {
+      const section = sections.find((s) => s.text === text)!;
+      return Object.fromEntries(section.modules!.map((id, i) => [id, section.moduleRows![i]]));
+    };
+    // The overview pages are not counted; the `interfaces` page goes to its own module, not to `aws-cdk-lib`.
+    expect(rows('S3')).toEqual({ 'aws-cdk-lib.aws_s3': 3, 'aws-cdk-lib.interfaces.aws_s3': 1 });
+    expect(rows('SNS')).toEqual({ 'aws-cdk-lib.aws_sns': 1 });
+    expect(rows('aws-cdk-lib')).toEqual({ 'aws-cdk-lib': 1 });
+    expect(rows('Amplify')).toEqual({ '@aws-cdk_aws-amplify-alpha': 1 });
+  });
+
   test('colliding chunk names are made unique in tree order', () => {
     const tree: SidebarItem[] = [
       { text: 'Framework', section: true, items: [{ text: 'X Y', items: [{ text: 'a' }] }] },

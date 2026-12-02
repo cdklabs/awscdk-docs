@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import type { Ref } from "vue";
-import { displayLabel, groupKey, isActiveLink, isUnloadedChunk, type ApiSidebarNode } from "./api-sidebar";
+import {
+  displayLabel,
+  groupKey,
+  isActiveLink,
+  isUnloadedChunk,
+  typeRowCount,
+  type ApiSidebarNode,
+} from "./api-sidebar";
 import { pageHref } from "./page-href";
 import { isOpenWhileFiltering } from "./sidebar-filter";
-import { collapseScrollDelta, isStuck, type StickyHeadings } from "./sidebar-sticky";
+import { collapseScrollDelta, isStuck, packageTitleHeight, type StickyHeadings } from "./sidebar-sticky";
 
 interface ApiSidebarContext {
   expanded: Ref<Set<string>>;
@@ -26,12 +33,19 @@ interface ApiSidebarContext {
   findScrollContainer: () => HTMLElement | null;
   /** True while the Explorer's Services view is showing. */
   servicesView: Ref<boolean>;
-  /** True while the Explorer's Framework view is showing. Only the two list views render counts. */
+  /** True while the Explorer's Framework view is showing. */
   frameworkView: Ref<boolean>;
-  /** Chunk files whose last fetch failed; a library heading of the Framework view says so and offers a retry. */
+  /** True while the Explorer's Packages view is showing. Only the three list views render counts. */
+  packagesView: Ref<boolean>;
+  /**
+   * Chunk files whose last fetch failed; a library heading of the Framework view or a package heading of the
+   * Packages view that waits for one says so and offers a retry.
+   */
   failedChunks: Ref<Set<string>>;
   /** Fetches the Framework view's chunks again. */
   retryFrameworkChunks: () => void;
+  /** Fetches one chunk again (a package's own rows). */
+  retryChunk: (name: string) => void;
 }
 
 const props = defineProps<{
@@ -47,14 +61,21 @@ const ctx = inject<ApiSidebarContext>("apiSidebar")!;
 const isGroup = computed(
   () => !!props.node.chunk || (Array.isArray(props.node.items) && props.node.items.length > 0),
 );
-// The number at a row's right edge, in the Services and Framework views only:
-// a closed service's construct count from the skeleton (which the API view's
-// service rows carry too, and do not show), a part's or kind group's row
-// count, a module's type count, `Core`'s type rows. While filtering, a fold
-// row's count is its matching rows, so it follows the pruned items rather
-// than the skeleton.
+// The number at a row's right edge, in the Services, Framework and Packages
+// views only: a closed service's construct count from the skeleton (which the
+// API view's service rows carry too, and do not show), a part's or kind group's
+// row count, a module's type count, `Core`'s type rows, a package's or a package
+// module's construct and type rows. While filtering, a fold row's count is its
+// matching rows, so it follows the pruned items rather than the skeleton; in the
+// Packages view those are its type rows, as unfiltered, so an Overview row kept
+// by a matching name is not counted.
 const count = computed(() => {
-  if (!(ctx.servicesView.value || ctx.frameworkView.value) || props.node.count === undefined) return undefined;
+  if (!(ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value) || props.node.count === undefined) {
+    return undefined;
+  }
+  if (ctx.filtering.value && (props.node.packageHeading || props.node.packageModule)) {
+    return isUnloadedChunk(props.node) ? undefined : typeRowCount(props.node.items ?? []);
+  }
   if (ctx.filtering.value && isGroup.value && !props.node.kindGroup) {
     // A name match keeps a service whose chunk is still in flight; no count until its rows are here.
     return isUnloadedChunk(props.node) ? undefined : props.node.items?.length ?? 0;
@@ -72,12 +93,16 @@ const countNoun = computed(() => {
   if (count.value === undefined || props.node.part) return undefined;
   if (props.node.kindGroup || props.node.moduleRow) return count.value === 1 ? " type" : " types";
   if (ctx.filtering.value) return count.value === 1 ? " match" : " matches";
-  if (props.node.typeCount) return count.value === 1 ? " type" : " types";
+  if (props.node.typeCount || props.node.packageHeading) return count.value === 1 ? " type" : " types";
   return count.value === 1 ? " construct" : " constructs";
 });
 const key = computed(() => groupKey(props.parentKey, props.node.text));
-// The id a library heading's list is named by (`aria-labelledby`); one per package, so it is unique on the page.
-const libraryId = computed(() => (props.node.library ? `api-sidebar-library-${props.node.library}` : undefined));
+// The id a library or package heading's list is named by (`aria-labelledby`); one per package, so it is unique on
+// the page.
+const libraryId = computed(() => {
+  if (props.node.library) return `api-sidebar-library-${props.node.library}`;
+  return props.node.packageHeading ? `api-sidebar-package-${props.node.text}` : undefined;
+});
 // A retry from a library heading's failure line. The line goes back to `Loading…` at once, which unmounts the
 // focused button, so focus moves to the heading's title (a stable target) right away rather than to the body, and
 // back to the new button when the fetch fails again. The title may sit under the sticky header when the failure
@@ -86,17 +111,21 @@ const libraryId = computed(() => (props.node.library ? `api-sidebar-library-${pr
 const titleEl = ref<HTMLElement | null>(null);
 const retryEl = ref<HTMLElement | null>(null);
 const retrying = ref(false);
-const libraryFailed = computed(
-  () => !!props.node.library && !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk),
-);
+// The chunk a heading's rows wait for: a library's own chunk, or the chunk of a package's own rows.
+const waitingChunk = computed(() => {
+  if (props.node.library) return isUnloadedChunk(props.node) ? props.node.chunk : undefined;
+  return props.node.packageHeading ? props.node.ownChunk : undefined;
+});
+const libraryFailed = computed(() => !!waitingChunk.value && ctx.failedChunks.value.has(waitingChunk.value));
 function retryLibrary() {
   retrying.value = true;
-  ctx.retryFrameworkChunks();
+  if (props.node.library) ctx.retryFrameworkChunks();
+  else if (waitingChunk.value) ctx.retryChunk(waitingChunk.value);
   nextTick(() => titleEl.value?.focus());
 }
 const libraryState = computed(() => {
-  if (!props.node.library) return "none";
-  if (!isUnloadedChunk(props.node)) return "loaded";
+  if (!props.node.library && !props.node.packageHeading) return "none";
+  if (!waitingChunk.value) return "loaded";
   return libraryFailed.value ? "failed" : "loading";
 });
 watch(
@@ -175,15 +204,22 @@ function onToggle() {
     const headerBottom = header
       ? header.getBoundingClientRect().bottom
       : container.getBoundingClientRect().top;
-    container.scrollTop += collapseScrollDelta(group.getBoundingClientRect().top, headerBottom);
+    // A module row of the Packages view lands under its pinned package heading rather than behind it.
+    container.scrollTop += collapseScrollDelta(group.getBoundingClientRect().top, headerBottom + packageTitleHeight(group));
   });
 }
 
 // A closed group backed by a chunk file hands its heading to the root, which fetches
 // any chunk it still misses once the heading has been in view for a moment.
 const headingEl = ref<HTMLElement | null>(null);
+// A module row of the Packages view is not preloaded: a list of 673 closed module rows would fetch every chunk the
+// reader scrolls past, so its chunk is fetched when the row is opened.
 const preloadable = computed(
-  () => isGroup.value && !open.value && (isUnloadedChunk(props.node) || !!props.node.chunks?.length),
+  () =>
+    isGroup.value &&
+    !open.value &&
+    !props.node.packageModule &&
+    (isUnloadedChunk(props.node) || !!props.node.chunks?.length),
 );
 watch(
   [headingEl, preloadable, key],
@@ -209,9 +245,54 @@ watch(
   },
   { flush: "post" },
 );
+
+// A package heading of the Packages view. Its own rows (Overview, constructs, types) come with the chunk of the
+// package's own module; until it is here a loading line holds their place, and that line, rather than the pinned
+// heading, is what hands the chunk to the root once in view, so a package whose own rows the reader has scrolled
+// past fetches nothing. The `<li>` takes part in the pinned band like a fold row, so the tracker counts the
+// heading's height; that height is also the offset an open module row pins at, below the heading.
+const packageEl = ref<HTMLElement | null>(null);
+const ownStatusEl = ref<HTMLElement | null>(null);
+const packageHeadingHeight = ref<number | undefined>(undefined);
+let packageResize: ResizeObserver | undefined;
+watch(
+  [ownStatusEl, () => (libraryState.value === "loading" && props.node.packageHeading ? key.value : undefined)],
+  ([el, groupKey], previous) => {
+    const prevEl = previous?.[0];
+    if (prevEl && (prevEl !== el || groupKey === undefined)) ctx.unwatchHeading(prevEl);
+    if (el && groupKey !== undefined) ctx.watchHeading(el, groupKey);
+  },
+  { flush: "post", immediate: true },
+);
+watch(
+  [packageEl, titleEl],
+  ([el, title], previous) => {
+    const prevEl = previous?.[0];
+    if (prevEl && prevEl !== el) ctx.sticky.unregister(prevEl);
+    packageResize?.disconnect();
+    packageResize = undefined;
+    if (!el || !title || !props.node.packageHeading) return;
+    ctx.sticky.register(el);
+    if (typeof ResizeObserver === "undefined") return;
+    packageResize = new ResizeObserver(() => {
+      packageHeadingHeight.value = title.getBoundingClientRect().height;
+    });
+    packageResize.observe(title);
+  },
+  { flush: "post", immediate: true },
+);
+const packageStyle = computed(() => ({
+  "--api-sidebar-depth": props.depth,
+  ...(packageHeadingHeight.value !== undefined
+    ? { "--api-sidebar-package-heading": `${packageHeadingHeight.value}px` }
+    : {}),
+}));
 onBeforeUnmount(() => {
   if (headingEl.value) ctx.unwatchHeading(headingEl.value);
+  if (ownStatusEl.value) ctx.unwatchHeading(ownStatusEl.value);
   if (itemEl.value) ctx.sticky.unregister(itemEl.value);
+  if (packageEl.value) ctx.sticky.unregister(packageEl.value);
+  packageResize?.disconnect();
 });
 </script>
 
@@ -225,6 +306,44 @@ onBeforeUnmount(() => {
   >
     <p class="api-sidebar-section-title">{{ label }}</p>
     <ul class="api-sidebar-list">
+      <ApiSidebarItem
+        v-for="child in node.items"
+        :key="child.text + (child.link || '')"
+        :node="child"
+        :parent-key="key"
+        :depth="depth + 1"
+      />
+    </ul>
+  </li>
+  <!-- A package heading of the Packages view: not a control, pinned while its
+       package scrolls, over one list of every row of the package, named by it.
+       The count is part of the list's name (`aws-cdk-lib, 23390 types`). Until
+       the package's own rows are here a loading line (or a failure line with a
+       retry) holds their place above the module rows the skeleton already has. -->
+  <li
+    v-else-if="node.packageHeading"
+    ref="packageEl"
+    class="api-sidebar-item api-sidebar-package"
+    :style="packageStyle"
+    :data-package="node.text"
+  >
+    <p ref="titleEl" :id="libraryId" class="api-sidebar-package-title" tabindex="-1">
+      <span class="api-sidebar-package-name"
+        >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
+      ><span v-if="countNoun !== undefined" class="api-sidebar-count"
+        >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
+      >
+    </p>
+    <p v-if="node.ownChunk" ref="ownStatusEl" class="api-sidebar-status" role="status">
+      <template v-if="libraryFailed"
+        >Could not load this list.
+        <button ref="retryEl" type="button" class="api-sidebar-retry" :aria-describedby="libraryId" @click="retryLibrary">
+          Try again
+        </button></template
+      >
+      <template v-else>Loading…</template>
+    </p>
+    <ul v-if="node.items?.length" class="api-sidebar-list" :aria-labelledby="libraryId">
       <ApiSidebarItem
         v-for="child in node.items"
         :key="child.text + (child.link || '')"
@@ -296,7 +415,7 @@ onBeforeUnmount(() => {
       />
     </ul>
   </li>
-  <li v-else ref="itemEl" class="api-sidebar-item" :style="{ '--api-sidebar-depth': depth }" :data-depth="depth" :data-kind-group="node.kindGroup ? '' : undefined" :data-active-parent="activeParent ? '' : undefined">
+  <li v-else ref="itemEl" class="api-sidebar-item" :style="{ '--api-sidebar-depth': depth }" :data-depth="depth" :data-kind-group="node.kindGroup ? '' : undefined" :data-package-module="node.packageModule ? '' : undefined" :data-active-parent="activeParent ? '' : undefined">
     <button
       v-if="isGroup"
       ref="headingEl"

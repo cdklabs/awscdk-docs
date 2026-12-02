@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFN_QUEUE_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
+import { CFN_QUEUE_PAGE, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -52,7 +52,7 @@ test.describe('explorer preview on desktop', () => {
 
     await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
     await expect(rail(page)).toBeVisible();
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
     await expect(rail(page).getByRole('button', { name: 'Settings' })).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'API' })).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toHaveAttribute('aria-pressed', 'false');
@@ -422,6 +422,8 @@ test.describe('explorer preview on desktop', () => {
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'API' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
@@ -693,7 +695,7 @@ test.describe('explorer preview Services view', () => {
   test('the rail lists Services first with its glyph; selecting it shows one A to Z list with counts', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     const services = rail(page).getByRole('button', { name: 'Services' });
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
     await expect(services).toHaveAttribute('aria-pressed', 'false');
     const box = await services.boundingBox();
     expect(box!.width).toBe(64);
@@ -1070,7 +1072,7 @@ test.describe('explorer preview Services view on a phone', () => {
     const views = page.getByRole('button', { name: /^Views/ });
     await expect(views).toContainText('API');
     await views.click();
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
     await rail(page).getByRole('button', { name: 'Services' }).click();
     await expect(rail(page)).toBeHidden();
     await expect(views).toBeFocused();
@@ -1811,7 +1813,7 @@ test.describe('explorer preview Framework view', () => {
 
   // The head script repeats the allowed values, so every stored view the module accepts must come back before
   // any bundle runs; the API view is the default and needs no stored value.
-  for (const view of ['services', 'framework', 'favorites'] as const) {
+  for (const view of ['services', 'framework', 'packages', 'favorites'] as const) {
     test(`the head script restores the stored ${view} view attribute before any bundle runs`, async ({ page }) => {
       await page.addInitScript(([preview, key, value]) => {
         window.localStorage.setItem(preview, 'on');
@@ -1876,5 +1878,292 @@ test.describe('explorer preview Framework view on a phone', () => {
         );
       })
       .toBe('Try again');
+  });
+});
+
+test.describe('explorer preview Packages view', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  const list = (page: Page) => page.getByRole('navigation', { name: 'Packages', exact: true });
+  const pkg = (page: Page, id: string) => list(page).locator(`.api-sidebar-package[data-package="${id}"]`);
+  // Module rows of `aws-cdk-lib` unless named: the mixins packages have modules of the same names (`aws_sqs`).
+  const moduleRow = (page: Page, name: string, id = 'aws-cdk-lib') =>
+    pkg(page, id).getByRole('button', { name: new RegExp(`^${name}, `) });
+  const moduleItem = (page: Page, name: string, id = 'aws-cdk-lib') =>
+    pkg(page, id)
+      .locator('.api-sidebar-item[data-package-module]')
+      .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) });
+  const countOf = async (row: ReturnType<Page['locator']>) =>
+    Number.parseInt((await row.locator('.api-sidebar-count').first().textContent()) ?? '', 10);
+  const locate = (page: Page) => page.locator('button.sidebar-jump-current');
+  const chunkName = (url: string) => url.split('/api-sidebar/chunks/')[1]?.split('.')[0];
+  const recordChunks = (page: Page): string[] => {
+    const names: string[] = [];
+    page.on('request', (request) => {
+      const name = chunkName(request.url());
+      if (name) names.push(name);
+    });
+    return names;
+  };
+
+  test('the rail lists Packages between Framework and API with its glyph; the list starts from the skeleton alone', async ({
+    page,
+  }) => {
+    const chunks = recordChunks(page);
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
+    const button = rail(page).getByRole('button', { name: 'Packages' });
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBe(64);
+    expect(box.height).toBe(56);
+    await expect(button.locator('.glyph')).toHaveClass(/glyph-packages/);
+    const mask = await button.locator('.glyph').evaluate((el) => decodeURIComponent(getComputedStyle(el).maskImage));
+    expect(mask).toContain('M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z');
+    expect(mask).toContain('M12 12v9.5');
+
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('packages');
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'packages');
+    await expect(page.locator('.api-sidebar.packages-view')).toBeVisible();
+    await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
+    await expect(locate(page)).toBeVisible();
+
+    // One heading per package: the unscoped ones, then the `@` ones A to Z, with no version number.
+    const ids = await list(page).locator('.api-sidebar-package-name').allTextContents();
+    const shown = ids.map((t) => t.replace(/,$/, ''));
+    expect(shown.slice(0, 2)).toEqual(['aws-cdk-lib', 'constructs']);
+    const scoped = shown.slice(2);
+    expect(scoped.every((id) => id.startsWith('@aws-cdk/'))).toBe(true);
+    expect(scoped).toEqual([...scoped].sort());
+    expect(shown).toContain('@aws-cdk/aws-codestar-alpha');
+    expect(shown.some((id) => /\d+\.\d+/.test(id))).toBe(false);
+    // The heading: code font, 13px bold, pinned under the header block, not a tab stop, naming its list.
+    const title = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title');
+    await expect(title).toHaveCSS('position', 'sticky');
+    await expect(title).toHaveCSS('font-size', '13px');
+    await expect(title).toHaveCSS('font-weight', '700');
+    await expect(title).toHaveCSS('min-height', '32px');
+    await expect(title).toHaveAttribute('tabindex', '-1');
+    expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    const libCount = await countOf(title);
+    expect(libCount).toBeGreaterThan(20000);
+    await expect(list(page).getByRole('list', { name: `aws-cdk-lib, ${libCount} types` })).toBeVisible();
+    // 8px between packages.
+    await expect(pkg(page, 'constructs')).toHaveCSS('margin-top', '8px');
+
+    // Module rows without the package prefix, A to Z, closed, each with its count; the Modules sub-heading counts them.
+    const modules = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-part[data-part="Modules"]');
+    const rows = modules.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    const names = (await rows.locator('.api-sidebar-text').allTextContents()).map((t) => t.replace(/,$/, ''));
+    expect(names.length).toBeGreaterThan(600);
+    expect(await countOf(modules.locator('.api-sidebar-part-title'))).toBe(names.length);
+    expect(names).toEqual([...names].sort());
+    expect(names).toContain('aws_s3');
+    expect(names.some((name) => name.startsWith('aws-cdk-lib'))).toBe(false);
+    const sns = moduleRow(page, 'aws_sns');
+    await expect(sns).toHaveAttribute('aria-expanded', 'false');
+    await expect(sns).toHaveAccessibleName(`aws_sns, ${await countOf(sns)} types`);
+    expect(await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    // The first render fetched no chunk but the page's own (`aws_sqs`, which opens for the page).
+    expect(chunks.every((name) => name === 'sqs')).toBe(true);
+  });
+
+  test('opening a module loads its one chunk and lists Overview, Constructs and Types; the fold is saved', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await expect(moduleRow(page, 'aws_sqs')).toHaveAttribute('aria-expanded', 'true');
+    const chunks = recordChunks(page);
+    const sns = moduleRow(page, 'aws_sns');
+    const count = await countOf(sns);
+    await sns.click();
+    await expect(sns).toHaveAttribute('aria-expanded', 'true');
+    const item = moduleItem(page, 'aws_sns');
+    await expect(item.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', /aws-cdk-lib\.aws_sns-readme/);
+    const parts = item.locator(':scope > .api-sidebar-list > .api-sidebar-part > .api-sidebar-part-title .api-sidebar-part-name');
+    await expect(parts).toHaveText(['Constructs', 'Types']);
+    await expect(item.getByRole('list', { name: 'Constructs' })).toBeVisible();
+    // Constructs: L2 before L1.
+    const levels = await item
+      .locator('.api-sidebar-part[data-part="Constructs"] .api-sidebar-level')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-level')));
+    expect(levels.indexOf('L1')).toBeGreaterThan(levels.lastIndexOf('L2'));
+    await expect(item.getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
+    // Kind groups start closed, and the count is the rows inside once open.
+    const kinds = item.locator('.api-sidebar-part[data-part="Types"] .api-sidebar-item[data-kind-group] > .api-sidebar-group');
+    for (const kind of await kinds.all()) await expect(kind).toHaveAttribute('aria-expanded', 'false');
+    const constructs = await item.locator('.api-sidebar-part[data-part="Constructs"] .api-sidebar-link').count();
+    const types = await countOf(item.locator('.api-sidebar-part[data-part="Types"] > .api-sidebar-part-title'));
+    expect(constructs + types).toBe(count);
+    expect(chunks).toEqual(['sns']);
+    // Saved: a reload keeps it open; closing it again closes it.
+    await page.reload();
+    await expect(moduleRow(page, 'aws_sns')).toHaveAttribute('aria-expanded', 'true');
+    await moduleRow(page, 'aws_sns').click();
+    await expect(moduleRow(page, 'aws_sns')).toHaveAttribute('aria-expanded', 'false');
+    await expect(item.getByRole('link', { name: 'Overview' })).toBeHidden();
+  });
+
+  test('a package own rows load when their place comes into view', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const lib = pkg(page, 'aws-cdk-lib');
+    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    await expect(lib.getByRole('link', { name: 'Overview' }).first()).toHaveAttribute('href', /aws-cdk-lib-readme/);
+    await expect(lib.locator(':scope > .api-sidebar-status')).toHaveCount(0);
+    const parts = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part > .api-sidebar-part-title .api-sidebar-part-name');
+    await expect(parts).toHaveText(['Constructs', 'Types', 'Modules']);
+    // The package's own constructs: L2 first.
+    const first = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Constructs"] .api-sidebar-level').first();
+    await expect(first).toHaveAttribute('data-level', 'L2');
+  });
+
+  test('a failed package own chunk shows a retry that fetches it', async ({ page }) => {
+    let fail = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\./, (route) => (fail ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    const lib = pkg(page, 'aws-cdk-lib');
+    const retry = lib.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await expect(lib.locator(':scope > .api-sidebar-status')).toHaveAttribute('role', 'status');
+    fail = false;
+    await retry.click();
+    await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
+    await expect(retry).toHaveCount(0);
+  });
+
+  test('the package heading stays pinned while its package scrolls, and an open module row pins under it', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const sqs = moduleRow(page, 'aws_sqs');
+    await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+    const sidebar = page.locator('.VPSidebar');
+    // Scroll so the aws_sqs rows pass under the header block.
+    await sqs.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await sidebar.evaluate((el) => (el.scrollTop += 120));
+    const title = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title');
+    await expect
+      .poll(async () => {
+        const header = (await page.locator('.sidebar-header').boundingBox())!;
+        const t = (await title.boundingBox())!;
+        const m = (await sqs.boundingBox())!;
+        return [Math.round(t.y - (header.y + header.height)), Math.round(m.y - (t.y + t.height))];
+      })
+      .toEqual([0, 0]);
+    // A closed module row does not pin.
+    await expect(moduleRow(page, 'aws_sns')).toHaveCSS('position', 'static');
+    // At the end of the package the next heading pushes it out of the way.
+    await pkg(page, 'constructs').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    const next = pkg(page, 'constructs').locator('.api-sidebar-package-title');
+    await expect.poll(async () => (await title.boundingBox())!.y + (await title.boundingBox())!.height).toBeLessThanOrEqual(
+      (await next.boundingBox())!.y + 0.5,
+    );
+  });
+
+  test('Locate current page opens the module and selects the row; on a page in no row it is dimmed with a tooltip', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const row = list(page).getByRole('link', { name: 'Queue (L2 construct)' });
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    await moduleRow(page, 'aws_sqs').click();
+    await expect(row).toBeHidden();
+    await locate(page).click();
+    await expect(moduleRow(page, 'aws_sqs')).toHaveAttribute('aria-expanded', 'true');
+    await expect(row).toBeVisible();
+    await expect(row).toBeFocused();
+    // A page in a kind group: the route change opens the module and the kind group.
+    await page.goto(QUEUE_PROPS_PAGE);
+    await dismissConsent(page);
+    const props = list(page).getByRole('link', { name: 'QueueProps', exact: true });
+    await expect(props).toHaveAttribute('aria-current', 'page');
+    // A page of a package's own types opens the kind group only.
+    await page.goto(EXPERIMENTAL_TYPE_PAGE);
+    await dismissConsent(page);
+    await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(1);
+    // A page no row lists: dimmed, inert, with the tooltip.
+    await page.goto(CONSTRUCT_LIBRARY_PAGE);
+    await dismissConsent(page);
+    const dimmed = locate(page);
+    await expect(dimmed).toHaveAttribute('aria-disabled', 'true');
+    const tip = page.getByRole('tooltip', { includeHidden: true });
+    await expect(tip).toHaveText('This page is not in Packages');
+    await expect(dimmed).toHaveAttribute('aria-describedby', (await tip.getAttribute('id'))!);
+    await dimmed.hover();
+    await expect(tip).toBeVisible();
+    await page.mouse.move(0, 0);
+    await dimmed.focus();
+    await expect(tip).toBeVisible();
+    await page.goto(QUEUE_PAGE);
+    await dismissConsent(page);
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+  });
+
+  test('the filter keeps the packages with matches, each module open and flat, counting the matches', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await page.getByPlaceholder('Filter navigation…').fill('queuepolicy');
+    const sqs = moduleRow(page, 'aws_sqs');
+    await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+    const item = moduleItem(page, 'aws_sqs');
+    await expect(item.locator('.api-sidebar-part')).toHaveCount(0);
+    const links = item.locator('.api-sidebar-link');
+    const shown = await links.count();
+    expect(shown).toBeGreaterThan(0);
+    await expect(sqs).toHaveAccessibleName(`aws_sqs, ${shown} ${shown === 1 ? 'match' : 'matches'}`);
+    for (const name of await links.locator('.api-sidebar-name').allTextContents()) expect(name.toLowerCase()).toContain('queuepolicy');
+    // The heading counts its matches.
+    await expect.poll(async () => countOf(pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title'))).toBeGreaterThanOrEqual(shown);
+    // A package name keeps every row of the package.
+    await page.getByPlaceholder('Filter navigation…').fill('aws-codestar-alpha');
+    const codestar = pkg(page, '@aws-cdk/aws-codestar-alpha');
+    await expect(codestar).toBeVisible();
+    await expect(list(page).locator('.api-sidebar-package')).toHaveCount(1);
+    // Every row of the package, flat, rows that do not contain the term included.
+    await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct)' })).toBeVisible();
+    await expect(codestar.getByRole('link', { name: 'IGitHubRepository', exact: true })).toBeVisible();
+    // Clearing the filter brings the list back.
+    await page.getByPlaceholder('Filter navigation…').fill('');
+    await expect(pkg(page, 'aws-cdk-lib')).toBeVisible();
+  });
+
+  test('the stored Packages view survives a reload', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await rail(page).getByRole('button', { name: 'Packages' }).click();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'packages');
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(list(page)).toBeVisible();
+  });
+});
+
+test.describe('explorer preview Packages view on a phone', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('the Views button reads Packages, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const views = page.getByRole('button', { name: /^Views/ });
+    await views.click();
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
+    await rail(page).getByRole('button', { name: 'Packages' }).click();
+    await expect(rail(page)).toBeHidden();
+    await expect(views).toBeFocused();
+    await expect(views).toContainText('Packages');
+    await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-packages/);
+    const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+    const sqs = list.locator('.api-sidebar-package[data-package="aws-cdk-lib"]').getByRole('button', { name: /^aws_sqs, / });
+    await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+    expect((await sqs.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const queue = list.getByRole('link', { name: 'Queue (L2 construct)' });
+    await queue.scrollIntoViewIfNeeded();
+    expect((await queue.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(queue).toHaveAttribute('aria-current', 'page');
+    // The package heading is no drawer row and keeps its desktop size.
+    const title = list.locator('.api-sidebar-package-title').first();
+    expect((await title.boundingBox())!.height).toBeLessThan(44);
   });
 });

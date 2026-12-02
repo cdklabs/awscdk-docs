@@ -98,3 +98,41 @@ export function serviceRows<T extends SidebarRowNode>(items: readonly T[]): Serv
 export function constructCount(items: readonly SidebarRowNode[]): number {
   return serviceRows(items).constructs.length;
 }
+
+/** The page id of a generated link: its last path segment, less a readme's `-readme` suffix. */
+export function rowPageId(link: string | undefined): string {
+  const last = (link ?? '').replace(/\/+$/, '').split('/').pop() ?? '';
+  return last.replace(/-readme$/, '');
+}
+
+/**
+ * The module that owns a page, by page id: the longest module id (a section's `modules` entry, such as
+ * `aws-cdk-lib.aws_s3`) that is the page id or a dot-separated prefix of it. `aws-cdk-lib.aws_s3.CfnBucket.Policy`
+ * belongs to `aws-cdk-lib.aws_s3`, `aws-cdk-lib.aws_s3_assets.Asset` to `aws-cdk-lib.aws_s3_assets`. Undefined when
+ * no module id is a prefix.
+ */
+export function moduleOf(id: string, modules: ReadonlySet<string>): string | undefined {
+  let candidate = id;
+  for (;;) {
+    if (modules.has(candidate)) return candidate;
+    const dot = candidate.lastIndexOf('.');
+    if (dot === -1) return undefined;
+    candidate = candidate.slice(0, dot);
+  }
+}
+
+/**
+ * The number of construct and type rows (every leaf with a `kind`; overviews and `Type index` rows are not
+ * counted) each module owns in one section's items, by module id. The Packages view shows these counts on a closed
+ * module row and on a package heading before any chunk is loaded, so docgen writes them into the served skeleton
+ * under the same rule the client lists the rows by.
+ */
+export function moduleRowCounts(items: readonly SidebarRowNode[], modules: ReadonlySet<string>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const leaf of leaves(items)) {
+    if (leaf.kind === undefined || !leaf.link) continue;
+    const owner = moduleOf(rowPageId(leaf.link), modules);
+    if (owner !== undefined) counts.set(owner, (counts.get(owner) ?? 0) + 1);
+  }
+  return counts;
+}

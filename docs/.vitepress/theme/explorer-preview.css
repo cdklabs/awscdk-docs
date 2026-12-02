@@ -275,12 +275,14 @@ html[data-explorer-preview="on"] .favorites-empty {
    the sidebar surface, where `--vp-c-text-2` is 5.21 and 6.45); hover keeps its color. The control sits in the
    sidebar header, outside the list's root, so the rule keys on the view attribute the head script sets. */
 html[data-explorer-view="services"] .sidebar-jump-current,
-html[data-explorer-view="framework"] .sidebar-jump-current {
+html[data-explorer-view="framework"] .sidebar-jump-current,
+html[data-explorer-view="packages"] .sidebar-jump-current {
   color: var(--explorer-sub);
 }
 
 html[data-explorer-view="services"] .sidebar-jump-current:hover,
-html[data-explorer-view="framework"] .sidebar-jump-current:hover {
+html[data-explorer-view="framework"] .sidebar-jump-current:hover,
+html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   color: var(--vp-c-brand-1);
 }
 
@@ -466,4 +468,76 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   font-weight: 400;
   line-height: 18px;
   color: var(--explorer-sub);
+}
+
+/*
+ * Packages view. A package heading is not a control: the package id in the code font, the count at the right,
+ * pinned under the header block while its package scrolls (its `<li>` is the containing block, so the next heading
+ * pushes it out). A long id wraps and the heading grows; the count stays on the first line. 8px separate one package
+ * from the next. Below 960px it keeps this size, since it is no drawer row.
+ */
+.api-sidebar-package + .api-sidebar-package {
+  margin-top: 8px;
+}
+
+.api-sidebar-package-title {
+  position: sticky;
+  top: var(--api-sidebar-sticky-top, 0px);
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 4px;
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
+  background-color: var(--vp-sidebar-bg-color);
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--vp-c-text-1);
+  /* Below the header block when the browser scrolls it into view for a retry's focus. */
+  scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
+}
+
+.api-sidebar-package-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.api-sidebar-package-title .api-sidebar-count {
+  font-family: var(--vp-font-family-base);
+  white-space: nowrap;
+}
+
+.api-sidebar-package-title:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+/* A module row: the module id without the package prefix in the code font, wrapping when long while the count stays
+   on the first line. Open, it pins right under its package heading (the heading's measured height, 32px until
+   measured), so the two stay stacked when the heading wraps. */
+.api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-text {
+  min-width: 0;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--vp-c-text-1);
+  overflow-wrap: anywhere;
+}
+
+.api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-count {
+  white-space: nowrap;
+}
+
+.api-sidebar-item[data-package-module] > .api-sidebar-group {
+  top: calc(var(--api-sidebar-sticky-top, 0px) + var(--api-sidebar-package-heading, 32px));
+}
+
+/* Closed module rows do not pin. */
+.api-sidebar-item[data-package-module] > .api-sidebar-group[aria-expanded="false"] {
+  position: static;
 }

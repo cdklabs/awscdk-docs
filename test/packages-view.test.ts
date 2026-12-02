@@ -1,0 +1,319 @@
+import {
+  filterSidebarTree,
+  packageDisplayId,
+  packagesViewTree,
+  retainedGroupKeys,
+  treeHasLink,
+  typeRowCount,
+  unloadedChunkForKey,
+  unloadedOwnChunkForKey,
+  withChunk,
+  type ApiSidebarNode,
+} from '../docs/.vitepress/theme/api-sidebar.js';
+import { moduleOf, moduleRowCounts } from '../src/sidebar-rows.js';
+
+// The Packages view (docs/adr/2026-12-03-explorer-packages-view.md): the tree api-sidebar.ts derives from the
+// skeleton's module ids and row counts, and from the chunks once loaded. The fixture is a small generated-shaped
+// tree; test/api-layout.test.ts checks the same functions against the real generated skeleton and chunks.
+
+const DOCS = '/v2/docs/';
+
+function leaf(id: string, extra: Partial<ApiSidebarNode> = {}): ApiSidebarNode {
+  return { text: id.split('.').slice(-1)[0], link: `${DOCS}${id}`, kind: 'class', ...extra };
+}
+function construct(id: string, level?: 'L1' | 'L2' | 'L3'): ApiSidebarNode {
+  return leaf(id, { kind: 'construct', ...(level ? { level } : {}) });
+}
+function overview(id: string): ApiSidebarNode {
+  return { text: 'Overview', link: `${DOCS}${id}-readme` };
+}
+function kindGroup(text: string, items: ApiSidebarNode[]): ApiSidebarNode {
+  return { text, kindGroup: true, collapsed: true, items };
+}
+
+// The main library's chunk: its own types and one nested module.
+const LIB_ITEMS: ApiSidebarNode[] = [
+  overview('aws-cdk-lib'),
+  kindGroup('Constructs', [
+    construct('aws-cdk-lib.CfnOutput', 'L1'),
+    construct('aws-cdk-lib.Stack', 'L2'),
+    construct('aws-cdk-lib.App', 'L2'),
+  ]),
+  kindGroup('Others', [leaf('aws-cdk-lib.Token'), leaf('aws-cdk-lib.Arn')]),
+  {
+    text: 'aws-cdk-lib.pipelines',
+    collapsed: true,
+    modules: ['aws-cdk-lib.pipelines'],
+    items: [overview('aws-cdk-lib.pipelines'), construct('aws-cdk-lib.pipelines.CodePipeline', 'L3')],
+  },
+];
+
+// A service chunk with rows of three modules: the main one, a nested `interfaces` one without an overview, and an
+// alpha package's root.
+const S3_ITEMS: ApiSidebarNode[] = [
+  overview('aws-cdk-lib.aws_s3'),
+  {
+    text: 'Bucket',
+    collapsed: true,
+    items: [
+      construct('aws-cdk-lib.aws_s3.Bucket', 'L2'),
+      construct('aws-cdk-lib.aws_s3.CfnBucket', 'L1'),
+      kindGroup('Mixins', [leaf('aws-cdk-lib.aws_s3.BucketMixin', { kind: 'mixin' })]),
+      kindGroup('Others', [
+        leaf('aws-cdk-lib.aws_s3.CfnBucket.PolicyProperty', { text: 'CfnBucket.PolicyProperty', label: 'PolicyProperty' }),
+        leaf('aws-cdk-lib.aws_s3.BucketProps'),
+      ]),
+    ],
+  },
+  kindGroup('Others', [leaf('aws-cdk-lib.interfaces.aws_s3.IBucketRef', { kind: 'interface' })]),
+  overview('@aws-cdk_aws-s3tables-alpha'),
+  construct('@aws-cdk_aws-s3tables-alpha.TableBucket', 'L2'),
+  construct('aws-cdk-lib.aws_s3.BucketPolicy'),
+];
+
+const CONSTRUCTS_ITEMS: ApiSidebarNode[] = [
+  overview('constructs'),
+  kindGroup('Constructs', [construct('constructs.Construct')]),
+];
+
+// The served skeleton: every section without its items, naming its chunk, with its module ids and their row counts.
+function skeleton(): ApiSidebarNode[] {
+  return [
+    {
+      text: 'Framework',
+      section: true,
+      items: [
+        {
+          text: 'aws-cdk-lib',
+          chunk: 'lib.json',
+          modules: ['aws-cdk-lib', 'aws-cdk-lib.pipelines'],
+          moduleRows: [5, 1],
+        },
+        { text: 'constructs', chunk: 'constructs.json', modules: ['constructs'], moduleRows: [1] },
+      ],
+    },
+    {
+      text: 'Services',
+      section: true,
+      items: [
+        {
+          text: 'S3',
+          chunk: 's3.json',
+          count: 4,
+          modules: ['@aws-cdk_aws-s3tables-alpha', 'aws-cdk-lib.aws_s3', 'aws-cdk-lib.interfaces.aws_s3'],
+          moduleRows: [1, 6, 1],
+        },
+      ],
+    },
+  ];
+}
+
+const CHUNKS: Record<string, ApiSidebarNode[]> = {
+  'lib.json': LIB_ITEMS,
+  'constructs.json': CONSTRUCTS_ITEMS,
+  's3.json': S3_ITEMS,
+};
+
+function loaded(...names: string[]): ApiSidebarNode[] {
+  return names.reduce((tree, name) => withChunk(tree, name, CHUNKS[name]), skeleton());
+}
+const ALL = Object.keys(CHUNKS);
+
+function texts(nodes: readonly ApiSidebarNode[] | undefined): string[] {
+  return (nodes ?? []).map((node) => node.text);
+}
+function find(nodes: readonly ApiSidebarNode[] | undefined, text: string): ApiSidebarNode {
+  const node = (nodes ?? []).find((n) => n.text === text);
+  if (!node) throw new Error(`no ${text} in ${texts(nodes).join(', ')}`);
+  return node;
+}
+function links(nodes: readonly ApiSidebarNode[]): string[] {
+  return nodes.flatMap((node) => [...(node.link ? [node.link] : []), ...links(node.items ?? [])]);
+}
+
+describe('moduleOf and moduleRowCounts', () => {
+  const ids = new Set(['aws-cdk-lib', 'aws-cdk-lib.aws_s3', 'aws-cdk-lib.aws_s3_assets', 'aws-cdk-lib.interfaces.aws_s3']);
+
+  test('a page belongs to the longest module id that prefixes it at a dot', () => {
+    expect(moduleOf('aws-cdk-lib.aws_s3.CfnBucket.PolicyProperty', ids)).toBe('aws-cdk-lib.aws_s3');
+    expect(moduleOf('aws-cdk-lib.aws_s3_assets.Asset', ids)).toBe('aws-cdk-lib.aws_s3_assets');
+    expect(moduleOf('aws-cdk-lib.interfaces.aws_s3.IBucketRef', ids)).toBe('aws-cdk-lib.interfaces.aws_s3');
+    expect(moduleOf('aws-cdk-lib.Stack', ids)).toBe('aws-cdk-lib');
+    expect(moduleOf('aws-cdk-lib.aws_s3', ids)).toBe('aws-cdk-lib.aws_s3');
+    expect(moduleOf('constructs.Construct', ids)).toBeUndefined();
+  });
+
+  test('counts the construct and type rows of each module, never an overview or a Type index row', () => {
+    const counts = moduleRowCounts(S3_ITEMS, new Set(skeleton()[1].items![0].modules));
+    expect(Object.fromEntries(counts)).toEqual({
+      'aws-cdk-lib.aws_s3': 6,
+      'aws-cdk-lib.interfaces.aws_s3': 1,
+      '@aws-cdk_aws-s3tables-alpha': 1,
+    });
+    const lib = moduleRowCounts(
+      [...LIB_ITEMS, kindGroup('Others', [{ text: 'Type index', link: `${DOCS}aws-cdk-lib` }])],
+      new Set(['aws-cdk-lib', 'aws-cdk-lib.pipelines']),
+    );
+    expect(Object.fromEntries(lib)).toEqual({ 'aws-cdk-lib': 5, 'aws-cdk-lib.pipelines': 1 });
+  });
+});
+
+describe('packagesViewTree', () => {
+  test('is empty before the skeleton is loaded', () => {
+    expect(packagesViewTree([])).toEqual([]);
+  });
+
+  test('shows a scoped package with its slash', () => {
+    expect(packageDisplayId('@aws-cdk_aws-amplify-alpha')).toBe('@aws-cdk/aws-amplify-alpha');
+    expect(packageDisplayId('aws-cdk-lib')).toBe('aws-cdk-lib');
+  });
+
+  test('from the skeleton alone: every package heading, module row and count, A to Z, scoped packages last', () => {
+    const view = packagesViewTree(skeleton());
+    expect(texts(view)).toEqual(['aws-cdk-lib', 'constructs', '@aws-cdk/aws-s3tables-alpha']);
+    expect(view.every((pkg) => pkg.packageHeading)).toBe(true);
+    expect(view.map((pkg) => pkg.count)).toEqual([13, 1, 1]);
+    // The own rows wait for the chunk of the package's own module.
+    expect(view.map((pkg) => pkg.ownChunk)).toEqual(['lib.json', 'constructs.json', 's3.json']);
+    const modules = find(view[0].items, 'Modules');
+    expect(modules.part).toBe(true);
+    expect(modules.count).toBe(3);
+    // Module rows drop the package prefix and sort in code point order; each is closed, names its chunk and shows
+    // the skeleton's count.
+    expect(modules.items!.map((row) => [row.text, row.count, row.chunk, row.collapsed])).toEqual([
+      ['aws_s3', 6, 's3.json', true],
+      ['interfaces.aws_s3', 1, 's3.json', true],
+      ['pipelines', 1, 'lib.json', true],
+    ]);
+    expect(modules.items!.every((row) => row.packageModule && row.typeCount && !row.items)).toBe(true);
+    // A package of one module has no Modules part.
+    expect(view[1].items).toEqual([]);
+  });
+
+  test('a package lists Overview, its own Constructs (L2, L1, L3, untagged) and Types, then Modules', () => {
+    const view = packagesViewTree(loaded('lib.json'));
+    const lib = view[0];
+    expect(lib.ownChunk).toBeUndefined();
+    expect(texts(lib.items)).toEqual(['Overview', 'Constructs', 'Types', 'Modules']);
+    expect(find(lib.items, 'Overview').link).toBe(`${DOCS}aws-cdk-lib-readme`);
+    const constructs = find(lib.items, 'Constructs');
+    expect(constructs.count).toBe(3);
+    expect(texts(constructs.items)).toEqual(['App', 'Stack', 'CfnOutput']);
+    const types = find(lib.items, 'Types');
+    expect(types.count).toBe(2);
+    expect(texts(types.items)).toEqual(['Others']);
+    expect(texts(find(types.items, 'Others').items)).toEqual(['Arn', 'Token']);
+    // The nested module's rows are not the package's own.
+    expect(links(constructs.items!)).not.toContain(`${DOCS}aws-cdk-lib.pipelines.CodePipeline`);
+    const pipelines = find(find(lib.items, 'Modules').items, 'pipelines');
+    expect(pipelines.chunk).toBeUndefined();
+    expect(texts(pipelines.items)).toEqual(['Overview', 'Constructs']);
+  });
+
+  test('an open module lists its Overview, Constructs and Types from a chunk shared with other modules', () => {
+    const view = packagesViewTree(loaded('s3.json'));
+    const modules = find(view[0].items, 'Modules');
+    const s3 = find(modules.items, 'aws_s3');
+    expect(texts(s3.items)).toEqual(['Overview', 'Constructs', 'Types']);
+    const constructs = find(s3.items, 'Constructs');
+    expect(constructs.items!.map((row) => `${row.level ?? '-'} ${row.text}`)).toEqual([
+      'L2 Bucket',
+      'L1 CfnBucket',
+      '- BucketPolicy',
+    ]);
+    const types = find(s3.items, 'Types');
+    expect(texts(types.items)).toEqual(['Mixins', 'Others']);
+    expect(find(types.items, 'Others').items!.map((row) => row.label ?? row.text)).toEqual(['BucketProps', 'PolicyProperty']);
+    // A module without an overview page has no Overview row.
+    expect(texts(find(modules.items, 'interfaces.aws_s3').items)).toEqual(['Types']);
+    // The alpha package's own rows come from the same chunk.
+    const alpha = find(view, '@aws-cdk/aws-s3tables-alpha');
+    expect(alpha.ownChunk).toBeUndefined();
+    expect(texts(alpha.items)).toEqual(['Overview', 'Constructs']);
+  });
+
+  test('every page of the tree is a row once, and every count equals the rows inside', () => {
+    const tree = loaded(...ALL);
+    const view = packagesViewTree(tree);
+    const pages = links(Object.values(CHUNKS).flat());
+    const rows = links(view);
+    expect(rows.slice().sort()).toEqual(pages.slice().sort());
+    expect(new Set(rows).size).toBe(rows.length);
+    for (const pkg of view) {
+      expect(typeRowCount(pkg.items ?? [])).toBe(pkg.count);
+      for (const row of pkg.items?.find((node) => node.text === 'Modules')?.items ?? []) {
+        expect(typeRowCount(row.items ?? [])).toBe(row.count);
+      }
+    }
+  });
+
+  test('flat: no sub-headings, the package own rows first, then each module with one flat list', () => {
+    const view = packagesViewTree(loaded(...ALL), true);
+    const lib = view[0];
+    expect(texts(lib.items)).toEqual([
+      'Overview',
+      'App',
+      'Stack',
+      'CfnOutput',
+      'Arn',
+      'Token',
+      'aws_s3',
+      'interfaces.aws_s3',
+      'pipelines',
+    ]);
+    expect(texts(find(lib.items, 'aws_s3').items)).toEqual([
+      'Overview',
+      'Bucket',
+      'CfnBucket',
+      'BucketPolicy',
+      'BucketMixin',
+      'BucketProps',
+      'CfnBucket.PolicyProperty',
+    ]);
+  });
+
+  test('the filter keeps matching rows under their module and package, and a package or module name keeps all', () => {
+    const view = packagesViewTree(loaded(...ALL), true);
+    const match = (text: string, term: string) => text.toLowerCase().includes(term);
+    const bucket = filterSidebarTree(view, ['bucketpolicy'], match);
+    expect(texts(bucket)).toEqual(['aws-cdk-lib']);
+    expect(texts(bucket[0].items)).toEqual(['aws_s3']);
+    expect(texts(bucket[0].items![0].items)).toEqual(['BucketPolicy']);
+    // A term naming the module is met by every row under it; one naming the package by every row of the package.
+    const s3 = filterSidebarTree(view, ['interfaces.aws_s3'], match);
+    expect(texts(s3[0].items)).toEqual(['interfaces.aws_s3']);
+    expect(texts(s3[0].items![0].items)).toEqual(['IBucketRef']);
+    const alpha = filterSidebarTree(view, ['s3tables'], match);
+    expect(texts(alpha)).toEqual(['@aws-cdk/aws-s3tables-alpha']);
+    expect(typeRowCount(alpha[0].items!)).toBe(1);
+    // A package term and a row term together.
+    const both = filterSidebarTree(view, ['constructs', 'construct'], match);
+    expect(texts(both)).toEqual(['constructs']);
+  });
+
+  test('chunk lookups: a closed module row and a package own rows name the chunk they wait for', () => {
+    const view = packagesViewTree(skeleton());
+    expect(unloadedChunkForKey(view, 'aws-cdk-lib\u0000Modules\u0000aws_s3')).toBe('s3.json');
+    expect(unloadedOwnChunkForKey(view, 'aws-cdk-lib')).toBe('lib.json');
+    expect(unloadedOwnChunkForKey(packagesViewTree(loaded('lib.json')), 'aws-cdk-lib')).toBeUndefined();
+  });
+
+  test('stored folds under a module whose chunk is not loaded are kept', () => {
+    const stored = ['aws-cdk-lib\u0000Modules\u0000aws_s3\u0000Types\u0000Others'];
+    expect(retainedGroupKeys(packagesViewTree(skeleton()), stored).has(stored[0])).toBe(true);
+  });
+
+  test('treeHasLink says whether Locate current page has a target once the page chunk is here', () => {
+    const view = packagesViewTree(loaded(...ALL));
+    expect(treeHasLink(view, 'v2/docs/aws-cdk-lib.aws_s3.Bucket')).toBe(true);
+    expect(treeHasLink(view, 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme')).toBe(false);
+  });
+
+  test('an untouched section keeps its derived rows when another chunk lands', () => {
+    const base = loaded('s3.json');
+    const one = packagesViewTree(base);
+    const two = packagesViewTree(withChunk(base, 'lib.json', LIB_ITEMS));
+    const s3 = (view: ApiSidebarNode[]) => find(find(view[0].items, 'Modules').items, 'aws_s3').items;
+    expect(s3(two)).toBe(s3(one));
+  });
+});

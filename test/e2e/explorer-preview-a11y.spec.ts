@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { CONSTRUCT_PAGE, FAILING_IMPACTS, QUEUE_PAGE } from './fixture.js';
+import { CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, FAILING_IMPACTS, QUEUE_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -245,6 +245,35 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await locate.hover();
         await expect(page.getByRole('tooltip')).toHaveText('This page is not in Framework');
         await audit(page, `the dimmed Locate control with its tooltip in the Framework view in ${mode} mode`, true);
+      });
+    }
+
+    // The Packages view with a module open, the filter active, and the dimmed Locate control with its tooltip
+    // showing on a page no row lists (docs/adr/2026-12-03-explorer-packages-view.md).
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Packages view in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await open(page, { ...stored, [VIEW_KEY]: 'packages' });
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+        const lib = list.locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
+        await expect(list.getByRole('link', { name: 'Queue (L2 construct)' })).toHaveAttribute('aria-current', 'page');
+        await audit(page, `the Packages view with a module open in ${mode} mode`, true);
+        await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+        await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
+        await audit(page, `the top of the Packages view in ${mode} mode`, true);
+        await page.getByPlaceholder('Filter navigation…').fill('queuepolicy');
+        await expect(lib.getByRole('button', { name: /^aws_sqs, \d+ match/ })).toBeVisible();
+        await audit(page, `the filtered Packages view in ${mode} mode`, true);
+        await page.getByPlaceholder('Filter navigation…').fill('');
+        await page.goto(CONSTRUCT_LIBRARY_PAGE);
+        const locate = page.locator('button.sidebar-jump-current');
+        await expect(locate).toHaveAttribute('aria-disabled', 'true');
+        await locate.hover();
+        await expect(page.getByRole('tooltip')).toHaveText('This page is not in Packages');
+        await audit(page, `the dimmed Locate control with its tooltip in the Packages view in ${mode} mode`, true);
       });
     }
 

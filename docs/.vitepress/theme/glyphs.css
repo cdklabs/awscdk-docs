@@ -64,3 +64,6 @@
 .glyph-framework {
   --glyph: url("./icons/framework.svg");
 }
+.glyph-packages {
+  --glyph: url("./icons/packages.svg");
+}
