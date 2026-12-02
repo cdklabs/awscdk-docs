@@ -113,9 +113,11 @@ watch(
     if (state === "loaded") loadedNote.value = "List loaded.";
   },
 );
-// While filtering, a fold row whose chunk is not here is closed and a click fetches it; the row then shows a
-// live line under its button: `Loading…` while the fetch the reader asked for is in flight, and the failure once
-// the root has noted it in `failedChunks`, so the click is never silent. The button describes itself by that line.
+// While filtering, a fold row whose chunk is not here is closed and a click fetches it. The row carries a live
+// line under its button for as long as the chunk is missing: `Could not load this list.` whenever the root has the
+// chunk in `failedChunks` (it says why the row is closed), `Loading…` while a fetch the reader asked for is in
+// flight, and empty (out of sight, still mounted so a change into it is announced) while a background fetch runs.
+// The button describes itself by the line while it says something.
 const rowFetching = ref(false);
 const rowChunkFailed = computed(() => !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk));
 const rowLine = computed<"loading" | "failed" | undefined>(() => {
@@ -374,8 +376,15 @@ onBeforeUnmount(() => {
       ></a
     >
 
-    <p v-if="rowLine" :id="rowStatusId" class="api-sidebar-status api-sidebar-row-status" role="status">
-      {{ rowLine === "loading" ? "Loading…" : "Could not load this list." }}
+    <p
+      v-if="ctx.filtering.value && isGroup && isUnloadedChunk(node)"
+      :id="rowStatusId"
+      class="api-sidebar-status api-sidebar-row-status"
+      :class="{ 'api-sidebar-status-quiet': !rowLine }"
+      role="status"
+    >
+      <template v-if="rowLine === 'loading'">Loading…</template>
+      <template v-else-if="rowLine === 'failed'">Could not load this list.</template>
     </p>
     <!-- Collapsed subtrees are not rendered. `v-show` would create every
          descendant and only set `display: none`, putting the whole ~96,500-node

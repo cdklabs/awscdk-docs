@@ -1665,10 +1665,17 @@ test.describe('explorer preview Framework view', () => {
   test('a module row whose own chunk failed stays while the filter is active, and fetches again when opened', async ({
     page,
   }) => {
-    let blocked = true;
-    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, (route) =>
-      blocked ? route.abort() : route.continue(),
-    );
+    let mode: 'abort' | 'hold' | 'pass' = 'abort';
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, async (route) => {
+      if (mode === 'hold') {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return route.abort();
+      }
+      return mode === 'abort' ? route.abort() : route.continue();
+    });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
@@ -1683,16 +1690,24 @@ test.describe('explorer preview Framework view', () => {
     await expect(foldRow(page, 'Core')).toHaveCount(0);
     await expect(library(page, 'constructs')).toHaveCount(0);
     await expect(page.locator('.api-sidebar').getByText('No matching entries')).toHaveCount(0);
-    // Opening the row fetches its chunk; while the fetch fails again the row says so on a live line of its own,
-    // which the button describes itself by, so the click is never silent.
-    await triggers.click();
+    // The background fetch failed when the filter began, so the closed row already says why, click or no click,
+    // and the button describes itself by that line.
     const rowStatus = foldItem(page, 'Triggers').getByRole('status');
     await expect(rowStatus).toHaveText('Could not load this list.');
     await expect(triggers).toHaveAttribute('aria-describedby', (await rowStatus.getAttribute('id'))!);
-    await expect(triggers).toHaveAttribute('aria-expanded', 'false');
     await expect(triggers).toHaveAccessibleDescription('Could not load this list.');
+    // Opening the row fetches its chunk again; held in flight, the same line (still mounted, so the change is
+    // announced) reads `Loading…`, and when the fetch fails once more it goes back to the failure.
+    mode = 'hold';
+    await triggers.click();
+    await expect(rowStatus).toHaveText('Loading…');
+    await expect(triggers).toHaveAccessibleDescription('Loading…');
+    await expect(triggers).toHaveAttribute('aria-expanded', 'false');
+    await expect.poll(() => release !== undefined).toBe(true);
+    release!();
+    await expect(rowStatus).toHaveText('Could not load this list.');
     // The next click fetches once more; the rows come, the line goes, and the filter applies to them.
-    blocked = false;
+    mode = 'pass';
     await triggers.click();
     await expect(triggers).toHaveAttribute('aria-expanded', 'true');
     await expect(rowStatus).toHaveCount(0);

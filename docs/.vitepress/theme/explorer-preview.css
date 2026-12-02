@@ -414,8 +414,10 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   color: var(--explorer-sub);
 }
 
-/* A library heading's live line stays in the tree once its list is here, so a retry that lands is announced; it
-   is then out of sight and takes no room (clipped, not `display: none`, which would silence the live region). */
+/* A live line that is mounted with nothing to say yet: a library heading's once its list is here, so a retry that
+   lands is announced, and a fold row's while its chunk is fetched in the background, so a failure or a fetch the
+   reader asks for is announced as a change. Out of sight and taking no room (clipped, not `display: none`, which
+   would silence the live region). */
 .api-sidebar-status-quiet {
   position: absolute;
   width: 1px;
