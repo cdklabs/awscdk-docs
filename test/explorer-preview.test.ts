@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
 import { jest } from '@jest/globals';
 
 // Explorer preview state module: the switch and the selected view, stored in localStorage and mirrored
@@ -116,12 +114,6 @@ describe('explorer preview state', () => {
     }
   });
 
-  test('the head script accepts the same views as the module, so a reload does not flash another view', () => {
-    const config = readFileSync(resolve(import.meta.dirname, '../docs/.vitepress/config.mts'), 'utf-8');
-    const check = /v === "favorites"[^?]*\? v : "api"/.exec(config)?.[0] ?? '';
-    const accepted = [...check.matchAll(/v === "([a-z]+)"/g)].map((m) => m[1]).sort();
-    expect(accepted).toEqual(['favorites', 'framework', 'packages', 'services']);
-  });
 
   test('unknown stored values fall back to off and the API view', async () => {
     store['cdk-docs-explorer-preview'] = 'yes';

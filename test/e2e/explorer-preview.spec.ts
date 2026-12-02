@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFN_QUEUE_PAGE, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
+import { CFN_QUEUE_PAGE, chunkBase, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -1896,12 +1896,10 @@ test.describe('explorer preview Packages view', () => {
   const countOf = async (row: ReturnType<Page['locator']>) =>
     Number.parseInt((await row.locator('.api-sidebar-count').first().textContent()) ?? '', 10);
   const locate = (page: Page) => page.locator('button.sidebar-jump-current');
-  const chunkName = (url: string) => url.split('/api-sidebar/chunks/')[1]?.split('.')[0];
   const recordChunks = (page: Page): string[] => {
     const names: string[] = [];
     page.on('request', (request) => {
-      const name = chunkName(request.url());
-      if (name) names.push(name);
+      if (request.url().includes('/api-sidebar/chunks/')) names.push(chunkBase(request.url()));
     });
     return names;
   };
@@ -2021,7 +2019,9 @@ test.describe('explorer preview Packages view', () => {
 
   test('a failed package own chunk shows a retry that fetches it', async ({ page }) => {
     let fail = true;
-    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\./, (route) => (fail ? route.abort() : route.continue()));
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, (route) =>
+      fail ? route.abort() : route.continue(),
+    );
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
     await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
     const lib = pkg(page, 'aws-cdk-lib');
@@ -2166,4 +2166,36 @@ test.describe('explorer preview Packages view on a phone', () => {
     const title = list.locator('.api-sidebar-package-title').first();
     expect((await title.boundingBox())!.height).toBeLessThan(44);
   });
+});
+
+test.describe('explorer rail on a short viewport', () => {
+  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window. Five buttons need 304px.
+  for (const viewport of [
+    { width: 320, height: 256 },
+    { width: 1280, height: 320 },
+  ]) {
+    test(`at ${viewport.width}x${viewport.height} the rail scrolls, so a focused last button is in view`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await open(page, { [PREVIEW_KEY]: 'on' });
+      if (viewport.width < 960) {
+        await page.locator('.VPLocalNav button.menu').click();
+        await page.getByRole('button', { name: /^Views/ }).click();
+      }
+      await expect(rail(page)).toBeVisible();
+      const last = rail(page).getByRole('button', { name: 'Favorites' });
+      await last.focus();
+      await expect(last).toBeFocused();
+      await expect
+        .poll(async () => {
+          const box = (await last.boundingBox())!;
+          return box.y >= 0 && box.y + box.height <= viewport.height;
+        })
+        .toBe(true);
+      // The column keeps its width: no scrollbar takes space from the buttons.
+      const widths = await rail(page).evaluate((el) => ({ client: el.clientWidth, offset: el.offsetWidth }));
+      expect(widths.offset - widths.client).toBeLessThanOrEqual(1);
+    });
+  }
 });

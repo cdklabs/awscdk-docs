@@ -63,8 +63,10 @@ describe('API page layout', () => {
     tmp = mkdtempSync(join(tmpdir(), 'api-layout-'));
     outDir = join(tmp, 'modules');
     publicDir = join(tmp, 'public');
+    // Two scoped packages for the Packages view: one whose rows sit in a service section with `aws-cdk-lib`
+    // modules (CodeStar), and one nested under `aws-cdk-lib` in the Framework section.
     generateDocs(
-      { modules: ['aws-cdk-lib', 'constructs'] },
+      { modules: ['aws-cdk-lib', 'constructs', '@aws-cdk/aws-codestar-alpha', '@aws-cdk/integ-tests-alpha'] },
       { outDir, publicDir, packageRoot: ROOT, languages: ['ts'] },
     );
   });
@@ -262,7 +264,12 @@ describe('API page layout', () => {
 
       test('the first render needs no chunk: every heading, module row and count is there', () => {
         const view = packagesViewTree(readSkeleton());
-        expect(view.map((pkg) => pkg.text)).toEqual(['aws-cdk-lib', 'constructs']);
+        expect(view.map((pkg) => pkg.text)).toEqual([
+          'aws-cdk-lib',
+          'constructs',
+          '@aws-cdk/aws-codestar-alpha',
+          '@aws-cdk/integ-tests-alpha',
+        ]);
         const modules = view[0].items!.find((node) => node.text === 'Modules')!;
         expect(modules.count).toBe(modules.items!.length);
         const names = modules.items!.map((row) => row.text);
@@ -285,6 +292,8 @@ describe('API page layout', () => {
           expect(closed[index].count).toBe(pkg.count);
           for (const row of pkg.items!.find((node) => node.text === 'Modules')?.items ?? []) {
             expect(row.count).toBe(typeRowCount(row.items!));
+            // Every module row has rows once loaded, so no row turns from a button into a link.
+            expect(row.items!.length).toBeGreaterThan(0);
           }
         });
       });

@@ -742,9 +742,20 @@ watch([navStyle, servicesView, frameworkView, packagesView], () => {
 // failed (a module row renders only once `aws-cdk-lib` is here), so it never
 // flashes dimmed and a failed chunk leaves no live control with nothing to
 // locate; a page no Framework chunk owns (a service page) is dimmed at once. In
-// every other view the control is always live.
+// the Packages view a page no chunk owns, or one its loaded chunk has no row
+// for, dims it. In the API and Favorites views the control is always live.
 watch(
-  [servicesView, frameworkView, packagesView, status, activePath, serviceTree, frameworkTree, packagesTree, failedChunks],
+  [
+    servicesView,
+    frameworkView,
+    packagesView,
+    status,
+    activePath,
+    serviceTree,
+    frameworkTree,
+    packagesTree,
+    failedChunks,
+  ],
   () => {
     // Every branch starts from the plain reason; only the Framework branch has a failed list to name.
     jumpToCurrentUnavailableReason.value = "not-in-view";

@@ -97,9 +97,10 @@ export interface ApiSidebarNode {
   readonly chunk?: string;
   /**
    * A number shown at the row's right edge. On a Services section of the served skeleton, docgen's construct
-   * count (`src/sidebar-rows.ts`); on the rows the list views derive (`servicesViewTree`, `frameworkViewTree`),
-   * the row count of a part and of a kind group, a module row's type count, and a Framework fold row's (`Core`, a
-   * module) type rows. Absent everywhere else.
+   * count (`src/sidebar-rows.ts`); on the rows the list views derive (`servicesViewTree`, `frameworkViewTree`,
+   * `packagesViewTree`), the row count of a part and of a kind group, a module row's type count, a Framework fold
+   * row's (`Core`, a module) type rows, and the construct and type rows of a package heading or a package's module
+   * row. Absent everywhere else.
    */
   readonly count?: number;
   /**
@@ -998,28 +999,66 @@ function packageModuleItems(rows: ModuleLeaves | undefined, flat: boolean): ApiS
   return parts;
 }
 
-// The rows of a loaded section by module, and the derived lists by module and shape, by section node. `withChunk`
-// keeps every untouched node's identity, so when one more chunk lands only that section's modules are rebuilt.
+// By section node: the rows of a loaded section by module, the derived lists, and the finished module rows, each by
+// module and shape. `withChunk` keeps every untouched node's identity, so when one more chunk lands only that
+// section's lists and rows are rebuilt; every other module row stays the same object.
 interface PackageSectionCache {
   readonly ids: ReadonlySet<string>;
-  readonly leaves: Map<string, ModuleLeaves>;
+  leaves?: Map<string, ModuleLeaves>;
   readonly items: Map<string, ApiSidebarNode[]>;
+  readonly rows: Map<string, ApiSidebarNode>;
 }
 const packageSections = new WeakMap<ApiSidebarNode, PackageSectionCache>();
 
-function moduleItemsOf(section: ApiSidebarNode, id: string, ids: ReadonlySet<string>, flat: boolean): ApiSidebarNode[] {
+function sectionCache(section: ApiSidebarNode, ids: ReadonlySet<string>): PackageSectionCache {
   let cached = packageSections.get(section);
-  if (!cached || cached.ids.size !== ids.size) {
-    cached = { ids, leaves: sectionModuleLeaves(section.items ?? [], ids), items: new Map() };
+  if (!cached || cached.ids !== ids) {
+    cached = { ids, items: new Map(), rows: new Map() };
     packageSections.set(section, cached);
   }
+  return cached;
+}
+
+function moduleItemsOf(section: ApiSidebarNode, id: string, ids: ReadonlySet<string>, flat: boolean): ApiSidebarNode[] {
+  const cached = sectionCache(section, ids);
   const key = `${flat ? 'flat' : 'parts'}:${id}`;
   let items = cached.items.get(key);
   if (!items) {
+    cached.leaves ??= sectionModuleLeaves(section.items ?? [], ids);
     items = packageModuleItems(cached.leaves.get(id), flat);
     cached.items.set(key, items);
   }
   return items;
+}
+
+/** A module row: closed, named by its id without the package prefix, naming its chunk until that is loaded. */
+function moduleRowOf(
+  module: PackageModuleRef,
+  name: string,
+  ids: ReadonlySet<string>,
+  flat: boolean,
+): ApiSidebarNode {
+  const cached = sectionCache(module.section, ids);
+  const key = `${flat ? 'flat' : 'parts'}:${module.id}`;
+  let row = cached.rows.get(key);
+  if (!row) {
+    const base = { text: name, collapsed: true, typeCount: true, packageModule: true, count: module.count };
+    row = isUnloadedChunk(module.section)
+      ? { ...base, chunk: module.section.chunk }
+      : { ...base, items: moduleItemsOf(module.section, module.id, ids, flat) };
+    cached.rows.set(key, row);
+  }
+  return row;
+}
+
+// The skeleton's module ids. A chunk landing replaces the root nodes but not the ids, so the last set is reused while
+// its content is the same: the section caches are keyed on it.
+let lastIds: Set<string> | undefined;
+function moduleIdsOf(sections: readonly ApiSidebarNode[]): Set<string> {
+  const ids = new Set(sections.flatMap((section) => section.modules ?? []));
+  if (lastIds && lastIds.size === ids.size && [...ids].every((id) => lastIds!.has(id))) return lastIds;
+  lastIds = ids;
+  return ids;
 }
 
 /** A module of the skeleton: its id, its row count and the section whose chunk holds its rows. */
@@ -1044,7 +1083,7 @@ interface PackageModuleRef {
 export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
   const sections = moduleSections(nodes);
   if (sections.length === 0) return [];
-  const ids = new Set(sections.flatMap((section) => section.modules ?? []));
+  const ids = moduleIdsOf(sections);
   const packages = new Map<string, { root?: PackageModuleRef; modules: PackageModuleRef[] }>();
   for (const section of sections) {
     (section.modules ?? []).forEach((id, index) => {
@@ -1069,12 +1108,7 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
       const moduleRows = modules
         .map((module) => ({ module, name: module.id.slice(pkg.length + 1) }))
         .sort((a, b) => compareCodePoints(a.name, b.name))
-        .map(({ module, name }): ApiSidebarNode => {
-          const row = { text: name, collapsed: true, typeCount: true, packageModule: true, count: module.count };
-          return isUnloadedChunk(module.section)
-            ? { ...row, chunk: module.section.chunk }
-            : { ...row, items: moduleItemsOf(module.section, module.id, ids, flat) };
-        });
+        .map(({ module, name }) => moduleRowOf(module, name, ids, flat));
       const items = [...own];
       if (flat) items.push(...moduleRows);
       else if (moduleRows.length > 0) {

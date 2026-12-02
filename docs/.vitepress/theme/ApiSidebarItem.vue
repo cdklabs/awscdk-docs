@@ -57,9 +57,13 @@ const props = defineProps<{
 // Provided by the ApiSidebar root; always present when this renders.
 const ctx = inject<ApiSidebarContext>("apiSidebar")!;
 
-// A section still in its chunk file has no items yet but is a group.
+// A section still in its chunk file has no items yet but is a group. A module row of the Packages view is a group
+// whatever its chunk holds, so it never turns from a button into a link while focused.
 const isGroup = computed(
-  () => !!props.node.chunk || (Array.isArray(props.node.items) && props.node.items.length > 0),
+  () =>
+    !!props.node.packageModule ||
+    !!props.node.chunk ||
+    (Array.isArray(props.node.items) && props.node.items.length > 0),
 );
 // The number at a row's right edge, in the Services, Framework and Packages
 // views only: a closed service's construct count from the skeleton (which the
@@ -70,9 +74,8 @@ const isGroup = computed(
 // Packages view those are its type rows, as unfiltered, so an Overview row kept
 // by a matching name is not counted.
 const count = computed(() => {
-  if (!(ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value) || props.node.count === undefined) {
-    return undefined;
-  }
+  const listView = ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value;
+  if (!listView || props.node.count === undefined) return undefined;
   if (ctx.filtering.value && (props.node.packageHeading || props.node.packageModule)) {
     return isUnloadedChunk(props.node) ? undefined : typeRowCount(props.node.items ?? []);
   }
@@ -205,7 +208,8 @@ function onToggle() {
       ? header.getBoundingClientRect().bottom
       : container.getBoundingClientRect().top;
     // A module row of the Packages view lands under its pinned package heading rather than behind it.
-    container.scrollTop += collapseScrollDelta(group.getBoundingClientRect().top, headerBottom + packageTitleHeight(group));
+    const bandBottom = headerBottom + packageTitleHeight(group);
+    container.scrollTop += collapseScrollDelta(group.getBoundingClientRect().top, bandBottom);
   });
 }
 
@@ -337,7 +341,13 @@ onBeforeUnmount(() => {
     <p v-if="node.ownChunk" ref="ownStatusEl" class="api-sidebar-status" role="status">
       <template v-if="libraryFailed"
         >Could not load this list.
-        <button ref="retryEl" type="button" class="api-sidebar-retry" :aria-describedby="libraryId" @click="retryLibrary">
+        <button
+          ref="retryEl"
+          type="button"
+          class="api-sidebar-retry"
+          :aria-describedby="libraryId"
+          @click="retryLibrary"
+        >
           Try again
         </button></template
       >

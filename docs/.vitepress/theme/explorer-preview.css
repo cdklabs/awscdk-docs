@@ -113,6 +113,16 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
+  /* Five buttons need 304px; on a shorter viewport (a phone in landscape, 400% zoom) the rail scrolls, and a focused
+     button scrolls into view. No scrollbar is drawn: a classic one would eat into the 72px column. The marker and
+     the focus ring sit in the 4px padding, inside the scroll box, so they are not clipped. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.ExplorerRail::-webkit-scrollbar {
+  display: none;
 }
 
 .explorer-rail-button {
