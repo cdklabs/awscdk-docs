@@ -100,8 +100,9 @@ const libraryState = computed(() => {
   return libraryFailed.value ? "failed" : "loading";
 });
 // The live line stays mounted once the list is here, so a retry the reader asked for is announced when it lands;
-// a list that arrived on its own says nothing, and the line is empty and takes no room. The note is cleared once
-// focus leaves the library's title (where the retry put it), so it is not read later as current news.
+// a list that arrived on its own says nothing, and the line is empty and takes no room. The note is written only
+// while the library's title (where the retry put focus) still holds focus, and cleared once focus leaves it, so it
+// is never left behind to be read later as current news.
 const loadedNote = ref("");
 watch(
   libraryState,
@@ -110,14 +111,15 @@ watch(
     if (state === "loading" || !retrying.value) return;
     retrying.value = false;
     if (state === "failed") nextTick(() => retryEl.value?.focus({ preventScroll: true }));
-    if (state === "loaded") loadedNote.value = "List loaded.";
+    if (state === "loaded" && titleEl.value && titleEl.value === document.activeElement) loadedNote.value = "List loaded.";
   },
 );
 // While filtering, a fold row whose chunk is not here is closed and a click fetches it. The row carries a live
 // line under its button for as long as the chunk is missing: `Could not load this list.` whenever the root has the
 // chunk in `failedChunks` (it says why the row is closed), `Loading…` while a fetch the reader asked for is in
 // flight, and empty (out of sight, still mounted so a change into it is announced) while a background fetch runs.
-// The button describes itself by the line while it says something.
+// The button describes itself by the line while it says something. The failure offers `Try again`, which fetches
+// the way a click on the row does; the line turns to `Loading…` and the button goes, so focus moves to the row's.
 const rowFetching = ref(false);
 const rowChunkFailed = computed(() => !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk));
 const rowLine = computed<"loading" | "failed" | undefined>(() => {
@@ -176,6 +178,11 @@ const holdsActive = (child: ApiSidebarNode): boolean =>
     ? (child.items ?? []).some((row) => isActiveLink(row.link, ctx.activePath.value, ctx.base.value))
     : isActiveLink(child.link, ctx.activePath.value, ctx.base.value));
 const activeParent = computed(() => isGroup.value && open.value && (props.node.items ?? []).some(holdsActive));
+
+function retryRow() {
+  onToggle();
+  nextTick(() => headingEl.value?.focus({ preventScroll: true }));
+}
 
 function onToggle() {
   // The root decides where the toggle lands: the filter session's fold set
@@ -384,7 +391,12 @@ onBeforeUnmount(() => {
       role="status"
     >
       <template v-if="rowLine === 'loading'">Loading…</template>
-      <template v-else-if="rowLine === 'failed'">Could not load this list.</template>
+      <template v-else-if="rowLine === 'failed'"
+        >Could not load this list.
+        <button type="button" class="api-sidebar-retry" :aria-describedby="rowStatusId" @click="retryRow">
+          Try again
+        </button></template
+      >
     </p>
     <!-- Collapsed subtrees are not rendered. `v-show` would create every
          descendant and only set `display: none`, putting the whole ~96,500-node

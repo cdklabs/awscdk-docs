@@ -1492,6 +1492,36 @@ test.describe('explorer preview Framework view', () => {
     await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
   });
 
+  test('a retry whose list lands after focus has moved on leaves no loaded note behind', async ({ page }) => {
+    // The `constructs` chunk is refused until the retry, which is held while the reader moves to the filter.
+    let mode: 'abort' | 'hold' | 'pass' = 'abort';
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+      if (mode === 'hold') {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return route.continue();
+      }
+      return mode === 'abort' ? route.abort() : route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    const constructs = library(page, 'constructs');
+    const status = constructs.getByRole('status');
+    await expect(status).toContainText('Could not load this list.');
+    mode = 'hold';
+    await status.getByRole('button', { name: 'Try again' }).click();
+    await expect(status).toHaveText('Loading…');
+    await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
+    // The reader tabs on to the filter before the list lands: the title no longer holds focus, so the landing
+    // writes no `List loaded.` that a later visit to the heading would read as news.
+    await page.getByPlaceholder('Filter navigation…').focus();
+    await expect.poll(() => release !== undefined).toBe(true);
+    release!();
+    await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
+    await expect(status).toBeEmpty();
+  });
+
   test('the AWS CDK Library heading has the same loading and failure lines for its own chunk', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
@@ -1691,22 +1721,24 @@ test.describe('explorer preview Framework view', () => {
     await expect(library(page, 'constructs')).toHaveCount(0);
     await expect(page.locator('.api-sidebar').getByText('No matching entries')).toHaveCount(0);
     // The background fetch failed when the filter began, so the closed row already says why, click or no click,
-    // and the button describes itself by that line.
+    // offers a retry, and the button describes itself by that line.
     const rowStatus = foldItem(page, 'Triggers').getByRole('status');
-    await expect(rowStatus).toHaveText('Could not load this list.');
+    await expect(rowStatus).toContainText('Could not load this list.');
     await expect(triggers).toHaveAttribute('aria-describedby', (await rowStatus.getAttribute('id'))!);
-    await expect(triggers).toHaveAccessibleDescription('Could not load this list.');
-    // Opening the row fetches its chunk again; held in flight, the same line (still mounted, so the change is
-    // announced) reads `Loading…`, and when the fetch fails once more it goes back to the failure.
+    await expect(triggers).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
+    // `Try again` fetches as a click on the row does; held in flight, the same line (still mounted, so the change
+    // is announced) reads `Loading…`, the retry is gone so focus moves to the row's button, and when the fetch
+    // fails once more the line goes back to the failure.
     mode = 'hold';
-    await triggers.click();
+    await rowStatus.getByRole('button', { name: 'Try again' }).click();
     await expect(rowStatus).toHaveText('Loading…');
+    await expect(triggers).toBeFocused();
     await expect(triggers).toHaveAccessibleDescription('Loading…');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
     await expect.poll(() => release !== undefined).toBe(true);
     release!();
-    await expect(rowStatus).toHaveText('Could not load this list.');
-    // The next click fetches once more; the rows come, the line goes, and the filter applies to them.
+    await expect(rowStatus).toContainText('Could not load this list.');
+    // A click on the row fetches once more; the rows come, the line goes, and the filter applies to them.
     mode = 'pass';
     await triggers.click();
     await expect(triggers).toHaveAttribute('aria-expanded', 'true');

@@ -698,8 +698,7 @@ test.describe('in-sidebar symbol filter', () => {
       await page.addInitScript((key) => {
         window.localStorage.setItem(key, 'package');
       }, 'cdk-docs-nav-style');
-      // The SNS chunk never lands: the package entry is shown open with the rows it has (none), and a click on it
-      // folds it, as before the filter-time fetch path, rather than fetching again and leaving it open.
+      // The SNS chunk never lands: the package entry shows open with the rows it has (none), and a click folds it.
       await page.route('**/api-sidebar/chunks/sns.*', () => new Promise<void>(() => undefined));
       await page.goto(QUEUE_PAGE);
       await waitForSidebar(page);
@@ -712,6 +711,44 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(sns).toHaveAttribute('aria-expanded', 'false');
       await sns.click();
       await expect(sns).toHaveAttribute('aria-expanded', 'true');
+      expect(await storedRaw(page)).toBeNull();
+    });
+
+    test('in the API view, a section kept by name while its chunk is missing stays closed and says why', async ({ page }) => {
+      // The SNS chunk is held, then refused: the section stays as a closed row; a click fetches and the row's live
+      // line reads `Loading…`; the failure is noted so the line says so and offers a retry; the retry fetches, and
+      // focus comes to the row's button, which opens once the rows are here.
+      let mode: 'hold' | 'pass' = 'hold';
+      const pending: (() => void)[] = [];
+      await page.route('**/api-sidebar/chunks/sns.*', async (route) => {
+        if (mode === 'pass') return route.continue();
+        await new Promise<void>((resolve) => pending.push(resolve));
+        return route.abort();
+      });
+      await page.goto(QUEUE_PAGE);
+      await waitForSidebar(page);
+
+      await filterInput(page).fill('SNS');
+      // Without its rows the section's button has no count, so its name is the bare label.
+      const sns = page.getByRole('button', { name: 'SNS', exact: true });
+      await expect(sns).toHaveAttribute('aria-expanded', 'false');
+      const item = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: sns }).last();
+      const status = item.getByRole('status');
+      await expect(status).toBeEmpty();
+      await sns.click();
+      await expect(status).toHaveText('Loading…');
+      await expect(sns).toHaveAttribute('aria-expanded', 'false');
+      await expect.poll(() => pending.length).toBeGreaterThan(0);
+      for (const release of pending.splice(0)) release();
+      await expect(status).toContainText('Could not load this list.');
+      await expect(sns).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
+
+      mode = 'pass';
+      await status.getByRole('button', { name: 'Try again' }).click();
+      await expect(sns).toBeFocused();
+      await expect(sns).toHaveAttribute('aria-expanded', 'true');
+      await expect(status).toHaveCount(0);
+      await expect(item.getByText('Topic', { exact: true }).first()).toBeVisible();
       expect(await storedRaw(page)).toBeNull();
     });
   });

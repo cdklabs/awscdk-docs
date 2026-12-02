@@ -230,10 +230,12 @@ floating listbox:
   descendant does. While filtering, surviving groups start open so matches are
   reachable, and the reader can fold and unfold them; a surviving group whose
   chunk is still loading or has failed starts closed, with a live line under
-  the row that says `Could not load this list.` whenever the chunk has failed
-  (so the closed row explains itself) and `Loading…` while a fetch the reader
-  asked for is in flight, and opening it fetches the chunk (joining a fetch in
-  flight) rather than folding it; the fold choices live only
+  the row that says `Could not load this list.` with a `Try again` button
+  whenever the chunk has failed, in every view (the filter's own fetches note
+  a failure in `failedChunks`, so the closed row explains itself), and
+  `Loading…` while a fetch the reader asked for is in flight; opening the row
+  or its `Try again` fetches the chunk (joining a fetch in flight) rather
+  than folding it; the fold choices live only
   for the active filter (a separate `filterCollapsed` set in the sidebar root,
   emptied when the filter ends or the navigation style switches) and are never
   saved. The user's own expansion state is never written, so clearing the input

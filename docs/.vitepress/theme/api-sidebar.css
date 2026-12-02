@@ -88,6 +88,56 @@
   font-size: 12px;
 }
 
+/* A live line that is mounted with nothing to say yet: a fold row's while its chunk is fetched in the background,
+   so a failure or a fetch the reader asks for is announced as a change, and a Framework library heading's once its
+   list is here, so a retry that lands is announced. Out of sight and taking no room (clipped, not `display: none`,
+   which would silence the live region). */
+.api-sidebar-status-quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* The retry in a failure line (a fold row's, a Framework library heading's) reads as a link, like the fallback link of the sidebar's own
+   error line. */
+.api-sidebar-retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.api-sidebar-retry:hover {
+  color: var(--vp-c-brand-2);
+}
+
+.api-sidebar-retry:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Below 960px the retry is one 13px line in the drawer, so a transparent overlay gives it the 44px touch target
+   the rows around it have (WCAG 2.5.5), as the type page's stability chip does in responsive.css. */
+@media (max-width: 959px) {
+  .VPSidebar .api-sidebar-retry {
+    position: relative;
+  }
+
+  .VPSidebar .api-sidebar-retry::before {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
 .api-sidebar-list {
   list-style: none;
   margin: 0;

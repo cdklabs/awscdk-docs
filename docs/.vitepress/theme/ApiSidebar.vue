@@ -366,18 +366,27 @@ function loadChunk(name: string, preloading = false): Promise<void> {
   });
 }
 
+// A fetch whose outcome the rows report: a failure is noted in `failedChunks`, so a fold row kept by the filter
+// can say why it is closed, and a landing clears the note. Resolves either way.
+function loadChunkNoted(name: string): Promise<void> {
+  return loadChunk(name).then(
+    () => {
+      if (!failedChunks.value.has(name)) return;
+      failedChunks.value = new Set([...failedChunks.value].filter((other) => other !== name));
+    },
+    () => {
+      failedChunks.value = new Set([...failedChunks.value, name]);
+    },
+  );
+}
+
 // A fetch the reader asked for: the chunk leaves `failedChunks` while it is in flight, so the live line that
 // reports it goes back to loading, and comes back on a repeat failure so that change is announced too.
 function loadChunkNoting(name: string): void {
   if (failedChunks.value.has(name)) {
     failedChunks.value = new Set([...failedChunks.value].filter((other) => other !== name));
   }
-  loadChunk(name).then(
-    () => undefined,
-    () => {
-      failedChunks.value = new Set([...failedChunks.value, name]);
-    },
-  );
+  void loadChunkNoted(name);
 }
 
 // Resolves even on a failed fetch: the skeleton stays usable and the chunk is retried when next needed.
@@ -387,11 +396,10 @@ function loadActiveChunk(): Promise<void> {
 }
 
 // The filter prunes the whole corpus, so it needs every section's items.
-// The chunk files are the same in both styles.
+// The chunk files are the same in both styles. A failure is noted, so the
+// section's row, kept closed by the filter, says why.
 function loadAllChunks() {
-  for (const name of chunkNames(serviceTree.value)) {
-    loadChunk(name).catch(() => undefined);
-  }
+  for (const name of chunkNames(serviceTree.value)) void loadChunkNoted(name);
 }
 
 // The chunk files a package entry needs but does not have yet. A
