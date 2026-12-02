@@ -454,23 +454,43 @@ test.describe('grouped favorites view', () => {
    */
   const contrastOf = (target: Locator) =>
     target.evaluate((el) => {
-      const channels = (value: string) => (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
-      const luminance = (value: string) =>
-        channels(value)
+      const parse = (value: string) => {
+        const parts = (value.match(/[\d.]+/g) ?? []).map(Number);
+        return { rgb: parts.slice(0, 3), alpha: parts.length > 3 ? parts[3] : 1 };
+      };
+      // A hovered row or menu item paints a translucent layer, so the layers
+      // are folded down to the first opaque one rather than read on their own.
+      const behind = (start: Element) => {
+        const layers: { rgb: number[]; alpha: number }[] = [];
+        let node: Element | null = start;
+        while (node) {
+          const layer = parse(getComputedStyle(node).backgroundColor);
+          if (layer.alpha > 0) layers.push(layer);
+          if (layer.alpha === 1) break;
+          node = node.parentElement;
+        }
+        return layers.reduceRight((under, over) =>
+          under === over
+            ? over
+            : {
+              rgb: over.rgb.map((c, i) => c * over.alpha + under.rgb[i] * (1 - over.alpha)),
+              alpha: 1,
+            },
+        );
+      };
+      const luminance = (rgb: number[]) =>
+        rgb
           .map((channel) => {
             const unit = channel / 255;
             return unit <= 0.04045 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
           })
           .reduce((sum, linear, index) => sum + [0.2126, 0.7152, 0.0722][index] * linear, 0);
-      const ink = luminance(getComputedStyle(el).color);
-      let surface: Element | null = el;
-      let paint = getComputedStyle(el).backgroundColor;
-      while (surface && paint === 'rgba(0, 0, 0, 0)') {
-        surface = surface.parentElement;
-        if (surface) paint = getComputedStyle(surface).backgroundColor;
-      }
-      const behind = luminance(paint);
-      return (Math.max(ink, behind) + 0.05) / (Math.min(ink, behind) + 0.05);
+      const surface = behind(el);
+      const text = parse(getComputedStyle(el).color);
+      const painted = text.rgb.map((c, i) => c * text.alpha + surface.rgb[i] * (1 - text.alpha));
+      const ink = luminance(painted);
+      const paper = luminance(surface.rgb);
+      return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
     });
 
   /** Aim a live drag at a row or heading. Which half of a row decides the side it lands on. */
@@ -1203,6 +1223,34 @@ test.describe('grouped favorites view', () => {
       await page.mouse.up();
     });
 
+    test('in forced colors an item with nowhere to go still reads as disabled', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await openView(page);
+      const row = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await row.hover();
+      await row.getByRole('button', { name: /^Actions for Queue/ }).click();
+
+      // Queue is the first row of its group, so Move up has nowhere to go.
+      const up = row.getByRole('menuitem', { name: 'Move up' });
+      await expect(up).toHaveAttribute('aria-disabled', 'true');
+      const down = row.getByRole('menuitem', { name: 'Move down' });
+
+      const { dead, live, gray } = await up.evaluate((el, other) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'GrayText';
+        document.body.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return {
+          dead: getComputedStyle(el).color,
+          live: getComputedStyle(other as Element).color,
+          gray: value,
+        };
+      }, await down.elementHandle());
+      expect(dead).toBe(gray);
+      expect(live).not.toBe(gray);
+    });
+
     test('in forced colors the ⋯ dots keep the system text color', async ({ page }) => {
       await page.emulateMedia({ forcedColors: 'active' });
       await openView(page);
@@ -1537,9 +1585,13 @@ test.describe('grouped favorites view', () => {
       await row.hover();
       await row.getByRole('button', { name: /^Actions for Queue/ }).click();
 
-      // The key hints beside Move up and Move down.
+      // The key hints beside Move up and Move down, on the panel and on the
+      // darker surface a hovered item paints behind them.
+      const item = row.getByRole('menuitem', { name: 'Move up' });
       const key = row.locator('.favorites-menu-key').first();
       await expect(key).toBeVisible();
+      expect(await contrastOf(key)).toBeGreaterThanOrEqual(7);
+      await item.hover();
       expect(await contrastOf(key)).toBeGreaterThanOrEqual(7);
       await page.evaluate(() => document.documentElement.classList.add('dark'));
       expect(await contrastOf(key)).toBeGreaterThanOrEqual(7);

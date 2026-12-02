@@ -17,6 +17,13 @@
   font-size: 12px;
 }
 
+/* The hover surface under an item is darker than the panel the token is tuned
+   for, where it drops under 7:1 in dark mode, so the hint takes the body color
+   there. */
+.favorites-menu-item:hover .favorites-menu-key {
+  color: var(--vp-c-text-1);
+}
+
 /* An item with nowhere to move to stays in the arrow-key order and says so. */
 .favorites-menu-item[aria-disabled="true"] {
   color: var(--vp-c-text-3);
@@ -336,6 +343,17 @@
 .favorites-step[aria-disabled='true'] {
   color: var(--vp-c-text-3);
   cursor: default;
+}
+
+/* Forced colors replace author colors, and aria-disabled gets none of the
+   browser's own GrayText the way a disabled control does, so a control with
+   nowhere to go would look live there. */
+@media (forced-colors: active) {
+  .favorites-step[aria-disabled='true'],
+  .favorites-menu-item[aria-disabled='true'] {
+    forced-color-adjust: none;
+    color: GrayText;
+  }
 }
 
 /* In the mode the handle is always there and takes a finger-sized area. Its own
