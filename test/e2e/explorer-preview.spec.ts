@@ -1779,6 +1779,17 @@ test.describe('explorer preview Framework view', () => {
     // A new query starts the note over.
     await filter.fill('Stacks');
     await expect(note).toBeEmpty();
+    // Only a row the reader fetched earns the note: folding Core while one of its links has focus unmounts that
+    // link with focus inside it, and nothing is said, nor does focus move to the filter.
+    const core = foldRow(page, 'Core');
+    await expect(core).toHaveAttribute('aria-expanded', 'true');
+    const link = foldItem(page, 'Core').getByRole('link').first();
+    await link.focus();
+    await expect(link).toBeFocused();
+    await core.evaluate((el) => (el as HTMLButtonElement).click());
+    await expect(core).toHaveAttribute('aria-expanded', 'false');
+    await expect(note).toBeEmpty();
+    await expect(filter).not.toBeFocused();
   });
 
   test('a background retry of a failed chunk keeps the failure line; only Try again shows the loading line', async ({

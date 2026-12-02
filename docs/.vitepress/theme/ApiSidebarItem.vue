@@ -28,12 +28,12 @@ interface ApiSidebarContext {
   servicesView: Ref<boolean>;
   /** True while the Explorer's Framework view is showing. Only the two list views render counts. */
   frameworkView: Ref<boolean>;
-  /** Chunk files whose last fetch failed; a library heading of the Framework view says so and offers a retry. */
+  /** Chunk files whose last fetch failed; a fold row kept closed by the filter, and a Framework library heading, say so and offer a retry. */
   failedChunks: Ref<Set<string>>;
   /** Fetches the Framework view's chunks again. */
   retryFrameworkChunks: () => void;
-  /** A row the reader fetched while filtering is gone with focus on it: the filter pruned the rows that came. */
-  rowPruned: (label: string) => void;
+  /** An item is gone with focus on it while filtering; the root says so if it is a row the reader fetched. */
+  rowPruned: (key: string, label: string) => void;
 }
 
 const props = defineProps<{
@@ -250,8 +250,11 @@ onBeforeUnmount(() => {
   if (headingEl.value) ctx.unwatchHeading(headingEl.value);
   if (itemEl.value) ctx.sticky.unregister(itemEl.value);
   // A row the reader fetched while filtering goes when none of the rows that came match: focus was on its button
-  // (a click, or the retry moved it there), so the root says so and puts focus back on the filter.
-  if (ctx.filtering.value && itemEl.value && itemEl.value.contains(document.activeElement)) ctx.rowPruned(label.value);
+  // (a click, or the retry moved it there), so the root says so and puts focus back on the filter. The root knows
+  // which rows were fetched; any other item that goes with focus inside it (a fold of its parent) is left alone.
+  if (ctx.filtering.value && itemEl.value && itemEl.value.contains(document.activeElement)) {
+    ctx.rowPruned(key.value, label.value);
+  }
 });
 </script>
 

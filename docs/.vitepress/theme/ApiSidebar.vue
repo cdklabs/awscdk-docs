@@ -319,10 +319,14 @@ const filterCollapsed = ref(new Set<string>());
 // none matched, so the filter pruned the row, button and live line together. The root's own live line says so and
 // focus goes back to the filter input; a new query starts the note over.
 const filterNote = ref("");
+// The keys of the rows the reader fetched while filtering (a click, a retry); only one of those earns the note.
+const fetchedWhileFiltering = new Set<string>();
 watch(filterTerms, () => {
   filterNote.value = "";
+  fetchedWhileFiltering.clear();
 });
-function rowPruned(label: string) {
+function rowPruned(key: string, label: string) {
+  if (!fetchedWhileFiltering.delete(key)) return;
   filterNote.value = `No matches in ${label}.`;
   nextTick(() => {
     const input = rootEl.value?.closest(".VPSidebar")?.querySelector<HTMLElement>(".nav-filter-input");
@@ -436,14 +440,17 @@ function unloadedServiceChunk(key: string): string | undefined {
   );
 }
 
-// The Framework view lists every row of its five chunks at once (Core's count,
-// the module counts), so showing it fetches them all (the ADR has the size).
-// A chunk whose fetch failed is retried the next time this runs, and is noted
-// in `failedChunks` meanwhile, so a library heading can say so and offer a
-// retry: a fold row fetches again when opened, a heading has no such trigger.
+// Chunks whose last fetch failed, in every view: a fold row kept closed by the filter and a Framework library
+// heading both read it to say so and offer a retry. A fetch the reader asks for takes the chunk out while it is in
+// flight (`loadChunkNoting`, `loadFrameworkChunks(true)`), so a repeat failure is a change the live line announces;
+// a background retry (a route change, a filter, a view switch) leaves the note until it lands.
 const failedChunks = ref(new Set<string>());
 // The route whose row a Framework landing has revealed; later landings for that route leave the view alone.
 let frameworkRevealedPath: string | undefined;
+// The Framework view lists every row of its five chunks at once (Core's count,
+// the module counts), so showing it fetches them all (the ADR has the size).
+// A chunk whose fetch failed is retried the next time this runs and stays
+// noted in `failedChunks` meanwhile.
 function loadFrameworkChunks(retry = false) {
   const names = frameworkChunks(serviceTree.value);
   // Only a retry the reader asked for goes back to the loading line, so a repeat failure is a change the live line
@@ -702,6 +709,7 @@ function toggle(key: string) {
   if (filtering.value) {
     const missing = styleKey.value === "package" ? undefined : unloadedServiceChunk(key);
     if (missing) {
+      fetchedWhileFiltering.add(key);
       loadChunkNoting(missing);
       return;
     }

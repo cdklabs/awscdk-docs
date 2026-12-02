@@ -237,9 +237,10 @@ floating listbox:
   closed row explains itself) and `Loading…` while a fetch the reader asked
   for is in flight; opening the row or its `Try again` fetches the chunk
   (joining a fetch in flight) rather than folding it; when the rows come and
-  none match, the row goes with its line, so the root's own live line says
-  `No matches in <row>.` and focus returns to the filter input; the fold
-  choices live only
+  none match, the row goes with its line and with focus on it, so the root's
+  own live line says `No matches in <row>.` and focus returns to the filter
+  input (only a row the reader fetched earns this; any other item that goes
+  with focus inside it is left alone); the fold choices live only
   for the active filter (a separate `filterCollapsed` set in the sidebar root,
   emptied when the filter ends or the navigation style switches) and are never
   saved. The user's own expansion state is never written, so clearing the input
