@@ -414,6 +414,19 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   color: var(--explorer-sub);
 }
 
+/* A library heading's live line stays in the tree once its list is here, so a retry that lands is announced; it
+   is then out of sight and takes no room (clipped, not `display: none`, which would silence the live region). */
+.api-sidebar-status-quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* The retry in a library heading's failure line reads as a link, like the fallback link of the sidebar's own
    error line. */
 .api-sidebar-retry {

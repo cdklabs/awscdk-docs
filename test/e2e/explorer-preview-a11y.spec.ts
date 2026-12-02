@@ -258,7 +258,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await open(page, { ...stored, [VIEW_KEY]: 'framework' });
         if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
         const list = page.getByRole('navigation', { name: 'Framework', exact: true });
-        await expect(list.getByRole('status')).toContainText('Could not load this list.');
+        await expect(list.locator('.api-sidebar-library[data-library="constructs"]').getByRole('status')).toContainText('Could not load this list.');
         await expect(list.getByRole('button', { name: 'Try again' })).toBeVisible();
         await audit(page, `the Framework view with a failed library chunk in ${mode} mode`, true);
       });
@@ -343,7 +343,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
         await page.goto(QUEUE_PAGE);
         await page.locator('.VPLocalNav button.menu').click();
-        await expect(list.getByRole('status')).toContainText('Could not load this list.');
+        await expect(list.locator('.api-sidebar-library[data-library="constructs"]').getByRole('status')).toContainText('Could not load this list.');
         await expect(list.getByRole('button', { name: 'Try again' })).toBeVisible();
         await audit(page, `the Framework view in the drawer with a failed library chunk in ${mode} mode`, true);
       });

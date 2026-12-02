@@ -1482,7 +1482,9 @@ test.describe('explorer preview Framework view', () => {
     held = false;
     await page.keyboard.press('Enter');
     await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
-    await expect(constructs.getByRole('status')).toHaveCount(0);
+    // The live line stays with the list and says the retry landed, out of sight and taking no room.
+    await expect(status).toHaveText('List loaded.');
+    expect((await status.boundingBox())!.height).toBeLessThanOrEqual(1);
     await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
     await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
   });
@@ -1503,7 +1505,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(lib.getByRole('link', { name: 'Overview' })).toBeVisible();
     await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'false');
     await expect(lib.locator('.api-sidebar-part[data-part="Modules"] .api-sidebar-part-title')).toHaveText(/^Modules\s*8$/);
-    await expect(lib.getByRole('status')).toHaveCount(0);
+    await expect(lib.getByRole('status')).toHaveText('List loaded.');
     await expect(lib.locator('.api-sidebar-library-title')).toBeFocused();
   });
 
@@ -1650,9 +1652,43 @@ test.describe('explorer preview Framework view', () => {
     blocked = false;
     await constructs.getByRole('button', { name: 'Try again' }).click();
     await expect(page.locator('.api-sidebar').getByText('No matching entries')).toBeVisible();
+    // The heading left the tree with the rows searched, and "No matching entries" was the announcement; cleared, the
+    // heading is back with its list and an empty live line.
     await filter.fill('');
-    await expect(constructs.getByRole('status')).toHaveCount(0);
+    await expect(constructs.getByRole('status')).toBeEmpty();
     await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toBeVisible();
+  });
+
+  test('a module row whose own chunk failed stays while the filter is active, and fetches again when opened', async ({
+    page,
+  }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, (route) =>
+      blocked ? route.abort() : route.continue(),
+    );
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const triggers = foldRow(page, 'Triggers');
+    await expect(triggers).toHaveAttribute('aria-expanded', 'false');
+    await expect(foldRow(page, 'Core')).toBeVisible();
+    const filter = page.getByPlaceholder('Filter navigation…');
+    // A term only a Triggers row would match: the row's list was never fetched, so the row stays closed under its
+    // heading instead of a false "No matching entries", and the other rows are pruned as usual.
+    await filter.fill('TriggerProps');
+    await expect(triggers).toBeVisible();
+    await expect(triggers).toHaveAttribute('aria-expanded', 'false');
+    await expect(library(page, 'aws-cdk-lib')).toBeVisible();
+    await expect(foldRow(page, 'Core')).toHaveCount(0);
+    await expect(library(page, 'constructs')).toHaveCount(0);
+    await expect(page.locator('.api-sidebar').getByText('No matching entries')).toHaveCount(0);
+    // Opening the row fetches its chunk; the rows come and the filter applies to them.
+    blocked = false;
+    await triggers.click();
+    await expect(triggers).toHaveAttribute('aria-expanded', 'true');
+    await expect(foldItem(page, 'Triggers').getByRole('link', { name: 'TriggerProps', exact: true })).toBeVisible();
+    await expect(triggers).toHaveAccessibleName('Triggers, triggers, 1 match');
+    // With the rows here, a term none of them matches is reported as such.
+    await filter.fill('zzzz');
+    await expect(page.locator('.api-sidebar').getByText('No matching entries')).toBeVisible();
   });
 
   test('a background retry of a failed chunk keeps the failure line; only Try again shows the loading line', async ({
@@ -1772,7 +1808,8 @@ test.describe('explorer preview Framework view', () => {
     await list(page).getByRole('link', { name: 'Default', exact: true }).click();
     await expect(page).toHaveURL(/region_info\.Default/);
     await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
-    await expect(constructs.getByRole('status')).toHaveCount(0);
+    // The list came on its own, not from the reader's retry: the live line stays, empty.
+    await expect(constructs.getByRole('status')).toBeEmpty();
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
     // Back on the service page with every chunk here, the control is dimmed.
     await page.goBack();

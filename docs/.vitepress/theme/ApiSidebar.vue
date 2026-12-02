@@ -10,7 +10,7 @@ import {
   chunkNames,
   filterSidebarTree,
   frameworkChunks,
-  frameworkSectionNodes,
+  frameworkListFailed,
   frameworkViewTree,
   groupKeys,
   loadApiSidebar,
@@ -656,9 +656,16 @@ function unwatchHeading(el: Element) {
 
 function toggle(key: string) {
   // While filtering, a toggle folds or unfolds the group for this filter
-  // session only. Every chunk is already loaded for the filter, so nothing
-  // needs fetching, and neither `expanded` nor the store is touched.
+  // session only; neither `expanded` nor the store is touched. The filter
+  // fetched every chunk it needs, so a group still without its rows is one
+  // whose fetch failed: the click fetches again, and the group opens by
+  // default once the rows are here.
   if (filtering.value) {
+    const missing = unloadedChunks(key, true);
+    if (missing.length > 0) {
+      for (const name of missing) loadChunk(name).catch(() => undefined);
+      return;
+    }
     filterCollapsed.value = toggleFilterCollapsed(filterCollapsed.value, key);
     return;
   }
@@ -723,11 +730,8 @@ watch(
       const pending = owner !== undefined && names.includes(owner) && !names.every(settled);
       jumpToCurrentUnavailable.value = !pending && !treeHasLink(frameworkTree.value, activePath.value, base.value);
       // A Framework page whose row depends on a failed chunk is in the view; its list is what is missing, and the
-      // tooltip says so. A module with a chunk of its own still has its row under the `AWS CDK Library` heading,
-      // whose rows come with the `aws-cdk-lib` chunk, so that chunk failing counts as well.
-      const libChunk = frameworkSectionNodes(serviceTree.value).find((node) => node.text === "aws-cdk-lib")?.chunk;
-      const rowChunks = owner !== undefined && names.includes(owner) ? [owner, libChunk] : [];
-      if (rowChunks.some((name) => name !== undefined && failedChunks.value.has(name))) {
+      // tooltip says so. A scoped package's page is in no part of the view, so for it the plain reason stays.
+      if (frameworkListFailed(serviceTree.value, activePath.value, DOCS_PREFIX, failedChunks.value)) {
         jumpToCurrentUnavailableReason.value = "list-failed";
       }
     } else {

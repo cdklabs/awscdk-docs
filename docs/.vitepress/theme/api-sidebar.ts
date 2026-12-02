@@ -391,9 +391,10 @@ export function filterSidebarTree(
 ): ApiSidebarNode[] {
   const out: ApiSidebarNode[] = [];
   for (const node of nodes) {
-    // A library heading whose chunk is loading or failed has no rows to search yet: it stays as it is, so its
-    // live line and retry still render and the filter never claims to have searched a list it does not have.
-    if (node.library && isUnloadedChunk(node)) {
+    // A library heading or a Framework module row whose chunk is loading or failed has no rows to search yet: it
+    // stays as it is (the heading with its live line and retry, the row closed and fetching when opened), so the
+    // filter never claims to have searched a list it does not have. Only `foldRow` sets `typeCount`.
+    if ((node.library || node.typeCount) && isUnloadedChunk(node)) {
       out.push(node);
       continue;
     }
@@ -650,6 +651,26 @@ export function frameworkSectionNodes(nodes: readonly ApiSidebarNode[]): readonl
 /** The chunk files the Framework view lists, in skeleton order; the view fetches them all when first shown. */
 export function frameworkChunks(nodes: readonly ApiSidebarNode[]): string[] {
   return frameworkSectionNodes(nodes).flatMap((node) => (node.chunk ? [node.chunk] : []));
+}
+
+/**
+ * Whether the Framework view is missing the list that would hold the current page's row: the page is owned by a
+ * Framework chunk in `failed`, or by a module with a chunk of its own while the `aws-cdk-lib` chunk, which brings
+ * the module's row under the `AWS CDK Library` heading, is in `failed`. A scoped `@aws-cdk/` package's page is owned
+ * by the `aws-cdk-lib` chunk in the API tree but is no row of the view, so it never counts: the control is dimmed
+ * for it because the page is not in the view, not because a list failed.
+ */
+export function frameworkListFailed(
+  nodes: readonly ApiSidebarNode[],
+  activePath: string,
+  docsPrefix: string,
+  failed: ReadonlySet<string>,
+): boolean {
+  if (isScopedPackage(activePath.slice(docsPrefix.length))) return false;
+  const owner = chunkForPath(nodes, activePath, docsPrefix);
+  if (owner === undefined || !frameworkChunks(nodes).includes(owner)) return false;
+  const libChunk = frameworkSectionNodes(nodes).find((node) => node.text === CDK_LIB)?.chunk;
+  return [owner, libChunk].some((name) => name !== undefined && failed.has(name));
 }
 
 /**

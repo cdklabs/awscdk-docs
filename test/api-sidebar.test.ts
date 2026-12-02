@@ -419,6 +419,41 @@ describe('filterSidebarTree', () => {
     expect(find('zzzz')[0]).toBe(framework[1]);
     expect(find('trigger').map((n) => n.text)).toEqual(['AWS CDK Library', 'Constructs library']);
   });
+
+  test('a module row whose own chunk has not landed stays while filtering, and keeps its heading', () => {
+    const triggers: ApiSidebarNode = {
+      text: 'aws-cdk-lib.triggers',
+      label: 'Triggers',
+      subtext: 'triggers',
+      collapsed: true,
+      typeCount: true,
+      chunk: 'aws-cdk-lib.triggers',
+    };
+    const framework: ApiSidebarNode[] = [
+      {
+        text: 'AWS CDK Library',
+        library: 'aws-cdk-lib',
+        items: [
+          { text: 'Core', collapsed: true, typeCount: true, count: 1, items: [{ text: 'Stack', link: '/stack' }] },
+          triggers,
+        ],
+      },
+    ];
+    const find = (query: string) => filterSidebarTree(framework, splitTerms(query), matcher);
+    // A term no loaded row matches: the unloaded row is kept as it is, so the list is not reported as searched.
+    expect(find('zzzz').map((n) => n.text)).toEqual(['AWS CDK Library']);
+    expect(find('zzzz')[0].items?.map((n) => n.text)).toEqual(['aws-cdk-lib.triggers']);
+    expect(find('zzzz')[0].items?.[0]).toBe(triggers);
+    // A loaded fold row with no matching rows is dropped as before; the unloaded one stays beside a match.
+    expect(find('stack')[0].items?.map((n) => n.text)).toEqual(['Core', 'aws-cdk-lib.triggers']);
+    // Once the chunk is here the row is searched like any other and goes when nothing in it matches.
+    const loaded = { ...triggers, chunk: undefined, count: 1, items: [{ text: 'Trigger', link: '/trigger' }] };
+    const withRows = [{ ...framework[0], items: [framework[0].items![0], loaded] }];
+    expect(filterSidebarTree(withRows, splitTerms('zzzz'), matcher)).toEqual([]);
+    expect(filterSidebarTree(withRows, splitTerms('trigger'), matcher)[0].items?.map((n) => n.text)).toEqual([
+      'aws-cdk-lib.triggers',
+    ]);
+  });
 });
 
 describe('sidebar width and name wrapping', () => {

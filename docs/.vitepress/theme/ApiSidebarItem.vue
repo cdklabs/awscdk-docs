@@ -99,12 +99,17 @@ const libraryState = computed(() => {
   if (!isUnloadedChunk(props.node)) return "loaded";
   return libraryFailed.value ? "failed" : "loading";
 });
+// The live line stays mounted once the list is here, so a retry the reader asked for is announced when it lands;
+// a list that arrived on its own says nothing, and the line is empty and takes no room.
+const loadedNote = ref("");
 watch(
   libraryState,
   (state) => {
+    if (state !== "loaded") loadedNote.value = "";
     if (state === "loading" || !retrying.value) return;
     retrying.value = false;
     if (state === "failed") nextTick(() => retryEl.value?.focus({ preventScroll: true }));
+    if (state === "loaded") loadedNote.value = "List loaded.";
   },
 );
 // The active language's display label: flips in place on a language switch while
@@ -133,10 +138,11 @@ const accessibleName = computed(() => {
 // matches are reachable, and the reader may fold it for the rest of the filter
 // session; those folds live in the root's `filterCollapsed` set. The user's own
 // expanded set is left untouched and takes over again the moment the filter
-// is cleared.
+// is cleared. A group whose chunk is not here (its fetch failed) has no rows to
+// show, so it stays closed until a click fetches them.
 const open = computed(() =>
   ctx.filtering.value
-    ? isOpenWhileFiltering(ctx.filterCollapsed.value, key.value)
+    ? !isUnloadedChunk(props.node) && isOpenWhileFiltering(ctx.filterCollapsed.value, key.value)
     : ctx.expanded.value.has(key.value),
 );
 const active = computed(() =>
@@ -240,8 +246,9 @@ onBeforeUnmount(() => {
        library's own chunk (`aws-cdk-lib`, `constructs`) is still in flight the
        heading shows the sidebar's loading line rather than an empty list; once
        its fetch has failed, a failure line with a retry, since the heading
-       itself is no control that would fetch again. The line is live, so the
-       change is announced. -->
+       itself is no control that would fetch again. The line is live and stays
+       mounted with the list, so every change is announced, including the list
+       landing after the reader's own retry. -->
   <li
     v-else-if="node.library"
     class="api-sidebar-item api-sidebar-library"
@@ -252,16 +259,21 @@ onBeforeUnmount(() => {
       <span class="api-sidebar-library-name">{{ label }}</span>
       <span class="api-sidebar-library-id">{{ node.library }}</span>
     </p>
-    <p v-if="isUnloadedChunk(node)" class="api-sidebar-status" role="status">
+    <p
+      class="api-sidebar-status"
+      :class="{ 'api-sidebar-status-quiet': libraryState === 'loaded' }"
+      role="status"
+    >
       <template v-if="libraryFailed"
         >Could not load this list.
         <button ref="retryEl" type="button" class="api-sidebar-retry" :aria-describedby="libraryId" @click="retryLibrary">
           Try again
         </button></template
       >
-      <template v-else>Loading…</template>
+      <template v-else-if="libraryState === 'loading'">Loading…</template>
+      <template v-else>{{ loadedNote }}</template>
     </p>
-    <ul v-else class="api-sidebar-list" :aria-labelledby="libraryId">
+    <ul v-if="libraryState === 'loaded'" class="api-sidebar-list" :aria-labelledby="libraryId">
       <ApiSidebarItem
         v-for="child in node.items"
         :key="child.text + (child.link || '')"

@@ -2,6 +2,7 @@ import {
   filterSidebarTree,
   frameworkChunks,
   frameworkCoreItems,
+  frameworkListFailed,
   frameworkViewTree,
   treeHasLink,
   unlistedFrameworkModules,
@@ -201,6 +202,25 @@ describe('frameworkViewTree', () => {
 
   test('names the chunks the view fetches, in skeleton order', () => {
     expect(frameworkChunks(SKELETON)).toEqual(['lib', 'triggers', 'constructs']);
+  });
+
+  test('a failed chunk is the missing list for the pages whose row it holds, never for a scoped package page', () => {
+    const failed = (...names: string[]) => new Set(names);
+    const missing = (path: string, chunks: Set<string>) => frameworkListFailed(SKELETON, `${DOCS}${path}`, DOCS, chunks);
+    // A Core page's row comes with the library's own chunk.
+    expect(missing('aws-cdk-lib.Stack', failed('lib'))).toBe(true);
+    expect(missing('aws-cdk-lib.Stack', failed('constructs'))).toBe(false);
+    expect(missing('aws-cdk-lib.Stack', failed())).toBe(false);
+    // A module with a chunk of its own: its own chunk or the library chunk, whose rows hold the module's row.
+    expect(missing('aws-cdk-lib.triggers.Trigger', failed('triggers'))).toBe(true);
+    expect(missing('aws-cdk-lib.triggers.Trigger', failed('lib'))).toBe(true);
+    expect(missing('aws-cdk-lib.triggers-readme', failed('constructs'))).toBe(false);
+    expect(missing('constructs.Construct', failed('constructs'))).toBe(true);
+    // A service page is owned by no Framework chunk: the plain reason stays whatever failed.
+    expect(missing('aws-cdk-lib.aws_s3.Bucket', failed('lib', 'triggers', 'constructs', 's3'))).toBe(false);
+    // A scoped package's page is owned by the library chunk in the API tree but is no row of the view.
+    expect(missing('@aws-cdk_integ-tests-alpha.IntegTest', failed('lib'))).toBe(false);
+    expect(missing('@aws-cdk_integ-tests-alpha-readme', failed('lib', 'triggers', 'constructs'))).toBe(false);
   });
 
   test('two library headings over Overview, Core, Modules and the constructs rows', () => {
