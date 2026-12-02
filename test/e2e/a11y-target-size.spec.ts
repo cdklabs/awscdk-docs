@@ -105,8 +105,20 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       await page.getByPlaceholder('Filter navigation…').fill('TriggerProps');
       const triggers = list.getByRole('button', { name: /^Triggers, / });
       await expect(triggers).toHaveAttribute('aria-expanded', 'false');
-      await expect(list.locator('.api-sidebar-row-status').getByRole('button', { name: 'Try again' })).toBeVisible();
+      const rowRetry = list.locator('.api-sidebar-row-status').getByRole('button', { name: 'Try again' });
+      await expect(rowRetry).toBeVisible();
       await scan('while filtering');
+      // In the drawer the retry's touch target is a transparent overlay 12px past the text; the row button above
+      // is sticky and would paint over an overlay that reached into it, so the line reserves the room. Taps just
+      // inside the overlay's top and bottom edges land on the retry.
+      if (viewport.width < 960) {
+        const hits = await rowRetry.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const at = (y: number) => document.elementFromPoint(r.left + r.width / 2, y) === el;
+          return { top: at(r.top - 11), bottom: at(r.bottom + 11) };
+        });
+        expect(hits).toEqual({ top: true, bottom: true });
+      }
     });
   }
 

@@ -126,10 +126,17 @@
 
 /* Below 960px the retry is one short line in the drawer (13px under a library heading, 12px under a fold row), so a
    transparent overlay gives it the 44px touch target the rows around it have (WCAG 2.5.5), as the type page's
-   stability chip does in responsive.css. */
+   stability chip does in responsive.css. A fold row's line reserves the overlay's height above and below, since
+   the row button above it is sticky and paints over anything that reaches into it, and the next row's control
+   must keep its own taps. */
 @media (max-width: 959px) {
   .VPSidebar .api-sidebar-retry {
     position: relative;
+  }
+
+  .VPSidebar .api-sidebar-row-status {
+    padding-top: 12px;
+    padding-bottom: 12px;
   }
 
   .VPSidebar .api-sidebar-retry::before {

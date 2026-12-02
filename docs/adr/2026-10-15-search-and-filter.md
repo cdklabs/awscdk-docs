@@ -227,7 +227,10 @@ floating listbox:
   narrowing, no Enter target, no hint.
 - `filterSidebarTree` prunes (never mutates) the loaded tree: a node whose path
   satisfies every term keeps its whole subtree, a group survives only if a
-  descendant does. While filtering, surviving groups start open so matches are
+  descendant does, except a Framework library heading or module row whose
+  chunk has not landed, which is kept unsearched (see
+  [explorer-framework-view](./2026-11-30-explorer-framework-view.md)). While
+  filtering, surviving groups start open so matches are
   reachable, and the reader can fold and unfold them; a surviving group whose
   chunk is still loading or has failed starts closed in the service style of
   every view (a package-style entry, built from several chunks, shows the rows
