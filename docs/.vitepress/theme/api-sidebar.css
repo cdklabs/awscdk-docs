@@ -79,6 +79,15 @@
   color: var(--vp-c-text-2);
 }
 
+/* A fold row's own live line (its chunk loading or failed while filtering) sits under the row's label, past the
+   indent and the caret, so it reads as part of that row and not of the list around it. */
+.api-sidebar-row-status {
+  margin: 0;
+  padding: 0 var(--density-sidebar-pad-x) var(--density-sidebar-pad-y);
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 16px);
+  font-size: 12px;
+}
+
 .api-sidebar-list {
   list-style: none;
   margin: 0;

@@ -216,6 +216,9 @@ describe('frameworkViewTree', () => {
     expect(missing('aws-cdk-lib.triggers.Trigger', failed('lib'))).toBe(true);
     expect(missing('aws-cdk-lib.triggers-readme', failed('constructs'))).toBe(false);
     expect(missing('constructs.Construct', failed('constructs'))).toBe(true);
+    // Any Framework owner counts the library chunk as well; the constructs library has its own heading, so Locate
+    // stays live for this page, but the rule is one rule.
+    expect(missing('constructs.Construct', failed('lib'))).toBe(true);
     // A service page is owned by no Framework chunk: the plain reason stays whatever failed.
     expect(missing('aws-cdk-lib.aws_s3.Bucket', failed('lib', 'triggers', 'constructs', 's3'))).toBe(false);
     // A scoped package's page is owned by the library chunk in the API tree but is no row of the view.

@@ -100,7 +100,8 @@ const libraryState = computed(() => {
   return libraryFailed.value ? "failed" : "loading";
 });
 // The live line stays mounted once the list is here, so a retry the reader asked for is announced when it lands;
-// a list that arrived on its own says nothing, and the line is empty and takes no room.
+// a list that arrived on its own says nothing, and the line is empty and takes no room. The note is cleared once
+// focus leaves the library's title (where the retry put it), so it is not read later as current news.
 const loadedNote = ref("");
 watch(
   libraryState,
@@ -112,6 +113,21 @@ watch(
     if (state === "loaded") loadedNote.value = "List loaded.";
   },
 );
+// While filtering, a fold row whose chunk is not here is closed and a click fetches it; the row then shows a
+// live line under its button: `Loading…` while the fetch the reader asked for is in flight, and the failure once
+// the root has noted it in `failedChunks`, so the click is never silent. The button describes itself by that line.
+const rowFetching = ref(false);
+const rowChunkFailed = computed(() => !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk));
+const rowLine = computed<"loading" | "failed" | undefined>(() => {
+  if (!ctx.filtering.value || !isGroup.value || !isUnloadedChunk(props.node)) return undefined;
+  if (rowFetching.value) return "loading";
+  return rowChunkFailed.value ? "failed" : undefined;
+});
+const rowStatusId = computed(() => `api-sidebar-row-status-${key.value.replace(/[^\w-]+/g, "-")}`);
+watch([() => isUnloadedChunk(props.node), rowChunkFailed, () => ctx.filtering.value], ([unloaded, failed, on]) => {
+  if (!unloaded || failed || !on) rowFetching.value = false;
+});
+
 // The active language's display label: flips in place on a language switch while
 // the key, link target, and filter stay on the canonical `node.text`.
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
@@ -138,8 +154,8 @@ const accessibleName = computed(() => {
 // matches are reachable, and the reader may fold it for the rest of the filter
 // session; those folds live in the root's `filterCollapsed` set. The user's own
 // expanded set is left untouched and takes over again the moment the filter
-// is cleared. A group whose chunk is not here (its fetch failed) has no rows to
-// show, so it stays closed until a click fetches them.
+// is cleared. A group whose chunk is not here yet (loading or failed) has no
+// rows to show, so it stays closed until they come or a click fetches them.
 const open = computed(() =>
   ctx.filtering.value
     ? !isUnloadedChunk(props.node) && isOpenWhileFiltering(ctx.filterCollapsed.value, key.value)
@@ -161,7 +177,9 @@ const activeParent = computed(() => isGroup.value && open.value && (props.node.i
 
 function onToggle() {
   // The root decides where the toggle lands: the filter session's fold set
-  // while filtering, the saved expansion state otherwise.
+  // while filtering (a fetch instead, for a group still without its rows), the
+  // saved expansion state otherwise.
+  if (ctx.filtering.value && isUnloadedChunk(props.node)) rowFetching.value = true;
   const group = itemEl.value;
   const heading = group?.firstElementChild;
   // A heading clicked while pinned is far below its natural row. Collapsing
@@ -255,7 +273,7 @@ onBeforeUnmount(() => {
     :style="{ '--api-sidebar-depth': depth }"
     :data-library="node.library"
   >
-    <p ref="titleEl" :id="libraryId" class="api-sidebar-library-title" tabindex="-1">
+    <p ref="titleEl" :id="libraryId" class="api-sidebar-library-title" tabindex="-1" @focusout="loadedNote = ''">
       <span class="api-sidebar-library-name">{{ label }}</span>
       <span class="api-sidebar-library-id">{{ node.library }}</span>
     </p>
@@ -315,6 +333,7 @@ onBeforeUnmount(() => {
       type="button"
       class="api-sidebar-group"
       :aria-expanded="open"
+      :aria-describedby="rowLine ? rowStatusId : undefined"
       @click="onToggle"
     >
       <span class="api-sidebar-caret" :class="{ open }" aria-hidden="true">›</span>
@@ -355,6 +374,9 @@ onBeforeUnmount(() => {
       ></a
     >
 
+    <p v-if="rowLine" :id="rowStatusId" class="api-sidebar-status api-sidebar-row-status" role="status">
+      {{ rowLine === "loading" ? "Loading…" : "Could not load this list." }}
+    </p>
     <!-- Collapsed subtrees are not rendered. `v-show` would create every
          descendant and only set `display: none`, putting the whole ~96,500-node
          symbol tree in the DOM of every API page. Unmounting is safe because a

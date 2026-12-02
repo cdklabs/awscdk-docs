@@ -366,6 +366,20 @@ function loadChunk(name: string, preloading = false): Promise<void> {
   });
 }
 
+// A fetch the reader asked for: the chunk leaves `failedChunks` while it is in flight, so the live line that
+// reports it goes back to loading, and comes back on a repeat failure so that change is announced too.
+function loadChunkNoting(name: string): void {
+  if (failedChunks.value.has(name)) {
+    failedChunks.value = new Set([...failedChunks.value].filter((other) => other !== name));
+  }
+  loadChunk(name).then(
+    () => undefined,
+    () => {
+      failedChunks.value = new Set([...failedChunks.value, name]);
+    },
+  );
+}
+
 // Resolves even on a failed fetch: the skeleton stays usable and the chunk is retried when next needed.
 function loadActiveChunk(): Promise<void> {
   const name = chunkForPath(serviceTree.value, activePath.value, DOCS_PREFIX);
@@ -656,14 +670,14 @@ function unwatchHeading(el: Element) {
 
 function toggle(key: string) {
   // While filtering, a toggle folds or unfolds the group for this filter
-  // session only; neither `expanded` nor the store is touched. The filter
-  // fetched every chunk it needs, so a group still without its rows is one
-  // whose fetch failed: the click fetches again, and the group opens by
-  // default once the rows are here.
+  // session only; neither `expanded` nor the store is touched. A group still
+  // without its rows is still loading or failed: the click fetches (joining a
+  // fetch in flight), notes the outcome in `failedChunks` so the row can say so,
+  // and the group opens by default once the rows are here.
   if (filtering.value) {
     const missing = unloadedChunks(key, true);
     if (missing.length > 0) {
-      for (const name of missing) loadChunk(name).catch(() => undefined);
+      for (const name of missing) loadChunkNoting(name);
       return;
     }
     filterCollapsed.value = toggleFilterCollapsed(filterCollapsed.value, key);

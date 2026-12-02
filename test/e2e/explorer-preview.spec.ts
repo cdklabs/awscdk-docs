@@ -1486,6 +1486,9 @@ test.describe('explorer preview Framework view', () => {
     await expect(status).toHaveText('List loaded.');
     expect((await status.boundingBox())!.height).toBeLessThanOrEqual(1);
     await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
+    // Once focus leaves the title the note is gone, so it is not read later as current news.
+    await constructs.locator('.api-sidebar-library-title').blur();
+    await expect(status).toBeEmpty();
     await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -1680,10 +1683,20 @@ test.describe('explorer preview Framework view', () => {
     await expect(foldRow(page, 'Core')).toHaveCount(0);
     await expect(library(page, 'constructs')).toHaveCount(0);
     await expect(page.locator('.api-sidebar').getByText('No matching entries')).toHaveCount(0);
-    // Opening the row fetches its chunk; the rows come and the filter applies to them.
+    // Opening the row fetches its chunk; while the fetch fails again the row says so on a live line of its own,
+    // which the button describes itself by, so the click is never silent.
+    await triggers.click();
+    const rowStatus = foldItem(page, 'Triggers').getByRole('status');
+    await expect(rowStatus).toHaveText('Could not load this list.');
+    await expect(triggers).toHaveAttribute('aria-describedby', (await rowStatus.getAttribute('id'))!);
+    await expect(triggers).toHaveAttribute('aria-expanded', 'false');
+    await expect(triggers).toHaveAccessibleDescription('Could not load this list.');
+    // The next click fetches once more; the rows come, the line goes, and the filter applies to them.
     blocked = false;
     await triggers.click();
     await expect(triggers).toHaveAttribute('aria-expanded', 'true');
+    await expect(rowStatus).toHaveCount(0);
+    await expect(triggers).not.toHaveAttribute('aria-describedby');
     await expect(foldItem(page, 'Triggers').getByRole('link', { name: 'TriggerProps', exact: true })).toBeVisible();
     await expect(triggers).toHaveAccessibleName('Triggers, triggers, 1 match');
     // With the rows here, a term none of them matches is reported as such.

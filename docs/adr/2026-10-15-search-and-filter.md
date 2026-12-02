@@ -228,7 +228,11 @@ floating listbox:
 - `filterSidebarTree` prunes (never mutates) the loaded tree: a node whose path
   satisfies every term keeps its whole subtree, a group survives only if a
   descendant does. While filtering, surviving groups start open so matches are
-  reachable, and the reader can fold and unfold them; those choices live only
+  reachable, and the reader can fold and unfold them; a surviving group whose
+  chunk is still loading or has failed starts closed, with a live line under
+  the row saying `Loading…` or `Could not load this list.` once the reader has
+  asked for it, and opening it fetches the chunk (joining a fetch in flight)
+  rather than folding it; the fold choices live only
   for the active filter (a separate `filterCollapsed` set in the sidebar root,
   emptied when the filter ends or the navigation style switches) and are never
   saved. The user's own expansion state is never written, so clearing the input
