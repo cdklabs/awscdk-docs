@@ -35,8 +35,11 @@ interface ApiSidebarContext {
   failedChunks: Ref<Set<string>>;
   /** Fetches the Framework view's chunks again. */
   retryFrameworkChunks: () => void;
-  /** An item is gone with focus on it while filtering; the root says so if it is a row the reader fetched. */
-  rowPruned: (key: string, label: string) => void;
+  /**
+   * An item is gone with focus inside it while filtering; the root says so if it is a row the reader fetched or
+   * one the filter kept unsearched (`unsearched`: its chunk was not here).
+   */
+  rowPruned: (key: string, label: string, unsearched: boolean) => void;
 }
 
 const props = defineProps<{
@@ -252,11 +255,12 @@ watch(
 onBeforeUnmount(() => {
   if (headingEl.value) ctx.unwatchHeading(headingEl.value);
   if (itemEl.value) ctx.sticky.unregister(itemEl.value);
-  // A row the reader fetched while filtering goes when none of the rows that came match: focus was on its button
-  // (a click, or the retry moved it there), so the root says so and puts focus back on the filter. The root knows
-  // which rows were fetched; any other item that goes with focus inside it (a fold of its parent) is left alone.
+  // A row kept unsearched while filtering goes when its rows come and none match: focus was inside it (a click, the
+  // retry, or a Tab onto the closed row while a background fetch ran), so the root says so and puts focus back on
+  // the filter. The root also knows which rows were fetched; any other item that goes with focus inside it is
+  // left alone.
   if (ctx.filtering.value && itemEl.value && itemEl.value.contains(document.activeElement)) {
-    ctx.rowPruned(key.value, label.value);
+    ctx.rowPruned(key.value, label.value, isUnloadedChunk(props.node));
   }
 });
 </script>

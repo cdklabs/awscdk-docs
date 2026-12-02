@@ -1781,6 +1781,7 @@ test.describe('explorer preview Framework view', () => {
     await filter.fill('Stacks');
     await expect(note).toBeEmpty();
     expect((await note.boundingBox())!.height).toBeLessThanOrEqual(1);
+
     // Only a row the reader fetched earns the note: folding Core while one of its links has focus unmounts that
     // link with focus inside it, and nothing is said, nor does focus move to the filter.
     const core = foldRow(page, 'Core');
@@ -1792,6 +1793,37 @@ test.describe('explorer preview Framework view', () => {
     await expect(core).toHaveAttribute('aria-expanded', 'false');
     await expect(note).toBeEmpty();
     await expect(filter).not.toBeFocused();
+  });
+
+  test('a row kept unsearched that a background fetch then prunes under focus leaves the same note', async ({ page }) => {
+    // The `triggers` chunk is held: the filter keeps the row unsearched, the reader Tabs onto it without clicking,
+    // and the background fetch the filter started lands with no matching row.
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const triggers = foldRow(page, 'Triggers');
+    await expect(triggers).toHaveAttribute('aria-expanded', 'false');
+    const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.fill('Stack');
+    await expect(triggers).toBeVisible();
+    await expect(foldItem(page, 'Triggers').getByRole('status')).toBeEmpty();
+    await triggers.focus();
+    await expect(triggers).toBeFocused();
+    await expect.poll(() => release !== undefined).toBe(true);
+    release!();
+    await expect(triggers).toHaveCount(0);
+    await expect(filter).toBeFocused();
+    const note = page.locator('.api-sidebar > .api-sidebar-status');
+    await expect(note).toHaveText('No matches in Triggers.');
+    // A view switch clears the note: it belongs to the tree it was made in.
+    await rail(page).getByRole('button', { name: 'API' }).click();
+    await expect(rail(page).getByRole('button', { name: 'API' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(note).toBeEmpty();
   });
 
   test('a background retry of a failed chunk keeps the failure line; only Try again shows the loading line', async ({

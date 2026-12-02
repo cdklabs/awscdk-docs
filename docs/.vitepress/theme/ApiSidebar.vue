@@ -315,18 +315,21 @@ const filtering = computed(() => filterTerms.value.length > 0);
 // and it is never written to storage. Editing the query keeps it, so refining
 // a search does not undo the reader's own clicks.
 const filterCollapsed = ref(new Set<string>());
-// What became of a fetch the reader asked for while filtering when the row it was for is gone: the rows came and
-// none matched, so the filter pruned the row, button and live line together. The root's own live line says so and
-// focus goes back to the filter input; a new query starts the note over.
+// What became of a row kept unsearched while filtering (its chunk not here) when it is gone with focus inside it:
+// the rows came, from a fetch the reader asked for or from the background, and none matched, so the filter pruned
+// the row, button and live line together. The root's own live line says so and focus goes back to the filter
+// input; a new query or a view switch starts the note over.
 const filterNote = ref("");
-// The keys of the rows the reader fetched while filtering (a click, a retry); only one of those earns the note.
+// The keys of the rows the reader fetched while filtering (a click, a retry): one of those earns the note even if
+// its chunk landed before the item saw the fetch land.
 const fetchedWhileFiltering = new Set<string>();
-watch(filterTerms, () => {
+function resetFilterNote() {
   filterNote.value = "";
   fetchedWhileFiltering.clear();
-});
-function rowPruned(key: string, label: string) {
-  if (!fetchedWhileFiltering.delete(key)) return;
+}
+watch(filterTerms, resetFilterNote);
+function rowPruned(key: string, label: string, unsearched: boolean) {
+  if (!fetchedWhileFiltering.delete(key) && !unsearched) return;
   filterNote.value = `No matches in ${label}.`;
   nextTick(() => {
     const input = rootEl.value?.closest(".VPSidebar")?.querySelector<HTMLElement>(".nav-filter-input");
@@ -736,8 +739,9 @@ function toggle(key: string) {
 // view share the service style, so a switch between them reveals the page and
 // loads what the open groups need without re-initializing the store.
 watch([navStyle, servicesView, frameworkView], () => {
-  // Folds made while filtering belong to the tree they were made in.
+  // Folds made while filtering belong to the tree they were made in, as does the note about a row it pruned.
   filterCollapsed.value = new Set();
+  resetFilterNote();
   if (status.value !== "ready") return;
   if (styleKey.value === "package") ensurePackageTree();
   initStyle(styleKey.value);
