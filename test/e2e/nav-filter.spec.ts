@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiSidebarAssetPath, glyphIcon, TOPIC_PAGE } from './fixture.js';
+import { apiSidebarAssetPath, glyphIcon, QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
+import { topButton } from './sidebar-view.js';
 
 // In-sidebar symbol filter: the filter input sits at
 // the top of the sidebar and narrows the API sidebar tree IN PLACE — there is no popup listbox.
@@ -690,6 +691,27 @@ test.describe('in-sidebar symbol filter', () => {
       await expect.poll(async () =>
         (await disclosureSnapshot(page)).every(([, expanded]) => expanded === 'true'),
       ).toBe(true);
+      expect(await storedRaw(page)).toBeNull();
+    });
+
+    test('in the package style, an entry folds while one of its chunks is still held', async ({ page }) => {
+      await page.addInitScript((key) => {
+        window.localStorage.setItem(key, 'package');
+      }, 'cdk-docs-nav-style');
+      // The SNS chunk never lands: the package entry is shown open with the rows it has (none), and a click on it
+      // folds it, as before the filter-time fetch path, rather than fetching again and leaving it open.
+      await page.route('**/api-sidebar/chunks/sns.*', () => new Promise<void>(() => undefined));
+      await page.goto(QUEUE_PAGE);
+      await waitForSidebar(page);
+      await expect(topButton(page, 'API Reference')).toHaveAttribute('aria-expanded', 'true');
+
+      await filterInput(page).fill('aws_sns');
+      const sns = page.getByRole('button', { name: /^aws-cdk-lib\.aws_sns\b/ });
+      await expect(sns).toHaveAttribute('aria-expanded', 'true');
+      await sns.click();
+      await expect(sns).toHaveAttribute('aria-expanded', 'false');
+      await sns.click();
+      await expect(sns).toHaveAttribute('aria-expanded', 'true');
       expect(await storedRaw(page)).toBeNull();
     });
   });

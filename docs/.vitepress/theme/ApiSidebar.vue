@@ -670,14 +670,17 @@ function unwatchHeading(el: Element) {
 
 function toggle(key: string) {
   // While filtering, a toggle folds or unfolds the group for this filter
-  // session only; neither `expanded` nor the store is touched. A group still
-  // without its rows is still loading or failed: the click fetches (joining a
-  // fetch in flight), notes the outcome in `failedChunks` so the row can say so,
-  // and the group opens by default once the rows are here.
+  // session only; neither `expanded` nor the store is touched. A service-style
+  // group still without its rows (its one chunk loading or failed) is shown
+  // closed by the item, so the click fetches instead (joining a fetch in
+  // flight), notes the outcome in `failedChunks` so the row can say so, and the
+  // group opens by default once the rows are here. A package entry is built from
+  // whatever chunks it has and is never shown closed for a missing one, so it
+  // folds like any other group.
   if (filtering.value) {
-    const missing = unloadedChunks(key, true);
-    if (missing.length > 0) {
-      for (const name of missing) loadChunkNoting(name);
+    const missing = styleKey.value === "package" ? undefined : unloadedServiceChunk(key);
+    if (missing) {
+      loadChunkNoting(missing);
       return;
     }
     filterCollapsed.value = toggleFilterCollapsed(filterCollapsed.value, key);
