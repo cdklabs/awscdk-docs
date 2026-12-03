@@ -584,7 +584,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 
 /* On a short viewport (a phone in landscape, 400% zoom) the header block, the package heading and a pinned module row
    would leave too little room for the rows under them, so only the package heading pins. */
-@media (max-height: 480px) {
+@media (max-height: 479px) {
   .api-sidebar-item[data-package-module] > .api-sidebar-group {
     position: static;
   }

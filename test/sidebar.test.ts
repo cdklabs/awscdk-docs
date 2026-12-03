@@ -2022,6 +2022,20 @@ describe('section modules and splitSidebarChunks', () => {
     );
   });
 
+  test('a module id listed by two sections fails the build', () => {
+    const tree: SidebarItem[] = [
+      {
+        text: 'Services',
+        section: true,
+        items: [
+          { text: 'S3', modules: ['aws-cdk-lib.aws_s3'], items: [] },
+          { text: 'S3 again', modules: ['aws-cdk-lib.aws_s3'], items: [] },
+        ],
+      },
+    ];
+    expect(() => splitSidebarChunks(tree)).toThrow(/module ids listed by more than one section: aws-cdk-lib.aws_s3/);
+  });
+
   test('colliding chunk names are made unique in tree order', () => {
     const tree: SidebarItem[] = [
       { text: 'Framework', section: true, items: [{ text: 'X Y', items: [{ text: 'a' }] }] },

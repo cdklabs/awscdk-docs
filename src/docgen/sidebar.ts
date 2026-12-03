@@ -772,7 +772,14 @@ export function splitSidebarChunks(
   const chunks: SidebarChunk[] = [];
   const used = new Set<string>();
   // A page belongs to the longest module id of any section that prefixes it, so the module ids are pooled first.
-  const moduleIds = new Set(tree.flatMap((root) => root.items ?? []).flatMap((section) => section.modules ?? []));
+  const listedIds = tree.flatMap((root) => root.items ?? []).flatMap((section) => section.modules ?? []);
+  // The Packages view reads each module's rows from the one section that lists it, so a module id listed twice
+  // would give a package two roots or two rows with one key. Fail the build instead.
+  const repeated = [...new Set(listedIds.filter((id, index) => listedIds.indexOf(id) !== index))];
+  if (repeated.length > 0) {
+    throw new Error(`sidebar module ids listed by more than one section: ${repeated.join(', ')}`);
+  }
+  const moduleIds = new Set(listedIds);
   let skeleton = tree.map((root) => ({
     ...root,
     items: (root.items ?? []).map((section) => {
