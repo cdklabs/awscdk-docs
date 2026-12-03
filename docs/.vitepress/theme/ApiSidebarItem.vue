@@ -39,8 +39,8 @@ interface ApiSidebarContext {
   /** True while the Explorer's Packages view is showing. Only the three list views render counts. */
   packagesView: Ref<boolean>;
   /**
-   * Chunk files whose last fetch failed; a library heading of the Framework view or a package heading of the
-   * Packages view that waits for one says so and offers a retry.
+   * Chunk files whose last fetch failed; a library heading of the Framework view, a package heading of the Packages
+   * view waiting for its own rows, or an open Packages module row says so and offers a retry.
    */
   failedChunks: Ref<Set<string>>;
   /** Fetches the Framework view's chunks again. */

@@ -55,7 +55,6 @@ async function emptyFavorites(page: Page): Promise<void> {
   await expect(section.locator('.favorites-empty')).toBeVisible();
 }
 
-/** Opens the first row's menu, which exists only while it is open. */
 /**
  * The Packages view with the `aws_sns` module chunk and the `aws-cdk-lib` chunk (the package's own rows) failing: the
  * view as loaded (in the drawer, with the page's own module open), an open module row's failure line, and the
@@ -93,6 +92,7 @@ async function auditPackagesFailures(
   await audit(page, `the Packages view ${where} with a failed package chunk in ${mode} mode`, true);
 }
 
+/** Opens the first row's menu, which exists only while it is open. */
 async function openRowMenu(page: Page): Promise<void> {
   const row = page.locator('.favorites-section .favorites-item').first();
   await row.getByRole('button', { name: /^Actions for / }).click();

@@ -303,15 +303,17 @@ describe('API page layout', () => {
       const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
       const gzip = (value: unknown): number => gzipSync(JSON.stringify(value)).length;
       // Each field is bounded against a baseline with the other stripped too, so neither gives the other headroom.
-      // The Packages view's module row counts ride in the same skeleton every reader downloads; on this four-package
-      // build they add about 12% (14.5% on the full module set, 12.4 KB to 14.2 KB); the bound leaves a little room.
+      // The Packages view's module row counts ride in the same skeleton every reader downloads.
       const withoutModuleRows = skeleton.map((root: any) => ({
         ...root,
         items: root.items.map(({ moduleRows: _moduleRows, ...section }: any) => section),
       }));
       const withoutBoth = withoutModuleRows.map(({ packageModules: _packageModules, ...root }: any) => root);
       expect(gzip(withoutModuleRows)).toBeLessThanOrEqual(gzip(withoutBoth) * 1.1);
-      expect(gzip(skeleton)).toBeLessThanOrEqual(gzip(withoutModuleRows) * 1.15);
+      // The module row counts are bounded per module id, which does not depend on the package mix: 1.82 bytes of
+      // gzip per id on this four-package build (677 ids), 1.61 on the full module set (1,116 ids, 1.8 KB).
+      const moduleIds = skeleton.flatMap((root: any) => root.items).flatMap((section: any) => section.modules ?? []);
+      expect((gzip(skeleton) - gzip(withoutModuleRows)) / moduleIds.length).toBeLessThanOrEqual(1.9);
 
       const chunksDir = join(publicDir, 'api-sidebar', 'chunks');
       const sizes = readdirSync(chunksDir).map((file) => {

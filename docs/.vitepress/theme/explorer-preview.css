@@ -121,7 +121,6 @@ html[data-explorer-preview="on"] .favorites-empty {
      they are not clipped. */
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: none;
   background:
     linear-gradient(var(--vp-sidebar-bg-color) 30%, transparent) center top / 100% 24px no-repeat local,
     linear-gradient(transparent, var(--vp-sidebar-bg-color) 70%) center bottom / 100% 24px no-repeat local,
@@ -145,8 +144,16 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 
-.ExplorerRail::-webkit-scrollbar {
-  display: none;
+/* The scrollbar is hidden only while forced colors are off: forced colors drop the gradient cue, so there the
+   browser's own scrollbar (shown only while the rail overflows) is the sign that more buttons sit off-screen. */
+@media (forced-colors: none) {
+  .ExplorerRail {
+    scrollbar-width: none;
+  }
+
+  .ExplorerRail::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .explorer-rail-button {

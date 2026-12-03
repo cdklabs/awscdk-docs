@@ -160,9 +160,9 @@ function setExpanded(next: Set<string>) {
   expandedByStyle.value = { ...expandedByStyle.value, [styleKey.value]: next };
 }
 const rootEl = ref<HTMLElement | null>(null);
-// Chunk files whose last fetch failed. A Framework library heading or a package
-// heading waiting for one says so and offers a retry (a fold row fetches again
-// when opened, a heading has no such trigger); a chunk that lands later leaves it.
+// Chunk files whose last fetch failed. A Framework library heading, a package
+// heading waiting for its own rows, and an open Packages module row say so and
+// offer a retry; a chunk that lands later leaves it.
 const failedChunks = ref(new Set<string>());
 const navLabel = computed(() => {
   if (servicesView.value) return "Services";

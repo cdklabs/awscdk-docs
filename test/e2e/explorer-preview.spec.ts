@@ -2306,6 +2306,15 @@ test.describe('explorer rail on a short viewport', () => {
     // The column keeps its width: no scrollbar takes space from the buttons.
     const widths = await rail(page).evaluate((el) => ({ client: el.clientWidth, offset: el.offsetWidth }));
     expect(widths.offset - widths.client).toBeLessThanOrEqual(1);
+    await expect(rail(page)).toHaveCSS('scrollbar-width', 'none');
+  });
+
+  test('in forced colors, where the gradient cue is gone, the rail shows its scrollbar', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize({ width: 320, height: 200 });
+    await showRail(page, 320);
+    await expect(rail(page)).toHaveCSS('scrollbar-width', 'auto');
+    expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   });
 
   // With no scrollbar, the edge shadow is the cue that more buttons sit off-screen; its strongest edge, blended over
