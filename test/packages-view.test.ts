@@ -318,7 +318,7 @@ describe('packagesViewTree', () => {
     expect(filterSidebarTree(view, ['aws'], match)).toEqual([]);
     expect(filterSidebarTree(view, ['aws_s'], match)).toEqual([]);
     expect(filterSidebarTree(view, ['s3tables'], match)).toEqual([]);
-    // A module is named by its id, its last segment, or that segment without `aws_`.
+    // A module is named by any of the forms `namesModule` accepts.
     for (const term of ['aws_s3', 's3', 'S3']) {
       const s3rows = filterSidebarTree(view, [term], match);
       expect(texts(s3rows[0].items)).toEqual(['aws_s3', 'interfaces.aws_s3']);
@@ -343,6 +343,8 @@ describe('packagesViewTree', () => {
     const kept = filterSidebarTree(packagesViewTree(loaded('lib.json'), true), ['pipelines'], (t, term) =>
       t.toLowerCase().includes(term));
     expect(kept[0].rowsPending).toBe(true);
+    // A module row whose chunk is pending and whose name the term does not name is dropped, not kept unsearched.
+    expect(texts(kept[0].items)).toEqual(['pipelines']);
   });
 
   test('chunk lookups: a closed module row and a package own rows name the chunk they wait for', () => {

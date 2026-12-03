@@ -486,8 +486,8 @@ export function filterSidebarTree(
     // name, which it never shows. A library heading of the Framework view is no row and holds no rows of its own,
     // so its name matches nothing: it stays only while one of its rows does.
     // A package heading of the Packages view is met only by a term that names the package: its whole id or the
-    // name after the `@aws-cdk/` scope. A module row is met only by its id, its last segment, or that segment
-    // without `aws_` (`namesModule`). Words most ids share (`aws`, `cdk`, `alpha`, `aws_s`) would otherwise keep
+    // name after the `@aws-cdk/` scope. A module row is met only by a term that names it
+    // (`namesModule` lists the forms). Words most ids share (`aws`, `cdk`, `alpha`, `aws_s`) would otherwise keep
     // every row of nearly every package or module.
     const meets = (term: string): boolean => {
       if (node.library) return false;
