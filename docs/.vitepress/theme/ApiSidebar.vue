@@ -68,6 +68,29 @@ const isApi = computed(
 // in place. It is the only data ever fetched; the package style below is a
 // regrouping of it (docs/adr/2026-10-23-sidebar-navigation-styles.md).
 const serviceTree = shallowRef<ApiSidebarNode[]>([]);
+// The tree the list views read while filtering: the service tree, refreshed at once and then at most once per
+// cooldown while chunks land, so the burst of landings a filter starts re-ranks a few times instead of once per
+// chunk. A keystroke ranks against it at once; only landings wait.
+const rankTree = shallowRef<ApiSidebarNode[]>([]);
+const RANK_TREE_COOLDOWN_MS = 250;
+let rankTreeCooldown: ReturnType<typeof setTimeout> | undefined;
+let rankTreeStale = false;
+function scheduleRankTree(): void {
+  // The server render has nothing to throttle and must leave no timer behind.
+  if (typeof window === "undefined") {
+    rankTree.value = serviceTree.value;
+    return;
+  }
+  rankTreeStale = true;
+  if (rankTreeCooldown !== undefined) return;
+  rankTreeStale = false;
+  rankTree.value = serviceTree.value;
+  rankTreeCooldown = setTimeout(() => {
+    rankTreeCooldown = undefined;
+    if (rankTreeStale) scheduleRankTree();
+  }, RANK_TREE_COOLDOWN_MS);
+}
+watch(serviceTree, scheduleRankTree, { immediate: true });
 // Items of every loaded chunk, by chunk name: the grouper reads leaves from
 // here, and a name's presence is what marks a section as loaded.
 const chunkItems = new Map<string, readonly ApiSidebarNode[]>();
@@ -118,8 +141,12 @@ initFilterSettings();
 function listUnderSettings(nodes: ApiSidebarNode[]): ApiSidebarNode[] {
   return withFilterSettings(nodes, filterSettings.value, activePath.value, base.value);
 }
+// While filtering the list views read the throttled tree, so a landing does not rebuild them each time.
+function listSource(): ApiSidebarNode[] {
+  return filtering.value ? rankTree.value : serviceTree.value;
+}
 const servicesTree = computed(() =>
-  servicesView.value ? listUnderSettings(servicesViewTree(serviceTree.value, filtering.value)) : [],
+  servicesView.value ? listUnderSettings(servicesViewTree(listSource(), filtering.value)) : [],
 );
 // The Explorer preview's Framework view: the two libraries of the generated
 // tree's Framework section, Core in the hand-kept groups of src/framework-view.ts
@@ -131,7 +158,7 @@ const frameworkView = computed(
 );
 const frameworkTree = computed(() =>
   frameworkView.value
-    ? listUnderSettings(frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, filtering.value))
+    ? listUnderSettings(frameworkViewTree(listSource(), FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, filtering.value))
     : [],
 );
 // The Explorer preview's Packages view: one pinned heading per package, its own
@@ -143,7 +170,7 @@ const packagesView = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "packages",
 );
 const packagesTree = computed(() =>
-  packagesView.value ? listUnderSettings(packagesViewTree(serviceTree.value, filtering.value)) : [],
+  packagesView.value ? listUnderSettings(packagesViewTree(listSource(), filtering.value)) : [],
 );
 // The Services, Framework and Packages views are the Explorer's list views:
 // counts on their rows, the parts and the sub-headings they share.
@@ -380,10 +407,20 @@ function rowPruned(label: string) {
 }
 // While filtering, the list views show the ranked filter results (explorer-filter-results.ts), read from the
 // view's flat tree before the filter settings apply, so the matches the settings hide are counted.
+// Kept per tree, so a keystroke ranks the same flat tree again and its per-list row cache hits.
+const rawListTrees = new WeakMap<readonly ApiSidebarNode[], Map<string, ApiSidebarNode[]>>();
 function rawListTree(view: "services" | "framework" | "packages"): ApiSidebarNode[] {
-  if (view === "services") return servicesViewTree(serviceTree.value, true);
-  if (view === "framework") return frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, true);
-  return packagesViewTree(serviceTree.value, true);
+  const tree = rankTree.value;
+  let byView = rawListTrees.get(tree);
+  if (!byView) rawListTrees.set(tree, (byView = new Map()));
+  let flat = byView.get(view);
+  if (!flat) {
+    if (view === "services") flat = servicesViewTree(tree, true);
+    else if (view === "framework") flat = frameworkViewTree(tree, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, true);
+    else flat = packagesViewTree(tree, true);
+    byView.set(view, flat);
+  }
+  return flat;
 }
 const currentListView = computed(() =>
   servicesView.value ? "services" : frameworkView.value ? "framework" : packagesView.value ? "packages" : undefined,
@@ -424,9 +461,10 @@ function scheduleEndLine(): void {
   }, END_LINE_COOLDOWN_MS);
 }
 // The tree too: a chunk that adds only Packages rows (the `constructs` library) leaves this view's result as it was.
-watch([rankedList, serviceTree], scheduleEndLine, { immediate: true });
+watch([rankedList, rankTree], scheduleEndLine, { immediate: true });
 onUnmounted(() => {
   if (endLineCooldown !== undefined) clearTimeout(endLineCooldown);
+  if (rankTreeCooldown !== undefined) clearTimeout(rankTreeCooldown);
 });
 // Switches to Packages with the same filter text and puts focus in the filter box.
 function showInPackages(): void {

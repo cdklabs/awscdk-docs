@@ -71,9 +71,9 @@ const STRUCTURAL_WORDS = new Set(['interfaces', 'mixins', 'events']);
 
 /** The words a group name answers to: its whole lowercased name (`aws_s3`, `interfaces.aws_s3`) and its first part. */
 function nameKeys(name: string): string[] {
-  const whole = name.toLowerCase();
-  const first = groupNameParts(name)[0];
-  return [...(STRUCTURAL_WORDS.has(whole) ? [] : [whole]), ...(first ? [first] : [])];
+  return [name.toLowerCase(), groupNameParts(name)[0]].filter(
+    (key): key is string => !!key && !STRUCTURAL_WORDS.has(key),
+  );
 }
 
 /** Whether one of the named words names a group by this name: its whole name or its first part. */

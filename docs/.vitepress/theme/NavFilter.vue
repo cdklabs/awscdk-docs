@@ -234,6 +234,16 @@ function onKeydown(e: KeyboardEvent) {
   border-color: var(--vp-c-brand-1);
 }
 
+/* Below 960px the status line's 44px touch area reaches past its 24px button; the box and the hint paint above
+   it, so a tap on either still lands on its own control. */
+@media (max-width: 959px) {
+  .nav-filter-box,
+  .nav-filter-hint-button {
+    position: relative;
+    z-index: 1;
+  }
+}
+
 /* Focus gets its own indicator on top of the shared brand border so a keyboard
    user can distinguish focus from hover. Same 2px inset outline the theme's
    other focusable controls use, so it reads as one treatment and costs no

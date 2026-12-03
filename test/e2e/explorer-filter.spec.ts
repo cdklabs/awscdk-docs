@@ -18,6 +18,7 @@ async function open(page: Page, stored: Record<string, string> = {}, path = QUEU
 
 const button = (page: Page) => page.getByRole('button', { name: /^Filter settings/ });
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Filter settings' });
+const filter = (page: Page) => page.getByPlaceholder('Filter navigation…');
 
 test.describe('Filter settings on desktop', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
@@ -171,7 +172,6 @@ test.describe('what the Filter settings show', () => {
 test.describe('ranked filter results', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   const status = (page: Page) => page.locator('.VPSidebar .filter-status-line');
-  const filter = (page: Page) => page.getByPlaceholder('Filter navigation…');
 
   test('the status line counts the matches and opens the menu on the ones the settings hide', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
@@ -221,6 +221,23 @@ test.describe('ranked filter results', () => {
 
 test.describe('Filter settings on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
+
+  test("the status line's touch area leaves the filter box and the Enter hint their own taps", async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await page.locator('.VPLocalNav button.menu').click();
+    await filter(page).fill('queue');
+    await expect(page.getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.VPSidebar .nav-filter-hint-button')).toBeVisible();
+    const lands = await page.evaluate(() => {
+      const hint = document.querySelector<HTMLElement>('.VPSidebar .nav-filter-hint-button')!;
+      const box = document.querySelector<HTMLElement>('.VPSidebar .nav-filter-box')!;
+      const own = (el: HTMLElement, x: number, y: number) => el.contains(document.elementFromPoint(x, y));
+      const h = hint.getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      return { hint: own(hint, h.left + h.width / 2, h.top + 4), box: own(box, b.left + 40, b.bottom - 3) };
+    });
+    expect(lands).toEqual({ hint: true, box: true });
+  });
 
   test('the menu is a modal bottom sheet with 48px rows and Done', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });

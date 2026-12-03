@@ -115,6 +115,11 @@ describe('ranked filter results', () => {
       ['aws_s3.mixins', 2],
     ]);
     expect([...groupWords(['interfaces', 'mixins'], modules.map((g) => g.name))]).toEqual([]);
+    // Not even a group whose whole name, or first part, is structural: a bare `mixins` module, or `aws_events`.
+    expect([...groupWords(['mixins', 'events'], ['mixins', 'aws_events', 'interfaces.aws_events'])]).toEqual([]);
+    const structural = rankResults('mixins', [group('mixins', row('CfnAgentMixin')), group('aws_s3', row('Bucket'))]);
+    // `mixins` is a name word, so the bare module keeps only rows whose names hold it: none here.
+    expect(structural.groups).toEqual([]);
   });
 
   test('no words means no result; a group with no row shown is left out', () => {

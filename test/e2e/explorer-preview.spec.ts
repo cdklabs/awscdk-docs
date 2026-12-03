@@ -2711,11 +2711,7 @@ test.describe('explorer preview Packages view', () => {
     await expect(title.locator('.api-sidebar-count')).toHaveCount(0);
     await expect(title).toHaveText('@aws-cdk/aws-codestar-alpha');
     release();
-    // The filter has fetched every other chunk by now; the held one lands last and the whole filtered list is
-    // rebuilt behind it, which takes longer than the default wait on a loaded runner.
-    await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct), preview' })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct), preview' })).toBeVisible();
     const listed = await codestar.locator('.api-sidebar-link').count();
     await expect(title.locator('.api-sidebar-count')).toHaveText(new RegExp(`^${listed}\\b`));
     await expect(list(page).getByRole('list', { name: `@aws-cdk/aws-codestar-alpha, ${listed} matches` })).toBeVisible();
