@@ -59,10 +59,14 @@ belongs to the browser's own link menu, and a tablet in landscape has no keys
 to press either. A window narrower than the drawer breakpoint gets the mode
 too, whatever it points with, because the head has no room there for the tools
 beside the heading; such a window leaves the mode when it widens past the
-breakpoint, where the handle and the keys take over. In the mode only the
-handle starts a drag: a browser reads `touch-action` when the touch starts and
-commits to a scroll on the first movement, so a press held anywhere on the row
-cannot drag it and leave the list scrollable by touch. The handle's edge for
+breakpoint, where the handle and the keys take over. In the mode the handle starts a
+drag, and so does a press held on the row for half a second: the whole row is a
+drag target there, and the handle is a 16px column to aim at with a finger. The
+list stays scrollable by touch because the hold decides first. A touch that
+travels more than 4px before the half second is a scroll and the hold is
+dropped; when the hold fires the finger has not traveled, so the view's own
+non-passive `touchmove` listener can still cancel the scroll the first movement
+would start. Outside the mode a long press stays the browser's own link menu. The handle's edge for
 auto-scrolling is wider there, 48px against 40, because a finger aims less
 precisely than a pointer. Group headings have no handle in any of them: an open
 group is too tall to aim at, and groups move rarely.

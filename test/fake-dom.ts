@@ -171,6 +171,7 @@ export function installFakeDocument(): {
     body,
     createElement: (tag: string) => new FakeElement(tag),
     addEventListener: listen,
+    querySelector: (selector: string) => html.querySelector(selector),
   };
   return {
     html,

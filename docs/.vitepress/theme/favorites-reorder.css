@@ -51,12 +51,12 @@
   touch-action: none;
 }
 
-.favorites-grouped .favorites-item:hover .favorites-handle,
-.favorites-grouped .favorites-item:focus-within .favorites-handle {
+.favorites-grouped:not(.favorites-drag-live) .favorites-item:hover .favorites-handle,
+.favorites-grouped:not(.favorites-drag-live) .favorites-item:focus-within .favorites-handle {
   opacity: 1;
 }
 
-.favorites-grouped .favorites-handle:hover {
+.favorites-grouped:not(.favorites-drag-live) .favorites-handle:hover {
   background-color: var(--vp-c-default-soft);
   color: var(--vp-c-text-1);
 }
@@ -210,9 +210,18 @@
 }
 
 @media (max-width: 959px), (hover: none) {
+  /* The tools line starts at the heading's bottom and keeps 4px above the
+     first group, so it reads as part of the head. The 4px goes on the buttons
+     rather than the head: in the mode they are gone and the bar sits right
+     under the heading. */
   .favorites-grouped .favorites-view-head {
     flex-wrap: wrap;
-    gap: 8px;
+    row-gap: 0;
+    column-gap: 8px;
+  }
+
+  .favorites-grouped :is(.favorites-new-group, .favorites-reorder) {
+    margin-bottom: 4px;
   }
 
   .favorites-grouped .favorites-static-heading {
@@ -276,6 +285,12 @@
 .favorites-reorder-text {
   display: flex;
   flex-direction: column;
+}
+
+/* Both lines take 1.5, which keeps the bar at 47.5px with a one-line hint. */
+.favorites-reorder-title,
+.favorites-reorder-hint {
+  line-height: 1.5;
 }
 
 .favorites-reorder-title {
@@ -367,10 +382,23 @@
   inset: -8px -14px;
 }
 
+/* In the mode a press on a row starts a drag, so it must not also select the
+   title or open the system menu under the finger. */
+.favorites-grouped .favorites-item:has(.favorites-step) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 /* In the mode the title is text, so it drops the link's hover styling with its
-   link role. */
+   link role. It also drops the link's own left padding: the text starts 4px
+   right of the handle instead of 18px right of it. */
 .favorites-link-static {
   cursor: default;
+}
+
+.favorites-grouped .favorites-link.favorites-link-static {
+  padding-left: 2px;
 }
 
 .favorites-grouped .favorites-link.favorites-link-static:hover {

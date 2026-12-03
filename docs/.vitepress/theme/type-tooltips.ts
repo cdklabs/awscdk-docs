@@ -21,6 +21,9 @@ interface TypeSummary {
 type SummaryMap = Record<string, TypeSummary>;
 
 const TOOLTIP_ID = "api-type-tooltip";
+
+/** Dispatched on `document` by a view that is taking the pointer, to close an open tooltip. */
+export const TOOLTIP_DISMISS_EVENT = "cdk-docs:hide-type-tooltip";
 const TOOLTIP_KIND_PALETTES = new Set(["mixin", "facade", "struct", "interface", "enum"]);
 
 let summariesAsset = "";
@@ -58,13 +61,15 @@ const SUPPRESSED_CONTAINERS = ".header-anchor, .VPDocAsideOutline";
 
 /**
  * True when a hover preview must be suppressed for this anchor: it is a
- * heading permalink, lives in the aside outline, or resolves to the current
- * page itself (bare `#fragment` hrefs resolve to `location.pathname`).
+ * heading permalink, lives in the aside outline, resolves to the current page
+ * itself (bare `#fragment` hrefs resolve to `location.pathname`), or a
+ * favorite is in hand, where a preview would cover the rows being aimed at.
  */
 function suppressPreview(anchor: HTMLAnchorElement): boolean {
   return (
     anchor.closest(SUPPRESSED_CONTAINERS) !== null ||
-    anchor.pathname === window.location.pathname
+    anchor.pathname === window.location.pathname ||
+    document.querySelector(".favorites-drag-card") !== null
   );
 }
 
@@ -207,6 +212,12 @@ function handleKeydown(event: KeyboardEvent): void {
   }
 }
 
+// A view that takes the pointer for a gesture of its own says so, and an open
+// tooltip closes: the pointer may never leave the anchor it opened on.
+function handleDismiss(): void {
+  hide();
+}
+
 /**
  * Install delegated hover/focus tooltip handlers (client only). `asset` is the
  * hashed type-summary filename from themeConfig; empty means no tooltips.
@@ -221,5 +232,6 @@ export function installTypeTooltips(asset: string): void {
   document.addEventListener("mouseout", handleLeave, { passive: true });
   document.addEventListener("focusout", handleLeave);
   document.addEventListener("keydown", handleKeydown);
+  document.addEventListener(TOOLTIP_DISMISS_EVENT, handleDismiss);
   window.addEventListener("scroll", handleScroll, { passive: true, capture: true });
 }

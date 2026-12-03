@@ -1898,6 +1898,87 @@ test.describe('grouped favorites view', () => {
       ]);
     });
 
+    test('a row under the drag looks as it does at rest, in both themes', async ({ page }) => {
+      await openView(page);
+      const target = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
+      const resting = rowOf(page, '/v2/docs/constructs.Construct');
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await aimAt(page, target, 'bottom');
+
+      /** What the pointer's row is painted with, beside a row nobody is near. */
+      const look = () =>
+        view(page).evaluate(() => {
+          const read = (row: Element) => {
+            const title = row.querySelector('.favorites-title')!;
+            return {
+              background: getComputedStyle(row).backgroundColor,
+              title: getComputedStyle(title).color,
+              underline: getComputedStyle(title).textDecorationLine,
+              service: getComputedStyle(row.querySelector('.favorites-service')!).color,
+              actions: getComputedStyle(row.querySelector('.favorites-actions')!).opacity,
+              handle: getComputedStyle(row.querySelector('.favorites-handle')!).opacity,
+            };
+          };
+          const rows = document.querySelectorAll('.favorites-item');
+          return {
+            under: read([...rows].find((row) => row.matches(':hover'))!),
+            rest: read(rows[rows.length - 1]),
+          };
+        });
+
+      for (const theme of ['light', 'dark']) {
+        if (theme === 'dark') {
+          await page.evaluate(() => document.documentElement.classList.add('dark'));
+        }
+        const seen = await look();
+        expect(seen.under.background).toBe('rgba(0, 0, 0, 0)');
+        expect(seen.under.title).toBe(seen.rest.title);
+        expect(seen.under.underline).toBe('none');
+        expect(seen.under.service).toBe(seen.rest.service);
+        expect(seen.under.actions).toBe('0');
+        expect(seen.under.handle).toBe('0');
+      }
+      // The drag's own feedback is what the reader reads instead.
+      await expect(target).toHaveClass(/favorites-drop-below/);
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+      expect(await resting.locator('.favorites-handle').evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
+
+      // After the drop the row answers the pointer again.
+      await page.mouse.up();
+      await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue').hover();
+      await expect
+        .poll(() =>
+          rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue').evaluate(
+            (row) => getComputedStyle(row).backgroundColor,
+          ),
+        )
+        .not.toBe('rgba(0, 0, 0, 0)');
+    });
+
+    test('no type preview opens while a row is in hand, and one opens again after the drop', async ({
+      page,
+    }) => {
+      await openView(page);
+      const tooltip = page.locator('#api-type-tooltip');
+      const link = view(page).locator('[data-fav-link="/v2/docs/aws-cdk-lib.aws_sns.Topic"]');
+
+      // The first hover of the session fetches the whole summary map, so the
+      // preview is proven to work here before the drag is asked to stop it.
+      await link.hover();
+      await expect(tooltip).toHaveAttribute('aria-hidden', 'false', { timeout: 15_000 });
+
+      await startDrag(page, '/v2/docs/constructs.Construct');
+      await expect(tooltip).toHaveAttribute('aria-hidden', 'true');
+      await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic'), 'bottom');
+      await page.waitForTimeout(300);
+      await expect(tooltip).toHaveAttribute('aria-hidden', 'true');
+
+      await page.mouse.up();
+      await view(page).locator('[data-fav-link="/v2/docs/aws-cdk-lib.aws_sns.Topic"]').hover();
+      await expect(tooltip).toHaveAttribute('aria-hidden', 'false');
+    });
+
     test('Alt and the arrows move the focused row, across groups at the ends', async ({ page }) => {
       await openView(page);
       const live = view(page).locator('.favorites-live');
@@ -2569,8 +2650,11 @@ test.describe('grouped favorites view', () => {
     test.use({ viewport: { width: 375, height: 760 }, hasTouch: true, isMobile: true });
 
     /** The view in the drawer, with the given pages starred and Reorder off. */
-    async function openDrawer(page: Page): Promise<void> {
-      await openView(page);
+    async function openDrawer(
+      page: Page,
+      entries: readonly { path: string; title: string; group?: string | null }[] = STARRED,
+    ): Promise<void> {
+      await openView(page, entries);
       await page.locator('.VPLocalNav button.menu').click();
       await expect(view(page).locator('.favorites-item').first()).toBeVisible();
     }
@@ -2689,6 +2773,92 @@ test.describe('grouped favorites view', () => {
       ]);
     });
 
+    test('a press on a row in the mode carries it, and the list stays put', async ({ page }) => {
+      await openDrawer(page, MANY);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const sidebar = page.locator('.VPSidebar');
+
+      // The last row of the dragged row's own group, which is where this drop
+      // aims: the fixture's grouping decides how many rows that group has.
+      const group = await rowOf(page, MANY[0].path).evaluate(
+        (row) => row.closest<HTMLElement>('.favorites-group')!.dataset.favGroupName!,
+      );
+      const rows = view(page).locator(`[data-fav-group-name="${group}"] .favorites-item`);
+      const last = (await rows.last().boundingBox())!;
+      const title = (await rowOf(page, MANY[0].path)
+        .locator('.favorites-link-static')
+        .boundingBox())!;
+      const from = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+      const before = await sidebar.evaluate((el) => el.scrollTop);
+
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      // A finger resting on the title, with no travel, is what carries the row.
+      await send('touchStart', [{ ...from, id: 1 }]);
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+      await send('touchMove', [{ x: from.x, y: from.y + 40, id: 1 }]);
+      await expect(view(page).locator('.favorites-drop-above, .favorites-drop-below')).toHaveCount(1);
+      // The drag took the gesture, so the list did not move under the finger.
+      expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(before);
+
+      await send('touchMove', [{ x: last.x + 40, y: last.y + last.height - 2, id: 1 }]);
+      await send('touchEnd', []);
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(rows.last()).toHaveAttribute('data-fav-row', MANY[0].path);
+    });
+
+    test('a swipe on a row in the mode scrolls the list instead of carrying it', async ({ page }) => {
+      await openDrawer(page, MANY);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const sidebar = page.locator('.VPSidebar');
+      const order = await view(page).locator('.favorites-link-static').allInnerTexts();
+
+      const title = (await rowOf(page, MANY[0].path)
+        .locator('.favorites-link-static')
+        .boundingBox())!;
+      const from = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      // The finger travels at once, so the touch is a scroll all along.
+      await send('touchStart', [{ ...from, id: 1 }]);
+      await send('touchMove', [{ x: from.x, y: from.y - 10, id: 1 }]);
+      await send('touchMove', [{ x: from.x, y: from.y - 120, id: 1 }]);
+      await send('touchEnd', []);
+
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link-static')).toHaveText(order);
+      await expect.poll(() => sidebar.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    });
+
+    test('outside the mode a press on a row carries nothing', async ({ page }) => {
+      await openDrawer(page);
+      const link = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .locator('.favorites-link')
+        .boundingBox())!;
+      const from = { x: link.x + link.width / 2, y: link.y + link.height / 2 };
+
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      await send('touchStart', [{ ...from, id: 1 }]);
+      await page.waitForTimeout(600);
+      await send('touchMove', [{ x: from.x, y: from.y + 40, id: 1 }]);
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      // Cancelled rather than released: a release on a link follows it.
+      await send('touchCancel', []);
+      await expect(view(page).locator('.favorites-link')).toHaveText([
+        'Queue · SQS',
+        'Topic · SNS',
+        'Construct · constructs',
+      ]);
+    });
+
     test('the bar’s hint meets 7:1 in both themes', async ({ page }) => {
       await openDrawer(page);
       await view(page).getByRole('button', { name: 'Reorder' }).click();
@@ -2698,6 +2868,66 @@ test.describe('grouped favorites view', () => {
       expect(await contrastOf(hint)).toBeGreaterThanOrEqual(7);
       await page.evaluate(() => document.documentElement.classList.add('dark'));
       expect(await contrastOf(hint)).toBeGreaterThanOrEqual(7);
+    });
+
+    test('the tools line starts at the heading and keeps the list clear of it', async ({ page }) => {
+      await openDrawer(page);
+      // One read of them all: the drawer slides in, so boxes taken at
+      // different moments would not line up.
+      const head = await view(page).evaluate((root) => {
+        const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+        const tools = [box('.favorites-new-group'), box('.favorites-reorder')];
+        return {
+          headingBottom: box('.favorites-static-heading').bottom,
+          toolsTop: Math.min(...tools.map((t) => t.top)),
+          toolsBottom: Math.max(...tools.map((t) => t.bottom)),
+          firstGroupTop: box('.favorites-group-head').top,
+        };
+      });
+
+      expect(head.toolsTop - head.headingBottom).toBeCloseTo(0, 0);
+      expect(head.firstGroupTop - head.toolsBottom).toBeCloseTo(4, 0);
+
+      // In the mode the tools are gone and the bar takes their place, right
+      // under the heading.
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const bar = await view(page).evaluate((root) => ({
+        top: root.querySelector('.favorites-reorder-bar')!.getBoundingClientRect().top,
+        headingBottom: root.querySelector('.favorites-static-heading')!.getBoundingClientRect().bottom,
+      }));
+      expect(bar.top - bar.headingBottom).toBeCloseTo(0, 0);
+    });
+
+    test('the bar holds its hint on one line, in one bar height', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const hint = view(page).locator('.favorites-reorder-hint');
+      await expect(hint).toHaveText('Drag a row, or use ↑ ↓');
+
+      const bar = await view(page).evaluate((root) => ({
+        height: root.querySelector('.favorites-reorder-bar')!.getBoundingClientRect().height,
+        hintLines: root.querySelector('.favorites-reorder-hint')!.getClientRects().length,
+      }));
+      expect(bar.hintLines).toBe(1);
+      expect(bar.height).toBeLessThanOrEqual(48);
+    });
+
+    test('a title in the mode starts beside the handle', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      const start = await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue').evaluate((row) => {
+        const text = document.createRange();
+        text.selectNodeContents(row.querySelector('.favorites-link-static')!.firstChild!);
+        const grip = row.querySelector('.favorites-handle')!.getBoundingClientRect();
+        return {
+          fromRow: text.getBoundingClientRect().left - row.getBoundingClientRect().left,
+          fromGrip: text.getBoundingClientRect().left - grip.right,
+        };
+      });
+
+      expect(start.fromRow).toBeCloseTo(20, 0);
+      expect(start.fromGrip).toBeCloseTo(4, 0);
     });
 
     test('a second finger on another handle cannot steer the row in hand', async ({ page }) => {
@@ -2980,7 +3210,8 @@ test.describe('grouped favorites view', () => {
       });
 
       expect(hits.grip).toContain('favorites-handle');
-      // A swipe that starts on the title belongs to the drawer, not to a drag.
+      // The title is the row's own target: a swipe there scrolls the list, and
+      // a finger held there carries the row.
       expect(hits.title).toContain('favorites-link');
       expect(hits.lowerEdgeOfDown).toContain('favorites-step');
       // A tap at the end of a group name folds the group; it does not move it.
