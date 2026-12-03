@@ -797,8 +797,10 @@ watch(
   { immediate: true },
 );
 
-// A package heading's retry of its own rows. It goes back to the loading line
-// first, so a repeat failure is a change the live line announces.
+// Fetches one chunk again, clearing its failure first: a package heading's own
+// rows, or an open module row (its Try again, or a reopen after a failure). The
+// line goes back to loading first, so a repeat failure is a change the live line
+// announces.
 function retryChunk(name: string) {
   if (failedChunks.value.has(name)) failedChunks.value = new Set([...failedChunks.value].filter((n) => n !== name));
   loadChunk(name).catch(() => undefined);

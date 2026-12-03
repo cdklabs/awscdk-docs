@@ -45,7 +45,10 @@ interface ApiSidebarContext {
   failedChunks: Ref<Set<string>>;
   /** Fetches the Framework view's chunks again. */
   retryFrameworkChunks: () => void;
-  /** Fetches one chunk again (a package's own rows). */
+  /**
+   * Fetches one chunk again, clearing its failure first: a package heading's own rows, or an open module row (its
+   * `Try again`, or a reopen after a failure).
+   */
   retryChunk: (name: string) => void;
 }
 

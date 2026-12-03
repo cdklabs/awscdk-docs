@@ -1903,12 +1903,20 @@ describe('package sidebar metadata', () => {
 });
 
 describe('section modules and splitSidebarChunks', () => {
+  // Each entry's type-list link is its own module's overview page, as docgen writes it, so every row of a section
+  // belongs to a module the section lists (splitSidebarChunks fails the build otherwise).
+  const moduleEntry = (overrides: Partial<SidebarEntry>): SidebarEntry => {
+    const assembly = overrides.assemblyName ?? 'aws-cdk-lib';
+    const submodule = overrides.submodule ?? 'aws_s3';
+    const stem = assembly.replace('/', '_') + (submodule ? `.${submodule}` : '');
+    return entry({ indexLink: `/v2/docs/${stem}-readme`, ...overrides });
+  };
   const entries = [
-    entry({ name: 'Bucket', kind: 'Construct (L2)', link: '/v2/docs/aws-cdk-lib.aws_s3.Bucket' }),
-    entry({ name: 'IBucketRef', kind: 'Interface', submodule: 'interfaces.aws_s3', link: '/v2/docs/aws-cdk-lib.interfaces.aws_s3.IBucketRef' }),
-    entry({ name: 'Topic', kind: 'Construct (L2)', submodule: 'aws_sns', link: '/v2/docs/aws-cdk-lib.aws_sns.Topic' }),
-    entry({ name: 'App', kind: 'Class', submodule: '', link: '/v2/docs/aws-cdk-lib.App' }),
-    entry({ name: 'Thing', kind: 'Class', assemblyName: '@aws-cdk/aws-amplify-alpha', submodule: '', link: '/v2/docs/@aws-cdk_aws-amplify-alpha.Thing' }),
+    moduleEntry({ name: 'Bucket', kind: 'Construct (L2)', link: '/v2/docs/aws-cdk-lib.aws_s3.Bucket' }),
+    moduleEntry({ name: 'IBucketRef', kind: 'Interface', submodule: 'interfaces.aws_s3', link: '/v2/docs/aws-cdk-lib.interfaces.aws_s3.IBucketRef' }),
+    moduleEntry({ name: 'Topic', kind: 'Construct (L2)', submodule: 'aws_sns', link: '/v2/docs/aws-cdk-lib.aws_sns.Topic' }),
+    moduleEntry({ name: 'App', kind: 'Class', submodule: '', link: '/v2/docs/aws-cdk-lib.App' }),
+    moduleEntry({ name: 'Thing', kind: 'Class', assemblyName: '@aws-cdk/aws-amplify-alpha', submodule: '', link: '/v2/docs/@aws-cdk_aws-amplify-alpha.Thing' }),
   ];
 
   test('every section names the sorted page-id stems of its own entries, structural submodules included', () => {
@@ -1947,10 +1955,10 @@ describe('section modules and splitSidebarChunks', () => {
       ...entries,
       // A second S3 resource with an L1 and an L2 plus supporting types, so the count spans resources and
       // skips kind groups and the overview rows.
-      entry({ name: 'CfnBucket', kind: 'Construct (L1)', link: '/v2/docs/aws-cdk-lib.aws_s3.CfnBucket' }),
-      entry({ name: 'BucketPolicy', kind: 'Construct (L2)', link: '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy' }),
-      entry({ name: 'BucketProps', kind: 'Struct', link: '/v2/docs/aws-cdk-lib.aws_s3.BucketProps' }),
-      entry({ name: 'BucketMixin', kind: 'Mixin', submodule: 'aws_s3.mixins', link: '/v2/docs/aws-cdk-lib.aws_s3.mixins.BucketMixin' }),
+      moduleEntry({ name: 'CfnBucket', kind: 'Construct (L1)', link: '/v2/docs/aws-cdk-lib.aws_s3.CfnBucket' }),
+      moduleEntry({ name: 'BucketPolicy', kind: 'Construct (L2)', link: '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy' }),
+      moduleEntry({ name: 'BucketProps', kind: 'Struct', link: '/v2/docs/aws-cdk-lib.aws_s3.BucketProps' }),
+      moduleEntry({ name: 'BucketMixin', kind: 'Mixin', submodule: 'aws_s3.mixins', link: '/v2/docs/aws-cdk-lib.aws_s3.mixins.BucketMixin' }),
     ]);
     const { skeleton, chunks } = splitSidebarChunks(tree);
     const services = skeleton.find((r) => r.text === SERVICES_SECTION)!.items!;
@@ -1968,8 +1976,8 @@ describe('section modules and splitSidebarChunks', () => {
   test('every section carries one row count per module id, by the longest module id that prefixes a page', () => {
     const tree = buildServiceSidebar([
       ...entries,
-      entry({ name: 'CfnBucket', kind: 'Construct (L1)', link: '/v2/docs/aws-cdk-lib.aws_s3.CfnBucket' }),
-      entry({ name: 'BucketProps', kind: 'Struct', link: '/v2/docs/aws-cdk-lib.aws_s3.BucketProps' }),
+      moduleEntry({ name: 'CfnBucket', kind: 'Construct (L1)', link: '/v2/docs/aws-cdk-lib.aws_s3.CfnBucket' }),
+      moduleEntry({ name: 'BucketProps', kind: 'Struct', link: '/v2/docs/aws-cdk-lib.aws_s3.BucketProps' }),
     ]);
     const { skeleton } = splitSidebarChunks(tree);
     const sections = skeleton.flatMap((root) => root.items ?? []);
@@ -2002,6 +2010,15 @@ describe('section modules and splitSidebarChunks', () => {
     );
     expect(() => splitSidebarChunks(tree([row('aws-cdk-lib.aws_sqs.Queue')]))).toThrow(
       /S3 holds rows no module owns: \/v2\/docs\/aws-cdk-lib.aws_sqs.Queue/,
+    );
+    // Overview rows count too: one of a module another section lists, or of no module, fails the build.
+    const overview = (id: string): SidebarItem => ({ text: 'Overview', link: `/v2/docs/${id}-readme` });
+    expect(() => splitSidebarChunks(tree([overview('aws-cdk-lib.aws_s3'), row('aws-cdk-lib.aws_s3.Bucket')]))).not.toThrow();
+    expect(() => splitSidebarChunks(tree([overview('aws-cdk-lib.aws_sns'), row('aws-cdk-lib.aws_s3.Bucket')]))).toThrow(
+      /S3 holds rows of modules it does not list: aws-cdk-lib.aws_sns/,
+    );
+    expect(() => splitSidebarChunks(tree([overview('aws-cdk-lib.aws_sqs'), row('aws-cdk-lib.aws_s3.Bucket')]))).toThrow(
+      /S3 holds rows no module owns/,
     );
   });
 

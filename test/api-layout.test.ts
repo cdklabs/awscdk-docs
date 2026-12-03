@@ -299,7 +299,7 @@ describe('API page layout', () => {
       });
     });
 
-    test('package metadata stays within the ten percent gzip limit', () => {
+    test('skeleton metadata stays within its gzip limits', () => {
       const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
       const gzip = (value: unknown): number => gzipSync(JSON.stringify(value)).length;
       // Each field is bounded against a baseline with the other stripped too, so neither gives the other headroom.

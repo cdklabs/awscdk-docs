@@ -27,7 +27,7 @@ The package tree follows these rules:
 - CloudFormation-only service entries carry structured state for an accessible superscript-one marker.
 - Only top-level entries collapse. Routes, anchors, search, and the rendered service view do not change.
 
-The skeleton and largest chunk may each grow by at most ten percent when gzipped. Generated-output tests compare all service-view page links with the regrouped package view and require each link exactly once.
+The package style's metadata (`packageModules`, and the module and kind fields on leaves) may grow the skeleton and the largest chunk by at most ten percent each when gzipped. (The Explorer's [Packages view](./2026-12-03-explorer-packages-view.md) sets a limit of its own for the `moduleRows` it adds to the skeleton.) Generated-output tests compare all service-view page links with the regrouped package view and require each link exactly once.
 
 ### The reader's choice
 

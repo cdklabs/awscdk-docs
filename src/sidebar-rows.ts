@@ -137,9 +137,21 @@ export function moduleRowCounts(items: readonly SidebarRowNode[], modules: Reado
   return counts;
 }
 
-/** The links of construct and type rows (leaves with a `kind`) in a section's items that no module id owns. */
-export function unownedRows(items: readonly SidebarRowNode[], modules: ReadonlySet<string>): string[] {
-  return leaves(items)
-    .filter((leaf) => leaf.kind !== undefined && leaf.link && moduleOf(rowPageId(leaf.link), modules) === undefined)
-    .map((leaf) => leaf.link!);
+/**
+ * Who owns the rows of a section's items, over every linked leaf (Overview and `Type index` rows included): the
+ * module ids that own at least one, and the links no module id owns.
+ */
+export function rowOwners(
+  items: readonly SidebarRowNode[],
+  modules: ReadonlySet<string>,
+): { owners: Set<string>; unowned: string[] } {
+  const owners = new Set<string>();
+  const unowned: string[] = [];
+  for (const leaf of leaves(items)) {
+    if (!leaf.link) continue;
+    const owner = moduleOf(rowPageId(leaf.link), modules);
+    if (owner === undefined) unowned.push(leaf.link);
+    else owners.add(owner);
+  }
+  return { owners, unowned };
 }
