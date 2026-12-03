@@ -1,6 +1,6 @@
 ---
 name: cdk-docs-review-principles
-description: "Shared foundation every cdk-docs review-dimension skill applies: the harm-based severity scale (BLOCKING/RECOMMENDED/OPTIONAL), the evidence authority order and verify-by-running rule, exact file:line, the concrete-fix rule, the 3-7 comment budget, naming the reviewed commit SHA, review tone, the shared what-NOT-to-flag exclusions, the repo-wide conventions (AGENTS.md comments, American spelling, issue numbers, PR template), the finding-output contract (ruleId + reference fields), and the rules-lookup convention. Apply whenever conducting a cdk-docs PR review, rating a finding's severity, deciding whether something is a finding at all, or turning a finding into a posted comment."
+description: "Shared foundation every cdk-docs review-dimension skill applies: the harm-based severity scale (BLOCKING/RECOMMENDED/OPTIONAL), the evidence authority order and verify-by-running rule, exact file:line, the concrete-fix rule, the 3-7 comment budget, naming the reviewed commit SHA, review tone, the shared what-NOT-to-flag exclusions, the repo-wide conventions (AGENTS.md comments, American spelling, issue numbers, PR template, library icons), the finding-output contract (ruleId + reference fields), and the rules-lookup convention. Apply whenever conducting a cdk-docs PR review, rating a finding's severity, deciding whether something is a finding at all, or turning a finding into a posted comment."
 ---
 
 # Review Principles
@@ -105,7 +105,8 @@ surface rather than one dimension owning them. Each is a single `CONV-*` rule; c
   comments, tests, or ADRs." Up-tier BLOCKING when an ADR depends on the issue to be understood (rule 10:
   "ADRs must be self-contained").
 - **[CONV-HAND-DRAWN-GLYPH] (RECOMMENDED)**: `AGENTS.md` rule 11: "look in `lucide-static` first." Flag a
-  new hand-drawn SVG glyph or pinned SVG path data in code or tests, and name the Lucide icon to use.
+  new hand-drawn SVG glyph or pinned SVG path data in code or tests, and name the Lucide icon to use. Not a
+  finding when the PR description says no Lucide icon fits and explains why.
 - **[CONV-AMERICAN-SPELLING] (RECOMMENDED)**: `AGENTS.md` § Spelling. Applies to everything the repo
   authors. Never flag upstream jsii docstrings or README text, or shipped values such as the
   `cdk-docs:favourites` localStorage key: renaming those breaks data.
@@ -146,7 +147,7 @@ docs do not state, kept in full. All cdklabs/awscdk-docs links reference `main`.
 
 ## Sources
 
-- [`AGENTS.md`](https://github.com/cdklabs/awscdk-docs/blob/main/AGENTS.md): workflow rules 1-10, ADR
+- [`AGENTS.md`](https://github.com/cdklabs/awscdk-docs/blob/main/AGENTS.md): workflow rules 1-11, ADR
   format, spelling, constraints.
 - [`docs/adr/`](https://github.com/cdklabs/awscdk-docs/tree/main/docs/adr): accepted decisions, in
   particular quality gates, publishing and hosting, SEO and agent discoverability.
