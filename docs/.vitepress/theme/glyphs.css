@@ -48,9 +48,6 @@
 .glyph-density-spacious {
   --glyph: url("lucide-static/icons/rows-2.svg");
 }
-.glyph-api {
-  --glyph: url("lucide-static/icons/list-tree.svg");
-}
 .glyph-star {
   --glyph: url("lucide-static/icons/star.svg");
 }

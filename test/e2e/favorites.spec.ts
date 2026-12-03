@@ -1390,7 +1390,7 @@ test.describe('grouped favorites view', () => {
       await row.getByRole('button', { name: /^Remove/ }).click();
       await expect(view(page).locator('.favorites-toast')).toBeVisible();
 
-      await page.locator('#explorer-rail').getByRole('button', { name: 'API' }).click();
+      await page.locator('#explorer-rail').getByRole('button', { name: 'Services' }).click();
       await page.keyboard.press('Control+z');
 
       await page.locator('#explorer-rail').getByRole('button', { name: 'Favorites' }).click();
@@ -3524,8 +3524,8 @@ test.describe('grouped favorites view', () => {
       // the mode on its own.
       const views = page.getByRole('button', { name: /^Views/ });
       await views.click();
-      await page.getByRole('button', { name: 'API', exact: true }).click();
-      await expect(views).toContainText('API');
+      await page.getByRole('button', { name: 'Services', exact: true }).click();
+      await expect(views).toContainText('Services');
 
       await views.click();
       await page.getByRole('button', { name: 'Favorites', exact: true }).click();
