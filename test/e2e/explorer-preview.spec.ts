@@ -1721,30 +1721,36 @@ test.describe('explorer preview Framework view', () => {
     await expect(library(page, 'constructs')).toHaveCount(0);
     await expect(page.locator('.api-sidebar').getByText('No matching entries')).toHaveCount(0);
     // The background fetch failed when the filter began, so the closed row already says why, click or no click,
-    // offers a retry, and the button describes itself by that line.
-    const rowStatus = foldItem(page, 'Triggers').getByRole('status');
+    // offers a retry, and the button describes itself by that line. The reader did not ask for that fetch, so the
+    // row's live line says nothing yet.
+    const rowStatus = foldItem(page, 'Triggers').locator('.api-sidebar-row-status');
+    const rowLive = foldItem(page, 'Triggers').getByRole('status');
     await expect(rowStatus).toContainText('Could not load this list.');
+    await expect(rowLive).toBeEmpty();
     await expect(triggers).toHaveAttribute('aria-describedby', (await rowStatus.getAttribute('id'))!);
     await expect(triggers).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
     // The retry is described by the row's button, so two failed rows' retries never read alike.
     await expect(rowStatus.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription(/^Triggers, triggers/);
-    // `Try again` fetches as a click on the row does; held in flight, the same line (still mounted, so the change
-    // is announced) reads `Loading…`, the retry is gone so focus moves to the row's button, and when the fetch
-    // fails once more the line goes back to the failure.
+    // `Try again` fetches as a click on the row does; held in flight, the line reads `Loading…` and the live line
+    // now speaks too, the retry is gone so focus moves to the row's button, and when the fetch fails once more both
+    // go back to the failure.
     mode = 'hold';
     await rowStatus.getByRole('button', { name: 'Try again' }).click();
     await expect(rowStatus).toHaveText('Loading…');
+    await expect(rowLive).toHaveText('Loading…');
     await expect(triggers).toBeFocused();
     await expect(triggers).toHaveAccessibleDescription('Loading…');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
     await expect.poll(() => release !== undefined).toBe(true);
     release!();
     await expect(rowStatus).toContainText('Could not load this list.');
-    // A click on the row fetches once more; the rows come, the line goes, and the filter applies to them.
+    await expect(rowLive).toHaveText('Could not load this list.');
+    // A click on the row fetches once more; the rows come, the lines go, and the filter applies to them.
     mode = 'pass';
     await triggers.click();
     await expect(triggers).toHaveAttribute('aria-expanded', 'true');
     await expect(rowStatus).toHaveCount(0);
+    await expect(rowLive).toHaveCount(0);
     await expect(triggers).not.toHaveAttribute('aria-describedby');
     await expect(foldItem(page, 'Triggers').getByRole('link', { name: 'TriggerProps', exact: true })).toBeVisible();
     await expect(triggers).toHaveAccessibleName('Triggers, triggers, 1 match');
@@ -1764,7 +1770,7 @@ test.describe('explorer preview Framework view', () => {
     await filter.fill('Stack');
     await expect(foldRow(page, 'Core')).toBeVisible();
     await expect(triggers).toBeVisible();
-    const rowStatus = foldItem(page, 'Triggers').getByRole('status');
+    const rowStatus = foldItem(page, 'Triggers').locator('.api-sidebar-row-status');
     await expect(rowStatus).toContainText('Could not load this list.');
     // The retry puts focus on the row's button; the rows come and none match, so the row goes. Focus is not lost
     // with it: the root's live line says what happened and the filter input has focus again.
@@ -1811,7 +1817,7 @@ test.describe('explorer preview Framework view', () => {
     const filter = page.getByPlaceholder('Filter navigation…');
     await filter.fill('Stack');
     await expect(triggers).toBeVisible();
-    await expect(foldItem(page, 'Triggers').getByRole('status')).toBeEmpty();
+    await expect(foldItem(page, 'Triggers').locator('.api-sidebar-row-status')).toBeEmpty();
     await triggers.focus();
     await expect(triggers).toBeFocused();
     await expect.poll(() => release !== undefined).toBe(true);

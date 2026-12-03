@@ -119,13 +119,16 @@ watch(
     if (state === "loaded" && titleEl.value && titleEl.value === document.activeElement) loadedNote.value = "List loaded.";
   },
 );
-// While filtering, a fold row whose chunk is not here is closed and a click fetches it. The row carries a live
-// line under its button for as long as the chunk is missing: `Could not load this list.` whenever the root has the
+// While filtering, a fold row whose chunk is not here is closed and a click fetches it. The row carries a line
+// under its button for as long as the chunk is missing: `Could not load this list.` whenever the root has the
 // chunk in `failedChunks` (it says why the row is closed), `Loading…` while a fetch the reader asked for is in
-// flight, and empty (out of sight, still mounted so a change into it is announced) while a background fetch runs.
-// The button describes itself by the line while it says something. The failure offers `Try again`, which fetches
-// the way a click on the row does; the line turns to `Loading…` and the button goes, so focus moves to the row's.
+// flight, and empty (out of sight) while a background fetch runs. The button describes itself by the line while it
+// says something. The failure offers `Try again`, which fetches the way a click on the row does; the line turns to
+// `Loading…` and the button goes, so focus moves to the row's. The line itself is not live: a background failure
+// while the reader types would otherwise be announced once per kept row. A second, always clipped live line
+// speaks the same words once the reader has asked this row for a fetch, so a click or a retry is never silent.
 const rowFetching = ref(false);
+const rowAsked = ref(false);
 const rowChunkFailed = computed(() => !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk));
 const rowLine = computed<"loading" | "failed" | undefined>(() => {
   if (!ctx.filtering.value || !isGroup.value || !isUnloadedChunk(props.node)) return undefined;
@@ -137,6 +140,7 @@ const rowStatusId = computed(() => `api-sidebar-row-status-${key.value.replace(/
 const rowButtonId = computed(() => `api-sidebar-row-button-${key.value.replace(/[^\w-]+/g, "-")}`);
 watch([() => isUnloadedChunk(props.node), rowChunkFailed, () => ctx.filtering.value], ([unloaded, failed, on]) => {
   if (!unloaded || failed || !on) rowFetching.value = false;
+  if (!unloaded || !on) rowAsked.value = false;
 });
 
 // The active language's display label: flips in place on a language switch while
@@ -195,7 +199,10 @@ function onToggle() {
   // The root decides where the toggle lands: the filter session's fold set
   // while filtering (a fetch instead, for a group still without its rows), the
   // saved expansion state otherwise.
-  if (ctx.filtering.value && isUnloadedChunk(props.node)) rowFetching.value = true;
+  if (ctx.filtering.value && isUnloadedChunk(props.node)) {
+    rowFetching.value = true;
+    rowAsked.value = true;
+  }
   const group = itemEl.value;
   const heading = group?.firstElementChild;
   // A heading clicked while pinned is far below its natural row. Collapsing
@@ -398,21 +405,21 @@ onBeforeUnmount(() => {
       ></a
     >
 
-    <p
-      v-if="ctx.filtering.value && isGroup && isUnloadedChunk(node)"
-      :id="rowStatusId"
-      class="api-sidebar-status api-sidebar-row-status"
-      :class="{ 'api-sidebar-status-quiet': !rowLine }"
-      role="status"
-    >
-      <template v-if="rowLine === 'loading'">Loading…</template>
-      <template v-else-if="rowLine === 'failed'"
-        >Could not load this list.
-        <button type="button" class="api-sidebar-retry" :aria-describedby="rowButtonId" @click="retryRow">
-          Try again
-        </button></template
-      >
-    </p>
+    <template v-if="ctx.filtering.value && isGroup && isUnloadedChunk(node)">
+      <p :id="rowStatusId" class="api-sidebar-status api-sidebar-row-status" :class="{ 'api-sidebar-status-quiet': !rowLine }">
+        <template v-if="rowLine === 'loading'">Loading…</template>
+        <template v-else-if="rowLine === 'failed'"
+          >Could not load this list.
+          <button type="button" class="api-sidebar-retry" :aria-describedby="rowButtonId" @click="retryRow">
+            Try again
+          </button></template
+        >
+      </p>
+      <p class="api-sidebar-status api-sidebar-status-quiet api-sidebar-row-live" role="status">
+        <template v-if="rowAsked && rowLine === 'loading'">Loading…</template>
+        <template v-else-if="rowAsked && rowLine === 'failed'">Could not load this list.</template>
+      </p>
+    </template>
     <!-- Collapsed subtrees are not rendered. `v-show` would create every
          descendant and only set `display: none`, putting the whole ~96,500-node
          symbol tree in the DOM of every API page. Unmounting is safe because a

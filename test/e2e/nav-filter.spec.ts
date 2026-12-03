@@ -723,8 +723,25 @@ test.describe('in-sidebar symbol filter', () => {
       const sns = page.getByRole('button', { name: 'SNS', exact: true });
       const item = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: sns }).last();
       await expect(sns).toHaveAttribute('aria-expanded', 'false');
-      await expect(item.getByRole('status')).toContainText('Could not load this list.');
+      await expect(item.locator('.api-sidebar-row-status')).toContainText('Could not load this list.');
       await expect(item.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription('SNS');
+      // The reader asked for nothing, so no row announces the background failure.
+      await expect(item.getByRole('status')).toBeEmpty();
+    });
+
+    test('in the API view, background failures of several chunks fill no live region', async ({ page }) => {
+      // Three chunks fail while the reader types (`Notifications` keeps three sections by name): each kept section
+      // shows the failure on its line, and no live region speaks, so the reader is not told the same thing once per
+      // row.
+      await page.route(/\/api-sidebar\/chunks\/(codestar_)?notifications(_contacts)?\./, (route) => route.abort());
+      await page.goto(TOPIC_PAGE);
+      await waitForSidebar(page);
+      await filterInput(page).fill('Notifications');
+      const failed = page.locator('.api-sidebar-row-status', { hasText: 'Could not load this list.' });
+      await expect(failed).toHaveCount(3);
+      await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toHaveAttribute('aria-expanded', 'false');
+      const spoken = page.locator('.api-sidebar [role="status"]').filter({ hasNotText: /^\s*$/ });
+      await expect(spoken).toHaveCount(0);
     });
 
     test('in the API view, a section kept by name while its chunk is missing stays closed and says why', async ({ page }) => {
@@ -746,14 +763,18 @@ test.describe('in-sidebar symbol filter', () => {
       const sns = page.getByRole('button', { name: 'SNS', exact: true });
       await expect(sns).toHaveAttribute('aria-expanded', 'false');
       const item = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: sns }).last();
-      const status = item.getByRole('status');
+      const status = item.locator('.api-sidebar-row-status');
+      const live = item.getByRole('status');
       await expect(status).toBeEmpty();
+      await expect(live).toBeEmpty();
       await sns.click();
       await expect(status).toHaveText('Loading…');
+      await expect(live).toHaveText('Loading…');
       await expect(sns).toHaveAttribute('aria-expanded', 'false');
       await expect.poll(() => pending.length).toBeGreaterThan(0);
       for (const release of pending.splice(0)) release();
       await expect(status).toContainText('Could not load this list.');
+      await expect(live).toHaveText('Could not load this list.');
       await expect(sns).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
 
       mode = 'pass';
@@ -761,6 +782,7 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(sns).toBeFocused();
       await expect(sns).toHaveAttribute('aria-expanded', 'true');
       await expect(status).toHaveCount(0);
+      await expect(live).toHaveCount(0);
       await expect(item.getByText('Topic', { exact: true }).first()).toBeVisible();
       expect(await storedRaw(page)).toBeNull();
     });

@@ -234,11 +234,14 @@ floating listbox:
   reachable, and the reader can fold and unfold them; a surviving group whose
   chunk is still loading or has failed starts closed in the service style of
   every view (a package-style entry, built from several chunks, shows the rows
-  it has and folds as usual), with a live line under the row that says
+  it has and folds as usual), with a line under the row that says
   `Could not load this list.` with a `Try again` button whenever the chunk has
   failed (the filter's own fetches note a failure in `failedChunks`, so the
   closed row explains itself) and `Loading…` while a fetch the reader asked
-  for is in flight; opening the row or its `Try again` fetches the chunk
+  for is in flight; that line is not live, so a background failure is not
+  announced once per kept row, and a clipped live line beside it speaks the
+  same words only once the reader has asked the row for a fetch; opening the
+  row or its `Try again` fetches the chunk
   (joining a fetch in flight) rather than folding it; when the rows come and
   none match, the row goes with its line and with focus on it, so the root's
   own live line says `No matches in <row>.` and focus returns to the filter
