@@ -2544,16 +2544,16 @@ test.describe('explorer preview Packages view', () => {
     ['dark', { 'vitepress-theme-appearance': 'dark' }],
   ] as const;
 
-  // Holds a chunk's request until the test says whether it fails, so one line is measured loading and then failed.
+  // Holds a chunk's request until the test releases it, then refuses it, so a line is measured loading and then failed.
   const holdChunk = async (page: Page, chunk: RegExp) => {
-    const waiting: Array<(refuse: boolean) => void> = [];
+    const waiting: Array<() => void> = [];
     await page.route(chunk, async (route) => {
-      const refuse = await new Promise<boolean>((resolve) => waiting.push(resolve));
-      return refuse ? route.abort() : route.continue();
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return route.abort();
     });
-    return async (refuse: boolean) => {
+    return async () => {
       await expect.poll(() => waiting.length).toBeGreaterThan(0);
-      for (const resolve of waiting.splice(0)) resolve(refuse);
+      for (const resolve of waiting.splice(0)) resolve();
     };
   };
 
@@ -2621,7 +2621,7 @@ test.describe('explorer preview Packages view', () => {
       await expectLoading(line, name, mode);
       await expect(line).toHaveCSS('padding-top', '6px');
       await expect(line).toHaveCSS('padding-bottom', '6px');
-      await settle(true);
+      await settle();
       await expectFailed(page, line, name, mode);
       await expect(line).toHaveCSS('padding-top', '6px');
     });
@@ -2640,7 +2640,7 @@ test.describe('explorer preview Packages view', () => {
       await expectLoading(line, label, mode);
       await expect(line).toHaveCSS('padding-top', '6px');
       await expect(line).toHaveCSS('padding-bottom', '6px');
-      await settle(true);
+      await settle();
       await expectFailed(page, line, label, mode);
     });
 
