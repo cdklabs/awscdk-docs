@@ -67,5 +67,5 @@
   --glyph: url("lucide-static/icons/box.svg");
 }
 .glyph-sliders {
-  --glyph: url("./icons/sliders.svg");
+  --glyph: url("lucide-static/icons/sliders-horizontal.svg");
 }

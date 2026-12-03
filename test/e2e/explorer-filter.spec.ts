@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
+import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
 
 // The Explorer's Filter settings: the button beside the filter box, its menu and sheet, and what the settings do to
 // the Services, Framework and Packages lists.
@@ -29,6 +29,7 @@ test.describe('Filter settings on desktop', () => {
     const own = (await button(page).boundingBox())!;
     expect([own.width, own.height]).toEqual([40, 40]);
     expect(Math.round(own.x - (box.x + box.width))).toBe(8);
+    expect(await glyphIcon(button(page).locator('.glyph'))).toBe('sliders-horizontal');
     for (const view of ['Framework', 'Packages']) {
       await page.getByRole('navigation', { name: 'Sidebar views' }).getByRole('button', { name: view }).click();
       await expect(button(page)).toBeVisible();
