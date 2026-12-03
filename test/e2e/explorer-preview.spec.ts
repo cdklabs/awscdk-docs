@@ -733,7 +733,7 @@ test.describe('explorer preview Services view', () => {
     await expect(services).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'services');
-    // The filter and Locate stay; the API view's section titles and Framework section are gone.
+    // The filter and Locate stay; the preview-off tree's section titles and Framework section are gone.
     await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
     await expect(locate(page)).toBeVisible();
     await expect(page.locator('.api-sidebar.services-view')).toBeVisible();
@@ -748,8 +748,8 @@ test.describe('explorer preview Services view', () => {
     expect(names[0].localeCompare('EKS (legacy)', undefined, { sensitivity: 'base' })).toBeLessThan(0);
     // Every closed row shows a count from the skeleton: no chunk is fetched for it.
     await expect(list(page).locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-count')).toHaveCount(names.length);
-    // The active page's service opens on load (the route's ancestors open, as in the API view); the others are closed
-    // and show their construct count from the skeleton, as `Name, N constructs`.
+    // The active page's service opens on load (the route's ancestors open, as in the preview-off tree); the others
+    // are closed and show their construct count from the skeleton, as `Name, N constructs`.
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'false');
     const snsCount = await countOf(serviceRow(page, 'SNS'));
@@ -828,7 +828,7 @@ test.describe('explorer preview Services view', () => {
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('padding-left', '14px');
     await expect(serviceRow(page, 'SQS').locator('.api-sidebar-text')).toHaveCSS('color', 'rgb(15, 20, 26)');
     // Closing a service hides its rows. Opening another and reloading keeps it open: the choice is stored
-    // (the active page's own service re-opens on load, as the API view reveals the page).
+    // (the active page's own service re-opens on load, as the preview-off tree reveals the page).
     await serviceRow(page, 'SQS').click();
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'false');
     await expect(sqs.locator('.api-sidebar-part')).toHaveCount(0);
@@ -1108,8 +1108,8 @@ test.describe('explorer preview Services view on a phone', () => {
     await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-services/);
     await expect(list(page)).toBeVisible();
 
-    // The rows are drawer rows like the API view's: 44px tall from responsive.css, with no overlay, so a tap near a
-    // row's bottom edge and a tap on the boundary between two construct rows both land on the upper row.
+    // The rows are drawer rows like the preview-off tree's: 44px tall from responsive.css, with no overlay, so a tap
+    // near a row's bottom edge and a tap on the boundary between two construct rows both land on the upper row.
     const sqs = list(page).getByRole('button', { name: /^SQS, / });
     await sqs.scrollIntoViewIfNeeded();
     const sqsBox = (await sqs.boundingBox())!;
@@ -1201,7 +1201,7 @@ test.describe('explorer preview Framework view', () => {
     expect(marker).toEqual({ left: '-3px', width: '3px' });
     expect(box.x).toBeLessThanOrEqual(selectedLabel.x);
 
-    // The filter and Locate stay; the API view's section titles are gone; no letter row, no index.
+    // The filter and Locate stay; the preview-off tree's section titles are gone; no letter row, no index.
     await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
     await expect(locate(page)).toBeVisible();
     await expect(page.locator('.api-sidebar.framework-view')).toBeVisible();
@@ -1410,7 +1410,7 @@ test.describe('explorer preview Framework view', () => {
     const rows = await names(coreItem.getByRole('link'));
     expect(rows.slice(0, 2)).toEqual(['Stack', 'NestedStack']);
     // A term matches a row's canonical text: a nested type shows its short label and matches on its owner-qualified
-    // name (`CfnStackSet.AutoDeploymentProperty`), kept in the link's title as in the API view.
+    // name (`CfnStackSet.AutoDeploymentProperty`), kept in the link's title as in the preview-off tree.
     const matched = await coreItem.getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''));
     for (const row of matched) expect(row.toLowerCase()).toContain('stack');
     await expect(core).toHaveAccessibleName(`Core, ${rows.length} matches`);
@@ -2170,7 +2170,7 @@ test.describe('explorer preview Packages view', () => {
     return names;
   };
 
-  test('the rail lists Packages between Framework and API with its glyph; the list starts from the skeleton alone', async ({
+  test('the rail lists Packages between Framework and Favorites with its glyph; the list starts from the skeleton alone', async ({
     page,
   }) => {
     const chunks = recordChunks(page);
@@ -2649,8 +2649,8 @@ test.describe('explorer preview Packages view on a phone', () => {
 
 test.describe('explorer rail on a short viewport', () => {
   // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). Four
-  // 56px buttons need 246px; below 400px of height they are 46px and need 206px, so Favorites ends at 198px and
-  // 160px of height clips it.
+  // 56px buttons need 246px, so both fit without the shrink; below 400px of height they are 46px and need 206px
+  // (384x216 is a 1920x1080 screen at 500% zoom), so Favorites ends at 198px and 160px of height clips it.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {

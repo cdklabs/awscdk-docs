@@ -113,8 +113,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
-  /* Four buttons need 246px; below 400px of viewport height they shrink to 46px, so all four fit in 206px (320x256 is
-     a 1280x1024 screen at 400% zoom). On a viewport shorter still the rail scrolls, and a focused button scrolls into
+  /* Four buttons need 246px; below 400px of viewport height they shrink to 46px, so all four fit in 206px (384x216 is
+     a 1920x1080 screen at 500% zoom). On a viewport shorter still the rail scrolls, and a focused button scrolls into
      view. No scrollbar is drawn, since a classic one would eat into the 72px column: a shadow at the clipped edge
      shows there is more, and it appears only while there is (the `local` covers scroll with the content and hide the
      `scroll` shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so
