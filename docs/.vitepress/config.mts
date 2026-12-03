@@ -215,7 +215,7 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     // already has the rail's 72px of sidebar width (one script, not two, because it is written into every
     // page). Storage keys are EXPLORER_PREVIEW_KEY and EXPLORER_VIEW_KEY in theme/explorer-preview.ts; the
     // preview being off is the absence of both attributes, so only an explicit "on" applies, and an unknown
-    // view (a stored "api" from before that view went included) falls back to "services".
+    // view, a stored "api" included, falls back to "services".
     [
       "script",
       {},

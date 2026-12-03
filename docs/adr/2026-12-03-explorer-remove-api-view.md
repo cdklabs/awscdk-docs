@@ -32,8 +32,8 @@ navigation style setting says.
   lists the four values by hand and falls back to `services`, so a reload with a stored `api` paints the Services view
   from the first frame.
 - **Phones.** Below 960px the Views button shows the selected view's glyph and label as before; the unfolded rail lists
-  the four views, with Services first and Favorites last for the Tab wrap. Four 56px buttons need 248px; below 400px of
-  viewport height they are 46px and need 184px, and a viewport shorter still scrolls the rail as the Packages view ADR
+  the four views, with Services first and Favorites last for the Tab wrap. Four 56px buttons need 246px; below 400px of
+  viewport height they are 46px and need 206px, and a viewport shorter still scrolls the rail as the Packages view ADR
   describes.
 
 ## Consequences

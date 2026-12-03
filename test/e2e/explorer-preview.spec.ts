@@ -2649,7 +2649,8 @@ test.describe('explorer preview Packages view on a phone', () => {
 
 test.describe('explorer rail on a short viewport', () => {
   // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). Four
-  // 56px buttons need 248px; below 400px of height they are 46px and need 184px, so 160px of height scrolls.
+  // 56px buttons need 246px; below 400px of height they are 46px and need 206px, so Favorites ends at 198px and
+  // 160px of height clips it.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {
