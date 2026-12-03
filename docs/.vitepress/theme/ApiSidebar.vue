@@ -423,7 +423,8 @@ function scheduleEndLine(): void {
     if (endLineStale) scheduleEndLine();
   }, END_LINE_COOLDOWN_MS);
 }
-watch(rankedList, scheduleEndLine, { immediate: true });
+// The tree too: a chunk that adds only Packages rows (the `constructs` library) leaves this view's result as it was.
+watch([rankedList, serviceTree], scheduleEndLine, { immediate: true });
 onUnmounted(() => {
   if (endLineCooldown !== undefined) clearTimeout(endLineCooldown);
 });

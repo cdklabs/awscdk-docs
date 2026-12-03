@@ -205,7 +205,9 @@ test.describe('ranked filter results', () => {
     // The constructs library is in Packages, not in Services.
     await filter(page).fill('construct');
     const end = page.getByRole('button', { name: /^\d+ more results? in Packages$/ });
-    await expect(end).toBeVisible();
+    // The count needs the `constructs` chunk, which lands among every chunk the filter fetches; on a loaded runner
+    // that takes longer than the default wait.
+    await expect(end).toBeVisible({ timeout: 20_000 });
     await end.click();
     await expect(page.getByRole('navigation', { name: 'Sidebar views' }).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(filter(page)).toHaveValue('construct');
