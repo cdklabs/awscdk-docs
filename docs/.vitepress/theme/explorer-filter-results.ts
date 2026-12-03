@@ -13,6 +13,8 @@ export interface ResultRow {
 export interface ResultGroup<R extends ResultRow> {
   /** The name the view shows for the group (`S3 Express`, `aws_s3_assets`). */
   readonly name: string;
+  /** Other names the group answers to: a Framework module's id under its label (`assertions` under `Testing`). */
+  readonly aliases?: readonly string[];
   readonly rows: readonly R[];
 }
 
@@ -31,7 +33,20 @@ export interface FilterResult<R extends ResultRow> {
   readonly hidden: number;
 }
 
-const compare = (a: string, b: string): number => a.localeCompare(b, undefined, { sensitivity: 'base' });
+// One collator for every comparison: `localeCompare` with options builds one per call.
+const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+const compare = (a: string, b: string): number => collator.compare(a, b);
+
+// Row names repeat on every keystroke and every chunk landing; their lowercase forms are kept.
+const lowered = new Map<string, string>();
+function lowerName(name: string): string {
+  let value = lowered.get(name);
+  if (value === undefined) {
+    value = name.toLowerCase();
+    lowered.set(name, value);
+  }
+  return value;
+}
 
 /** The words of the filter text: lowercased, split at spaces. */
 export function filterWords(text: string): string[] {
@@ -53,10 +68,10 @@ export function groupWords(words: readonly string[], groupNames: readonly string
   return new Set(words.filter((word) => firstParts.has(word)));
 }
 
-function groupRank(name: string, named: ReadonlySet<string>, holdsExact: boolean): 1 | 2 | 3 | 4 {
-  const parts = groupNameParts(name);
-  if (parts.length === 1 && named.has(parts[0])) return 1;
-  if (parts.length > 1 && named.has(parts[0])) return 2;
+function groupRank(names: readonly string[], named: ReadonlySet<string>, holdsExact: boolean): 1 | 2 | 3 | 4 {
+  const all = names.map(groupNameParts);
+  if (all.some((parts) => parts.length === 1 && named.has(parts[0]))) return 1;
+  if (all.some((parts) => parts.length > 1 && named.has(parts[0]))) return 2;
   return holdsExact ? 3 : 4;
 }
 
@@ -70,16 +85,24 @@ function groupRank(name: string, named: ReadonlySet<string>, holdsExact: boolean
 export function rankResults<R extends ResultRow>(
   text: string,
   groups: readonly ResultGroup<R>[],
+  /**
+   * The group words of the whole view (`groupWords`), when `groups` is only part of it: the words that name any
+   * group of the view, not only one of these.
+   */
+  viewGroupWords?: ReadonlySet<string>,
 ): FilterResult<R> {
   const words = filterWords(text);
   if (words.length === 0) return { groups: [], shown: 0, hidden: 0 };
-  const named = groupWords(words, groups.map((group) => group.name));
+  const named = viewGroupWords
+    ? new Set(words.filter((word) => viewGroupWords.has(word)))
+    : groupWords(words, groups.flatMap((group) => [group.name, ...(group.aliases ?? [])]));
   const nameWords = words.filter((word) => !named.has(word));
   const exact = (nameWords.length > 0 ? nameWords : words).join('');
   const first = nameWords[0] ?? words[0];
   const holdsAll = (name: string, list: readonly string[]) => list.every((word) => name.includes(word));
+  const lower = (row: R): string => lowerName(row.name);
   const rowRank = (row: R): number => {
-    const name = row.name.toLowerCase();
+    const name = lower(row);
     const order = name === exact ? 0 : name.startsWith(first) ? 1 : 2;
     return (row.deprecated ? 3 : 0) + order;
   };
@@ -88,10 +111,10 @@ export function rankResults<R extends ResultRow>(
   let hidden = 0;
   const ranked: RankedGroup<R>[] = [];
   for (const group of groups) {
-    const parts = groupNameParts(group.name);
-    const groupNamed = parts.length > 0 && named.has(parts[0]);
+    const names = [group.name, ...(group.aliases ?? [])];
+    const groupNamed = names.some((name) => named.has(groupNameParts(name)[0] ?? ''));
     const matches = group.rows.filter((row) => {
-      const name = row.name.toLowerCase();
+      const name = lower(row);
       if (nameWords.length > 0) return holdsAll(name, nameWords);
       return groupNamed || holdsAll(name, words);
     });
@@ -100,8 +123,8 @@ export function rankResults<R extends ResultRow>(
     if (kept.length === 0) continue;
     shown += kept.length;
     const rows = [...kept].sort((a, b) => rowRank(a) - rowRank(b) || compare(a.name, b.name));
-    const holdsExact = rows.some((row) => row.name.toLowerCase() === exact);
-    ranked.push({ name: group.name, rows, rank: groupRank(group.name, named, holdsExact) });
+    const holdsExact = rows.some((row) => lower(row) === exact);
+    ranked.push({ name: group.name, rows, rank: groupRank(names, named, holdsExact) });
   }
   ranked.sort((a, b) => a.rank - b.rank || compare(a.name, b.name));
   return { groups: ranked, shown, hidden };

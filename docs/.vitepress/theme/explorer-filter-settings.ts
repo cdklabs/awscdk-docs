@@ -6,6 +6,12 @@ import { DEFAULT_FILTER_SETTINGS, FILTER_SETTINGS_KEY, type FilterSettings, pars
 
 export * from './explorer-filter-rules';
 
+/**
+ * What the list view's filter shows, for the status line under the filter box: the rows shown, the matches the
+ * settings hide, and the rows Packages adds (the end line). Undefined while no list view is filtering.
+ */
+export const filterResultStatus = ref<{ shown: number; hidden: number; more: number } | undefined>(undefined);
+
 /** The shared settings. SSR-safe default; {@link initFilterSettings} reads the stored value. */
 export const filterSettings = ref<FilterSettings>(DEFAULT_FILTER_SETTINGS);
 

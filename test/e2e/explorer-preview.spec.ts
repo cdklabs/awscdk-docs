@@ -930,13 +930,13 @@ test.describe('explorer preview Services view', () => {
     const sqsConstructs = await countOf(serviceRow(page, 'SQS'));
     const sqsTypes = Number(await sqs.locator('.api-sidebar-part[data-part="Types"] .api-sidebar-part-title .api-sidebar-count').textContent());
     await filter.fill('queueprops');
-    // Only services with a matching row stay, each open, flat (no parts, no kind groups), in A to Z order, and the
-    // count on each is its matching rows.
+    // Only services with a matching row stay, each open, flat (no parts, no kind groups), and the count on each is
+    // its matching rows. SQS holds the exact name, so it ranks first; the rest follow A to Z.
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     await expect.poll(() => names.count()).toBeLessThan(all / 4);
     const kept = await paintedNames(page);
-    expect(kept).toContain('SQS');
-    expect(kept).toEqual([...kept].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+    expect(kept[0]).toBe('SQS');
+    expect(kept.slice(1)).toEqual([...kept.slice(1)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
     await expect(list(page).locator('.api-sidebar-part')).toHaveCount(0);
     await expect(list(page).locator('[data-kind-group]')).toHaveCount(0);
     for (const row of await rootItems(page).all()) {
@@ -950,17 +950,18 @@ test.describe('explorer preview Services view', () => {
     for (const text of await rows.locator('.api-sidebar-name').allTextContents()) expect(text.toLowerCase()).toContain('queueprops');
     await expect(serviceRow(page, 'SQS')).toHaveAccessibleName(`SQS, ${matches} ${matches === 1 ? 'match' : 'matches'}`);
 
-    // A service whose name matches keeps every row (Overview included), constructs before types; services whose
-    // rows merely mention SQS keep only those rows. In the flat list every name starts at the same x, tagged or not.
+    // A word that names a service keeps every construct and type row of it (an Overview row never matches), A to Z
+    // in one list, and ranks it first; services whose rows merely mention SQS keep only those rows. In the flat
+    // list every name starts at the same x, tagged or not.
     await filter.fill('sqs');
-    await expect(rows).toHaveCount(1 + sqsConstructs + sqsTypes);
+    await expect(rows).toHaveCount(sqsConstructs + sqsTypes);
+    expect((await paintedNames(page))[0]).toBe('SQS');
     const taggedX = (await rows.filter({ has: page.locator('.api-sidebar-level') }).first().locator('.api-sidebar-name').boundingBox())!.x;
     const untaggedX = (await rows.filter({ hasNot: page.locator('.api-sidebar-level') }).first().locator('.api-sidebar-name').boundingBox())!.x;
     expect(untaggedX).toBeCloseTo(taggedX, 0);
-    await expect(sqs.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(sqs.getByRole('link', { name: 'Overview' })).toHaveCount(0);
     const texts = await rows.locator('.api-sidebar-name').allTextContents();
-    expect(texts.indexOf('Queue')).toBeLessThan(texts.indexOf('CfnQueue'));
-    expect(texts.indexOf('CfnQueue')).toBeLessThan(texts.indexOf('QueueProps'));
+    expect(texts).toEqual([...texts].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
     expect(await countOf(serviceRow(page, 'SQS'))).toBe(texts.length);
     expect(await paintedNames(page)).toContain('Lambda');
     for (const text of await serviceItem(page, 'Lambda').getByRole('link').locator('.api-sidebar-name').allTextContents()) {
@@ -1396,7 +1397,10 @@ test.describe('explorer preview Framework view', () => {
     // Core's rows flat, no sub-headings, group members first; the count is the matches.
     await expect(coreItem.locator('.api-sidebar-part')).toHaveCount(0);
     const rows = await names(coreItem.getByRole('link'));
-    expect(rows.slice(0, 2)).toEqual(['Stack', 'NestedStack']);
+    // The exact name first, then the names that start with the word, then the rest.
+    expect(rows[0]).toBe('Stack');
+    const starting = rows.findIndex((name) => !name.toLowerCase().startsWith('stack'));
+    expect(rows.slice(starting).some((name) => name.toLowerCase().startsWith('stack'))).toBe(false);
     // A term matches a row's canonical text: a nested type shows its short label and matches on its owner-qualified
     // name (`CfnStackSet.AutoDeploymentProperty`), kept in the link's title as in the API view.
     const matched = await coreItem.getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''));
@@ -1420,8 +1424,10 @@ test.describe('explorer preview Framework view', () => {
     await expect(foldRow(page, 'Testing')).toHaveAttribute('aria-expanded', 'true');
     await expect(foldRow(page, 'Core')).toHaveCount(0);
     const testingItem = foldItem(page, 'Testing');
-    await expect(testingItem.getByRole('link', { name: 'Overview' })).toBeVisible();
+    // Every construct and type row of it; an Overview row never matches.
+    await expect(testingItem.getByRole('link', { name: 'Overview', exact: true })).toHaveCount(0);
     const testingRows = await testingItem.getByRole('link').count();
+    expect(testingRows).toBeGreaterThan(0);
     await expect(foldRow(page, 'Testing')).toHaveAccessibleName(`Testing, assertions, ${testingRows} matches`);
     await filter.fill('assertions');
     await expect(foldRow(page, 'Testing')).toHaveAccessibleName(`Testing, assertions, ${testingRows} matches`);
@@ -2416,7 +2422,7 @@ test.describe('explorer preview Packages view', () => {
     await expect(retry).toHaveAccessibleDescription(/^aws_sns\b/);
     fail = false;
     await retry.click();
-    await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(item.getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
     await expect(line).toHaveCount(0);
   });
 
@@ -2535,11 +2541,11 @@ test.describe('explorer preview Packages view', () => {
     for (const name of await links.locator('.api-sidebar-name').allTextContents()) expect(name.toLowerCase()).toContain('queuepolicy');
     // The heading counts its matches.
     await expect.poll(async () => countOf(pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title'))).toBeGreaterThanOrEqual(shown);
-    // A kept Overview row is a match like any other: the count equals the rows listed.
+    // An Overview row never matches, even when its name is the word; the count equals the rows listed.
     await page.getByPlaceholder('Filter navigation…').fill('sqs overview');
-    await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();
-    await expect(links).toHaveCount(1);
-    await expect(sqs).toHaveAccessibleName('aws_sqs, 1 match');
+    await expect(list(page).getByRole('link', { name: 'Overview', exact: true })).toHaveCount(0);
+    await page.getByPlaceholder('Filter navigation…').fill('sqs');
+    await expect(sqs).toHaveAccessibleName(`aws_sqs, ${await links.count()} ${(await links.count()) === 1 ? 'match' : 'matches'}`);
     // A package name keeps every row of the package.
     await page.getByPlaceholder('Filter navigation…').fill('aws-codestar-alpha');
     const codestar = pkg(page, '@aws-cdk/aws-codestar-alpha');

@@ -10,6 +10,7 @@ import {
   rootKeyOf,
   type ApiSidebarNode,
 } from "./api-sidebar";
+import { markWords } from "./explorer-filter-results";
 import { pageHref } from "./page-href";
 import { isOpenWhileFiltering } from "./sidebar-filter";
 import { collapseScrollDelta, isStuck, packageTitleHeight, type StickyHeadings } from "./sidebar-sticky";
@@ -24,6 +25,8 @@ interface ApiSidebarContext {
   unwatchHeading: (el: Element) => void;
   /** True while the in-sidebar symbol filter is active. */
   filtering: Ref<boolean>;
+  /** While a list view filters, the words its rows and groups mark (`<mark>`); empty otherwise. */
+  markWords: Ref<string[]>;
   /** Groups folded during the current filter session; empty outside it. */
   filterCollapsed: Ref<Set<string>>;
   /** Shared display language; label variants flip with it. */
@@ -213,6 +216,10 @@ function onRowFocusOut(event: FocusEvent) {
 // The active language's display label: flips in place on a language switch while
 // the key, link target, and filter stay on the canonical `node.text`.
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
+// The shown name in pieces, the matched words marked while a list view filters.
+const marked = computed(() =>
+  ctx.markWords.value.length > 0 ? markWords(label.value, ctx.markWords.value) : [{ text: label.value, mark: false }],
+);
 // Full canonical FQN for the leaf link's `title`/`aria-label` when the short
 // display label is in effect: the visible text drops the owner qualifier
 // (`CfnTopic.SubscriptionProperty` -> `SubscriptionProperty`), so hover and
@@ -638,7 +645,10 @@ onBeforeUnmount(() => {
            line and the nesting guide runs its full height; the id is part of the name, since several labels share
            no word with their id (`Testing` over `assertions`): `Testing, assertions, 10 types`. -->
       <span class="api-sidebar-text"
-        >{{ label }}<span v-if="countNoun !== undefined || node.subtext" class="api-sidebar-hidden">,</span
+        ><template v-for="(piece, index) in marked" :key="index"
+          ><mark v-if="piece.mark" class="api-sidebar-mark">{{ piece.text }}</mark
+          ><template v-else>{{ piece.text }}</template></template
+        ><span v-if="countNoun !== undefined || node.subtext" class="api-sidebar-hidden">,</span
         ><span v-if="node.subtext" class="api-sidebar-subtext"
           >{{ node.subtext }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
         ></span
@@ -663,7 +673,10 @@ onBeforeUnmount(() => {
            constructs render it. -->
       <span v-if="node.level" class="api-sidebar-level" aria-hidden="true" :data-level="node.level"></span
       ><span class="api-sidebar-name" :class="{ 'api-sidebar-deprecated': rowTag === 'Deprecated' }"
-        >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
+        ><template v-for="(piece, index) in marked" :key="index"
+          ><mark v-if="piece.mark" class="api-sidebar-mark">{{ piece.text }}</mark
+          ><template v-else>{{ piece.text }}</template></template
+        ><span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
       ><span v-if="countNoun !== undefined" class="api-sidebar-count"
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
       ><span v-if="rowTag" class="api-sidebar-tag" aria-hidden="true">{{ rowTag }}</span></a

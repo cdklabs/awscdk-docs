@@ -14,6 +14,7 @@
  */
 
 import { type FilterSettings, keepsFact } from './explorer-filter-rules';
+import { filterWords, groupNameParts, groupWords, rankResults, type ResultRow } from './explorer-filter-results';
 import {
   addFactCounts,
   decodeFactCounts,
@@ -1415,4 +1416,150 @@ export function withFilterSettings(
     return result;
   };
   return nodes.flatMap((node) => visit(node, undefined) ?? []);
+}
+
+/** A list view's filter result: the ranked tree and the numbers its status line and end line show. */
+export interface RankedListView {
+  readonly nodes: ApiSidebarNode[];
+  /** The rows shown. */
+  readonly shown: number;
+  /** The matching rows the filter settings hide. */
+  readonly hidden: number;
+  /** The links of the rows shown, for the end line's count of rows another view adds. */
+  readonly links: ReadonlySet<string>;
+}
+
+interface RankedRow extends ResultRow {
+  readonly node: ApiSidebarNode;
+  /** The row's filter facts (`rowFact`), read once. */
+  readonly fact: string;
+}
+
+// The result rows of a fold's flat list, by the list: an untouched fold keeps its items array.
+const rankedRowsCache = new WeakMap<readonly ApiSidebarNode[], RankedRow[]>();
+
+/** The name a fold row is grouped and ranked by: the name it shows (`Testing` for `aws-cdk-lib.assertions`). */
+function groupName(node: ApiSidebarNode): string {
+  return node.label ?? node.text;
+}
+
+function isFold(node: ApiSidebarNode): boolean {
+  return !node.library && !node.packageHeading && (node.items !== undefined || node.chunk !== undefined) && !isLeaf(node);
+}
+
+/**
+ * The Services, Framework or Packages view while the filter is active, as the filter results rank it. `nodes` is
+ * the view's flat tree (each fold row one flat list), before the filter settings apply: a match they hide is
+ * counted for the status line, not shown. A row matches by its full name (`rankResults`); Overview and module rows
+ * never do. Each group is one fold row of the view (a service, a framework module, a package's module) holding its
+ * matches ranked, its count the rows shown. Library and package headings keep their order; a package's own matches
+ * come first under its heading, then its modules ranked. A fold row whose chunk is not here yet stays, after the
+ * ranked groups, when a word names it or it is a Framework fold row, so its loading or failure line can show.
+ */
+export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, settings: FilterSettings): RankedListView {
+  const rowsOf = (items: readonly ApiSidebarNode[]): RankedRow[] => {
+    let rows = rankedRowsCache.get(items);
+    if (!rows) {
+      rows = items
+        .filter((node) => isLeaf(node) && !node.chunk && isTypeRow(node))
+        .map((node) => ({
+          name: node.text,
+          deprecated: node.stability === 'deprecated',
+          kept: true,
+          fact: rowFact(node, undefined),
+          node,
+        }));
+      rankedRowsCache.set(items, rows);
+    }
+    return rows.map((row) => ({ ...row, kept: keepsFact(row.fact, settings) }));
+  };
+  const headings = nodes.filter((node) => node.library || node.packageHeading);
+  const folds = headings.length > 0 ? headings.flatMap((heading) => (heading.items ?? []).filter(isFold)) : nodes.filter(isFold);
+  const viewGroupNames = [
+    ...folds.flatMap((fold) => [groupName(fold), ...(fold.subtext ? [fold.subtext] : [])]),
+    ...headings.filter((h) => h.library && !(h.items ?? []).some(isFold)).map(groupName),
+  ];
+  const words = filterWords(text);
+  const named = groupWords(words, viewGroupNames);
+  let shown = 0;
+  let hidden = 0;
+  const links = new Set<string>();
+  // A result row shows its full owner-qualified name, which it is matched and ranked by.
+  const show = (rows: readonly RankedRow[]): ApiSidebarNode[] =>
+    rows.map((row) => {
+      if (row.node.link) links.add(row.node.link);
+      if (row.node.label === undefined) return row.node;
+      const { label: _label, ...qualified } = row.node;
+      return qualified;
+    });
+  const rankFolds = (list: readonly ApiSidebarNode[], query = text): ApiSidebarNode[] => {
+    const loaded = list.filter((fold) => fold.items !== undefined);
+    const result = rankResults(
+      query,
+      loaded.map((fold) => ({
+        name: groupName(fold),
+        ...(fold.subtext ? { aliases: [fold.subtext] } : {}),
+        rows: rowsOf(fold.items!),
+      })),
+      named,
+    );
+    shown += result.shown;
+    hidden += result.hidden;
+    const byName = new Map(loaded.map((fold) => [groupName(fold), fold]));
+    const ranked = result.groups.map((group) => {
+      const fold = byName.get(group.name)!;
+      return { ...fold, items: show(group.rows), count: group.rows.length };
+    });
+    const waiting = list.filter(
+      (fold) =>
+        fold.items === undefined &&
+        ((fold.typeCount && !fold.packageModule) ||
+          [groupName(fold), fold.subtext ?? ''].some((name) => named.has(groupNameParts(name)[0] ?? ''))),
+    );
+    return [...ranked, ...waiting];
+  };
+  const rankOwn = (heading: ApiSidebarNode, query = text): ApiSidebarNode[] => {
+    const result = rankResults(query, [{ name: groupName(heading), rows: rowsOf(heading.items ?? []) }], named);
+    shown += result.shown;
+    hidden += result.hidden;
+    return show(result.groups[0]?.rows ?? []);
+  };
+
+  if (headings.length === 0) {
+    const ranked = rankFolds(nodes);
+    return { nodes: ranked, shown, hidden, links };
+  }
+  // A word that names a package keeps every row of it, as in the unfiltered Packages view (`namesPackage`): every
+  // row the settings keep, its own rows A to Z by the row rules and its modules A to Z.
+  const everyRow = (heading: ApiSidebarNode): ApiSidebarNode[] => {
+    const own = rowsOf(heading.items ?? []);
+    const kept = own.filter((row) => row.kept);
+    shown += kept.length;
+    hidden += own.length - kept.length;
+    const folds = (heading.items ?? []).filter(isFold).flatMap((fold) => {
+      if (fold.items === undefined) return [fold];
+      const rows = rowsOf(fold.items);
+      const keep = rows.filter((row) => row.kept);
+      shown += keep.length;
+      hidden += rows.length - keep.length;
+      return keep.length > 0 ? [{ ...fold, items: show(keep), count: keep.length }] : [];
+    });
+    return [...show(kept), ...folds];
+  };
+
+  const out: ApiSidebarNode[] = [];
+  for (const heading of headings) {
+    const before = shown;
+    const others = heading.packageHeading ? words.filter((word) => !namesPackage(heading.text, word)) : words;
+    const packageNamed = others.length < words.length;
+    // With more words than the package's name, the rest match its rows as any words do.
+    const query = others.join(' ');
+    let items: ApiSidebarNode[];
+    if (packageNamed && others.length === 0) items = everyRow(heading);
+    else items = [...rankOwn(heading, query), ...rankFolds((heading.items ?? []).filter(isFold), query)];
+    // A heading whose own rows are not here yet (loading or failed) stays, so its loading or failure line shows.
+    if (items.length === 0 && !heading.ownChunk && !isUnloadedChunk(heading)) continue;
+    out.push({ ...heading, items, ...(heading.count !== undefined ? { count: shown - before } : {}) });
+  }
+  return { nodes: out, shown, hidden, links };
 }

@@ -148,6 +148,54 @@ test.describe('what the Filter settings show', () => {
   });
 });
 
+test.describe('ranked filter results', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  const status = (page: Page) => page.locator('.VPSidebar .filter-status-line');
+  const filter = (page: Page) => page.getByPlaceholder('Filter navigation…');
+
+  test('the status line counts the matches and opens the menu on the ones the settings hide', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await expect(status(page)).toHaveCount(0);
+    await filter(page).fill('queue');
+    await expect(status(page)).toHaveAttribute('role', 'status');
+    await expect(status(page)).toContainText(/^\d+ match(es)?/);
+    // Once every chunk is in, the number is the rows the list shows.
+    const links = page.locator('.api-sidebar-nav a.api-sidebar-link');
+    await expect
+      .poll(async () => {
+        const said = Number.parseInt((await status(page).textContent()) ?? '', 10);
+        return said - (await links.count());
+      }, { timeout: 20_000 })
+      .toBe(0);
+    // The defaults hide QueueProps, so a match is hidden.
+    const hidden = status(page).getByRole('button', { name: /^\d+ hidden by filter settings$/ });
+    await hidden.click();
+    await expect(menu(page)).toBeVisible();
+    await expect(menu(page).getByRole('radio', { name: /^Show all/ })).toBeFocused();
+    // Showing helper types brings the hidden matches into the list.
+    await menu(page).getByRole('checkbox', { name: /^Show helper types/ }).check();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('navigation', { name: 'Services', exact: true }).getByRole('link', { name: 'QueueProps', exact: true })).toBeVisible();
+    // Matched text is marked.
+    await expect(page.getByRole('navigation', { name: 'Services', exact: true }).locator('mark.api-sidebar-mark').first()).toHaveText(/queue/i);
+  });
+
+  test('the end line counts the rows Packages adds and switches there with the same text', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    // The constructs library is in Packages, not in Services.
+    await filter(page).fill('construct');
+    const end = page.getByRole('button', { name: /^\d+ more results? in Packages$/ });
+    await expect(end).toBeVisible();
+    await end.click();
+    await expect(page.getByRole('navigation', { name: 'Sidebar views' }).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(filter(page)).toHaveValue('construct');
+    await expect(filter(page)).toBeFocused();
+    await expect(page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-package[data-package="constructs"]')).toBeVisible();
+    // Packages itself has no end line.
+    await expect(page.getByRole('button', { name: /more results? in Packages$/ })).toHaveCount(0);
+  });
+});
+
 test.describe('Filter settings on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 

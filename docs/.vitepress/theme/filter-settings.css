@@ -363,3 +363,64 @@
 .api-sidebar-deprecated {
   text-decoration: line-through;
 }
+
+/* The status line under the filter box while a list view filters: `N matches` and `M hidden by filter settings`. */
+.filter-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin: 6px 0 0;
+  padding: 0 2px;
+  color: var(--explorer-sub);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.filter-status-hidden,
+.filter-end-line-button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vp-c-brand-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.filter-status-hidden:focus-visible,
+.filter-end-line-button:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* The end line after the last group: more results in Packages. */
+.filter-end-line {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+@media (max-width: 959px) {
+  /* 44px touch areas around the two text buttons. */
+  .filter-status-hidden::before,
+  .filter-end-line-button::before {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
+/* Matched text in a filtered row or group name. */
+.api-sidebar-mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -26,6 +26,7 @@ import {
   unloadedOwnChunkForKey,
   withChunk,
   type ApiSidebarNode,
+  rankedListView,
   withFilterSettings,
 } from "./api-sidebar";
 import { buildPackageSidebar, decodePackageModules } from "./api-sidebar-package";
@@ -35,8 +36,9 @@ import { splitTerms, termRank } from "./filterSymbols";
 import { pageHref } from "./page-href";
 import { activeLanguage, initLanguageState } from "./language-state";
 import { initNavStyle, navStyle, styleStorageKey, type NavStyle } from "./nav-style";
-import { explorerPreview, explorerView } from "./explorer-preview";
-import { filterSettings, initFilterSettings } from "./explorer-filter-settings";
+import { explorerPreview, explorerView, setExplorerView } from "./explorer-preview";
+import { filterResultStatus, filterSettings, initFilterSettings } from "./explorer-filter-settings";
+import { filterWords, moreResults } from "./explorer-filter-results";
 import { sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
 import { jumpToCurrentRequest, jumpToCurrentUnavailable, jumpToCurrentUnavailableReason } from "./sidebar-jump";
 import { animateScrollTop } from "./smooth-scroll";
@@ -376,15 +378,49 @@ function rowPruned(label: string) {
     input?.focus();
   });
 }
-const displayTree = computed(() =>
-  filtering.value
+// While filtering, the list views show the ranked filter results (explorer-filter-results.ts), read from the
+// view's flat tree before the filter settings apply, so the matches the settings hide are counted.
+function rawListTree(view: "services" | "framework" | "packages"): ApiSidebarNode[] {
+  if (view === "services") return servicesViewTree(serviceTree.value, true);
+  if (view === "framework") return frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, true);
+  return packagesViewTree(serviceTree.value, true);
+}
+const currentListView = computed(() =>
+  servicesView.value ? "services" : frameworkView.value ? "framework" : packagesView.value ? "packages" : undefined,
+);
+const rankedList = computed(() =>
+  filtering.value && currentListView.value
+    ? rankedListView(rawListTree(currentListView.value), sidebarFilterQuery.value, filterSettings.value)
+    : undefined,
+);
+// The end line: the rows Packages shows for the same text and settings that this view does not.
+const morePackageResults = computed(() => {
+  if (!rankedList.value || currentListView.value === "packages") return 0;
+  const packages = rankedListView(rawListTree("packages"), sidebarFilterQuery.value, filterSettings.value);
+  return moreResults(rankedList.value.links, [...packages.links]);
+});
+// Switches to Packages with the same filter text and puts focus in the filter box.
+function showInPackages(): void {
+  setExplorerView("packages");
+  nextTick(() => rootEl.value?.closest(".VPSidebar")?.querySelector<HTMLElement>(".nav-filter-input")?.focus());
+}
+watch(
+  [rankedList, morePackageResults],
+  ([ranked, more]) => {
+    filterResultStatus.value = ranked ? { shown: ranked.shown, hidden: ranked.hidden, more } : undefined;
+  },
+  { immediate: true },
+);
+const displayTree = computed(() => {
+  if (rankedList.value) return rankedList.value.nodes;
+  return filtering.value
     ? filterSidebarTree(
       tree.value,
       filterTerms.value,
       (text, term) => termRank(text, term) !== undefined,
     )
-    : tree.value,
-);
+    : tree.value;
+});
 
 
 function flashActive(active: HTMLElement) {
@@ -869,6 +905,7 @@ provide("apiSidebar", {
   watchHeading,
   unwatchHeading,
   filtering,
+  markWords: computed(() => (rankedList.value ? filterWords(sidebarFilterQuery.value) : [])),
   filterCollapsed,
   displayLang: activeLanguage,
   sticky,
@@ -1019,5 +1056,11 @@ watch(activePath, (next, prev) => {
         />
       </ul>
     </nav>
+    <!-- The end line: the same text has more results in Packages. Pressing it shows them there. -->
+    <div v-if="status === 'ready' && morePackageResults > 0" class="filter-end-line">
+      <button type="button" class="filter-end-line-button" @click="showInPackages">
+        {{ morePackageResults }} more {{ morePackageResults === 1 ? "result" : "results" }} in Packages
+      </button>
+    </div>
   </div>
 </template>

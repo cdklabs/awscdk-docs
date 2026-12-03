@@ -9,6 +9,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { apiSidebarAsset } from "./api-sidebar";
 import { explorerPreview, explorerView } from "./explorer-preview";
 import FilterSettings from "./FilterSettings.vue";
+import { filterResultStatus, openFilterSettings } from "./explorer-filter-settings";
 import { filterSymbols, type SymbolEntry } from "./filterSymbols";
 import { pageHref } from "./page-href";
 import { isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
@@ -22,6 +23,9 @@ const mounted = ref(false);
 onMounted(() => {
   mounted.value = true;
 });
+const resultStatus = computed(() =>
+  showsFilterSettings.value && isFilterActive(query.value) ? filterResultStatus.value : undefined,
+);
 const showsFilterSettings = computed(
   () =>
     mounted.value &&
@@ -157,6 +161,19 @@ function onKeydown(e: KeyboardEvent) {
       </div>
       <FilterSettings v-if="showsFilterSettings" />
     </div>
+    <!-- The list views' filter result: the rows shown and, as a button that opens the menu, the matches the
+         Filter settings hide. Live, so a change of text or settings is announced. -->
+    <p v-if="resultStatus" class="filter-status-line" role="status">
+      <span>{{ resultStatus.shown }} {{ resultStatus.shown === 1 ? "match" : "matches" }}</span>
+      <button
+        v-if="resultStatus.hidden > 0"
+        type="button"
+        class="filter-status-hidden"
+        @click="openFilterSettings(true)"
+      >
+        {{ resultStatus.hidden }} hidden by filter settings
+      </button>
+    </p>
     <div class="nav-filter-status">
       <p class="nav-filter-hint" aria-live="polite">
         <!-- One button, so a pointer does what Enter does. Its name is its visible text. -->
