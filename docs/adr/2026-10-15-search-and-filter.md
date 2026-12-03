@@ -249,9 +249,10 @@ floating listbox:
   own live line says `No matches in <row>.` and focus returns to the filter
   input (only a row kept unsearched earns this, whether the reader fetched it
   or a background fetch landed; any other item that goes with focus inside it
-  is left alone; a new query or a view switch clears the note); the fold
-  choices live only
-  for the active filter (a separate `filterCollapsed` set in the sidebar root,
+  is left alone; a new query, a view switch, or the next words a kept row
+  speaks through the root's line (`Loading…`, the failure, `List loaded.`)
+  clear the note, and a row that then loses focus leaves the line empty); the
+  fold choices live only for the active filter (a separate `filterCollapsed` set in the sidebar root,
   emptied when the filter ends or the navigation style switches) and are never
   saved. The user's own expansion state is never written, so clearing the input
   restores the exact pre-filter sidebar.
