@@ -1834,6 +1834,8 @@ test.describe('explorer preview Framework view', () => {
     await rowRetry.focus();
     await expect(rowRetry).toHaveCSS('outline-style', 'solid');
     await expect(rowRetry).toHaveCSS('outline-offset', '0px');
+    await expect(rowStatus).toHaveCSS('color', 'rgb(66, 70, 80)');
+    await expect.poll(async () => (await ringLeft(rowRetry)) - (await textRight(rowStatus))).toBeGreaterThan(0);
     // `Try again` fetches as a click on the row does; held in flight, the line reads `Loading…` and the root's live
     // line now speaks too (clipped: the row shows the words itself), the retry is gone so focus moves to the row's
     // button, and when the fetch fails once more both go back to the failure.
@@ -1931,7 +1933,9 @@ test.describe('explorer preview Framework view', () => {
     await expect(note).toHaveText('No matches in Triggers.');
     // The click is not silent: the row's words take the note's place, then stay out of sight.
     const customResources = foldRow(page, 'Custom Resources');
-    await expect(foldItem(page, 'Custom Resources').locator('.api-sidebar-row-status')).toContainText('Could not load this list.');
+    const customResourcesStatus = foldItem(page, 'Custom Resources').locator('.api-sidebar-row-status');
+    await expect(customResourcesStatus).toContainText('Could not load this list.');
+    await expect(customResourcesStatus).toHaveCSS('color', 'rgb(66, 70, 80)');
     await customResources.click();
     await expect(note).toHaveText(/^(Loading…|Could not load this list\.)$/);
     await expect(note).toHaveText('Could not load this list.');

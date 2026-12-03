@@ -607,7 +607,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
    caret and guide line. The clipped live lines (`.api-sidebar-status-quiet`) keep their 0 padding. These rules set
    only the left padding and ink: the vertical padding comes from `.api-sidebar-status` (6px) and the rule above
    (12px below 960px). A fold row's line, in every list view (Services, Framework and Packages), takes its start
-   from `.api-sidebar-row-status`, so the last rule sets only its ink. */
+   from `.api-sidebar-row-status`, so `.list-view .api-sidebar-row-status` sets only its ink. */
 .list-view .api-sidebar-package > .api-sidebar-status:not(.api-sidebar-status-quiet) {
   padding-left: calc(max(var(--api-sidebar-depth, 0) - 1, 0) * var(--density-sidebar-indent) + 4px);
   color: var(--explorer-sub);
