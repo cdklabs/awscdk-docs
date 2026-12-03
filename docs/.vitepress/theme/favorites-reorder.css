@@ -61,7 +61,7 @@
   color: var(--vp-c-text-1);
 }
 
-/* The lucide grip: at 16px its dots span 7 by 12, the size of the old 8x14 grip. */
+/* Lucide draws on a padded 24px grid, so a 16px box gives 7 by 12 of dots. */
 .favorites-handle-glyph {
   width: 16px;
   height: 16px;
