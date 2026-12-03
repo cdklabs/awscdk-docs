@@ -28,6 +28,8 @@ export interface SidebarRowNode {
   readonly stability?: RowStability;
   /** An L1 leaf whose resource has an L2 in the same section. */
   readonly covered?: boolean;
+  /** Docgen's mark on a helper type (see {@link isHelperRow}), so a regrouped list still knows it. */
+  readonly helper?: boolean;
   readonly kindGroup?: boolean;
   readonly chunk?: string;
   readonly items?: readonly SidebarRowNode[];
@@ -174,6 +176,7 @@ const HELPER_KINDS: ReadonlySet<string> = new Set(['struct', 'interface', 'enum'
 
 /** Whether a row is a helper type: a struct, interface, enum or property type in the `Others` kind group. */
 export function isHelperRow(node: SidebarRowNode, kindGroup: string | undefined): boolean {
+  if (node.helper) return true;
   return kindGroup === OTHERS_KIND && node.kind !== undefined && HELPER_KINDS.has(node.kind);
 }
 

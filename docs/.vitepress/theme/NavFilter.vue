@@ -5,7 +5,7 @@
 // generated symbol index, fetched lazily on first focus. Distinct from
 // Pagefind full-text search.
 import { useData, useRouter, withBase } from "vitepress";
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { apiSidebarAsset } from "./api-sidebar";
 import { explorerPreview, explorerView } from "./explorer-preview";
 import FilterSettings from "./FilterSettings.vue";
@@ -16,8 +16,15 @@ import { isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
 const query = ref("");
 // The Filter settings decide what the three list views show; the Favorites and API views and the preview-off
 // sidebar have none.
+// The stored preview and view are read on the client only, so the button waits for mount: the server-rendered
+// markup never has it, and hydration matches.
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 const showsFilterSettings = computed(
   () =>
+    mounted.value &&
     explorerPreview.value === "on" &&
     (explorerView.value === "services" || explorerView.value === "framework" || explorerView.value === "packages"),
 );

@@ -96,6 +96,8 @@ export interface ApiSidebarNode {
   readonly stability?: RowStability;
   /** An L1 leaf whose resource has an L2 in the same section. */
   readonly covered?: boolean;
+  /** A helper type, as docgen marks it in an `Others` kind group (`isHelperRow`). */
+  readonly helper?: boolean;
   /**
    * The row of the current page, which the filter settings would hide: the list views keep it, tagged `Filtered
    * out`, so the reader sees where they are. Client-derived only.
@@ -1350,8 +1352,8 @@ function shownTypeRows(items: readonly ApiSidebarNode[]): number {
   return count;
 }
 
-// One result per tree node and settings: the list views rebuild their roots often (a chunk landing, a fold), and an
-// untouched root must keep its identity.
+// One result per tree node, settings and enclosing kind group: the list views rebuild often (a chunk landing, a
+// fold), and an untouched node must keep its identity.
 const settingsCache = new WeakMap<ApiSidebarNode, Map<string, ApiSidebarNode | null>>();
 
 /**
@@ -1372,21 +1374,24 @@ export function withFilterSettings(
   const keep = (fact: string) => keepsFact(fact, settings);
   const factCount = (facts: string) => sumFactCounts(decodeFactCounts(facts), keep);
 
-  const visit = (node: ApiSidebarNode, kindGroup: string | undefined, top: boolean): ApiSidebarNode | undefined => {
+  const visit = (node: ApiSidebarNode, kindGroup: string | undefined): ApiSidebarNode | undefined => {
     // A package heading whose own rows are not here yet has no items, but it is a heading, not a row.
     if (isLeaf(node) && !node.chunk && !node.packageHeading) {
       if (!isTypeRow(node) || keepsFact(rowFact(node, kindGroup), settings)) return node;
       return isActiveLink(node.link, activePath, base) ? { ...node, filteredOut: true } : undefined;
     }
-    let cached = top ? settingsCache.get(node) : undefined;
-    const hit = cached?.get(key);
+    // The views keep the identity of every untouched node (a module row, an open service), so a subtree is
+    // rebuilt only when it changed: a chunk landing re-reads one module, not the whole list.
+    const nodeKey = `${key}|${kindGroup ?? ''}`;
+    let cached = settingsCache.get(node);
+    const hit = cached?.get(nodeKey);
     if (hit !== undefined) return hit ?? undefined;
     let result: ApiSidebarNode | undefined;
     if (!node.items) {
       result = node.facts !== undefined ? { ...node, count: factCount(node.facts) } : node;
     } else {
       const inner = node.kindGroup ? node.text : kindGroup;
-      const items = deprecatedLast(node.items.flatMap((child) => visit(child, inner, false) ?? []));
+      const items = deprecatedLast(node.items.flatMap((child) => visit(child, inner) ?? []));
       const empty = node.kindGroup ? shownTypeRows(items) === 0 && !items.some((row) => row.filteredOut) : items.length === 0;
       if ((node.kindGroup || node.part) && empty) {
         result = undefined;
@@ -1402,14 +1407,12 @@ export function withFilterSettings(
         result = { ...node, items, ...(count !== undefined ? { count } : {}) };
       }
     }
-    if (top) {
-      if (!cached) {
-        cached = new Map();
-        settingsCache.set(node, cached);
-      }
-      cached.set(key, result ?? null);
+    if (!cached) {
+      cached = new Map();
+      settingsCache.set(node, cached);
     }
+    cached.set(nodeKey, result ?? null);
     return result;
   };
-  return nodes.flatMap((node) => visit(node, undefined, true) ?? []);
+  return nodes.flatMap((node) => visit(node, undefined) ?? []);
 }

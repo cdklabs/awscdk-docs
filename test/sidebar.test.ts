@@ -1215,7 +1215,10 @@ describe('buildServiceSidebar', () => {
         link: '/api/modules/aws-cdk-lib/aws-s3/ibucket',
         module: 'aws-cdk-lib.aws_s3',
         kind: 'interface',
+        // A helper type says so, for the Explorer's filter settings.
+        helper: true,
       },
+      // A Type index row is no type, so no helper.
       { text: 'Type index', link: '/api/modules/aws-cdk-lib/aws-s3' },
     ]);
   });
@@ -1254,6 +1257,7 @@ describe('buildServiceSidebar', () => {
         link: '/cfn-bucket-policyproperty',
         module: 'aws-cdk-lib.aws_s3',
         kind: 'cfn-property',
+        helper: true,
       },
     ]);
     // Non-nested leaves carry no label field at all (asset unchanged).
@@ -1302,6 +1306,7 @@ describe('buildServiceSidebar', () => {
       link: '/api/modules/aws-cdk-lib/interfaces-aws-s3/ibucket-ref',
       module: 'aws-cdk-lib.interfaces.aws_s3',
       kind: 'interface',
+      helper: true,
     });
   });
 

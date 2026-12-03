@@ -15,6 +15,7 @@ import { byLevelThenName } from './ordering.js';
 import {
   constructFactCounts,
   encodeFactCounts,
+  isHelperRow,
   moduleFactCounts,
   RowStability,
   rowOwners,
@@ -59,6 +60,8 @@ export interface SidebarItem {
   readonly stability?: RowStability;
   /** An L1 leaf whose CloudFormation resource also has an L2 construct in the same section. */
   readonly covered?: boolean;
+  /** A helper type: a struct, interface, enum or property type in an `Others` kind group (`isHelperRow`). */
+  readonly helper?: boolean;
   /** Owning jsii module FQN for a type leaf. */
   readonly module?: string;
   /** Stable package-view kind for a type leaf. */
@@ -1238,7 +1241,9 @@ function kindGroups(
     groups.push({ text: 'Events', collapsed, kindGroup: true, items: linkedItems(events, languages) });
   }
   if (others.length > 0) {
-    groups.push({ text: 'Others', collapsed, kindGroup: true, items: otherItems(others, languages) });
+    // A helper type says so itself, so a view that regroups the rows (the filter's flat lists) still knows it.
+    const items = otherItems(others, languages).map((item) => (isHelperRow(item, 'Others') ? { ...item, helper: true } : item));
+    groups.push({ text: 'Others', collapsed, kindGroup: true, items });
   }
   return groups;
 }
