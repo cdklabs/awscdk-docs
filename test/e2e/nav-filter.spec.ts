@@ -725,6 +725,11 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(sns).toHaveAttribute('aria-expanded', 'false');
       await expect(item.locator('.api-sidebar-row-status')).toContainText('Could not load this list.');
       await expect(item.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription('SNS');
+      // The retry keeps the sidebar's own focus ring: the Explorer preview's library-heading ring is scoped away.
+      const retry = item.getByRole('button', { name: 'Try again' });
+      await retry.focus();
+      await expect(retry).toBeFocused();
+      await expect(retry).toHaveCSS('outline-offset', '2px');
       // The reader asked for nothing, so nothing announces the background failure.
       await expect(item.getByRole('status')).toHaveCount(0);
       await expect(page.locator('.api-sidebar > .api-sidebar-status')).toBeEmpty();

@@ -414,18 +414,20 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   color: var(--explorer-sub);
 }
 
-/* The library's loading/failure line sits under the heading's text, not 4px left of it: the heading pads its text
-   by 4px, so the line takes the same 4px. Its quiet ink is the view's `--explorer-sub`, like the package id above
-   it, not the sidebar's `--vp-c-text-2` (5.21:1 light, 6.45:1 dark); the line stays 7:1 in both modes. The loaded
-   line that only speaks is clipped by `.api-sidebar-status-quiet`, so it keeps that rule's 0 padding. */
+/* The library's loading/failure line takes the heading's own left padding, so its text starts under the heading's
+   text at any depth and density. Its ink is the view's `--explorer-sub`, like the package id above it: 7:1 or more
+   in both modes. The loaded line that only speaks is clipped by `.api-sidebar-status-quiet`, so it keeps that
+   rule's 0 padding. */
 .api-sidebar-library > .api-sidebar-status:not(.api-sidebar-status-quiet) {
-  padding: 6px 0 6px 4px;
+  padding: 6px 0;
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
   color: var(--explorer-sub);
 }
 
-/* The retry follows the period of `list.` 3.4px away, so a ring 2px outside the button paints over the period;
-   draw the 2px ring on the button's own edge instead. The 44px touch overlay below 960px is unchanged. */
-.api-sidebar-retry:focus-visible {
+/* The retry follows the period of `list.` 3.4px away, so a ring drawn outside the button paints over the period;
+   the 2px ring sits on the button's own edge instead. Scoped to the library's line: the fold-row retry keeps the
+   sidebar's own 2px offset. */
+.api-sidebar-library > .api-sidebar-status .api-sidebar-retry:focus-visible {
   outline-offset: 0;
 }
 

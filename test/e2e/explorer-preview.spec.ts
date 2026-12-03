@@ -1523,7 +1523,7 @@ test.describe('explorer preview Framework view', () => {
       const title = constructs.locator('.api-sidebar-library-title');
       await expect(status).toHaveText('Loading…');
       if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
-      // The line's text starts at the heading's text x, not 4px left of it.
+      // The line's text starts at the heading's text x.
       expect(Math.abs((await textLeft(status)) - (await textLeft(title)))).toBeLessThanOrEqual(0.5);
       await expect(status).toHaveCSS('padding-left', '4px');
       await expect(status).toHaveCSS('color', mode === 'dark' ? 'rgb(164, 164, 173)' : 'rgb(66, 70, 80)');
@@ -2155,7 +2155,10 @@ test.describe('explorer preview Framework view on a phone', () => {
     const status = constructs.getByRole('status');
     await expect(status).toContainText('Could not load this list.');
     const title = constructs.locator('.api-sidebar-library-title');
-    expect(Math.abs((await textLeft(status)) - (await textLeft(title)))).toBeLessThanOrEqual(0.5);
+    // The drawer slides in, so poll until both measurements are taken at rest.
+    await expect
+      .poll(async () => Math.abs((await textLeft(status)) - (await textLeft(title))))
+      .toBeLessThanOrEqual(0.5);
     await expect(status).toHaveCSS('color', 'rgb(66, 70, 80)');
   });
 });
