@@ -344,8 +344,10 @@ describe('shared sidebar filter state', () => {
   test('groups start open while filtering and the user state is never consulted', () => {
     const item = readFileSync(resolve(THEME_DIR, 'ApiSidebarItem.vue'), 'utf-8');
     const openBody = /const open = computed\(\(\) =>[\s\S]*?\n\);/.exec(item)?.[0] ?? '';
-    // Filtering: open unless folded this session. Otherwise: the saved set.
-    expect(openBody).toMatch(/ctx\.filtering\.value\s*\?\s*isOpenWhileFiltering\(ctx\.filterCollapsed\.value, key\.value\)\s*:\s*ctx\.expanded\.value\.has\(key\.value\)/);
+    // Filtering: open unless folded this session, and only once the group's rows are here. Otherwise: the saved set.
+    expect(openBody).toMatch(
+      /ctx\.filtering\.value\s*\?\s*!isUnloadedChunk\(props\.node\) && isOpenWhileFiltering\(ctx\.filterCollapsed\.value, key\.value\)\s*:\s*ctx\.expanded\.value\.has\(key\.value\)/,
+    );
     // The heading keeps working as a disclosure button while filtering.
     const toggleBody = /function onToggle\(\) \{[\s\S]*?\n\}/.exec(item)?.[0] ?? '';
     expect(toggleBody).not.toMatch(/if \(ctx\.filtering\.value\) return/);

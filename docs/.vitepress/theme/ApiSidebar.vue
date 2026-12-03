@@ -10,7 +10,7 @@ import {
   chunkNames,
   filterSidebarTree,
   frameworkChunks,
-  frameworkSectionNodes,
+  frameworkListFailed,
   frameworkViewTree,
   groupKeys,
   loadApiSidebar,
@@ -315,6 +315,29 @@ const filtering = computed(() => filterTerms.value.length > 0);
 // and it is never written to storage. Editing the query keeps it, so refining
 // a search does not undo the reader's own clicks.
 const filterCollapsed = ref(new Set<string>());
+// What became of a row kept unsearched while filtering (its chunk not here) when it is gone with focus inside it:
+// the rows came, from a fetch the reader asked for or from the background, and none matched, so the filter pruned
+// the row, button and live line together. The root's own live line says so and focus goes back to the filter
+// input; a new query or a view switch starts the note over.
+const filterNote = ref("");
+// What a fold row the reader asked for a fetch has to say (`Loading…`, the failure), spoken once through the
+// root's live line rather than by a live line of the row's own, which browse mode would read a second time.
+const filterAnnouncement = ref("");
+function announceFilter(text: string) {
+  filterAnnouncement.value = text;
+}
+function resetFilterNote() {
+  filterNote.value = "";
+  filterAnnouncement.value = "";
+}
+watch(filterTerms, resetFilterNote);
+function rowPruned(label: string) {
+  filterNote.value = `No matches in ${label}.`;
+  nextTick(() => {
+    const input = rootEl.value?.closest(".VPSidebar")?.querySelector<HTMLElement>(".nav-filter-input");
+    input?.focus();
+  });
+}
 const displayTree = computed(() =>
   filtering.value
     ? filterSidebarTree(
@@ -358,12 +381,37 @@ function loadChunk(name: string, preloading = false): Promise<void> {
       // place, and the package tree is regrouped from the loaded chunks.
       serviceTree.value = withChunk(serviceTree.value, name, items);
     }
+    // A landing clears an earlier failure whoever asked for the fetch, so `failedChunks` holds only chunks whose
+    // last fetch failed.
+    if (failedChunks.value.has(name)) {
+      failedChunks.value = new Set([...failedChunks.value].filter((other) => other !== name));
+    }
     // A preload lands in closed groups the reader cannot see into, so the package tree is only
     // marked stale and rebuilt when next read: on open, navigation, Locate current page or a style
     // switch. Any other load, including an open that joined a preload in flight, regroups at once.
     if (preloading) packageStale = true;
     else schedulePackageRebuild();
   });
+}
+
+// A fetch whose outcome the rows report: a failure is noted in `failedChunks`, so a fold row kept by the filter
+// can say why it is closed (`loadChunk` itself clears the note when a fetch lands). Resolves either way.
+function loadChunkNoted(name: string): Promise<void> {
+  return loadChunk(name).then(
+    () => undefined,
+    () => {
+      failedChunks.value = new Set([...failedChunks.value, name]);
+    },
+  );
+}
+
+// A fetch the reader asked for: the chunk leaves `failedChunks` while it is in flight, so the live line that
+// reports it goes back to loading, and comes back on a repeat failure so that change is announced too.
+function loadChunkNoting(name: string): void {
+  if (failedChunks.value.has(name)) {
+    failedChunks.value = new Set([...failedChunks.value].filter((other) => other !== name));
+  }
+  void loadChunkNoted(name);
 }
 
 // Resolves even on a failed fetch: the skeleton stays usable and the chunk is retried when next needed.
@@ -373,11 +421,10 @@ function loadActiveChunk(): Promise<void> {
 }
 
 // The filter prunes the whole corpus, so it needs every section's items.
-// The chunk files are the same in both styles.
+// The chunk files are the same in both styles. A failure is noted, so the
+// section's row, kept closed by the filter, says why.
 function loadAllChunks() {
-  for (const name of chunkNames(serviceTree.value)) {
-    loadChunk(name).catch(() => undefined);
-  }
+  for (const name of chunkNames(serviceTree.value)) void loadChunkNoted(name);
 }
 
 // The chunk files a package entry needs but does not have yet. A
@@ -400,14 +447,17 @@ function unloadedServiceChunk(key: string): string | undefined {
   );
 }
 
-// The Framework view lists every row of its five chunks at once (Core's count,
-// the module counts), so showing it fetches them all (the ADR has the size).
-// A chunk whose fetch failed is retried the next time this runs, and is noted
-// in `failedChunks` meanwhile, so a library heading can say so and offer a
-// retry: a fold row fetches again when opened, a heading has no such trigger.
+// Chunks whose last fetch failed, in every view: a fold row kept closed by the filter and a Framework library
+// heading both read it to say so and offer a retry. A fetch the reader asks for takes the chunk out while it is in
+// flight (`loadChunkNoting`, `loadFrameworkChunks(true)`), so a repeat failure is a change the live line announces;
+// a background retry (a route change, a filter, a view switch) leaves the note until it lands.
 const failedChunks = ref(new Set<string>());
 // The route whose row a Framework landing has revealed; later landings for that route leave the view alone.
 let frameworkRevealedPath: string | undefined;
+// The Framework view lists every row of its five chunks at once (Core's count,
+// the module counts), so showing it fetches them all (the ADR has the size).
+// A chunk whose fetch failed is retried the next time this runs and stays
+// noted in `failedChunks` meanwhile.
 function loadFrameworkChunks(retry = false) {
   const names = frameworkChunks(serviceTree.value);
   // Only a retry the reader asked for goes back to the loading line, so a repeat failure is a change the live line
@@ -427,32 +477,26 @@ function loadFrameworkChunks(retry = false) {
   }
   for (const name of names) {
     const landing = !chunkItems.has(name);
-    loadChunk(name).then(
-      () => {
-        if (
-          landing &&
-          frameworkView.value &&
-          frameworkRevealedPath !== activePath.value &&
-          treeHasLink(frameworkTree.value, activePath.value, base.value)
-        ) {
-          frameworkRevealedPath = activePath.value;
-          syncActive();
-          nextTick(() => {
-            const container = findScrollContainer();
-            if (!container || scrollMemory.value.get(activePath.value) !== undefined) return;
-            if (rootEl.value?.contains(document.activeElement)) return;
-            scrollActiveIntoView(container);
-          });
-        }
-        if (!failedChunks.value.has(name)) return;
-        const next = new Set(failedChunks.value);
-        next.delete(name);
-        failedChunks.value = next;
-      },
-      () => {
-        failedChunks.value = new Set([...failedChunks.value, name]);
-      },
-    );
+    // `loadChunkNoted` notes the outcome in `failedChunks` and resolves either way, so a landing is one that put
+    // the chunk's items in the tree.
+    void loadChunkNoted(name).then(() => {
+      if (
+        landing &&
+        chunkItems.has(name) &&
+        frameworkView.value &&
+        frameworkRevealedPath !== activePath.value &&
+        treeHasLink(frameworkTree.value, activePath.value, base.value)
+      ) {
+        frameworkRevealedPath = activePath.value;
+        syncActive();
+        nextTick(() => {
+          const container = findScrollContainer();
+          if (!container || scrollMemory.value.get(activePath.value) !== undefined) return;
+          if (rootEl.value?.contains(document.activeElement)) return;
+          scrollActiveIntoView(container);
+        });
+      }
+    });
   }
 }
 
@@ -656,9 +700,19 @@ function unwatchHeading(el: Element) {
 
 function toggle(key: string) {
   // While filtering, a toggle folds or unfolds the group for this filter
-  // session only. Every chunk is already loaded for the filter, so nothing
-  // needs fetching, and neither `expanded` nor the store is touched.
+  // session only; neither `expanded` nor the store is touched. A service-style
+  // group still without its rows (its one chunk loading or failed) is shown
+  // closed by the item, so the click fetches instead (joining a fetch in
+  // flight), notes the outcome in `failedChunks` so the row can say so, and the
+  // group opens by default once the rows are here. A package entry is built from
+  // whatever chunks it has and is never shown closed for a missing one, so it
+  // folds like any other group.
   if (filtering.value) {
+    const missing = styleKey.value === "package" ? undefined : unloadedServiceChunk(key);
+    if (missing) {
+      loadChunkNoting(missing);
+      return;
+    }
     filterCollapsed.value = toggleFilterCollapsed(filterCollapsed.value, key);
     return;
   }
@@ -682,8 +736,9 @@ function toggle(key: string) {
 // view share the service style, so a switch between them reveals the page and
 // loads what the open groups need without re-initializing the store.
 watch([navStyle, servicesView, frameworkView], () => {
-  // Folds made while filtering belong to the tree they were made in.
+  // Folds made while filtering belong to the tree they were made in, as does the note about a row it pruned.
   filterCollapsed.value = new Set();
+  resetFilterNote();
   if (status.value !== "ready") return;
   if (styleKey.value === "package") ensurePackageTree();
   initStyle(styleKey.value);
@@ -723,11 +778,8 @@ watch(
       const pending = owner !== undefined && names.includes(owner) && !names.every(settled);
       jumpToCurrentUnavailable.value = !pending && !treeHasLink(frameworkTree.value, activePath.value, base.value);
       // A Framework page whose row depends on a failed chunk is in the view; its list is what is missing, and the
-      // tooltip says so. A module with a chunk of its own still has its row under the `AWS CDK Library` heading,
-      // whose rows come with the `aws-cdk-lib` chunk, so that chunk failing counts as well.
-      const libChunk = frameworkSectionNodes(serviceTree.value).find((node) => node.text === "aws-cdk-lib")?.chunk;
-      const rowChunks = owner !== undefined && names.includes(owner) ? [owner, libChunk] : [];
-      if (rowChunks.some((name) => name !== undefined && failedChunks.value.has(name))) {
+      // tooltip says so. A scoped package's page is in no part of the view, so for it the plain reason stays.
+      if (frameworkListFailed(serviceTree.value, activePath.value, DOCS_PREFIX, failedChunks.value)) {
         jumpToCurrentUnavailableReason.value = "list-failed";
       }
     } else {
@@ -756,6 +808,8 @@ provide("apiSidebar", {
   frameworkView,
   failedChunks,
   retryFrameworkChunks: () => loadFrameworkChunks(true),
+  rowPruned,
+  announceFilter,
 });
 
 onMounted(() => {
@@ -860,18 +914,24 @@ watch(activePath, (next, prev) => {
       Could not load the API index.
       <a :href="pageHref(API_ROOT)">Browse the API reference →</a>
     </p>
+    <!-- While filtering the root keeps one live line: `No matching entries` over an empty tree, otherwise the
+         note about a row kept unsearched that the filter pruned once its rows came, shown while it says so (a
+         sighted reader sees where the row went too), otherwise what a row the reader asked for a fetch has to say,
+         clipped since the row shows it itself; clipped too while it has nothing to say. -->
     <p
-      v-else-if="filtering && displayTree.length === 0"
+      v-else-if="filtering"
       class="api-sidebar-status"
+      :class="{ 'api-sidebar-status-quiet': displayTree.length > 0 && !filterNote }"
       role="status"
     >
-      No matching entries
+      <template v-if="displayTree.length === 0">No matching entries</template>
+      <template v-else>{{ filterNote || filterAnnouncement }}</template>
     </p>
     <!-- The Services view lists the services themselves as the roots, at the
          depth they have under the API view's Services heading, so their rows
          indent as they do there. The Framework view's roots are its library
          headings, whose rows sit one level in, at the depth of a service's. -->
-    <nav v-else class="api-sidebar-nav" :aria-label="navLabel">
+    <nav v-if="status === 'ready' && (!filtering || displayTree.length > 0)" class="api-sidebar-nav" :aria-label="navLabel">
       <ul class="api-sidebar-list">
         <ApiSidebarItem
           v-for="node in displayTree"

@@ -414,42 +414,6 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   color: var(--explorer-sub);
 }
 
-/* The retry in a library heading's failure line reads as a link, like the fallback link of the sidebar's own
-   error line. */
-.api-sidebar-retry {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--vp-c-brand-1);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.api-sidebar-retry:hover {
-  color: var(--vp-c-brand-2);
-}
-
-.api-sidebar-retry:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
-/* Below 960px the retry is one 13px line in the drawer, so a transparent overlay gives it the 44px touch target
-   the rows around it have (WCAG 2.5.5), as the type page's stability chip does in responsive.css. */
-@media (max-width: 959px) {
-  .VPSidebar .api-sidebar-retry {
-    position: relative;
-  }
-
-  .VPSidebar .api-sidebar-retry::before {
-    content: "";
-    position: absolute;
-    inset: -12px -4px;
-  }
-}
-
 /* Fold rows (`Core`, a module): the name at 14px weight 600, the count at the right, and a module's id on a
    second line under the name, in the code font and the quieter ink. The id is a block inside the name span, so
    the button stays a single flex line (the caret and the count on the first text line, the nesting guide over the
