@@ -424,9 +424,9 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   color: var(--explorer-sub);
 }
 
-/* The retry follows the period of `list.` 3.4px away, so a ring drawn outside the button paints over the period;
-   the 2px ring sits on the button's own edge instead. Scoped to the library's line: the fold-row retry keeps the
-   sidebar's own 2px offset. */
+/* The retry follows the period of `list.` 3.4px away, so the sidebar's 2px ring at a 2px offset reaches over the
+   period; at offset 0 the 2px ring's outer edge stays 1.4px clear of it. Scoped to the library's line: the
+   fold-row retry keeps the sidebar's own 2px offset. */
 .api-sidebar-library > .api-sidebar-status .api-sidebar-retry:focus-visible {
   outline-offset: 0;
 }

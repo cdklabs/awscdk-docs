@@ -40,6 +40,25 @@ const textLeft = async (locator: ReturnType<Page['locator']>) =>
     return range.getBoundingClientRect().left;
   });
 
+// The right edge of that run's last non-space character, such as the period before the retry.
+const textRight = async (locator: ReturnType<Page['locator']>) =>
+  locator.evaluate((el) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    while (text && !text.textContent!.trim()) text = walker.nextNode();
+    const range = document.createRange();
+    range.setStart(text!, 0);
+    range.setEnd(text!, text!.textContent!.trimEnd().length);
+    return range.getBoundingClientRect().right;
+  });
+
+// The outer left edge of an element's focus ring, from its computed outline width and offset.
+const ringLeft = async (locator: ReturnType<Page['locator']>) =>
+  locator.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return el.getBoundingClientRect().left - Number.parseFloat(style.outlineOffset) - Number.parseFloat(style.outlineWidth);
+  });
+
 test.describe('explorer preview on desktop', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -1536,17 +1555,7 @@ test.describe('explorer preview Framework view', () => {
       await expect(retry).toHaveCSS('outline-style', 'solid');
       await expect(retry).toHaveCSS('outline-offset', '0px');
       // The ring's outer left edge stays right of the period before the button.
-      const edges = await retry.evaluate((el) => {
-        const text = el.previousSibling as Text;
-        const range = document.createRange();
-        range.setStart(text, 0);
-        range.setEnd(text, text.textContent!.trimEnd().length);
-        const style = getComputedStyle(el);
-        const ringLeft =
-          el.getBoundingClientRect().left - Number.parseFloat(style.outlineOffset) - Number.parseFloat(style.outlineWidth);
-        return { periodRight: range.getBoundingClientRect().right, ringLeft };
-      });
-      expect(edges.ringLeft).toBeGreaterThan(edges.periodRight);
+      expect(await ringLeft(retry)).toBeGreaterThan(await textRight(status));
     });
   }
 
@@ -2149,19 +2158,32 @@ test.describe('explorer preview Framework view on a phone', () => {
       .toBe('Try again');
   });
 
-  test('the library status line keeps the heading indent and quiet ink in the drawer', async ({ page }) => {
-    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
-    await page.locator('.VPLocalNav button.menu').click();
-    const list = page.getByRole('navigation', { name: 'Framework', exact: true });
-    const constructs = list.locator('.api-sidebar-library[data-library="constructs"]');
-    const status = constructs.getByRole('status');
-    await expect(status).toContainText('Could not load this list.');
-    const title = constructs.locator('.api-sidebar-library-title');
-    // The drawer slides in, so poll until both measurements are taken at rest.
-    await expect
-      .poll(async () => Math.abs((await textLeft(status)) - (await textLeft(title))))
-      .toBeLessThanOrEqual(0.5);
-    await expect(status).toHaveCSS('color', 'rgb(66, 70, 80)');
-  });
+  for (const [mode, stored] of [
+    ['light', {}],
+    ['dark', { 'vitepress-theme-appearance': 'dark' }],
+  ] as const) {
+    test(`the library status line keeps the heading indent, quiet ink and retry ring in the drawer in ${mode} mode`, async ({
+      page,
+    }) => {
+      await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+      await page.locator('.VPLocalNav button.menu').click();
+      const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+      const constructs = list.locator('.api-sidebar-library[data-library="constructs"]');
+      const status = constructs.getByRole('status');
+      await expect(status).toContainText('Could not load this list.');
+      const title = constructs.locator('.api-sidebar-library-title');
+      // The drawer slides in, so poll until both measurements are taken at rest.
+      await expect
+        .poll(async () => Math.abs((await textLeft(status)) - (await textLeft(title))))
+        .toBeLessThanOrEqual(0.5);
+      if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+      await expect(status).toHaveCSS('color', mode === 'dark' ? 'rgb(164, 164, 173)' : 'rgb(66, 70, 80)');
+      const retry = status.getByRole('button', { name: 'Try again' });
+      await retry.focus();
+      await expect(retry).toBeFocused();
+      await expect(retry).toHaveCSS('outline-offset', '0px');
+      await expect.poll(async () => (await ringLeft(retry)) - (await textRight(status))).toBeGreaterThan(0);
+    });
+  }
 });
