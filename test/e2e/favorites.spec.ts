@@ -3522,6 +3522,7 @@ test.describe('grouped favorites view', () => {
         return {
           grip: label(grip.x + grip.width / 2, grip.y + grip.height / 2),
           title: label(title.x + title.width / 2, title.y + title.height / 2),
+          startOfTitle: label(title.x + 4, title.y + title.height / 2),
           lowerEdgeOfDown: label(down.x + down.width / 2, down.bottom - 1),
           endOfHeading: label(toggle.right - 2, toggle.y + toggle.height / 2),
         };
@@ -3529,8 +3530,10 @@ test.describe('grouped favorites view', () => {
 
       expect(hits.grip).toContain('favorites-handle');
       // The title is the row's own target: a swipe there scrolls the list, and
-      // a finger held there carries the row.
+      // a finger held there carries the row. That holds from its first pixels,
+      // which the grip's area must not reach over.
       expect(hits.title).toContain('favorites-link');
+      expect(hits.startOfTitle).toContain('favorites-link');
       expect(hits.lowerEdgeOfDown).toContain('favorites-step');
       // A tap at the end of a group name folds the group; it does not move it.
       expect(hits.endOfHeading).toContain('favorites-group-toggle');

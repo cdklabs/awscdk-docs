@@ -357,8 +357,8 @@
   opacity: 1;
 }
 
-.favorites-actions:hover,
-.favorites-grouped .favorites-remove:hover {
+.favorites-section:not(.favorites-drag-live) .favorites-actions:hover,
+.favorites-section:not(.favorites-drag-live) .favorites-grouped .favorites-remove:hover {
   background-color: var(--vp-c-default-soft);
   color: var(--vp-c-text-1);
 }

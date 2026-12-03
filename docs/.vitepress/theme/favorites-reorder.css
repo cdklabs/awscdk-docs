@@ -366,8 +366,9 @@
   }
 }
 
-/* In the mode the handle is always there and takes a finger-sized area. Its own
-   box is what the area grows from, so it does not reach over the row. */
+/* In the mode the handle is always there and takes a finger-sized area, 30 by
+   44. The area grows left and down only, so it stops at the grip's right edge
+   and a press on the title beside it is the title's own. */
 .favorites-grouped .favorites-handle-mode {
   position: relative;
   top: 0;
@@ -379,7 +380,7 @@
 .favorites-grouped .favorites-handle-mode::before {
   content: '';
   position: absolute;
-  inset: -8px -14px;
+  inset: -8px 0 -8px -14px;
 }
 
 /* In the mode a press on a row starts a drag, so it must not also select the
