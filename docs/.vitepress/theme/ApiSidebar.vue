@@ -394,8 +394,8 @@ const rankedList = computed(() =>
     : undefined,
 );
 // The end line: the rows Packages shows for the same text and settings that this view does not. It needs a second
-// ranking pass over the Packages tree, so it runs off the hot path: at once, then at most once per cooldown while
-// keystrokes and chunk landings keep changing the result.
+// ranking pass over the Packages tree, so it runs off the hot path: once per cooldown after a change, never in the
+// flush of a keystroke or a chunk landing, so the ranked list renders first and the end line follows.
 const morePackageResults = shallowRef(0);
 const END_LINE_COOLDOWN_MS = 250;
 let endLineCooldown: ReturnType<typeof setTimeout> | undefined;
@@ -412,15 +412,15 @@ function countMorePackageResults(): void {
 }
 function scheduleEndLine(): void {
   endLineStale = true;
+  // No end line to count: clear it at once, which costs nothing.
   if (!rankedList.value || currentListView.value === "packages") {
     countMorePackageResults();
     return;
   }
   if (endLineCooldown !== undefined) return;
-  countMorePackageResults();
   endLineCooldown = setTimeout(() => {
     endLineCooldown = undefined;
-    if (endLineStale) scheduleEndLine();
+    if (endLineStale) countMorePackageResults();
   }, END_LINE_COOLDOWN_MS);
 }
 // The tree too: a chunk that adds only Packages rows (the `constructs` library) leaves this view's result as it was.

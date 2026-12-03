@@ -27,7 +27,7 @@ With the preview on, the filter box of the Services, Framework and Packages view
   - Overview rows never match.
 
   The group words are computed once per pass and each list's result rows are cached. Timed with a script that loads the skeleton and every chunk of a full `npx tsx src/docgen/cli.ts` generation of 2.278.0 and calls `rankedListView` on the flat Packages tree for `aws-codestar-alpha` in Node on the same host (the mean of 10 warm calls), a pass took about 52ms before these two caches and 12 to 16ms after, across runs.
-  The end line needs a second pass over the Packages tree, so `ApiSidebar.vue` counts it at once and then at most once per 250ms while keystrokes and chunk landings keep changing the result.
+  The end line needs a second pass over the Packages tree, so `ApiSidebar.vue` counts it 250ms after a change and at most once per 250ms while keystrokes and chunk landings keep changing the result, never in the flush that renders the ranked list.
 - **Status and end lines.** A `role="status"` line under the filter box reads `N matches` and, when the settings hide matches, a button `M hidden by filter settings` that opens the menu. In Services and Framework a line after the results reads `N more results in Packages`: the rows Packages would show for the same text and settings that this view does not (`moreResults`, by link). Pressing it selects Packages and keeps the text. For `s3 bucket` Services shows 53 matches with 183 hidden. For `stack` Services shows 26 matches, 60 hidden and 16 more in Packages; Framework 14, 30 and 28; Packages 42, 93 and no end line.
 
 ## Consequences
