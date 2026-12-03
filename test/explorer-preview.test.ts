@@ -123,7 +123,7 @@ describe('explorer preview state', () => {
     expect(store['cdk-docs-explorer-view']).toBe('favorites');
   });
 
-  test('a stored Packages view is restored, and every remaining value still is', async () => {
+  test('each of the four stored views is restored on init', async () => {
     for (const view of ['services', 'framework', 'packages', 'favorites']) {
       jest.resetModules();
       store['cdk-docs-explorer-preview'] = 'on';

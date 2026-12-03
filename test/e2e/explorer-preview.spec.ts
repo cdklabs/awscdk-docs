@@ -2649,8 +2649,9 @@ test.describe('explorer preview Packages view on a phone', () => {
 
 test.describe('explorer rail on a short viewport', () => {
   // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). Four
-  // 56px buttons need 246px, so both fit without the shrink; below 400px of height they are 46px and need 206px
-  // (384x216 is a 1920x1080 screen at 500% zoom), so Favorites ends at 198px and 160px of height clips it.
+  // 56px buttons need 246px, so both fit without the shrink; below 400px of height they are 46px and need 206px,
+  // which is what lets them fit 384x216 (a 1920x1080 screen at 500% zoom). Favorites then ends at 198px, so 160px
+  // of height clips it.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {
@@ -2663,6 +2664,7 @@ test.describe('explorer rail on a short viewport', () => {
   for (const viewport of [
     { width: 320, height: 256 },
     { width: 1280, height: 320 },
+    { width: 384, height: 216 },
   ]) {
     test(`at ${viewport.width}x${viewport.height} all four rail buttons fit without scrolling`, async ({ page }) => {
       await page.setViewportSize(viewport);
