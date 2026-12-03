@@ -367,8 +367,8 @@
 }
 
 /* In the mode the handle is always there and takes a finger-sized area, 30 by
-   44. The area grows left and down only, so it stops at the grip's right edge
-   and a press on the title beside it is the title's own. */
+   44. The area grows up, down and left but not right, so it stops at the
+   grip's right edge and a press on the title beside it is the title's own. */
 .favorites-grouped .favorites-handle-mode {
   position: relative;
   top: 0;
