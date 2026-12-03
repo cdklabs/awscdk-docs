@@ -2180,8 +2180,11 @@ test.describe('explorer preview Framework view on a phone', () => {
       if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
       await expect(status).toHaveCSS('color', mode === 'dark' ? 'rgb(164, 164, 173)' : 'rgb(66, 70, 80)');
       const retry = status.getByRole('button', { name: 'Try again' });
+      // The drawer was opened with a pointer; a key press switches to keyboard modality so `:focus-visible` matches.
+      await page.keyboard.press('Shift');
       await retry.focus();
       await expect(retry).toBeFocused();
+      await expect(retry).toHaveCSS('outline-style', 'solid');
       await expect(retry).toHaveCSS('outline-offset', '0px');
       await expect.poll(async () => (await ringLeft(retry)) - (await textRight(status))).toBeGreaterThan(0);
     });
