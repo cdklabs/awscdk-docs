@@ -1134,6 +1134,12 @@ function holdFired(): void {
   if (!current || drag.value) {
     return;
   }
+  // The mode can end under the resting finger, by Escape, by Done, by a
+  // widening window or by leaving the view, and the row is no target then.
+  if (!reordering.value) {
+    cancelDrag();
+    return;
+  }
   const entry = favoritesStore()
     .list()
     .find((e) => e.path === current.path);
@@ -1598,7 +1604,8 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
     return;
   }
   // A drag in hand is what Escape cancels first, before the mode it runs in.
-  if (event.key === "Escape" && (drag.value || pending)) {
+  // A finger resting on a row counts: the hold it armed is a drag to come.
+  if (event.key === "Escape" && (drag.value || pending || hold)) {
     event.preventDefault();
     event.stopPropagation();
     escapeUsed = true;
@@ -1942,7 +1949,7 @@ function cssEscape(value: string): string {
                   dropAt.index === group.entries.length &&
                   group.entries.indexOf(entry) === group.entries.length - 1,
               }"
-              @touchstart="onRowTouchStart($event, entry)"
+              @touchstart.passive="onRowTouchStart($event, entry)"
               @pointerdown="onRowPointerDown($event, entry)"
               @contextmenu="onRowMenu($event)"
             >

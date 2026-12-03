@@ -3002,6 +3002,74 @@ test.describe('grouped favorites view', () => {
       ]);
     });
 
+    test('the system menu stays shut only while a finger holds a row', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const row = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+
+      // The title must not come away as selected text under the finger either.
+      expect(await row.evaluate((el) => getComputedStyle(el).userSelect)).toBe('none');
+
+      const menuRefused = () =>
+        row.evaluate((el) => {
+          const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+          el.querySelector('.favorites-link-static')!.dispatchEvent(event);
+          return event.defaultPrevented;
+        });
+      expect(await menuRefused()).toBe(false);
+
+      const title = (await row.locator('.favorites-link-static').boundingBox())!;
+      const touch = await page.context().newCDPSession(page);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: title.x + title.width / 2, y: title.y + title.height / 2, id: 1 }],
+      });
+      expect(await menuRefused()).toBe(true);
+
+      // With the gesture gone the row's own menu is the browser's again.
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      expect(await menuRefused()).toBe(false);
+    });
+
+    test('Escape under a resting finger leaves the row where it is', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const order = await view(page).locator('.favorites-link-static').allInnerTexts();
+
+      const title = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .locator('.favorites-link-static')
+        .boundingBox())!;
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      // Escape before the half second is up calls the hold off, as it calls a
+      // drag off, so the timer lifts nothing. The mode is what the next Escape
+      // takes.
+      await send('touchStart', [
+        { x: title.x + title.width / 2, y: title.y + title.height / 2, id: 1 },
+      ]);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(600);
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(view(page).getByRole('group', { name: 'Reorder favorites' })).toBeVisible();
+
+      await send('touchEnd', []);
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link-static')).toHaveText(order);
+
+      // The mode also ending under a finger that is still resting leaves no
+      // armed hold behind: nothing is carried once the bar has gone.
+      await send('touchStart', [
+        { x: title.x + title.width / 2, y: title.y + title.height / 2, id: 1 },
+      ]);
+      await view(page).getByRole('button', { name: 'Done' }).click();
+      await page.waitForTimeout(600);
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await send('touchEnd', []);
+      await expect(view(page).locator('.favorites-link')).toHaveText(order);
+    });
+
     test('outside the mode a press on a row carries nothing', async ({ page }) => {
       await openDrawer(page);
       const link = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
