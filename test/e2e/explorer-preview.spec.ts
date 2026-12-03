@@ -1541,7 +1541,10 @@ test.describe('explorer preview Framework view', () => {
         const range = document.createRange();
         range.setStart(text, 0);
         range.setEnd(text, text.textContent!.trimEnd().length);
-        return { periodRight: range.getBoundingClientRect().right, ringLeft: el.getBoundingClientRect().left - 2 };
+        const style = getComputedStyle(el);
+        const ringLeft =
+          el.getBoundingClientRect().left - Number.parseFloat(style.outlineOffset) - Number.parseFloat(style.outlineWidth);
+        return { periodRight: range.getBoundingClientRect().right, ringLeft };
       });
       expect(edges.ringLeft).toBeGreaterThan(edges.periodRight);
     });
