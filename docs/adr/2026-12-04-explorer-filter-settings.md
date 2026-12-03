@@ -34,6 +34,6 @@ With the preview on, the filter box of the Services, Framework and Packages view
 
 - The skeleton every API page downloads grows by 1.7 KB gzip, and its per-module-id limit is 3.5 bytes.
 - `Enter` in the filter box still opens the best symbol of the symbol index, which can differ from the first ranked row. Making them the same is separate work.
-- With the preview off, the filter, its results and the API sidebar are unchanged, and the API view still uses `filterSidebarTree`.
+- With the preview off, the filter, its results and the API sidebar are unchanged and still use `filterSidebarTree`.
 - The defaults hide helper types and deprecated rows, so a reader who expects every type must turn them on. The status line's hidden count says when that matters.
 - Removing the settings later means deleting `FilterSettings.vue`, `filter-settings.css`, the glyph, `explorer-filter-rules.ts`, `explorer-filter-settings.ts`, `withFilterSettings` and the row tags, and putting `count` and `moduleRows` back in place of `facts` and `moduleFacts`. Removing the ranking means deleting `explorer-filter-results.ts` and `rankedListView` and pointing the list views back at `filterSidebarTree`.

@@ -233,7 +233,7 @@ floating listbox:
   the Explorer preview on, the Services, Framework and Packages views use
   `rankedListView` instead, which groups and ranks the matches; see
   [explorer-filter-settings](./2026-12-04-explorer-filter-settings.md). The
-  API view and the preview-off sidebar keep `filterSidebarTree`.) While
+  preview-off sidebar keeps `filterSidebarTree`.) While
   filtering, surviving groups start open so matches are
   reachable, and the reader can fold and unfold them; a surviving group whose
   chunk is still loading or has failed starts closed in the service style of

@@ -113,8 +113,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
-  /* Five buttons need 304px; below 400px of viewport height they shrink to 46px, so all five fit in 254px (320x256 is
-     a 1280x1024 screen at 400% zoom). On a viewport shorter still the rail scrolls, and a focused button scrolls into
+  /* Four buttons need 246px; below 400px of viewport height they shrink to 46px, so all four fit in 206px (384x216 is
+     a 1920x1080 screen at 500% zoom). On a viewport shorter still the rail scrolls, and a focused button scrolls into
      view. No scrollbar is drawn, since a classic one would eat into the 72px column: a shadow at the clipped edge
      shows there is more, and it appears only while there is (the `local` covers scroll with the content and hide the
      `scroll` shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so
@@ -319,8 +319,8 @@ html[data-explorer-preview="on"] .favorites-empty {
  * and level tags come from api-sidebar.css unchanged. The rules here are what differs: the quieter
  * `--explorer-sub` ink on everything but the fold row names and the active row, the counts at the right edge, the
  * part sub-headings, the mono module rows and the tag space on untagged construct rows. The Framework view adds
- * its library headings and the two-line module rows. Below 960px the rows are drawer rows like the API view's and
- * take the 44px height from responsive.css.
+ * its library headings and the two-line module rows. Below 960px the rows are drawer rows like the preview-off
+ * tree's and take the 44px height from responsive.css.
  */
 
 /* The Locate current page label at rest takes the same quiet ink in every list view (8.76:1 light, 7.48:1 dark on
@@ -574,7 +574,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 /* Below 400px of viewport height the rail buttons shrink from 56px to 46px (the 20px glyph, 2px gap and 14px label
-   still fit, and the target stays over 44px), so the five of them fit in 254px without scrolling. */
+   still fit, and the target stays over 44px), so the four of them fit in 206px without scrolling. */
 @media (max-height: 399px) {
   .explorer-rail-button {
     height: 46px;

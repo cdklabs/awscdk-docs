@@ -79,7 +79,7 @@ const isGroup = computed(
 );
 // The number at a row's right edge, in the Services, Framework and Packages
 // views only: a closed service's construct count from the skeleton (which the
-// API view's service rows carry too, and do not show), a part's or kind group's
+// preview-off tree's service rows carry too, and do not show), a part's or kind group's
 // row count, a module's type count, `Core`'s type rows, a package's or a package
 // module's construct and type rows. While filtering, a fold row's count is its
 // matching rows, so it follows the pruned items rather than the skeleton; in the

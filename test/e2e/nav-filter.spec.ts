@@ -714,7 +714,7 @@ test.describe('in-sidebar symbol filter', () => {
       expect(await storedRaw(page)).toBeNull();
     });
 
-    test('in the API view, a section whose chunk failed during the filter says so before any click', async ({ page }) => {
+    test('with the preview off, a section whose chunk failed during the filter says so before any click', async ({ page }) => {
       // The filter's own fetch of the SNS chunk fails: the section the name keeps is closed and its line says why.
       await page.route('**/api-sidebar/chunks/sns.*', (route) => route.abort());
       await page.goto(QUEUE_PAGE);
@@ -730,7 +730,7 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(page.locator('.api-sidebar > .api-sidebar-status')).toBeEmpty();
     });
 
-    test('in the API view, background failures of several chunks fill no live region', async ({ page }) => {
+    test('with the preview off, background failures of several chunks fill no live region', async ({ page }) => {
       // Three chunks fail while the reader types (`Notifications` keeps three sections by name): each kept section
       // shows the failure on its line, and no live region speaks, so the reader is not told the same thing once per
       // row.
@@ -745,7 +745,7 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(spoken).toHaveCount(0);
     });
 
-    test('in the API view, a section kept by name while its chunk is missing stays closed and says why', async ({ page }) => {
+    test('with the preview off, a section kept by name while its chunk is missing stays closed and says why', async ({ page }) => {
       // The SNS chunk is held, then refused: the section stays as a closed row; a click fetches and the row's live
       // line reads `Loading…`; the failure is noted so the line says so and offers a retry; the retry fetches, and
       // focus comes to the row's button, which opens once the rows are here.

@@ -9,7 +9,7 @@
   nav tree's own groups; the count stays visible while collapsed for
   discoverability.
 
-  With the Explorer preview on, the section moves out of the API view and becomes
+  With the Explorer preview on, the section moves out of the sidebar tree and becomes
   the Favorites view: a grouped list, one group per AWS service category, which
   the reader can regroup, rename and fold. Each row names its page's service, so
   two favorites with the same name tell apart. Removals and group deletions are

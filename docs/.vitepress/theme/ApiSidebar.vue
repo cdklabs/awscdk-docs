@@ -106,7 +106,7 @@ function schedulePackageRebuild() {
 // services, each open one listing its rows by part (api-sidebar.ts,
 // docs/adr/2026-11-28-explorer-services-view.md). Derived from the same
 // skeleton and chunks as the service tree, so it fetches nothing of its own.
-// Gated on mount like the rail, so the server render is the API view. While
+// Gated on mount like the rail, so the server render is the preview-off tree. While
 // the filter is active the rows come back flat, so the filter prunes rows.
 const mounted = ref(false);
 const servicesView = computed(
@@ -157,7 +157,7 @@ const tree = computed(() => {
 // The style whose open set and stores the showing tree uses. The Services
 // view keys its services at the root (`S3`), the Framework view its libraries
 // (`AWS CDK Library` › `Core`), the Packages view its packages (`aws-cdk-lib` ›
-// `Modules` › `aws_s3`) and the API view keys them under `Framework` and
+// `Modules` › `aws_s3`) and the preview-off tree keys them under `Framework` and
 // `Services`, so all four live in the service style's store without a clash,
 // and the package style never applies to the list views.
 const styleKey = computed<NavStyle>(() => (listView.value ? "service" : navStyle.value));
@@ -538,7 +538,7 @@ function unloadedPackageChunks(key: string, rebuild = true): string[] {
   return (entry?.chunks ?? []).filter((name) => !chunkItems.has(name));
 }
 
-// The chunk a service-style key still misses: a section of the API view's
+// The chunk a service-style key still misses: a section of the preview-off
 // tree, a service of the Services view, a fold row of the Framework view, or a
 // module row or a package's own rows in the Packages view (the same chunk files
 // either way).
@@ -629,7 +629,7 @@ function loadOpenPackageChunks() {
 // closed headings are preloaded, so without this its child list would render
 // empty under an open caret.
 function loadOpenServiceChunks() {
-  // Only the showing list: the store also holds the other views' open groups (the API view's under
+  // Only the showing list: the store also holds the other views' open groups (the preview-off tree's under
   // `Services`, the Services view's at the root, the Framework view's under its libraries), whose chunks this
   // view never shows.
   const showing = tree.value;
@@ -670,7 +670,7 @@ function initStyle(style: NavStyle) {
   // root, its parts and their kind groups under it), the Framework view's (its
   // libraries at the root, `AWS CDK Library` › `Core`) and the Packages view's
   // (its packages at the root, `aws-cdk-lib` › `Modules` › `aws_s3`), which the
-  // API view's tree does not have.
+  // preview-off tree does not have.
   if (style === "service") {
     for (const key of retainedGroupKeys(servicesViewTree(serviceTree.value), stored)) live.add(key);
     const framework = frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
@@ -1070,7 +1070,7 @@ watch(activePath, (next, prev) => {
       <template v-else>{{ filterNote || filterAnnouncement }}</template>
     </p>
     <!-- The Services view lists the services themselves as the roots, at the
-         depth they have under the API view's Services heading, so their rows
+         depth they have under the preview-off tree's Services heading, so their rows
          indent as they do there. The Framework view's roots are its library
          headings, whose rows sit one level in, at the depth of a service's. -->
     <nav v-if="status === 'ready' && (!filtering || displayTree.length > 0)" class="api-sidebar-nav" :aria-label="navLabel">

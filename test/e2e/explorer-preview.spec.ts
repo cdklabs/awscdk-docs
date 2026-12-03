@@ -64,9 +64,10 @@ test.describe('explorer preview on desktop', () => {
 
     await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
     await expect(rail(page)).toBeVisible();
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites']);
     await expect(rail(page).getByRole('button', { name: 'Settings' })).toHaveCount(0);
-    await expect(rail(page).getByRole('button', { name: 'API' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(rail(page).getByRole('button', { name: 'API' })).toHaveCount(0);
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toHaveAttribute('aria-pressed', 'false');
     const box = await rail(page).boundingBox();
     expect(box!.width).toBe(72);
@@ -95,7 +96,7 @@ test.describe('explorer preview on desktop', () => {
     expect(await page.evaluate((key) => window.localStorage.getItem(key), PREVIEW_KEY)).toBe('off');
   });
 
-  test('the API view keeps the filter and tree and drops the favorites section; Favorites shows only the list', async ({
+  test('the Services view keeps the filter and list and drops the favorites section; Favorites shows only the list', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on' }, true);
@@ -116,9 +117,9 @@ test.describe('explorer preview on desktop', () => {
     await expect(page.locator('.VPSidebar .api-sidebar')).toBeHidden();
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('favorites');
 
-    // Back in the API view the section is gone again. The section is never in the server HTML, so this is
+    // Back in the Services view the section is gone again. The section is never in the server HTML, so this is
     // checked after the view was switched at runtime, while both entries are still stored.
-    await rail(page).getByRole('button', { name: 'API' }).click();
+    await rail(page).getByRole('button', { name: 'Services' }).click();
     await expect(page.locator('.favorites-section')).toHaveCount(0);
     await rail(page).getByRole('button', { name: 'Favorites' }).click();
 
@@ -164,7 +165,7 @@ test.describe('explorer preview on desktop', () => {
     await expect(page.locator('.favorites-section')).toBeVisible();
   });
 
-  test('the head script ignores an unknown preview value and falls back to the API view for an unknown view', async ({
+  test('the head script ignores an unknown preview value and sets no attribute for it', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -185,7 +186,7 @@ test.describe('explorer preview on desktop', () => {
     await expect(rail(page)).toHaveCount(0);
   });
 
-  test('an unknown stored view falls back to the API view with the preview on', async ({ page }) => {
+  test('an unknown stored view falls back to the Services view with the preview on', async ({ page }) => {
     await page.addInitScript(() => {
       document.addEventListener('readystatechange', () => {
         if (document.readyState !== 'interactive') return;
@@ -197,8 +198,32 @@ test.describe('explorer preview on desktop', () => {
       });
     });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'tree' });
-    expect(await page.evaluate(() => (window as unknown as { __early: string[] }).__early)).toEqual(['on', 'api']);
-    await expect(rail(page).getByRole('button', { name: 'API' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => (window as unknown as { __early: string[] }).__early)).toEqual(['on', 'services']);
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('tree');
+  });
+
+  test('a stored api view paints the Services view from the first frame and is not rewritten', async ({ page }) => {
+    await page.addInitScript(() => {
+      document.addEventListener('readystatechange', () => {
+        if (document.readyState !== 'interactive') return;
+        const html = document.documentElement;
+        (window as unknown as { __early: string[] }).__early = [
+          html.getAttribute('data-explorer-preview') ?? '',
+          html.getAttribute('data-explorer-view') ?? '',
+        ];
+      });
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'api' });
+    expect(await page.evaluate(() => (window as unknown as { __early: string[] }).__early)).toEqual(['on', 'services']);
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'services');
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(rail(page).getByRole('button', { name: 'API' })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Services' })).toBeVisible();
+    // The stale value stays until the reader picks a view.
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('api');
+    await rail(page).getByRole('button', { name: 'Favorites' }).click();
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('favorites');
   });
 
   // The 392px sidebar variable moves where the top bar's controls start, so the row, gear included,
@@ -291,16 +316,16 @@ test.describe('explorer preview on desktop', () => {
         }));
     await expect(rail(page)).toBeVisible();
     // Forced colors flatten every background to the canvas color, so the marker has to differ from the rail's.
-    const selected = await colors('API');
+    const selected = await colors('Services');
     expect(selected.marker, 'the selected marker is not transparent').not.toMatch(/, 0\)$/);
     expect(selected.marker, 'the selected marker differs from the rail background').not.toBe(selected.background);
     expect((await colors('Favorites')).marker, 'the other buttons have no marker').toMatch(/, 0\)$/);
-    expect((await colors('Services')).marker, 'the other buttons have no marker').toMatch(/, 0\)$/);
+    expect((await colors('Packages')).marker, 'the other buttons have no marker').toMatch(/, 0\)$/);
     expect((await colors('Framework')).marker, 'the other buttons have no marker').toMatch(/, 0\)$/);
     // The marker sits in the gutter left of the button (docs/adr/2026-11-30-explorer-framework-view.md), so it
     // covers no label, `Framework` included.
     const marker = await rail(page)
-      .getByRole('button', { name: 'API' })
+      .getByRole('button', { name: 'Services' })
       .evaluate((el) => {
         const style = getComputedStyle(el, '::before');
         return { left: style.left, width: style.width };
@@ -436,8 +461,6 @@ test.describe('explorer preview on desktop', () => {
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(rail(page).getByRole('button', { name: 'API' })).toBeFocused();
-    await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
   });
 });
@@ -450,7 +473,8 @@ test.describe('explorer preview on a phone', () => {
     await page.locator('.VPLocalNav button.menu').click();
     const views = page.getByRole('button', { name: /^Views/ });
     await expect(views).toBeVisible();
-    await expect(views).toContainText('API');
+    await expect(views).toContainText('Services');
+    await expect(views).not.toContainText('API');
     await expect(views).toHaveAttribute('aria-expanded', 'false');
     await expect(rail(page)).toBeHidden();
     const viewsBox = await views.boundingBox();
@@ -459,7 +483,7 @@ test.describe('explorer preview on a phone', () => {
     await views.click();
     await expect(views).toHaveAttribute('aria-expanded', 'true');
     await expect(rail(page)).toBeVisible();
-    await expect(rail(page).getByRole('button', { name: 'API' })).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
     for (const button of await rail(page).getByRole('button').all()) {
       const box = await button.boundingBox();
       expect(box!.width).toBeGreaterThanOrEqual(44);
@@ -569,8 +593,8 @@ test.describe('explorer preview on a phone', () => {
     await expect(rail(page)).toBeVisible();
     // The Views button, the filter, the Favorites list and the tree leave the accessibility tree and the tab order.
     expect(await covered.evaluateAll((els) => els.length > 0 && els.every((el) => (el as HTMLElement).inert))).toBe(true);
-    await expect(rail(page).getByRole('button', { name: 'API' })).toBeFocused();
-    await page.keyboard.press('Tab');
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
@@ -705,9 +729,9 @@ test.describe('explorer preview Services view', () => {
   const locate = (page: Page) => page.locator('button.sidebar-jump-current');
 
   test('the rail lists Services first with its glyph; selecting it shows one A to Z list with counts', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' });
     const services = rail(page).getByRole('button', { name: 'Services' });
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites']);
     await expect(services).toHaveAttribute('aria-pressed', 'false');
     const box = await services.boundingBox();
     expect(box!.width).toBe(64);
@@ -715,14 +739,13 @@ test.describe('explorer preview Services view', () => {
     // Each rail glyph is a lucide icon, inlined as a mask like the other glyphs.
     await expect(services.locator('.glyph')).toHaveClass(/glyph-services/);
     expect(await glyphIcon(services.locator('.glyph'))).toBe('layout-grid');
-    expect(await glyphIcon(rail(page).getByRole('button', { name: 'API' }).locator('.glyph'))).toBe('list-tree');
     expect(await glyphIcon(rail(page).getByRole('button', { name: 'Favorites' }).locator('.glyph'))).toBe('star');
 
     await services.click();
     await expect(services).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'services');
-    // The filter and Locate stay; the API view's section titles and Framework section are gone.
+    // The filter and Locate stay; the preview-off tree's section titles and Framework section are gone.
     await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
     await expect(locate(page)).toBeVisible();
     await expect(page.locator('.api-sidebar.services-view')).toBeVisible();
@@ -737,8 +760,8 @@ test.describe('explorer preview Services view', () => {
     expect(names[0].localeCompare('EKS (legacy)', undefined, { sensitivity: 'base' })).toBeLessThan(0);
     // Every closed row shows a count from the skeleton: no chunk is fetched for it.
     await expect(list(page).locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-count')).toHaveCount(names.length);
-    // The active page's service opens on load (the route's ancestors open, as in the API view); the others are closed
-    // and show their construct count from the skeleton, as `Name, N constructs`.
+    // The active page's service opens on load (the route's ancestors open, as in the preview-off tree); the others
+    // are closed and show their construct count from the skeleton, as `Name, N constructs`.
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'false');
     const snsCount = await countOf(serviceRow(page, 'SNS'));
@@ -817,7 +840,7 @@ test.describe('explorer preview Services view', () => {
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('padding-left', '14px');
     await expect(serviceRow(page, 'SQS').locator('.api-sidebar-text')).toHaveCSS('color', 'rgb(15, 20, 26)');
     // Closing a service hides its rows. Opening another and reloading keeps it open: the choice is stored
-    // (the active page's own service re-opens on load, as the API view reveals the page).
+    // (the active page's own service re-opens on load, as the preview-off tree reveals the page).
     await serviceRow(page, 'SQS').click();
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'false');
     await expect(sqs.locator('.api-sidebar-part')).toHaveCount(0);
@@ -828,12 +851,15 @@ test.describe('explorer preview Services view', () => {
     await dismissConsent(page);
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
     await expect(list(page).getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
-    // The Services view's SNS key is not the API view's: with SNS open here, the API view's SNS under its
-    // Services heading is still closed, and coming back finds SNS still open.
-    await rail(page).getByRole('button', { name: 'API' }).click();
-    const apiSns = page.getByRole('navigation', { name: 'API reference navigation' }).getByRole('button', { name: 'SNS' });
-    await expect(apiSns).toHaveAttribute('aria-expanded', 'false');
-    await rail(page).getByRole('button', { name: 'Services' }).click();
+    // The Services view's SNS key is not the preview-off tree's: with SNS open here, the tree's SNS under its
+    // Services heading is still closed, and turning the preview back on finds SNS still open.
+    await page.locator('.VPNavBar .settings-trigger').click();
+    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
+    const treeSns = page.getByRole('navigation', { name: 'API reference navigation' }).getByRole('button', { name: 'SNS' });
+    await expect(treeSns).toHaveAttribute('aria-expanded', 'false');
+    await page.locator('.VPNavBar .settings-trigger').click();
+    await page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true }).click();
+    await page.locator('.VPNavBar .settings-trigger').click();
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
     await serviceRow(page, 'SNS').click();
     await page.reload();
@@ -912,8 +938,9 @@ test.describe('explorer preview Services view', () => {
     await page.keyboard.press('Enter');
     await expect(tip).toBeVisible();
     await expect(list(page).locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group[aria-expanded="true"]')).toHaveCount(0);
-    // The API view has no dimmed state on the same page.
-    await rail(page).getByRole('button', { name: 'API' }).click();
+    // The preview-off tree has no dimmed state on the same page.
+    await page.locator('.VPNavBar .settings-trigger').click();
+    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
     await expect(locate(page)).not.toHaveAttribute('aria-disabled', /.*/);
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
   });
@@ -978,7 +1005,7 @@ test.describe('explorer preview Services view', () => {
 
   test('with the package nav style stored, the Services view still opens services from their chunks', async ({ page }) => {
     // The Services view always uses the service style's stores and chunk lookup; the stored package style
-    // applies to the API view alone.
+    // applies to the preview-off tree alone.
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', 'cdk-docs-nav-style': 'package' });
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     await expect(list(page).getByRole('link', { name: 'Queue (L2 construct)' })).toBeVisible();
@@ -989,12 +1016,13 @@ test.describe('explorer preview Services view', () => {
     await dismissConsent(page);
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
     await expect(list(page).getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
-    // The API view comes up in the stored package style.
-    await rail(page).getByRole('button', { name: 'API' }).click();
+    // The preview-off tree comes up in the stored package style.
+    await page.locator('.VPNavBar .settings-trigger').click();
+    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
     await expect(page.getByRole('navigation', { name: 'API reference navigation' }).getByRole('button', { name: 'API Reference' })).toBeVisible();
   });
 
-  test('the Services view keeps its own per-route scroll memory, apart from the API view\'s', async ({ page }) => {
+  test('the Services view keeps its own per-route scroll memory, apart from the preview-off tree\'s', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     await expect(list(page)).toBeVisible();
     // The on-load reveal scrolls the active row into view first; scroll away once it has landed.
@@ -1014,7 +1042,7 @@ test.describe('explorer preview Services view', () => {
         const entries: [string, number][] = raw ? JSON.parse(raw) : [];
         return entries.find(([path]) => path.endsWith('aws_sqs.Queue'))?.[1];
       }, key);
-    // The rAF-throttled save lands in the Services view's own store, not the API view's.
+    // The rAF-throttled save lands in the Services view's own store, not the preview-off tree's.
     await expect.poll(() => stored('cdk-docs-sidebar-scroll:services')).toBe(200);
     expect(await stored('cdk-docs-sidebar-scroll')).toBeUndefined();
     await page.reload();
@@ -1083,9 +1111,9 @@ test.describe('explorer preview Services view on a phone', () => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
     const views = page.getByRole('button', { name: /^Views/ });
-    await expect(views).toContainText('API');
+    await expect(views).toContainText('Services');
     await views.click();
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites']);
     await rail(page).getByRole('button', { name: 'Services' }).click();
     await expect(rail(page)).toBeHidden();
     await expect(views).toBeFocused();
@@ -1093,8 +1121,8 @@ test.describe('explorer preview Services view on a phone', () => {
     await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-services/);
     await expect(list(page)).toBeVisible();
 
-    // The rows are drawer rows like the API view's: 44px tall from responsive.css, with no overlay, so a tap near a
-    // row's bottom edge and a tap on the boundary between two construct rows both land on the upper row.
+    // The rows are drawer rows like the preview-off tree's: 44px tall from responsive.css, with no overlay, so a tap
+    // near a row's bottom edge and a tap on the boundary between two construct rows both land on the upper row.
     const sqs = list(page).getByRole('button', { name: /^SQS, / });
     await sqs.scrollIntoViewIfNeeded();
     const sqsBox = (await sqs.boundingBox())!;
@@ -1186,7 +1214,7 @@ test.describe('explorer preview Framework view', () => {
     expect(marker).toEqual({ left: '-3px', width: '3px' });
     expect(box.x).toBeLessThanOrEqual(selectedLabel.x);
 
-    // The filter and Locate stay; the API view's section titles are gone; no letter row, no index.
+    // The filter and Locate stay; the preview-off tree's section titles are gone; no letter row, no index.
     await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
     await expect(locate(page)).toBeVisible();
     await expect(page.locator('.api-sidebar.framework-view')).toBeVisible();
@@ -1402,7 +1430,7 @@ test.describe('explorer preview Framework view', () => {
     const starting = rows.findIndex((name) => !name.toLowerCase().startsWith('stack'));
     expect(rows.slice(starting).some((name) => name.toLowerCase().startsWith('stack'))).toBe(false);
     // A term matches a row's canonical text: a nested type shows its short label and matches on its owner-qualified
-    // name (`CfnStackSet.AutoDeploymentProperty`), kept in the link's title as in the API view.
+    // name (`CfnStackSet.AutoDeploymentProperty`), kept in the link's title as in the preview-off tree.
     const matched = await coreItem.getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''));
     for (const row of matched) expect(row.toLowerCase()).toContain('stack');
     await expect(core).toHaveAccessibleName(`Core, ${rows.length} matches`);
@@ -1911,8 +1939,8 @@ test.describe('explorer preview Framework view', () => {
     const note = page.locator('.api-sidebar > .api-sidebar-status');
     await expect(note).toHaveText('No matches in Triggers.');
     // A view switch clears the note: it belongs to the tree it was made in.
-    await rail(page).getByRole('button', { name: 'API' }).click();
-    await expect(rail(page).getByRole('button', { name: 'API' })).toHaveAttribute('aria-pressed', 'true');
+    await rail(page).getByRole('button', { name: 'Services' }).click();
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     await expect(note).toBeEmpty();
   });
 
@@ -2064,15 +2092,15 @@ test.describe('explorer preview Framework view', () => {
     await page.waitForTimeout(500);
     const outside = chunkRequests.slice(beforeFilter).filter((name) => !isFramework(name));
     expect(outside, 'no chunk outside the Framework section was fetched for the filter').toEqual([]);
-    // Switching to the API view with the filter still active loads what that tree needs: the SNS row appears.
-    await rail(page).getByRole('button', { name: 'API' }).click();
-    const api = page.getByRole('navigation', { name: 'API reference navigation' });
-    await expect(api.getByRole('link', { name: 'Topic (L2 construct)', exact: true })).toBeVisible();
-    expect(chunkRequests.slice(beforeFilter).some((name) => !isFramework(name)), 'the API view filter fetched the service chunks').toBe(true);
+    // Switching to the Services view with the filter still active loads what that list needs: the SNS row appears.
+    await rail(page).getByRole('button', { name: 'Services' }).click();
+    const services = page.getByRole('navigation', { name: 'Services' });
+    await expect(services.getByRole('link', { name: 'Topic (L2 construct)', exact: true })).toBeVisible();
+    expect(chunkRequests.slice(beforeFilter).some((name) => !isFramework(name)), 'the Services view filter fetched the service chunks').toBe(true);
   });
 
   // The head script repeats the allowed values, so every stored view the module accepts must come back before
-  // any bundle runs; the API view is the default and needs no stored value.
+  // any bundle runs.
   for (const view of ['services', 'framework', 'packages', 'favorites'] as const) {
     test(`the head script restores the stored ${view} view attribute before any bundle runs`, async ({ page }) => {
       await page.addInitScript(([preview, key, value]) => {
@@ -2164,12 +2192,12 @@ test.describe('explorer preview Packages view', () => {
     return names;
   };
 
-  test('the rail lists Packages between Framework and API with its glyph; the list starts from the skeleton alone', async ({
+  test('the rail lists Packages between Framework and Favorites with its glyph; the list starts from the skeleton alone', async ({
     page,
   }) => {
     const chunks = recordChunks(page);
     await open(page, { [PREVIEW_KEY]: 'on' });
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites']);
     const button = rail(page).getByRole('button', { name: 'Packages' });
     await expect(button).toHaveAttribute('aria-pressed', 'false');
     const box = (await button.boundingBox())!;
@@ -2604,7 +2632,7 @@ test.describe('explorer preview Packages view on a phone', () => {
     await page.locator('.VPLocalNav button.menu').click();
     const views = page.getByRole('button', { name: /^Views/ });
     await views.click();
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites']);
     await rail(page).getByRole('button', { name: 'Packages' }).click();
     await expect(rail(page)).toBeHidden();
     await expect(views).toBeFocused();
@@ -2644,8 +2672,10 @@ test.describe('explorer preview Packages view on a phone', () => {
 });
 
 test.describe('explorer rail on a short viewport', () => {
-  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). Five
-  // 56px buttons need 304px; below 400px of height they are 46px and fit in 254px.
+  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). Four
+  // 56px buttons need 246px, so both fit without the shrink; below 400px of height they are 46px and need 206px,
+  // which is what lets them fit 384x216 (a 1920x1080 screen at 500% zoom). Favorites then ends at 198px, so 160px
+  // of height clips it.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {
@@ -2658,12 +2688,13 @@ test.describe('explorer rail on a short viewport', () => {
   for (const viewport of [
     { width: 320, height: 256 },
     { width: 1280, height: 320 },
+    { width: 384, height: 216 },
   ]) {
-    test(`at ${viewport.width}x${viewport.height} all five rail buttons fit without scrolling`, async ({ page }) => {
+    test(`at ${viewport.width}x${viewport.height} all four rail buttons fit without scrolling`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await showRail(page, viewport.width);
       const buttons = rail(page).getByRole('button');
-      await expect(buttons).toHaveCount(5);
+      await expect(buttons).toHaveCount(4);
       for (const button of await buttons.all()) {
         const box = (await button.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
@@ -2677,12 +2708,12 @@ test.describe('explorer rail on a short viewport', () => {
   test('on a viewport shorter still the rail scrolls by wheel and by focus, with no scrollbar taking width', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 320, height: 200 });
+    await page.setViewportSize({ width: 320, height: 160 });
     await showRail(page, 320);
     const last = rail(page).getByRole('button', { name: 'Favorites' });
     const inView = async () => {
       const box = (await last.boundingBox())!;
-      return box.y >= 0 && box.y + box.height <= 200;
+      return box.y >= 0 && box.y + box.height <= 160;
     };
     expect(await inView()).toBe(false);
     // A pointer user: the wheel over the rail scrolls it.
@@ -2702,7 +2733,7 @@ test.describe('explorer rail on a short viewport', () => {
 
   test('in forced colors, where the gradient cue is gone, the rail shows its scrollbar', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
-    await page.setViewportSize({ width: 320, height: 200 });
+    await page.setViewportSize({ width: 320, height: 160 });
     await showRail(page, 320);
     await expect(rail(page)).toHaveCSS('scrollbar-width', 'auto');
     expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
@@ -2719,7 +2750,7 @@ test.describe('explorer rail on a short viewport', () => {
         return marker >= inner.left - 0.5 && b.right <= inner.right + 0.5 && b.width === 64;
       });
     });
-    expect(fit).toEqual([true, true, true, true, true]);
+    expect(fit).toEqual([true, true, true, true]);
   });
 
   // With no scrollbar, the edge shadow is the cue that more buttons sit off-screen; its strongest edge, blended over
@@ -2729,7 +2760,7 @@ test.describe('explorer rail on a short viewport', () => {
     ['dark', { 'vitepress-theme-appearance': 'dark' }],
   ] as const) {
     test(`in ${mode} mode the rail's edge cue is at least 3:1 against its surface`, async ({ page }) => {
-      await page.setViewportSize({ width: 320, height: 200 });
+      await page.setViewportSize({ width: 320, height: 160 });
       await page.addInitScript((entries) => {
         for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
       }, stored as Record<string, string>);
