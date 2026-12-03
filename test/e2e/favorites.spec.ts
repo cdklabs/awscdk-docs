@@ -3137,6 +3137,40 @@ test.describe('grouped favorites view', () => {
       ]);
     });
 
+    test('a tap, and a gesture the browser claims, carry nothing', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const order = await view(page).locator('.favorites-link-static').allInnerTexts();
+      const card = view(page).locator('.favorites-drag-card');
+
+      const title = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .locator('.favorites-link-static')
+        .boundingBox())!;
+      const point = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      // A tap is the commonest touch of all: the finger is gone long before
+      // the half second, so nothing may be lifted after it.
+      await send('touchStart', [{ ...point, id: 1 }]);
+      await send('touchEnd', []);
+      await page.waitForTimeout(600);
+      await expect(card).toHaveCount(0);
+
+      // A gesture the browser claims for itself, with no further touch event
+      // to read, says so with a pointercancel.
+      await send('touchStart', [{ ...point, id: 1 }]);
+      await page.evaluate(() =>
+        window.dispatchEvent(new PointerEvent('pointercancel', { pointerType: 'touch' })),
+      );
+      await page.waitForTimeout(600);
+      await expect(card).toHaveCount(0);
+      await send('touchCancel', []);
+
+      await expect(view(page).locator('.favorites-link-static')).toHaveText(order);
+    });
+
     test('a finger resting on a row control carries nothing', async ({ page }) => {
       await openDrawer(page);
       await view(page).getByRole('button', { name: 'Reorder' }).click();
