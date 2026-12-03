@@ -35,6 +35,7 @@ import {
   type FavoritesUndo,
 } from "./favorites";
 import { pageHref } from "./page-href";
+import { TOOLTIP_DISMISS_EVENT } from "./type-tooltips";
 // The rules only this component's markup matches. VitePress builds one
 // stylesheet for the site, so this is for reading, not for loading.
 import "./favorites-reorder.css";
@@ -154,7 +155,7 @@ const moveChord = computed(() =>
   shortcutShown.value ? "Alt+ArrowUp Alt+ArrowDown" : undefined,
 );
 
-/** How far the pointer travels before a press on a handle becomes a drag. */
+/** How far a pointer travels before a press becomes a drag. */
 const DRAG_SLOP = 4;
 
 /** How far the dragged card is inset from the left of the view's column. */
@@ -167,6 +168,12 @@ const DRAG_SPEED = 12;
 /** The same edge in Reorder mode, where a finger aims less precisely than a pointer. */
 const DRAG_EDGE_MODE = 48;
 
+/** How long a finger rests on a row in Reorder mode before it carries the row. */
+const HOLD_MS = 500;
+
+/** How far that finger may wander and still be resting, which is more than a pointer's slop. */
+const HOLD_SLOP = 10;
+
 /** The row being dragged, drawn as a card that follows the pointer. */
 const drag = ref<{ path: string; title: string; service?: string; x: number; y: number } | null>(null);
 /** Where the drop would land: an index inside a group, or a whole group when its heading takes it. */
@@ -174,6 +181,10 @@ const dropAt = ref<{ group: string; index: number } | null>(null);
 const dropGroup = ref<string | null>(null);
 
 let pending: { path: string; pointerId: number; y: number } | undefined;
+/** A finger resting on a row in Reorder mode, and the view its moves are read on. */
+let hold:
+  | { path: string; id: number; x: number; y: number; timer: number; view: HTMLElement }
+  | undefined;
 let scrollTimer: number | undefined;
 let drawerWatch: MutationObserver | undefined;
 
@@ -792,6 +803,18 @@ watch(reordering, (on) => {
 });
 
 /**
+ * The mode can end while a finger still holds or carries a row, by Escape, by
+ * Done, by the backdrop, by a widening window or by leaving the view. The row
+ * goes back: lifting the finger must not reorder a list that has left the mode.
+ * This runs before the title span is swapped back to a link.
+ */
+watch(reordering, (on) => {
+  if (!on && hold) {
+    cancelDrag();
+  }
+});
+
+/**
  * One press of an arrow button in Reorder mode. Focus stays on the button, or
  * crosses to its partner when the press used up the only direction left.
  */
@@ -832,14 +855,16 @@ function stepGroup(name: string, delta: -1 | 1): void {
 // ---------------------------------------------------------------------------
 
 /**
- * A press on a handle arms a drag; the drag itself starts once the pointer has
- * traveled, so a press that does not move leaves the row alone. One path
- * serves mouse, pen and touch, which is what pointer events are for.
+ * A press arms a drag; the drag itself starts once the pointer has traveled,
+ * so a press that does not move leaves the row alone. The handle takes this
+ * for every pointer type, and in Reorder mode the row itself takes it for all
+ * but touch, which goes through the hold.
  */
 function onHandleDown(event: PointerEvent, entry: FavoriteEntry): void {
   // A press while a row is already in hand is ignored, or a second finger on
   // another handle would steer the first row's card and drop it where it aimed.
-  if (pending) {
+  // A row carried by a hold counts as in hand too.
+  if (pending || hold) {
     return;
   }
   if (event.button !== 0 && event.pointerType === "mouse") {
@@ -882,6 +907,7 @@ function onDragMove(event: PointerEvent): void {
       x: cardLeft(),
       y: event.clientY,
     };
+    hideTooltip();
   }
   event.preventDefault();
   drag.value.y = event.clientY;
@@ -978,6 +1004,11 @@ function onDragUp(event: PointerEvent): void {
   if (pending && event.pointerId !== pending.pointerId) {
     return;
   }
+  dropRow();
+}
+
+/** The release: the row goes where it was aimed, and focus comes back to it. */
+function dropRow(): void {
   const current = drag.value;
   const target = dropAt.value;
   const group = dropGroup.value;
@@ -1064,10 +1095,173 @@ function endDrag(): void {
   dropGroup.value = null;
   window.clearInterval(scrollTimer);
   scrollTimer = undefined;
+  if (hold) {
+    window.clearTimeout(hold.timer);
+    hold.view.removeEventListener("touchmove", onHoldMove);
+    hold = undefined;
+  }
+  window.removeEventListener("touchstart", onHoldSecondFinger);
+  window.removeEventListener("touchend", onHoldEnd);
+  window.removeEventListener("touchcancel", cancelDrag);
   window.removeEventListener("pointermove", onDragMove);
   window.removeEventListener("pointerup", onDragUp);
   window.removeEventListener("pointercancel", cancelDrag);
   window.removeEventListener("keydown", onDragKey);
+}
+
+/**
+ * In Reorder mode a finger resting on a row carries it, as a press on the
+ * handle does: the whole row is a drag target there, and the handle is a 16px
+ * column to aim at. Outside the mode a long press stays the browser's own.
+ */
+function onRowTouchStart(event: TouchEvent, entry: FavoriteEntry): void {
+  if (!reordering.value || event.touches.length > 1 || hold || pending || drag.value) {
+    return;
+  }
+  if (controlUnder(event.target)) {
+    return;
+  }
+  const view = (event.currentTarget as HTMLElement).closest<HTMLElement>(".favorites-section");
+  const touch = event.touches[0];
+  if (!view || !touch) {
+    return;
+  }
+  hold = {
+    path: entry.path,
+    id: touch.identifier,
+    x: touch.clientX,
+    y: touch.clientY,
+    timer: window.setTimeout(holdFired, HOLD_MS),
+    view,
+  };
+  // Not passive: once the row is in hand these moves are the drag, and the
+  // browser must not scroll the list under the finger.
+  view.addEventListener("touchmove", onHoldMove, { passive: false });
+  window.addEventListener("touchstart", onHoldSecondFinger, { passive: true });
+  window.addEventListener("touchend", onHoldEnd);
+  window.addEventListener("touchcancel", cancelDrag);
+  // The browser taking the touch for a gesture of its own arrives here.
+  window.addEventListener("pointercancel", cancelDrag);
+  window.addEventListener("keydown", onDragKey);
+}
+
+/** The hold stood still long enough: the row leaves the list for the card. */
+function holdFired(): void {
+  const current = hold;
+  if (!current || drag.value) {
+    return;
+  }
+  // The mode can end under the resting finger, by Escape, by Done, by a
+  // widening window or by leaving the view, and the row is no target then.
+  if (!reordering.value) {
+    cancelDrag();
+    return;
+  }
+  const entry = favoritesStore()
+    .list()
+    .find((e) => e.path === current.path);
+  if (!entry) {
+    cancelDrag();
+    return;
+  }
+  drag.value = {
+    path: entry.path,
+    title: entry.title,
+    service: serviceOf(entry),
+    x: cardLeft(),
+    y: current.y,
+  };
+  hideTooltip();
+  aimDrop(current.x, current.y);
+}
+
+function onHoldMove(event: TouchEvent): void {
+  const current = hold;
+  // The finger that started the hold, which is not always the first in the list.
+  const touch = current
+    ? [...event.touches].find((point) => point.identifier === current.id)
+    : undefined;
+  if (!current || !touch) {
+    return;
+  }
+  if (!drag.value) {
+    // The finger traveled, or the browser has stopped letting this touch be
+    // canceled, which means it has taken it for a scroll: either way the
+    // touch was a scroll of the list all along.
+    if (!event.cancelable || Math.hypot(touch.clientX - current.x, touch.clientY - current.y) > HOLD_SLOP) {
+      cancelDrag();
+    }
+    return;
+  }
+  // A move the view can no longer cancel belongs to a scroll already running,
+  // so the row goes back rather than being carried over a moving list.
+  if (!event.cancelable) {
+    cancelDrag();
+    return;
+  }
+  event.preventDefault();
+  drag.value.y = touch.clientY;
+  aimDrop(touch.clientX, touch.clientY);
+  edgeScroll(touch.clientX, touch.clientY);
+}
+
+/**
+ * A second finger landing anywhere before the hold fires means a pinch or a
+ * two-finger scroll, not a move. Once the row is in hand the extra finger is
+ * ignored instead, as a second press on a handle is.
+ */
+function onHoldSecondFinger(event: TouchEvent): void {
+  if (hold && !drag.value && event.touches.length > 1) {
+    cancelDrag();
+  }
+}
+
+function onHoldEnd(event: TouchEvent): void {
+  const current = hold;
+  if (!current) {
+    return;
+  }
+  // Another finger lifting is not the release of the row in hand.
+  if (![...event.changedTouches].some((point) => point.identifier === current.id)) {
+    return;
+  }
+  if (drag.value) {
+    dropRow();
+    return;
+  }
+  cancelDrag();
+}
+
+/**
+ * In the mode a pointer takes the row as a drag target too: the title is text
+ * there, so a press on it arms the drag a press on the handle arms. A finger
+ * goes through the hold instead, which leaves the list scrollable.
+ */
+function onRowPointerDown(event: PointerEvent, entry: FavoriteEntry): void {
+  if (!reordering.value || event.pointerType === "touch") {
+    return;
+  }
+  if (controlUnder(event.target)) {
+    return;
+  }
+  onHandleDown(event, entry);
+}
+
+/** A control of the row's own in Reorder mode, which takes its press rather than the row. */
+function controlUnder(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(".favorites-handle, .favorites-step") !== null;
+}
+
+/** While a finger rests on a row the system menu stays shut, so the press can carry it. */
+function onRowMenu(event: Event): void {
+  if (hold) {
+    event.preventDefault();
+  }
+}
+
+/** An open type tooltip would cover the rows the drop is aimed at. */
+function hideTooltip(): void {
+  document.dispatchEvent(new Event(TOOLTIP_DISMISS_EVENT));
 }
 
 /** The row link focus should land on after `entry` goes: the next row, else the previous. */
@@ -1431,7 +1625,8 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
     return;
   }
   // A drag in hand is what Escape cancels first, before the mode it runs in.
-  if (event.key === "Escape" && (drag.value || pending)) {
+  // A finger resting on a row counts: the hold it armed is a drag to come.
+  if (event.key === "Escape" && (drag.value || pending || hold)) {
     event.preventDefault();
     event.stopPropagation();
     escapeUsed = true;
@@ -1532,7 +1727,7 @@ function cssEscape(value: string): string {
   <nav
     v-if="visible"
     class="favorites-section"
-    :class="{ 'favorites-grouped': viewShown }"
+    :class="{ 'favorites-grouped': viewShown, 'favorites-drag-live': drag !== null }"
     aria-label="Favorites"
     @keydown="onViewKey($event)"
     @keyup.esc="keepEscape($event)"
@@ -1586,7 +1781,7 @@ function cssEscape(value: string): string {
       >
         <span class="favorites-reorder-text">
           <span class="favorites-reorder-title">Reorder</span>
-          <span class="favorites-reorder-hint">Drag a handle, or use the arrow buttons</span>
+          <span class="favorites-reorder-hint">Drag a row, or use ↑ ↓</span>
         </span>
         <button type="button" class="favorites-reorder-done" @click="endReorder()">Done</button>
       </div>
@@ -1775,6 +1970,9 @@ function cssEscape(value: string): string {
                   dropAt.index === group.entries.length &&
                   group.entries.indexOf(entry) === group.entries.length - 1,
               }"
+              @touchstart.passive="onRowTouchStart($event, entry)"
+              @pointerdown="onRowPointerDown($event, entry)"
+              @contextmenu="onRowMenu($event)"
             >
               <span
                 v-if="!touchOnly || reordering"

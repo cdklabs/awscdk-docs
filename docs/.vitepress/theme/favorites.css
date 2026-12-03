@@ -170,7 +170,9 @@
     background-color 0.25s;
 }
 
-.favorites-remove:hover {
+/* The grouped view's ✕ matches this rule too, so it takes the same drag scope
+   as the grouped button rules: a pointer carrying a row paints nothing. */
+.favorites-section:not(.favorites-drag-live) .favorites-remove:hover {
   background-color: var(--vp-c-default-soft);
   color: var(--vp-c-text-1);
 }
@@ -235,12 +237,12 @@
   text-align: left;
 }
 
-.favorites-group-toggle:hover {
+.favorites-section:not(.favorites-drag-live) .favorites-group-toggle:hover {
   background-color: var(--vp-c-default-soft);
 }
 
 /* On the hover surface `--explorer-sub` drops to 6.34:1 in dark mode. */
-.favorites-group-toggle:hover :is(.favorites-group-count, .favorites-caret) {
+.favorites-section:not(.favorites-drag-live) .favorites-group-toggle:hover :is(.favorites-group-count, .favorites-caret) {
   color: var(--explorer-sub-hover);
 }
 
@@ -281,7 +283,10 @@
   border-radius: 4px;
 }
 
-.favorites-grouped .favorites-item:hover,
+/* While a row is in hand the view takes `favorites-drag-live`, and every hover
+   state of a row or a heading is off: the reader is aiming at the drop line,
+   not at the row the pointer happens to cross. */
+.favorites-grouped:not(.favorites-drag-live) .favorites-item:hover,
 .favorites-grouped .favorites-item:focus-within {
   background-color: var(--vp-c-default-soft);
 }
@@ -298,12 +303,12 @@
 
 /* The underline goes on the title span only: a decoration the `<a>` draws
    would run under the service name too, and no child can take it off. */
-.favorites-grouped .favorites-link:hover {
+.favorites-grouped:not(.favorites-drag-live) .favorites-link:hover {
   color: var(--vp-c-brand-2);
   text-decoration: none;
 }
 
-.favorites-grouped .favorites-link:hover .favorites-title {
+.favorites-grouped:not(.favorites-drag-live) .favorites-link:hover .favorites-title {
   text-decoration: underline;
 }
 
@@ -318,8 +323,9 @@
 
 /* On a hovered or focused row the surface is `--vp-c-default-soft`, where
    `--explorer-sub` is 6.34:1 in dark mode. */
-.favorites-grouped .favorites-item:is(:hover, :focus-within) .favorites-service,
-.favorites-link:hover .favorites-service {
+.favorites-grouped:not(.favorites-drag-live) .favorites-item:hover .favorites-service,
+.favorites-grouped .favorites-item:focus-within .favorites-service,
+.favorites-section:not(.favorites-drag-live) .favorites-link:hover .favorites-service {
   color: var(--explorer-sub-hover);
 }
 
@@ -341,18 +347,20 @@
   opacity: 0;
 }
 
-.favorites-item:hover .favorites-actions,
+/* Only the hover half is off during a drag: a row holding keyboard focus is a
+   fixed mark, not something the pointer crossed, and it keeps its ring. */
+.favorites-section:not(.favorites-drag-live) .favorites-item:hover .favorites-actions,
 .favorites-item:focus-within .favorites-actions,
-.favorites-group-head:hover .favorites-actions,
+.favorites-section:not(.favorites-drag-live) .favorites-group-head:hover .favorites-actions,
 .favorites-group-head:focus-within .favorites-actions,
 .favorites-actions[aria-expanded="true"],
-.favorites-item:hover .favorites-remove,
+.favorites-section:not(.favorites-drag-live) .favorites-item:hover .favorites-remove,
 .favorites-item:focus-within .favorites-remove {
   opacity: 1;
 }
 
-.favorites-actions:hover,
-.favorites-grouped .favorites-remove:hover {
+.favorites-section:not(.favorites-drag-live) .favorites-actions:hover,
+.favorites-grouped:not(.favorites-drag-live) .favorites-remove:hover {
   background-color: var(--vp-c-default-soft);
   color: var(--vp-c-text-1);
 }

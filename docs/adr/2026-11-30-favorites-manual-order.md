@@ -59,12 +59,29 @@ belongs to the browser's own link menu, and a tablet in landscape has no keys
 to press either. A window narrower than the drawer breakpoint gets the mode
 too, whatever it points with, because the head has no room there for the tools
 beside the heading; such a window leaves the mode when it widens past the
-breakpoint, where the handle and the keys take over. In the mode only the
-handle starts a drag: a browser reads `touch-action` when the touch starts and
-commits to a scroll on the first movement, so a press held anywhere on the row
-cannot drag it and leave the list scrollable by touch. The handle's edge for
-auto-scrolling is wider there, 48px against 40, because a finger aims less
-precisely than a pointer. Group headings have no handle in any of them: an open
+breakpoint, where the handle and the keys take over. In the mode the whole row is a drag
+target, not only the handle, which is a 16px column to aim at with a finger: a
+pointer drags the row from the press, and a finger drags it from a press held
+half a second. Touch waits because the list must stay scrollable: travel before
+the half second is a scroll and the hold is dropped. A resting finger is allowed
+10px, more than the 4px that arms a pointer's drag, because a hand on glass is
+never quite still. The browser decides when travel is reported at all: desktop
+Chromium, which the browser tests run, keeps a touch to itself until it leaves
+its own 15px slop, so there it decides first, while Chrome on Android takes the
+platform's touch slop, which is smaller, so the view's 10px decides. Half a
+second is also Chromium's own long-press time, which is why a row in the mode
+cancels the menu that press would open. A move the view is no longer allowed to
+cancel says the browser has taken that touch for a scroll: it drops an armed
+hold as travel does, and it sends back a row already in hand, so the view's own
+non-passive `touchmove` listener only ever holds the list still under a row the
+browser has left to it. Chromium is what this is measured on, over synthetic
+touch events. On a browser that commits to a scroll before any movement the
+hold still fires, because nothing has been reported by then, and the row goes
+back on the first move the view may no longer cancel; there the handle, which
+the mode draws on every screen, is the way to drag. In the mode a drag's edge
+for auto-scrolling is wider, 48px against 40, because a finger aims less
+precisely than a pointer. Outside the mode a long press stays the browser's
+own link menu. Group headings have no handle in any of them: an open
 group is too tall to aim at, and groups move rarely.
 
 **A reorder offers no Undo.** The same control moves the row on again, and a
