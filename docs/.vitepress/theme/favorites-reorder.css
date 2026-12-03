@@ -401,7 +401,9 @@
   padding-left: 2px;
 }
 
-.favorites-grouped .favorites-link.favorites-link-static:hover {
+/* One class more than the row's own hover rule, which took a `:not()` for the
+   drag, so stylesheet order cannot decide which of the two wins. */
+.favorites-grouped .favorites-item .favorites-link.favorites-link-static:hover {
   color: var(--vp-c-text-1);
   text-decoration: none;
 }

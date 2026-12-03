@@ -179,7 +179,9 @@ const dropGroup = ref<string | null>(null);
 
 let pending: { path: string; pointerId: number; y: number } | undefined;
 /** A finger resting on a row in Reorder mode, and the view its moves are read on. */
-let hold: { path: string; x: number; y: number; timer: number; view: HTMLElement } | undefined;
+let hold:
+  | { path: string; id: number; x: number; y: number; timer: number; view: HTMLElement }
+  | undefined;
 let scrollTimer: number | undefined;
 let drawerWatch: MutationObserver | undefined;
 
@@ -845,7 +847,8 @@ function stepGroup(name: string, delta: -1 | 1): void {
 function onHandleDown(event: PointerEvent, entry: FavoriteEntry): void {
   // A press while a row is already in hand is ignored, or a second finger on
   // another handle would steer the first row's card and drop it where it aimed.
-  if (pending) {
+  // A row carried by a hold counts as in hand too.
+  if (pending || hold) {
     return;
   }
   if (event.button !== 0 && event.pointerType === "mouse") {
@@ -1109,8 +1112,7 @@ function onRowTouchStart(event: TouchEvent, entry: FavoriteEntry): void {
   if (hold || pending || drag.value) {
     return;
   }
-  const target = event.target instanceof Element ? event.target : null;
-  if (target?.closest(".favorites-handle, .favorites-step, .favorites-actions, .favorites-remove")) {
+  if (controlUnder(event.target)) {
     return;
   }
   const view = (event.currentTarget as HTMLElement).closest<HTMLElement>(".favorites-section");
@@ -1120,6 +1122,7 @@ function onRowTouchStart(event: TouchEvent, entry: FavoriteEntry): void {
   }
   hold = {
     path: entry.path,
+    id: touch.identifier,
     x: touch.clientX,
     y: touch.clientY,
     timer: window.setTimeout(holdFired, HOLD_MS),
@@ -1159,7 +1162,10 @@ function holdFired(): void {
 
 function onHoldMove(event: TouchEvent): void {
   const current = hold;
-  const touch = event.touches[0];
+  // The finger that started the hold, which is not always the first in the list.
+  const touch = current
+    ? [...event.touches].find((point) => point.identifier === current.id)
+    : undefined;
   if (!current || !touch) {
     return;
   }
@@ -1176,7 +1182,15 @@ function onHoldMove(event: TouchEvent): void {
   edgeScroll(touch.clientX, touch.clientY);
 }
 
-function onHoldEnd(): void {
+function onHoldEnd(event: TouchEvent): void {
+  const current = hold;
+  if (!current) {
+    return;
+  }
+  // Another finger lifting is not the release of the row in hand.
+  if (![...event.changedTouches].some((point) => point.identifier === current.id)) {
+    return;
+  }
   if (drag.value) {
     dropRow();
     return;
@@ -1184,9 +1198,33 @@ function onHoldEnd(): void {
   cancelDrag();
 }
 
-/** In the mode a press carries the row, so the system menu stays shut. */
+/**
+ * In the mode a pointer takes the row as a drag target too: the title is text
+ * there, so a press on it arms the drag a press on the handle arms. A finger
+ * goes through the hold instead, which leaves the list scrollable.
+ */
+function onRowPointerDown(event: PointerEvent, entry: FavoriteEntry): void {
+  if (!reordering.value || event.pointerType === "touch") {
+    return;
+  }
+  if (controlUnder(event.target)) {
+    return;
+  }
+  onHandleDown(event, entry);
+}
+
+/** A control of the row's own, which takes its press rather than the row. */
+function controlUnder(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(".favorites-handle, .favorites-step, .favorites-actions, .favorites-remove") !==
+      null
+  );
+}
+
+/** While a finger rests on a row the system menu stays shut, so the press can carry it. */
 function onRowMenu(event: Event): void {
-  if (reordering.value) {
+  if (hold) {
     event.preventDefault();
   }
 }
@@ -1902,6 +1940,7 @@ function cssEscape(value: string): string {
                   group.entries.indexOf(entry) === group.entries.length - 1,
               }"
               @touchstart="onRowTouchStart($event, entry)"
+              @pointerdown="onRowPointerDown($event, entry)"
               @contextmenu="onRowMenu($event)"
             >
               <span

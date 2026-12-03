@@ -2419,6 +2419,35 @@ test.describe('grouped favorites view', () => {
   test.describe('narrow window with a pointer', () => {
     test.use({ viewport: { width: 375, height: 760 } });
 
+    test('a mouse drags a row in the mode from the row itself', async ({ page }) => {
+      await openView(page);
+      await page.locator('.VPLocalNav button.menu').click();
+      await expect(view(page).locator('.favorites-item').first()).toBeVisible();
+      await expect
+        .poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x)
+        .toBeGreaterThanOrEqual(0);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      // The bar says "Drag a row", and in the mode the title is text, so the
+      // press that starts a drag need not find the handle.
+      const title = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .locator('.favorites-link-static')
+        .boundingBox())!;
+      await page.mouse.move(title.x + title.width / 2, title.y + title.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(title.x + title.width / 2, title.y + title.height / 2 + 8);
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+
+      await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic'), 'bottom');
+      await page.mouse.up();
+
+      await expect(view(page).locator('.favorites-link-static')).toHaveText([
+        'Topic · SNS',
+        'Queue · SQS',
+        'Construct · constructs',
+      ]);
+    });
+
     test('Escape during a drag calls it off and leaves the drawer open', async ({ page }) => {
       await openView(page);
       await page.locator('.VPLocalNav button.menu').click();
@@ -2824,15 +2853,118 @@ test.describe('grouped favorites view', () => {
       const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
         touch.send('Input.dispatchTouchEvent', { type, touchPoints });
 
-      // The finger travels at once, so the touch is a scroll all along.
+      // The finger travels at once, so the touch is a scroll all along. It then
+      // rests past the half second, which the travel has already spent.
       await send('touchStart', [{ ...from, id: 1 }]);
       await send('touchMove', [{ x: from.x, y: from.y - 10, id: 1 }]);
       await send('touchMove', [{ x: from.x, y: from.y - 120, id: 1 }]);
+      await page.waitForTimeout(600);
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
       await send('touchEnd', []);
 
       await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
       await expect(view(page).locator('.favorites-link-static')).toHaveText(order);
       await expect.poll(() => sidebar.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    });
+
+    test('a second finger before the half second leaves the row alone', async ({ page }) => {
+      await openDrawer(page, MANY);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const order = await view(page).locator('.favorites-link-static').allInnerTexts();
+
+      const title = (await rowOf(page, MANY[0].path)
+        .locator('.favorites-link-static')
+        .boundingBox())!;
+      const other = (await rowOf(page, MANY[2].path).locator('.favorites-link-static').boundingBox())!;
+      const first = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+      const second = { x: other.x + other.width / 2, y: other.y + other.height / 2 };
+
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      // Two fingers are a pinch or a two-finger scroll, not a move.
+      await send('touchStart', [{ ...first, id: 1 }]);
+      await send('touchStart', [
+        { ...first, id: 1 },
+        { ...second, id: 2 },
+      ]);
+      await page.waitForTimeout(600);
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+
+      await send('touchEnd', []);
+      await expect(view(page).locator('.favorites-link-static')).toHaveText(order);
+    });
+
+    test('a second finger cannot steer or drop a row a hold carries', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      const held = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .locator('.favorites-link-static')
+        .boundingBox())!;
+      const grip = (await rowOf(page, '/v2/docs/constructs.Construct')
+        .locator('.favorites-handle')
+        .boundingBox())!;
+      const topic = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic').boundingBox())!;
+      const first = { x: held.x + held.width / 2, y: held.y + held.height / 2 };
+      const second = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      // The hold lifts Queue, and the finger stays inside its own row.
+      await send('touchStart', [{ ...first, id: 1 }]);
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+      await send('touchMove', [{ x: first.x, y: first.y + 6, id: 1 }]);
+
+      // The second finger presses another row's handle and aims below Topic,
+      // which is where Queue would land if that press took the drag over. Its
+      // lift is not the release of the row in hand either.
+      await send('touchStart', [
+        { x: first.x, y: first.y + 6, id: 1 },
+        { ...second, id: 2 },
+      ]);
+      await send('touchMove', [
+        { x: first.x, y: first.y + 6, id: 1 },
+        { x: topic.x + 40, y: topic.y + topic.height - 2, id: 2 },
+      ]);
+      // The line is still the one the first finger aims at, the gap it has not
+      // left, and not the gap below Topic the second finger is over.
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+      await expect(rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic')).toHaveClass(
+        /favorites-drop-above/,
+      );
+      await expect(rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic')).not.toHaveClass(
+        /favorites-drop-below/,
+      );
+
+      // Lifting the second finger is not the release of the row in hand. CDP
+      // ends every point at once, so this one lift is dispatched in the page.
+      await page.evaluate(() => {
+        const row = document.querySelector('[data-fav-row="/v2/docs/constructs.Construct"]')!;
+        const point = new Touch({ identifier: 2, target: row, clientX: 10, clientY: 10 });
+        const carried = new Touch({
+          identifier: 1,
+          target: document.querySelector('[data-fav-row="/v2/docs/aws-cdk-lib.aws_sqs.Queue"]')!,
+          clientX: 20,
+          clientY: 20,
+        });
+        window.dispatchEvent(
+          new TouchEvent('touchend', { changedTouches: [point], touches: [carried] }),
+        );
+      });
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+
+      // The first finger's own lift is what drops it, where it was aiming.
+      await send('touchEnd', []);
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link-static')).toHaveText([
+        'Queue · SQS',
+        'Topic · SNS',
+        'Construct · constructs',
+      ]);
     });
 
     test('outside the mode a press on a row carries nothing', async ({ page }) => {
