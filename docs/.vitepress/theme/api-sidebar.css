@@ -79,19 +79,20 @@
   color: var(--vp-c-text-2);
 }
 
-/* A fold row's own live line (its chunk loading or failed while filtering) sits under the row's label, past the
-   indent and the caret, so it reads as part of that row and not of the list around it. */
+/* A fold row's status line (its chunk loading or failed while filtering), not itself live, sits under the row's
+   label, past the indent and the caret, so it reads as part of that row and not of the list around it. The 4px on
+   top keeps the retry's focus ring (2px outline, 2px offset) clear of the sticky row button above. */
 .api-sidebar-row-status {
   margin: 0;
-  padding: 0 var(--density-sidebar-pad-x) var(--density-sidebar-pad-y);
+  padding: 4px var(--density-sidebar-pad-x) var(--density-sidebar-pad-y);
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 16px);
   font-size: 12px;
 }
 
-/* A live line that is mounted with nothing to say yet: a fold row's while its chunk is fetched in the background,
-   so a failure or a fetch the reader asks for is announced as a change, and a Framework library heading's once its
-   list is here, so a retry that lands is announced. Out of sight and taking no room (clipped, not `display: none`,
-   which would silence the live region). */
+/* A line that has nothing to show: a fold row's empty status line, its always clipped live twin (which speaks only
+   once the reader has asked that row for a fetch), and a loaded Framework library heading's live line, kept so a
+   retry that lands is announced. Out of sight and taking no room (clipped, not `display: none`, which would
+   silence a live region). */
 .api-sidebar-status-quiet {
   position: absolute;
   width: 1px;

@@ -122,11 +122,12 @@ watch(
 // While filtering, a fold row whose chunk is not here is closed and a click fetches it. The row carries a line
 // under its button for as long as the chunk is missing: `Could not load this list.` whenever the root has the
 // chunk in `failedChunks` (it says why the row is closed), `Loading…` while a fetch the reader asked for is in
-// flight, and empty (out of sight) while a background fetch runs. The button describes itself by the line while it
-// says something. The failure offers `Try again`, which fetches the way a click on the row does; the line turns to
-// `Loading…` and the button goes, so focus moves to the row's. The line itself is not live: a background failure
-// while the reader types would otherwise be announced once per kept row. A second, always clipped live line
-// speaks the same words once the reader has asked this row for a fetch, so a click or a retry is never silent.
+// flight, and empty (out of sight) while a background fetch runs with no failure noted. The button describes
+// itself by the line while it says something. The failure offers `Try again`, which fetches the way a click on the
+// row does; the line turns to `Loading…` and the button goes, so focus moves to the row's. The line itself is not
+// live: a background failure while the reader types would otherwise be announced once per kept row. A second,
+// always clipped live line speaks the same words once the reader has asked this row for a fetch, so a click or a
+// retry is never silent.
 const rowFetching = ref(false);
 const rowAsked = ref(false);
 const rowChunkFailed = computed(() => !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk));
@@ -295,8 +296,8 @@ onBeforeUnmount(() => {
        heading shows the sidebar's loading line rather than an empty list; once
        its fetch has failed, a failure line with a retry, since the heading
        itself is no control that would fetch again. The line is live and stays
-       mounted with the list, so every change is announced, including the list
-       landing after the reader's own retry. -->
+       mounted with the list, so a retry the reader asked for is announced when
+       the list lands while the library's title still holds focus. -->
   <li
     v-else-if="node.library"
     class="api-sidebar-item api-sidebar-library"
