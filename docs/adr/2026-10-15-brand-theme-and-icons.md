@@ -154,8 +154,8 @@ visual review.
 ### Monochrome UI glyphs as CSS masks
 
 Monochrome stroke glyphs in the chrome (theme, code, link, settings, clear,
-locate, back-to-top, density, API, favorites, Services, Framework and Packages controls, the Filter settings button, and the
-navigation filter's search icon) render as
+locate, back-to-top, density, API, favorites, Services, Framework and Packages controls, the
+Favorites reorder arrows and drag grip, the Filter settings button, and the navigation filter's search icon) render as
 CSS `mask-image`, not inline SVG. An empty `aria-hidden` span
 with class `.glyph .glyph-<name>` carries the mask; `background-color:
 currentColor` paints it, so each glyph follows the theme. `glyphs.css` declares
