@@ -8,6 +8,9 @@
  * skeleton, so a closed row shows it without loading the chunk) and the client (which lists the same rows once the
  * service is open), so the count on a closed row always equals the rows under `Constructs` once it is open.
  *
+ * It also holds the page-id and module-ownership rule (`rowPageId`, `moduleOf`, `moduleRowCounts`, `rowOwners`) that
+ * docgen's build-failing checks in `splitSidebarChunks` and the Packages view use.
+ *
  * Framework-free and dependency-free: docgen runs it in Node, the theme in the browser, and the tests in plain Node.
  */
 
@@ -125,7 +128,8 @@ export function moduleOf(id: string, modules: ReadonlySet<string>): string | und
  * The number of construct and type rows (every leaf with a `kind`; overviews and `Type index` rows are not
  * counted) each module owns in one section's items, by module id. The Packages view shows these counts on a closed
  * module row and on a package heading before any chunk is loaded, so docgen writes them into the served skeleton
- * under the same rule the client lists the rows by.
+ * by the ownership rule the client also uses (`moduleOf`, `rowPageId`). The client lists the rows with its own walk;
+ * `test/api-layout.test.ts` checks that each count equals the rows it lists.
  */
 export function moduleRowCounts(items: readonly SidebarRowNode[], modules: ReadonlySet<string>): Map<string, number> {
   const counts = new Map<string, number>();

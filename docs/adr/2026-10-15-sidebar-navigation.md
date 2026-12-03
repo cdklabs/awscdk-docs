@@ -200,7 +200,11 @@ VitePress sidebar shell:
   both roots and every section node with its text, collapse state, and a
   `modules` list of page-id stems (`<docId>[.<submodule>]`) it owns, and,
   on each Services section, a `count` of its construct rows (see the
-  [Services view ADR](./2026-11-28-explorer-services-view.md)) — but
+  [Services view ADR](./2026-11-28-explorer-services-view.md)), and, on
+  every section, `moduleRows`, one count per `modules` entry, with checks
+  that fail generation on a module id listed twice or rows no listed
+  module owns (see the
+  [Packages view ADR](./2026-12-03-explorer-packages-view.md)) — but
   no `items`; each section names its `chunk` instead. Each section's
   `items` live in `chunks/<name>.<hash>.js`. The canonical
   `docs/v2/sidebar.json` stays the full tree; the split is serving-only.
