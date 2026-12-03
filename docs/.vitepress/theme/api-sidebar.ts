@@ -13,7 +13,7 @@
  * be unit-tested in plain Node.
  */
 
-import { moduleOf, rowPageId, serviceRows } from '../../../src/sidebar-rows';
+import { decodeFactCounts, moduleOf, rowPageId, serviceRows, sumFactCounts } from '../../../src/sidebar-rows';
 
 export type ApiSidebarKind =
   | 'construct'
@@ -96,7 +96,7 @@ export interface ApiSidebarNode {
   /** Name of the chunk file holding this section's items, which the served skeleton omits. */
   readonly chunk?: string;
   /**
-   * A number shown at the row's right edge. On a Services section of the served skeleton, docgen's construct
+   * A number shown at the row's right edge. On a closed Services row, the construct rows its skeleton `facts`
    * count (`src/sidebar-rows.ts`); on the rows the list views derive (`servicesViewTree`, `frameworkViewTree`,
    * `packagesViewTree`), the row count of a part and of a kind group, a module row's type count, a Framework fold
    * row's (`Core`, a module) type rows, and the construct and type rows of a package heading or a package's module
@@ -134,10 +134,15 @@ export interface ApiSidebarNode {
    */
   readonly typeCount?: boolean;
   /**
-   * On a section of the served skeleton, one number per entry of `modules`: the construct and type rows that module
-   * owns, which the Packages view shows before any chunk is loaded.
+   * On a section of the served skeleton, one entry per entry of `modules`: the construct and type rows that module
+   * owns, counted per filter fact (`decodeFactCounts`), which the Packages view shows before any chunk is loaded.
    */
-  readonly moduleRows?: readonly number[];
+  readonly moduleFacts?: readonly string[];
+  /**
+   * On a Services section of the served skeleton, its construct rows counted per filter fact (`decodeFactCounts`),
+   * which the Services view shows on a closed row before its chunk is loaded.
+   */
+  readonly facts?: string;
   /**
    * A package heading of the Packages view (`aws-cdk-lib`, `@aws-cdk/aws-amplify-alpha`): a non-interactive heading
    * that pins while its rows scroll, over every row of the package. Its text is the package id, and it is the first
@@ -671,13 +676,28 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false)
 
 /**
  * The Services view's tree: the generated Services section's nodes, A to Z, each loaded one carrying the rows of
- * `serviceViewItems` and each unloaded one kept as the skeleton node (its `chunk` names the file to fetch, its
- * `count` is docgen's construct count). The service nodes are the roots, so a service's group key is its text and
+ * `serviceViewItems` and each unloaded one kept as the skeleton node (its `chunk` names the file to fetch) with the
+ * `count` its skeleton `facts` give. The service nodes are the roots, so a service's group key is its text and
  * the keys of its parts and their kind groups nest under it (`S3` › `Types` › `Others`), apart from the API view's
  * keys under `Services`.
  */
 export function servicesViewTree(nodes: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
-  return serviceNodes(nodes).map((service) => (isUnloadedChunk(service) ? service : serviceViewNode(service, flat)));
+  return serviceNodes(nodes).map((service) =>
+    isUnloadedChunk(service) ? closedServiceNode(service) : serviceViewNode(service, flat),
+  );
+}
+
+// A closed service row with its count, one per skeleton node, so an untouched row keeps its identity.
+const closedServiceNodes = new WeakMap<ApiSidebarNode, ApiSidebarNode>();
+
+function closedServiceNode(service: ApiSidebarNode): ApiSidebarNode {
+  if (service.facts === undefined) return service;
+  let node = closedServiceNodes.get(service);
+  if (!node) {
+    node = { ...service, count: sumFactCounts(decodeFactCounts(service.facts)) };
+    closedServiceNodes.set(service, node);
+  }
+  return node;
 }
 
 // The derived rows of a loaded service, by the service node. `withChunk` keeps every untouched node's identity,
@@ -1191,7 +1211,7 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
         entry = { modules: [] };
         packages.set(pkg, entry);
       }
-      const ref = { id, count: section.moduleRows?.[index] ?? 0, section };
+      const ref = { id, count: sumFactCounts(decodeFactCounts(section.moduleFacts?.[index])), section };
       if (id === pkg) entry.root = ref;
       else entry.modules.push(ref);
     });

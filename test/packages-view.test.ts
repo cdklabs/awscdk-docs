@@ -89,9 +89,9 @@ function skeleton(): ApiSidebarNode[] {
           text: 'aws-cdk-lib',
           chunk: 'lib.json',
           modules: ['aws-cdk-lib', 'aws-cdk-lib.pipelines'],
-          moduleRows: [5, 1],
+          moduleFacts: ['osn5', 'osn1'],
         },
-        { text: 'constructs', chunk: 'constructs.json', modules: ['constructs'], moduleRows: [1] },
+        { text: 'constructs', chunk: 'constructs.json', modules: ['constructs'], moduleFacts: ['osn1'] },
       ],
     },
     {
@@ -101,9 +101,9 @@ function skeleton(): ApiSidebarNode[] {
         {
           text: 'S3',
           chunk: 's3.json',
-          count: 4,
+          facts: 'osn4',
           modules: ['@aws-cdk_aws-s3tables-alpha', 'aws-cdk-lib.aws_s3', 'aws-cdk-lib.interfaces.aws_s3'],
-          moduleRows: [1, 6, 1],
+          moduleFacts: ['osn1', 'osn6', 'osn1'],
         },
       ],
     },

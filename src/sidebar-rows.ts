@@ -179,12 +179,12 @@ export function isHelperRow(node: SidebarRowNode, kindGroup: string | undefined)
 
 /**
  * The facts the Explorer's filter settings read from a row, as a three-letter key: the level class (`c` an L1 an L2
- * covers, `1` any other L1, `o` everything else), the stability (`s`table, `e`xperimental, `d`eprecated) and whether
+ * covers, `l` any other L1, `o` everything else), the stability (`s`table, `e`xperimental, `d`eprecated) and whether
  * it is a helper type (`y`, `n`). Counts on closed rows are kept per key, so the client sums the keys the settings
  * keep without loading a chunk.
  */
 export function rowFact(node: SidebarRowNode, kindGroup: string | undefined): string {
-  const level = node.level === 'L1' ? (node.covered ? 'c' : '1') : 'o';
+  const level = node.level === 'L1' ? (node.covered ? 'c' : 'l') : 'o';
   const stability = node.stability === 'deprecated' ? 'd' : node.stability === 'experimental' ? 'e' : 's';
   return `${level}${stability}${isHelperRow(node, kindGroup) ? 'y' : 'n'}`;
 }
@@ -238,4 +238,28 @@ export function moduleFactCounts(
     byModule.set(owner, list);
   }
   return new Map([...byModule].map(([id, rows]) => [id, factCounts(rows)]));
+}
+
+/**
+ * Fact counts as the served skeleton carries them: each key followed by its count (`csn2lsn8osn6`), the keys in
+ * {@link factCounts} order. An empty string is no rows.
+ */
+export function encodeFactCounts(counts: FactCounts): string {
+  return Object.entries(counts).map(([key, n]) => `${key}${n}`).join('');
+}
+
+const FACT_ENTRY = /([clo][sed][yn])(\d+)/g;
+
+/** Read {@link encodeFactCounts} back. */
+export function decodeFactCounts(encoded: string | undefined): FactCounts {
+  const counts: Record<string, number> = {};
+  for (const [, key, n] of (encoded ?? '').matchAll(FACT_ENTRY)) counts[key] = Number(n);
+  return counts;
+}
+
+/** The rows of some fact counts whose key `keep` accepts; every row when `keep` is absent. */
+export function sumFactCounts(counts: FactCounts, keep?: (key: string) => boolean): number {
+  let sum = 0;
+  for (const [key, n] of Object.entries(counts)) if (!keep || keep(key)) sum += n;
+  return sum;
 }

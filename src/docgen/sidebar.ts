@@ -12,7 +12,13 @@ import { FRAMEWORK_NAV, FrameworkNav } from './framework-nav.js';
 import { DEFAULT_LANGUAGE, Language, translateTypeName } from './languages.js';
 import { assemblyDocId, moduleReadmeLink } from './links.js';
 import { byLevelThenName } from './ordering.js';
-import { constructCount, moduleRowCounts, RowStability, rowOwners } from '../sidebar-rows.js';
+import {
+  constructFactCounts,
+  encodeFactCounts,
+  moduleFactCounts,
+  RowStability,
+  rowOwners,
+} from '../sidebar-rows.js';
 
 export interface SidebarItem {
   readonly text: string;
@@ -64,19 +70,21 @@ export interface SidebarItem {
   /** Page-id stems (`<docId>[.<submodule>]`) whose type and overview pages live under this section. Sections only. */
   readonly modules?: readonly string[];
   /**
-   * In the served skeleton, one number per entry of `modules`, in the same order: the construct and type rows that
-   * module owns (see `moduleRowCounts` in `src/sidebar-rows.ts`), so the Explorer's Packages view shows every
-   * package and module count without loading a chunk. Sections only.
+   * In the served skeleton, one entry per entry of `modules`, in the same order: the construct and type rows that
+   * module owns, counted per filter fact (`moduleFactCounts` and `encodeFactCounts` in `src/sidebar-rows.ts`), so
+   * the Explorer's Packages view shows every package and module count, under any filter settings, without loading
+   * a chunk. Sections only.
    */
-  readonly moduleRows?: readonly number[];
+  readonly moduleFacts?: readonly string[];
 
   /** In the served skeleton, the chunk file (`api-sidebar/chunks/<chunk>`) holding this section's `items`. */
   readonly chunk?: string;
   /**
-   * In the served skeleton, the number of construct rows of a Services section (see `src/sidebar-rows.ts`), so the
-   * Explorer's Services view shows it on a closed row without loading the chunk. Services sections only.
+   * In the served skeleton, the construct rows of a Services section counted per filter fact
+   * (`constructFactCounts` and `encodeFactCounts` in `src/sidebar-rows.ts`), so the Explorer's Services view shows
+   * the count on a closed row, under any filter settings, without loading the chunk. Services sections only.
    */
-  readonly count?: number;
+  readonly facts?: string;
   readonly items?: SidebarItem[];
 }
 
@@ -801,7 +809,8 @@ export function splitSidebarChunks(
       chunks.push({ chunk, items: items ?? [] });
       // The Explorer's Packages view shows each module's row count on a closed row and sums them on the package
       // heading, before any chunk is fetched.
-      const counts = moduleRowCounts(items ?? [], moduleIds);
+      // Counted per filter fact, so the counts follow the Explorer's filter settings.
+      const counts = moduleFactCounts(items ?? [], moduleIds);
       // The view reads a module's rows from the section that lists it, so a row (an Overview and a `Type index` row
       // included) owned by a module of another section, or by no module, would be in no row of the view and, for a
       // construct or type, in no count. Fail the build instead.
@@ -814,12 +823,14 @@ export function splitSidebarChunks(
       if (unowned.length > 0) {
         throw new Error(`sidebar section ${section.text} holds rows no module owns: ${unowned.slice(0, 5).join(', ')}`);
       }
-      const moduleRows = section.modules ? { moduleRows: section.modules.map((id) => counts.get(id) ?? 0) } : {};
+      const moduleFacts = section.modules
+        ? { moduleFacts: section.modules.map((id) => encodeFactCounts(counts.get(id) ?? {})) }
+        : {};
       // A service row in the Explorer's Services view shows its construct count while closed, before its chunk is
-      // fetched, so the skeleton carries the count under the same rule the client lists the rows by.
+      // fetched, so the skeleton carries the counts under the same rule the client lists the rows by.
       return root.text === SERVICES_SECTION
-        ? { ...rest, ...moduleRows, chunk, count: constructCount(items ?? []) }
-        : { ...rest, ...moduleRows, chunk };
+        ? { ...rest, ...moduleFacts, chunk, facts: encodeFactCounts(constructFactCounts(items ?? [])) }
+        : { ...rest, ...moduleFacts, chunk };
     }),
   }));
   const compactModules = encodePackageSidebarModules(packageModules, skeleton);

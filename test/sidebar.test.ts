@@ -1,6 +1,6 @@
 import { moduleReadmeLink } from '../src/docgen/links.js';
 import { assemblyOwner, buildPackageSidebarModules, buildServiceSidebar, CONSTRUCTS_SECTION, encodePackageSidebarModules, frameworkSectionCompare, frameworkSectionName, FRAMEWORK_SECTION, isConstructsPackage, isCore, isEventsSubmodule, isPackageServiceModule, isServiceSubmodule, packageSidebarKind, resourceStem, sectionName, SERVICES_SECTION, serviceSubmodule, shortTypeName, SidebarEntry, SidebarItem, splitSidebarChunks } from '../src/docgen/sidebar.js';
-import { constructCount } from '../src/sidebar-rows.js';
+import { constructCount, decodeFactCounts, sumFactCounts } from '../src/sidebar-rows.js';
 
 function entry(overrides: Partial<SidebarEntry>): SidebarEntry {
   return {
@@ -1950,7 +1950,7 @@ describe('section modules and splitSidebarChunks', () => {
     expect(skeletonSections.find((s) => s.text === 'Amplify')!.chunk).toBe('amplify');
   });
 
-  test('every Services section carries its construct count; Framework sections carry none', () => {
+  test('every Services section carries its construct rows by filter fact; Framework sections carry none', () => {
     const tree = buildServiceSidebar([
       ...entries,
       // A second S3 resource with an L1 and an L2 plus supporting types, so the count spans resources and
@@ -1963,9 +1963,10 @@ describe('section modules and splitSidebarChunks', () => {
     const { skeleton, chunks } = splitSidebarChunks(tree);
     const services = skeleton.find((r) => r.text === SERVICES_SECTION)!.items!;
     const framework = skeleton.find((r) => r.text === FRAMEWORK_SECTION)!.items!;
-    expect(services.find((s) => s.text === 'S3')!.count).toBe(3);
-    expect(services.find((s) => s.text === 'SNS')!.count).toBe(1);
-    expect(framework.every((s) => s.count === undefined)).toBe(true);
+    const count = (text: string) => sumFactCounts(decodeFactCounts(services.find((s) => s.text === text)!.facts));
+    expect(count('S3')).toBe(3);
+    expect(count('SNS')).toBe(1);
+    expect(framework.every((s) => s.facts === undefined)).toBe(true);
     // The count is the number of construct rows the client lists once the chunk is open: the leaves outside
     // kind groups (overview pages excluded) plus the leaves of a `Constructs` kind group.
     const s3 = chunks.find((c) => c.chunk === 's3')!.items;
@@ -1973,7 +1974,7 @@ describe('section modules and splitSidebarChunks', () => {
     expect(s3[0]).toEqual({ text: 'Overview', link: expect.any(String) });
   });
 
-  test('every section carries one row count per module id, by the longest module id that prefixes a page', () => {
+  test('every section carries the rows of each module id by filter fact, by the longest module id that prefixes a page', () => {
     const tree = buildServiceSidebar([
       ...entries,
       moduleEntry({ name: 'CfnBucket', kind: 'Construct (L1)', link: '/v2/docs/aws-cdk-lib.aws_s3.CfnBucket' }),
@@ -1983,7 +1984,9 @@ describe('section modules and splitSidebarChunks', () => {
     const sections = skeleton.flatMap((root) => root.items ?? []);
     const rows = (text: string) => {
       const section = sections.find((s) => s.text === text)!;
-      return Object.fromEntries(section.modules!.map((id, i) => [id, section.moduleRows![i]]));
+      return Object.fromEntries(
+        section.modules!.map((id, i) => [id, sumFactCounts(decodeFactCounts(section.moduleFacts![i]))]),
+      );
     };
     // The overview pages are not counted; the `interfaces` page goes to its own module, not to `aws-cdk-lib`.
     expect(rows('S3')).toEqual({ 'aws-cdk-lib.aws_s3': 3, 'aws-cdk-lib.interfaces.aws_s3': 1 });

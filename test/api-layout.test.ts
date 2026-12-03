@@ -19,7 +19,7 @@ import { assetHash } from '../src/docgen/asset-hash.js';
 import { generateDocs } from '../src/docgen/index.js';
 import { renderExpandableProps, renderTypeMetadata, TypeMetadataRow } from '../src/docgen/layout.js';
 import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from '../src/framework-view.js';
-import { constructCount } from '../src/sidebar-rows.js';
+import { constructCount, decodeFactCounts, sumFactCounts } from '../src/sidebar-rows.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -110,27 +110,28 @@ describe('API page layout', () => {
       expect(sections.every((s: any) => s.items === undefined && typeof s.chunk === 'string')).toBe(true);
       expect(new Set(sections.map((s: any) => s.chunk)).size).toBe(sections.length);
       // Putting every chunk back yields exactly the canonical tree. The skeleton's own additions come off first:
-      // the package table on the first root, and the construct `count` on every Services section (the Explorer's
-      // Services view shows it on a closed row); Framework sections carry none; and the module row counts on every
-      // section (the Explorer's Packages view shows them before any chunk is loaded).
+      // the package table on the first root, and the construct `facts` on every Services section (the Explorer's
+      // Services view counts them on a closed row); Framework sections carry none; and the module `moduleFacts` on
+      // every section (the Explorer's Packages view counts them before any chunk is loaded).
       const rebuilt = skeleton.map(({ packageModules: _packageModules, ...root }: any) => ({
         ...root,
-        items: root.items.map(({ chunk, count: _count, moduleRows: _moduleRows, ...section }: any) => ({
+        items: root.items.map(({ chunk, facts: _facts, moduleFacts: _moduleFacts, ...section }: any) => ({
           ...section,
           items: JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', chunk), 'utf-8')),
         })),
       }));
       expect(rebuilt).toEqual(generated);
-      expect(skeleton[0].items.every((s: any) => s.count === undefined)).toBe(true);
-      expect(skeleton[1].items.every((s: any) => typeof s.count === 'number' && s.count >= 0)).toBe(true);
+      expect(skeleton[0].items.every((s: any) => s.facts === undefined)).toBe(true);
+      expect(skeleton[1].items.every((s: any) => typeof s.facts === 'string')).toBe(true);
       // The count is the number of construct rows the client lists once the chunk is open: the rows of the
       // `Constructs` part the Services view builds from the generated chunk (none for a service without one).
       // Docgen and the client share the rule (src/sidebar-rows.ts); this pins the two on the generated data.
       for (const section of skeleton[1].items) {
         const items = JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', section.chunk), 'utf-8'));
         const listed = serviceViewItems(items).find((node: any) => node.text === 'Constructs')?.count ?? 0;
-        expect(section.count).toBe(listed);
-        expect(section.count).toBe(constructCount(items));
+        const count = sumFactCounts(decodeFactCounts(section.facts));
+        expect(count).toBe(listed);
+        expect(count).toBe(constructCount(items));
       }
     });
 
@@ -254,7 +255,7 @@ describe('API page layout', () => {
       test('the skeleton carries a row count and a chunk for every module', () => {
         const sections = readSkeleton().flatMap((root) => root.items!);
         for (const section of sections) {
-          expect(section.moduleRows).toHaveLength(section.modules!.length);
+          expect(section.moduleFacts).toHaveLength(section.modules!.length);
           expect(typeof section.chunk).toBe('string');
         }
         // A module id is listed by exactly one section, so its rows sit in exactly one chunk.
@@ -304,16 +305,16 @@ describe('API page layout', () => {
       const gzip = (value: unknown): number => gzipSync(JSON.stringify(value)).length;
       // Each field is bounded against a baseline with the other stripped too, so neither gives the other headroom.
       // The Packages view's module row counts ride in the same skeleton every reader downloads.
-      const withoutModuleRows = skeleton.map((root: any) => ({
+      const withoutModuleFacts = skeleton.map((root: any) => ({
         ...root,
-        items: root.items.map(({ moduleRows: _moduleRows, ...section }: any) => section),
+        items: root.items.map(({ moduleFacts: _moduleFacts, ...section }: any) => section),
       }));
-      const withoutBoth = withoutModuleRows.map(({ packageModules: _packageModules, ...root }: any) => root);
-      expect(gzip(withoutModuleRows)).toBeLessThanOrEqual(gzip(withoutBoth) * 1.1);
+      const withoutBoth = withoutModuleFacts.map(({ packageModules: _packageModules, ...root }: any) => root);
+      expect(gzip(withoutModuleFacts)).toBeLessThanOrEqual(gzip(withoutBoth) * 1.1);
       // The module row counts are bounded per module id. The per-id cost varies with the package mix, and this
       // four-package build is the only one checked; the ADR holds the measured figures.
       const moduleIds = skeleton.flatMap((root: any) => root.items).flatMap((section: any) => section.modules ?? []);
-      expect((gzip(skeleton) - gzip(withoutModuleRows)) / moduleIds.length).toBeLessThanOrEqual(1.9);
+      expect((gzip(skeleton) - gzip(withoutModuleFacts)) / moduleIds.length).toBeLessThanOrEqual(3.5);
 
       const chunksDir = join(publicDir, 'api-sidebar', 'chunks');
       const sizes = readdirSync(chunksDir).map((file) => {
