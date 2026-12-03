@@ -262,7 +262,7 @@ describe('API page layout', () => {
         expect(new Set(ids).size).toBe(ids.length);
       });
 
-      test('the first render needs no chunk: every heading, module row and count is there', () => {
+      test('the skeleton alone gives every package heading, module row and count', () => {
         const view = packagesViewTree(readSkeleton());
         expect(view.map((pkg) => pkg.text)).toEqual([
           'aws-cdk-lib',
