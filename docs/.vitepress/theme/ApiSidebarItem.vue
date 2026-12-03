@@ -398,13 +398,14 @@ onBeforeUnmount(() => {
     :style="packageStyle"
     :data-package="node.text"
   >
-    <p ref="titleEl" :id="libraryId" class="api-sidebar-package-title" tabindex="-1">
+    <!-- A real heading, so screen readers can move between packages by heading. -->
+    <h2 ref="titleEl" :id="libraryId" class="api-sidebar-package-title" tabindex="-1">
       <span class="api-sidebar-package-name"
         >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
       ><span v-if="countNoun !== undefined" class="api-sidebar-count"
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
       >
-    </p>
+    </h2>
     <p v-if="node.ownChunk" ref="ownStatusEl" class="api-sidebar-status" role="status">
       <template v-if="libraryFailed"
         >Could not load this list.

@@ -1944,6 +1944,9 @@ test.describe('explorer preview Packages view', () => {
     await expect(title).toHaveCSS('font-weight', '700');
     await expect(title).toHaveCSS('min-height', '32px');
     await expect(title).toHaveAttribute('tabindex', '-1');
+    // A real heading, so a screen reader moves between packages by heading.
+    await expect(list(page).getByRole('heading', { level: 2, name: /^aws-cdk-lib, \d+ types$/ })).toBeVisible();
+    await expect(list(page).getByRole('heading', { name: /^@aws-cdk\/aws-codestar-alpha, / })).toHaveCount(1);
     expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
     const libCount = await countOf(title);
     expect(libCount).toBeGreaterThan(20000);

@@ -104,9 +104,10 @@ export interface ApiSidebarNode {
    */
   readonly count?: number;
   /**
-   * A part of an open service in the Services view (`Modules`, `Constructs`, `Types`), or a Core group or the
-   * `Modules` sub-heading of the Framework view: a non-interactive sub-heading whose rows are always visible and
-   * sit at the part's own depth. Client-derived only.
+   * A part of an open service in the Services view (`Modules`, `Constructs`, `Types`), a Core group or the
+   * `Modules` sub-heading of the Framework view, or a `Constructs`, `Types` or `Modules` sub-heading of a package or
+   * an open module in the Packages view: a non-interactive sub-heading whose rows are always visible and sit at the
+   * part's own depth. Client-derived only.
    */
   readonly part?: boolean;
   /** A module row of the Services view: the overview link of a service's other module, named by its id. */
@@ -126,8 +127,8 @@ export interface ApiSidebarNode {
    */
   readonly subtext?: string;
   /**
-   * A fold row whose `count` is a number of type rows (`Core`, a Framework module), so it reads `Core, 329
-   * types` rather than as a service's construct count. Client-derived only.
+   * A fold row whose `count` is a number of type rows (`Core`, a Framework module, a Packages module row), so it
+   * reads `Core, 329 types` rather than as a service's construct count. Client-derived only.
    */
   readonly typeCount?: boolean;
   /**
