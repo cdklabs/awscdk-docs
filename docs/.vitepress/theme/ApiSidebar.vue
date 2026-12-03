@@ -468,32 +468,26 @@ function loadFrameworkChunks(retry = false) {
   }
   for (const name of names) {
     const landing = !chunkItems.has(name);
-    loadChunk(name).then(
-      () => {
-        if (
-          landing &&
-          frameworkView.value &&
-          frameworkRevealedPath !== activePath.value &&
-          treeHasLink(frameworkTree.value, activePath.value, base.value)
-        ) {
-          frameworkRevealedPath = activePath.value;
-          syncActive();
-          nextTick(() => {
-            const container = findScrollContainer();
-            if (!container || scrollMemory.value.get(activePath.value) !== undefined) return;
-            if (rootEl.value?.contains(document.activeElement)) return;
-            scrollActiveIntoView(container);
-          });
-        }
-        if (!failedChunks.value.has(name)) return;
-        const next = new Set(failedChunks.value);
-        next.delete(name);
-        failedChunks.value = next;
-      },
-      () => {
-        failedChunks.value = new Set([...failedChunks.value, name]);
-      },
-    );
+    // `loadChunkNoted` notes the outcome in `failedChunks` and resolves either way, so a landing is one that put
+    // the chunk's items in the tree.
+    void loadChunkNoted(name).then(() => {
+      if (
+        landing &&
+        chunkItems.has(name) &&
+        frameworkView.value &&
+        frameworkRevealedPath !== activePath.value &&
+        treeHasLink(frameworkTree.value, activePath.value, base.value)
+      ) {
+        frameworkRevealedPath = activePath.value;
+        syncActive();
+        nextTick(() => {
+          const container = findScrollContainer();
+          if (!container || scrollMemory.value.get(activePath.value) !== undefined) return;
+          if (rootEl.value?.contains(document.activeElement)) return;
+          scrollActiveIntoView(container);
+        });
+      }
+    });
   }
 }
 
