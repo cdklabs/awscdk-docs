@@ -3671,6 +3671,67 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).getByRole('button', { name: 'New group' })).toHaveCount(0);
     });
 
+    /** Every match is the given lucide icon in a size-by-size box. */
+    async function expectGlyphs(glyphs: Locator, icon: string, size: number, count: number): Promise<void> {
+      await expect(glyphs).toHaveCount(count);
+      for (const glyph of await glyphs.all()) {
+        expect(await glyphIcon(glyph)).toBe(icon);
+        expect(await glyph.boundingBox()).toMatchObject({ width: size, height: size });
+      }
+    }
+
+    test('the Reorder, arrow and grip glyphs are lucide icons at their own sizes', async ({ page }) => {
+      await openDrawer(page);
+      const reorder = view(page).getByRole('button', { name: 'Reorder' });
+      await expectGlyphs(reorder.locator('.glyph'), 'arrow-up-down', 12, 1);
+
+      await reorder.click();
+      await expectGlyphs(view(page).locator('.favorites-step .glyph-move-up'), 'chevron-up', 14, 5);
+      await expectGlyphs(view(page).locator('.favorites-step .glyph-move-down'), 'chevron-down', 14, 5);
+      await expectGlyphs(view(page).locator('.favorites-item .favorites-handle .glyph'), 'grip-vertical', 16, 3);
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
+      await expectGlyphs(view(page).locator('.favorites-drag-card .glyph'), 'grip-vertical', 16, 1);
+    });
+
+    test('in forced colors the arrows and the grip keep their control color', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await openDrawer(page);
+      const canvas = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.color = 'Canvas';
+        document.body.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      });
+      /** Each glyph's mask ink, which must be its own text color and not the canvas. */
+      const inks = async (glyphs: Locator) => {
+        const painted = await glyphs.evaluateAll((els) =>
+          els.map((el) => {
+            const style = getComputedStyle(el);
+            return { ink: style.backgroundColor, text: style.color };
+          }),
+        );
+        expect(painted.length).toBeGreaterThan(0);
+        for (const { ink, text } of painted) {
+          expect(ink).toBe(text);
+          expect(ink).not.toBe(canvas);
+        }
+        return painted.map(({ ink }) => ink);
+      };
+      await inks(view(page).locator('.favorites-reorder .glyph'));
+
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const [dead] = await inks(view(page).locator('.favorites-step[aria-disabled="true"] .glyph'));
+      const [live] = await inks(view(page).locator('.favorites-step:not([aria-disabled]) .glyph'));
+      expect(dead).not.toBe(live);
+      await inks(view(page).locator('.favorites-item .favorites-handle .glyph'));
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
+      await inks(view(page).locator('.favorites-drag-card .glyph'));
+    });
+
     test('the two tools share the line under the heading, left aligned', async ({ page }) => {
       await openDrawer(page);
       // One read of all three: the drawer slides in, so boxes taken at
