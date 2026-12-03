@@ -2967,33 +2967,50 @@ test.describe('grouped favorites view', () => {
       await expect.poll(() => sidebar.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
     });
 
-    test('a trembling finger still carries the row, a drifting one does not', async ({ page }) => {
+    test('a resting finger is allowed 10px of wander, and no more', async ({ page }) => {
       await openDrawer(page, MANY);
       await view(page).getByRole('button', { name: 'Reorder' }).click();
-
-      const title = (await rowOf(page, MANY[0].path)
-        .locator('.favorites-link-static')
-        .boundingBox())!;
-      const from = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
       const card = view(page).locator('.favorites-drag-card');
 
       const touch = await page.context().newCDPSession(page);
       const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
         touch.send('Input.dispatchTouchEvent', { type, touchPoints });
 
-      // 8px never reaches the page: the browser keeps a touch to itself until
-      // it leaves its own slop, so a hand that is not quite still still holds.
-      await send('touchStart', [{ ...from, id: 1 }]);
-      await send('touchMove', [{ x: from.x, y: from.y - 8, id: 1 }]);
+      /**
+       * Travel the view hears about, whatever the browser's own slop keeps to
+       * itself: the move is dispatched in the page, so this measures the hold's
+       * tolerance rather than Chromium's input pipeline.
+       */
+      const wander = (by: number) =>
+        rowOf(page, MANY[0].path).evaluate((row, travel) => {
+          const box = row.getBoundingClientRect();
+          const point = new Touch({
+            identifier: 1,
+            target: row,
+            clientX: box.x + 60,
+            clientY: box.y + box.height / 2 - travel,
+          });
+          row.closest('.favorites-section')!.dispatchEvent(
+            new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [point] }),
+          );
+        }, by);
+
+      const press = async () => {
+        const box = (await rowOf(page, MANY[0].path).boundingBox())!;
+        await send('touchStart', [{ x: box.x + 60, y: box.y + box.height / 2, id: 1 }]);
+      };
+
+      // A hand on glass is never quite still, and 6px is still resting.
+      await press();
+      await wander(6);
       await page.waitForTimeout(600);
       await expect(card).toBeVisible();
       await send('touchCancel', []);
       await expect(card).toHaveCount(0);
 
-      // 20px does reach it, which is past the 4px the hold allows, so the
-      // touch is a scroll of the list instead.
-      await send('touchStart', [{ ...from, id: 1 }]);
-      await send('touchMove', [{ x: from.x, y: from.y - 20, id: 1 }]);
+      // 14px is a finger setting off, so the touch is the list's own scroll.
+      await press();
+      await wander(14);
       await page.waitForTimeout(600);
       await expect(card).toHaveCount(0);
       await send('touchCancel', []);
@@ -3103,6 +3120,30 @@ test.describe('grouped favorites view', () => {
         'Topic · SNS',
         'Construct · constructs',
       ]);
+    });
+
+    test('a hold closes an open type preview', async ({ page }) => {
+      await openDrawer(page);
+      const tooltip = page.locator('#api-type-tooltip');
+
+      // In the mode a row title is a span, so the preview open over the list
+      // comes from a link on the page behind it.
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      await page.locator('.vp-doc a[href*="/v2/docs/aws-cdk-lib.aws_sqs.IQueue"]').first().focus();
+      await expect(tooltip).toHaveAttribute('aria-hidden', 'false', { timeout: 15_000 });
+
+      const title = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .locator('.favorites-link-static')
+        .boundingBox())!;
+      const touch = await page.context().newCDPSession(page);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: title.x + title.width / 2, y: title.y + title.height / 2, id: 1 }],
+      });
+
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+      await expect(tooltip).toHaveAttribute('aria-hidden', 'true');
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     });
 
     test('the system menu stays shut only while a finger holds a row', async ({ page }) => {

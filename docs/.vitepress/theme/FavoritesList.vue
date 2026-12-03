@@ -171,6 +171,9 @@ const DRAG_EDGE_MODE = 48;
 /** How long a finger rests on a row in Reorder mode before it carries the row. */
 const HOLD_MS = 500;
 
+/** How far that finger may wander and still be resting, which is more than a pointer's slop. */
+const HOLD_SLOP = 10;
+
 /** The row being dragged, drawn as a card that follows the pointer. */
 const drag = ref<{ path: string; title: string; service?: string; x: number; y: number } | null>(null);
 /** Where the drop would land: an index inside a group, or a whole group when its heading takes it. */
@@ -1169,7 +1172,7 @@ function onHoldMove(event: TouchEvent): void {
   }
   if (!drag.value) {
     // The finger traveled, so the touch was a scroll of the list all along.
-    if (Math.hypot(touch.clientX - current.x, touch.clientY - current.y) > DRAG_SLOP) {
+    if (Math.hypot(touch.clientX - current.x, touch.clientY - current.y) > HOLD_SLOP) {
       cancelDrag();
     }
     return;

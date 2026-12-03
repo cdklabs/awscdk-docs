@@ -63,11 +63,11 @@ breakpoint, where the handle and the keys take over. In the mode the whole row i
 target, not only the handle, which is a 16px column to aim at with a finger: a
 pointer drags the row from the press, and a finger drags it from a press held
 half a second. Touch waits because the list must stay scrollable: travel before
-the half second is a scroll and the hold is dropped. The view drops it at 4px,
-and the browser decides when travel is reported at all — Chromium keeps a touch
-to itself until it leaves a slop of its own, about 15px, so in practice a hand
-that is not quite still still carries the row and a finger that sets off to
-scroll does not. When the hold does fire the finger has not traveled, so the
+the half second is a scroll and the hold is dropped. A resting finger is allowed
+10px, more than the 4px that arms a pointer's drag, because a hand on glass is
+never quite still; the browser decides when travel is reported at all, and
+Chromium keeps a touch to itself until it leaves a slop of its own, about 15px,
+so there it usually decides first. When the hold does fire the finger has not traveled, so the
 view's own non-passive `touchmove` listener can still cancel the scroll the
 first movement would start. Chromium is what this is measured on, over
 synthetic touch events; a browser that commits to a scroll before any movement
