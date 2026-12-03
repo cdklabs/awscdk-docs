@@ -329,6 +329,26 @@ watch(
   },
   { flush: "post", immediate: true },
 );
+// When a package's own rows land, they take the loading line's place above the module rows. If keyboard focus is on a
+// row under the package's `Modules` (a reader who tabbed past the loading line), the sidebar scrolls by what was
+// inserted, so the focused row stays where it is on screen. Otherwise the rows appear in place of the line, as any
+// list that loads does.
+watch(
+  () => props.node.ownChunk,
+  (now, previous) => {
+    if (!previous || now || !packageEl.value) return;
+    const focused = document.activeElement;
+    const modules = packageEl.value.querySelector(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Modules"]');
+    if (!(focused instanceof HTMLElement) || !modules?.contains(focused)) return;
+    const before = focused.getBoundingClientRect().top;
+    nextTick(() => {
+      const container = ctx.findScrollContainer();
+      if (!container || !focused.isConnected) return;
+      container.scrollTop += focused.getBoundingClientRect().top - before;
+    });
+  },
+  { flush: "pre" },
+);
 const packageStyle = computed(() => ({
   "--api-sidebar-depth": props.depth,
   ...(packageHeadingHeight.value !== undefined

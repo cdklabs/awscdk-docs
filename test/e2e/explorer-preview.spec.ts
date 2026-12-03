@@ -1968,8 +1968,9 @@ test.describe('explorer preview Packages view', () => {
     const restColor = await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color);
     await sns.hover();
     await expect.poll(() => sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color)).not.toBe(restColor);
-    // The first render fetched no chunk but the page's own (`aws_sqs`, which opens for the page). The `sqs` entry is
-    // the control that the listener sees chunk requests at all. With the reader at `aws_sqs`, the pinned
+    // On the Queue page, whose row is far down the list, showing the view fetched no chunk but the page's own
+    // (`aws_sqs`, which opens for the page). The `sqs` entry is the control that the listener sees chunk requests at
+    // all. With the reader at `aws_sqs`, the pinned
     // `aws-cdk-lib` heading fetched nothing: its own rows load only when their place is in view.
     expect(chunks).toContain('sqs');
     expect(chunks.every((name) => name === 'sqs')).toBe(true);
@@ -2023,6 +2024,34 @@ test.describe('explorer preview Packages view', () => {
     // The package's own constructs: L2 first.
     const first = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Constructs"] .api-sidebar-level').first();
     await expect(first).toHaveAttribute('data-level', 'L2');
+  });
+
+  test('a focused module row stays in place when the package own rows land above it', async ({ page }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const lib = pkg(page, 'aws-cdk-lib');
+    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
+    const first = lib.locator('.api-sidebar-part[data-part="Modules"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group').first();
+    await first.focus();
+    const before = (await first.boundingBox())!;
+    release();
+    await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeAttached();
+    await expect(first).toBeFocused();
+    const title = lib.locator('.api-sidebar-package-title');
+    await expect
+      .poll(async () => {
+        const after = (await first.boundingBox())!;
+        const t = (await title.boundingBox())!;
+        const viewport = page.viewportSize()!;
+        return Math.abs(after.y - before.y) <= 1 && after.y >= t.y + t.height - 0.5 && after.y + after.height <= viewport.height;
+      })
+      .toBe(true);
   });
 
   test('a failed package own chunk shows a retry that fetches it', async ({ page }) => {
