@@ -656,8 +656,8 @@ export function frameworkChunks(nodes: readonly ApiSidebarNode[]): string[] {
 }
 
 /**
- * Whether the Framework view is missing a list that holds the current page's row: the page is owned by a Framework
- * chunk, and that chunk or the `aws-cdk-lib` chunk (which brings the module rows under the `AWS CDK Library`
+ * Whether a Framework list the current page depends on failed: the page is owned by a Framework chunk (`constructs`
+ * included), and that chunk or the `aws-cdk-lib` chunk (which brings the module rows under the `AWS CDK Library`
  * heading) is in `failed`. A scoped `@aws-cdk/` package's page is owned by the `aws-cdk-lib` chunk in the API tree
  * but is no row of the view, so it never counts: the control is dimmed for it because the page is not in the view,
  * not because a list failed.

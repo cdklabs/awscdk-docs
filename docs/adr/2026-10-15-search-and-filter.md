@@ -241,7 +241,9 @@ floating listbox:
   for is in flight; that line is not live, so a background failure is not
   announced once per kept row, and the root's one live line speaks the same
   words (clipped, since the row shows them) only once the reader has asked
-  the row for a fetch; opening the row or its `Try again` fetches the chunk
+  the row for a fetch, then `List loaded.` when the rows come while focus is
+  still on the row (cleared once focus leaves it); opening the row or its
+  `Try again` fetches the chunk
   (joining a fetch in flight) rather than folding it; when the rows come and
   none match, the row goes with its line and with focus on it, so the root's
   own live line says `No matches in <row>.` and focus returns to the filter

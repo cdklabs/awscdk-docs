@@ -1746,13 +1746,17 @@ test.describe('explorer preview Framework view', () => {
     release!();
     await expect(rowStatus).toContainText('Could not load this list.');
     await expect(rowLive).toHaveText('Could not load this list.');
-    // A click on the row fetches once more; the rows come, the lines go, and the filter applies to them.
+    // A click on the row fetches once more; the rows come, the row's line goes, the filter applies to them, and the
+    // landing is confirmed while focus is still on the row (as the library heading's `List loaded.` is), then
+    // cleared once focus leaves the row.
     mode = 'pass';
     await triggers.click();
     await expect(triggers).toHaveAttribute('aria-expanded', 'true');
     await expect(rowStatus).toHaveCount(0);
-    await expect(rowLive).toBeEmpty();
+    await expect(rowLive).toHaveText('List loaded.');
     await expect(triggers).not.toHaveAttribute('aria-describedby');
+    await filter.focus();
+    await expect(rowLive).toBeEmpty();
     await expect(foldItem(page, 'Triggers').getByRole('link', { name: 'TriggerProps', exact: true })).toBeVisible();
     await expect(triggers).toHaveAccessibleName('Triggers, triggers, 1 match');
     // With the rows here, a term none of them matches is reported as such.
@@ -1800,6 +1804,32 @@ test.describe('explorer preview Framework view', () => {
     await expect(core).toHaveAttribute('aria-expanded', 'false');
     await expect(note).toBeEmpty();
     await expect(filter).not.toBeFocused();
+  });
+
+  test('a fetched row pruned while focus is elsewhere leaves no note and no stale Loading…', async ({ page }) => {
+    // The reader clicks the held Triggers row, moves on to the filter, and the rows land with no match: the row
+    // goes without a word (focus was not in it), and the `Loading…` it wrote to the root's line goes with it.
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const triggers = foldRow(page, 'Triggers');
+    const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.fill('Stack');
+    await expect(triggers).toBeVisible();
+    const note = page.locator('.api-sidebar > .api-sidebar-status');
+    await triggers.click();
+    await expect(note).toHaveText('Loading…');
+    await filter.focus();
+    await expect.poll(() => release !== undefined).toBe(true);
+    release!();
+    await expect(triggers).toHaveCount(0);
+    await expect(note).toBeEmpty();
+    await expect(filter).toBeFocused();
   });
 
   test('a row kept unsearched that a background fetch then prunes under focus leaves the same note', async ({ page }) => {

@@ -784,8 +784,11 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(sns).toBeFocused();
       await expect(sns).toHaveAttribute('aria-expanded', 'true');
       await expect(status).toHaveCount(0);
-      await expect(live).toBeEmpty();
+      // The landing is confirmed while focus is on the row, and cleared once focus leaves it.
+      await expect(live).toHaveText('List loaded.');
       await expect(item.getByText('Topic', { exact: true }).first()).toBeVisible();
+      await filterInput(page).focus();
+      await expect(live).toBeEmpty();
       expect(await storedRaw(page)).toBeNull();
     });
   });

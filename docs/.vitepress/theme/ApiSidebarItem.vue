@@ -144,15 +144,26 @@ const rowButtonId = computed(() => `api-sidebar-row-button-${key.value.replace(/
 watch([() => isUnloadedChunk(props.node), rowChunkFailed, () => ctx.filtering.value], ([unloaded, failed, on]) => {
   if (!unloaded || failed || !on) rowFetching.value = false;
   if ((!unloaded || !on) && rowAsked.value) {
-    // The rows came, or the filter ended: the row has nothing more to say.
+    // The rows came, or the filter ended. A landing is confirmed as the library heading's is (`List loaded.`)
+    // while focus is still on the row's button, where the click or the retry put it; the note goes when focus
+    // leaves the row, so it is not read later as current news. Otherwise the row has nothing more to say.
     rowAsked.value = false;
-    ctx.announceFilter("");
+    const landed = !unloaded && on && !!itemEl.value?.contains(document.activeElement);
+    rowLoadedNote.value = landed;
+    ctx.announceFilter(landed ? "List loaded." : "");
   }
 });
 watch(rowLine, (line) => {
   if (!rowAsked.value || line === undefined) return;
   ctx.announceFilter(line === "loading" ? "Loading…" : "Could not load this list.");
 });
+// Whether the root's live line holds this row's `List loaded.`; cleared with the note when focus leaves the row.
+const rowLoadedNote = ref(false);
+function onRowFocusOut(event: FocusEvent) {
+  if (!rowLoadedNote.value || itemEl.value?.contains(event.relatedTarget as Node | null)) return;
+  rowLoadedNote.value = false;
+  ctx.announceFilter("");
+}
 
 // The active language's display label: flips in place on a language switch while
 // the key, link target, and filter stay on the canonical `node.text`.
@@ -270,6 +281,9 @@ watch(
 onBeforeUnmount(() => {
   if (headingEl.value) ctx.unwatchHeading(headingEl.value);
   if (itemEl.value) ctx.sticky.unregister(itemEl.value);
+  // A row that goes mid-fetch (its rows came and none matched, with focus elsewhere) must not leave its `Loading…`
+  // in the root's line; the pruned-row note below, if any, is shown ahead of the announcement anyway.
+  if (rowAsked.value || rowLoadedNote.value) ctx.announceFilter("");
   // A row kept unsearched while filtering goes when its rows come and none match: focus was inside it (a click, the
   // retry, or a Tab onto the closed row while a background fetch ran), so the root says so and puts focus back on
   // the filter. The row's node is the one last rendered, so it is still the unloaded one; any other item that goes
@@ -367,7 +381,7 @@ onBeforeUnmount(() => {
       />
     </ul>
   </li>
-  <li v-else ref="itemEl" class="api-sidebar-item" :style="{ '--api-sidebar-depth': depth }" :data-depth="depth" :data-kind-group="node.kindGroup ? '' : undefined" :data-active-parent="activeParent ? '' : undefined">
+  <li v-else ref="itemEl" class="api-sidebar-item" :style="{ '--api-sidebar-depth': depth }" :data-depth="depth" :data-kind-group="node.kindGroup ? '' : undefined" :data-active-parent="activeParent ? '' : undefined" @focusout="onRowFocusOut">
     <button
       v-if="isGroup"
       ref="headingEl"
