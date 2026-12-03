@@ -53,25 +53,47 @@ export function filterWords(text: string): string[] {
   return text.toLowerCase().split(/\s+/).filter(Boolean);
 }
 
-/** A group name's parts: lowercased, a leading `aws_` or `aws-` dropped, split at spaces, `_`, `.` and `-`. */
+/**
+ * A group name's parts: lowercased, a leading `interfaces.` and then a leading `aws_` or `aws-` dropped, split at
+ * spaces, `_`, `.` and `-`. So a Packages module `interfaces.aws_s3` has the parts `s3`, like `aws_s3`.
+ */
 export function groupNameParts(name: string): string[] {
   return name
     .toLowerCase()
+    .replace(/^interfaces\./, '')
     .replace(/^aws[_-]/, '')
     .split(/[\s_.-]+/)
     .filter(Boolean);
 }
 
+// Words that name a structural submodule, not a service: alone they name no group, or hundreds would match.
+const STRUCTURAL_WORDS = new Set(['interfaces', 'mixins', 'events']);
+
+/** The words a group name answers to: its whole lowercased name (`aws_s3`, `interfaces.aws_s3`) and its first part. */
+function nameKeys(name: string): string[] {
+  const whole = name.toLowerCase();
+  const first = groupNameParts(name)[0];
+  return [...(STRUCTURAL_WORDS.has(whole) ? [] : [whole]), ...(first ? [first] : [])];
+}
+
+/** Whether one of the named words names a group by this name: its whole name or its first part. */
+export function namesGroup(name: string, named: ReadonlySet<string>): boolean {
+  return nameKeys(name).some((key) => named.has(key));
+}
+
 /** The words that name a group of the view: its whole name (`s3` for `S3`) or the first part of it (`S3 Express`). */
 export function groupWords(words: readonly string[], groupNames: readonly string[]): Set<string> {
-  const firstParts = new Set(groupNames.map((name) => groupNameParts(name)[0]).filter(Boolean));
-  return new Set(words.filter((word) => firstParts.has(word)));
+  const keys = new Set(groupNames.flatMap(nameKeys));
+  return new Set(words.filter((word) => keys.has(word)));
 }
 
 function groupRank(names: readonly string[], named: ReadonlySet<string>, holdsExact: boolean): 1 | 2 | 3 | 4 {
-  const all = names.map(groupNameParts);
-  if (all.some((parts) => parts.length === 1 && named.has(parts[0]))) return 1;
-  if (all.some((parts) => parts.length > 1 && named.has(parts[0]))) return 2;
+  const whole = (name: string) => {
+    const parts = groupNameParts(name);
+    return named.has(name.toLowerCase()) || (parts.length === 1 && named.has(parts[0]));
+  };
+  if (names.some(whole)) return 1;
+  if (names.some((name) => named.has(groupNameParts(name)[0] ?? ''))) return 2;
   return holdsExact ? 3 : 4;
 }
 
@@ -112,7 +134,7 @@ export function rankResults<R extends ResultRow>(
   const ranked: RankedGroup<R>[] = [];
   for (const group of groups) {
     const names = [group.name, ...(group.aliases ?? [])];
-    const groupNamed = names.some((name) => named.has(groupNameParts(name)[0] ?? ''));
+    const groupNamed = names.some((name) => namesGroup(name, named));
     const matches = group.rows.filter((row) => {
       const name = lower(row);
       if (nameWords.length > 0) return holdsAll(name, nameWords);

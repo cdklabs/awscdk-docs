@@ -162,17 +162,20 @@ function onKeydown(e: KeyboardEvent) {
       <FilterSettings v-if="showsFilterSettings" />
     </div>
     <!-- The list views' filter result: the rows shown and, as a button that opens the menu, the matches the
-         Filter settings hide. Live, so a change of text or settings is announced. -->
-    <p v-if="resultStatus" class="filter-status-line" role="status">
-      <span>{{ resultStatus.shown }} {{ resultStatus.shown === 1 ? "match" : "matches" }}</span>
-      <button
-        v-if="resultStatus.hidden > 0"
-        type="button"
-        class="filter-status-hidden"
-        @click="openFilterSettings(true)"
-      >
-        {{ resultStatus.hidden }} hidden by filter settings
-      </button>
+         Filter settings hide. Live, so a change of text or settings is announced; the region is mounted empty
+         beforehand, since one inserted with its text already in it is not reliably read. -->
+    <p v-if="showsFilterSettings" class="filter-status-line" role="status">
+      <template v-if="resultStatus">
+        <span>{{ resultStatus.shown }} {{ resultStatus.shown === 1 ? "match" : "matches" }}</span>
+        <button
+          v-if="resultStatus.hidden > 0"
+          type="button"
+          class="filter-status-hidden"
+          @click="openFilterSettings(true)"
+        >
+          {{ resultStatus.hidden }} hidden by filter settings
+        </button>
+      </template>
     </p>
     <div class="nav-filter-status">
       <p class="nav-filter-hint" aria-live="polite">

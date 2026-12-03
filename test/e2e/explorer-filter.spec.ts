@@ -175,7 +175,8 @@ test.describe('ranked filter results', () => {
 
   test('the status line counts the matches and opens the menu on the ones the settings hide', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
-    await expect(status(page)).toHaveCount(0);
+    // Mounted empty before the filter starts, so the first count is a change the live region announces.
+    await expect(status(page)).toBeEmpty();
     await filter(page).fill('queue');
     await expect(status(page)).toHaveAttribute('role', 'status');
     await expect(status(page)).toContainText(/^\d+ match(es)?/);
@@ -236,6 +237,12 @@ test.describe('Filter settings on a phone', () => {
     expect(await page.locator('.VPSidebar').evaluate((el) => (el as HTMLElement).inert)).toBe(true);
     const done = menu(page).getByRole('button', { name: 'Done' });
     expect((await done.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Tab wraps inside the modal sheet, both ways.
+    await done.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(menu(page).getByRole('button', { name: 'Reset to defaults' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(done).toBeFocused();
     await done.click();
     await expect(menu(page)).toBeHidden();
     await expect(button(page)).toBeFocused();

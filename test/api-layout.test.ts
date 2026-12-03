@@ -33,6 +33,10 @@ import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from '../src/framework-view.
 import { constructCount, decodeFactCounts, serviceRows, sumFactCounts } from '../src/sidebar-rows.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
+// Gzip growth the filter facts may add: the row facts to the chunks (largest and all), the Services `facts` to the
+// skeleton. The ADR holds the figures measured on the full module set.
+const FACTS_CHUNK_FACTOR = 1.05;
+const SERVICE_FACTS_FACTOR = 1.08;
 
 /**
  * Strip CSS comments before any selector lookup. A selector named in the prose
@@ -433,8 +437,12 @@ describe('API page layout', () => {
 
         test('Overview rows never match, and a deprecated match sorts after the others of its group', () => {
           const tree = loadedTree();
-          const view = rankedListView(servicesViewTree(tree, true), 'bucket', everything);
+          // The name of a deprecated row, so the text matches at least one deprecated row.
+          const word = rows(servicesViewTree(tree, true)).find((row) => row.stability === 'deprecated')!.text.toLowerCase();
+          const view = rankedListView(servicesViewTree(tree, true), word, everything);
           expect(rows(view.nodes).some((row) => !row.kind && row.text === 'Overview')).toBe(false);
+          // Some match is deprecated, so the order below is really checked.
+          expect(rows(view.nodes).some((row) => row.stability === 'deprecated')).toBe(true);
           for (const group of view.nodes) {
             const deprecated = group.items!.map((row) => row.stability === 'deprecated');
             expect(deprecated).toEqual([...deprecated].sort((a, b) => Number(a) - Number(b)));
@@ -457,6 +465,32 @@ describe('API page layout', () => {
           expect(rows(codestar.items!).map((row) => row.link)).toEqual(
             rows(whole.items!).filter((row) => row.kind).map((row) => row.link),
           );
+          // With deprecated rows shown, a named package's lists still put them last.
+          const wholeLib = rankedListView(packagesViewTree(tree, true), 'aws-cdk-lib', everything).nodes
+            .find((node) => node.text === 'aws-cdk-lib')!;
+          const lists = [
+            wholeLib.items!.filter((node) => !node.items),
+            ...wholeLib.items!.filter((node) => node.items).map((node) => node.items!),
+          ];
+          expect(lists.some((list) => list.some((row) => row.stability === 'deprecated'))).toBe(true);
+          for (const list of lists) {
+            const deprecated = list.map((row) => row.stability === 'deprecated');
+            expect(deprecated).toEqual([...deprecated].sort((a, b) => Number(a) - Number(b)));
+          }
+        });
+
+        test("Packages: a module's whole id keeps every row of it, and its service's name keeps its interfaces", () => {
+          const tree = loadedTree();
+          const lib = (text: string) =>
+            rankedListView(packagesViewTree(tree, true), text, everything).nodes.find((node) => node.text === 'aws-cdk-lib')!;
+          const modulesOf = (heading: ApiSidebarNode) => heading.items!.filter((node) => node.items).map((node) => node.text);
+          // The flat tree lists each module as one fold row under its package heading.
+          const s3 = packagesViewTree(tree, true)
+            .find((node) => node.text === 'aws-cdk-lib')!
+            .items!.find((node) => node.text === 'aws_s3' && node.items)!;
+          const named = lib('aws_s3').items!.find((node) => node.text === 'aws_s3')!;
+          expect(named.items!.length).toBe(rows(s3.items!).filter((row) => row.kind).length);
+          expect(modulesOf(lib('s3'))).toEqual(expect.arrayContaining(['aws_s3', 'interfaces.aws_s3']));
         });
 
         test('the end line counts the Packages rows the Services view does not show', () => {
@@ -500,10 +534,25 @@ describe('API page layout', () => {
           ...node,
           ...(items ? { items: strip(items) } : {}),
         }));
-        return { full: gzip(chunk), base: gzip(strip(chunk)) };
+        // The row filter facts are bounded on their own, against a baseline without them and with everything else.
+        const stripFacts = (nodes: any[]): any[] =>
+          nodes.map(({ stability: _s, covered: _c, helper: _h, items, ...node }) => ({
+            ...node,
+            ...(items ? { items: stripFacts(items) } : {}),
+          }));
+        return { full: gzip(chunk), base: gzip(strip(chunk)), withoutFacts: gzip(stripFacts(chunk)) };
       });
       const largest = sizes.reduce((left, right) => right.full > left.full ? right : left);
       expect(largest.full).toBeLessThanOrEqual(largest.base * 1.1);
+      const total = (key: 'full' | 'withoutFacts') => sizes.reduce((sum, size) => sum + size[key], 0);
+      expect(largest.full).toBeLessThanOrEqual(largest.withoutFacts * FACTS_CHUNK_FACTOR);
+      expect(total('full')).toBeLessThanOrEqual(total('withoutFacts') * FACTS_CHUNK_FACTOR);
+      // The Services `facts` strings ride in the skeleton too.
+      const withoutServiceFacts = skeleton.map((root: any) => ({
+        ...root,
+        items: root.items.map(({ facts: _facts, ...section }: any) => section),
+      }));
+      expect(gzip(skeleton)).toBeLessThanOrEqual(gzip(withoutServiceFacts) * SERVICE_FACTS_FACTOR);
     });
 
     test('a section names the page stems it owns so the client can pick its chunk from the page path', () => {

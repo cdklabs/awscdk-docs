@@ -14,7 +14,7 @@
  */
 
 import { type FilterSettings, keepsFact } from './explorer-filter-rules';
-import { filterWords, groupNameParts, groupWords, rankResults, type ResultRow } from './explorer-filter-results';
+import { filterWords, groupWords, namesGroup, rankResults, type ResultRow } from './explorer-filter-results';
 import {
   addFactCounts,
   decodeFactCounts,
@@ -1547,7 +1547,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
       (fold) =>
         fold.items === undefined &&
         ((fold.typeCount && !fold.packageModule) ||
-          [groupName(fold), fold.subtext ?? ''].some((name) => named.has(groupNameParts(name)[0] ?? ''))),
+          [groupName(fold), ...(fold.subtext ? [fold.subtext] : [])].some((name) => namesGroup(name, named))),
     );
     return [...ranked, ...waiting];
   };
@@ -1563,16 +1563,20 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     return { nodes: ranked, shown, hidden, links };
   }
   // A word that names a package keeps every row of it, as in the unfiltered Packages view (`namesPackage`): every
-  // row the settings keep, its own rows A to Z by the row rules and its modules A to Z.
+  // row the settings keep, in the view's order with deprecated rows last, its own rows first and then its modules.
+  const notDeprecatedFirst = (rows: readonly RankedRow[]): RankedRow[] => [
+    ...rows.filter((row) => !row.deprecated),
+    ...rows.filter((row) => row.deprecated),
+  ];
   const everyRow = (heading: ApiSidebarNode): ApiSidebarNode[] => {
     const own = rowsOf(heading.items ?? []);
-    const kept = own.filter((row) => row.kept);
+    const kept = notDeprecatedFirst(own.filter((row) => row.kept));
     shown += kept.length;
     hidden += own.length - kept.length;
     const folds = (heading.items ?? []).filter(isFold).flatMap((fold) => {
       if (fold.items === undefined) return [fold];
       const rows = rowsOf(fold.items);
-      const keep = rows.filter((row) => row.kept);
+      const keep = notDeprecatedFirst(rows.filter((row) => row.kept));
       shown += keep.length;
       hidden += rows.length - keep.length;
       return keep.length > 0 ? [{ ...fold, items: show(keep), count: keep.length }] : [];

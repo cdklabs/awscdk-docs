@@ -21,7 +21,8 @@ describe('filter words and group names', () => {
   test("a group name drops a leading aws_ or aws- and splits at spaces, '_', '.' and '-'", () => {
     expect(groupNameParts('S3 Express')).toEqual(['s3', 'express']);
     expect(groupNameParts('aws_s3_assets')).toEqual(['s3', 'assets']);
-    expect(groupNameParts('interfaces.aws_s3')).toEqual(['interfaces', 'aws', 's3']);
+    expect(groupNameParts('interfaces.aws_s3')).toEqual(['s3']);
+    expect(groupNameParts('aws_s3.mixins')).toEqual(['s3', 'mixins']);
     expect(groupNameParts('EKS (legacy)')).toEqual(['eks', '(legacy)']);
   });
 
@@ -95,6 +96,25 @@ describe('ranked filter results', () => {
     ]);
     // With a name word, the alias still names the group and the rows must hold the name word.
     expect(names(rankResults('assertions match', [testing]).groups[0].rows)).toEqual(['Match']);
+  });
+
+  test("a Packages module answers to its whole id and its service's name; a structural word alone names none", () => {
+    const modules = [
+      group('aws_s3', row('Bucket')),
+      group('interfaces.aws_s3', row('IBucketRef')),
+      group('aws_s3.mixins', row('CfnBucketMixin')),
+      group('aws_sqs', row('Queue')),
+    ];
+    expect(rankResults('aws_s3', modules).groups.map((g) => [g.name, g.rank, names(g.rows)])).toEqual([
+      ['aws_s3', 1, ['Bucket']],
+    ]);
+    expect(rankResults('interfaces.aws_s3', modules).groups.map((g) => g.name)).toEqual(['interfaces.aws_s3']);
+    expect(rankResults('s3', modules).groups.map((g) => [g.name, g.rank])).toEqual([
+      ['aws_s3', 1],
+      ['interfaces.aws_s3', 1],
+      ['aws_s3.mixins', 2],
+    ]);
+    expect([...groupWords(['interfaces', 'mixins'], modules.map((g) => g.name))]).toEqual([]);
   });
 
   test('no words means no result; a group with no row shown is left out', () => {

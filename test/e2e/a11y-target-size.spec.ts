@@ -122,6 +122,47 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
     });
   }
 
+  // The Filter settings button, its menu, the status line's hidden-matches button and the end line exist only with
+  // the preview on and, for the last two, while filtering. Scan with the menu open, then with `queue` (the status
+  // line with hidden matches) and `construct` (the end line), on desktop and at a phone width.
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 760 }]) {
+    test(`the Filter settings and the filter results meet the 24px floor at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.addInitScript(() => {
+        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
+        window.localStorage.setItem('cdk-docs-explorer-view', 'services');
+      });
+      await page.goto(TOPIC_PAGE);
+      await expect(page.locator('.VPNav')).toBeVisible();
+      if (viewport.width < 960) await page.locator('.VPLocalNav button.menu').click();
+
+      const scan = async (state: string) => {
+        const results = await new AxeBuilder({ page })
+          .options({ rules: { 'target-size': { enabled: true } } })
+          .withRules(['target-size'])
+          .analyze();
+        const detail = results.violations
+          .flatMap((violation) => violation.nodes)
+          .map((node) => `${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
+          .join('\n');
+        expect(detail, `target-size violations ${state} at ${viewport.width}px:\n${detail}`).toBe('');
+      };
+      const settings = page.getByRole('button', { name: /^Filter settings/ });
+      await settings.click();
+      await expect(page.getByRole('dialog', { name: 'Filter settings' })).toBeVisible();
+      await scan('with the Filter settings open');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: 'Filter settings' })).toBeHidden();
+      const filter = page.getByPlaceholder('Filter navigation…');
+      await filter.fill('queue');
+      await expect(page.getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible({ timeout: 20_000 });
+      await scan('with the status line');
+      await filter.fill('construct');
+      await expect(page.getByRole('button', { name: /^\d+ more results? in Packages$/ })).toBeVisible({ timeout: 20_000 });
+      await scan('with the end line');
+    });
+  }
+
   // The mobile hamburger menu exists only while it is open below 768px, so the page scans above never measure its
   // language, theme and navigation rows. Open it at a phone width, then scan only the menu.
   test('the open mobile menu meets the 24px floor at 375px', async ({ page }) => {

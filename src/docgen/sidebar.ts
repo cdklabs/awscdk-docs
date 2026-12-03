@@ -1050,17 +1050,6 @@ function isConstructKind(entry: SidebarEntry): boolean {
 }
 
 /**
- * Group a section's entries by resource. A construct that resolves a CloudFormation resource type groups by that
- * type, so `CfnVPC`, `Vpc` and `VpcV2` (all `AWS::EC2::VPC`) share one group whatever their names; a construct that
- * resolves none groups by its name stem as before (pairing L1 `CfnBucket` with L2 `Bucket`), and joins a typed group
- * when its stem matches one of that group's constructs. Related types attach to the construct their stem names —
- * exactly, or as the longest resource that prefixes the stem at an uppercase boundary (`BucketPolicyProps` →
- * BucketPolicy, not Bucket) — and follow it into its group. Types matching no construct (and types without dedicated
- * pages) land in a service-level General group, as do the non-facade types of an events submodule, which never
- * attach by name (see the events rule inside). Resource groups are collapsed; kind headings inside them are
- * pre-opened.
- */
-/**
  * Mark the L1 constructs of one resource group as covered when the group has an L2 (`CfnBucket`, covered by
  * `Bucket`): the L2 and its L1 describe the same CloudFormation resource, which is what put them in one group.
  */
@@ -1102,6 +1091,17 @@ function resourceKeys(constructs: SidebarEntry[]): { keyOf: (c: SidebarEntry) =>
   return { keyOf, keyByStem };
 }
 
+/**
+ * Group a section's entries by resource. A construct that resolves a CloudFormation resource type groups by that
+ * type, so `CfnVPC`, `Vpc` and `VpcV2` (all `AWS::EC2::VPC`) share one group whatever their names; a construct that
+ * resolves none groups by its name stem as before (pairing L1 `CfnBucket` with L2 `Bucket`), and joins a typed group
+ * when its stem matches one of that group's constructs. Related types attach to the construct their stem names —
+ * exactly, or as the longest resource that prefixes the stem at an uppercase boundary (`BucketPolicyProps` →
+ * BucketPolicy, not Bucket) — and follow it into its group. Types matching no construct (and types without dedicated
+ * pages) land in a service-level General group, as do the non-facade types of an events submodule, which never
+ * attach by name (see the events rule inside). Resource groups are collapsed; kind headings inside them are
+ * pre-opened.
+ */
 function resourceGroups(entries: SidebarEntry[], languages: readonly Language[]): SidebarItem[] {
   const constructs = entries.filter(isConstructKind);
   const { keyOf, keyByStem } = resourceKeys(constructs);

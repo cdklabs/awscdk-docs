@@ -408,9 +408,18 @@
   line-height: 20px;
 }
 
+/* Mounted empty while the filter is off, so it is a live region before its first count; it takes no room then. */
+.filter-status-line:empty {
+  margin: 0;
+}
+
+/* 24px tall at every width, so each meets the WCAG 2.5.8 floor on its own; below 960px a 44px touch area wraps it. */
 .filter-status-hidden,
 .filter-end-line-button {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;

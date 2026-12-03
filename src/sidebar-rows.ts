@@ -4,12 +4,14 @@
  * A service's chunk (`docs/public/api-sidebar/chunks/<service>`) is the generated tree for that service: its overview
  * pages first, then one group per resource (a leaf per construct, plus kind groups for the supporting types) or,
  * for a service with a single resource, the constructs and kind groups directly. This module flattens that tree
- * into three lists under one rule, shared by docgen (which writes each service's construct count into the served
- * skeleton, so a closed row shows it without loading the chunk) and the client (which lists the same rows once the
- * service is open), so the count on a closed row always equals the rows under `Constructs` once it is open.
+ * into three lists under one rule, shared by docgen (which writes each service's row counts per filter fact into
+ * the served skeleton, so a closed row shows its count without loading the chunk) and the client (which lists the
+ * same rows once the service is open), so the count on a closed row always equals the rows under `Constructs` once
+ * it is open.
  *
- * It also holds the page-id and module-ownership rule (`rowPageId`, `moduleOf`, `moduleRowCounts`, `rowOwners`) that
- * docgen's build-failing checks in `splitSidebarChunks` and the Packages view use.
+ * It also holds the page-id and module-ownership rule (`rowPageId`, `moduleOf`, `rowOwners`) that docgen's
+ * build-failing checks in `splitSidebarChunks` and the Packages view use, and the filter facts (`rowFact`,
+ * `factCounts`, `moduleFactCounts`) docgen writes as `facts` and `moduleFacts`.
  *
  * Framework-free and dependency-free: docgen runs it in Node, the theme in the browser, and the tests in plain Node.
  */
@@ -107,7 +109,7 @@ export function serviceRows<T extends SidebarRowNode>(items: readonly T[]): Serv
   return rows;
 }
 
-/** The number of construct rows of a service: what the Services view shows on a closed service row. */
+/** The number of construct rows of a service, unfiltered: the total the tests check `facts` against. */
 export function constructCount(items: readonly SidebarRowNode[]): number {
   return serviceRows(items).constructs.length;
 }
@@ -136,10 +138,9 @@ export function moduleOf(id: string, modules: ReadonlySet<string>): string | und
 
 /**
  * The number of construct and type rows (every leaf with a `kind`; overviews and `Type index` rows are not
- * counted) each module owns in one section's items, by module id. The Packages view shows these counts on a closed
- * module row and on a package heading before any chunk is loaded, so docgen writes them into the served skeleton
- * by the ownership rule the client also uses (`moduleOf`, `rowPageId`). The client lists the rows with its own walk;
- * `test/api-layout.test.ts` checks that each count equals the rows it lists.
+ * counted) each module owns in one section's items, by module id, unfiltered, by the ownership rule the client also
+ * uses (`moduleOf`, `rowPageId`). Docgen writes the same rows per filter fact instead (`moduleFactCounts`); the tests
+ * check those against these totals.
  */
 export function moduleRowCounts(items: readonly SidebarRowNode[], modules: ReadonlySet<string>): Map<string, number> {
   const counts = new Map<string, number>();
