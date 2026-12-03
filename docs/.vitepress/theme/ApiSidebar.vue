@@ -347,12 +347,13 @@ const filterCollapsed = ref(new Set<string>());
 // What became of a row kept unsearched while filtering (its chunk not here) when it is gone with focus inside it:
 // the rows came, from a fetch the reader asked for or from the background, and none matched, so the filter pruned
 // the row, button and live line together. The root's own live line says so and focus goes back to the filter
-// input; a new query or a view switch starts the note over.
+// input; a new query, a view switch, or a row's next words through `announceFilter` start the note over.
 const filterNote = ref("");
 // What a fold row the reader asked for a fetch has to say (`Loading…`, the failure), spoken once through the
 // root's live line rather than by a live line of the row's own, which browse mode would read a second time.
 const filterAnnouncement = ref("");
 function announceFilter(text: string) {
+  if (text) filterNote.value = "";
   filterAnnouncement.value = text;
 }
 function resetFilterNote() {
