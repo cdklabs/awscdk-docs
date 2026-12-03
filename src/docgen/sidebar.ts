@@ -12,7 +12,7 @@ import { FRAMEWORK_NAV, FrameworkNav } from './framework-nav.js';
 import { DEFAULT_LANGUAGE, Language, translateTypeName } from './languages.js';
 import { assemblyDocId, moduleReadmeLink } from './links.js';
 import { byLevelThenName } from './ordering.js';
-import { constructCount, moduleRowCounts, rowOwners } from '../sidebar-rows.js';
+import { constructCount, moduleRowCounts, RowStability, rowOwners } from '../sidebar-rows.js';
 
 export interface SidebarItem {
   readonly text: string;
@@ -49,6 +49,10 @@ export interface SidebarItem {
    * on groups and on everything that is not a leveled construct.
    */
   readonly level?: ConstructLevel;
+  /** A type leaf's jsii stability when it is `experimental` or `deprecated`; absent when stable. */
+  readonly stability?: RowStability;
+  /** An L1 leaf whose CloudFormation resource also has an L2 construct in the same section. */
+  readonly covered?: boolean;
   /** Owning jsii module FQN for a type leaf. */
   readonly module?: string;
   /** Stable package-view kind for a type leaf. */
@@ -137,6 +141,13 @@ export interface SidebarEntry {
    * by the caller, never inferred from the package name. Absent for stable assemblies.
    */
   readonly experimental?: boolean;
+  /**
+   * The type's jsii stability when it is `experimental` or `deprecated` (its own, else its package's: the value the
+   * type page's header chip reads). Absent for a stable type.
+   */
+  readonly stability?: RowStability;
+  /** Set by the section builder on an L1 construct whose resource has an L2 in the same section. */
+  readonly covered?: boolean;
 }
 
 /**
@@ -663,7 +674,7 @@ export function buildServiceSidebar(
         items: [
           ...rootOverview,
           ...overviews,
-          ...(flat.has(name) ? kindGroups(list, languages) : resourceGroups(list, languages)),
+          ...(flat.has(name) ? kindGroups(withCoverage(list), languages) : resourceGroups(list, languages)),
         ],
       };
     });
@@ -1035,6 +1046,15 @@ function isConstructKind(entry: SidebarEntry): boolean {
  * attach by name (see the events rule inside). Resource groups are collapsed; kind headings inside them are
  * pre-opened.
  */
+/**
+ * Mark the L1 constructs of one resource group as covered when the group has an L2 (`CfnBucket`, covered by
+ * `Bucket`): the L2 and its L1 describe the same CloudFormation resource, which is what put them in one group.
+ */
+function withCoverage(members: SidebarEntry[]): SidebarEntry[] {
+  if (!members.some((e) => isConstructKind(e) && e.level === 'L2')) return members;
+  return members.map((e) => (isConstructKind(e) && e.level === 'L1' ? { ...e, covered: true } : e));
+}
+
 function resourceGroups(entries: SidebarEntry[], languages: readonly Language[]): SidebarItem[] {
   const constructs = entries.filter(isConstructKind);
 
@@ -1092,7 +1112,8 @@ function resourceGroups(entries: SidebarEntry[], languages: readonly Language[])
   // so the heading restates the section name and buries its construct behind a click. Zero named resources is the
   // same condition (a section whose only group is `General`), so both collapse here.
   if (byHeading.size <= 1) {
-    return resourceItems(entries, languages);
+    // The general types hold no construct, so the whole section is the one resource.
+    return resourceItems(withCoverage(entries), languages);
   }
 
   const groups: SidebarItem[] = [...byHeading.keys()]
@@ -1100,7 +1121,7 @@ function resourceGroups(entries: SidebarEntry[], languages: readonly Language[])
     .map((heading) => ({
       text: heading,
       collapsed: true,
-      items: resourceItems(byHeading.get(heading)!, languages),
+      items: resourceItems(withCoverage(byHeading.get(heading)!), languages),
     }));
   if (general.length > 0) {
     groups.push({ text: GENERAL_GROUP, collapsed: true, items: kindGroups(general, languages) });
@@ -1338,6 +1359,8 @@ function linkedItems(entries: SidebarEntry[], languages: readonly Language[]): S
         link: e.link,
         ...(labels ? { labels } : {}),
         ...(e.level ? { level: e.level } : {}),
+        ...(e.stability ? { stability: e.stability } : {}),
+        ...(e.covered ? { covered: true } : {}),
         module: entryModule(e),
         kind: packageSidebarKind(e),
       };

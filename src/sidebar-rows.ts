@@ -14,12 +14,20 @@
  * Framework-free and dependency-free: docgen runs it in Node, the theme in the browser, and the tests in plain Node.
  */
 
+/** A type's jsii stability when it is not stable. */
+export type RowStability = 'experimental' | 'deprecated';
+
 /** The structural shape both `SidebarItem` (docgen) and `ApiSidebarNode` (theme) satisfy. */
 export interface SidebarRowNode {
   readonly text: string;
   readonly link?: string;
   /** Stable kind of a type leaf. Absent on an overview (readme) leaf, which is how the two are told apart. */
   readonly kind?: string;
+  /** Construct level tag of a leaf (`L1`, `L2`, `L3`). */
+  readonly level?: string;
+  readonly stability?: RowStability;
+  /** An L1 leaf whose resource has an L2 in the same section. */
+  readonly covered?: boolean;
   readonly kindGroup?: boolean;
   readonly chunk?: string;
   readonly items?: readonly SidebarRowNode[];
@@ -158,4 +166,76 @@ export function rowOwners(
     else owners.add(owner);
   }
   return { owners, unowned };
+}
+
+/** The kind group whose structs, interfaces, enums and property types are helper types. */
+const OTHERS_KIND = 'Others';
+const HELPER_KINDS: ReadonlySet<string> = new Set(['struct', 'interface', 'enum', 'cfn-property']);
+
+/** Whether a row is a helper type: a struct, interface, enum or property type in the `Others` kind group. */
+export function isHelperRow(node: SidebarRowNode, kindGroup: string | undefined): boolean {
+  return kindGroup === OTHERS_KIND && node.kind !== undefined && HELPER_KINDS.has(node.kind);
+}
+
+/**
+ * The facts the Explorer's filter settings read from a row, as a three-letter key: the level class (`c` an L1 an L2
+ * covers, `1` any other L1, `o` everything else), the stability (`s`table, `e`xperimental, `d`eprecated) and whether
+ * it is a helper type (`y`, `n`). Counts on closed rows are kept per key, so the client sums the keys the settings
+ * keep without loading a chunk.
+ */
+export function rowFact(node: SidebarRowNode, kindGroup: string | undefined): string {
+  const level = node.level === 'L1' ? (node.covered ? 'c' : '1') : 'o';
+  const stability = node.stability === 'deprecated' ? 'd' : node.stability === 'experimental' ? 'e' : 's';
+  return `${level}${stability}${isHelperRow(node, kindGroup) ? 'y' : 'n'}`;
+}
+
+/** Row counts by fact key (see {@link rowFact}), written sparsely: only the keys that occur. */
+export type FactCounts = Readonly<Record<string, number>>;
+
+/** Every leaf under some items with the name of the kind group it sits in, if any. */
+export function leavesInKindGroups<T extends SidebarRowNode>(
+  items: readonly T[],
+  kindGroup?: string,
+): { leaf: T; kindGroup: string | undefined }[] {
+  const out: { leaf: T; kindGroup: string | undefined }[] = [];
+  for (const node of items) {
+    if (isLeaf(node)) out.push({ leaf: node, kindGroup });
+    else out.push(...leavesInKindGroups((node.items ?? []) as readonly T[], node.kindGroup ? node.text : kindGroup));
+  }
+  return out;
+}
+
+/** Count rows by fact key, with the keys in a stable order. */
+export function factCounts(rows: readonly { leaf: SidebarRowNode; kindGroup: string | undefined }[]): FactCounts {
+  const counts: Record<string, number> = {};
+  for (const { leaf, kindGroup } of rows) {
+    const key = rowFact(leaf, kindGroup);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/** The construct rows of a service by fact key: what a closed Services row counts under any settings. */
+export function constructFactCounts(items: readonly SidebarRowNode[]): FactCounts {
+  return factCounts(serviceRows(items).constructs.map((leaf) => ({ leaf, kindGroup: undefined })));
+}
+
+/**
+ * The construct and type rows each module owns in one section's items, by module id and fact key: what a closed
+ * Packages module row and package heading count under any settings. The same rows {@link moduleRowCounts} counts.
+ */
+export function moduleFactCounts(
+  items: readonly SidebarRowNode[],
+  modules: ReadonlySet<string>,
+): Map<string, FactCounts> {
+  const byModule = new Map<string, { leaf: SidebarRowNode; kindGroup: string | undefined }[]>();
+  for (const row of leavesInKindGroups(items)) {
+    if (row.leaf.kind === undefined || !row.leaf.link) continue;
+    const owner = moduleOf(rowPageId(row.leaf.link), modules);
+    if (owner === undefined) continue;
+    const list = byModule.get(owner) ?? [];
+    list.push(row);
+    byModule.set(owner, list);
+  }
+  return new Map([...byModule].map(([id, rows]) => [id, factCounts(rows)]));
 }

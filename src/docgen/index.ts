@@ -64,6 +64,7 @@ import {
   SidebarItem,
   splitSidebarChunks,
 } from './sidebar.js';
+import { typeStability } from './stability.js';
 import { buildSubclassIndex } from './subclasses.js';
 import {
   buildSymbolIndex,
@@ -675,6 +676,8 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
       const moduleLabels = sidebarModuleLabels(assembly, submodule, languageIds);
       const experimental = assembly.docs?.stability === 'experimental';
       for (const entry of entries) {
+        // The type's own stability, else its package's: the value its page's header chip reads.
+        const stability = typeStability(entry.type, assembly);
         sidebarEntries.push({
           name: entry.name,
           kind: entry.kind,
@@ -686,6 +689,7 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
           ...(entry.resourceType ? { resourceType: entry.resourceType } : {}),
           ...(moduleLabels ? { moduleLabels } : {}),
           ...(experimental ? { experimental } : {}),
+          ...(stability === 'experimental' || stability === 'deprecated' ? { stability } : {}),
         });
       }
     }
