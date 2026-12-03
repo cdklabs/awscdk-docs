@@ -416,14 +416,22 @@ export function activeAncestorKeys(
 
 /**
  * Whether a filter term names a module of the Packages view, by its id without the package prefix: the whole id
- * (`interfaces.aws_s3`), its last dotted segment (`aws_s3`), or that segment without the `aws_` service prefix
- * (`s3`). Part of a name is no match: `aws` or `aws_s` would keep hundreds of modules whole.
+ * (`interfaces.aws_s3`, `aws_s3.mixins`), the service module it is a structural part of (`aws_s3`, with the
+ * `interfaces.` prefix and a `.mixins` or `.events` suffix dropped, as the Services view groups them), that name's
+ * last dotted segment, or that segment without the `aws_` service prefix (`s3`). Part of a name, and a structural
+ * word alone (`mixins`, `events`, `interfaces`), is no match: either would keep hundreds of modules whole.
  */
 export function namesModule(id: string, term: string): boolean {
   const wanted = term.toLowerCase();
-  const name = id.toLowerCase();
+  const whole = id.toLowerCase();
+  const name = whole.replace(/^interfaces\./, '').replace(/\.(mixins|events)$/, '');
   const last = name.slice(name.lastIndexOf('.') + 1);
-  return wanted === name || wanted === last || (last.startsWith('aws_') && wanted === last.slice('aws_'.length));
+  return (
+    wanted === whole ||
+    wanted === name ||
+    wanted === last ||
+    (last.startsWith('aws_') && wanted === last.slice('aws_'.length))
+  );
 }
 
 /** Whether a filter term names a package: its whole id, or its name after the scope (`aws-codestar-alpha`). */

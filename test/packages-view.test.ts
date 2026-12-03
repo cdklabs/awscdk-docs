@@ -1,5 +1,6 @@
 import {
   filterSidebarTree,
+  namesModule,
   packageDisplayId,
   packagesLocateUnavailable,
   packagesViewTree,
@@ -156,6 +157,27 @@ describe('moduleOf and moduleRowCounts', () => {
       new Set(['aws-cdk-lib', 'aws-cdk-lib.pipelines']),
     );
     expect(Object.fromEntries(lib)).toEqual({ 'aws-cdk-lib': 5, 'aws-cdk-lib.pipelines': 1 });
+  });
+});
+
+describe('namesModule', () => {
+  test('a module is named by its id, the service module it belongs to, and that service without aws_', () => {
+    for (const id of ['aws_s3', 'interfaces.aws_s3', 'aws_s3.mixins', 'aws_s3.events']) {
+      expect(namesModule(id, id)).toBe(true);
+      expect(namesModule(id, 'aws_s3')).toBe(true);
+      expect(namesModule(id, 's3')).toBe(true);
+      expect(namesModule(id, 'S3')).toBe(true);
+    }
+    expect(namesModule('aws_s3_assets', 's3')).toBe(false);
+    expect(namesModule('aws_s3_assets', 's3_assets')).toBe(true);
+  });
+
+  test('part of a name, or a structural word alone, names no module', () => {
+    for (const term of ['aws', 'aws_s', 'mixins', 'events', 'interfaces', 'interfaces.aws']) {
+      for (const id of ['aws_s3', 'interfaces.aws_s3', 'aws_s3.mixins', 'aws_s3.events']) {
+        expect(namesModule(id, term)).toBe(false);
+      }
+    }
   });
 });
 
