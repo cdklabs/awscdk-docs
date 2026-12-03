@@ -239,9 +239,9 @@ floating listbox:
   failed (the filter's own fetches note a failure in `failedChunks`, so the
   closed row explains itself) and `Loading…` while a fetch the reader asked
   for is in flight; that line is not live, so a background failure is not
-  announced once per kept row, and a clipped live line beside it speaks the
-  same words only once the reader has asked the row for a fetch; opening the
-  row or its `Try again` fetches the chunk
+  announced once per kept row, and the root's one live line speaks the same
+  words (clipped, since the row shows them) only once the reader has asked
+  the row for a fetch; opening the row or its `Try again` fetches the chunk
   (joining a fetch in flight) rather than folding it; when the rows come and
   none match, the row goes with its line and with focus on it, so the root's
   own live line says `No matches in <row>.` and focus returns to the filter

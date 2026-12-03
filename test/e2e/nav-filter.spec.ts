@@ -725,8 +725,9 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(sns).toHaveAttribute('aria-expanded', 'false');
       await expect(item.locator('.api-sidebar-row-status')).toContainText('Could not load this list.');
       await expect(item.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription('SNS');
-      // The reader asked for nothing, so no row announces the background failure.
-      await expect(item.getByRole('status')).toBeEmpty();
+      // The reader asked for nothing, so nothing announces the background failure.
+      await expect(item.getByRole('status')).toHaveCount(0);
+      await expect(page.locator('.api-sidebar > .api-sidebar-status')).toBeEmpty();
     });
 
     test('in the API view, background failures of several chunks fill no live region', async ({ page }) => {
@@ -764,7 +765,8 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(sns).toHaveAttribute('aria-expanded', 'false');
       const item = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: sns }).last();
       const status = item.locator('.api-sidebar-row-status');
-      const live = item.getByRole('status');
+      // A row the reader asked for speaks through the root's live line, one for the whole sidebar.
+      const live = page.locator('.api-sidebar > .api-sidebar-status');
       await expect(status).toBeEmpty();
       await expect(live).toBeEmpty();
       await sns.click();
@@ -782,7 +784,7 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(sns).toBeFocused();
       await expect(sns).toHaveAttribute('aria-expanded', 'true');
       await expect(status).toHaveCount(0);
-      await expect(live).toHaveCount(0);
+      await expect(live).toBeEmpty();
       await expect(item.getByText('Topic', { exact: true }).first()).toBeVisible();
       expect(await storedRaw(page)).toBeNull();
     });

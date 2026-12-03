@@ -89,10 +89,10 @@
   font-size: 12px;
 }
 
-/* A line that has nothing to show: a fold row's empty status line, its always clipped live twin (which speaks only
-   once the reader has asked that row for a fetch), and a loaded Framework library heading's live line, kept so a
-   retry that lands is announced. Out of sight and taking no room (clipped, not `display: none`, which would
-   silence a live region). */
+/* A line that has nothing to show: a fold row's empty status line, the root's filter live line while it only
+   speaks for a row the reader asked for a fetch (the row shows the words itself), and a loaded Framework library
+   heading's live line, kept so a retry that lands is announced. Out of sight and taking no room (clipped, not
+   `display: none`, which would silence a live region). */
 .api-sidebar-status-quiet {
   position: absolute;
   width: 1px;

@@ -37,6 +37,8 @@ interface ApiSidebarContext {
   retryFrameworkChunks: () => void;
   /** A row the filter kept unsearched (its chunk not here) is gone with focus inside it; the root says so. */
   rowPruned: (label: string) => void;
+  /** What a fold row the reader asked for a fetch has to say; the root's live line speaks it while filtering. */
+  announceFilter: (text: string) => void;
 }
 
 const props = defineProps<{
@@ -125,9 +127,9 @@ watch(
 // flight, and empty (out of sight) while a background fetch runs with no failure noted. The button describes
 // itself by the line while it says something. The failure offers `Try again`, which fetches the way a click on the
 // row does; the line turns to `Loading…` and the button goes, so focus moves to the row's. The line itself is not
-// live: a background failure while the reader types would otherwise be announced once per kept row. A second,
-// always clipped live line speaks the same words once the reader has asked this row for a fetch, so a click or a
-// retry is never silent.
+// live: a background failure while the reader types would otherwise be announced once per kept row. Once the
+// reader has asked this row for a fetch, the root's live line speaks the same words (one line for the whole
+// sidebar, so browse mode does not read them a second time under the row), so a click or a retry is never silent.
 const rowFetching = ref(false);
 const rowAsked = ref(false);
 const rowChunkFailed = computed(() => !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk));
@@ -141,7 +143,15 @@ const rowStatusId = computed(() => `api-sidebar-row-status-${key.value.replace(/
 const rowButtonId = computed(() => `api-sidebar-row-button-${key.value.replace(/[^\w-]+/g, "-")}`);
 watch([() => isUnloadedChunk(props.node), rowChunkFailed, () => ctx.filtering.value], ([unloaded, failed, on]) => {
   if (!unloaded || failed || !on) rowFetching.value = false;
-  if (!unloaded || !on) rowAsked.value = false;
+  if ((!unloaded || !on) && rowAsked.value) {
+    // The rows came, or the filter ended: the row has nothing more to say.
+    rowAsked.value = false;
+    ctx.announceFilter("");
+  }
+});
+watch(rowLine, (line) => {
+  if (!rowAsked.value || line === undefined) return;
+  ctx.announceFilter(line === "loading" ? "Loading…" : "Could not load this list.");
 });
 
 // The active language's display label: flips in place on a language switch while
@@ -313,7 +323,7 @@ onBeforeUnmount(() => {
       :class="{ 'api-sidebar-status-quiet': libraryState === 'loaded' }"
       role="status"
     >
-      <template v-if="libraryFailed"
+      <template v-if="libraryState === 'failed'"
         >Could not load this list.
         <button ref="retryEl" type="button" class="api-sidebar-retry" :aria-describedby="libraryId" @click="retryLibrary">
           Try again
@@ -415,10 +425,6 @@ onBeforeUnmount(() => {
             Try again
           </button></template
         >
-      </p>
-      <p class="api-sidebar-status api-sidebar-status-quiet api-sidebar-row-live" role="status">
-        <template v-if="rowAsked && rowLine === 'loading'">Loading…</template>
-        <template v-else-if="rowAsked && rowLine === 'failed'">Could not load this list.</template>
       </p>
     </template>
     <!-- Collapsed subtrees are not rendered. `v-show` would create every

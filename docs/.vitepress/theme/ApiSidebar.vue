@@ -320,8 +320,15 @@ const filterCollapsed = ref(new Set<string>());
 // the row, button and live line together. The root's own live line says so and focus goes back to the filter
 // input; a new query or a view switch starts the note over.
 const filterNote = ref("");
+// What a fold row the reader asked for a fetch has to say (`Loading…`, the failure), spoken once through the
+// root's live line rather than by a live line of the row's own, which browse mode would read a second time.
+const filterAnnouncement = ref("");
+function announceFilter(text: string) {
+  filterAnnouncement.value = text;
+}
 function resetFilterNote() {
   filterNote.value = "";
+  filterAnnouncement.value = "";
 }
 watch(filterTerms, resetFilterNote);
 function rowPruned(label: string) {
@@ -374,6 +381,11 @@ function loadChunk(name: string, preloading = false): Promise<void> {
       // place, and the package tree is regrouped from the loaded chunks.
       serviceTree.value = withChunk(serviceTree.value, name, items);
     }
+    // A landing clears an earlier failure whoever asked for the fetch, so `failedChunks` holds only chunks whose
+    // last fetch failed.
+    if (failedChunks.value.has(name)) {
+      failedChunks.value = new Set([...failedChunks.value].filter((other) => other !== name));
+    }
     // A preload lands in closed groups the reader cannot see into, so the package tree is only
     // marked stale and rebuilt when next read: on open, navigation, Locate current page or a style
     // switch. Any other load, including an open that joined a preload in flight, regroups at once.
@@ -383,13 +395,10 @@ function loadChunk(name: string, preloading = false): Promise<void> {
 }
 
 // A fetch whose outcome the rows report: a failure is noted in `failedChunks`, so a fold row kept by the filter
-// can say why it is closed, and a landing clears the note. Resolves either way.
+// can say why it is closed (`loadChunk` itself clears the note when a fetch lands). Resolves either way.
 function loadChunkNoted(name: string): Promise<void> {
   return loadChunk(name).then(
-    () => {
-      if (!failedChunks.value.has(name)) return;
-      failedChunks.value = new Set([...failedChunks.value].filter((other) => other !== name));
-    },
+    () => undefined,
     () => {
       failedChunks.value = new Set([...failedChunks.value, name]);
     },
@@ -800,6 +809,7 @@ provide("apiSidebar", {
   failedChunks,
   retryFrameworkChunks: () => loadFrameworkChunks(true),
   rowPruned,
+  announceFilter,
 });
 
 onMounted(() => {
@@ -906,7 +916,8 @@ watch(activePath, (next, prev) => {
     </p>
     <!-- While filtering the root keeps one live line: `No matching entries` over an empty tree, otherwise the
          note about a row kept unsearched that the filter pruned once its rows came, shown while it says so (a
-         sighted reader sees where the row went too) and clipped out of sight while it has nothing to say. -->
+         sighted reader sees where the row went too), otherwise what a row the reader asked for a fetch has to say,
+         clipped since the row shows it itself; clipped too while it has nothing to say. -->
     <p
       v-else-if="filtering"
       class="api-sidebar-status"
@@ -914,7 +925,7 @@ watch(activePath, (next, prev) => {
       role="status"
     >
       <template v-if="displayTree.length === 0">No matching entries</template>
-      <template v-else>{{ filterNote }}</template>
+      <template v-else>{{ filterNote || filterAnnouncement }}</template>
     </p>
     <!-- The Services view lists the services themselves as the roots, at the
          depth they have under the API view's Services heading, so their rows
