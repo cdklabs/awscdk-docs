@@ -316,6 +316,10 @@ function scrollActiveIntoView(container: HTMLElement): boolean {
     container.clientHeight - occluded,
   );
   if (target === null) return false;
+  // The reveal is a scroll from now on, before its first frame: a heading or loading line the list shows only until
+  // the reveal moves it away must not count as seen. A slow first layout (thousands of rows) can delay that frame
+  // past the preload delay.
+  lastSidebarScroll = performance.now();
   // Duration-pinned reveal: native smooth scroll scales its duration with
   // distance, so a jump across the full index overshoots the ~300ms
   // budget. Reduced motion is honored inside the helper.

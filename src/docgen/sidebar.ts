@@ -12,7 +12,7 @@ import { FRAMEWORK_NAV, FrameworkNav } from './framework-nav.js';
 import { DEFAULT_LANGUAGE, Language, translateTypeName } from './languages.js';
 import { assemblyDocId, moduleReadmeLink } from './links.js';
 import { byLevelThenName } from './ordering.js';
-import { constructCount, moduleRowCounts } from '../sidebar-rows.js';
+import { constructCount, moduleRowCounts, unownedRows } from '../sidebar-rows.js';
 
 export interface SidebarItem {
   readonly text: string;
@@ -782,6 +782,17 @@ export function splitSidebarChunks(
       // The Explorer's Packages view shows each module's row count on a closed row and sums them on the package
       // heading, before any chunk is fetched.
       const counts = moduleRowCounts(items ?? [], moduleIds);
+      // The view reads a module's rows from the section that lists it, so a row owned by a module of another
+      // section, or by no module, would be in no row of the view and in no count. Fail the build instead.
+      const listed = new Set(section.modules ?? []);
+      const stray = [...counts.keys()].filter((id) => !listed.has(id));
+      if (stray.length > 0) {
+        throw new Error(`sidebar section ${section.text} holds rows of modules it does not list: ${stray.join(', ')}`);
+      }
+      const unowned = unownedRows(items ?? [], moduleIds);
+      if (unowned.length > 0) {
+        throw new Error(`sidebar section ${section.text} holds rows no module owns: ${unowned.slice(0, 5).join(', ')}`);
+      }
       const moduleRows = section.modules ? { moduleRows: section.modules.map((id) => counts.get(id) ?? 0) } : {};
       // A service row in the Explorer's Services view shows its construct count while closed, before its chunk is
       // fetched, so the skeleton carries the count under the same rule the client lists the rows by.

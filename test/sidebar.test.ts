@@ -1984,6 +1984,27 @@ describe('section modules and splitSidebarChunks', () => {
     expect(rows('Amplify')).toEqual({ '@aws-cdk_aws-amplify-alpha': 1 });
   });
 
+  test('a section holding rows of a module it does not list, or of no module, fails the build', () => {
+    const row = (id: string): SidebarItem => ({ text: id, link: `/v2/docs/${id}`, kind: 'class' });
+    const tree = (s3Items: SidebarItem[]): SidebarItem[] => [
+      {
+        text: 'Services',
+        section: true,
+        items: [
+          { text: 'S3', modules: ['aws-cdk-lib.aws_s3'], items: s3Items },
+          { text: 'SNS', modules: ['aws-cdk-lib.aws_sns'], items: [row('aws-cdk-lib.aws_sns.Topic')] },
+        ],
+      },
+    ];
+    expect(() => splitSidebarChunks(tree([row('aws-cdk-lib.aws_s3.Bucket')]))).not.toThrow();
+    expect(() => splitSidebarChunks(tree([row('aws-cdk-lib.aws_s3.Bucket'), row('aws-cdk-lib.aws_sns.Topic2')]))).toThrow(
+      /S3 holds rows of modules it does not list: aws-cdk-lib.aws_sns/,
+    );
+    expect(() => splitSidebarChunks(tree([row('aws-cdk-lib.aws_sqs.Queue')]))).toThrow(
+      /S3 holds rows no module owns: \/v2\/docs\/aws-cdk-lib.aws_sqs.Queue/,
+    );
+  });
+
   test('colliding chunk names are made unique in tree order', () => {
     const tree: SidebarItem[] = [
       { text: 'Framework', section: true, items: [{ text: 'X Y', items: [{ text: 'a' }] }] },

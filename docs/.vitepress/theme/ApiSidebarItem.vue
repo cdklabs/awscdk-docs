@@ -202,6 +202,12 @@ function onToggle() {
     !!group &&
     heading instanceof HTMLElement &&
     isStuck(heading.getBoundingClientRect().top, group.getBoundingClientRect().top);
+  // Reopening a module row whose chunk failed is a new attempt: its line starts at `Loading…` again, so a repeat
+  // failure is a change the live line announces, and focus stays on the row (only `Try again` moves it).
+  if (props.node.packageModule && !open.value) {
+    moduleRetrying.value = false;
+    if (props.node.chunk && ctx.failedChunks.value.has(props.node.chunk)) ctx.retryChunk(props.node.chunk);
+  }
   ctx.toggle(key.value);
   if (!wasPinned) return;
   nextTick(() => {

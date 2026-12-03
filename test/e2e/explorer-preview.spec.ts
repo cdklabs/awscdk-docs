@@ -2040,7 +2040,11 @@ test.describe('explorer preview Packages view', () => {
 
   test('an open module whose chunk failed shows a retry that fetches it', async ({ page }) => {
     let fail = true;
-    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (fail ? route.abort() : route.continue()));
+    let hold: Promise<void> | undefined;
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, async (route) => {
+      if (hold) await hold;
+      return fail ? route.abort() : route.continue();
+    });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
     const sns = moduleRow(page, 'aws_sns');
     await sns.click();
@@ -2049,6 +2053,17 @@ test.describe('explorer preview Packages view', () => {
     const status = item.locator(':scope > .api-sidebar-status');
     await expect(status).toHaveAttribute('role', 'status');
     await expect(status).toContainText('Could not load this list.');
+    // Closing and reopening the row is a new attempt: the line starts at Loading again and focus stays on the row.
+    let release!: () => void;
+    hold = new Promise<void>((resolve) => (release = resolve));
+    await sns.click();
+    await sns.click();
+    await expect(status).toHaveText('Loading…');
+    await expect(sns).toBeFocused();
+    release();
+    hold = undefined;
+    await expect(status).toContainText('Could not load this list.');
+    await expect(sns).toBeFocused();
     const retry = item.getByRole('button', { name: 'Try again' });
     // The retry says which list it fetches.
     await expect(retry).toHaveAccessibleDescription(/^aws_sns, /);
@@ -2172,6 +2187,31 @@ test.describe('explorer preview Packages view', () => {
     // Clearing the filter brings the list back.
     await page.getByPlaceholder('Filter navigation…').fill('');
     await expect(pkg(page, 'aws-cdk-lib')).toBeVisible();
+  });
+
+  test('a filtered package heading shows no count until all its rows are here, then the rows it lists', async ({
+    page,
+  }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    // The CodeStar chunk holds the alpha package's own rows; keep it in flight while the filter runs.
+    await page.route(/\/api-sidebar\/chunks\/codestar\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await page.getByPlaceholder('Filter navigation…').fill('aws-codestar-alpha');
+    const codestar = pkg(page, '@aws-cdk/aws-codestar-alpha');
+    const title = codestar.locator('.api-sidebar-package-title');
+    await expect(title).toBeVisible();
+    await expect(codestar.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
+    await expect(title.locator('.api-sidebar-count')).toHaveCount(0);
+    await expect(title).toHaveText('@aws-cdk/aws-codestar-alpha');
+    release();
+    await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct)' })).toBeVisible();
+    const listed = await codestar.locator('.api-sidebar-link').count();
+    await expect(title.locator('.api-sidebar-count')).toHaveText(new RegExp(`^${listed}\\b`));
+    await expect(list(page).getByRole('list', { name: `@aws-cdk/aws-codestar-alpha, ${listed} matches` })).toBeVisible();
   });
 
   test('the stored Packages view survives a reload', async ({ page }) => {

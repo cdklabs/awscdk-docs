@@ -136,3 +136,10 @@ export function moduleRowCounts(items: readonly SidebarRowNode[], modules: Reado
   }
   return counts;
 }
+
+/** The links of construct and type rows (leaves with a `kind`) in a section's items that no module id owns. */
+export function unownedRows(items: readonly SidebarRowNode[], modules: ReadonlySet<string>): string[] {
+  return leaves(items)
+    .filter((leaf) => leaf.kind !== undefined && leaf.link && moduleOf(rowPageId(leaf.link), modules) === undefined)
+    .map((leaf) => leaf.link!);
+}
