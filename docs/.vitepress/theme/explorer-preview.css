@@ -580,3 +580,13 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
     height: 46px;
   }
 }
+
+/* The Packages view's failure lines (a package's own rows, an open module row) reserve the retry overlay's room
+   below 960px, as a fold row's line does: the sticky row above and the next row keep their own taps. */
+@media (max-width: 959px) {
+  .VPSidebar .api-sidebar-item[data-package-module] > .api-sidebar-status:not(.api-sidebar-status-quiet),
+  .VPSidebar .api-sidebar-package > .api-sidebar-status:not(.api-sidebar-status-quiet) {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}

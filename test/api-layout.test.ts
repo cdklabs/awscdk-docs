@@ -310,8 +310,8 @@ describe('API page layout', () => {
       }));
       const withoutBoth = withoutModuleRows.map(({ packageModules: _packageModules, ...root }: any) => root);
       expect(gzip(withoutModuleRows)).toBeLessThanOrEqual(gzip(withoutBoth) * 1.1);
-      // The module row counts are bounded per module id, which does not depend on the package mix: 1.82 bytes of
-      // gzip per id on this four-package build (677 ids). The ADR holds the full-set figure and the limit.
+      // The module row counts are bounded per module id. The per-id cost varies with the package mix, and this
+      // four-package build is the only one checked; the ADR holds the measured figures.
       const moduleIds = skeleton.flatMap((root: any) => root.items).flatMap((section: any) => section.modules ?? []);
       expect((gzip(skeleton) - gzip(withoutModuleRows)) / moduleIds.length).toBeLessThanOrEqual(1.9);
 

@@ -2570,6 +2570,25 @@ test.describe('explorer preview Packages view on a phone', () => {
     const title = list.locator('.api-sidebar-package-title').first();
     expect((await title.boundingBox())!.height).toBeLessThan(44);
   });
+
+  test('an open module row failure line holds the retry touch area inside it', async ({ page }) => {
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+    const item = list
+      .locator('.api-sidebar-package[data-package="aws-cdk-lib"] .api-sidebar-item[data-package-module]')
+      .filter({ has: page.getByRole('button', { name: /^aws_sns, / }) });
+    await item.getByRole('button', { name: /^aws_sns, / }).click();
+    const line = item.locator(':scope > .api-sidebar-status');
+    await expect(line).toContainText('Could not load this list.');
+    const retry = line.getByRole('button', { name: 'Try again' });
+    await retry.scrollIntoViewIfNeeded();
+    // The retry's overlay reaches 12px above and below the button; the line's own box covers it.
+    const [lineBox, retryBox] = [(await line.boundingBox())!, (await retry.boundingBox())!];
+    expect(retryBox.y - 12).toBeGreaterThanOrEqual(lineBox.y - 0.5);
+    expect(retryBox.y + retryBox.height + 12).toBeLessThanOrEqual(lineBox.y + lineBox.height + 0.5);
+  });
 });
 
 test.describe('explorer rail on a short viewport', () => {
