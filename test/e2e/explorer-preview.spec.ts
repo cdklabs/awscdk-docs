@@ -1133,11 +1133,8 @@ test.describe('explorer preview Framework view', () => {
     const box = (await framework.boundingBox())!;
     expect(box.width).toBe(64);
     expect(box.height).toBe(56);
-    // A first-party glyph: three stacked layers, inlined as a mask like the other glyphs.
     await expect(framework.locator('.glyph')).toHaveClass(/glyph-framework/);
-    const mask = await framework.locator('.glyph').evaluate((el) => decodeURIComponent(getComputedStyle(el).maskImage));
-    expect(mask).toContain('M12 3l9 4.5-9 4.5-9-4.5z');
-    expect(mask).toContain('M3 16.5l9 4.5 9-4.5');
+    expect(await glyphIcon(framework.locator('.glyph'))).toBe('layers');
     // The label fits on one line inside the button, and the focus ring draws outside the button, so it clears
     // the label too.
     const label = framework.locator('.explorer-rail-label');
