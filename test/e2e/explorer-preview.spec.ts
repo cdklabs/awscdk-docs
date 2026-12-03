@@ -1768,6 +1768,8 @@ test.describe('explorer preview Framework view', () => {
   test('a fetched module row with no matching rows goes with a note, and focus returns to the filter', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, (route) => (blocked ? route.abort() : route.continue()));
+    // The Custom Resources chunk is refused throughout, so its row stays kept unsearched with a failure line.
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.custom_resources\./, (route) => route.abort());
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
@@ -1789,7 +1791,14 @@ test.describe('explorer preview Framework view', () => {
     await expect(note).toBeVisible();
     expect((await note.boundingBox())!.height).toBeGreaterThan(1);
     await expect(foldRow(page, 'Core')).toBeVisible();
-    // A new query starts the note over, and the line is out of sight again.
+    // A click on another kept row after the prune is not silent: its words replace the note on the root's line.
+    const customResources = foldRow(page, 'Custom Resources');
+    await expect(foldItem(page, 'Custom Resources').locator('.api-sidebar-row-status')).toContainText('Could not load this list.');
+    await customResources.click();
+    await expect(note).toHaveText(/^(Loading…|Could not load this list\.)$/);
+    await expect(note).toHaveText('Could not load this list.');
+    expect((await note.boundingBox())!.height).toBeLessThanOrEqual(1);
+    // A new query starts the line over, out of sight.
     await filter.fill('Stacks');
     await expect(note).toBeEmpty();
     expect((await note.boundingBox())!.height).toBeLessThanOrEqual(1);
@@ -1808,8 +1817,9 @@ test.describe('explorer preview Framework view', () => {
   });
 
   test('a fetched row pruned while focus is elsewhere leaves no note and no stale Loading…', async ({ page }) => {
-    // The reader clicks the held Triggers row, moves on to the filter, and the rows land with no match: the row
-    // goes without a word (focus was not in it), and the `Loading…` it wrote to the root's line goes with it.
+    // The held Triggers row is opened without focus ever entering it (focus stays in the filter), and the rows land
+    // with no match: the row goes without a word, and only its unmount can clear the `Loading…` it wrote to the
+    // root's line.
     let release: (() => void) | undefined;
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, async (route) => {
       await new Promise<void>((resolve) => {
@@ -1823,9 +1833,10 @@ test.describe('explorer preview Framework view', () => {
     await filter.fill('Stack');
     await expect(triggers).toBeVisible();
     const note = page.locator('.api-sidebar > .api-sidebar-status');
-    await triggers.click();
-    await expect(note).toHaveText('Loading…');
     await filter.focus();
+    await triggers.evaluate((el) => (el as HTMLButtonElement).click());
+    await expect(note).toHaveText('Loading…');
+    await expect(filter).toBeFocused();
     await expect.poll(() => release !== undefined).toBe(true);
     release!();
     await expect(triggers).toHaveCount(0);

@@ -324,6 +324,8 @@ const filterNote = ref("");
 // root's live line rather than by a live line of the row's own, which browse mode would read a second time.
 const filterAnnouncement = ref("");
 function announceFilter(text: string) {
+  // Something to say replaces an earlier pruned-row note, so a click or a retry after a prune is never silent.
+  if (text) filterNote.value = "";
   filterAnnouncement.value = text;
 }
 function resetFilterNote() {
