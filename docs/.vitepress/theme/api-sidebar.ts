@@ -138,14 +138,14 @@ export interface ApiSidebarNode {
   /**
    * A package heading of the Packages view (`aws-cdk-lib`, `@aws-cdk/aws-amplify-alpha`): a non-interactive heading
    * that pins while its rows scroll, over every row of the package. Its text is the package id, and it is the first
-   * segment of every row key beneath it (`aws-cdk-lib` › `aws_s3`). Unlike a library heading, the filter matches
-   * its name, so a term naming the package keeps every row of it. Client-derived only.
+   * segment of every row key beneath it (`aws-cdk-lib` › `Modules` › `aws_s3`). Unlike a library heading, the filter
+   * matches its name (`namesPackage`), so a term naming the package keeps every row of it. Client-derived only.
    */
   readonly packageHeading?: boolean;
   /**
    * On a package heading, the chunk holding the package's own rows (its Overview, constructs and types) while that
-   * chunk is not loaded; the heading shows a loading line in their place and fetches it once in view. Absent once
-   * the rows are here, and on a package without rows of its own. Client-derived only.
+   * chunk is not loaded; a loading line holds their place, and that line (not the pinned heading) fetches the chunk
+   * once in view. Absent once the rows are here, and on a package without rows of its own. Client-derived only.
    */
   readonly ownChunk?: string;
   /** A module row of the Packages view: a fold row named by its module id, in the code font. Client-derived only. */

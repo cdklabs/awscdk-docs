@@ -532,10 +532,18 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   margin-top: 8px;
 }
 
+/* Each package is a stacking context of its own: inside it the heading stacks above an open module row, and the whole
+   package stays under the header block (z-index 2), whatever the z-index values within. */
+.api-sidebar-package {
+  isolation: isolate;
+}
+
 .api-sidebar-package-title {
   position: sticky;
   top: var(--api-sidebar-sticky-top, 0px);
-  z-index: 1;
+  /* Above an open module row (1), which slides up through this band as its module ends, so the package name stays
+     readable while its rows scroll. The package's own stacking context keeps it under the header block. */
+  z-index: 2;
   display: flex;
   align-items: flex-start;
   box-sizing: border-box;

@@ -2171,6 +2171,25 @@ test.describe('explorer preview Packages view', () => {
         return Math.abs(Math.round(row.y - (head.y + head.height)));
       })
       .toBe(0);
+    // At the end of an open module its row slides up through the package heading's band; the heading stays on top.
+    await sqs.click();
+    await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+    const sqsItem = moduleItem(page, 'aws_sqs');
+    await sqsItem.evaluate((li) => {
+      const scroller = li.closest('.VPSidebar') as HTMLElement;
+      const heading = li.closest('.api-sidebar-package')!.querySelector('.api-sidebar-package-title')!;
+      // Put the module's end 10px under the heading's bottom edge, so its row overlaps the heading's band.
+      scroller.scrollTop += li.getBoundingClientRect().bottom - heading.getBoundingClientRect().bottom - 10;
+    });
+    await expect
+      .poll(() =>
+        title.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + 20, box.top + box.height / 2);
+          return !!hit && el.contains(hit);
+        }),
+      )
+      .toBe(true);
     // At the end of the package the next heading pushes it out of the way.
     await pkg(page, 'constructs').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     const next = pkg(page, 'constructs').locator('.api-sidebar-package-title');
