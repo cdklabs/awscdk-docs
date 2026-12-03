@@ -61,5 +61,5 @@
   --glyph: url("lucide-static/icons/layers.svg");
 }
 .glyph-packages {
-  --glyph: url("./icons/packages.svg");
+  --glyph: url("lucide-static/icons/box.svg");
 }

@@ -2182,9 +2182,7 @@ test.describe('explorer preview Packages view', () => {
     expect(box.width).toBe(64);
     expect(box.height).toBe(56);
     await expect(button.locator('.glyph')).toHaveClass(/glyph-packages/);
-    const mask = await button.locator('.glyph').evaluate((el) => decodeURIComponent(getComputedStyle(el).maskImage));
-    expect(mask).toContain('M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z');
-    expect(mask).toContain('M12 12v9.5');
+    expect(await glyphIcon(button.locator('.glyph'))).toBe('box');
 
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
