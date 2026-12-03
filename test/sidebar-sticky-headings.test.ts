@@ -304,6 +304,18 @@ describe('package headings', () => {
     expect(enclosingStickyHeight(entry.children[0] as unknown as Element)).toBe(28 + 32);
   });
 
+  test('on a viewport where the module row does not pin, only the package title covers its rows', () => {
+    const entry = el('li', 'api-sidebar-item', el('a', 'api-sidebar-link'));
+    module.children[1].append(entry);
+    const globals = globalThis as Record<string, unknown>;
+    globals.getComputedStyle = (target: FakeElement) => ({ position: target === heading(module) ? 'static' : 'sticky' });
+    try {
+      expect(enclosingStickyHeight(entry.children[0] as unknown as Element)).toBe(32);
+    } finally {
+      delete globals.getComputedStyle;
+    }
+  });
+
   test('a package own row is covered by the package title alone', () => {
     const entry = el('li', 'api-sidebar-item', el('a', 'api-sidebar-link'));
     pkg.children[1].append(entry);

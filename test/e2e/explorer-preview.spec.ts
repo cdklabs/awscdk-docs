@@ -2390,13 +2390,24 @@ test.describe('explorer preview Packages view on a short viewport', () => {
       // A row focused by keyboard lands fully below the band.
       const row = lib.getByRole('link', { name: 'CfnQueue (L1 construct)' });
       await row.focus();
-      await expect
-        .poll(async () => {
-          const r = (await row.boundingBox())!;
-          const t = (await title.boundingBox())!;
-          return r.y >= t.y + t.height - 0.5 && r.y + r.height <= viewport.height + 0.5;
-        })
-        .toBe(true);
+      const belowBand = async (link: typeof row) => {
+        const r = (await link.boundingBox())!;
+        const t = (await title.boundingBox())!;
+        return r.y >= t.y + t.height - 0.5 && r.y + r.height <= viewport.height + 0.5;
+      };
+      await expect.poll(() => belowBand(row)).toBe(true);
+      // Locate brings the page's row back below the package heading alone, the only band that pins here, and the
+      // scroll padding it sets counts that heading and the header, not the unpinned module row.
+      await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+      await page.locator('button.sidebar-jump-current').click();
+      const queue = lib.getByRole('link', { name: 'Queue (L2 construct)' });
+      await expect(queue).toBeFocused();
+      await expect.poll(() => belowBand(queue)).toBe(true);
+      const padding = await page.locator('.VPSidebar').evaluate((el) => Number.parseFloat(el.style.scrollPaddingTop));
+      const headerBox = (await header.boundingBox())!;
+      const sidebarTop = (await page.locator('.VPSidebar').boundingBox())!.y;
+      const titleHeight = (await title.boundingBox())!.height;
+      expect(padding).toBeLessThanOrEqual(headerBox.y + headerBox.height - sidebarTop + titleHeight + 1);
     });
   }
 });
