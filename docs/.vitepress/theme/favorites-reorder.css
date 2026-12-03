@@ -52,7 +52,7 @@
 }
 
 .favorites-grouped:not(.favorites-drag-live) .favorites-item:hover .favorites-handle,
-.favorites-grouped:not(.favorites-drag-live) .favorites-item:focus-within .favorites-handle {
+.favorites-grouped .favorites-item:focus-within .favorites-handle {
   opacity: 1;
 }
 

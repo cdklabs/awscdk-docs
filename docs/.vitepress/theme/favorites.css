@@ -285,7 +285,7 @@
    state of a row or a heading is off: the reader is aiming at the drop line,
    not at the row the pointer happens to cross. */
 .favorites-grouped:not(.favorites-drag-live) .favorites-item:hover,
-.favorites-grouped:not(.favorites-drag-live) .favorites-item:focus-within {
+.favorites-grouped .favorites-item:focus-within {
   background-color: var(--vp-c-default-soft);
 }
 
@@ -321,7 +321,8 @@
 
 /* On a hovered or focused row the surface is `--vp-c-default-soft`, where
    `--explorer-sub` is 6.34:1 in dark mode. */
-.favorites-grouped:not(.favorites-drag-live) .favorites-item:is(:hover, :focus-within) .favorites-service,
+.favorites-grouped:not(.favorites-drag-live) .favorites-item:hover .favorites-service,
+.favorites-grouped .favorites-item:focus-within .favorites-service,
 .favorites-section:not(.favorites-drag-live) .favorites-link:hover .favorites-service {
   color: var(--explorer-sub-hover);
 }
@@ -344,13 +345,15 @@
   opacity: 0;
 }
 
+/* Only the hover half is off during a drag: a row holding keyboard focus is a
+   fixed mark, not something the pointer crossed, and it keeps its ring. */
 .favorites-section:not(.favorites-drag-live) .favorites-item:hover .favorites-actions,
-.favorites-section:not(.favorites-drag-live) .favorites-item:focus-within .favorites-actions,
+.favorites-item:focus-within .favorites-actions,
 .favorites-section:not(.favorites-drag-live) .favorites-group-head:hover .favorites-actions,
-.favorites-section:not(.favorites-drag-live) .favorites-group-head:focus-within .favorites-actions,
+.favorites-group-head:focus-within .favorites-actions,
 .favorites-actions[aria-expanded="true"],
 .favorites-section:not(.favorites-drag-live) .favorites-item:hover .favorites-remove,
-.favorites-section:not(.favorites-drag-live) .favorites-item:focus-within .favorites-remove {
+.favorites-item:focus-within .favorites-remove {
   opacity: 1;
 }
 

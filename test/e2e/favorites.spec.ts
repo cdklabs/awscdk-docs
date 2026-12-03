@@ -1979,6 +1979,43 @@ test.describe('grouped favorites view', () => {
       await expect(tooltip).toHaveAttribute('aria-hidden', 'false');
     });
 
+    test('a row holding focus keeps its surface and its controls under a drag', async ({ page }) => {
+      await openView(page);
+      const focused = rowOf(page, '/v2/docs/constructs.Construct');
+      const menuButton = focused.locator('.favorites-actions');
+      await menuButton.focus();
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await aimAt(page, rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic'), 'bottom');
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+
+      // Keyboard focus is a fixed mark, not something the pointer crossed, so
+      // the drag leaves it alone while the hovered row goes quiet.
+      const seen = await focused.evaluate((row) => ({
+        surface: getComputedStyle(row).backgroundColor,
+        button: getComputedStyle(row.querySelector('.favorites-actions')!).opacity,
+      }));
+      expect(seen.button).toBe('1');
+      expect(seen.surface).not.toBe('rgba(0, 0, 0, 0)');
+      await page.mouse.up();
+    });
+
+    test('a preview the keyboard opened closes when the drag goes live', async ({ page }) => {
+      await openView(page);
+      const tooltip = page.locator('#api-type-tooltip');
+      const link = view(page).locator('[data-fav-link="/v2/docs/aws-cdk-lib.aws_sns.Topic"]');
+
+      // Focus opens the preview, and the pointer was never on the link, so
+      // nothing it does later fires that link's own leave.
+      await link.focus();
+      await expect(tooltip).toHaveAttribute('aria-hidden', 'false', { timeout: 15_000 });
+
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+      await expect(tooltip).toHaveAttribute('aria-hidden', 'true');
+      await page.mouse.up();
+    });
+
     test('Alt and the arrows move the focused row, across groups at the ends', async ({ page }) => {
       await openView(page);
       const live = view(page).locator('.favorites-live');
