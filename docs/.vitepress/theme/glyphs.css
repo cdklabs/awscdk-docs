@@ -60,6 +60,18 @@
 .glyph-ellipsis {
   --glyph: url("lucide-static/icons/ellipsis.svg");
 }
+.glyph-reorder {
+  --glyph: url("lucide-static/icons/arrow-up-down.svg");
+}
+.glyph-move-up {
+  --glyph: url("lucide-static/icons/chevron-up.svg");
+}
+.glyph-move-down {
+  --glyph: url("lucide-static/icons/chevron-down.svg");
+}
+.glyph-grip {
+  --glyph: url("lucide-static/icons/grip-vertical.svg");
+}
 .glyph-framework {
   --glyph: url("lucide-static/icons/layers.svg");
 }

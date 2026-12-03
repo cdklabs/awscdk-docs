@@ -1755,21 +1755,7 @@ function cssEscape(value: string): string {
           class="favorites-reorder"
           @click="startReorder()"
         >
-          <svg
-            class="favorites-reorder-icon"
-            width="12"
-            height="12"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M3.5 9.5v-7M1.5 4.5l2-2 2 2" />
-            <path d="M8.5 2.5v7M6.5 7.5l2 2 2-2" />
-          </svg>
+          <span class="glyph glyph-reorder favorites-reorder-icon" aria-hidden="true" />
           Reorder
         </button>
       </div>
@@ -1863,19 +1849,7 @@ function cssEscape(value: string): string {
                   :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
                   @click="stepGroup(group.name, -1)"
                 >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.75"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M3 9l4-4 4 4" />
-                  </svg>
+                  <span class="glyph glyph-move-up favorites-step-glyph" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -1884,19 +1858,7 @@ function cssEscape(value: string): string {
                   :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
                   @click="stepGroup(group.name, 1)"
                 >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.75"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M3 5l4 4 4-4" />
-                  </svg>
+                  <span class="glyph glyph-move-down favorites-step-glyph" aria-hidden="true" />
                 </button>
               </template>
               <button
@@ -1982,14 +1944,7 @@ function cssEscape(value: string): string {
                 aria-hidden="true"
                 @pointerdown="onHandleDown($event, entry)"
               >
-                <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor">
-                  <circle cx="2" cy="2" r="1.25" />
-                  <circle cx="6" cy="2" r="1.25" />
-                  <circle cx="2" cy="7" r="1.25" />
-                  <circle cx="6" cy="7" r="1.25" />
-                  <circle cx="2" cy="12" r="1.25" />
-                  <circle cx="6" cy="12" r="1.25" />
-                </svg>
+                <span class="glyph glyph-grip favorites-handle-glyph" aria-hidden="true" />
               </span>
               <a
                 v-if="!reordering"
@@ -2020,19 +1975,7 @@ function cssEscape(value: string): string {
                   :aria-disabled="rowCanMove(entry, -1) ? undefined : 'true'"
                   @click="stepRow(entry, -1)"
                 >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.75"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M3 9l4-4 4 4" />
-                  </svg>
+                  <span class="glyph glyph-move-up favorites-step-glyph" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -2041,19 +1984,7 @@ function cssEscape(value: string): string {
                   :aria-disabled="rowCanMove(entry, 1) ? undefined : 'true'"
                   @click="stepRow(entry, 1)"
                 >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.75"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M3 5l4 4 4-4" />
-                  </svg>
+                  <span class="glyph glyph-move-down favorites-step-glyph" aria-hidden="true" />
                 </button>
               </template>
               <button
@@ -2201,14 +2132,7 @@ function cssEscape(value: string): string {
         :style="{ top: `${drag.y}px`, left: `${drag.x}px` }"
       >
         <span class="favorites-handle favorites-handle-card">
-          <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor">
-            <circle cx="2" cy="2" r="1.25" />
-            <circle cx="6" cy="2" r="1.25" />
-            <circle cx="2" cy="7" r="1.25" />
-            <circle cx="6" cy="7" r="1.25" />
-            <circle cx="2" cy="12" r="1.25" />
-            <circle cx="6" cy="12" r="1.25" />
-          </svg>
+          <span class="glyph glyph-grip favorites-handle-glyph" aria-hidden="true" />
         </span>
         <span class="favorites-drag-title"
           >{{ drag.title

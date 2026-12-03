@@ -3671,6 +3671,58 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).getByRole('button', { name: 'New group' })).toHaveCount(0);
     });
 
+    test('the Reorder, arrow and grip glyphs are lucide icons at their own sizes', async ({ page }) => {
+      await openDrawer(page);
+      const reorder = view(page).getByRole('button', { name: 'Reorder' });
+      const reorderGlyph = reorder.locator('.glyph');
+      expect(await glyphIcon(reorderGlyph)).toBe('arrow-up-down');
+      expect(await reorderGlyph.boundingBox()).toMatchObject({ width: 12, height: 12 });
+
+      await reorder.click();
+      const glyphs = {
+        'chevron-up': view(page).locator('.favorites-step .glyph-move-up'),
+        'chevron-down': view(page).locator('.favorites-step .glyph-move-down'),
+        'grip-vertical': view(page).locator('.favorites-handle .glyph-grip'),
+      };
+      for (const [icon, glyph] of Object.entries(glyphs)) {
+        await expect(glyph).toHaveCount(icon === 'grip-vertical' ? 3 : 5);
+        expect(await glyphIcon(glyph.first())).toBe(icon);
+      }
+      expect(await glyphs['chevron-up'].first().boundingBox()).toMatchObject({ width: 14, height: 14 });
+      expect(await glyphs['grip-vertical'].first().boundingBox()).toMatchObject({ width: 16, height: 16 });
+    });
+
+    test('in forced colors the arrows and the grip keep their control color', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await openDrawer(page);
+      const paint = (glyph: Locator) =>
+        glyph.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return { ink: style.backgroundColor, text: style.color };
+        });
+      const reorder = await paint(view(page).locator('.favorites-reorder .glyph'));
+      expect(reorder.ink).toBe(reorder.text);
+
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const dead = view(page).locator('.favorites-step[aria-disabled="true"] .glyph').first();
+      const live = view(page).locator('.favorites-step:not([aria-disabled]) .glyph').first();
+      const grip = view(page).locator('.favorites-handle .glyph').first();
+      const canvas = await grip.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.color = 'Canvas';
+        document.body.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      });
+      for (const glyph of [dead, live, grip]) {
+        const { ink, text } = await paint(glyph);
+        expect(ink).toBe(text);
+        expect(ink).not.toBe(canvas);
+      }
+      expect((await paint(dead)).ink).not.toBe((await paint(live)).ink);
+    });
+
     test('the two tools share the line under the heading, left aligned', async ({ page }) => {
       await openDrawer(page);
       // One read of all three: the drawer slides in, so boxes taken at

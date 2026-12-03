@@ -61,6 +61,12 @@
   color: var(--vp-c-text-1);
 }
 
+/* The lucide grip: at 16px its dots span 7 by 12, the size of the old 8x14 grip. */
+.favorites-handle-glyph {
+  width: 16px;
+  height: 16px;
+}
+
 /* The grip is 16px of ink, and a pointer target wants 24. The area grows to
    the left, into the column's own margin, so it never reaches the row link. */
 .favorites-grouped .favorites-handle::before {
@@ -266,6 +272,11 @@
   background-color: var(--vp-c-default-soft);
 }
 
+.favorites-reorder-icon {
+  width: 12px;
+  height: 12px;
+}
+
 /* The bar replaces the tools line and stays in sight while the reader works
    down a long list. */
 .favorites-reorder-bar {
@@ -333,6 +344,11 @@
   color: var(--vp-c-text-2);
 }
 
+.favorites-step-glyph {
+  width: 14px;
+  height: 14px;
+}
+
 .favorites-step + .favorites-step {
   margin-left: 16px;
 }
@@ -363,6 +379,16 @@
   .favorites-menu-item[aria-disabled='true'] {
     forced-color-adjust: none;
     color: GrayText;
+  }
+}
+
+/* The masks paint through `background-color`, which forced colors flatten to
+   the canvas, so the arrows and the grip would vanish. Keep them in the text
+   color the control has, GrayText included. */
+@media (forced-colors: active) {
+  .favorites-section .glyph:is(.favorites-reorder-icon, .favorites-step-glyph, .favorites-handle-glyph) {
+    forced-color-adjust: none;
+    background-color: currentColor;
   }
 }
 
