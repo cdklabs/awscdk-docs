@@ -19,7 +19,13 @@ import { assetHash } from '../src/docgen/asset-hash.js';
 import { generateDocs } from '../src/docgen/index.js';
 import { renderExpandableProps, renderTypeMetadata, TypeMetadataRow } from '../src/docgen/layout.js';
 import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from '../src/framework-view.js';
-import { constructCount, decodeFactCounts, sumFactCounts } from '../src/sidebar-rows.js';
+import {
+  DEFAULT_FILTER_SETTINGS,
+  FilterSettings,
+  keepsFact,
+  keepsRow,
+} from '../docs/.vitepress/theme/explorer-filter-settings';
+import { constructCount, decodeFactCounts, serviceRows, sumFactCounts } from '../src/sidebar-rows.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -132,6 +138,21 @@ describe('API page layout', () => {
         const count = sumFactCounts(decodeFactCounts(section.facts));
         expect(count).toBe(listed);
         expect(count).toBe(constructCount(items));
+      }
+    });
+
+    test('a closed service counts the constructs each construct setting keeps, as the open list does', () => {
+      const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
+      const s3 = skeleton[1].items.find((section: any) => section.text === 'S3');
+      const items = JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', s3.chunk), 'utf-8'));
+      const constructs = serviceRows(items).constructs;
+      const base: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, deprecated: true };
+      const expected = { all: 16, l2: 6, 'l2-or-uncovered-l1': 14 } as const;
+      for (const [setting, n] of Object.entries(expected)) {
+        const settings: FilterSettings = { ...base, constructs: setting as FilterSettings['constructs'] };
+        const closed = sumFactCounts(decodeFactCounts(s3.facts), (key) => keepsFact(key, settings));
+        const open = constructs.filter((row: any) => keepsRow(row, undefined, settings)).length;
+        expect([setting, closed, open]).toEqual([setting, n, n]);
       }
     });
 
