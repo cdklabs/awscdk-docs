@@ -1964,6 +1964,10 @@ test.describe('explorer preview Packages view', () => {
     await expect(sns).toHaveAttribute('aria-expanded', 'false');
     await expect(sns).toHaveAccessibleName(`aws_sns, ${await countOf(sns)} types`);
     expect(await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    // The module id takes the text color at rest and the brand color on hover, as every fold row does.
+    const restColor = await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color);
+    await sns.hover();
+    await expect.poll(() => sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color)).not.toBe(restColor);
     // The first render fetched no chunk but the page's own (`aws_sqs`, which opens for the page). The `sqs` entry is
     // the control that the listener sees chunk requests at all. With the reader at `aws_sqs`, the pinned
     // `aws-cdk-lib` heading fetched nothing: its own rows load only when their place is in view.

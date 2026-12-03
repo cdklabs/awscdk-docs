@@ -566,7 +566,6 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   font-family: var(--vp-font-family-mono);
   font-size: 13px;
   font-weight: 500;
-  color: var(--vp-c-text-1);
   overflow-wrap: anywhere;
 }
 
