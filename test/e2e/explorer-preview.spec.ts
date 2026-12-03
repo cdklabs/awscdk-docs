@@ -2081,6 +2081,19 @@ test.describe('explorer preview Packages view', () => {
       .toEqual([0, 0]);
     // A closed module row does not pin.
     await expect(moduleRow(page, 'aws_sns')).toHaveCSS('position', 'static');
+    // Collapsing the pinned module row brings it back right under the pinned package heading, not behind it. Click
+    // where the row is painted: `locator.click()` would first scroll it out of the pinned band, as the band's
+    // scroll padding covers it, and a reader's click does not scroll.
+    const pinned = (await sqs.boundingBox())!;
+    await page.mouse.click(pinned.x + pinned.width / 2, pinned.y + pinned.height / 2);
+    await expect(sqs).toHaveAttribute('aria-expanded', 'false');
+    await expect
+      .poll(async () => {
+        const row = (await sqs.boundingBox())!;
+        const head = (await title.boundingBox())!;
+        return Math.abs(Math.round(row.y - (head.y + head.height)));
+      })
+      .toBe(0);
     // At the end of the package the next heading pushes it out of the way.
     await pkg(page, 'constructs').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     const next = pkg(page, 'constructs').locator('.api-sidebar-package-title');
@@ -2254,6 +2267,38 @@ test.describe('explorer rail on a short viewport', () => {
     const widths = await rail(page).evaluate((el) => ({ client: el.clientWidth, offset: el.offsetWidth }));
     expect(widths.offset - widths.client).toBeLessThanOrEqual(1);
   });
+
+  // With no scrollbar, the edge shadow is the cue that more buttons sit off-screen; its strongest edge, blended over
+  // the rail's surface, must stand out in both modes.
+  for (const [mode, stored] of [
+    ['light', {}],
+    ['dark', { 'vitepress-theme-appearance': 'dark' }],
+  ] as const) {
+    test(`in ${mode} mode the rail's edge cue is at least 3:1 against its surface`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 200 });
+      await page.addInitScript((entries) => {
+        for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
+      }, stored as Record<string, string>);
+      await showRail(page, 320);
+      const contrast = await rail(page).evaluate((el) => {
+        const style = getComputedStyle(el);
+        const parse = (text: string) => text.match(/[\d.]+/g)!.map(Number);
+        const [r, g, b] = parse(style.backgroundColor);
+        const shadows = [...style.backgroundImage.matchAll(/radial-gradient\([^)]*?(rgba\([^)]*\))/g)].map((m) => m[1]);
+        const [sr, sg, sb, sa] = parse(shadows[0]);
+        const mix = [sr * sa + r * (1 - sa), sg * sa + g * (1 - sa), sb * sa + b * (1 - sa)];
+        const lum = (c: number[]) =>
+          c
+            .map((v) => v / 255)
+            .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const [hi, lo] = [lum(mix), lum([r, g, b])].sort((a, b2) => b2 - a);
+        return { shadows: shadows.length, ratio: (hi + 0.05) / (lo + 0.05) };
+      });
+      expect(contrast.shadows).toBe(2);
+      expect(contrast.ratio).toBeGreaterThanOrEqual(3);
+    });
+  }
 });
 
 test.describe('explorer preview Packages view on a short viewport', () => {

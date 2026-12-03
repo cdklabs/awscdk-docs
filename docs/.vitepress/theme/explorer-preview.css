@@ -125,9 +125,22 @@ html[data-explorer-preview="on"] .favorites-empty {
   background:
     linear-gradient(var(--vp-sidebar-bg-color) 30%, transparent) center top / 100% 24px no-repeat local,
     linear-gradient(transparent, var(--vp-sidebar-bg-color) 70%) center bottom / 100% 24px no-repeat local,
-    radial-gradient(farthest-side at 50% 0, rgba(0, 7, 22, 0.28), transparent) center top / 100% 10px no-repeat scroll,
-    radial-gradient(farthest-side at 50% 100%, rgba(0, 7, 22, 0.28), transparent) center bottom / 100% 10px no-repeat
+    radial-gradient(farthest-side at 50% 0, rgba(0, 7, 22, 0.5), transparent) center top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(0, 7, 22, 0.5), transparent) center bottom / 100% 10px no-repeat
       scroll,
+    var(--vp-sidebar-bg-color);
+}
+
+/* A dark shadow does not show on the dark surface (about 1.03:1 on #0f141a), so in dark mode the edge cue is a light
+   tint instead. At its strongest edge each cue is over 3:1 against the surface. */
+.dark .ExplorerRail {
+  background:
+    linear-gradient(var(--vp-sidebar-bg-color) 30%, transparent) center top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--vp-sidebar-bg-color) 70%) center bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(255, 255, 255, 0.4), transparent) center top / 100% 10px no-repeat
+      scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(255, 255, 255, 0.4), transparent) center bottom / 100% 10px
+      no-repeat scroll,
     var(--vp-sidebar-bg-color);
 }
 

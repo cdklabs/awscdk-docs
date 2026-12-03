@@ -480,14 +480,9 @@ function loadFrameworkChunks(retry = false) {
             scrollActiveIntoView(container);
           });
         }
-        if (!failedChunks.value.has(name)) return;
-        const next = new Set(failedChunks.value);
-        next.delete(name);
-        failedChunks.value = next;
       },
-      () => {
-        failedChunks.value = new Set([...failedChunks.value, name]);
-      },
+      // `loadChunk` notes the failure in `failedChunks`, and clears it once the chunk lands.
+      () => undefined,
     );
   }
 }

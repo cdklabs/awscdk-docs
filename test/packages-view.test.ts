@@ -305,6 +305,22 @@ describe('packagesViewTree', () => {
     expect(texts(both)).toEqual(['constructs']);
   });
 
+  test('a heading is pending until its own rows and every module row are loaded', () => {
+    expect(packagesViewTree(skeleton()).every((pkg) => pkg.rowsPending)).toBe(true);
+    const partial = packagesViewTree(loaded('lib.json'));
+    // `aws-cdk-lib` has its own rows and `pipelines`, but `aws_s3` waits for s3.json.
+    expect(find(partial, 'aws-cdk-lib').ownChunk).toBeUndefined();
+    expect(find(partial, 'aws-cdk-lib').rowsPending).toBe(true);
+    // `constructs` waits for its own chunk.
+    expect(find(partial, 'constructs').rowsPending).toBe(true);
+    const all = packagesViewTree(loaded(...ALL));
+    expect(all.some((pkg) => pkg.rowsPending)).toBe(false);
+    // The flag survives the filter's copy of a kept heading.
+    const kept = filterSidebarTree(packagesViewTree(loaded('lib.json'), true), ['pipelines'], (t, term) =>
+      t.toLowerCase().includes(term));
+    expect(kept[0].rowsPending).toBe(true);
+  });
+
   test('chunk lookups: a closed module row and a package own rows name the chunk they wait for', () => {
     const view = packagesViewTree(skeleton());
     expect(unloadedChunkForKey(view, 'aws-cdk-lib\u0000Modules\u0000aws_s3')).toBe('s3.json');
