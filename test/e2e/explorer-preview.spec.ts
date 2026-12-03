@@ -28,6 +28,37 @@ async function open(page: Page, stored: Record<string, string> = {}, favorites =
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
 
+// The left edge of an element's first text run: a status line's words, or a library heading's name. Template
+// whitespace before the first child is skipped.
+const textLeft = async (locator: ReturnType<Page['locator']>) =>
+  locator.evaluate((el) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    while (text && !text.textContent!.trim()) text = walker.nextNode();
+    const range = document.createRange();
+    range.selectNodeContents(text ?? el);
+    return range.getBoundingClientRect().left;
+  });
+
+// The right edge of that run's last non-space character, such as the period before the retry.
+const textRight = async (locator: ReturnType<Page['locator']>) =>
+  locator.evaluate((el) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    while (text && !text.textContent!.trim()) text = walker.nextNode();
+    const range = document.createRange();
+    range.setStart(text!, 0);
+    range.setEnd(text!, text!.textContent!.trimEnd().length);
+    return range.getBoundingClientRect().right;
+  });
+
+// The outer left edge of an element's focus ring, from its computed outline width and offset.
+const ringLeft = async (locator: ReturnType<Page['locator']>) =>
+  locator.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return el.getBoundingClientRect().left - Number.parseFloat(style.outlineOffset) - Number.parseFloat(style.outlineWidth);
+  });
+
 test.describe('explorer preview on desktop', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -1519,6 +1550,45 @@ test.describe('explorer preview Framework view', () => {
     await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
   });
 
+  for (const [mode, stored] of [
+    ['light', {}],
+    ['dark', { 'vitepress-theme-appearance': 'dark' }],
+  ] as const) {
+    test(`the library status line takes the heading's indent and quiet ink, and the retry ring stays on the button in ${mode} mode`, async ({
+      page,
+    }) => {
+      // The `constructs` chunk is held, then refused, so the loading and the failure line are measured under the
+      // same heading.
+      let release: ((fail: boolean) => void) | undefined;
+      await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+        const fail = await new Promise<boolean>((resolve) => {
+          release = resolve;
+        });
+        return fail ? route.abort() : route.continue();
+      });
+      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+      const constructs = library(page, 'constructs');
+      const status = constructs.getByRole('status');
+      const title = constructs.locator('.api-sidebar-library-title');
+      await expect(status).toHaveText('Loading…');
+      if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+      // The line's text starts at the heading's text x.
+      expect(Math.abs((await textLeft(status)) - (await textLeft(title)))).toBeLessThanOrEqual(0.5);
+      await expect(status).toHaveCSS('padding-left', '4px');
+      await expect(status).toHaveCSS('color', mode === 'dark' ? 'rgb(164, 164, 173)' : 'rgb(66, 70, 80)');
+      expect(release).toBeDefined();
+      release!(true);
+      await expect(status).toContainText('Could not load this list.');
+      const retry = status.getByRole('button', { name: 'Try again' });
+      await retry.focus();
+      await expect(retry).toBeFocused();
+      await expect(retry).toHaveCSS('outline-style', 'solid');
+      await expect(retry).toHaveCSS('outline-offset', '0px');
+      // The ring's outer left edge stays right of the period before the button.
+      expect(await ringLeft(retry)).toBeGreaterThan(await textRight(status));
+    });
+  }
+
   test('a retry whose list lands after focus has moved on leaves no loaded note behind', async ({ page }) => {
     // The `constructs` chunk is refused until the retry, which is held while the reader moves to the filter.
     let mode: 'abort' | 'hold' | 'pass' = 'abort';
@@ -1759,6 +1829,11 @@ test.describe('explorer preview Framework view', () => {
     await expect(triggers).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
     // The retry is described by the row's button, so two failed rows' retries never read alike.
     await expect(rowStatus.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription(/^Triggers, triggers/);
+    // A fold row's retry inside a library keeps the sidebar's own focus ring; only the library's line takes offset 0.
+    const rowRetry = rowStatus.getByRole('button', { name: 'Try again' });
+    await rowRetry.focus();
+    await expect(rowRetry).toHaveCSS('outline-style', 'solid');
+    await expect(rowRetry).toHaveCSS('outline-offset', '2px');
     // `Try again` fetches as a click on the row does; held in flight, the line reads `Loading…` and the root's live
     // line now speaks too (clipped: the row shows the words itself), the retry is gone so focus moves to the row's
     // button, and when the fetch fails once more both go back to the failure.
@@ -2145,6 +2220,38 @@ test.describe('explorer preview Framework view on a phone', () => {
       })
       .toBe('Try again');
   });
+
+  for (const [mode, stored] of [
+    ['light', {}],
+    ['dark', { 'vitepress-theme-appearance': 'dark' }],
+  ] as const) {
+    test(`the library status line keeps the heading indent, quiet ink and retry ring in the drawer in ${mode} mode`, async ({
+      page,
+    }) => {
+      await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+      await page.locator('.VPLocalNav button.menu').click();
+      const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+      const constructs = list.locator('.api-sidebar-library[data-library="constructs"]');
+      const status = constructs.getByRole('status');
+      await expect(status).toContainText('Could not load this list.');
+      const title = constructs.locator('.api-sidebar-library-title');
+      // The drawer slides in, so poll until both measurements are taken at rest.
+      await expect
+        .poll(async () => Math.abs((await textLeft(status)) - (await textLeft(title))))
+        .toBeLessThanOrEqual(0.5);
+      if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+      await expect(status).toHaveCSS('color', mode === 'dark' ? 'rgb(164, 164, 173)' : 'rgb(66, 70, 80)');
+      const retry = status.getByRole('button', { name: 'Try again' });
+      // The drawer was opened with a pointer; a key press switches to keyboard modality so `:focus-visible` matches.
+      await page.keyboard.press('Shift');
+      await retry.focus();
+      await expect(retry).toBeFocused();
+      await expect(retry).toHaveCSS('outline-style', 'solid');
+      await expect(retry).toHaveCSS('outline-offset', '0px');
+      await expect.poll(async () => (await ringLeft(retry)) - (await textRight(status))).toBeGreaterThan(0);
+    });
+  }
 });
 
 test.describe('explorer preview Packages view', () => {

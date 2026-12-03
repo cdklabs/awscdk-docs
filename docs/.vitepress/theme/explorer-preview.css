@@ -468,6 +468,23 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   color: var(--explorer-sub);
 }
 
+/* The library's loading/failure line takes the heading's own left padding, so its text starts under the heading's
+   text at any depth and density. Its ink is the view's `--explorer-sub`, like the package id above it: 7:1 or more
+   in both modes. The loaded line that only speaks is clipped by `.api-sidebar-status-quiet`, so it keeps that
+   rule's 0 padding. */
+.api-sidebar-library > .api-sidebar-status:not(.api-sidebar-status-quiet) {
+  padding: 6px 0;
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
+  color: var(--explorer-sub);
+}
+
+/* The retry follows the period of `list.` 3.4px away, so the sidebar's 2px ring at a 2px offset reaches over the
+   period; at offset 0 the 2px ring's outer edge stays 1.4px clear of it. Scoped to the library's line: the
+   fold-row retry keeps the sidebar's own 2px offset. */
+.api-sidebar-library > .api-sidebar-status .api-sidebar-retry:focus-visible {
+  outline-offset: 0;
+}
+
 /* Fold rows (`Core`, a module): the name at 14px weight 600, the count at the right, and a module's id on a
    second line under the name, in the code font and the quieter ink. The id is a block inside the name span, so
    the button stays a single flex line (the caret and the count on the first text line, the nesting guide over the
