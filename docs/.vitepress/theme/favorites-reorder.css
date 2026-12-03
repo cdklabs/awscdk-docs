@@ -391,8 +391,8 @@
 }
 
 /* In the mode the title is text, so it drops the link's hover styling with its
-   link role. It also drops the link's own left padding: the text starts 4px
-   right of the handle instead of 18px right of it. */
+   link role. It also drops the link's own left padding, so the text starts 4px
+   right of the handle. */
 .favorites-link-static {
   cursor: default;
 }

@@ -155,7 +155,7 @@ const moveChord = computed(() =>
   shortcutShown.value ? "Alt+ArrowUp Alt+ArrowDown" : undefined,
 );
 
-/** How far the pointer travels before a press on a handle becomes a drag. */
+/** How far a pointer travels before a press becomes a drag, and how far a finger may travel before a hold is off. */
 const DRAG_SLOP = 4;
 
 /** How far the dragged card is inset from the left of the view's column. */
@@ -840,9 +840,10 @@ function stepGroup(name: string, delta: -1 | 1): void {
 // ---------------------------------------------------------------------------
 
 /**
- * A press on a handle arms a drag; the drag itself starts once the pointer has
- * traveled, so a press that does not move leaves the row alone. One path
- * serves mouse, pen and touch, which is what pointer events are for.
+ * A press arms a drag; the drag itself starts once the pointer has traveled,
+ * so a press that does not move leaves the row alone. The handle takes this
+ * for every pointer type, and in Reorder mode the row itself takes it for all
+ * but touch, which goes through the hold.
  */
 function onHandleDown(event: PointerEvent, entry: FavoriteEntry): void {
   // A press while a row is already in hand is ignored, or a second finger on
@@ -1084,6 +1085,7 @@ function endDrag(): void {
     hold.view.removeEventListener("touchmove", onHoldMove);
     hold = undefined;
   }
+  window.removeEventListener("touchstart", onHoldSecondFinger);
   window.removeEventListener("touchend", onHoldEnd);
   window.removeEventListener("touchcancel", cancelDrag);
   window.removeEventListener("pointermove", onDragMove);
@@ -1098,18 +1100,7 @@ function endDrag(): void {
  * column to aim at. Outside the mode a long press stays the browser's own.
  */
 function onRowTouchStart(event: TouchEvent, entry: FavoriteEntry): void {
-  if (!reordering.value) {
-    return;
-  }
-  // A second finger before the hold fires means a pinch or a scroll, not a
-  // move; once the row is in hand the extra finger is ignored instead.
-  if (event.touches.length > 1) {
-    if (hold && !drag.value) {
-      cancelDrag();
-    }
-    return;
-  }
-  if (hold || pending || drag.value) {
+  if (!reordering.value || event.touches.length > 1 || hold || pending || drag.value) {
     return;
   }
   if (controlUnder(event.target)) {
@@ -1131,6 +1122,7 @@ function onRowTouchStart(event: TouchEvent, entry: FavoriteEntry): void {
   // Not passive: once the row is in hand these moves are the drag, and the
   // browser must not scroll the list under the finger.
   view.addEventListener("touchmove", onHoldMove, { passive: false });
+  window.addEventListener("touchstart", onHoldSecondFinger, { passive: true });
   window.addEventListener("touchend", onHoldEnd);
   window.addEventListener("touchcancel", cancelDrag);
   window.addEventListener("keydown", onDragKey);
@@ -1180,6 +1172,17 @@ function onHoldMove(event: TouchEvent): void {
   drag.value.y = touch.clientY;
   aimDrop(touch.clientX, touch.clientY);
   edgeScroll(touch.clientX, touch.clientY);
+}
+
+/**
+ * A second finger landing anywhere before the hold fires means a pinch or a
+ * two-finger scroll, not a move. Once the row is in hand the extra finger is
+ * ignored instead, as a second press on a handle is.
+ */
+function onHoldSecondFinger(event: TouchEvent): void {
+  if (hold && !drag.value && event.touches.length > 1) {
+    cancelDrag();
+  }
 }
 
 function onHoldEnd(event: TouchEvent): void {

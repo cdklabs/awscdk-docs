@@ -2688,6 +2688,22 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-item').first()).toBeVisible();
     }
 
+    /**
+     * Record whether the view cancelled each `touchmove` that followed. The
+     * recorder listens on the window, after the view's own listener, so it
+     * reads the flag that listener set. A cancelled move is the browser's
+     * scroll called off; an uncancelled one is a scroll left alone.
+     */
+    const watchMoves = (page: Page) =>
+      page.evaluate(() => {
+        const seen: boolean[] = [];
+        (window as unknown as { __moves: boolean[] }).__moves = seen;
+        window.addEventListener('touchmove', (event) => seen.push(event.defaultPrevented));
+      });
+
+    const cancelledMoves = (page: Page) =>
+      page.evaluate(() => (window as unknown as { __moves: boolean[] }).__moves);
+
     /** A list taller than the drawer, so the sidebar scrolls. */
     const MANY = [
       { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
@@ -2827,9 +2843,16 @@ test.describe('grouped favorites view', () => {
       // A finger resting on the title, with no travel, is what carries the row.
       await send('touchStart', [{ ...from, id: 1 }]);
       await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
-      await send('touchMove', [{ x: from.x, y: from.y + 40, id: 1 }]);
+      await watchMoves(page);
+
+      // The same upward travel the swipe spec scrolls the list with. Here the
+      // view cancels it, which is what keeps the list under the finger.
+      await send('touchMove', [{ x: from.x, y: from.y - 10, id: 1 }]);
+      await send('touchMove', [{ x: from.x, y: from.y - 120, id: 1 }]);
       await expect(view(page).locator('.favorites-drop-above, .favorites-drop-below')).toHaveCount(1);
-      // The drag took the gesture, so the list did not move under the finger.
+      const carriedMoves = await cancelledMoves(page);
+      expect(carriedMoves.length).toBeGreaterThan(0);
+      expect(carriedMoves.every((cancelled) => cancelled)).toBe(true);
       expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(before);
 
       await send('touchMove', [{ x: last.x + 40, y: last.y + last.height - 2, id: 1 }]);
@@ -2848,6 +2871,7 @@ test.describe('grouped favorites view', () => {
         .locator('.favorites-link-static')
         .boundingBox())!;
       const from = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+      const before = await sidebar.evaluate((el) => el.scrollTop);
 
       const touch = await page.context().newCDPSession(page);
       const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
@@ -2856,15 +2880,20 @@ test.describe('grouped favorites view', () => {
       // The finger travels at once, so the touch is a scroll all along. It then
       // rests past the half second, which the travel has already spent.
       await send('touchStart', [{ ...from, id: 1 }]);
+      await watchMoves(page);
       await send('touchMove', [{ x: from.x, y: from.y - 10, id: 1 }]);
       await send('touchMove', [{ x: from.x, y: from.y - 120, id: 1 }]);
       await page.waitForTimeout(600);
+      // Nothing cancelled these, so they are the browser's own scroll.
+      const swipeMoves = await cancelledMoves(page);
+      expect(swipeMoves.length).toBeGreaterThan(0);
+      expect(swipeMoves.some((cancelled) => cancelled)).toBe(false);
       await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
       await send('touchEnd', []);
 
       await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
       await expect(view(page).locator('.favorites-link-static')).toHaveText(order);
-      await expect.poll(() => sidebar.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await expect.poll(() => sidebar.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
     });
 
     test('a second finger before the half second leaves the row alone', async ({ page }) => {
@@ -2875,24 +2904,30 @@ test.describe('grouped favorites view', () => {
       const title = (await rowOf(page, MANY[0].path)
         .locator('.favorites-link-static')
         .boundingBox())!;
-      const other = (await rowOf(page, MANY[2].path).locator('.favorites-link-static').boundingBox())!;
+      const neighbor = (await rowOf(page, MANY[2].path)
+        .locator('.favorites-link-static')
+        .boundingBox())!;
       const first = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
-      const second = { x: other.x + other.width / 2, y: other.y + other.height / 2 };
+      const second = { x: neighbor.x + neighbor.width / 2, y: neighbor.y + neighbor.height / 2 };
 
       const touch = await page.context().newCDPSession(page);
       const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
         touch.send('Input.dispatchTouchEvent', { type, touchPoints });
 
-      // Two fingers are a pinch or a two-finger scroll, not a move.
-      await send('touchStart', [{ ...first, id: 1 }]);
-      await send('touchStart', [
-        { ...first, id: 1 },
-        { ...second, id: 2 },
-      ]);
-      await page.waitForTimeout(600);
-      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+      // Two fingers are a pinch or a two-finger scroll, not a move. The second
+      // lands on another row, then on a group heading, which is no row at all.
+      const heading = (await view(page).locator('.favorites-group-head').first().boundingBox())!;
+      for (const other of [second, { x: heading.x + 30, y: heading.y + heading.height / 2 }]) {
+        await send('touchStart', [{ ...first, id: 1 }]);
+        await send('touchStart', [
+          { ...first, id: 1 },
+          { ...other, id: 2 },
+        ]);
+        await page.waitForTimeout(600);
+        await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+        await send('touchEnd', []);
+      }
 
-      await send('touchEnd', []);
       await expect(view(page).locator('.favorites-link-static')).toHaveText(order);
     });
 
