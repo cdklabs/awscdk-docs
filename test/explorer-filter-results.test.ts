@@ -1,0 +1,113 @@
+import {
+  filterWords,
+  groupNameParts,
+  groupWords,
+  markWords,
+  moreResults,
+  rankResults,
+  ResultGroup,
+  ResultRow,
+} from '../docs/.vitepress/theme/explorer-filter-results';
+
+const row = (name: string, extra: Partial<ResultRow> = {}): ResultRow => ({ name, kept: true, ...extra });
+const group = (name: string, ...rows: ResultRow[]): ResultGroup<ResultRow> => ({ name, rows });
+const names = (rows: readonly ResultRow[]) => rows.map((r) => r.name);
+
+describe('filter words and group names', () => {
+  test('the text is lowercased and split at spaces', () => {
+    expect(filterWords('  S3  Bucket ')).toEqual(['s3', 'bucket']);
+  });
+
+  test("a group name drops a leading aws_ or aws- and splits at spaces, '_', '.' and '-'", () => {
+    expect(groupNameParts('S3 Express')).toEqual(['s3', 'express']);
+    expect(groupNameParts('aws_s3_assets')).toEqual(['s3', 'assets']);
+    expect(groupNameParts('interfaces.aws_s3')).toEqual(['interfaces', 'aws', 's3']);
+    expect(groupNameParts('EKS (legacy)')).toEqual(['eks', '(legacy)']);
+  });
+
+  test("a word names a group when it is the group's whole name or its first part", () => {
+    expect([...groupWords(['s3', 'bucket'], ['S3', 'S3 Express', 'CloudFront'])]).toEqual(['s3']);
+    expect([...groupWords(['eks'], ['EKS (legacy)', 'EKS V2'])]).toEqual(['eks']);
+    expect([...groupWords(['express'], ['S3 Express'])]).toEqual([]);
+  });
+});
+
+describe('ranked filter results', () => {
+  const services = [
+    group('CloudFront', row('S3BucketOrigin'), row('Distribution')),
+    group('S3 Express', row('CfnDirectoryBucket'), row('CfnAccessPoint')),
+    group('S3', row('BucketBase'), row('Bucket'), row('BucketPolicy'), row('IBucket'), row('CfnBucket'), row('Queue')),
+    group('Route 53', row('BucketWebsiteTarget')),
+    group('S3 Tables', row('TableBucket', { kept: false }), row('CfnTableBucket')),
+  ];
+
+  test('s3 bucket: S3 first with the exact name first, then the services s3 starts, then the rest A to Z', () => {
+    const result = rankResults('s3 bucket', services);
+    expect(result.groups.map((g) => [g.name, g.rank])).toEqual([
+      ['S3', 1],
+      ['S3 Express', 2],
+      ['S3 Tables', 2],
+      ['CloudFront', 4],
+      ['Route 53', 4],
+    ]);
+    // A name word must be in every row's name; the group word need not be.
+    expect(names(result.groups[0].rows)).toEqual(['Bucket', 'BucketBase', 'BucketPolicy', 'CfnBucket', 'IBucket']);
+    expect(names(result.groups[3].rows)).toEqual(['S3BucketOrigin']);
+    // The row the settings hide is counted, not shown.
+    expect(names(result.groups[2].rows)).toEqual(['CfnTableBucket']);
+    expect([result.shown, result.hidden]).toEqual([9, 1]);
+  });
+
+  test('with group words only, every row of a named group matches; elsewhere a row must hold the words', () => {
+    const result = rankResults('eks', [
+      group('EKS (legacy)', row('Cluster'), row('Nodegroup')),
+      group('EKS V2', row('Cluster')),
+      group('IAM', row('EksPodIdentity'), row('Role')),
+    ]);
+    expect(result.groups.map((g) => [g.name, names(g.rows)])).toEqual([
+      ['EKS (legacy)', ['Cluster', 'Nodegroup']],
+      ['EKS V2', ['Cluster']],
+      ['IAM', ['EksPodIdentity']],
+    ]);
+  });
+
+  test('healthcheck: a deprecated row sorts after every other row, even as the exact name', () => {
+    const result = rankResults('healthcheck', [
+      group('Auto Scaling', row('HealthCheck', { deprecated: true }), row('HealthChecks'), row('AdditionalHealthCheck')),
+      group('App Runner', row('HealthCheckProtocol')),
+    ]);
+    expect(result.groups.map((g) => g.name)).toEqual(['Auto Scaling', 'App Runner']);
+    expect(result.groups[0].rank).toBe(3);
+    expect(names(result.groups[0].rows)).toEqual(['HealthChecks', 'AdditionalHealthCheck', 'HealthCheck']);
+  });
+
+  test('a full name tells rows of different owners apart; a name that only starts with the word ranks before the rest', () => {
+    const result = rankResults('bucket', [group('S3', row('ObjectCreated.Bucket'), row('Bucket'), row('BucketProps'), row('CfnBucket'))]);
+    expect(names(result.groups[0].rows)).toEqual(['Bucket', 'BucketProps', 'CfnBucket', 'ObjectCreated.Bucket']);
+  });
+
+  test('no words means no result; a group with no row shown is left out', () => {
+    expect(rankResults(' ', services)).toEqual({ groups: [], shown: 0, hidden: 0 });
+    expect(rankResults('zzz', services).groups).toEqual([]);
+  });
+});
+
+describe('marks and the end line', () => {
+  test('matched text is split out for <mark>, overlaps merged, case kept', () => {
+    expect(markWords('BucketBase', ['bucket'])).toEqual([
+      { text: 'Bucket', mark: true },
+      { text: 'Base', mark: false },
+    ]);
+    expect(markWords('S3 Express', ['s3', 'xp'])).toEqual([
+      { text: 'S3', mark: true },
+      { text: ' E', mark: false },
+      { text: 'xp', mark: true },
+      { text: 'ress', mark: false },
+    ]);
+  });
+
+  test('the end line counts the rows the other view shows that this one does not', () => {
+    expect(moreResults(new Set(['/a', '/b']), ['/a', '/c', '/d', '/c'])).toBe(2);
+    expect(moreResults(new Set(['/a']), ['/a'])).toBe(0);
+  });
+});
