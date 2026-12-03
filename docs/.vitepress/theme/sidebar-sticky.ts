@@ -105,9 +105,14 @@ export class StickyHeadings {
   private covered: HTMLElement[] = [];
   private headerHeight = 0;
 
-  /** Height of the heading in the pinned band, 0 when none is pinned. */
+  /**
+   * Height of the pinned band, 0 when nothing is pinned: the pinned heading, plus, for a module row of the Packages
+   * view, the package heading it pins under (which stays shown, as it pins at a different offset).
+   */
   pinnedHeight(): number {
-    return this.pinned ? headingOf(this.pinned)?.getBoundingClientRect().height ?? 0 : 0;
+    if (!this.pinned) return 0;
+    const own = headingOf(this.pinned)?.getBoundingClientRect().height ?? 0;
+    return own + packageTitleHeight(this.pinned);
   }
 
   /** Measured height of the pinned header block. */
@@ -244,22 +249,50 @@ export class StickyHeadings {
   }
 }
 
-/** The group's own heading button. */
+/** The class of a package heading of the Packages view, which pins like a group's own heading button. */
+const PACKAGE_TITLE = 'api-sidebar-package-title';
+
+/** The group's own heading: its heading button, or a package's heading in the Packages view. */
 export function headingOf(group: Element): HTMLElement | null {
   const first = group.firstElementChild;
-  return first instanceof HTMLElement && first.classList.contains('api-sidebar-group') ? first : null;
+  return first instanceof HTMLElement &&
+    (first.classList.contains('api-sidebar-group') || first.classList.contains(PACKAGE_TITLE))
+    ? first
+    : null;
+}
+
+/** Whether a heading pins: its computed position is sticky. Assumed where styles cannot be read. */
+function pins(heading: Element): boolean {
+  if (typeof getComputedStyle !== 'function') return true;
+  return getComputedStyle(heading).position === 'sticky';
 }
 
 /**
- * Height of the heading that will be pinned over `entry` once it is in view:
- * that of its nearest enclosing eligible group, or 0 when it has none.
+ * Height of the package heading of the Packages view that is pinned over `el` (a row or a group inside a package),
+ * which an open module row pins under; 0 outside a package.
+ */
+export function packageTitleHeight(el: Element): number {
+  const pkg = el.parentElement?.closest('li.api-sidebar-package');
+  const title = pkg ? headingOf(pkg) : null;
+  return title ? title.getBoundingClientRect().height : 0;
+}
+
+/**
+ * Height of the headings that will be pinned over `entry` once it is in view:
+ * that of its nearest enclosing eligible group, plus, in the Packages view,
+ * the package heading the group pins under; 0 when it has none.
  */
 export function enclosingStickyHeight(entry: Element): number {
   let li = entry.closest('li.api-sidebar-item')?.parentElement?.closest('li.api-sidebar-item');
   while (li) {
     if (!li.hasAttribute('data-kind-group')) {
       const heading = headingOf(li);
-      if (heading) return heading.getBoundingClientRect().height;
+      if (heading) {
+        if (heading.classList.contains(PACKAGE_TITLE)) return heading.getBoundingClientRect().height;
+        // A heading that does not pin at this viewport (a module row on a short one) covers nothing: the package
+        // heading above it is then the whole band.
+        if (pins(heading)) return heading.getBoundingClientRect().height + packageTitleHeight(li);
+      }
     }
     li = li.parentElement?.closest('li.api-sidebar-item') ?? null;
   }

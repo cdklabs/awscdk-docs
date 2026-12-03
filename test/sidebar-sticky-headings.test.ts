@@ -276,3 +276,68 @@ describe('enclosingStickyHeight', () => {
     expect(enclosingStickyHeight(entry.children[0] as unknown as Element)).toBe(0);
   });
 });
+
+// The Packages view: a package `<li>` whose heading is an `<h2>` title, with module rows that pin under it.
+describe('package headings', () => {
+  let pkg: FakeElement;
+  let module: FakeElement;
+
+  function packageItem(height: number, ...children: FakeElement[]): FakeElement {
+    const title = el('h2', 'api-sidebar-package-title');
+    title.box = { top: 0, bottom: height, left: 0, height };
+    return el('li', 'api-sidebar-item api-sidebar-package', title, el('ul', '', ...children));
+  }
+
+  beforeEach(() => {
+    module = group('aws_sqs', 28);
+    pkg = packageItem(32, el('li', 'api-sidebar-part', el('p', 'api-sidebar-part-title'), el('ul', '', module)));
+    container.children[1].append(pkg);
+  });
+
+  test('a package title is the heading of its item', () => {
+    expect(headingOf(pkg as unknown as Element)).toBe(pkg.children[0]);
+  });
+
+  test('a row in an open module is covered by the module row and the package title', () => {
+    const entry = el('li', 'api-sidebar-item', el('a', 'api-sidebar-link'));
+    module.children[1].append(entry);
+    expect(enclosingStickyHeight(entry.children[0] as unknown as Element)).toBe(28 + 32);
+  });
+
+  test('on a viewport where the module row does not pin, only the package title covers its rows', () => {
+    const entry = el('li', 'api-sidebar-item', el('a', 'api-sidebar-link'));
+    module.children[1].append(entry);
+    const globals = globalThis as Record<string, unknown>;
+    globals.getComputedStyle = (target: FakeElement) => ({ position: target === heading(module) ? 'static' : 'sticky' });
+    try {
+      expect(enclosingStickyHeight(entry.children[0] as unknown as Element)).toBe(32);
+    } finally {
+      delete globals.getComputedStyle;
+    }
+  });
+
+  test('a package own row is covered by the package title alone', () => {
+    const entry = el('li', 'api-sidebar-item', el('a', 'api-sidebar-link'));
+    pkg.children[1].append(entry);
+    expect(enclosingStickyHeight(entry.children[0] as unknown as Element)).toBe(32);
+  });
+
+  test('the pinned band counts the package title under a pinned module row, and alone when nothing else pins', () => {
+    const sticky = new StickyHeadings();
+    for (const li of [pkg, module]) sticky.register(li as unknown as HTMLElement);
+    sticky.attach(container as unknown as HTMLElement);
+
+    lineObserver().fire([pkg, true]);
+    headingObserver().fire([heading(pkg), true]);
+    expect(pkg.hasAttribute(PINNED_ATTR)).toBe(true);
+    expect(sticky.pinnedHeight()).toBe(32);
+    expect(container.style.scrollPaddingTop).toBe('100px');
+
+    lineObserver().fire([module, true]);
+    headingObserver().fire([heading(module), true]);
+    expect(module.hasAttribute(PINNED_ATTR)).toBe(true);
+    expect(pkg.hasAttribute(COVERED_ATTR)).toBe(true);
+    expect(sticky.pinnedHeight()).toBe(28 + 32);
+    expect(container.style.scrollPaddingTop).toBe('128px');
+  });
+});

@@ -1,13 +1,14 @@
 // Explorer preview state, mirroring density.ts.
 //
 // The preview is an opt-in sidebar variant: a view rail at the sidebar's left edge with a Services view (one
-// A to Z list of AWS services), a Framework view (the CDK's own framework types and modules), an API view
-// (today's tree and filter) and a Favorites view. The top-bar gear
-// stays. Every CSS rule that changes the preview-off layout keys on two attributes on <html>, and the
+// A to Z list of AWS services), a Framework view (the CDK's own framework types and modules), a Packages view
+// (every documented package with its modules), an API view (today's tree and filter) and a Favorites view.
+// The top-bar gear stays. Every CSS rule that changes the preview-off layout keys on two attributes on <html>, and the
 // components read the `explorerPreview` ref, so a reader who never opts in sees only the switch itself:
 //
 // - `data-explorer-preview="on"` is present only while the preview is on.
-// - `data-explorer-view="services" | "framework" | "api" | "favorites"` is present only while the preview is on.
+// - `data-explorer-view="services" | "framework" | "packages" | "api" | "favorites"` is present only while the
+//   preview is on.
 //
 // Persistence: localStorage. A pre-hydration inline script in config.mts sets both attributes before first
 // paint, so a reload never jumps by the rail's width. This module is the single source for the keys, the
@@ -15,7 +16,7 @@
 import { ref } from 'vue';
 
 export type ExplorerPreview = 'on' | 'off';
-export type ExplorerView = 'services' | 'framework' | 'api' | 'favorites';
+export type ExplorerView = 'services' | 'framework' | 'packages' | 'api' | 'favorites';
 
 /**
  * The views in rail order, each with the text and the glyph class the rail and the phone Views button show. The
@@ -24,6 +25,7 @@ export type ExplorerView = 'services' | 'framework' | 'api' | 'favorites';
 export const EXPLORER_VIEWS: readonly { readonly value: ExplorerView; readonly label: string; readonly glyph: string }[] = [
   { value: 'services', label: 'Services', glyph: 'glyph-services' },
   { value: 'framework', label: 'Framework', glyph: 'glyph-framework' },
+  { value: 'packages', label: 'Packages', glyph: 'glyph-packages' },
   { value: 'api', label: 'API', glyph: 'glyph-api' },
   { value: 'favorites', label: 'Favorites', glyph: 'glyph-star' },
 ];

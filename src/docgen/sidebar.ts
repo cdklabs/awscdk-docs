@@ -12,7 +12,7 @@ import { FRAMEWORK_NAV, FrameworkNav } from './framework-nav.js';
 import { DEFAULT_LANGUAGE, Language, translateTypeName } from './languages.js';
 import { assemblyDocId, moduleReadmeLink } from './links.js';
 import { byLevelThenName } from './ordering.js';
-import { constructCount } from '../sidebar-rows.js';
+import { constructCount, moduleRowCounts, rowOwners } from '../sidebar-rows.js';
 
 export interface SidebarItem {
   readonly text: string;
@@ -59,6 +59,12 @@ export interface SidebarItem {
   readonly chunks?: readonly string[];
   /** Page-id stems (`<docId>[.<submodule>]`) whose type and overview pages live under this section. Sections only. */
   readonly modules?: readonly string[];
+  /**
+   * In the served skeleton, one number per entry of `modules`, in the same order: the construct and type rows that
+   * module owns (see `moduleRowCounts` in `src/sidebar-rows.ts`), so the Explorer's Packages view shows every
+   * package and module count without loading a chunk. Sections only.
+   */
+  readonly moduleRows?: readonly number[];
 
   /** In the served skeleton, the chunk file (`api-sidebar/chunks/<chunk>`) holding this section's `items`. */
   readonly chunk?: string;
@@ -757,7 +763,9 @@ export interface SidebarChunk {
 
 /**
  * Split the full tree into the served skeleton (every section node minus its `items`, naming its chunk) and one
- * chunk per section. Chunk names derive from the section text, URL-safe and unique in tree order.
+ * chunk per section. Chunk names derive from the section text, URL-safe and unique in tree order. Fails when a module
+ * id is listed by two sections, or a section holds a row of a module it does not list or of no module, since the
+ * Packages view reads each module's rows from the one section that lists it.
  */
 export function splitSidebarChunks(
   tree: readonly SidebarItem[],
@@ -765,15 +773,42 @@ export function splitSidebarChunks(
 ): { skeleton: SidebarItem[]; chunks: SidebarChunk[] } {
   const chunks: SidebarChunk[] = [];
   const used = new Set<string>();
+  // A page belongs to the longest module id of any section that prefixes it, so the module ids are pooled first.
+  const listedIds = tree.flatMap((root) => root.items ?? []).flatMap((section) => section.modules ?? []);
+  // The Packages view reads each module's rows from the one section that lists it, so a module id listed twice
+  // would give a package two roots or two rows with one key. Fail the build instead.
+  const repeated = [...new Set(listedIds.filter((id, index) => listedIds.indexOf(id) !== index))];
+  if (repeated.length > 0) {
+    throw new Error(`sidebar module ids listed by more than one section: ${repeated.join(', ')}`);
+  }
+  const moduleIds = new Set(listedIds);
   let skeleton = tree.map((root) => ({
     ...root,
     items: (root.items ?? []).map((section) => {
       const { items, ...rest } = section;
       const chunk = uniqueChunkName(section.text, used);
       chunks.push({ chunk, items: items ?? [] });
+      // The Explorer's Packages view shows each module's row count on a closed row and sums them on the package
+      // heading, before any chunk is fetched.
+      const counts = moduleRowCounts(items ?? [], moduleIds);
+      // The view reads a module's rows from the section that lists it, so a row (an Overview and a `Type index` row
+      // included) owned by a module of another section, or by no module, would be in no row of the view and, for a
+      // construct or type, in no count. Fail the build instead.
+      const listed = new Set(section.modules ?? []);
+      const { owners, unowned } = rowOwners(items ?? [], moduleIds);
+      const stray = [...owners].filter((id) => !listed.has(id));
+      if (stray.length > 0) {
+        throw new Error(`sidebar section ${section.text} holds rows of modules it does not list: ${stray.join(', ')}`);
+      }
+      if (unowned.length > 0) {
+        throw new Error(`sidebar section ${section.text} holds rows no module owns: ${unowned.slice(0, 5).join(', ')}`);
+      }
+      const moduleRows = section.modules ? { moduleRows: section.modules.map((id) => counts.get(id) ?? 0) } : {};
       // A service row in the Explorer's Services view shows its construct count while closed, before its chunk is
       // fetched, so the skeleton carries the count under the same rule the client lists the rows by.
-      return root.text === SERVICES_SECTION ? { ...rest, chunk, count: constructCount(items ?? []) } : { ...rest, chunk };
+      return root.text === SERVICES_SECTION
+        ? { ...rest, ...moduleRows, chunk, count: constructCount(items ?? []) }
+        : { ...rest, ...moduleRows, chunk };
     }),
   }));
   const compactModules = encodePackageSidebarModules(packageModules, skeleton);

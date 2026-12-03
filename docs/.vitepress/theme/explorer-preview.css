@@ -113,6 +113,58 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
+  /* Five buttons need 304px; below 400px of viewport height they shrink to 46px, so all five fit in 254px (320x256 is
+     a 1280x1024 screen at 400% zoom). On a viewport shorter still the rail scrolls, and a focused button scrolls into
+     view. No scrollbar is drawn, since a classic one would eat into the 72px column: a shadow at the clipped edge
+     shows there is more, and it appears only while there is (the `local` covers scroll with the content and hide the
+     `scroll` shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so
+     they are not clipped. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  background:
+    linear-gradient(var(--vp-sidebar-bg-color) 30%, transparent) center top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--vp-sidebar-bg-color) 70%) center bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(0, 7, 22, 0.5), transparent) center top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(0, 7, 22, 0.5), transparent) center bottom / 100% 10px no-repeat
+      scroll,
+    var(--vp-sidebar-bg-color);
+}
+
+/* A dark shadow does not show on the dark surface (about 1.03:1 on #0f141a), so in dark mode the edge cue is a light
+   tint instead. At its strongest edge each cue is over 3:1 against the surface. */
+.dark .ExplorerRail {
+  background:
+    linear-gradient(var(--vp-sidebar-bg-color) 30%, transparent) center top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--vp-sidebar-bg-color) 70%) center bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(255, 255, 255, 0.4), transparent) center top / 100% 10px no-repeat
+      scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(255, 255, 255, 0.4), transparent) center bottom / 100% 10px
+      no-repeat scroll,
+    var(--vp-sidebar-bg-color);
+}
+
+
+/* The scrollbar is hidden only while forced colors are off: forced colors drop the gradient cue, so there the
+   browser's own scrollbar (shown only while the rail overflows) is the sign that more buttons sit off-screen. */
+@media (forced-colors: none) {
+  .ExplorerRail {
+    scrollbar-width: none;
+  }
+
+  .ExplorerRail::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* In forced colors the scrollbar takes width, so the rail reserves its gutter and grows by it rather than squeezing
+   the 64px buttons (and the selected marker in the left padding) out of the column. The extra width falls in the
+   gap between the rail and the sidebar's content. */
+@media (forced-colors: active) {
+  .ExplorerRail {
+    width: auto;
+    min-width: 72px;
+    scrollbar-gutter: stable;
+  }
 }
 
 .explorer-rail-button {
@@ -275,12 +327,14 @@ html[data-explorer-preview="on"] .favorites-empty {
    the sidebar surface, where `--vp-c-text-2` is 5.21 and 6.45); hover keeps its color. The control sits in the
    sidebar header, outside the list's root, so the rule keys on the view attribute the head script sets. */
 html[data-explorer-view="services"] .sidebar-jump-current,
-html[data-explorer-view="framework"] .sidebar-jump-current {
+html[data-explorer-view="framework"] .sidebar-jump-current,
+html[data-explorer-view="packages"] .sidebar-jump-current {
   color: var(--explorer-sub);
 }
 
 html[data-explorer-view="services"] .sidebar-jump-current:hover,
-html[data-explorer-view="framework"] .sidebar-jump-current:hover {
+html[data-explorer-view="framework"] .sidebar-jump-current:hover,
+html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   color: var(--vp-c-brand-1);
 }
 
@@ -430,4 +484,109 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover {
   font-weight: 400;
   line-height: 18px;
   color: var(--explorer-sub);
+}
+
+/*
+ * Packages view. A package heading is not a control: the package id in the code font, the count at the right,
+ * pinned under the header block while its package scrolls (its `<li>` is the containing block, so the next heading
+ * pushes it out). A long id wraps and the heading grows; the count stays on the first line. 8px separate one package
+ * from the next. Below 960px it keeps this size, since it is no drawer row.
+ */
+.api-sidebar-package + .api-sidebar-package {
+  margin-top: 8px;
+}
+
+/* Each package is a stacking context of its own: inside it the heading stacks above an open module row, and the whole
+   package stays under the header block (z-index 2), whatever the z-index values within. */
+.api-sidebar-package {
+  isolation: isolate;
+}
+
+.api-sidebar-package-title {
+  position: sticky;
+  top: var(--api-sidebar-sticky-top, 0px);
+  /* Above an open module row (1), which slides up through this band as its module ends, so the package name stays
+     readable while its rows scroll. The package's own stacking context keeps it under the header block. */
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 4px;
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
+  background-color: var(--vp-sidebar-bg-color);
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--vp-c-text-1);
+  /* Below the header block when the browser scrolls it into view for a retry's focus. */
+  scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
+}
+
+.api-sidebar-package-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.api-sidebar-package-title .api-sidebar-count {
+  font-family: var(--vp-font-family-base);
+  white-space: nowrap;
+}
+
+.api-sidebar-package-title:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+/* A module row: the module id without the package prefix in the code font, wrapping when long while the count stays
+   on the first line. Open, it pins right under its package heading (the heading's measured height, 32px until
+   measured), so the two stay stacked when the heading wraps. */
+.api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-text {
+  min-width: 0;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-count {
+  white-space: nowrap;
+}
+
+.api-sidebar-item[data-package-module] > .api-sidebar-group {
+  top: calc(var(--api-sidebar-sticky-top, 0px) + var(--api-sidebar-package-heading, 32px));
+}
+
+/* Closed module rows do not pin. */
+.api-sidebar-item[data-package-module] > .api-sidebar-group[aria-expanded="false"] {
+  position: static;
+}
+
+/* On a short viewport (a phone in landscape, 400% zoom) the header block, the package heading and a pinned module row
+   would leave too little room for the rows under them, so only the package heading pins. */
+@media (max-height: 479px) {
+  .api-sidebar-item[data-package-module] > .api-sidebar-group {
+    position: static;
+  }
+}
+
+/* Below 400px of viewport height the rail buttons shrink from 56px to 46px (the 20px glyph, 2px gap and 14px label
+   still fit, and the target stays over 44px), so the five of them fit in 254px without scrolling. */
+@media (max-height: 399px) {
+  .explorer-rail-button {
+    height: 46px;
+  }
+}
+
+/* The Packages view's failure lines (a package's own rows, an open module row) reserve the retry overlay's room
+   below 960px, as a fold row's line does: the sticky row above and the next row keep their own taps. */
+@media (max-width: 959px) {
+  .VPSidebar .api-sidebar-item[data-package-module] > .api-sidebar-status:not(.api-sidebar-status-quiet),
+  .VPSidebar .api-sidebar-package > .api-sidebar-status:not(.api-sidebar-status-quiet) {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
 }

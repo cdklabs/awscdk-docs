@@ -15,12 +15,15 @@ import {
   groupKeys,
   loadApiSidebar,
   normalizePath,
+  packagesLocateUnavailable,
+  packagesViewTree,
   preOpenedRootKeys,
   retainedGroupKeys,
   serviceForPath,
   servicesViewTree,
   treeHasLink,
   unloadedChunkForKey,
+  unloadedOwnChunkForKey,
   withChunk,
   type ApiSidebarNode,
 } from "./api-sidebar";
@@ -121,18 +124,31 @@ const frameworkTree = computed(() =>
     ? frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, filtering.value)
     : [],
 );
-// The Services and Framework views are the Explorer's list views: counts on
-// their rows, the parts and the sub-headings they share.
-const listView = computed(() => servicesView.value || frameworkView.value);
+// The Explorer preview's Packages view: one pinned heading per package, its own
+// rows, then its modules as closed rows (docs/adr/2026-12-03-explorer-packages-view.md).
+// Every heading, module row and count comes from the skeleton; a module's chunk
+// is fetched when it is opened, and a package's own rows when their place in the
+// list comes into view.
+const packagesView = computed(
+  () => mounted.value && explorerPreview.value === "on" && explorerView.value === "packages",
+);
+const packagesTree = computed(() =>
+  packagesView.value ? packagesViewTree(serviceTree.value, filtering.value) : [],
+);
+// The Services, Framework and Packages views are the Explorer's list views:
+// counts on their rows, the parts and the sub-headings they share.
+const listView = computed(() => servicesView.value || frameworkView.value || packagesView.value);
 const tree = computed(() => {
   if (servicesView.value) return servicesTree.value;
   if (frameworkView.value) return frameworkTree.value;
+  if (packagesView.value) return packagesTree.value;
   return navStyle.value === "package" ? packageTree.value : serviceTree.value;
 });
 // The style whose open set and stores the showing tree uses. The Services
 // view keys its services at the root (`S3`), the Framework view its libraries
-// (`AWS CDK Library` › `Core`) and the API view keys them under `Framework` and
-// `Services`, so all three live in the service style's store without a clash,
+// (`AWS CDK Library` › `Core`), the Packages view its packages (`aws-cdk-lib` ›
+// `Modules` › `aws_s3`) and the API view keys them under `Framework` and
+// `Services`, so all four live in the service style's store without a clash,
 // and the package style never applies to the list views.
 const styleKey = computed<NavStyle>(() => (listView.value ? "service" : navStyle.value));
 const status = ref<"idle" | "loading" | "ready" | "error">("idle");
@@ -144,9 +160,16 @@ function setExpanded(next: Set<string>) {
   expandedByStyle.value = { ...expandedByStyle.value, [styleKey.value]: next };
 }
 const rootEl = ref<HTMLElement | null>(null);
+// Chunk files whose last fetch failed, in every view. A fold row kept closed by
+// the filter, a Framework library heading, a package heading waiting for its own
+// rows and an open Packages module row say so and offer a retry. A fetch the
+// reader asks for takes the chunk out while in flight (`loadChunkNoting`), so a
+// repeat failure is a change the live line announces; a chunk that lands leaves it.
+const failedChunks = ref(new Set<string>());
 const navLabel = computed(() => {
   if (servicesView.value) return "Services";
   if (frameworkView.value) return "Framework";
+  if (packagesView.value) return "Packages";
   return "API reference navigation";
 });
 
@@ -177,9 +200,11 @@ const scrollMemories = {
 // of its own: a position saved in one points nowhere useful in another tree.
 const servicesScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:services`);
 const frameworkScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:framework`);
+const packagesScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:packages`);
 const scrollMemory = computed(() => {
   if (servicesView.value) return servicesScrollMemory;
   if (frameworkView.value) return frameworkScrollMemory;
+  if (packagesView.value) return packagesScrollMemory;
   return scrollMemories[navStyle.value];
 });
 let scrollContainer: HTMLElement | null = null;
@@ -293,6 +318,10 @@ function scrollActiveIntoView(container: HTMLElement): boolean {
     container.clientHeight - occluded,
   );
   if (target === null) return false;
+  // The reveal is a scroll from now on, before its first frame: a heading or loading line the list shows only until
+  // the reveal moves it away must not count as seen. A slow first layout (thousands of rows) can delay that frame
+  // past the preload delay.
+  lastSidebarScroll = performance.now();
   // Duration-pinned reveal: native smooth scroll scales its duration with
   // distance, so a jump across the full index overshoots the ~300ms
   // budget. Reduced motion is honored inside the helper.
@@ -391,18 +420,18 @@ function loadChunk(name: string, preloading = false): Promise<void> {
     // switch. Any other load, including an open that joined a preload in flight, regroups at once.
     if (preloading) packageStale = true;
     else schedulePackageRebuild();
+  }, (err) => {
+    // Noted for every chunk, so a heading that waits for one (a Framework library, a package's own rows) can say
+    // so and offer a retry; the chunk is fetched again the next time it is needed either way.
+    if (!failedChunks.value.has(name)) failedChunks.value = new Set([...failedChunks.value, name]);
+    throw err;
   });
 }
 
-// A fetch whose outcome the rows report: a failure is noted in `failedChunks`, so a fold row kept by the filter
-// can say why it is closed (`loadChunk` itself clears the note when a fetch lands). Resolves either way.
+// A fetch whose outcome the rows report: `loadChunk` notes a failure in `failedChunks` and clears it when a
+// fetch lands. Resolves either way.
 function loadChunkNoted(name: string): Promise<void> {
-  return loadChunk(name).then(
-    () => undefined,
-    () => {
-      failedChunks.value = new Set([...failedChunks.value, name]);
-    },
-  );
+  return loadChunk(name).catch(() => undefined);
 }
 
 // A fetch the reader asked for: the chunk leaves `failedChunks` while it is in flight, so the live line that
@@ -437,21 +466,19 @@ function unloadedPackageChunks(key: string, rebuild = true): string[] {
 }
 
 // The chunk a service-style key still misses: a section of the API view's
-// tree, a service of the Services view, or a fold row of the Framework view
-// (the same chunk files either way).
+// tree, a service of the Services view, a fold row of the Framework view, or a
+// module row or a package's own rows in the Packages view (the same chunk files
+// either way).
 function unloadedServiceChunk(key: string): string | undefined {
   return (
     unloadedChunkForKey(serviceTree.value, key) ??
     unloadedChunkForKey(servicesTree.value, key) ??
-    unloadedChunkForKey(frameworkTree.value, key)
+    unloadedChunkForKey(frameworkTree.value, key) ??
+    unloadedChunkForKey(packagesTree.value, key) ??
+    unloadedOwnChunkForKey(packagesTree.value, key)
   );
 }
 
-// Chunks whose last fetch failed, in every view: a fold row kept closed by the filter and a Framework library
-// heading both read it to say so and offer a retry. A fetch the reader asks for takes the chunk out while it is in
-// flight (`loadChunkNoting`, `loadFrameworkChunks(true)`), so a repeat failure is a change the live line announces;
-// a background retry (a route change, a filter, a view switch) leaves the note until it lands.
-const failedChunks = ref(new Set<string>());
 // The route whose row a Framework landing has revealed; later landings for that route leave the view alone.
 let frameworkRevealedPath: string | undefined;
 // The Framework view lists every row of its five chunks at once (Core's count,
@@ -567,13 +594,15 @@ function initStyle(style: NavStyle) {
   const stored = memory.entries().map(([key]) => key);
   const live = style === "package" ? groupKeys(styleTree) : retainedGroupKeys(styleTree, stored);
   // The service store also holds the Services view's keys (a service at the
-  // root, its parts and their kind groups under it) and the Framework view's
-  // (its libraries at the root, `AWS CDK Library` › `Core`), which the API
-  // view's tree does not have.
+  // root, its parts and their kind groups under it), the Framework view's (its
+  // libraries at the root, `AWS CDK Library` › `Core`) and the Packages view's
+  // (its packages at the root, `aws-cdk-lib` › `Modules` › `aws_s3`), which the
+  // API view's tree does not have.
   if (style === "service") {
     for (const key of retainedGroupKeys(servicesViewTree(serviceTree.value), stored)) live.add(key);
     const framework = frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
     for (const key of retainedGroupKeys(framework, stored)) live.add(key);
+    for (const key of retainedGroupKeys(packagesViewTree(serviceTree.value), stored)) live.add(key);
   }
   memory.prune(live);
   expandedByStyle.value = {
@@ -735,7 +764,7 @@ function toggle(key: string) {
 // any chunk they still miss. The Services view, the Framework view and the API
 // view share the service style, so a switch between them reveals the page and
 // loads what the open groups need without re-initializing the store.
-watch([navStyle, servicesView, frameworkView], () => {
+watch([navStyle, servicesView, frameworkView, packagesView], () => {
   // Folds made while filtering belong to the tree they were made in, as does the note about a row it pruned.
   filterCollapsed.value = new Set();
   resetFilterNote();
@@ -760,9 +789,20 @@ watch([navStyle, servicesView, frameworkView], () => {
 // failed (a module row renders only once `aws-cdk-lib` is here), so it never
 // flashes dimmed and a failed chunk leaves no live control with nothing to
 // locate; a page no Framework chunk owns (a service page) is dimmed at once. In
-// every other view the control is always live.
+// the Packages view a page no chunk owns, or one its loaded chunk has no row
+// for, dims it. In the API and Favorites views the control is always live.
 watch(
-  [servicesView, frameworkView, status, activePath, serviceTree, frameworkTree, failedChunks],
+  [
+    servicesView,
+    frameworkView,
+    packagesView,
+    status,
+    activePath,
+    serviceTree,
+    frameworkTree,
+    packagesTree,
+    failedChunks,
+  ],
   () => {
     // Every branch starts from the plain reason; only the Framework branch has a failed list to name.
     jumpToCurrentUnavailableReason.value = "not-in-view";
@@ -782,12 +822,32 @@ watch(
       if (frameworkListFailed(serviceTree.value, activePath.value, DOCS_PREFIX, failedChunks.value)) {
         jumpToCurrentUnavailableReason.value = "list-failed";
       }
+    } else if (packagesView.value) {
+      // Every page of the tree is a row of the Packages view; only an overview page no sidebar lists is not. A page
+      // no chunk owns is in no row. Until the page's own chunk is here (it is fetched on load), or after its fetch
+      // failed, the control stays live, so a page that has a row never flashes the dimmed state.
+      jumpToCurrentUnavailable.value = packagesLocateUnavailable(
+        serviceTree.value,
+        packagesTree.value,
+        activePath.value,
+        DOCS_PREFIX,
+        (name) => chunkItems.has(name),
+        base.value,
+      );
     } else {
       jumpToCurrentUnavailable.value = false;
     }
   },
   { immediate: true },
 );
+
+// Fetches one chunk again, clearing its failure first: a package heading's own
+// rows, or an open module row (its Try again, or a reopen after a failure). The
+// line goes back to loading first, so a repeat failure is a change the live line
+// announces.
+function retryChunk(name: string) {
+  loadChunkNoting(name);
+}
 
 // The display language is the shared client-side language selection
 // driving every LanguageTabs group. Item labels flip with it in place;
@@ -806,8 +866,10 @@ provide("apiSidebar", {
   findScrollContainer,
   servicesView,
   frameworkView,
+  packagesView,
   failedChunks,
   retryFrameworkChunks: () => loadFrameworkChunks(true),
+  retryChunk,
   rowPruned,
   announceFilter,
 });
@@ -905,7 +967,13 @@ watch(activePath, (next, prev) => {
     v-if="isApi"
     ref="rootEl"
     class="api-sidebar"
-    :class="{ 'services-view': servicesView, 'framework-view': frameworkView, 'list-view': listView, filtering }"
+    :class="{
+      'services-view': servicesView,
+      'framework-view': frameworkView,
+      'packages-view': packagesView,
+      'list-view': listView,
+      filtering,
+    }"
   >
     <p v-if="status === 'loading' || status === 'idle'" class="api-sidebar-status">
       Loading API index…

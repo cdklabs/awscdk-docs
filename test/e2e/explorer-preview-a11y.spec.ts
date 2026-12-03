@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { CONSTRUCT_PAGE, FAILING_IMPACTS, QUEUE_PAGE } from './fixture.js';
+import { CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, FAILING_IMPACTS, QUEUE_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -53,6 +53,43 @@ async function emptyFavorites(page: Page): Promise<void> {
     await remove.first().click();
   }
   await expect(section.locator('.favorites-empty')).toBeVisible();
+}
+
+/**
+ * The Packages view with the `aws_sns` module chunk and the `aws-cdk-lib` chunk (the package's own rows) failing: the
+ * view as loaded (in the drawer, with the page's own module open), an open module row's failure line, and the
+ * package heading's failure line, each audited.
+ */
+async function auditPackagesFailures(
+  page: Page,
+  stored: Record<string, string>,
+  mode: string,
+  drawer: boolean,
+): Promise<void> {
+  await page.route(/\/api-sidebar\/chunks\/(sns|aws-cdk-lib)\.[0-9a-f]{8}\.js$/, (route) => route.abort());
+  await open(page, { ...stored, [VIEW_KEY]: 'packages' });
+  if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+  const where = drawer ? 'in the drawer' : 'on desktop';
+  if (drawer) await page.locator('.VPLocalNav button.menu').click();
+  const lib = page
+    .getByRole('navigation', { name: 'Packages', exact: true })
+    .locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
+  await expect(lib.getByRole('button', { name: /^aws_sqs, / })).toHaveAttribute('aria-expanded', 'true');
+  if (drawer) {
+    await expect(page.getByRole('button', { name: /^Views/ })).toContainText('Packages');
+    await audit(page, `the Packages view ${where} with a module open in ${mode} mode`, true);
+  }
+  const sns = lib.getByRole('button', { name: /^aws_sns, / });
+  await sns.scrollIntoViewIfNeeded();
+  await sns.click();
+  const snsItem = lib
+    .locator('.api-sidebar-item[data-package-module]')
+    .filter({ has: page.getByRole('button', { name: /^aws_sns, / }) });
+  await expect(snsItem.getByRole('status')).toContainText('Could not load this list.');
+  await audit(page, `the Packages view ${where} with a failed module chunk in ${mode} mode`, true);
+  await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+  await expect(lib.locator(':scope > .api-sidebar-status')).toContainText('Could not load this list.');
+  await audit(page, `the Packages view ${where} with a failed package chunk in ${mode} mode`, true);
 }
 
 /** Opens the first row's menu, which exists only while it is open. */
@@ -248,6 +285,48 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       });
     }
 
+    // The Packages view with a module open, the filter active, and the dimmed Locate control with its tooltip
+    // showing on a page no row lists (docs/adr/2026-12-03-explorer-packages-view.md).
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Packages view in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await open(page, { ...stored, [VIEW_KEY]: 'packages' });
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+        const lib = list.locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
+        await expect(list.getByRole('link', { name: 'Queue (L2 construct)' })).toHaveAttribute('aria-current', 'page');
+        await audit(page, `the Packages view with a module open in ${mode} mode`, true);
+        await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+        await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
+        await audit(page, `the top of the Packages view in ${mode} mode`, true);
+        await page.getByPlaceholder('Filter navigation…').fill('queuepolicy');
+        await expect(lib.getByRole('button', { name: /^aws_sqs, \d+ match/ })).toBeVisible();
+        await audit(page, `the filtered Packages view in ${mode} mode`, true);
+        await page.getByPlaceholder('Filter navigation…').fill('');
+        await page.goto(CONSTRUCT_LIBRARY_PAGE);
+        const locate = page.locator('button.sidebar-jump-current');
+        await expect(locate).toHaveAttribute('aria-disabled', 'true');
+        await locate.hover();
+        await expect(page.getByRole('tooltip')).toHaveText('This page is not in Packages');
+        await audit(page, `the dimmed Locate control with its tooltip in the Packages view in ${mode} mode`, true);
+      });
+    }
+
+    // The Packages view's failure lines: an open module row whose chunk failed, and a package heading whose own rows
+    // failed, each with its Try again, in both modes.
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Packages view with failed chunks in ${mode} mode has no critical or serious violations`, async ({
+        page,
+      }) => {
+        await auditPackagesFailures(page, stored, mode, false);
+      });
+    }
+
     // A library heading whose chunk failed: the live failure line with its retry, in both modes; then, filtering,
     // a module row whose chunk failed: the row's own failure line with its retry.
     for (const [mode, stored] of [
@@ -350,6 +429,17 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await expect(list.locator('.api-sidebar-library[data-library="constructs"]').getByRole('status')).toContainText('Could not load this list.');
         await expect(list.getByRole('button', { name: 'Try again' })).toBeVisible();
         await audit(page, `the Framework view in the drawer with a failed library chunk in ${mode} mode`, true);
+      });
+    }
+
+    // The Packages view in the drawer: package headings and module rows as drawer rows, a module open, and both
+    // failure lines with the Try again overlay that exists only below 960px, in both modes.
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Packages view in the drawer in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await auditPackagesFailures(page, stored, mode, true);
       });
     }
 

@@ -5,8 +5,11 @@ import { gzipSync } from 'zlib';
 import { hashedAssetPath } from './hashed-assets.js';
 import { buildPackageSidebar, decodePackageModules } from '../docs/.vitepress/theme/api-sidebar-package.js';
 import {
+  chunkNames,
   frameworkChunks,
   frameworkViewTree,
+  packagesViewTree,
+  typeRowCount,
   serviceViewItems,
   unlistedFrameworkModules,
   withChunk,
@@ -60,8 +63,10 @@ describe('API page layout', () => {
     tmp = mkdtempSync(join(tmpdir(), 'api-layout-'));
     outDir = join(tmp, 'modules');
     publicDir = join(tmp, 'public');
+    // Two scoped packages for the Packages view: one whose rows sit in a service section with `aws-cdk-lib`
+    // modules (CodeStar), and one nested under `aws-cdk-lib` in the Framework section.
     generateDocs(
-      { modules: ['aws-cdk-lib', 'constructs'] },
+      { modules: ['aws-cdk-lib', 'constructs', '@aws-cdk/aws-codestar-alpha', '@aws-cdk/integ-tests-alpha'] },
       { outDir, publicDir, packageRoot: ROOT, languages: ['ts'] },
     );
   });
@@ -106,10 +111,11 @@ describe('API page layout', () => {
       expect(new Set(sections.map((s: any) => s.chunk)).size).toBe(sections.length);
       // Putting every chunk back yields exactly the canonical tree. The skeleton's own additions come off first:
       // the package table on the first root, and the construct `count` on every Services section (the Explorer's
-      // Services view shows it on a closed row); Framework sections carry none.
+      // Services view shows it on a closed row); Framework sections carry none; and the module row counts on every
+      // section (the Explorer's Packages view shows them before any chunk is loaded).
       const rebuilt = skeleton.map(({ packageModules: _packageModules, ...root }: any) => ({
         ...root,
-        items: root.items.map(({ chunk, count: _count, ...section }: any) => ({
+        items: root.items.map(({ chunk, count: _count, moduleRows: _moduleRows, ...section }: any) => ({
           ...section,
           items: JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', chunk), 'utf-8')),
         })),
@@ -230,11 +236,84 @@ describe('API page layout', () => {
       });
     });
 
-    test('package metadata stays within the ten percent gzip limit', () => {
+    // The Explorer's Packages view (docs/adr/2026-12-03-explorer-packages-view.md) renders every heading, module row
+    // and count from the skeleton and the rows from the chunks; these pin the two to each other on the generated data.
+    describe('the Packages view', () => {
+      const readSkeleton = (): ApiSidebarNode[] =>
+        JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
+      function loadedTree(): ApiSidebarNode[] {
+        let tree = readSkeleton();
+        for (const chunk of chunkNames(tree)) {
+          tree = withChunk(tree, chunk, JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', chunk), 'utf-8')));
+        }
+        return tree;
+      }
+      const links = (nodes: readonly ApiSidebarNode[]): string[] =>
+        nodes.flatMap((node) => [...(node.link ? [node.link] : []), ...links(node.items ?? [])]);
+
+      test('the skeleton carries a row count and a chunk for every module', () => {
+        const sections = readSkeleton().flatMap((root) => root.items!);
+        for (const section of sections) {
+          expect(section.moduleRows).toHaveLength(section.modules!.length);
+          expect(typeof section.chunk).toBe('string');
+        }
+        // A module id is listed by exactly one section, so its rows sit in exactly one chunk.
+        const ids = sections.flatMap((section) => section.modules!);
+        expect(new Set(ids).size).toBe(ids.length);
+      });
+
+      test('the skeleton alone gives every package heading, module row and count', () => {
+        const view = packagesViewTree(readSkeleton());
+        expect(view.map((pkg) => pkg.text)).toEqual([
+          'aws-cdk-lib',
+          'constructs',
+          '@aws-cdk/aws-codestar-alpha',
+          '@aws-cdk/integ-tests-alpha',
+        ]);
+        const modules = view[0].items!.find((node) => node.text === 'Modules')!;
+        expect(modules.count).toBe(modules.items!.length);
+        const names = modules.items!.map((row) => row.text);
+        expect(names).toEqual([...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+        expect(names).toContain('aws_s3');
+        expect(names.some((name) => name.startsWith('aws-cdk-lib'))).toBe(false);
+        expect(modules.items!.every((row) => typeof row.chunk === 'string' && typeof row.count === 'number')).toBe(true);
+      });
+
+      test('every page of the tree is a row once, and every count equals the rows inside', () => {
+        const tree = loadedTree();
+        const view = packagesViewTree(tree);
+        const rows = links(view);
+        expect(new Set(rows).size).toBe(rows.length);
+        const pages = new Set(links(tree));
+        expect([...rows].sort()).toEqual([...pages].sort());
+        const closed = packagesViewTree(readSkeleton());
+        view.forEach((pkg, index) => {
+          expect(pkg.count).toBe(typeRowCount(pkg.items!));
+          expect(closed[index].count).toBe(pkg.count);
+          for (const row of pkg.items!.find((node) => node.text === 'Modules')?.items ?? []) {
+            expect(row.count).toBe(typeRowCount(row.items!));
+            // Every module row has rows once loaded, so no row turns from a button into a link.
+            expect(row.items!.length).toBeGreaterThan(0);
+          }
+        });
+      });
+    });
+
+    test('skeleton metadata stays within its gzip limits', () => {
       const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
-      const withoutModules = skeleton.map(({ packageModules: _packageModules, ...root }: any) => root);
       const gzip = (value: unknown): number => gzipSync(JSON.stringify(value)).length;
-      expect(gzip(skeleton)).toBeLessThanOrEqual(gzip(withoutModules) * 1.1);
+      // Each field is bounded against a baseline with the other stripped too, so neither gives the other headroom.
+      // The Packages view's module row counts ride in the same skeleton every reader downloads.
+      const withoutModuleRows = skeleton.map((root: any) => ({
+        ...root,
+        items: root.items.map(({ moduleRows: _moduleRows, ...section }: any) => section),
+      }));
+      const withoutBoth = withoutModuleRows.map(({ packageModules: _packageModules, ...root }: any) => root);
+      expect(gzip(withoutModuleRows)).toBeLessThanOrEqual(gzip(withoutBoth) * 1.1);
+      // The module row counts are bounded per module id. The per-id cost varies with the package mix, and this
+      // four-package build is the only one checked; the ADR holds the measured figures.
+      const moduleIds = skeleton.flatMap((root: any) => root.items).flatMap((section: any) => section.modules ?? []);
+      expect((gzip(skeleton) - gzip(withoutModuleRows)) / moduleIds.length).toBeLessThanOrEqual(1.9);
 
       const chunksDir = join(publicDir, 'api-sidebar', 'chunks');
       const sizes = readdirSync(chunksDir).map((file) => {

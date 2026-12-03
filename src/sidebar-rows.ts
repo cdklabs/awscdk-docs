@@ -8,6 +8,9 @@
  * skeleton, so a closed row shows it without loading the chunk) and the client (which lists the same rows once the
  * service is open), so the count on a closed row always equals the rows under `Constructs` once it is open.
  *
+ * It also holds the page-id and module-ownership rule (`rowPageId`, `moduleOf`, `moduleRowCounts`, `rowOwners`) that
+ * docgen's build-failing checks in `splitSidebarChunks` and the Packages view use.
+ *
  * Framework-free and dependency-free: docgen runs it in Node, the theme in the browser, and the tests in plain Node.
  */
 
@@ -97,4 +100,62 @@ export function serviceRows<T extends SidebarRowNode>(items: readonly T[]): Serv
 /** The number of construct rows of a service: what the Services view shows on a closed service row. */
 export function constructCount(items: readonly SidebarRowNode[]): number {
   return serviceRows(items).constructs.length;
+}
+
+/** The page id of a generated link: its last path segment, less a readme's `-readme` suffix. */
+export function rowPageId(link: string | undefined): string {
+  const last = (link ?? '').replace(/\/+$/, '').split('/').pop() ?? '';
+  return last.replace(/-readme$/, '');
+}
+
+/**
+ * The module that owns a page, by page id: the longest module id (a section's `modules` entry, such as
+ * `aws-cdk-lib.aws_s3`) that is the page id or a dot-separated prefix of it. `aws-cdk-lib.aws_s3.CfnBucket.Policy`
+ * belongs to `aws-cdk-lib.aws_s3`, `aws-cdk-lib.aws_s3_assets.Asset` to `aws-cdk-lib.aws_s3_assets`. Undefined when
+ * no module id is a prefix.
+ */
+export function moduleOf(id: string, modules: ReadonlySet<string>): string | undefined {
+  let candidate = id;
+  for (;;) {
+    if (modules.has(candidate)) return candidate;
+    const dot = candidate.lastIndexOf('.');
+    if (dot === -1) return undefined;
+    candidate = candidate.slice(0, dot);
+  }
+}
+
+/**
+ * The number of construct and type rows (every leaf with a `kind`; overviews and `Type index` rows are not
+ * counted) each module owns in one section's items, by module id. The Packages view shows these counts on a closed
+ * module row and on a package heading before any chunk is loaded, so docgen writes them into the served skeleton
+ * by the ownership rule the client also uses (`moduleOf`, `rowPageId`). The client lists the rows with its own walk;
+ * `test/api-layout.test.ts` checks that each count equals the rows it lists.
+ */
+export function moduleRowCounts(items: readonly SidebarRowNode[], modules: ReadonlySet<string>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const leaf of leaves(items)) {
+    if (leaf.kind === undefined || !leaf.link) continue;
+    const owner = moduleOf(rowPageId(leaf.link), modules);
+    if (owner !== undefined) counts.set(owner, (counts.get(owner) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * Who owns the rows of a section's items, over every linked leaf (Overview and `Type index` rows included): the
+ * module ids that own at least one, and the links no module id owns.
+ */
+export function rowOwners(
+  items: readonly SidebarRowNode[],
+  modules: ReadonlySet<string>,
+): { owners: Set<string>; unowned: string[] } {
+  const owners = new Set<string>();
+  const unowned: string[] = [];
+  for (const leaf of leaves(items)) {
+    if (!leaf.link) continue;
+    const owner = moduleOf(rowPageId(leaf.link), modules);
+    if (owner === undefined) unowned.push(leaf.link);
+    else owners.add(owner);
+  }
+  return { owners, unowned };
 }

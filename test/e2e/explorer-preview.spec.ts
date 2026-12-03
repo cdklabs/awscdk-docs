@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFN_QUEUE_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
+import { CFN_QUEUE_PAGE, chunkBase, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -52,7 +52,7 @@ test.describe('explorer preview on desktop', () => {
 
     await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
     await expect(rail(page)).toBeVisible();
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
     await expect(rail(page).getByRole('button', { name: 'Settings' })).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'API' })).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toHaveAttribute('aria-pressed', 'false');
@@ -422,6 +422,8 @@ test.describe('explorer preview on desktop', () => {
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'API' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
@@ -693,7 +695,7 @@ test.describe('explorer preview Services view', () => {
   test('the rail lists Services first with its glyph; selecting it shows one A to Z list with counts', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     const services = rail(page).getByRole('button', { name: 'Services' });
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
     await expect(services).toHaveAttribute('aria-pressed', 'false');
     const box = await services.boundingBox();
     expect(box!.width).toBe(64);
@@ -1070,7 +1072,7 @@ test.describe('explorer preview Services view on a phone', () => {
     const views = page.getByRole('button', { name: /^Views/ });
     await expect(views).toContainText('API');
     await views.click();
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'API', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
     await rail(page).getByRole('button', { name: 'Services' }).click();
     await expect(rail(page)).toBeHidden();
     await expect(views).toBeFocused();
@@ -2021,7 +2023,7 @@ test.describe('explorer preview Framework view', () => {
 
   // The head script repeats the allowed values, so every stored view the module accepts must come back before
   // any bundle runs; the API view is the default and needs no stored value.
-  for (const view of ['services', 'framework', 'favorites'] as const) {
+  for (const view of ['services', 'framework', 'packages', 'favorites'] as const) {
     test(`the head script restores the stored ${view} view attribute before any bundle runs`, async ({ page }) => {
       await page.addInitScript(([preview, key, value]) => {
         window.localStorage.setItem(preview, 'on');
@@ -2087,4 +2089,674 @@ test.describe('explorer preview Framework view on a phone', () => {
       })
       .toBe('Try again');
   });
+});
+
+test.describe('explorer preview Packages view', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  const list = (page: Page) => page.getByRole('navigation', { name: 'Packages', exact: true });
+  const pkg = (page: Page, id: string) => list(page).locator(`.api-sidebar-package[data-package="${id}"]`);
+  // Module rows of `aws-cdk-lib` unless named: the mixins packages have modules of the same names (`aws_sqs`).
+  const moduleRow = (page: Page, name: string, id = 'aws-cdk-lib') =>
+    pkg(page, id).getByRole('button', { name: new RegExp(`^${name}, `) });
+  const moduleItem = (page: Page, name: string, id = 'aws-cdk-lib') =>
+    pkg(page, id)
+      .locator('.api-sidebar-item[data-package-module]')
+      .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) });
+  const countOf = async (row: ReturnType<Page['locator']>) =>
+    Number.parseInt((await row.locator('.api-sidebar-count').first().textContent()) ?? '', 10);
+  const locate = (page: Page) => page.locator('button.sidebar-jump-current');
+  const recordChunks = (page: Page): string[] => {
+    const names: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api-sidebar/chunks/')) names.push(chunkBase(request.url()));
+    });
+    return names;
+  };
+
+  test('the rail lists Packages between Framework and API with its glyph; the list starts from the skeleton alone', async ({
+    page,
+  }) => {
+    const chunks = recordChunks(page);
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
+    const button = rail(page).getByRole('button', { name: 'Packages' });
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBe(64);
+    expect(box.height).toBe(56);
+    await expect(button.locator('.glyph')).toHaveClass(/glyph-packages/);
+    const mask = await button.locator('.glyph').evaluate((el) => decodeURIComponent(getComputedStyle(el).maskImage));
+    expect(mask).toContain('M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z');
+    expect(mask).toContain('M12 12v9.5');
+
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('packages');
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'packages');
+    await expect(page.locator('.api-sidebar.packages-view')).toBeVisible();
+    await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
+    await expect(locate(page)).toBeVisible();
+
+    // One heading per package: the unscoped ones, then the `@` ones A to Z, with no version number.
+    const ids = await list(page).locator('.api-sidebar-package-name').allTextContents();
+    const shown = ids.map((t) => t.replace(/,$/, ''));
+    expect(shown.slice(0, 2)).toEqual(['aws-cdk-lib', 'constructs']);
+    const scoped = shown.slice(2);
+    expect(scoped.every((id) => id.startsWith('@aws-cdk/'))).toBe(true);
+    expect(scoped).toEqual([...scoped].sort());
+    expect(shown).toContain('@aws-cdk/aws-codestar-alpha');
+    expect(shown.some((id) => /\d+\.\d+/.test(id))).toBe(false);
+    // The heading: code font, 13px bold, pinned under the header block, not a tab stop, naming its list.
+    const title = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title');
+    await expect(title).toHaveCSS('position', 'sticky');
+    await expect(title).toHaveCSS('font-size', '13px');
+    await expect(title).toHaveCSS('font-weight', '700');
+    await expect(title).toHaveCSS('min-height', '32px');
+    await expect(title).toHaveAttribute('tabindex', '-1');
+    // A real heading, so a screen reader moves between packages by heading.
+    await expect(list(page).getByRole('heading', { level: 2, name: /^aws-cdk-lib, \d+ types$/ })).toBeVisible();
+    await expect(list(page).getByRole('heading', { name: /^@aws-cdk\/aws-codestar-alpha, / })).toHaveCount(1);
+    expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    const libCount = await countOf(title);
+    expect(libCount).toBeGreaterThan(20000);
+    await expect(list(page).getByRole('list', { name: `aws-cdk-lib, ${libCount} types` })).toBeVisible();
+    // 8px between packages.
+    await expect(pkg(page, 'constructs')).toHaveCSS('margin-top', '8px');
+
+    // Module rows without the package prefix, A to Z, closed, each with its count; the Modules sub-heading counts them.
+    const modules = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-part[data-part="Modules"]');
+    const rows = modules.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    const names = (await rows.locator('.api-sidebar-text').allTextContents()).map((t) => t.replace(/,$/, ''));
+    expect(names.length).toBeGreaterThan(600);
+    expect(await countOf(modules.locator('.api-sidebar-part-title'))).toBe(names.length);
+    expect(names).toEqual([...names].sort());
+    expect(names).toContain('aws_s3');
+    expect(names.some((name) => name.startsWith('aws-cdk-lib'))).toBe(false);
+    const sns = moduleRow(page, 'aws_sns');
+    await expect(sns).toHaveAttribute('aria-expanded', 'false');
+    await expect(sns).toHaveAccessibleName(`aws_sns, ${await countOf(sns)} types`);
+    expect(await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    // The module id takes the text color at rest and the brand color on hover, as every fold row does.
+    const restColor = await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color);
+    await sns.hover();
+    await expect.poll(() => sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color)).not.toBe(restColor);
+    // On the Queue page, whose row is far down the list, showing the view fetched no chunk but the page's own
+    // (`aws_sqs`, which opens for the page). The `sqs` entry is the control that the listener sees chunk requests at
+    // all. With the reader at `aws_sqs`, the pinned
+    // `aws-cdk-lib` heading fetched nothing: its own rows load only when their place is in view.
+    expect(chunks).toContain('sqs');
+    expect(chunks.every((name) => name === 'sqs')).toBe(true);
+    expect(chunks).not.toContain('aws-cdk-lib');
+  });
+
+  test('opening a module loads its one chunk and lists Overview, Constructs and Types; the fold is saved', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await expect(moduleRow(page, 'aws_sqs')).toHaveAttribute('aria-expanded', 'true');
+    const chunks = recordChunks(page);
+    const sns = moduleRow(page, 'aws_sns');
+    const count = await countOf(sns);
+    await sns.click();
+    await expect(sns).toHaveAttribute('aria-expanded', 'true');
+    const item = moduleItem(page, 'aws_sns');
+    await expect(item.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', /aws-cdk-lib\.aws_sns-readme/);
+    const parts = item.locator(':scope > .api-sidebar-list > .api-sidebar-part > .api-sidebar-part-title .api-sidebar-part-name');
+    await expect(parts).toHaveText(['Constructs', 'Types']);
+    await expect(item.getByRole('list', { name: 'Constructs' })).toBeVisible();
+    // Constructs: L2 before L1.
+    const levels = await item
+      .locator('.api-sidebar-part[data-part="Constructs"] .api-sidebar-level')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-level')));
+    expect(levels.indexOf('L1')).toBeGreaterThan(levels.lastIndexOf('L2'));
+    await expect(item.getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
+    // Kind groups start closed, and the count is the rows inside once open.
+    const kinds = item.locator('.api-sidebar-part[data-part="Types"] .api-sidebar-item[data-kind-group] > .api-sidebar-group');
+    for (const kind of await kinds.all()) await expect(kind).toHaveAttribute('aria-expanded', 'false');
+    const constructs = await item.locator('.api-sidebar-part[data-part="Constructs"] .api-sidebar-link').count();
+    const types = await countOf(item.locator('.api-sidebar-part[data-part="Types"] > .api-sidebar-part-title'));
+    expect(constructs + types).toBe(count);
+    expect(chunks).toEqual(['sns']);
+    // Saved: a reload keeps it open; closing it again closes it.
+    await page.reload();
+    await expect(moduleRow(page, 'aws_sns')).toHaveAttribute('aria-expanded', 'true');
+    await moduleRow(page, 'aws_sns').click();
+    await expect(moduleRow(page, 'aws_sns')).toHaveAttribute('aria-expanded', 'false');
+    await expect(item.getByRole('link', { name: 'Overview' })).toBeHidden();
+  });
+
+  test('a package own rows load when their place comes into view', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const lib = pkg(page, 'aws-cdk-lib');
+    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    await expect(lib.getByRole('link', { name: 'Overview' }).first()).toHaveAttribute('href', /aws-cdk-lib-readme/);
+    await expect(lib.locator(':scope > .api-sidebar-status')).toHaveCount(0);
+    const parts = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part > .api-sidebar-part-title .api-sidebar-part-name');
+    await expect(parts).toHaveText(['Constructs', 'Types', 'Modules']);
+    // The package's own constructs: L2 first.
+    const first = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Constructs"] .api-sidebar-level').first();
+    await expect(first).toHaveAttribute('data-level', 'L2');
+  });
+
+  test('a focused module row stays in place when the package own rows land above it', async ({ page }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const lib = pkg(page, 'aws-cdk-lib');
+    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
+    const first = lib.locator('.api-sidebar-part[data-part="Modules"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group').first();
+    await first.focus();
+    // Focus may scroll the row into view; read its place once that has settled.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const before = (await first.boundingBox())!;
+    release();
+    await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeAttached();
+    await expect(first).toBeFocused();
+    const title = lib.locator('.api-sidebar-package-title');
+    await expect
+      .poll(async () => {
+        const after = (await first.boundingBox())!;
+        const t = (await title.boundingBox())!;
+        const viewport = page.viewportSize()!;
+        return Math.abs(after.y - before.y) <= 1 && after.y >= t.y + t.height - 0.5 && after.y + after.height <= viewport.height;
+      })
+      .toBe(true);
+  });
+
+  test('with the filter active, a focused row stays in place when the package own rows land above it', async ({
+    page,
+  }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    // `stack` matches rows of the package's own types (`Stack`) and of many modules (`CfnStack`).
+    await page.getByPlaceholder('Filter navigation…').fill('stack');
+    const lib = pkg(page, 'aws-cdk-lib');
+    await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
+    const first = lib.locator('.api-sidebar-item[data-package-module] > .api-sidebar-group').first();
+    await expect(first).toBeVisible();
+    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    await first.focus();
+    // Focus may scroll the row into view; read its place once that has settled.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const before = (await first.boundingBox())!;
+    release();
+    await expect(lib.getByRole('link', { name: 'Stack (L2 construct)', exact: true })).toBeAttached();
+    await expect(first).toBeFocused();
+    await expect.poll(async () => Math.abs((await first.boundingBox())!.y - before.y)).toBeLessThanOrEqual(1);
+  });
+
+  test('a failed package own chunk shows a retry that fetches it', async ({ page }) => {
+    let fail = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, (route) =>
+      fail ? route.abort() : route.continue(),
+    );
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    const lib = pkg(page, 'aws-cdk-lib');
+    const retry = lib.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await expect(lib.locator(':scope > .api-sidebar-status')).toHaveAttribute('role', 'status');
+    fail = false;
+    await retry.click();
+    await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    // The live line stays to say the list the reader asked for is here, while the heading holds focus.
+    const status = lib.locator(':scope > .api-sidebar-status');
+    await expect(status).toHaveText('List loaded.');
+    await page.keyboard.press('Tab');
+    await expect(status).toHaveCount(0);
+  });
+
+  test('an open module whose chunk failed shows a retry that fetches it', async ({ page }) => {
+    let fail = true;
+    let hold: Promise<void> | undefined;
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, async (route) => {
+      if (hold) await hold;
+      return fail ? route.abort() : route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const sns = moduleRow(page, 'aws_sns');
+    await sns.click();
+    await expect(sns).toHaveAttribute('aria-expanded', 'true');
+    const item = moduleItem(page, 'aws_sns');
+    const status = item.locator(':scope > .api-sidebar-status');
+    await expect(status).toHaveAttribute('role', 'status');
+    await expect(status).toContainText('Could not load this list.');
+    // Closing and reopening the row is a new attempt: the line starts at Loading again and focus stays on the row.
+    let release!: () => void;
+    hold = new Promise<void>((resolve) => (release = resolve));
+    await sns.click();
+    await sns.click();
+    await expect(status).toHaveText('Loading…');
+    await expect(sns).toBeFocused();
+    release();
+    hold = undefined;
+    await expect(status).toContainText('Could not load this list.');
+    await expect(sns).toBeFocused();
+    const retry = item.getByRole('button', { name: 'Try again' });
+    // The retry says which list it fetches.
+    await expect(retry).toHaveAccessibleDescription(/^aws_sns, /);
+    fail = false;
+    await retry.click();
+    await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();
+    // The retry went with the failure line, so focus went to the row's own button, and the line says the list is here.
+    await expect(sns).toBeFocused();
+    await expect(status).toHaveText('List loaded.');
+    await page.keyboard.press('Tab');
+    await expect(status).toHaveCount(0);
+  });
+
+  test('with the filter active, a module row whose chunk failed says so and offers a retry', async ({ page }) => {
+    let fail = true;
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (fail ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await page.getByPlaceholder('Filter navigation…').fill('sns');
+    // Its rows are not here, so the row shows no count yet.
+    const item = pkg(page, 'aws-cdk-lib')
+      .locator('.api-sidebar-item[data-package-module]')
+      .filter({ has: page.getByRole('button', { name: /^aws_sns\b/ }) });
+    const line = item.locator(':scope > .api-sidebar-row-status');
+    await expect(line).toContainText('Could not load this list.');
+    const retry = item.getByRole('button', { name: 'Try again' });
+    await expect(retry).toHaveAccessibleDescription(/^aws_sns\b/);
+    fail = false;
+    await retry.click();
+    await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(line).toHaveCount(0);
+  });
+
+  test('the package heading stays pinned while its package scrolls, and an open module row pins under it', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const sqs = moduleRow(page, 'aws_sqs');
+    await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+    const sidebar = page.locator('.VPSidebar');
+    // Scroll so the aws_sqs rows pass under the header block.
+    await sqs.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await sidebar.evaluate((el) => (el.scrollTop += 120));
+    const title = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title');
+    await expect
+      .poll(async () => {
+        const header = (await page.locator('.sidebar-header').boundingBox())!;
+        const t = (await title.boundingBox())!;
+        const m = (await sqs.boundingBox())!;
+        return [Math.round(t.y - (header.y + header.height)), Math.round(m.y - (t.y + t.height))];
+      })
+      .toEqual([0, 0]);
+    // A closed module row does not pin.
+    await expect(moduleRow(page, 'aws_sns')).toHaveCSS('position', 'static');
+    // Collapsing the pinned module row brings it back right under the pinned package heading, not behind it. Click
+    // where the row is painted: `locator.click()` would first scroll it out of the pinned band, as the band's
+    // scroll padding covers it, and a reader's click does not scroll.
+    const pinned = (await sqs.boundingBox())!;
+    await page.mouse.click(pinned.x + pinned.width / 2, pinned.y + pinned.height / 2);
+    await expect(sqs).toHaveAttribute('aria-expanded', 'false');
+    await expect
+      .poll(async () => {
+        const row = (await sqs.boundingBox())!;
+        const head = (await title.boundingBox())!;
+        return Math.abs(Math.round(row.y - (head.y + head.height)));
+      })
+      .toBe(0);
+    // At the end of an open module its row slides up through the package heading's band; the heading stays on top.
+    await sqs.click();
+    await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+    const sqsItem = moduleItem(page, 'aws_sqs');
+    await sqsItem.evaluate((li) => {
+      const scroller = li.closest('.VPSidebar') as HTMLElement;
+      const heading = li.closest('.api-sidebar-package')!.querySelector('.api-sidebar-package-title')!;
+      // Put the module's end 10px under the heading's bottom edge, so its row overlaps the heading's band.
+      scroller.scrollTop += li.getBoundingClientRect().bottom - heading.getBoundingClientRect().bottom - 10;
+    });
+    await expect
+      .poll(() =>
+        title.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + 20, box.top + box.height / 2);
+          return !!hit && el.contains(hit);
+        }),
+      )
+      .toBe(true);
+    // At the end of the package the next heading pushes it out of the way.
+    await pkg(page, 'constructs').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    const next = pkg(page, 'constructs').locator('.api-sidebar-package-title');
+    await expect.poll(async () => (await title.boundingBox())!.y + (await title.boundingBox())!.height).toBeLessThanOrEqual(
+      (await next.boundingBox())!.y + 0.5,
+    );
+  });
+
+  test('Locate current page opens the module and selects the row; on a page in no row it is dimmed with a tooltip', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const row = list(page).getByRole('link', { name: 'Queue (L2 construct)' });
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    await moduleRow(page, 'aws_sqs').click();
+    await expect(row).toBeHidden();
+    await locate(page).click();
+    await expect(moduleRow(page, 'aws_sqs')).toHaveAttribute('aria-expanded', 'true');
+    await expect(row).toBeVisible();
+    await expect(row).toBeFocused();
+    // A page in a kind group: the route change opens the module and the kind group.
+    await page.goto(QUEUE_PROPS_PAGE);
+    await dismissConsent(page);
+    const props = list(page).getByRole('link', { name: 'QueueProps', exact: true });
+    await expect(props).toHaveAttribute('aria-current', 'page');
+    // A page of a package's own types opens the kind group only.
+    await page.goto(EXPERIMENTAL_TYPE_PAGE);
+    await dismissConsent(page);
+    await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(1);
+    // A page no row lists: dimmed, inert, with the tooltip.
+    await page.goto(CONSTRUCT_LIBRARY_PAGE);
+    await dismissConsent(page);
+    const dimmed = locate(page);
+    await expect(dimmed).toHaveAttribute('aria-disabled', 'true');
+    const tip = page.getByRole('tooltip', { includeHidden: true });
+    await expect(tip).toHaveText('This page is not in Packages');
+    await expect(dimmed).toHaveAttribute('aria-describedby', (await tip.getAttribute('id'))!);
+    await dimmed.hover();
+    await expect(tip).toBeVisible();
+    await page.mouse.move(0, 0);
+    await dimmed.focus();
+    await expect(tip).toBeVisible();
+    await page.goto(QUEUE_PAGE);
+    await dismissConsent(page);
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+  });
+
+  test('the filter keeps the packages with matches, each module open and flat, counting the matches', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await page.getByPlaceholder('Filter navigation…').fill('queuepolicy');
+    const sqs = moduleRow(page, 'aws_sqs');
+    await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+    const item = moduleItem(page, 'aws_sqs');
+    await expect(item.locator('.api-sidebar-part')).toHaveCount(0);
+    const links = item.locator('.api-sidebar-link');
+    const shown = await links.count();
+    expect(shown).toBeGreaterThan(0);
+    await expect(sqs).toHaveAccessibleName(`aws_sqs, ${shown} ${shown === 1 ? 'match' : 'matches'}`);
+    for (const name of await links.locator('.api-sidebar-name').allTextContents()) expect(name.toLowerCase()).toContain('queuepolicy');
+    // The heading counts its matches.
+    await expect.poll(async () => countOf(pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title'))).toBeGreaterThanOrEqual(shown);
+    // A kept Overview row is a match like any other: the count equals the rows listed.
+    await page.getByPlaceholder('Filter navigation…').fill('sqs overview');
+    await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(links).toHaveCount(1);
+    await expect(sqs).toHaveAccessibleName('aws_sqs, 1 match');
+    // A package name keeps every row of the package.
+    await page.getByPlaceholder('Filter navigation…').fill('aws-codestar-alpha');
+    const codestar = pkg(page, '@aws-cdk/aws-codestar-alpha');
+    await expect(codestar).toBeVisible();
+    await expect(list(page).locator('.api-sidebar-package')).toHaveCount(1);
+    // Every row of the package, flat, rows that do not contain the term included.
+    await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct)' })).toBeVisible();
+    await expect(codestar.getByRole('link', { name: 'IGitHubRepository', exact: true })).toBeVisible();
+    // Clearing the filter brings the list back.
+    await page.getByPlaceholder('Filter navigation…').fill('');
+    await expect(pkg(page, 'aws-cdk-lib')).toBeVisible();
+  });
+
+  test('a filtered package heading shows no count until all its rows are here, then the rows it lists', async ({
+    page,
+  }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    // The CodeStar chunk holds the alpha package's own rows; keep it in flight while the filter runs.
+    await page.route(/\/api-sidebar\/chunks\/codestar\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await page.getByPlaceholder('Filter navigation…').fill('aws-codestar-alpha');
+    const codestar = pkg(page, '@aws-cdk/aws-codestar-alpha');
+    const title = codestar.locator('.api-sidebar-package-title');
+    await expect(title).toBeVisible();
+    await expect(codestar.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
+    await expect(title.locator('.api-sidebar-count')).toHaveCount(0);
+    await expect(title).toHaveText('@aws-cdk/aws-codestar-alpha');
+    release();
+    await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct)' })).toBeVisible();
+    const listed = await codestar.locator('.api-sidebar-link').count();
+    await expect(title.locator('.api-sidebar-count')).toHaveText(new RegExp(`^${listed}\\b`));
+    await expect(list(page).getByRole('list', { name: `@aws-cdk/aws-codestar-alpha, ${listed} matches` })).toBeVisible();
+  });
+
+  test('the stored Packages view survives a reload', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await rail(page).getByRole('button', { name: 'Packages' }).click();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'packages');
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(list(page)).toBeVisible();
+  });
+});
+
+test.describe('explorer preview Packages view on a phone', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('the Views button reads Packages, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const views = page.getByRole('button', { name: /^Views/ });
+    await views.click();
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'API', 'Favorites']);
+    await rail(page).getByRole('button', { name: 'Packages' }).click();
+    await expect(rail(page)).toBeHidden();
+    await expect(views).toBeFocused();
+    await expect(views).toContainText('Packages');
+    await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-packages/);
+    const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+    const sqs = list.locator('.api-sidebar-package[data-package="aws-cdk-lib"]').getByRole('button', { name: /^aws_sqs, / });
+    await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+    expect((await sqs.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const queue = list.getByRole('link', { name: 'Queue (L2 construct)' });
+    await queue.scrollIntoViewIfNeeded();
+    expect((await queue.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(queue).toHaveAttribute('aria-current', 'page');
+    // The package heading is no drawer row and keeps its desktop size.
+    const title = list.locator('.api-sidebar-package-title').first();
+    expect((await title.boundingBox())!.height).toBeLessThan(44);
+  });
+
+  test('an open module row failure line holds the retry touch area inside it', async ({ page }) => {
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+    const item = list
+      .locator('.api-sidebar-package[data-package="aws-cdk-lib"] .api-sidebar-item[data-package-module]')
+      .filter({ has: page.getByRole('button', { name: /^aws_sns, / }) });
+    await item.getByRole('button', { name: /^aws_sns, / }).click();
+    const line = item.locator(':scope > .api-sidebar-status');
+    await expect(line).toContainText('Could not load this list.');
+    const retry = line.getByRole('button', { name: 'Try again' });
+    await retry.scrollIntoViewIfNeeded();
+    // The retry's overlay reaches 12px above and below the button; the line's own box covers it.
+    const [lineBox, retryBox] = [(await line.boundingBox())!, (await retry.boundingBox())!];
+    expect(retryBox.y - 12).toBeGreaterThanOrEqual(lineBox.y - 0.5);
+    expect(retryBox.y + retryBox.height + 12).toBeLessThanOrEqual(lineBox.y + lineBox.height + 0.5);
+  });
+});
+
+test.describe('explorer rail on a short viewport', () => {
+  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). Five
+  // 56px buttons need 304px; below 400px of height they are 46px and fit in 254px.
+  const showRail = async (page: Page, width: number) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    if (width < 960) {
+      await page.locator('.VPLocalNav button.menu').click();
+      await page.getByRole('button', { name: /^Views/ }).click();
+    }
+    await expect(rail(page)).toBeVisible();
+  };
+
+  for (const viewport of [
+    { width: 320, height: 256 },
+    { width: 1280, height: 320 },
+  ]) {
+    test(`at ${viewport.width}x${viewport.height} all five rail buttons fit without scrolling`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await showRail(page, viewport.width);
+      const buttons = rail(page).getByRole('button');
+      await expect(buttons).toHaveCount(5);
+      for (const button of await buttons.all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+      }
+      const fit = await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight);
+      expect(fit).toBe(true);
+    });
+  }
+
+  test('on a viewport shorter still the rail scrolls by wheel and by focus, with no scrollbar taking width', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 200 });
+    await showRail(page, 320);
+    const last = rail(page).getByRole('button', { name: 'Favorites' });
+    const inView = async () => {
+      const box = (await last.boundingBox())!;
+      return box.y >= 0 && box.y + box.height <= 200;
+    };
+    expect(await inView()).toBe(false);
+    // A pointer user: the wheel over the rail scrolls it.
+    const railBox = (await rail(page).boundingBox())!;
+    await page.mouse.move(railBox.x + railBox.width / 2, railBox.y + 40);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(inView).toBe(true);
+    // A keyboard user: focus brings a button into view.
+    await rail(page).evaluate((el) => (el.scrollTop = 0));
+    await last.focus();
+    await expect.poll(inView).toBe(true);
+    // The column keeps its width: no scrollbar takes space from the buttons.
+    const widths = await rail(page).evaluate((el) => ({ client: el.clientWidth, offset: el.offsetWidth }));
+    expect(widths.offset - widths.client).toBeLessThanOrEqual(1);
+    await expect(rail(page)).toHaveCSS('scrollbar-width', 'none');
+  });
+
+  test('in forced colors, where the gradient cue is gone, the rail shows its scrollbar', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize({ width: 320, height: 200 });
+    await showRail(page, 320);
+    await expect(rail(page)).toHaveCSS('scrollbar-width', 'auto');
+    expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    // The scrollbar takes no room from the buttons: every button, and the selected one's marker in the left padding,
+    // stays inside the rail's content width.
+    const fit = await rail(page).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const inner = { left: box.left + el.clientLeft, right: box.left + el.clientLeft + el.clientWidth };
+      return [...el.querySelectorAll<HTMLElement>('.explorer-rail-button')].map((button) => {
+        const b = button.getBoundingClientRect();
+        const marker = button.classList.contains('selected')
+          ? b.left + Number.parseFloat(getComputedStyle(button, '::before').left)
+          : b.left;
+        return marker >= inner.left - 0.5 && b.right <= inner.right + 0.5 && b.width === 64;
+      });
+    });
+    expect(fit).toEqual([true, true, true, true, true]);
+  });
+
+  // With no scrollbar, the edge shadow is the cue that more buttons sit off-screen; its strongest edge, blended over
+  // the rail's surface, must stand out in both modes.
+  for (const [mode, stored] of [
+    ['light', {}],
+    ['dark', { 'vitepress-theme-appearance': 'dark' }],
+  ] as const) {
+    test(`in ${mode} mode the rail's edge cue is at least 3:1 against its surface`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 200 });
+      await page.addInitScript((entries) => {
+        for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
+      }, stored as Record<string, string>);
+      await showRail(page, 320);
+      const contrast = await rail(page).evaluate((el) => {
+        const style = getComputedStyle(el);
+        const parse = (text: string) => text.match(/[\d.]+/g)!.map(Number);
+        const [r, g, b] = parse(style.backgroundColor);
+        const shadows = [...style.backgroundImage.matchAll(/radial-gradient\([^)]*?(rgba\([^)]*\))/g)].map((m) => m[1]);
+        const [sr, sg, sb, sa] = parse(shadows[0]);
+        const mix = [sr * sa + r * (1 - sa), sg * sa + g * (1 - sa), sb * sa + b * (1 - sa)];
+        const lum = (c: number[]) =>
+          c
+            .map((v) => v / 255)
+            .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const [hi, lo] = [lum(mix), lum([r, g, b])].sort((a, b2) => b2 - a);
+        return { shadows: shadows.length, ratio: (hi + 0.05) / (lo + 0.05) };
+      });
+      expect(contrast.shadows).toBe(2);
+      expect(contrast.ratio).toBeGreaterThanOrEqual(3);
+    });
+  }
+});
+
+test.describe('explorer preview Packages view on a short viewport', () => {
+  // The pinned band is the header block, the package heading and an open module row; on a short viewport it must
+  // still leave room for the rows under it.
+  for (const viewport of [
+    { width: 320, height: 256 },
+    { width: 1280, height: 320 },
+  ]) {
+    test(`at ${viewport.width}x${viewport.height} only the package heading pins and a focused row stays in view`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+      if (viewport.width < 960) await page.locator('.VPLocalNav button.menu').click();
+      const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+      const lib = list.locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
+      const sqs = lib.getByRole('button', { name: /^aws_sqs, / });
+      await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+      // An open module row does not pin here: three pinned layers would leave too little room.
+      await expect(sqs).toHaveCSS('position', 'static');
+      await sqs.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop += 200));
+      const title = lib.locator('.api-sidebar-package-title');
+      const header = page.locator('.sidebar-header');
+      await expect
+        .poll(async () => {
+          const t = (await title.boundingBox())!;
+          const h = (await header.boundingBox())!;
+          return Math.round(t.y - (h.y + h.height));
+        })
+        .toBe(0);
+      const band = (await title.boundingBox())!;
+      // At least one 44px row fits under the pinned band.
+      expect(viewport.height - (band.y + band.height)).toBeGreaterThanOrEqual(44);
+      // A row focused by keyboard lands fully below the band.
+      const row = lib.getByRole('link', { name: 'CfnQueue (L1 construct)' });
+      await row.focus();
+      const belowBand = async (link: typeof row) => {
+        const r = (await link.boundingBox())!;
+        const t = (await title.boundingBox())!;
+        return r.y >= t.y + t.height - 0.5 && r.y + r.height <= viewport.height + 0.5;
+      };
+      await expect.poll(() => belowBand(row)).toBe(true);
+      // Locate brings the page's row back below the package heading alone, the only band that pins here, and the
+      // scroll padding it sets counts that heading and the header, not the unpinned module row.
+      await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+      await page.locator('button.sidebar-jump-current').click();
+      const queue = lib.getByRole('link', { name: 'Queue (L2 construct)' });
+      await expect(queue).toBeFocused();
+      await expect.poll(() => belowBand(queue)).toBe(true);
+      const padding = await page.locator('.VPSidebar').evaluate((el) => Number.parseFloat(el.style.scrollPaddingTop));
+      const headerBox = (await header.boundingBox())!;
+      const sidebarTop = (await page.locator('.VPSidebar').boundingBox())!.y;
+      const titleHeight = (await title.boundingBox())!.height;
+      expect(padding).toBeLessThanOrEqual(headerBox.y + headerBox.height - sidebarTop + titleHeight + 1);
+    });
+  }
 });

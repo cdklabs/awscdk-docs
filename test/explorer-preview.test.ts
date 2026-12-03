@@ -85,14 +85,35 @@ describe('explorer preview state', () => {
     expect(attributes['data-explorer-view']).toBe('framework');
   });
 
-  test('the rail reads Services, Framework, API, Favorites, each with a label and a glyph', async () => {
+  test('the rail reads Services, Framework, Packages, API, Favorites, each with a label and a glyph', async () => {
     const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
-    expect(mod.EXPLORER_VIEWS.map((view) => view.value)).toEqual(['services', 'framework', 'api', 'favorites']);
+    expect(mod.EXPLORER_VIEWS.map((view) => view.value)).toEqual([
+      'services',
+      'framework',
+      'packages',
+      'api',
+      'favorites',
+    ]);
     const framework = mod.EXPLORER_VIEWS.find((view) => view.value === 'framework')!;
     expect(framework.label).toBe('Framework');
     expect(framework.glyph).toBe('glyph-framework');
+    const packages = mod.EXPLORER_VIEWS.find((view) => view.value === 'packages')!;
+    expect(packages.label).toBe('Packages');
+    expect(packages.glyph).toBe('glyph-packages');
     expect(mod.DEFAULT_EXPLORER_VIEW).toBe('api');
   });
+
+  test('a stored Packages view is restored, and every value accepted before still is', async () => {
+    for (const view of ['services', 'framework', 'packages', 'api', 'favorites']) {
+      jest.resetModules();
+      store['cdk-docs-explorer-preview'] = 'on';
+      store['cdk-docs-explorer-view'] = view;
+      const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
+      mod.initExplorerPreview();
+      expect(mod.explorerView.value).toBe(view);
+    }
+  });
+
 
   test('unknown stored values fall back to off and the API view', async () => {
     store['cdk-docs-explorer-preview'] = 'yes';
