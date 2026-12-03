@@ -70,11 +70,14 @@ Chromium, which the browser tests run, keeps a touch to itself until it leaves
 its own 15px slop, so there it decides first, while Chrome on Android takes the
 platform's touch slop, which is smaller, so the view's 10px decides. Half a
 second is also Chromium's own long-press time, which is why a row in the mode
-cancels the menu that press would open. When the hold does fire the finger has not traveled, so the
-view's own non-passive `touchmove` listener can still cancel the scroll the
-first movement would start. Chromium is what this is measured on, over
+cancels the menu that press would open. A move the view is no longer allowed to
+cancel says the browser has taken that touch for a scroll, and it drops the hold
+as travel does, so a hold only ever fires on a touch the browser has left alone
+and the view's own non-passive `touchmove` listener can still hold the list
+still under the row it carries. Chromium is what this is measured on, over
 synthetic touch events; a browser that commits to a scroll before any movement
-would fall back to the handle, which is drawn in the mode on every screen. In the mode a
+would fall back to the handle, which is drawn in the mode on every screen. In
+the mode a
 drag's edge for auto-scrolling is wider, 48px against 40, because a finger aims
 less precisely than a pointer. Outside the mode a long press stays the browser's
 own link menu. Group headings have no handle in any of them: an open

@@ -2981,19 +2981,26 @@ test.describe('grouped favorites view', () => {
        * itself: the move is dispatched in the page, so this measures the hold's
        * tolerance rather than Chromium's input pipeline.
        */
-      const wander = (by: number) =>
-        rowOf(page, MANY[0].path).evaluate((row, travel) => {
-          const box = row.getBoundingClientRect();
-          const point = new Touch({
-            identifier: 1,
-            target: row,
-            clientX: box.x + 60,
-            clientY: box.y + box.height / 2 - travel,
-          });
-          row.closest('.favorites-section')!.dispatchEvent(
-            new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [point] }),
-          );
-        }, by);
+      const wander = (by: number, cancelable = true) =>
+        rowOf(page, MANY[0].path).evaluate(
+          (row, [travel, stillOurs]) => {
+            const box = row.getBoundingClientRect();
+            const point = new Touch({
+              identifier: 1,
+              target: row,
+              clientX: box.x + 60,
+              clientY: box.y + box.height / 2 - (travel as number),
+            });
+            row.closest('.favorites-section')!.dispatchEvent(
+              new TouchEvent('touchmove', {
+                bubbles: true,
+                cancelable: stillOurs as boolean,
+                touches: [point],
+              }),
+            );
+          },
+          [by, cancelable] as const,
+        );
 
       const press = async () => {
         const box = (await rowOf(page, MANY[0].path).boundingBox())!;
@@ -3011,6 +3018,14 @@ test.describe('grouped favorites view', () => {
       // 14px is a finger setting off, so the touch is the list's own scroll.
       await press();
       await wander(14);
+      await page.waitForTimeout(600);
+      await expect(card).toHaveCount(0);
+      await send('touchCancel', []);
+
+      // A move the view may not cancel is a scroll the browser has already
+      // taken, however little the finger moved.
+      await press();
+      await wander(2, false);
       await page.waitForTimeout(600);
       await expect(card).toHaveCount(0);
       await send('touchCancel', []);

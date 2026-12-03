@@ -1128,6 +1128,8 @@ function onRowTouchStart(event: TouchEvent, entry: FavoriteEntry): void {
   window.addEventListener("touchstart", onHoldSecondFinger, { passive: true });
   window.addEventListener("touchend", onHoldEnd);
   window.addEventListener("touchcancel", cancelDrag);
+  // The browser taking the touch for a gesture of its own arrives here.
+  window.addEventListener("pointercancel", cancelDrag);
   window.addEventListener("keydown", onDragKey);
 }
 
@@ -1171,10 +1173,18 @@ function onHoldMove(event: TouchEvent): void {
     return;
   }
   if (!drag.value) {
-    // The finger traveled, so the touch was a scroll of the list all along.
-    if (Math.hypot(touch.clientX - current.x, touch.clientY - current.y) > HOLD_SLOP) {
+    // The finger traveled, or the browser has stopped letting this touch be
+    // cancelled, which means it has taken it for a scroll: either way the
+    // touch was a scroll of the list all along.
+    if (!event.cancelable || Math.hypot(touch.clientX - current.x, touch.clientY - current.y) > HOLD_SLOP) {
       cancelDrag();
     }
+    return;
+  }
+  // A move the view can no longer cancel belongs to a scroll already running,
+  // so the row goes back rather than being carried over a moving list.
+  if (!event.cancelable) {
+    cancelDrag();
     return;
   }
   event.preventDefault();
