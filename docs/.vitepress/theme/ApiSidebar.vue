@@ -428,15 +428,10 @@ function loadChunk(name: string, preloading = false): Promise<void> {
   });
 }
 
-// A fetch whose outcome the rows report: a failure is noted in `failedChunks`, so a fold row kept by the filter
-// can say why it is closed (`loadChunk` itself clears the note when a fetch lands). Resolves either way.
+// A fetch whose outcome the rows report: `loadChunk` notes a failure in `failedChunks` and clears it when a
+// fetch lands. Resolves either way.
 function loadChunkNoted(name: string): Promise<void> {
-  return loadChunk(name).then(
-    () => undefined,
-    () => {
-      failedChunks.value = new Set([...failedChunks.value, name]);
-    },
-  );
+  return loadChunk(name).catch(() => undefined);
 }
 
 // A fetch the reader asked for: the chunk leaves `failedChunks` while it is in flight, so the live line that
