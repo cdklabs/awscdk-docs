@@ -763,7 +763,9 @@ export interface SidebarChunk {
 
 /**
  * Split the full tree into the served skeleton (every section node minus its `items`, naming its chunk) and one
- * chunk per section. Chunk names derive from the section text, URL-safe and unique in tree order.
+ * chunk per section. Chunk names derive from the section text, URL-safe and unique in tree order. Fails when a module
+ * id is listed by two sections, or a section holds a row of a module it does not list or of no module, since the
+ * Packages view reads each module's rows from the one section that lists it.
  */
 export function splitSidebarChunks(
   tree: readonly SidebarItem[],
