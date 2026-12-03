@@ -218,6 +218,31 @@
   background-color: var(--vp-c-brand-1);
 }
 
+/* Forced colors drop background fills and shadows, so the checked marks and the changed dots use system colors. */
+@media (forced-colors: active) {
+  .filter-settings-radio:checked,
+  .filter-settings-checkbox:checked {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  .filter-settings-radio:checked {
+    box-shadow: inset 0 0 0 3px Canvas;
+  }
+
+  .filter-settings-checkbox:checked::after {
+    forced-color-adjust: none;
+    background-color: HighlightText;
+  }
+
+  .filter-settings-dot,
+  .filter-settings-button-dot {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}
+
 .filter-settings-hidden {
   position: absolute;
   width: 1px;

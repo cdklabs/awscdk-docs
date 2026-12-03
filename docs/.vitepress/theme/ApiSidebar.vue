@@ -393,11 +393,39 @@ const rankedList = computed(() =>
     ? rankedListView(rawListTree(currentListView.value), sidebarFilterQuery.value, filterSettings.value)
     : undefined,
 );
-// The end line: the rows Packages shows for the same text and settings that this view does not.
-const morePackageResults = computed(() => {
-  if (!rankedList.value || currentListView.value === "packages") return 0;
+// The end line: the rows Packages shows for the same text and settings that this view does not. It needs a second
+// ranking pass over the Packages tree, so it runs off the hot path: at once, then at most once per cooldown while
+// keystrokes and chunk landings keep changing the result.
+const morePackageResults = shallowRef(0);
+const END_LINE_COOLDOWN_MS = 250;
+let endLineCooldown: ReturnType<typeof setTimeout> | undefined;
+let endLineStale = false;
+function countMorePackageResults(): void {
+  endLineStale = false;
+  const ranked = rankedList.value;
+  if (!ranked || currentListView.value === "packages") {
+    morePackageResults.value = 0;
+    return;
+  }
   const packages = rankedListView(rawListTree("packages"), sidebarFilterQuery.value, filterSettings.value);
-  return moreResults(rankedList.value.links, [...packages.links]);
+  morePackageResults.value = moreResults(ranked.links, [...packages.links]);
+}
+function scheduleEndLine(): void {
+  endLineStale = true;
+  if (!rankedList.value || currentListView.value === "packages") {
+    countMorePackageResults();
+    return;
+  }
+  if (endLineCooldown !== undefined) return;
+  countMorePackageResults();
+  endLineCooldown = setTimeout(() => {
+    endLineCooldown = undefined;
+    if (endLineStale) scheduleEndLine();
+  }, END_LINE_COOLDOWN_MS);
+}
+watch(rankedList, scheduleEndLine, { immediate: true });
+onUnmounted(() => {
+  if (endLineCooldown !== undefined) clearTimeout(endLineCooldown);
 });
 // Switches to Packages with the same filter text and puts focus in the filter box.
 function showInPackages(): void {

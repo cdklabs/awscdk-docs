@@ -86,9 +86,26 @@ test.describe('Filter settings on desktop', () => {
     await button(page).click();
     await menu(page).getByRole('button', { name: 'Reset to defaults' }).click();
     await expect(button(page)).toHaveAccessibleName('Filter settings');
+    // Tabbing past Reset leaves the panel, which closes so it no longer covers the list.
+    await menu(page).getByRole('button', { name: 'Reset to defaults' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(menu(page)).toBeHidden();
     // A click outside closes the menu.
+    await button(page).click();
+    await expect(menu(page)).toBeVisible();
     await page.locator('main').click({ position: { x: 10, y: 10 } });
     await expect(menu(page)).toBeHidden();
+  });
+
+  test('in forced colors a checked control still looks checked', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await button(page).click();
+    const fill = (name: RegExp) =>
+      menu(page).getByRole('radio', { name }).evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await fill(/^Show all/)).not.toBe(await fill(/^Show only L2s/));
+    const check = menu(page).getByRole('checkbox', { name: /^Show experimental/ });
+    expect(await check.evaluate((el) => getComputedStyle(el).forcedColorAdjust)).toBe('none');
   });
 
   test('a malformed stored value means the defaults', async ({ page }) => {
@@ -221,5 +238,12 @@ test.describe('Filter settings on a phone', () => {
     await expect(menu(page)).toBeHidden();
     await expect(button(page)).toBeFocused();
     expect(await page.locator('.VPSidebar').evaluate((el) => (el as HTMLElement).inert)).toBe(false);
+    // Escape closes the sheet alone: the drawer stays open and focus returns to the button.
+    await button(page).click();
+    await expect(menu(page).getByRole('radio', { name: /^Show all/ })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
+    await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
+    await expect(button(page)).toBeFocused();
   });
 });

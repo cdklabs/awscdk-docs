@@ -1371,7 +1371,10 @@ export function withFilterSettings(
   activePath: string,
   base = '/',
 ): ApiSidebarNode[] {
-  const key = `${settings.constructs}|${settings.deprecated}|${settings.experimental}|${settings.helperTypes}|${activePath}|${base}`;
+  // The cache does not key on the current page: only the nodes that hold its row depend on it, and those are rebuilt
+  // on every call, so a page change rebuilds one path from the root and caches nothing per page.
+  const key = `${settings.constructs}|${settings.deprecated}|${settings.experimental}|${settings.helperTypes}|${base}`;
+  const onActivePath = activeAncestors(nodes, activePath, base);
   const keep = (fact: string) => keepsFact(fact, settings);
   const factCount = (facts: string) => sumFactCounts(decodeFactCounts(facts), keep);
 
@@ -1384,8 +1387,9 @@ export function withFilterSettings(
     // The views keep the identity of every untouched node (a module row, an open service), so a subtree is
     // rebuilt only when it changed: a chunk landing re-reads one module, not the whole list.
     const nodeKey = `${key}|${kindGroup ?? ''}`;
+    const fresh = onActivePath.has(node);
     let cached = settingsCache.get(node);
-    const hit = cached?.get(nodeKey);
+    const hit = fresh ? undefined : cached?.get(nodeKey);
     if (hit !== undefined) return hit ?? undefined;
     let result: ApiSidebarNode | undefined;
     if (!node.items) {
@@ -1408,6 +1412,7 @@ export function withFilterSettings(
         result = { ...node, items, ...(count !== undefined ? { count } : {}) };
       }
     }
+    if (fresh) return result;
     if (!cached) {
       cached = new Map();
       settingsCache.set(node, cached);
@@ -1417,6 +1422,34 @@ export function withFilterSettings(
   };
   return nodes.flatMap((node) => visit(node, undefined) ?? []);
 }
+
+/** The nodes that hold the current page's row, from the root down: one walk with no copies. */
+function activeAncestors(nodes: readonly ApiSidebarNode[], activePath: string, base: string): Set<ApiSidebarNode> {
+  const last = activeAncestorsCache.get(nodes);
+  if (last && last.activePath === activePath && last.base === base) return last.nodes;
+  const path: ApiSidebarNode[] = [];
+  const out = new Set<ApiSidebarNode>();
+  const walk = (list: readonly ApiSidebarNode[]): void => {
+    for (const node of list) {
+      if (!node.items) {
+        if (node.link && isActiveLink(node.link, activePath, base)) for (const ancestor of path) out.add(ancestor);
+        continue;
+      }
+      path.push(node);
+      walk(node.items);
+      path.pop();
+    }
+  };
+  walk(nodes);
+  activeAncestorsCache.set(nodes, { activePath, base, nodes: out });
+  return out;
+}
+
+// The last answer per tree: the views call with the same tree and page on every render.
+const activeAncestorsCache = new WeakMap<
+  readonly ApiSidebarNode[],
+  { activePath: string; base: string; nodes: Set<ApiSidebarNode> }
+>();
 
 /** A list view's filter result: the ranked tree and the numbers its status line and end line show. */
 export interface RankedListView {

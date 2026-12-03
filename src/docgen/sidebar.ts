@@ -685,7 +685,7 @@ export function buildServiceSidebar(
         items: [
           ...rootOverview,
           ...overviews,
-          ...(flat.has(name) ? kindGroups(withCoverage(list), languages) : resourceGroups(list, languages)),
+          ...(flat.has(name) ? kindGroups(withResourceCoverage(list), languages) : resourceGroups(list, languages)),
         ],
       };
     });
@@ -1069,11 +1069,23 @@ function withCoverage(members: SidebarEntry[]): SidebarEntry[] {
   return members.map((e) => (isConstructKind(e) && e.level === 'L1' ? { ...e, covered: true } : e));
 }
 
-function resourceGroups(entries: SidebarEntry[], languages: readonly Language[]): SidebarItem[] {
-  const constructs = entries.filter(isConstructKind);
+/**
+ * Coverage for a flat section, which is not split into resource groups: an L1 is covered only when an L2 shares its
+ * resource group key (`resourceKeys`), so `CfnOutput` in Core is not covered by `Stack`.
+ */
+function withResourceCoverage(entries: SidebarEntry[]): SidebarEntry[] {
+  const { keyOf } = resourceKeys(entries.filter(isConstructKind));
+  const coveredKeys = new Set(entries.filter((e) => isConstructKind(e) && e.level === 'L2').map(keyOf));
+  return entries.map((e) =>
+    isConstructKind(e) && e.level === 'L1' && coveredKeys.has(keyOf(e)) ? { ...e, covered: true } : e,
+  );
+}
 
-  // Group key per construct: the resource type when known, else the stem. A stem-only construct whose stem a typed
-  // construct also carries joins that typed group instead of opening a second group under the same resource.
+/**
+ * Group key per construct: the resource type when known, else the stem. A stem-only construct whose stem a typed
+ * construct also carries joins that typed group instead of opening a second group under the same resource.
+ */
+function resourceKeys(constructs: SidebarEntry[]): { keyOf: (c: SidebarEntry) => string; keyByStem: Map<string, string> } {
   const keyByStem = new Map<string, string>();
   for (const c of constructs) {
     if (c.resourceType) {
@@ -1087,6 +1099,12 @@ function resourceGroups(entries: SidebarEntry[], languages: readonly Language[])
       keyByStem.set(stem, keyOf(c));
     }
   }
+  return { keyOf, keyByStem };
+}
+
+function resourceGroups(entries: SidebarEntry[], languages: readonly Language[]): SidebarItem[] {
+  const constructs = entries.filter(isConstructKind);
+  const { keyOf, keyByStem } = resourceKeys(constructs);
   const stems = new Set(keyByStem.keys());
 
   const byKey = new Map<string, SidebarEntry[]>();

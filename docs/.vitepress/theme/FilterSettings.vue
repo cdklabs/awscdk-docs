@@ -15,6 +15,7 @@ import {
   openFilterSettings,
   setFilterSettings,
 } from "./explorer-filter-settings";
+import { swallowEscapeRelease } from "./escape-release";
 
 const CONSTRUCTS: readonly { value: ConstructsSetting; label: string; sub: string }[] = [
   { value: "all", label: "Show all", sub: "Every L1 and L2 construct" },
@@ -66,6 +67,8 @@ function focusables(): HTMLElement[] {
 function onMenuKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape") {
     event.preventDefault();
+    // The drawer closes on the Escape release; this Escape is the sheet's alone.
+    swallowEscapeRelease();
     close();
     return;
   }
@@ -89,6 +92,14 @@ function onDocumentPointerDown(event: PointerEvent): void {
   if (!open.value || phone.value) return;
   const target = event.target as Node | null;
   if (target && rootEl.value?.contains(target)) return;
+  close(false);
+}
+
+// On desktop the panel covers the list, so it closes once keyboard focus leaves the button and the panel.
+function onFocusOut(event: FocusEvent): void {
+  if (!open.value || phone.value) return;
+  const next = event.relatedTarget as Node | null;
+  if (!next || rootEl.value?.contains(next)) return;
   close(false);
 }
 
@@ -136,7 +147,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="rootEl" class="filter-settings">
+  <div ref="rootEl" class="filter-settings" @focusout="onFocusOut">
     <button
       ref="buttonEl"
       type="button"

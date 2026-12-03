@@ -1711,6 +1711,29 @@ describe('construct level on sidebar leaves', () => {
     expect(leafFor(constructs, name)).toEqual({ text: name, level });
   });
 
+  test('in a flat section an L1 is covered only by an L2 of its own resource', () => {
+    const core = (name: string, level: 'L1' | 'L2', resourceType?: string) =>
+      entry({
+        name,
+        kind: `Construct (${level})`,
+        level,
+        submodule: '',
+        indexLink: '/api/modules/aws-cdk-lib',
+        link: `/v2/docs/aws-cdk-lib.${name}`,
+        ...(resourceType ? { resourceType } : {}),
+      });
+    const all = (items: SidebarItem[]): SidebarItem[] => items.flatMap((item) => [item, ...all(item.items ?? [])]);
+    const rows = all(buildServiceSidebar([
+      core('Stack', 'L2'),
+      core('CfnOutput', 'L1'),
+      core('CfnStack', 'L1', 'AWS::CloudFormation::Stack'),
+      core('NestedStack', 'L2', 'AWS::CloudFormation::Stack'),
+    ], []));
+    const covered = (name: string) => rows.find((row) => row.text === name && row.link)?.covered;
+    expect(covered('CfnOutput')).toBeUndefined();
+    expect(covered('CfnStack')).toBe(true);
+  });
+
   test('L3 constructs carry their level too', () => {
     const entries = [
       entry({

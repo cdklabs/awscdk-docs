@@ -394,6 +394,22 @@ describe('API page layout', () => {
         expect(current.map(({ node }) => node.filteredOut)).toEqual([true]);
       });
 
+      test('a page change rebuilds only the service that holds the page row', () => {
+        const view = servicesViewTree(loadedTree());
+        const sqs = view.find((node) => node.text === 'SQS')!;
+        const sns = view.find((node) => node.text === 'SNS')!;
+        const pageIn = (service: ApiSidebarNode) =>
+          normalizePath(rowsOf(service).find((row) => row.link)!.link!, '/');
+        const rowsOf = (node: ApiSidebarNode): ApiSidebarNode[] => (node.items ?? []).flatMap((child) => (child.items ? rowsOf(child) : [child]));
+        const onSqs = withFilterSettings(view, DEFAULT_FILTER_SETTINGS, pageIn(sqs));
+        const onSns = withFilterSettings(view, DEFAULT_FILTER_SETTINGS, pageIn(sns));
+        const index = (name: string) => view.findIndex((node) => node.text === name);
+        const others = view.map((node, i) => i).filter((i) => i !== index('SQS') && i !== index('SNS'));
+        expect(onSqs.length).toBe(onSns.length);
+        expect(others.every((i) => onSqs[i] === onSns[i])).toBe(true);
+        expect(onSqs[index('SQS')]).not.toBe(onSns[index('SQS')]);
+      });
+
       describe('ranked filter results', () => {
         const everything: FilterSettings = { constructs: 'all', deprecated: true, experimental: true, helperTypes: true };
         const rows = (nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] =>
