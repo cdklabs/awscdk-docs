@@ -2544,17 +2544,6 @@ test.describe('explorer preview Packages view', () => {
     ['dark', { 'vitepress-theme-appearance': 'dark' }],
   ] as const;
 
-  // The left edge of an element's first text run.
-  const lineLeft = async (locator: ReturnType<Page['locator']>) =>
-    locator.evaluate((el) => {
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let text = walker.nextNode();
-      while (text && !text.textContent!.trim()) text = walker.nextNode();
-      const range = document.createRange();
-      range.selectNodeContents(text ?? el);
-      return range.getBoundingClientRect().left;
-    });
-
   // The right edge of the line's first text run up to its last non-space character: the period before the retry.
   const lineRight = async (locator: ReturnType<Page['locator']>) =>
     locator.evaluate((el) => {
