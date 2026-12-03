@@ -1917,6 +1917,7 @@ test.describe('grouped favorites view', () => {
               underline: getComputedStyle(title).textDecorationLine,
               service: getComputedStyle(row.querySelector('.favorites-service')!).color,
               actions: getComputedStyle(row.querySelector('.favorites-actions')!).opacity,
+              remove: getComputedStyle(row.querySelector('.favorites-remove')!).opacity,
               handle: getComputedStyle(row.querySelector('.favorites-handle')!).opacity,
             };
           };
@@ -1937,6 +1938,7 @@ test.describe('grouped favorites view', () => {
         expect(seen.under.underline).toBe('none');
         expect(seen.under.service).toBe(seen.rest.service);
         expect(seen.under.actions).toBe('0');
+        expect(seen.under.remove).toBe('0');
         expect(seen.under.handle).toBe('0');
       }
       // The drag's own feedback is what the reader reads instead.
@@ -1952,14 +1954,25 @@ test.describe('grouped favorites view', () => {
           actions: getComputedStyle(
             toggle.closest('.favorites-group-head')!.querySelector('.favorites-actions')!,
           ).opacity,
+          count: getComputedStyle(toggle.querySelector('.favorites-group-count')!).color,
         }));
+      /** The count of a heading nobody is near, for the hover color to be read against. */
+      const restingCount = () =>
+        view(page)
+          .locator('.favorites-group-toggle')
+          .nth(1)
+          .evaluate((toggle) => getComputedStyle(toggle.querySelector('.favorites-group-count')!).color);
       await heading.hover();
-      expect(await headingLook()).toEqual({ surface: 'rgba(0, 0, 0, 0)', actions: '0' });
+      const crossed = await headingLook();
+      expect(crossed.surface).toBe('rgba(0, 0, 0, 0)');
+      expect(crossed.actions).toBe('0');
+      expect(crossed.count).toBe(await restingCount());
 
       // After the drop the rows and the headings answer the pointer again.
       await page.mouse.up();
       await expect.poll(async () => (await headingLook()).actions).toBe('1');
       expect((await headingLook()).surface).not.toBe('rgba(0, 0, 0, 0)');
+      expect((await headingLook()).count).not.toBe(await restingCount());
       await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue').hover();
       await expect
         .poll(() =>
@@ -1995,22 +2008,28 @@ test.describe('grouped favorites view', () => {
 
     test('a row button lights up under the pointer, and not under a drag', async ({ page }) => {
       await openView(page);
-      const remove = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic').locator('.favorites-remove');
-      const surface = () => remove.evaluate((el) => getComputedStyle(el).backgroundColor);
-      const box = (await remove.boundingBox())!;
-      const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const row = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
 
-      // The surface fades in over 250ms, so this reads it after the fade.
-      await page.mouse.move(middle.x, middle.y);
-      await expect.poll(surface).not.toBe('rgba(0, 0, 0, 0)');
+      // Each control a row offers: the ✕, the ⋯ menu and the grip.
+      for (const control of ['.favorites-remove', '.favorites-actions', '.favorites-handle']) {
+        const button = row.locator(control);
+        const surface = () => button.evaluate((el) => getComputedStyle(el).backgroundColor);
+        const box = (await button.boundingBox())!;
+        const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
-      // The same button under a card the pointer is carrying stays flat.
-      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
-      await page.mouse.move(middle.x, middle.y, { steps: 4 });
-      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
-      await page.waitForTimeout(400);
-      expect(await surface()).toBe('rgba(0, 0, 0, 0)');
-      await page.mouse.up();
+        // The surface fades in over 250ms, so this reads it after the fade.
+        await page.mouse.move(middle.x, middle.y);
+        await expect.poll(surface).not.toBe('rgba(0, 0, 0, 0)');
+
+        // The same button under a card the pointer is carrying stays flat.
+        await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+        await page.mouse.move(middle.x, middle.y, { steps: 4 });
+        await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+        await page.waitForTimeout(400);
+        expect(await surface()).toBe('rgba(0, 0, 0, 0)');
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+      }
     });
 
     test('a row holding focus keeps its surface and its controls under a drag', async ({ page }) => {

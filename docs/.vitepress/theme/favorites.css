@@ -170,8 +170,8 @@
     background-color 0.25s;
 }
 
-/* Scoped like the grouped view's own button rules: a pointer carrying a row
-   paints nothing it crosses, in either list. */
+/* The grouped view's ✕ matches this rule too, so it takes the same drag scope
+   as the grouped button rules: a pointer carrying a row paints nothing. */
 .favorites-section:not(.favorites-drag-live) .favorites-remove:hover {
   background-color: var(--vp-c-default-soft);
   color: var(--vp-c-text-1);
