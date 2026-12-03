@@ -62,16 +62,19 @@ beside the heading; such a window leaves the mode when it widens past the
 breakpoint, where the handle and the keys take over. In the mode the whole row is a drag
 target, not only the handle, which is a 16px column to aim at with a finger: a
 pointer drags the row from the press, and a finger drags it from a press held
-half a second. Touch waits because the list must stay scrollable: a touch that
-travels more than 4px before the half second is a scroll and the hold is
-dropped, and when the hold does fire the finger has not traveled, so the view's
-own non-passive `touchmove` listener can still cancel the scroll the first
-movement would start. Chromium is what this is measured on, over synthetic
-touch events; a browser that commits to a scroll before any movement would fall
-back to the handle, which is drawn in the mode on every screen. Outside the mode
-a long press stays the browser's own link menu. The handle's edge for
-auto-scrolling is wider there, 48px against 40, because a finger aims less
-precisely than a pointer. Group headings have no handle in any of them: an open
+half a second. Touch waits because the list must stay scrollable: travel before
+the half second is a scroll and the hold is dropped. The view drops it at 4px,
+and the browser decides when travel is reported at all — Chromium keeps a touch
+to itself until it leaves a slop of its own, about 15px, so in practice a hand
+that is not quite still still carries the row and a finger that sets off to
+scroll does not. When the hold does fire the finger has not traveled, so the
+view's own non-passive `touchmove` listener can still cancel the scroll the
+first movement would start. Chromium is what this is measured on, over
+synthetic touch events; a browser that commits to a scroll before any movement
+would fall back to the handle, which is drawn in the mode on every screen. In the mode a
+drag's edge for auto-scrolling is wider, 48px against 40, because a finger aims
+less precisely than a pointer. Outside the mode a long press stays the browser's
+own link menu. Group headings have no handle in any of them: an open
 group is too tall to aim at, and groups move rarely.
 
 **A reorder offers no Undo.** The same control moves the row on again, and a

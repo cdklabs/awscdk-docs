@@ -1944,8 +1944,22 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
       expect(await resting.locator('.favorites-handle').evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
 
-      // After the drop the row answers the pointer again.
+      /** The first group's heading, which the card crosses on its way. */
+      const heading = view(page).locator('.favorites-group-toggle').first();
+      const headingLook = () =>
+        heading.evaluate((toggle) => ({
+          surface: getComputedStyle(toggle).backgroundColor,
+          actions: getComputedStyle(
+            toggle.closest('.favorites-group-head')!.querySelector('.favorites-actions')!,
+          ).opacity,
+        }));
+      await heading.hover();
+      expect(await headingLook()).toEqual({ surface: 'rgba(0, 0, 0, 0)', actions: '0' });
+
+      // After the drop the rows and the headings answer the pointer again.
       await page.mouse.up();
+      await expect.poll(async () => (await headingLook()).actions).toBe('1');
+      expect((await headingLook()).surface).not.toBe('rgba(0, 0, 0, 0)');
       await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue').hover();
       await expect
         .poll(() =>
@@ -2931,6 +2945,38 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
       await expect(view(page).locator('.favorites-link-static')).toHaveText(order);
       await expect.poll(() => sidebar.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
+    });
+
+    test('a trembling finger still carries the row, a drifting one does not', async ({ page }) => {
+      await openDrawer(page, MANY);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+
+      const title = (await rowOf(page, MANY[0].path)
+        .locator('.favorites-link-static')
+        .boundingBox())!;
+      const from = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+      const card = view(page).locator('.favorites-drag-card');
+
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      // 8px never reaches the page: the browser keeps a touch to itself until
+      // it leaves its own slop, so a hand that is not quite still still holds.
+      await send('touchStart', [{ ...from, id: 1 }]);
+      await send('touchMove', [{ x: from.x, y: from.y - 8, id: 1 }]);
+      await page.waitForTimeout(600);
+      await expect(card).toBeVisible();
+      await send('touchCancel', []);
+      await expect(card).toHaveCount(0);
+
+      // 20px does reach it, which is past the 4px the hold allows, so the
+      // touch is a scroll of the list instead.
+      await send('touchStart', [{ ...from, id: 1 }]);
+      await send('touchMove', [{ x: from.x, y: from.y - 20, id: 1 }]);
+      await page.waitForTimeout(600);
+      await expect(card).toHaveCount(0);
+      await send('touchCancel', []);
     });
 
     test('a second finger before the half second leaves the row alone', async ({ page }) => {
