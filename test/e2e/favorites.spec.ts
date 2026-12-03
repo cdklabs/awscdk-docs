@@ -2760,10 +2760,10 @@ test.describe('grouped favorites view', () => {
     }
 
     /**
-     * Record whether the view cancelled each `touchmove` that followed. The
+     * Record whether the view canceled each `touchmove` that followed. The
      * recorder listens on the window, after the view's own listener, so it
-     * reads the flag that listener set. A cancelled move is the browser's
-     * scroll called off; an uncancelled one is a scroll left alone.
+     * reads the flag that listener set. A canceled move is the browser's
+     * scroll called off; an uncanceled one is a scroll left alone.
      */
     const watchMoves = (page: Page) =>
       page.evaluate(() => {
@@ -2772,7 +2772,7 @@ test.describe('grouped favorites view', () => {
         window.addEventListener('touchmove', (event) => seen.push(event.defaultPrevented));
       });
 
-    const cancelledMoves = (page: Page) =>
+    const canceledMoves = (page: Page) =>
       page.evaluate(() => (window as unknown as { __moves: boolean[] }).__moves);
 
     /** A list taller than the drawer, so the sidebar scrolls. */
@@ -2842,7 +2842,7 @@ test.describe('grouped favorites view', () => {
       await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
     });
 
-    test('a touch drags a row by its handle, and a cancelled touch leaves it', async ({ page }) => {
+    test('a touch drags a row by its handle, and a canceled touch leaves it', async ({ page }) => {
       await openDrawer(page);
       await view(page).getByRole('button', { name: 'Reorder' }).click();
 
@@ -2921,9 +2921,9 @@ test.describe('grouped favorites view', () => {
       await send('touchMove', [{ x: from.x, y: from.y - 10, id: 1 }]);
       await send('touchMove', [{ x: from.x, y: from.y - 120, id: 1 }]);
       await expect(view(page).locator('.favorites-drop-above, .favorites-drop-below')).toHaveCount(1);
-      const carriedMoves = await cancelledMoves(page);
+      const carriedMoves = await canceledMoves(page);
       expect(carriedMoves.length).toBeGreaterThan(0);
-      expect(carriedMoves.every((cancelled) => cancelled)).toBe(true);
+      expect(carriedMoves.every((canceled) => canceled)).toBe(true);
       expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(before);
 
       await send('touchMove', [{ x: last.x + 40, y: last.y + last.height - 2, id: 1 }]);
@@ -2955,10 +2955,10 @@ test.describe('grouped favorites view', () => {
       await send('touchMove', [{ x: from.x, y: from.y - 10, id: 1 }]);
       await send('touchMove', [{ x: from.x, y: from.y - 120, id: 1 }]);
       await page.waitForTimeout(600);
-      // Nothing cancelled these, so they are the browser's own scroll.
-      const swipeMoves = await cancelledMoves(page);
+      // Nothing canceled these, so they are the browser's own scroll.
+      const swipeMoves = await canceledMoves(page);
       expect(swipeMoves.length).toBeGreaterThan(0);
-      expect(swipeMoves.some((cancelled) => cancelled)).toBe(false);
+      expect(swipeMoves.some((canceled) => canceled)).toBe(false);
       await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
       await send('touchEnd', []);
 
@@ -3027,6 +3027,15 @@ test.describe('grouped favorites view', () => {
       await press();
       await wander(2, false);
       await page.waitForTimeout(600);
+      await expect(card).toHaveCount(0);
+      await send('touchCancel', []);
+
+      // Once the row is in hand, such a move sends it back rather than
+      // carrying it over a list that is already moving.
+      await press();
+      await page.waitForTimeout(600);
+      await expect(card).toBeVisible();
+      await wander(2, false);
       await expect(card).toHaveCount(0);
       await send('touchCancel', []);
     });
