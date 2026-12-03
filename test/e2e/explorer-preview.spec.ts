@@ -2544,25 +2544,6 @@ test.describe('explorer preview Packages view', () => {
     ['dark', { 'vitepress-theme-appearance': 'dark' }],
   ] as const;
 
-  // The right edge of the line's first text run up to its last non-space character: the period before the retry.
-  const lineRight = async (locator: ReturnType<Page['locator']>) =>
-    locator.evaluate((el) => {
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let text = walker.nextNode();
-      while (text && !text.textContent!.trim()) text = walker.nextNode();
-      const range = document.createRange();
-      range.setStart(text!, 0);
-      range.setEnd(text!, text!.textContent!.trimEnd().length);
-      return range.getBoundingClientRect().right;
-    });
-
-  // The outer left edge of a focus ring, from the computed outline width and offset.
-  const focusRingLeft = async (locator: ReturnType<Page['locator']>) =>
-    locator.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return el.getBoundingClientRect().left - Number.parseFloat(style.outlineOffset) - Number.parseFloat(style.outlineWidth);
-    });
-
   // Holds a chunk's request until the test says whether it fails, so one line is measured loading and then failed.
   const holdChunk = async (page: Page, chunk: RegExp) => {
     const waiting: Array<(refuse: boolean) => void> = [];
@@ -2623,7 +2604,7 @@ test.describe('explorer preview Packages view', () => {
     await expect(retry).toBeFocused();
     await expect(retry).toHaveCSS('outline-style', 'solid');
     await expect(retry).toHaveCSS('outline-offset', '0px');
-    await expect.poll(async () => (await focusRingLeft(retry)) - (await lineRight(line))).toBeGreaterThan(0);
+    await expect.poll(async () => (await ringLeft(retry)) - (await textRight(line))).toBeGreaterThan(0);
   };
 
   for (const [mode, stored] of MODES) {

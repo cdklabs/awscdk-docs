@@ -612,7 +612,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   color: var(--explorer-sub);
 }
 
-.list-view .api-sidebar-item[data-package-module] > .api-sidebar-status:not(.api-sidebar-status-quiet) {
+.list-view .api-sidebar-item[data-package-module] > .api-sidebar-status:not(.api-sidebar-status-quiet):not(.api-sidebar-row-status) {
   padding-left: calc(max(var(--api-sidebar-depth, 0) - 1, 0) * var(--density-sidebar-indent) + 16px);
   color: var(--explorer-sub);
 }
@@ -627,7 +627,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
    its own line and to the preview's list: with the preview off, a fold row's retry keeps the sidebar's 2px offset. */
 .list-view .api-sidebar-library > .api-sidebar-status .api-sidebar-retry:focus-visible,
 .list-view .api-sidebar-package > .api-sidebar-status .api-sidebar-retry:focus-visible,
-.list-view .api-sidebar-item[data-package-module] > .api-sidebar-status .api-sidebar-retry:focus-visible,
+.list-view .api-sidebar-item[data-package-module] > .api-sidebar-status:not(.api-sidebar-row-status) .api-sidebar-retry:focus-visible,
 .list-view .api-sidebar-row-status .api-sidebar-retry:focus-visible {
   outline-offset: 0;
 }
