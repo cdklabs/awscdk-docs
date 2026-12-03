@@ -229,7 +229,11 @@ floating listbox:
   satisfies every term keeps its whole subtree, a group survives only if a
   descendant does, except a Framework library heading or module row whose
   chunk has not landed, which is kept unsearched (see
-  [explorer-framework-view](./2026-11-30-explorer-framework-view.md)). While
+  [explorer-framework-view](./2026-11-30-explorer-framework-view.md)). (With
+  the Explorer preview on, the Services, Framework and Packages views use
+  `rankedListView` instead, which groups and ranks the matches; see
+  [explorer-filter-settings](./2026-12-04-explorer-filter-settings.md). The
+  API view and the preview-off sidebar keep `filterSidebarTree`.) While
   filtering, surviving groups start open so matches are
   reachable, and the reader can fold and unfold them; a surviving group whose
   chunk is still loading or has failed starts closed in the service style of

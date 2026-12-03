@@ -1224,7 +1224,7 @@ interface PackageModuleRef {
  * id's first segment), the ones without a scope first, then the `@` ones, each in code point order of the shown
  * id. Under a heading: the package's own rows (`packageModuleItems` of the module whose id is the package id), then
  * the `Modules` sub-heading with one closed fold row per other module, in code point order of its id without the
- * package prefix (`aws_s3`). Every heading, module row and count comes from the skeleton (`moduleRows`); a module
+ * package prefix (`aws_s3`). Every heading, module row and count comes from the skeleton (`moduleFacts`); a module
  * whose chunk is not here yet is a closed row naming it, fetched when opened, and a package whose own rows are not
  * here yet names their chunk in `ownChunk`. The package headings are the roots, so a module row keys as
  * `aws-cdk-lib` › `Modules` › `aws_s3`. With `flat` set (the filter is active) each module row holds one flat list,
