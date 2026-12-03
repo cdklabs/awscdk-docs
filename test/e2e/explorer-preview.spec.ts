@@ -1768,8 +1768,6 @@ test.describe('explorer preview Framework view', () => {
   test('a fetched module row with no matching rows goes with a note, and focus returns to the filter', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, (route) => (blocked ? route.abort() : route.continue()));
-    // The Custom Resources chunk is refused throughout, so its row stays kept unsearched with a failure line.
-    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.custom_resources\./, (route) => route.abort());
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
@@ -1791,13 +1789,6 @@ test.describe('explorer preview Framework view', () => {
     await expect(note).toBeVisible();
     expect((await note.boundingBox())!.height).toBeGreaterThan(1);
     await expect(foldRow(page, 'Core')).toBeVisible();
-    // A click on another kept row after the prune is not silent: its words replace the note on the root's line.
-    const customResources = foldRow(page, 'Custom Resources');
-    await expect(foldItem(page, 'Custom Resources').locator('.api-sidebar-row-status')).toContainText('Could not load this list.');
-    await customResources.click();
-    await expect(note).toHaveText(/^(Loading…|Could not load this list\.)$/);
-    await expect(note).toHaveText('Could not load this list.');
-    expect((await note.boundingBox())!.height).toBeLessThanOrEqual(1);
     // A new query starts the line over, out of sight.
     await filter.fill('Stacks');
     await expect(note).toBeEmpty();
@@ -1814,6 +1805,32 @@ test.describe('explorer preview Framework view', () => {
     await expect(core).toHaveAttribute('aria-expanded', 'false');
     await expect(note).toBeEmpty();
     await expect(filter).not.toBeFocused();
+  });
+
+  test('a kept row clicked after a prune replaces the note on the root line with its own words', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, (route) => (blocked ? route.abort() : route.continue()));
+    // The Custom Resources chunk is refused throughout, so its row stays kept unsearched with a failure line.
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.custom_resources\./, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const triggers = foldRow(page, 'Triggers');
+    const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.fill('Stack');
+    const rowStatus = foldItem(page, 'Triggers').locator('.api-sidebar-row-status');
+    await expect(rowStatus).toContainText('Could not load this list.');
+    blocked = false;
+    await rowStatus.getByRole('button', { name: 'Try again' }).click();
+    await expect(triggers).toHaveCount(0);
+    await expect(filter).toBeFocused();
+    const note = page.locator('.api-sidebar > .api-sidebar-status');
+    await expect(note).toHaveText('No matches in Triggers.');
+    // The click is not silent: the row's words take the note's place, then stay out of sight.
+    const customResources = foldRow(page, 'Custom Resources');
+    await expect(foldItem(page, 'Custom Resources').locator('.api-sidebar-row-status')).toContainText('Could not load this list.');
+    await customResources.click();
+    await expect(note).toHaveText(/^(Loading…|Could not load this list\.)$/);
+    await expect(note).toHaveText('Could not load this list.');
+    expect((await note.boundingBox())!.height).toBeLessThanOrEqual(1);
   });
 
   test('a fetched row pruned while focus is elsewhere leaves no note and no stale Loading…', async ({ page }) => {
