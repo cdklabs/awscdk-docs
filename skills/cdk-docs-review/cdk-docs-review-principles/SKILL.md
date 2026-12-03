@@ -104,6 +104,8 @@ surface rather than one dimension owning them. Each is a single `CONV-*` rule; c
 - **[CONV-ISSUE-REFERENCE] (RECOMMENDED)**: `AGENTS.md` rule 10: "Never cite an issue number in code,
   comments, tests, or ADRs." Up-tier BLOCKING when an ADR depends on the issue to be understood (rule 10:
   "ADRs must be self-contained").
+- **[CONV-HAND-DRAWN-GLYPH] (RECOMMENDED)**: `AGENTS.md` rule 11: "look in `lucide-static` first." Flag a
+  new hand-drawn SVG glyph or pinned SVG path data in code or tests, and name the Lucide icon to use.
 - **[CONV-AMERICAN-SPELLING] (RECOMMENDED)**: `AGENTS.md` § Spelling. Applies to everything the repo
   authors. Never flag upstream jsii docstrings or README text, or shipped values such as the
   `cdk-docs:favourites` localStorage key: renaming those breaks data.
