@@ -7,11 +7,20 @@
 import { useData, useRouter, withBase } from "vitepress";
 import { computed, ref, watch } from "vue";
 import { apiSidebarAsset } from "./api-sidebar";
+import { explorerPreview, explorerView } from "./explorer-preview";
+import FilterSettings from "./FilterSettings.vue";
 import { filterSymbols, type SymbolEntry } from "./filterSymbols";
 import { pageHref } from "./page-href";
 import { isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
 
 const query = ref("");
+// The Filter settings decide what the three list views show; the Favorites and API views and the preview-off
+// sidebar have none.
+const showsFilterSettings = computed(
+  () =>
+    explorerPreview.value === "on" &&
+    (explorerView.value === "services" || explorerView.value === "framework" || explorerView.value === "packages"),
+);
 const symbols = ref<SymbolEntry[]>([]);
 const inputEl = ref<HTMLInputElement | null>(null);
 const router = useRouter();
@@ -114,29 +123,32 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="nav-filter">
-    <div class="nav-filter-box">
-      <span class="glyph glyph-search nav-filter-icon" aria-hidden="true" />
-      <input
-        ref="inputEl"
-        v-model="query"
-        class="nav-filter-input"
-        type="text"
-        placeholder="Filter navigation…"
-        aria-label="Filter navigation in the sidebar"
-        @focus="load()"
-        @keydown="onKeydown"
-      />
-      <!-- Rendered only while the input has a value (v-if), so the hidden
-           control is never announced or tab-reachable when empty. -->
-      <button
-        v-if="query.length > 0"
-        class="nav-filter-clear"
-        type="button"
-        aria-label="Clear filter"
-        @click="onClear"
-      >
-        <span class="glyph glyph-clear nav-filter-clear-glyph" aria-hidden="true" />
-      </button>
+    <div class="nav-filter-row">
+      <div class="nav-filter-box">
+        <span class="glyph glyph-search nav-filter-icon" aria-hidden="true" />
+        <input
+          ref="inputEl"
+          v-model="query"
+          class="nav-filter-input"
+          type="text"
+          placeholder="Filter navigation…"
+          aria-label="Filter navigation in the sidebar"
+          @focus="load()"
+          @keydown="onKeydown"
+        />
+        <!-- Rendered only while the input has a value (v-if), so the hidden
+             control is never announced or tab-reachable when empty. -->
+        <button
+          v-if="query.length > 0"
+          class="nav-filter-clear"
+          type="button"
+          aria-label="Clear filter"
+          @click="onClear"
+        >
+          <span class="glyph glyph-clear nav-filter-clear-glyph" aria-hidden="true" />
+        </button>
+      </div>
+      <FilterSettings v-if="showsFilterSettings" />
     </div>
     <div class="nav-filter-status">
       <p class="nav-filter-hint" aria-live="polite">
@@ -169,7 +181,17 @@ function onKeydown(e: KeyboardEvent) {
   margin: 0;
 }
 
+/* The box takes the width the Filter settings button leaves; the row places the settings menu. */
+.nav-filter-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .nav-filter-box {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   height: 40px;

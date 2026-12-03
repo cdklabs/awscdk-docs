@@ -66,3 +66,6 @@
 .glyph-packages {
   --glyph: url("./icons/packages.svg");
 }
+.glyph-sliders {
+  --glyph: url("./icons/sliders.svg");
+}

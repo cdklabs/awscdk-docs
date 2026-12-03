@@ -47,6 +47,7 @@ import "./theme-picker.css";
 import "./code-theme.css";
 import "./nav-controls.css";
 import "./explorer-preview.css";
+import "./filter-settings.css";
 import "./outline.css";
 import "./home-features.css";
 import "./callouts.css";
