@@ -227,8 +227,30 @@ floating listbox:
   narrowing, no Enter target, no hint.
 - `filterSidebarTree` prunes (never mutates) the loaded tree: a node whose path
   satisfies every term keeps its whole subtree, a group survives only if a
-  descendant does. While filtering, surviving groups start open so matches are
-  reachable, and the reader can fold and unfold them; those choices live only
+  descendant does, except a Framework library heading or module row whose
+  chunk has not landed, which is kept unsearched (see
+  [explorer-framework-view](./2026-11-30-explorer-framework-view.md)). While
+  filtering, surviving groups start open so matches are
+  reachable, and the reader can fold and unfold them; a surviving group whose
+  chunk is still loading or has failed starts closed in the service style of
+  every view (a package-style entry, built from several chunks, shows the rows
+  it has and folds as usual), with a line under the row that says
+  `Could not load this list.` with a `Try again` button whenever the chunk has
+  failed (the filter's own fetches note a failure in `failedChunks`, so the
+  closed row explains itself) and `Loading…` while a fetch the reader asked
+  for is in flight; that line is not live, so a background failure is not
+  announced once per kept row, and the root's one live line speaks the same
+  words (clipped, since the row shows them) only once the reader has asked
+  the row for a fetch, then `List loaded.` when the rows come while focus is
+  still on the row (cleared once focus leaves it); opening the row or its
+  `Try again` fetches the chunk
+  (joining a fetch in flight) rather than folding it; when the rows come and
+  none match, the row goes with its line and with focus on it, so the root's
+  own live line says `No matches in <row>.` and focus returns to the filter
+  input (only a row kept unsearched earns this, whether the reader fetched it
+  or a background fetch landed; any other item that goes with focus inside it
+  is left alone; a new query or a view switch clears the note); the fold
+  choices live only
   for the active filter (a separate `filterCollapsed` set in the sidebar root,
   emptied when the filter ends or the navigation style switches) and are never
   saved. The user's own expansion state is never written, so clearing the input

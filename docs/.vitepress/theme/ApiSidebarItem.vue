@@ -39,8 +39,9 @@ interface ApiSidebarContext {
   /** True while the Explorer's Packages view is showing. Only the three list views render counts. */
   packagesView: Ref<boolean>;
   /**
-   * Chunk files whose last fetch failed; a library heading of the Framework view, a package heading of the Packages
-   * view waiting for its own rows, or an open Packages module row says so and offers a retry.
+   * Chunk files whose last fetch failed; a fold row kept closed by the filter, a library heading of the Framework
+   * view, a package heading of the Packages view waiting for its own rows, or an open Packages module row says so
+   * and offers a retry.
    */
   failedChunks: Ref<Set<string>>;
   /** Fetches the Framework view's chunks again. */
@@ -50,6 +51,10 @@ interface ApiSidebarContext {
    * `Try again`, or a reopen after a failure).
    */
   retryChunk: (name: string) => void;
+  /** A row the filter kept unsearched (its chunk not here) is gone with focus inside it; the root says so. */
+  rowPruned: (label: string) => void;
+  /** What a fold row the reader asked for a fetch has to say; the root's live line speaks it while filtering. */
+  announceFilter: (text: string) => void;
 }
 
 const props = defineProps<{
@@ -138,14 +143,76 @@ const libraryState = computed(() => {
   if (!waitingChunk.value) return "loaded";
   return libraryFailed.value ? "failed" : "loading";
 });
+// The live line stays mounted once the list is here, so a retry the reader asked for is announced when it lands;
+// a list that arrived on its own says nothing, and the line is empty and takes no room. The note is written only
+// while the library's title (where the retry put focus) still holds focus, and cleared once focus leaves it, so it
+// is never left behind to be read later as current news.
+const loadedNote = ref("");
 watch(
   libraryState,
   (state) => {
+    if (state !== "loaded") loadedNote.value = "";
     if (state === "loading" || !retrying.value) return;
     retrying.value = false;
     if (state === "failed") nextTick(() => retryEl.value?.focus({ preventScroll: true }));
+    if (state === "loaded" && titleEl.value && titleEl.value === document.activeElement) loadedNote.value = "List loaded.";
   },
 );
+// While filtering, a fold row whose chunk is not here is closed and a click fetches it. The row carries a line
+// under its button for as long as the chunk is missing: `Could not load this list.` whenever the root has the
+// chunk in `failedChunks` (it says why the row is closed), `Loading…` while a fetch the reader asked for is in
+// flight, and empty (out of sight) while a background fetch runs with no failure noted. The button describes
+// itself by the line while it says something. The failure offers `Try again`, which fetches the way a click on the
+// row does; the line turns to `Loading…` and the button goes, so focus moves to the row's. The line itself is not
+// live: a background failure while the reader types would otherwise be announced once per kept row. Once the
+// reader has asked this row for a fetch, the root's live line speaks the same words (one line for the whole
+// sidebar, cleared again once focus leaves the row, so browse mode does not find them later), so a click or a
+// retry is never silent.
+const rowFetching = ref(false);
+const rowAsked = ref(false);
+const rowChunkFailed = computed(() => !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk));
+const rowLine = computed<"loading" | "failed" | undefined>(() => {
+  // A Packages module row has its own loading and failure lines.
+  if (!ctx.filtering.value || !isGroup.value || props.node.packageModule || !isUnloadedChunk(props.node)) {
+    return undefined;
+  }
+  if (rowFetching.value) return "loading";
+  return rowChunkFailed.value ? "failed" : undefined;
+});
+const rowStatusId = computed(() => `api-sidebar-row-status-${key.value.replace(/[^\w-]+/g, "-")}`);
+// The retry describes itself by the row's button, which names the row, so several retries never read alike.
+const rowButtonId = computed(() => `api-sidebar-row-button-${key.value.replace(/[^\w-]+/g, "-")}`);
+watch([() => isUnloadedChunk(props.node), rowChunkFailed, () => ctx.filtering.value], ([unloaded, failed, on]) => {
+  if (!unloaded || failed || !on) rowFetching.value = false;
+  if ((!unloaded || !on) && rowAsked.value) {
+    // The rows came, or the filter ended. A landing is confirmed as the library heading's is (`List loaded.`)
+    // while focus is still on the row's button, where the click or the retry put it; the note goes when focus
+    // leaves the row, so it is not read later as current news. Otherwise the row has nothing more to say.
+    rowAsked.value = false;
+    const landed = !unloaded && on && !!itemEl.value?.contains(document.activeElement);
+    rowLoadedNote.value = landed;
+    ctx.announceFilter(landed ? "List loaded." : "");
+  }
+});
+watch(rowLine, (line) => {
+  if (!rowAsked.value || line === undefined) return;
+  ctx.announceFilter(line === "loading" ? "Loading…" : "Could not load this list.");
+});
+// Whether the root's live line holds this row's `List loaded.`. Once focus leaves the row, the row stops speaking:
+// whatever it wrote to the root's line (`Loading…`, the failure, `List loaded.`) is cleared, so browse mode does not
+// read it later at the top of the sidebar as current news, and a fetch still in flight ends quietly (the row's own
+// line shows the outcome). The retry's click moves focus to the row's button through a moment with no focus; that
+// moment is not a leave.
+const rowLoadedNote = ref(false);
+let rowRefocusing = false;
+function onRowFocusOut(event: FocusEvent) {
+  if (rowRefocusing || itemEl.value?.contains(event.relatedTarget as Node | null)) return;
+  if (!rowAsked.value && !rowLoadedNote.value) return;
+  rowAsked.value = false;
+  rowLoadedNote.value = false;
+  ctx.announceFilter("");
+}
+
 // The active language's display label: flips in place on a language switch while
 // the key, link target, and filter stay on the canonical `node.text`.
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
@@ -172,10 +239,11 @@ const accessibleName = computed(() => {
 // matches are reachable, and the reader may fold it for the rest of the filter
 // session; those folds live in the root's `filterCollapsed` set. The user's own
 // expanded set is left untouched and takes over again the moment the filter
-// is cleared.
+// is cleared. A group whose chunk is not here yet (loading or failed) has no
+// rows to show, so it stays closed until they come or a click fetches them.
 const open = computed(() =>
   ctx.filtering.value
-    ? isOpenWhileFiltering(ctx.filterCollapsed.value, key.value)
+    ? !isUnloadedChunk(props.node) && isOpenWhileFiltering(ctx.filterCollapsed.value, key.value)
     : ctx.expanded.value.has(key.value),
 );
 const active = computed(() =>
@@ -192,9 +260,23 @@ const holdsActive = (child: ApiSidebarNode): boolean =>
     : isActiveLink(child.link, ctx.activePath.value, ctx.base.value));
 const activeParent = computed(() => isGroup.value && open.value && (props.node.items ?? []).some(holdsActive));
 
+function retryRow() {
+  rowRefocusing = true;
+  onToggle();
+  nextTick(() => {
+    headingEl.value?.focus({ preventScroll: true });
+    rowRefocusing = false;
+  });
+}
+
 function onToggle() {
   // The root decides where the toggle lands: the filter session's fold set
-  // while filtering, the saved expansion state otherwise.
+  // while filtering (a fetch instead, for a group still without its rows), the
+  // saved expansion state otherwise.
+  if (ctx.filtering.value && !props.node.packageModule && isUnloadedChunk(props.node)) {
+    rowFetching.value = true;
+    rowAsked.value = true;
+  }
   const group = itemEl.value;
   const heading = group?.firstElementChild;
   // A heading clicked while pinned is far below its natural row. Collapsing
@@ -362,6 +444,16 @@ onBeforeUnmount(() => {
   if (headingEl.value) ctx.unwatchHeading(headingEl.value);
   if (ownStatusEl.value) ctx.unwatchHeading(ownStatusEl.value);
   if (itemEl.value) ctx.sticky.unregister(itemEl.value);
+  // A row that goes mid-fetch (its rows came and none matched, with focus elsewhere) must not leave its `Loading…`
+  // in the root's line; the pruned-row note below, if any, is shown ahead of the announcement anyway.
+  if (rowAsked.value || rowLoadedNote.value) ctx.announceFilter("");
+  // A row kept unsearched while filtering goes when its rows come and none match: focus was inside it (a click, the
+  // retry, or a Tab onto the closed row while a background fetch ran), so the root says so and puts focus back on
+  // the filter. The row's node is the one last rendered, so it is still the unloaded one; any other item that goes
+  // with focus inside it is left alone.
+  if (ctx.filtering.value && isUnloadedChunk(props.node) && itemEl.value?.contains(document.activeElement)) {
+    ctx.rowPruned(label.value);
+  }
   if (packageEl.value) ctx.sticky.unregister(packageEl.value);
   packageResize?.disconnect();
 });
@@ -437,28 +529,34 @@ onBeforeUnmount(() => {
        library's own chunk (`aws-cdk-lib`, `constructs`) is still in flight the
        heading shows the sidebar's loading line rather than an empty list; once
        its fetch has failed, a failure line with a retry, since the heading
-       itself is no control that would fetch again. The line is live, so the
-       change is announced. -->
+       itself is no control that would fetch again. The line is live and stays
+       mounted with the list, so a retry the reader asked for is announced when
+       the list lands while the library's title still holds focus. -->
   <li
     v-else-if="node.library"
     class="api-sidebar-item api-sidebar-library"
     :style="{ '--api-sidebar-depth': depth }"
     :data-library="node.library"
   >
-    <p ref="titleEl" :id="libraryId" class="api-sidebar-library-title" tabindex="-1">
+    <p ref="titleEl" :id="libraryId" class="api-sidebar-library-title" tabindex="-1" @focusout="loadedNote = ''">
       <span class="api-sidebar-library-name">{{ label }}</span>
       <span class="api-sidebar-library-id">{{ node.library }}</span>
     </p>
-    <p v-if="isUnloadedChunk(node)" class="api-sidebar-status" role="status">
-      <template v-if="libraryFailed"
+    <p
+      class="api-sidebar-status"
+      :class="{ 'api-sidebar-status-quiet': libraryState === 'loaded' }"
+      role="status"
+    >
+      <template v-if="libraryState === 'failed'"
         >Could not load this list.
         <button ref="retryEl" type="button" class="api-sidebar-retry" :aria-describedby="libraryId" @click="retryLibrary">
           Try again
         </button></template
       >
-      <template v-else>Loading…</template>
+      <template v-else-if="libraryState === 'loading'">Loading…</template>
+      <template v-else>{{ loadedNote }}</template>
     </p>
-    <ul v-else class="api-sidebar-list" :aria-labelledby="libraryId">
+    <ul v-if="libraryState === 'loaded'" class="api-sidebar-list" :aria-labelledby="libraryId">
       <ApiSidebarItem
         v-for="child in node.items"
         :key="child.text + (child.link || '')"
@@ -493,14 +591,15 @@ onBeforeUnmount(() => {
       />
     </ul>
   </li>
-  <li v-else ref="itemEl" class="api-sidebar-item" :style="{ '--api-sidebar-depth': depth }" :data-depth="depth" :data-kind-group="node.kindGroup ? '' : undefined" :data-package-module="node.packageModule ? '' : undefined" :data-active-parent="activeParent ? '' : undefined">
+  <li v-else ref="itemEl" class="api-sidebar-item" :style="{ '--api-sidebar-depth': depth }" :data-depth="depth" :data-kind-group="node.kindGroup ? '' : undefined" :data-package-module="node.packageModule ? '' : undefined" :data-active-parent="activeParent ? '' : undefined" @focusout="onRowFocusOut">
     <button
       v-if="isGroup"
       ref="headingEl"
-      :id="moduleRowId"
+      :id="moduleRowId ?? rowButtonId"
       type="button"
       class="api-sidebar-group"
       :aria-expanded="open"
+      :aria-describedby="rowLine ? rowStatusId : undefined"
       @click="onToggle"
     >
       <span class="api-sidebar-caret" :class="{ open }" aria-hidden="true">›</span>
@@ -560,6 +659,17 @@ onBeforeUnmount(() => {
       <template v-else>Loading…</template>
     </p>
 
+    <template v-if="ctx.filtering.value && isGroup && !node.packageModule && isUnloadedChunk(node)">
+      <p :id="rowStatusId" class="api-sidebar-status api-sidebar-row-status" :class="{ 'api-sidebar-status-quiet': !rowLine }">
+        <template v-if="rowLine === 'loading'">Loading…</template>
+        <template v-else-if="rowLine === 'failed'"
+          >Could not load this list.
+          <button type="button" class="api-sidebar-retry" :aria-describedby="rowButtonId" @click="retryRow">
+            Try again
+          </button></template
+        >
+      </p>
+    </template>
     <!-- Collapsed subtrees are not rendered. `v-show` would create every
          descendant and only set `display: none`, putting the whole ~96,500-node
          symbol tree in the DOM of every API page. Unmounting is safe because a

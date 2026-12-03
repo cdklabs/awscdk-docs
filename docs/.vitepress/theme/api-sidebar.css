@@ -79,6 +79,75 @@
   color: var(--vp-c-text-2);
 }
 
+/* A fold row's status line (its chunk loading or failed while filtering), not itself live, sits under the row's
+   label, past the indent and the caret, so it reads as part of that row and not of the list around it. The 4px on
+   top keeps the retry's focus ring (2px outline, 2px offset) clear of the sticky row button above. */
+.api-sidebar-row-status {
+  margin: 0;
+  padding: 4px var(--density-sidebar-pad-x) var(--density-sidebar-pad-y);
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 16px);
+  font-size: 12px;
+}
+
+/* A line that has nothing to show: a fold row's empty status line, the root's filter live line while it only
+   speaks for a row the reader asked for a fetch (the row shows the words itself), and a loaded Framework library
+   heading's live line, kept so a retry that lands is announced. Out of sight and taking no room (clipped, not
+   `display: none`, which would silence a live region). */
+.api-sidebar-status-quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The retry in a failure line (a fold row's, a Framework library heading's) reads as a link, like the fallback
+   link of the sidebar's own error line. */
+.api-sidebar-retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.api-sidebar-retry:hover {
+  color: var(--vp-c-brand-2);
+}
+
+.api-sidebar-retry:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Below 960px the retry is one short line in the drawer (13px under a library heading, 12px under a fold row), so a
+   transparent overlay gives it the 44px touch target the rows around it have (WCAG 2.5.5), as the type page's
+   stability chip does in responsive.css. A fold row's line reserves the overlay's height above and below, since
+   the row button above it is sticky and paints over anything that reaches into it, and the next row's control
+   must keep its own taps. */
+@media (max-width: 959px) {
+  .VPSidebar .api-sidebar-retry {
+    position: relative;
+  }
+
+  .VPSidebar .api-sidebar-row-status {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .VPSidebar .api-sidebar-retry::before {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
 .api-sidebar-list {
   list-style: none;
   margin: 0;

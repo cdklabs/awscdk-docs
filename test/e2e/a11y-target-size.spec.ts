@@ -68,8 +68,9 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
 
   // The Explorer's Framework view renders only with the preview on and that view stored, so the page scans above
   // never measure its fold rows, kind groups or the `Try again` of a failed library chunk; the retry exists only
-  // once a chunk fails. Scan the view with Core open and with the `constructs` chunk refused, on desktop and at a
-  // phone width where the drawer applies.
+  // once a chunk fails, and a fold row's retry only while filtering. Scan the view with Core open and with the
+  // `constructs` chunk refused, then filtering with the `triggers` chunk refused, on desktop and at a phone width
+  // where the drawer applies.
   for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 760 }]) {
     test(`the Framework view meets the 24px floor at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport);
@@ -77,7 +78,7 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
         window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
         window.localStorage.setItem('cdk-docs-explorer-view', 'framework');
       });
-      await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+      await page.route(/\/api-sidebar\/chunks\/(constructs|aws-cdk-lib\.triggers)\./, (route) => route.abort());
       await page.goto(CONSTRUCT_PAGE);
       await expect(page.locator('.VPNav')).toBeVisible();
       if (viewport.width < 960) await page.locator('.VPLocalNav button.menu').click();
@@ -87,16 +88,37 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       await core.click();
       await expect(core).toHaveAttribute('aria-expanded', 'true');
 
-      const results = await new AxeBuilder({ page })
-        .options({ rules: { 'target-size': { enabled: true } } })
-        .withRules(['target-size'])
-        .analyze();
-      const detail = results.violations
-        .flatMap((violation) => violation.nodes)
-        .map((node) => `${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
-        .join('\n');
+      const scan = async (state: string) => {
+        const results = await new AxeBuilder({ page })
+          .options({ rules: { 'target-size': { enabled: true } } })
+          .withRules(['target-size'])
+          .analyze();
+        const detail = results.violations
+          .flatMap((violation) => violation.nodes)
+          .map((node) => `${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
+          .join('\n');
+        expect(detail, `target-size violations in the Framework view ${state} at ${viewport.width}px:\n${detail}`).toBe('');
+      };
+      await scan('with Core open');
 
-      expect(detail, `target-size violations in the Framework view at ${viewport.width}px:\n${detail}`).toBe('');
+      // While filtering, the failed `Triggers` row carries a retry of its own.
+      await page.getByPlaceholder('Filter navigation…').fill('TriggerProps');
+      const triggers = list.getByRole('button', { name: /^Triggers, / });
+      await expect(triggers).toHaveAttribute('aria-expanded', 'false');
+      const rowRetry = list.locator('.api-sidebar-row-status').getByRole('button', { name: 'Try again' });
+      await expect(rowRetry).toBeVisible();
+      await scan('while filtering');
+      // In the drawer the retry's touch target is a transparent overlay 12px past the text; the row button above
+      // is sticky and would paint over an overlay that reached into it, so the line reserves the room. Taps just
+      // inside the overlay's top and bottom edges land on the retry.
+      if (viewport.width < 960) {
+        const hits = await rowRetry.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const at = (y: number) => document.elementFromPoint(r.left + r.width / 2, y) === el;
+          return { top: at(r.top - 11), bottom: at(r.bottom + 11) };
+        });
+        expect(hits).toEqual({ top: true, bottom: true });
+      }
     });
   }
 

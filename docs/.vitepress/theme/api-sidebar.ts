@@ -128,7 +128,9 @@ export interface ApiSidebarNode {
   readonly subtext?: string;
   /**
    * A fold row whose `count` is a number of type rows (`Core`, a Framework module, a Packages module row), so it
-   * reads `Core, 329 types` rather than as a service's construct count. Client-derived only.
+   * reads `Core, 329 types` rather than as a service's construct count. The filter reads it too: a Framework fold
+   * row with `typeCount` whose chunk has not landed is kept unsearched (`filterSidebarTree`); a Packages module
+   * row (`packageModule`) is not, since its package heading already shows the rows are pending. Client-derived only.
    */
   readonly typeCount?: boolean;
   /**
@@ -458,9 +460,11 @@ export function namesPackage(id: string, term: string): boolean {
  * name across levels (Service -> Resource -> Kind -> type), so "s3 bucket" keeps
  * `Bucket` under the S3 section while dropping `Topic` under SNS. A node whose
  * path satisfies all terms is kept with its whole subtree; otherwise a group is
- * kept only when a descendant path satisfies the remaining terms. Term order
- * never matters. Pure: never mutates the input; an empty result means "no
- * matches".
+ * kept only when a descendant path satisfies the remaining terms. A library
+ * heading or a `typeCount` fold row whose chunk has not landed is kept as it
+ * is, unsearched, so an empty result never stands for rows that were never
+ * fetched. Term order never matters. Pure: never mutates the input; an empty
+ * result means "no matches".
  */
 export function filterSidebarTree(
   nodes: readonly ApiSidebarNode[],
@@ -469,9 +473,11 @@ export function filterSidebarTree(
 ): ApiSidebarNode[] {
   const out: ApiSidebarNode[] = [];
   for (const node of nodes) {
-    // A library heading whose chunk is loading or failed has no rows to search yet: it stays as it is, so its
-    // live line and retry still render and the filter never claims to have searched a list it does not have.
-    if (node.library && isUnloadedChunk(node)) {
+    // A library heading or a Framework module row whose chunk is loading or failed has no rows to search yet: it
+    // stays as it is (the heading with its live line and retry, the row closed and fetching when opened), so the
+    // filter never claims to have searched a list it does not have. A Packages module row is left out: its
+    // package heading shows no count while rows are pending (`rowsPending`).
+    if ((node.library || (node.typeCount && !node.packageModule)) && isUnloadedChunk(node)) {
       out.push(node);
       continue;
     }
@@ -730,6 +736,26 @@ export function frameworkSectionNodes(nodes: readonly ApiSidebarNode[]): readonl
 /** The chunk files the Framework view lists, in skeleton order; the view fetches them all when first shown. */
 export function frameworkChunks(nodes: readonly ApiSidebarNode[]): string[] {
   return frameworkSectionNodes(nodes).flatMap((node) => (node.chunk ? [node.chunk] : []));
+}
+
+/**
+ * Whether a Framework list the current page depends on failed: the page is owned by a Framework chunk (`constructs`
+ * included), and that chunk or the `aws-cdk-lib` chunk (which brings the module rows under the `AWS CDK Library`
+ * heading) is in `failed`. A scoped `@aws-cdk/` package's page is owned by the `aws-cdk-lib` chunk in the API tree
+ * but is no row of the view, so it never counts: the control is dimmed for it because the page is not in the view,
+ * not because a list failed.
+ */
+export function frameworkListFailed(
+  nodes: readonly ApiSidebarNode[],
+  activePath: string,
+  docsPrefix: string,
+  failed: ReadonlySet<string>,
+): boolean {
+  if (isScopedPackage(activePath.slice(docsPrefix.length))) return false;
+  const owner = chunkForPath(nodes, activePath, docsPrefix);
+  if (owner === undefined || !frameworkChunks(nodes).includes(owner)) return false;
+  const libChunk = frameworkSectionNodes(nodes).find((node) => node.text === CDK_LIB)?.chunk;
+  return [owner, libChunk].some((name) => name !== undefined && failed.has(name));
 }
 
 /**

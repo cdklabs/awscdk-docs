@@ -327,19 +327,23 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       });
     }
 
-    // A library heading whose chunk failed: the live failure line with its retry, in both modes.
+    // A library heading whose chunk failed: the live failure line with its retry, in both modes; then, filtering,
+    // a module row whose chunk failed: the row's own failure line with its retry.
     for (const [mode, stored] of [
       ['light', {}],
       ['dark', { 'vitepress-theme-appearance': 'dark' }],
     ] as const) {
       test(`the Framework view with a failed library chunk in ${mode} mode has no critical or serious violations`, async ({ page }) => {
-        await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
+        await page.route(/\/api-sidebar\/chunks\/(constructs|aws-cdk-lib\.triggers)\./, (route) => route.abort());
         await open(page, { ...stored, [VIEW_KEY]: 'framework' });
         if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
         const list = page.getByRole('navigation', { name: 'Framework', exact: true });
-        await expect(list.getByRole('status')).toContainText('Could not load this list.');
-        await expect(list.getByRole('button', { name: 'Try again' })).toBeVisible();
+        await expect(list.locator('.api-sidebar-library[data-library="constructs"]').getByRole('status')).toContainText('Could not load this list.');
+        await expect(list.locator('.api-sidebar-library[data-library="constructs"]').getByRole('button', { name: 'Try again' })).toBeVisible();
         await audit(page, `the Framework view with a failed library chunk in ${mode} mode`, true);
+        await page.getByPlaceholder('Filter navigation…').fill('TriggerProps');
+        await expect(list.locator('.api-sidebar-row-status')).toContainText('Could not load this list.');
+        await audit(page, `the filtered Framework view with a failed module chunk in ${mode} mode`, true);
       });
     }
 
@@ -422,7 +426,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
         await page.goto(QUEUE_PAGE);
         await page.locator('.VPLocalNav button.menu').click();
-        await expect(list.getByRole('status')).toContainText('Could not load this list.');
+        await expect(list.locator('.api-sidebar-library[data-library="constructs"]').getByRole('status')).toContainText('Could not load this list.');
         await expect(list.getByRole('button', { name: 'Try again' })).toBeVisible();
         await audit(page, `the Framework view in the drawer with a failed library chunk in ${mode} mode`, true);
       });
