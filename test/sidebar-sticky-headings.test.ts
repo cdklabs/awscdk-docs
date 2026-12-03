@@ -277,13 +277,13 @@ describe('enclosingStickyHeight', () => {
   });
 });
 
-// The Packages view: a package `<li>` whose heading is a `<p>` title, with module rows that pin under it.
+// The Packages view: a package `<li>` whose heading is an `<h2>` title, with module rows that pin under it.
 describe('package headings', () => {
   let pkg: FakeElement;
   let module: FakeElement;
 
   function packageItem(height: number, ...children: FakeElement[]): FakeElement {
-    const title = el('p', 'api-sidebar-package-title');
+    const title = el('h2', 'api-sidebar-package-title');
     title.box = { top: 0, bottom: height, left: 0, height };
     return el('li', 'api-sidebar-item api-sidebar-package', title, el('ul', '', ...children));
   }
