@@ -471,9 +471,11 @@ describe('sidebar width and name wrapping', () => {
   });
 
   test('long entry names wrap instead of being clipped', () => {
-    // Ellipsis and nowrap clipping would cut the name off instead.
+    // Ellipsis and nowrap clipping would cut the name off instead. The one `nowrap` in the file belongs to the
+    // visually hidden live line (`.api-sidebar-status-quiet`), where it keeps the spoken text on one line box.
     expect(css).not.toContain('text-overflow: ellipsis');
-    expect(css).not.toContain('white-space: nowrap');
+    const nowrapRules = [...css.matchAll(/([^{}]+)\{[^{}]*white-space: nowrap[^{}]*\}/g)].map((m) => m[1].trim().split('\n').pop()!.trim());
+    expect(nowrapRules).toEqual(['.api-sidebar-status-quiet']);
     expect(css).toContain('overflow-wrap: anywhere');
     expect(css).toContain('white-space: normal');
   });

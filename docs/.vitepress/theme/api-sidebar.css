@@ -100,6 +100,7 @@
   padding: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* The retry in a failure line (a fold row's, a Framework library heading's) reads as a link, like the fallback

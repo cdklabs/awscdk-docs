@@ -320,16 +320,11 @@ const filterCollapsed = ref(new Set<string>());
 // the row, button and live line together. The root's own live line says so and focus goes back to the filter
 // input; a new query or a view switch starts the note over.
 const filterNote = ref("");
-// The keys of the rows the reader fetched while filtering (a click, a retry): one of those earns the note even if
-// its chunk landed before the item saw the fetch land.
-const fetchedWhileFiltering = new Set<string>();
 function resetFilterNote() {
   filterNote.value = "";
-  fetchedWhileFiltering.clear();
 }
 watch(filterTerms, resetFilterNote);
-function rowPruned(key: string, label: string, unsearched: boolean) {
-  if (!fetchedWhileFiltering.delete(key) && !unsearched) return;
+function rowPruned(label: string) {
   filterNote.value = `No matches in ${label}.`;
   nextTick(() => {
     const input = rootEl.value?.closest(".VPSidebar")?.querySelector<HTMLElement>(".nav-filter-input");
@@ -712,7 +707,6 @@ function toggle(key: string) {
   if (filtering.value) {
     const missing = styleKey.value === "package" ? undefined : unloadedServiceChunk(key);
     if (missing) {
-      fetchedWhileFiltering.add(key);
       loadChunkNoting(missing);
       return;
     }
@@ -917,9 +911,8 @@ watch(activePath, (next, prev) => {
       <a :href="pageHref(API_ROOT)">Browse the API reference →</a>
     </p>
     <!-- While filtering the root keeps one live line: `No matching entries` over an empty tree, otherwise the
-         note about a row the filter pruned after its rows came (one the reader fetched, or one kept unsearched),
-         shown while it says so (a sighted reader sees where the row went too) and clipped out of sight while it
-         has nothing to say. -->
+         note about a row kept unsearched that the filter pruned once its rows came, shown while it says so (a
+         sighted reader sees where the row went too) and clipped out of sight while it has nothing to say. -->
     <p
       v-else-if="filtering"
       class="api-sidebar-status"
