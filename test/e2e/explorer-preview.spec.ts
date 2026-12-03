@@ -2311,6 +2311,11 @@ test.describe('explorer preview Packages view', () => {
     await retry.click();
     await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
     await expect(retry).toHaveCount(0);
+    // The live line stays to say the list the reader asked for is here, while the heading holds focus.
+    const status = lib.locator(':scope > .api-sidebar-status');
+    await expect(status).toHaveText('List loaded.');
+    await page.keyboard.press('Tab');
+    await expect(status).toHaveCount(0);
   });
 
   test('an open module whose chunk failed shows a retry that fetches it', async ({ page }) => {
@@ -2345,9 +2350,30 @@ test.describe('explorer preview Packages view', () => {
     fail = false;
     await retry.click();
     await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();
-    await expect(status).toHaveCount(0);
-    // The retry unmounted with the line, so focus went to the row's own button.
+    // The retry went with the failure line, so focus went to the row's own button, and the line says the list is here.
     await expect(sns).toBeFocused();
+    await expect(status).toHaveText('List loaded.');
+    await page.keyboard.press('Tab');
+    await expect(status).toHaveCount(0);
+  });
+
+  test('with the filter active, a module row whose chunk failed says so and offers a retry', async ({ page }) => {
+    let fail = true;
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (fail ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await page.getByPlaceholder('Filter navigation…').fill('sns');
+    // Its rows are not here, so the row shows no count yet.
+    const item = pkg(page, 'aws-cdk-lib')
+      .locator('.api-sidebar-item[data-package-module]')
+      .filter({ has: page.getByRole('button', { name: /^aws_sns\b/ }) });
+    const line = item.locator(':scope > .api-sidebar-row-status');
+    await expect(line).toContainText('Could not load this list.');
+    const retry = item.getByRole('button', { name: 'Try again' });
+    await expect(retry).toHaveAccessibleDescription(/^aws_sns\b/);
+    fail = false;
+    await retry.click();
+    await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(line).toHaveCount(0);
   });
 
   test('the package heading stays pinned while its package scrolls, and an open module row pins under it', async ({

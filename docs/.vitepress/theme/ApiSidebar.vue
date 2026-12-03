@@ -484,9 +484,6 @@ function unloadedServiceChunk(key: string): string | undefined {
   );
 }
 
-// The Framework view lists every row of its five chunks at once (Core's count,
-// the module counts), so showing it fetches them all (the ADR has the size).
-// A chunk whose fetch failed is retried the next time this runs.
 // The route whose row a Framework landing has revealed; later landings for that route leave the view alone.
 let frameworkRevealedPath: string | undefined;
 // The Framework view lists every row of its five chunks at once (Core's count,

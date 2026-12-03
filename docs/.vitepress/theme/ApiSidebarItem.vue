@@ -172,10 +172,7 @@ const rowFetching = ref(false);
 const rowAsked = ref(false);
 const rowChunkFailed = computed(() => !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk));
 const rowLine = computed<"loading" | "failed" | undefined>(() => {
-  // A Packages module row has its own loading and failure lines.
-  if (!ctx.filtering.value || !isGroup.value || props.node.packageModule || !isUnloadedChunk(props.node)) {
-    return undefined;
-  }
+  if (!ctx.filtering.value || !isGroup.value || !isUnloadedChunk(props.node)) return undefined;
   if (rowFetching.value) return "loading";
   return rowChunkFailed.value ? "failed" : undefined;
 });
@@ -273,7 +270,7 @@ function onToggle() {
   // The root decides where the toggle lands: the filter session's fold set
   // while filtering (a fetch instead, for a group still without its rows), the
   // saved expansion state otherwise.
-  if (ctx.filtering.value && !props.node.packageModule && isUnloadedChunk(props.node)) {
+  if (ctx.filtering.value && isUnloadedChunk(props.node)) {
     rowFetching.value = true;
     rowAsked.value = true;
   }
@@ -340,7 +337,11 @@ const moduleRetryEl = ref<HTMLElement | null>(null);
 const moduleRowId = computed(() =>
   props.node.packageModule ? `api-sidebar-module-${rootKeyOf(props.parentKey)}-${props.node.text}` : undefined,
 );
+// A row's button id: a Packages module row's names its package and module, any other row's its key.
+const buttonId = computed(() => moduleRowId.value ?? rowButtonId.value);
 const moduleRetrying = ref(false);
+// `List loaded.` once a retry the reader asked for lands while the row's button holds focus; cleared on focusout.
+const moduleLoadedNote = ref("");
 const moduleWaiting = computed(() => !!props.node.packageModule && open.value && isUnloadedChunk(props.node));
 const moduleFailed = computed(
   () => moduleWaiting.value && !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk),
@@ -354,7 +355,15 @@ function retryModule() {
 watch(moduleFailed, (failed) => {
   if (!moduleRetrying.value) return;
   if (failed) nextTick(() => moduleRetryEl.value?.focus({ preventScroll: true }));
-  else if (!moduleWaiting.value) moduleRetrying.value = false;
+});
+watch(moduleWaiting, (waiting) => {
+  if (waiting) {
+    moduleLoadedNote.value = "";
+    return;
+  }
+  if (!moduleRetrying.value) return;
+  moduleRetrying.value = false;
+  if (open.value && headingEl.value === document.activeElement) moduleLoadedNote.value = "List loaded.";
 });
 
 // Eligible to pin under the header: a collapsible group that is not a kind
@@ -491,14 +500,21 @@ onBeforeUnmount(() => {
     :data-package="node.text"
   >
     <!-- A real heading, so screen readers can move between packages by heading. -->
-    <h2 ref="titleEl" :id="libraryId" class="api-sidebar-package-title" tabindex="-1">
+    <h2 ref="titleEl" :id="libraryId" class="api-sidebar-package-title" tabindex="-1" @focusout="loadedNote = ''">
       <span class="api-sidebar-package-name"
         >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
       ><span v-if="countNoun !== undefined" class="api-sidebar-count"
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
       >
     </h2>
-    <p v-if="node.ownChunk" ref="ownStatusEl" class="api-sidebar-status" role="status">
+    <!-- Stays mounted after a retry the reader asked for lands, to say `List loaded.` while the title has focus. -->
+    <p
+      v-if="node.ownChunk || loadedNote"
+      ref="ownStatusEl"
+      class="api-sidebar-status"
+      :class="{ 'api-sidebar-status-quiet': libraryState === 'loaded' }"
+      role="status"
+    >
       <template v-if="libraryFailed"
         >Could not load this list.
         <button
@@ -511,7 +527,8 @@ onBeforeUnmount(() => {
           Try again
         </button></template
       >
-      <template v-else>Loading…</template>
+      <template v-else-if="libraryState === 'loading'">Loading…</template>
+      <template v-else>{{ loadedNote }}</template>
     </p>
     <ul v-if="node.items?.length" class="api-sidebar-list" :aria-labelledby="libraryId">
       <ApiSidebarItem
@@ -595,12 +612,13 @@ onBeforeUnmount(() => {
     <button
       v-if="isGroup"
       ref="headingEl"
-      :id="moduleRowId ?? rowButtonId"
+      :id="buttonId"
       type="button"
       class="api-sidebar-group"
       :aria-expanded="open"
       :aria-describedby="rowLine ? rowStatusId : undefined"
       @click="onToggle"
+      @focusout="moduleLoadedNote = ''"
     >
       <span class="api-sidebar-caret" :class="{ open }" aria-hidden="true">›</span>
       <!-- The row's name and count are flex items, which the name computation separates with a space, so the
@@ -643,7 +661,12 @@ onBeforeUnmount(() => {
     <!-- An open module row of the Packages view whose chunk is not here yet:
          the sidebar's loading line, or once the fetch has failed a failure
          line with a retry. Live, so the change is announced. -->
-    <p v-if="moduleWaiting" class="api-sidebar-status" role="status">
+    <p
+      v-if="moduleWaiting || moduleLoadedNote"
+      class="api-sidebar-status"
+      :class="{ 'api-sidebar-status-quiet': !moduleWaiting }"
+      role="status"
+    >
       <template v-if="moduleFailed"
         >Could not load this list.
         <button
@@ -656,15 +679,16 @@ onBeforeUnmount(() => {
           Try again
         </button></template
       >
-      <template v-else>Loading…</template>
+      <template v-else-if="moduleWaiting">Loading…</template>
+      <template v-else>{{ moduleLoadedNote }}</template>
     </p>
 
-    <template v-if="ctx.filtering.value && isGroup && !node.packageModule && isUnloadedChunk(node)">
+    <template v-if="ctx.filtering.value && isGroup && isUnloadedChunk(node)">
       <p :id="rowStatusId" class="api-sidebar-status api-sidebar-row-status" :class="{ 'api-sidebar-status-quiet': !rowLine }">
         <template v-if="rowLine === 'loading'">Loading…</template>
         <template v-else-if="rowLine === 'failed'"
           >Could not load this list.
-          <button type="button" class="api-sidebar-retry" :aria-describedby="rowButtonId" @click="retryRow">
+          <button type="button" class="api-sidebar-retry" :aria-describedby="buttonId" @click="retryRow">
             Try again
           </button></template
         >
