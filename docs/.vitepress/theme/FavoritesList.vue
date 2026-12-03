@@ -1225,13 +1225,9 @@ function onRowPointerDown(event: PointerEvent, entry: FavoriteEntry): void {
   onHandleDown(event, entry);
 }
 
-/** A control of the row's own, which takes its press rather than the row. */
+/** A control of the row's own in Reorder mode, which takes its press rather than the row. */
 function controlUnder(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    target.closest(".favorites-handle, .favorites-step, .favorites-actions, .favorites-remove") !==
-      null
-  );
+  return target instanceof Element && target.closest(".favorites-handle, .favorites-step") !== null;
 }
 
 /** While a finger rests on a row the system menu stays shut, so the press can carry it. */

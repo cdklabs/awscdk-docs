@@ -65,9 +65,12 @@ pointer drags the row from the press, and a finger drags it from a press held
 half a second. Touch waits because the list must stay scrollable: travel before
 the half second is a scroll and the hold is dropped. A resting finger is allowed
 10px, more than the 4px that arms a pointer's drag, because a hand on glass is
-never quite still; the browser decides when travel is reported at all, and
-Chromium keeps a touch to itself until it leaves a slop of its own, about 15px,
-so there it usually decides first. When the hold does fire the finger has not traveled, so the
+never quite still. The browser decides when travel is reported at all: desktop
+Chromium, which the browser tests run, keeps a touch to itself until it leaves
+its own 15px slop, so there it decides first, while Chrome on Android takes the
+platform's touch slop, which is smaller, so the view's 10px decides. Half a
+second is also Chromium's own long-press time, which is why a row in the mode
+cancels the menu that press would open. When the hold does fire the finger has not traveled, so the
 view's own non-passive `touchmove` listener can still cancel the scroll the
 first movement would start. Chromium is what this is measured on, over
 synthetic touch events; a browser that commits to a scroll before any movement
