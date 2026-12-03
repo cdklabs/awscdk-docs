@@ -2,12 +2,12 @@
 //
 // The preview is an opt-in sidebar variant: a view rail at the sidebar's left edge with a Services view (one
 // A to Z list of AWS services), a Framework view (the CDK's own framework types and modules), a Packages view
-// (every documented package with its modules), an API view (today's tree and filter) and a Favorites view.
+// (every documented package with its modules) and a Favorites view. The preview-off tree stays as it is.
 // The top-bar gear stays. Every CSS rule that changes the preview-off layout keys on two attributes on <html>, and the
 // components read the `explorerPreview` ref, so a reader who never opts in sees only the switch itself:
 //
 // - `data-explorer-preview="on"` is present only while the preview is on.
-// - `data-explorer-view="services" | "framework" | "packages" | "api" | "favorites"` is present only while the
+// - `data-explorer-view="services" | "framework" | "packages" | "favorites"` is present only while the
 //   preview is on.
 //
 // Persistence: localStorage. A pre-hydration inline script in config.mts sets both attributes before first
@@ -16,7 +16,7 @@
 import { ref } from 'vue';
 
 export type ExplorerPreview = 'on' | 'off';
-export type ExplorerView = 'services' | 'framework' | 'packages' | 'api' | 'favorites';
+export type ExplorerView = 'services' | 'framework' | 'packages' | 'favorites';
 
 /**
  * The views in rail order, each with the text and the glyph class the rail and the phone Views button show. The
@@ -26,7 +26,6 @@ export const EXPLORER_VIEWS: readonly { readonly value: ExplorerView; readonly l
   { value: 'services', label: 'Services', glyph: 'glyph-services' },
   { value: 'framework', label: 'Framework', glyph: 'glyph-framework' },
   { value: 'packages', label: 'Packages', glyph: 'glyph-packages' },
-  { value: 'api', label: 'API', glyph: 'glyph-api' },
   { value: 'favorites', label: 'Favorites', glyph: 'glyph-star' },
 ];
 
@@ -39,13 +38,16 @@ const EXPLORER_VIEW_KEY = 'cdk-docs-explorer-view';
 /** The switch position a reader who never opened the picker sees. */
 const DEFAULT_EXPLORER_PREVIEW: ExplorerPreview = 'off';
 
-/** The view shown first, and after a stored value is missing or unknown. */
-export const DEFAULT_EXPLORER_VIEW: ExplorerView = 'api';
+/**
+ * The view shown first, and after a stored value is missing or unknown. Services is first in the rail and holds
+ * almost every page, so Locate current page works on almost every page a reader arrives on.
+ */
+export const DEFAULT_EXPLORER_VIEW: ExplorerView = 'services';
 
 /** The shared switch position. SSR-safe default (off). */
 export const explorerPreview = ref<ExplorerPreview>(DEFAULT_EXPLORER_PREVIEW);
 
-/** The shared selected view. SSR-safe default (API). */
+/** The shared selected view. SSR-safe default (Services). */
 export const explorerView = ref<ExplorerView>(DEFAULT_EXPLORER_VIEW);
 
 /** Whether the rail is unfolded below 960px, where it stays hidden until the Views button opens it. */
@@ -91,7 +93,7 @@ export function initExplorerPreview(): void {
   applyAttributes();
 }
 
-/** Turn the preview on or off; persists immediately. Turning it on starts in the API view. */
+/** Turn the preview on or off; persists immediately. Turning it on starts in the Services view. */
 export function setExplorerPreview(value: ExplorerPreview): void {
   explorerPreview.value = value;
   // Either way the rail starts folded: turning the preview off must not leave the covered sidebar inert.
