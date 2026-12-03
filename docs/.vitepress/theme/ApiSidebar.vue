@@ -26,6 +26,7 @@ import {
   unloadedOwnChunkForKey,
   withChunk,
   type ApiSidebarNode,
+  withFilterSettings,
 } from "./api-sidebar";
 import { buildPackageSidebar, decodePackageModules } from "./api-sidebar-package";
 import { API_ROOT } from "../../../src/site-routes";
@@ -35,6 +36,7 @@ import { pageHref } from "./page-href";
 import { activeLanguage, initLanguageState } from "./language-state";
 import { initNavStyle, navStyle, styleStorageKey, type NavStyle } from "./nav-style";
 import { explorerPreview, explorerView } from "./explorer-preview";
+import { filterSettings, initFilterSettings } from "./explorer-filter-settings";
 import { sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
 import { jumpToCurrentRequest, jumpToCurrentUnavailable, jumpToCurrentUnavailableReason } from "./sidebar-jump";
 import { animateScrollTop } from "./smooth-scroll";
@@ -108,8 +110,14 @@ const mounted = ref(false);
 const servicesView = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "services",
 );
+// The three list views show what the Filter settings keep (explorer-filter-settings.ts); read before the first
+// list renders, so a reload shows no row the settings hide.
+initFilterSettings();
+function listUnderSettings(nodes: ApiSidebarNode[]): ApiSidebarNode[] {
+  return withFilterSettings(nodes, filterSettings.value, activePath.value, base.value);
+}
 const servicesTree = computed(() =>
-  servicesView.value ? servicesViewTree(serviceTree.value, filtering.value) : [],
+  servicesView.value ? listUnderSettings(servicesViewTree(serviceTree.value, filtering.value)) : [],
 );
 // The Explorer preview's Framework view: the two libraries of the generated
 // tree's Framework section, Core in the hand-kept groups of src/framework-view.ts
@@ -121,7 +129,7 @@ const frameworkView = computed(
 );
 const frameworkTree = computed(() =>
   frameworkView.value
-    ? frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, filtering.value)
+    ? listUnderSettings(frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, filtering.value))
     : [],
 );
 // The Explorer preview's Packages view: one pinned heading per package, its own
@@ -133,7 +141,7 @@ const packagesView = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "packages",
 );
 const packagesTree = computed(() =>
-  packagesView.value ? packagesViewTree(serviceTree.value, filtering.value) : [],
+  packagesView.value ? listUnderSettings(packagesViewTree(serviceTree.value, filtering.value)) : [],
 );
 // The Services, Framework and Packages views are the Explorer's list views:
 // counts on their rows, the parts and the sub-headings they share.

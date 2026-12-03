@@ -14,6 +14,9 @@ import {
   unlistedFrameworkModules,
   withChunk,
   type ApiSidebarNode,
+  servicesViewTree,
+  withFilterSettings,
+  normalizePath,
 } from '../docs/.vitepress/theme/api-sidebar.js';
 import { assetHash } from '../src/docgen/asset-hash.js';
 import { generateDocs } from '../src/docgen/index.js';
@@ -318,6 +321,75 @@ describe('API page layout', () => {
             expect(row.items!.length).toBeGreaterThan(0);
           }
         });
+      });
+
+      // Every combination of the four filter settings.
+      const everySetting: FilterSettings[] = (['all', 'l2', 'l2-or-uncovered-l1'] as const).flatMap((constructs) =>
+        [false, true].flatMap((deprecated) =>
+          [false, true].flatMap((experimental) =>
+            [false, true].map((helperTypes) => ({ constructs, deprecated, experimental, helperTypes })),
+          ),
+        ),
+      );
+
+      test('under every filter setting, a closed row counts the rows its open list shows', () => {
+        const tree = loadedTree();
+        const skeleton = readSkeleton();
+        for (const settings of everySetting) {
+          const label = JSON.stringify(settings);
+          // Services: a closed service counts the constructs its open `Constructs` part lists.
+          const closedServices = withFilterSettings(servicesViewTree(skeleton), settings, '/none');
+          const openServices = withFilterSettings(servicesViewTree(tree), settings, '/none');
+          openServices.forEach((service, index) => {
+            const constructs = service.items!.find((node) => node.text === 'Constructs')?.items?.length ?? 0;
+            expect([label, service.text, closedServices[index].count]).toEqual([label, service.text, constructs]);
+            expect(service.count).toBe(constructs);
+          });
+          // Packages: a closed heading and module row count the type rows their open lists show.
+          const closed = withFilterSettings(packagesViewTree(skeleton), settings, '/none');
+          const open = withFilterSettings(packagesViewTree(tree), settings, '/none');
+          open.forEach((pkg, index) => {
+            expect([label, pkg.text, closed[index].count]).toEqual([label, pkg.text, typeRowCount(pkg.items!)]);
+            for (const row of pkg.items!.find((node) => node.text === 'Modules')?.items ?? []) {
+              expect([label, row.text, row.count]).toEqual([label, row.text, typeRowCount(row.items!)]);
+            }
+          });
+          // Framework: a fold row counts the rows it shows, and a kind group with no row left is gone.
+          for (const library of withFilterSettings(
+            frameworkViewTree(tree, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES),
+            settings,
+            '/none',
+          )) {
+            const check = (nodes: readonly ApiSidebarNode[]): void => {
+              for (const node of nodes) {
+                if (node.kindGroup) expect(typeRowCount(node.items!)).toBeGreaterThan(0);
+                if (node.typeCount || node.kindGroup) expect(node.count).toBe(typeRowCount(node.items ?? []));
+                check(node.items ?? []);
+              }
+            };
+            check(library.items ?? []);
+          }
+        }
+      });
+
+      test('the defaults hide helper types and deprecated rows; the current page keeps its row, tagged', () => {
+        const tree = loadedTree();
+        const leaves = (nodes: readonly ApiSidebarNode[], group?: string): { node: ApiSidebarNode; group?: string }[] =>
+          nodes.flatMap((node) =>
+            node.items ? leaves(node.items, node.kindGroup ? node.text : group) : [{ node, group }],
+          );
+        const view = withFilterSettings(servicesViewTree(tree), DEFAULT_FILTER_SETTINGS, '/none');
+        const rows = leaves(view);
+        expect(rows.some(({ node }) => node.stability === 'deprecated')).toBe(false);
+        expect(
+          rows.some(({ node, group }) => group === 'Others' && ['struct', 'interface', 'enum', 'cfn-property'].includes(node.kind!)),
+        ).toBe(false);
+        expect(rows.some(({ group }) => group === 'Mixins')).toBe(true);
+        // A struct page the defaults hide still shows in its open service, tagged.
+        const hidden = leaves(servicesViewTree(tree)).find(({ node, group }) => group === 'Others' && node.kind === 'struct' && node.link)!;
+        const current = leaves(withFilterSettings(servicesViewTree(tree), DEFAULT_FILTER_SETTINGS, normalizePath(hidden.node.link!, '/')))
+          .filter(({ node }) => node.link === hidden.node.link);
+        expect(current.map(({ node }) => node.filteredOut)).toEqual([true]);
       });
     });
 

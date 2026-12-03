@@ -13,7 +13,18 @@
  * be unit-tested in plain Node.
  */
 
-import { decodeFactCounts, moduleOf, rowPageId, serviceRows, sumFactCounts } from '../../../src/sidebar-rows';
+import { type FilterSettings, keepsFact } from './explorer-filter-rules';
+import {
+  addFactCounts,
+  decodeFactCounts,
+  encodeFactCounts,
+  moduleOf,
+  rowFact,
+  rowPageId,
+  type RowStability,
+  serviceRows,
+  sumFactCounts,
+} from '../../../src/sidebar-rows';
 
 export type ApiSidebarKind =
   | 'construct'
@@ -81,6 +92,15 @@ export interface ApiSidebarNode {
    * a filter for `l2`. Absent on groups and non-leveled constructs.
    */
   readonly level?: 'L1' | 'L2' | 'L3';
+  /** A type leaf's jsii stability when it is `experimental` or `deprecated`; absent when stable. */
+  readonly stability?: RowStability;
+  /** An L1 leaf whose resource has an L2 in the same section. */
+  readonly covered?: boolean;
+  /**
+   * The row of the current page, which the filter settings would hide: the list views keep it, tagged `Filtered
+   * out`, so the reader sees where they are. Client-derived only.
+   */
+  readonly filteredOut?: boolean;
   /** Owning jsii module FQN for a type leaf. */
   readonly module?: string;
   /** Stable package-view kind for a type leaf. */
@@ -139,8 +159,9 @@ export interface ApiSidebarNode {
    */
   readonly moduleFacts?: readonly string[];
   /**
-   * On a Services section of the served skeleton, its construct rows counted per filter fact (`decodeFactCounts`),
-   * which the Services view shows on a closed row before its chunk is loaded.
+   * The rows a row's count counts, per filter fact (`decodeFactCounts`): on a Services section of the served
+   * skeleton its construct rows, on a Packages module row and package heading their construct and type rows. The
+   * filter settings sum the facts they keep (`withFilterSettings`), so a closed row needs no chunk.
    */
   readonly facts?: string;
   /**
@@ -1160,7 +1181,14 @@ function moduleRowOf(
   const key = `${flat ? 'flat' : 'parts'}:${module.id}`;
   let row = cached.rows.get(key);
   if (!row) {
-    const base = { text: name, collapsed: true, typeCount: true, packageModule: true, count: module.count };
+    const base = {
+      text: name,
+      collapsed: true,
+      typeCount: true,
+      packageModule: true,
+      count: module.count,
+      facts: module.facts,
+    };
     row = isUnloadedChunk(module.section)
       ? { ...base, chunk: module.section.chunk }
       : { ...base, items: moduleItemsOf(module.section, module.id, ids, flat) };
@@ -1183,6 +1211,8 @@ function moduleIdsOf(sections: readonly ApiSidebarNode[]): Set<string> {
 interface PackageModuleRef {
   readonly id: string;
   readonly count: number;
+  /** The rows of `count` per filter fact, as the skeleton carries them. */
+  readonly facts: string;
   readonly section: ApiSidebarNode;
 }
 
@@ -1211,7 +1241,8 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
         entry = { modules: [] };
         packages.set(pkg, entry);
       }
-      const ref = { id, count: sumFactCounts(decodeFactCounts(section.moduleFacts?.[index])), section };
+      const facts = section.moduleFacts?.[index] ?? '';
+      const ref = { id, count: sumFactCounts(decodeFactCounts(facts)), facts, section };
       if (id === pkg) entry.root = ref;
       else entry.modules.push(ref);
     });
@@ -1233,12 +1264,16 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
         items.push({ text: PACKAGE_MODULES_PART, part: true, count: moduleRows.length, items: moduleRows });
       }
       const count = (root?.count ?? 0) + modules.reduce((sum, module) => sum + module.count, 0);
+      const facts = encodeFactCounts(
+        addFactCounts([root, ...modules].flatMap((module) => (module ? [decodeFactCounts(module.facts)] : []))),
+      );
       const ownPending = root !== undefined && !rootLoaded;
       const pending = ownPending || modules.some((module) => isUnloadedChunk(module.section));
       return {
         text: shown,
         packageHeading: true,
         count,
+        facts,
         ...(root !== undefined && ownPending ? { ownChunk: root.section.chunk } : {}),
         ...(pending ? { rowsPending: true } : {}),
         items,
@@ -1293,4 +1328,88 @@ export function loadApiSidebar(url: string, key: string): Promise<ApiSidebarNode
     sidebarCache.set(key, promise);
   }
   return promise;
+}
+
+/** Deprecated rows after the other rows of a list, each part keeping its order; fold rows and groups stay put. */
+function deprecatedLast(items: readonly ApiSidebarNode[]): ApiSidebarNode[] {
+  if (!items.some((node) => node.stability === 'deprecated')) return [...items];
+  const rest = items.filter((node) => node.stability !== 'deprecated');
+  return [...rest, ...items.filter((node) => node.stability === 'deprecated')];
+}
+
+/** The type rows a list shows, the current page kept only for the filter settings not counting. */
+function shownTypeRows(items: readonly ApiSidebarNode[]): number {
+  let count = 0;
+  for (const node of items) {
+    if (isLeaf(node)) {
+      if (isTypeRow(node) && !node.filteredOut) count += 1;
+    } else {
+      count += shownTypeRows(node.items ?? []);
+    }
+  }
+  return count;
+}
+
+// One result per tree node and settings: the list views rebuild their roots often (a chunk landing, a fold), and an
+// untouched root must keep its identity.
+const settingsCache = new WeakMap<ApiSidebarNode, Map<string, ApiSidebarNode | null>>();
+
+/**
+ * A list view's tree (Services, Framework, Packages) as the filter settings show it. A construct or type row the
+ * settings hide goes, except the row of the current page, which stays tagged `filteredOut`. A kind group with no
+ * type row left goes, and so does a part with no row left; a service, module or heading always stays. Counts
+ * follow: a row with `facts` (a closed or open service, a Packages module row and heading) sums the facts the
+ * settings keep, so a closed row and its open list agree with no chunk loaded; a kind group, a part and a Framework
+ * fold row count the rows they still show. Deprecated rows sort after the other rows of their list.
+ */
+export function withFilterSettings(
+  nodes: readonly ApiSidebarNode[],
+  settings: FilterSettings,
+  activePath: string,
+  base = '/',
+): ApiSidebarNode[] {
+  const key = `${settings.constructs}|${settings.deprecated}|${settings.experimental}|${settings.helperTypes}|${activePath}|${base}`;
+  const keep = (fact: string) => keepsFact(fact, settings);
+  const factCount = (facts: string) => sumFactCounts(decodeFactCounts(facts), keep);
+
+  const visit = (node: ApiSidebarNode, kindGroup: string | undefined, top: boolean): ApiSidebarNode | undefined => {
+    // A package heading whose own rows are not here yet has no items, but it is a heading, not a row.
+    if (isLeaf(node) && !node.chunk && !node.packageHeading) {
+      if (!isTypeRow(node) || keepsFact(rowFact(node, kindGroup), settings)) return node;
+      return isActiveLink(node.link, activePath, base) ? { ...node, filteredOut: true } : undefined;
+    }
+    let cached = top ? settingsCache.get(node) : undefined;
+    const hit = cached?.get(key);
+    if (hit !== undefined) return hit ?? undefined;
+    let result: ApiSidebarNode | undefined;
+    if (!node.items) {
+      result = node.facts !== undefined ? { ...node, count: factCount(node.facts) } : node;
+    } else {
+      const inner = node.kindGroup ? node.text : kindGroup;
+      const items = deprecatedLast(node.items.flatMap((child) => visit(child, inner, false) ?? []));
+      const empty = node.kindGroup ? shownTypeRows(items) === 0 && !items.some((row) => row.filteredOut) : items.length === 0;
+      if ((node.kindGroup || node.part) && empty) {
+        result = undefined;
+      } else {
+        let count = node.count;
+        if (node.facts !== undefined) count = factCount(node.facts);
+        else if (node.kindGroup) count = shownTypeRows(items);
+        else if (node.part) {
+          count = items.every((child) => child.kindGroup)
+            ? items.reduce((sum, child) => sum + (child.count ?? 0), 0)
+            : items.filter((child) => !child.filteredOut).length;
+        } else if (node.typeCount && count !== undefined) count = shownTypeRows(items);
+        result = { ...node, items, ...(count !== undefined ? { count } : {}) };
+      }
+    }
+    if (top) {
+      if (!cached) {
+        cached = new Map();
+        settingsCache.set(node, cached);
+      }
+      cached.set(key, result ?? null);
+    }
+    return result;
+  };
+  return nodes.flatMap((node) => visit(node, undefined, true) ?? []);
 }

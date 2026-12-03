@@ -263,3 +263,10 @@ export function sumFactCounts(counts: FactCounts, keep?: (key: string) => boolea
   for (const [key, n] of Object.entries(counts)) if (!keep || keep(key)) sum += n;
   return sum;
 }
+
+/** Several fact counts added together, with the keys in a stable order. */
+export function addFactCounts(list: readonly FactCounts[]): FactCounts {
+  const sum: Record<string, number> = {};
+  for (const counts of list) for (const [key, n] of Object.entries(counts)) sum[key] = (sum[key] ?? 0) + n;
+  return Object.fromEntries(Object.entries(sum).sort(([a], [b]) => a.localeCompare(b)));
+}
