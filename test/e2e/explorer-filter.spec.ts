@@ -124,7 +124,9 @@ test.describe('what the Filter settings show', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
     const props = list(page, 'Services').getByRole('link', { name: 'QueueProps, filtered out' });
     await expect(props).toHaveAttribute('aria-current', 'page');
-    await expect(props.locator('.api-sidebar-tag')).toHaveText('Filtered out');
+    // The tag's word is drawn from `data-tag`, so the link's visible text stays the name.
+    await expect(props.locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Filtered out');
+    expect(await props.locator('.api-sidebar-tag').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"Filtered out"');
     // Leaving the page drops the row the settings hide.
     await list(page, 'Services').getByRole('link', { name: 'Queue (L2 construct)' }).click();
     await expect(page).toHaveURL(/aws_sqs\.Queue/);
@@ -134,7 +136,7 @@ test.describe('what the Filter settings show', () => {
   test('deprecated rows show when asked, struck through and tagged; experimental rows carry Preview', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework', [SETTINGS_KEY]: '{"deprecated":true,"helperTypes":true}' }, DEPRECATED_TYPE_PAGE);
     const row = list(page, 'Framework').getByRole('link', { name: 'Default, deprecated' });
-    await expect(row.locator('.api-sidebar-tag')).toHaveText('Deprecated');
+    await expect(row.locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Deprecated');
     await expect(row.locator('.api-sidebar-name')).toHaveCSS('text-decoration-line', 'line-through');
     // Deprecated rows sort after every other row of their list.
     const names = await row.locator('xpath=ancestor::ul[1]').locator(':scope > li .api-sidebar-link').evaluateAll((links) =>

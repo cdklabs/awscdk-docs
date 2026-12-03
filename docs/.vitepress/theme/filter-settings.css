@@ -336,6 +336,12 @@
 }
 
 /* A row's tag in the list views: `Preview`, `Deprecated` or `Filtered out`, at the row's right edge. */
+/* The word is drawn from `data-tag`, as the level glyph is from `data-level`, so the link's visible text stays the
+   name and label-in-name holds; the accessible name ends with the word. */
+.api-sidebar-tag::before {
+  content: attr(data-tag);
+}
+
 .api-sidebar-tag {
   flex: none;
   display: inline-flex;

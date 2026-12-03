@@ -250,15 +250,6 @@ const accessibleName = computed(() => {
   if (!rowTag.value) return named;
   return `${named ?? base}, ${rowTag.value.toLowerCase()}`;
 });
-// While the filter marks part of the name, the level and the tag word are hidden text after the name instead of an
-// `aria-label`: the `<mark>` splits the visible text into pieces, which label-in-name checks read as separate words
-// (`CodeConnectContact.` `Queue` `Info` is not in `CodeConnectContact.QueueInfo`). The name from content stays the
-// same. Rows that show their short label keep the `aria-label`, which holds the owner-qualified name.
-const nameSuffix = computed(() =>
-  canonicalName.value === undefined && accessibleName.value !== undefined && marked.value.some((piece) => piece.mark)
-    ? accessibleName.value.slice(label.value.length)
-    : undefined,
-);
 // While the symbol filter is active every surviving group starts open so
 // matches are reachable, and the reader may fold it for the rest of the filter
 // session; those folds live in the root's `filterCollapsed` set. The user's own
@@ -672,7 +663,7 @@ onBeforeUnmount(() => {
       :class="{ active, 'api-sidebar-module': node.moduleRow }"
       :href="pageHref(node.link || '')"
       :title="canonicalName"
-      :aria-label="nameSuffix === undefined ? accessibleName : undefined"
+      :aria-label="accessibleName"
       :aria-current="active ? 'page' : undefined"
     >
       <!-- Construct level tag. Visually subordinate to the name and hidden from
@@ -685,11 +676,10 @@ onBeforeUnmount(() => {
         ><template v-for="(piece, index) in marked" :key="index"
           ><mark v-if="piece.mark" class="api-sidebar-mark">{{ piece.text }}</mark
           ><template v-else>{{ piece.text }}</template></template
-        ><span v-if="nameSuffix" class="api-sidebar-hidden">{{ nameSuffix }}</span
         ><span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
       ><span v-if="countNoun !== undefined" class="api-sidebar-count"
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
-      ><span v-if="rowTag" class="api-sidebar-tag" aria-hidden="true">{{ rowTag }}</span></a
+      ><span v-if="rowTag" class="api-sidebar-tag" aria-hidden="true" :data-tag="rowTag"></span></a
     >
 
     <!-- An open module row of the Packages view whose chunk is not here yet:

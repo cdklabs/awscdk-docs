@@ -4,6 +4,7 @@ import { CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, FAILING_IMPACTS, QUEUE_PAGE } f
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
+const FILTER_SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
 const FAVORITES = [
   { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
   { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
@@ -224,7 +225,8 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       ['dark', { 'vitepress-theme-appearance': 'dark' }],
     ] as const) {
       test(`the Services view in ${mode} mode has no critical or serious violations`, async ({ page }) => {
-        await open(page, { ...stored, [VIEW_KEY]: 'services' });
+        // Helper types shown, so the Others kind group is there (the default filter settings hide it).
+        await open(page, { ...stored, [VIEW_KEY]: 'services', [FILTER_SETTINGS_KEY]: JSON.stringify({ helperTypes: true }) });
         if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
         const list = page.getByRole('navigation', { name: 'Services', exact: true });
         await expect(list.getByRole('button', { name: /^SQS, / })).toHaveAttribute('aria-expanded', 'true');
