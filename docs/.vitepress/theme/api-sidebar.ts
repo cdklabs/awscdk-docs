@@ -414,6 +414,9 @@ export function activeAncestorKeys(
   return keys;
 }
 
+/** Words that only mark a module's structural part; alone, they name no module. */
+const STRUCTURAL_WORDS: ReadonlySet<string> = new Set(['interfaces', 'mixins', 'events']);
+
 /**
  * Whether a filter term names a module of the Packages view, by its id without the package prefix: the whole id
  * (`interfaces.aws_s3`, `aws_s3.mixins`), the service module it is a structural part of (`aws_s3`, with the
@@ -423,6 +426,9 @@ export function activeAncestorKeys(
  */
 export function namesModule(id: string, term: string): boolean {
   const wanted = term.toLowerCase();
+  // Also a bare structural submodule of a standalone package (`@aws-cdk/aws-bedrock-alpha`'s `mixins`): its rows
+  // are found by their own names instead.
+  if (STRUCTURAL_WORDS.has(wanted)) return false;
   const whole = id.toLowerCase();
   const name = whole.replace(/^interfaces\./, '').replace(/\.(mixins|events)$/, '');
   const last = name.slice(name.lastIndexOf('.') + 1);

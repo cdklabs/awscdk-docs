@@ -169,6 +169,8 @@ describe('namesModule', () => {
       expect(namesModule(id, 'S3')).toBe(true);
     }
     expect(namesModule('aws_s3_assets', 's3')).toBe(false);
+    // A bare structural submodule of a standalone package is not named by the structural word either.
+    for (const word of ['mixins', 'events', 'interfaces', 'MIXINS']) expect(namesModule(word.toLowerCase(), word)).toBe(false);
     expect(namesModule('aws_s3_assets', 's3_assets')).toBe(true);
   });
 

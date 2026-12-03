@@ -330,16 +330,19 @@ watch(
   { flush: "post", immediate: true },
 );
 // When a package's own rows land, they take the loading line's place above the module rows. If keyboard focus is on a
-// row under the package's `Modules` (a reader who tabbed past the loading line), the sidebar scrolls by what was
-// inserted, so the focused row stays where it is on screen. Otherwise the rows appear in place of the line, as any
-// list that loads does.
+// row after the line in the package (a reader who tabbed past it, with or without the filter), the sidebar scrolls by
+// what was inserted, so the focused row stays where it is on screen. Otherwise the rows appear in place of the line,
+// as any list that loads does.
 watch(
   () => props.node.ownChunk,
   (now, previous) => {
     if (!previous || now || !packageEl.value) return;
+    // Anchored on the loading line, which is still mounted here (`flush: "pre"`): any focused row after it in the
+    // package, in the full list or the filtered one (which has no `Modules` part), is pushed down by the insert.
     const focused = document.activeElement;
-    const modules = packageEl.value.querySelector(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Modules"]');
-    if (!(focused instanceof HTMLElement) || !modules?.contains(focused)) return;
+    const line = ownStatusEl.value;
+    if (!(focused instanceof HTMLElement) || !line || !packageEl.value.contains(focused)) return;
+    if (!(line.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
     const before = focused.getBoundingClientRect().top;
     nextTick(() => {
       const container = ctx.findScrollContainer();

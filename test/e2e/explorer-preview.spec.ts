@@ -2039,6 +2039,8 @@ test.describe('explorer preview Packages view', () => {
     await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
     const first = lib.locator('.api-sidebar-part[data-part="Modules"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group').first();
     await first.focus();
+    // Focus may scroll the row into view; read its place once that has settled.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const before = (await first.boundingBox())!;
     release();
     await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeAttached();
@@ -2052,6 +2054,33 @@ test.describe('explorer preview Packages view', () => {
         return Math.abs(after.y - before.y) <= 1 && after.y >= t.y + t.height - 0.5 && after.y + after.height <= viewport.height;
       })
       .toBe(true);
+  });
+
+  test('with the filter active, a focused row stays in place when the package own rows land above it', async ({
+    page,
+  }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    // `stack` matches rows of the package's own types (`Stack`) and of many modules (`CfnStack`).
+    await page.getByPlaceholder('Filter navigation…').fill('stack');
+    const lib = pkg(page, 'aws-cdk-lib');
+    await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
+    const first = lib.locator('.api-sidebar-item[data-package-module] > .api-sidebar-group').first();
+    await expect(first).toBeVisible();
+    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    await first.focus();
+    // Focus may scroll the row into view; read its place once that has settled.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const before = (await first.boundingBox())!;
+    release();
+    await expect(lib.getByRole('link', { name: 'Stack (L2 construct)', exact: true })).toBeAttached();
+    await expect(first).toBeFocused();
+    await expect.poll(async () => Math.abs((await first.boundingBox())!.y - before.y)).toBeLessThanOrEqual(1);
   });
 
   test('a failed package own chunk shows a retry that fetches it', async ({ page }) => {
