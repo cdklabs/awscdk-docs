@@ -555,7 +555,9 @@ describe('construct level tags', () => {
     // Reading "L2" in front of every construct name is noise; the level
     // belongs in the accessible name, expanded to "(L2 construct)".
     expect(source).toMatch(/api-sidebar-level"\s+aria-hidden="true"/);
-    expect(source).toContain(':aria-label="accessibleName"');
+    // While the filter marks part of the name, the same words are hidden text after it instead.
+    expect(source).toContain(':aria-label="nameSuffix === undefined ? accessibleName : undefined"');
+    expect(source).toContain('<span v-if="nameSuffix" class="api-sidebar-hidden">{{ nameSuffix }}</span');
   });
 
   test('the accessible name ENDS with the level so label-in-name survives', () => {

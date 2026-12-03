@@ -1300,7 +1300,7 @@ test.describe('explorer preview Framework view', () => {
     // A to Z, the deprecated rows after the others.
     const deprecated = await names(group('Types').getByRole('link', { name: /, deprecated$/ }));
     const current = otherTypes.filter((name) => !deprecated.includes(name));
-    const byName = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    const byName = (rows: string[]) => [...rows].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
     expect(otherTypes).toEqual([...byName(current), ...byName(deprecated)]);
     // Every row inside Core once, and the count on the row is their number.
     const inside = await coreItem.locator('a.api-sidebar-link').evaluateAll((els) => els.map((el) => el.getAttribute('href')));

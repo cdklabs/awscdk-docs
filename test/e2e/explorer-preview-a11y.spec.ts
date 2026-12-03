@@ -13,12 +13,14 @@ const FAVORITES = [
 // view, the phone rail and Views button, and dark mode. Scoped to the top bar and the sidebar without its tree,
 // so the audit stays quick and never meets the vendored code-token colors. The Pagefind search button is left out:
 // below 768px it has no accessible name with the preview off too, and it is not part of this feature.
-async function audit(page: Page, label: string, withTree = false): Promise<void> {
+async function audit(page: Page, label: string, withTree = false, alsoInclude: readonly string[] = []): Promise<void> {
   let builder = new AxeBuilder({ page })
     .options({ rules: { 'label-content-name-mismatch': { enabled: true } } })
     .include('.VPNav')
     .include('.VPSidebar')
     .exclude('.nav-search-btn-wait');
+  // Content teleported out of the sidebar (the Filter settings sheet on phones).
+  for (const selector of alsoInclude) builder = builder.include(selector);
   // The Services view IS the tree, so its audits keep `.api-sidebar` in.
   if (!withTree) builder = builder.exclude('.api-sidebar');
   const results = await builder.analyze();
@@ -347,6 +349,36 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       });
     }
 
+    // The Filter settings menu open, then the ranked results with the status line (and its hidden-matches button)
+    // and with the end line (docs/adr/2026-12-04-explorer-filter-settings.md).
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Filter settings menu and the filter results in ${mode} mode have no critical or serious violations`, async ({
+        page,
+      }) => {
+        await open(page, { ...stored, [VIEW_KEY]: 'services' });
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        const settings = page.getByRole('button', { name: /^Filter settings/ });
+        await settings.click();
+        const menu = page.getByRole('dialog', { name: 'Filter settings' });
+        await expect(menu).toBeVisible();
+        await audit(page, `the Filter settings menu in ${mode} mode`, true);
+        await menu.getByRole('radio', { name: /^Show only L2s/ }).check();
+        await audit(page, `the Filter settings menu with a changed setting in ${mode} mode`, true);
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+        const status = page.locator('.filter-status-line');
+        await page.getByPlaceholder('Filter navigation…').fill('queue');
+        await expect(status.getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible();
+        await audit(page, `the filter results with the status line in ${mode} mode`, true);
+        await page.getByPlaceholder('Filter navigation…').fill('construct');
+        await expect(page.getByRole('button', { name: /^\d+ more results? in Packages$/ })).toBeVisible();
+        await audit(page, `the filter results with the end line in ${mode} mode`, true);
+      });
+    }
+
     test('dark mode has no critical or serious violations', async ({ page }) => {
       await open(page, { 'vitepress-theme-appearance': 'dark', [VIEW_KEY]: 'favorites' });
       await expect(page.locator('html')).toHaveClass(/dark/);
@@ -401,6 +433,33 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await locate.tap({ force: true });
         await expect(page.getByRole('tooltip')).toBeVisible();
         await audit(page, `the dimmed Locate control with its tooltip in the drawer in ${mode} mode`, true);
+      });
+    }
+
+    // The Filter settings sheet over the drawer, then the filter results with the status line and the end line, in
+    // both modes.
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Filter settings sheet and the filter results in the drawer in ${mode} mode have no critical or serious violations`, async ({
+        page,
+      }) => {
+        await open(page, { ...stored, [VIEW_KEY]: 'services' });
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        await page.locator('.VPLocalNav button.menu').click();
+        await page.getByRole('button', { name: /^Filter settings/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Filter settings' });
+        await expect(sheet).toHaveAttribute('aria-modal', 'true');
+        await audit(page, `the Filter settings sheet in ${mode} mode`, false, ['.filter-settings-menu']);
+        await sheet.getByRole('button', { name: 'Done' }).click();
+        await expect(sheet).toBeHidden();
+        await page.getByPlaceholder('Filter navigation…').fill('queue');
+        await expect(page.locator('.filter-status-line').getByRole('button', { name: /hidden by filter settings$/ })).toBeVisible();
+        await audit(page, `the filter results with the status line in the drawer in ${mode} mode`, true);
+        await page.getByPlaceholder('Filter navigation…').fill('construct');
+        await expect(page.getByRole('button', { name: /^\d+ more results? in Packages$/ })).toBeVisible();
+        await audit(page, `the filter results with the end line in the drawer in ${mode} mode`, true);
       });
     }
 

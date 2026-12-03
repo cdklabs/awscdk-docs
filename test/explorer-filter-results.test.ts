@@ -86,6 +86,17 @@ describe('ranked filter results', () => {
     expect(names(result.groups[0].rows)).toEqual(['Bucket', 'BucketProps', 'CfnBucket', 'ObjectCreated.Bucket']);
   });
 
+  test('a group answers to its aliases as to its name: a Framework module to its module id', () => {
+    const testing = { name: 'Testing', aliases: ['assertions'], rows: [row('Template'), row('Match')] };
+    const result = rankResults('assertions', [group('Core', row('Stack'), row('AssertionsHelper')), testing]);
+    expect(result.groups.map((g) => [g.name, g.rank, names(g.rows)])).toEqual([
+      ['Testing', 1, ['Match', 'Template']],
+      ['Core', 4, ['AssertionsHelper']],
+    ]);
+    // With a name word, the alias still names the group and the rows must hold the name word.
+    expect(names(rankResults('assertions match', [testing]).groups[0].rows)).toEqual(['Match']);
+  });
+
   test('no words means no result; a group with no row shown is left out', () => {
     expect(rankResults(' ', services)).toEqual({ groups: [], shown: 0, hidden: 0 });
     expect(rankResults('zzz', services).groups).toEqual([]);

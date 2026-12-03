@@ -16,18 +16,20 @@ import {
   type ApiSidebarNode,
   servicesViewTree,
   withFilterSettings,
+  rankedListView,
   normalizePath,
 } from '../docs/.vitepress/theme/api-sidebar.js';
-import { assetHash } from '../src/docgen/asset-hash.js';
-import { generateDocs } from '../src/docgen/index.js';
-import { renderExpandableProps, renderTypeMetadata, TypeMetadataRow } from '../src/docgen/layout.js';
-import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from '../src/framework-view.js';
+import { moreResults } from '../docs/.vitepress/theme/explorer-filter-results';
 import {
   DEFAULT_FILTER_SETTINGS,
   FilterSettings,
   keepsFact,
   keepsRow,
 } from '../docs/.vitepress/theme/explorer-filter-settings';
+import { assetHash } from '../src/docgen/asset-hash.js';
+import { generateDocs } from '../src/docgen/index.js';
+import { renderExpandableProps, renderTypeMetadata, TypeMetadataRow } from '../src/docgen/layout.js';
+import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from '../src/framework-view.js';
 import { constructCount, decodeFactCounts, serviceRows, sumFactCounts } from '../src/sidebar-rows.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -150,7 +152,7 @@ describe('API page layout', () => {
       const items = JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', s3.chunk), 'utf-8'));
       const constructs = serviceRows(items).constructs;
       const base: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, deprecated: true };
-      const expected = { all: 16, l2: 6, 'l2-or-uncovered-l1': 14 } as const;
+      const expected = { 'all': 16, 'l2': 6, 'l2-or-uncovered-l1': 14 } as const;
       for (const [setting, n] of Object.entries(expected)) {
         const settings: FilterSettings = { ...base, constructs: setting as FilterSettings['constructs'] };
         const closed = sumFactCounts(decodeFactCounts(s3.facts), (key) => keepsFact(key, settings));
@@ -390,6 +392,72 @@ describe('API page layout', () => {
         const current = leaves(withFilterSettings(servicesViewTree(tree), DEFAULT_FILTER_SETTINGS, normalizePath(hidden.node.link!, '/')))
           .filter(({ node }) => node.link === hidden.node.link);
         expect(current.map(({ node }) => node.filteredOut)).toEqual([true]);
+      });
+
+      describe('ranked filter results', () => {
+        const everything: FilterSettings = { constructs: 'all', deprecated: true, experimental: true, helperTypes: true };
+        const rows = (nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] =>
+          nodes.flatMap((node) => (node.items ? rows(node.items) : [node]));
+
+        test('s3 bucket in Services: S3 first with Bucket first; every row holds the name word; counts add up', () => {
+          const tree = loadedTree();
+          const view = rankedListView(servicesViewTree(tree, true), 's3 bucket', DEFAULT_FILTER_SETTINGS);
+          expect(view.nodes[0].text).toBe('S3');
+          expect(view.nodes[0].items![0].text).toBe('Bucket');
+          // Result rows show their owner-qualified name, which holds every name word.
+          expect(rows(view.nodes).every((row) => row.text.toLowerCase().includes('bucket'))).toBe(true);
+          expect(view.nodes.map((group) => group.count)).toEqual(view.nodes.map((group) => group.items!.length));
+          expect(rows(view.nodes)).toHaveLength(view.shown);
+          // The hidden count is the matches the defaults hide: every match minus the rows shown.
+          const all = rankedListView(servicesViewTree(tree, true), 's3 bucket', everything);
+          expect(all.hidden).toBe(0);
+          expect(view.hidden).toBe(all.shown - view.shown);
+          expect(view.hidden).toBeGreaterThan(0);
+        });
+
+        test('Overview rows never match, and a deprecated match sorts after the others of its group', () => {
+          const tree = loadedTree();
+          const view = rankedListView(servicesViewTree(tree, true), 'bucket', everything);
+          expect(rows(view.nodes).some((row) => !row.kind && row.text === 'Overview')).toBe(false);
+          for (const group of view.nodes) {
+            const deprecated = group.items!.map((row) => row.stability === 'deprecated');
+            expect(deprecated).toEqual([...deprecated].sort((a, b) => Number(a) - Number(b)));
+          }
+        });
+
+        test("Packages: a package's own matches come first under its heading; a word that names a package keeps it whole", () => {
+          const tree = loadedTree();
+          const view = rankedListView(packagesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);
+          const lib = view.nodes.find((node) => node.text === 'aws-cdk-lib')!;
+          const firstFold = lib.items!.findIndex((node) => node.items !== undefined);
+          expect(lib.items!.slice(firstFold).every((node) => node.items !== undefined)).toBe(true);
+          expect(lib.count).toBe(rows(lib.items!).length);
+          // The whole codestar package under the defaults: every row the settings keep.
+          const named = rankedListView(packagesViewTree(tree, true), 'aws-codestar-alpha', DEFAULT_FILTER_SETTINGS);
+          expect(named.nodes.map((node) => node.text)).toEqual(['@aws-cdk/aws-codestar-alpha']);
+          const codestar = named.nodes[0];
+          const whole = withFilterSettings(packagesViewTree(tree, true), DEFAULT_FILTER_SETTINGS, '/none')
+            .find((node) => node.text === codestar.text)!;
+          expect(rows(codestar.items!).map((row) => row.link)).toEqual(
+            rows(whole.items!).filter((row) => row.kind).map((row) => row.link),
+          );
+        });
+
+        test('the end line counts the Packages rows the Services view does not show', () => {
+          const tree = loadedTree();
+          const services = rankedListView(servicesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);
+          const packages = rankedListView(packagesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);
+          // A word that names no group matches by row name in every view, and Packages lists every page once.
+          expect([...services.links].every((link) => packages.links.has(link))).toBe(true);
+          expect(moreResults(services.links, [...packages.links])).toBe(packages.links.size - services.links.size);
+          const framework = rankedListView(
+            frameworkViewTree(tree, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, true),
+            'stack',
+            DEFAULT_FILTER_SETTINGS,
+          );
+          const stackPackages = rankedListView(packagesViewTree(tree, true), 'stack', DEFAULT_FILTER_SETTINGS);
+          expect(moreResults(framework.links, [...stackPackages.links])).toBeGreaterThan(0);
+        });
       });
     });
 
