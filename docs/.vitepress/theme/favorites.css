@@ -170,7 +170,9 @@
     background-color 0.25s;
 }
 
-.favorites-remove:hover {
+/* Scoped like the grouped view's own button rules: a pointer carrying a row
+   paints nothing it crosses, in either list. */
+.favorites-section:not(.favorites-drag-live) .favorites-remove:hover {
   background-color: var(--vp-c-default-soft);
   color: var(--vp-c-text-1);
 }
@@ -358,7 +360,7 @@
 }
 
 .favorites-section:not(.favorites-drag-live) .favorites-actions:hover,
-.favorites-section:not(.favorites-drag-live) .favorites-grouped .favorites-remove:hover {
+.favorites-grouped:not(.favorites-drag-live) .favorites-remove:hover {
   background-color: var(--vp-c-default-soft);
   color: var(--vp-c-text-1);
 }

@@ -1993,6 +1993,26 @@ test.describe('grouped favorites view', () => {
       await expect(tooltip).toHaveAttribute('aria-hidden', 'false');
     });
 
+    test('a row button lights up under the pointer, and not under a drag', async ({ page }) => {
+      await openView(page);
+      const remove = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic').locator('.favorites-remove');
+      const surface = () => remove.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const box = (await remove.boundingBox())!;
+      const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+
+      // The surface fades in over 250ms, so this reads it after the fade.
+      await page.mouse.move(middle.x, middle.y);
+      await expect.poll(surface).not.toBe('rgba(0, 0, 0, 0)');
+
+      // The same button under a card the pointer is carrying stays flat.
+      await startDrag(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      await page.mouse.move(middle.x, middle.y, { steps: 4 });
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(await surface()).toBe('rgba(0, 0, 0, 0)');
+      await page.mouse.up();
+    });
+
     test('a row holding focus keeps its surface and its controls under a drag', async ({ page }) => {
       await openView(page);
       const focused = rowOf(page, '/v2/docs/constructs.Construct');
