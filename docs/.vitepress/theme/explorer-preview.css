@@ -607,3 +607,33 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
     padding-bottom: 12px;
   }
 }
+
+/* The Packages view's loading/failure lines start under the text above them and use the view's `--explorer-sub`
+   ink (7:1 or more in both modes). A package's own rows line takes the package heading's left padding; an open
+   module row's line takes the 16px a fold row's line has, so it starts under the row's label and not under the
+   caret and guide line. The clipped live lines (`.api-sidebar-status-quiet`) keep their 0 padding, and the vertical
+   padding stays as it is (6px, 12px below 960px from the rule above). A fold row's line already starts at the
+   label, so only its ink changes. */
+.list-view .api-sidebar-package > .api-sidebar-status:not(.api-sidebar-status-quiet) {
+  padding-left: calc(max(var(--api-sidebar-depth, 0) - 1, 0) * var(--density-sidebar-indent) + 4px);
+  color: var(--explorer-sub);
+}
+
+.list-view .api-sidebar-item[data-package-module] > .api-sidebar-status:not(.api-sidebar-status-quiet) {
+  padding-left: calc(max(var(--api-sidebar-depth, 0) - 1, 0) * var(--density-sidebar-indent) + 16px);
+  color: var(--explorer-sub);
+}
+
+.list-view .api-sidebar-row-status {
+  color: var(--explorer-sub);
+}
+
+/* In these three lines the retry follows the period of `list.` 3.4px away, so the sidebar's 2px ring at a 2px
+   offset reaches over the period; at offset 0 the 2px ring's outer edge stays clear of it. Each rule is scoped to its
+   own line and to the preview's list: the sidebar with the preview off keeps its own 2px offset on a fold row's
+   retry. */
+.list-view .api-sidebar-package > .api-sidebar-status .api-sidebar-retry:focus-visible,
+.list-view .api-sidebar-item[data-package-module] > .api-sidebar-status .api-sidebar-retry:focus-visible,
+.list-view .api-sidebar-row-status .api-sidebar-retry:focus-visible {
+  outline-offset: 0;
+}
