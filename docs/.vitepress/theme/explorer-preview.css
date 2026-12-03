@@ -156,6 +156,17 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
+/* In forced colors the scrollbar takes width, so the rail reserves its gutter and grows by it rather than squeezing
+   the 64px buttons (and the selected marker in the left padding) out of the column. The extra width falls in the
+   gap between the rail and the sidebar's content. */
+@media (forced-colors: active) {
+  .ExplorerRail {
+    width: auto;
+    min-width: 72px;
+    scrollbar-gutter: stable;
+  }
+}
+
 .explorer-rail-button {
   position: relative;
   display: flex;

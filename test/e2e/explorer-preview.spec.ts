@@ -2319,6 +2319,20 @@ test.describe('explorer rail on a short viewport', () => {
     await showRail(page, 320);
     await expect(rail(page)).toHaveCSS('scrollbar-width', 'auto');
     expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    // The scrollbar takes no room from the buttons: every button, and the selected one's marker in the left padding,
+    // stays inside the rail's content width.
+    const fit = await rail(page).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const inner = { left: box.left + el.clientLeft, right: box.left + el.clientLeft + el.clientWidth };
+      return [...el.querySelectorAll<HTMLElement>('.explorer-rail-button')].map((button) => {
+        const b = button.getBoundingClientRect();
+        const marker = button.classList.contains('selected')
+          ? b.left + Number.parseFloat(getComputedStyle(button, '::before').left)
+          : b.left;
+        return marker >= inner.left - 0.5 && b.right <= inner.right + 0.5 && b.width === 64;
+      });
+    });
+    expect(fit).toEqual([true, true, true, true, true]);
   });
 
   // With no scrollbar, the edge shadow is the cue that more buttons sit off-screen; its strongest edge, blended over

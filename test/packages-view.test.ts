@@ -333,6 +333,17 @@ describe('packagesViewTree', () => {
     expect(retainedGroupKeys(packagesViewTree(skeleton()), stored).has(stored[0])).toBe(true);
   });
 
+  test('a stored fold of a module that no longer exists is pruned, even while the package own rows load', () => {
+    const dead = 'aws-cdk-lib\u0000Modules\u0000aws_gone';
+    const deadKind = 'aws-cdk-lib\u0000Modules\u0000aws_gone\u0000Types\u0000Others';
+    const live = 'aws-cdk-lib\u0000Modules\u0000aws_s3\u0000Types\u0000Others';
+    const kept = retainedGroupKeys(packagesViewTree(skeleton()), [dead, deadKind, live]);
+    expect(kept.has(dead)).toBe(false);
+    expect(kept.has(deadKind)).toBe(false);
+    // A fold under a module whose chunk is not loaded is still kept.
+    expect(kept.has(live)).toBe(true);
+  });
+
   test('stored folds under a package own rows are kept until those rows load', () => {
     const stored = ['aws-cdk-lib\u0000Types\u0000Others', 'constructs\u0000Types\u0000Mixins'];
     const kept = retainedGroupKeys(packagesViewTree(skeleton()), stored);

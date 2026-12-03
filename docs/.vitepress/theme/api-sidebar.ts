@@ -282,12 +282,17 @@ export function retainedGroupKeys(
 ): Set<string> {
   const keys = loadedGroupKeys(nodes);
   const unloaded: string[] = [];
+  // A package heading whose own rows are not loaded yet keeps the folds stored under its own rows, but not those
+  // under its module rows: those come from the skeleton, so a dead module key is pruned as anywhere else (a module
+  // row whose chunk is not loaded keeps its own folds through the unloaded-section rule).
+  const ownRows: { prefix: string; modules: string }[] = [];
   const walk = (items: readonly ApiSidebarNode[], parentKey: string): void => {
     for (const node of items) {
       const key = groupKey(parentKey, node.text);
-      // A package heading whose own rows are not loaded yet keeps the folds stored under it, as an unloaded section
-      // does; it may have no items of its own, so this comes before the leaf check.
-      if (node.ownChunk) unloaded.push(key + KEY_SEP);
+      // It may have no items of its own, so this comes before the leaf check.
+      if (node.ownChunk) {
+        ownRows.push({ prefix: key + KEY_SEP, modules: groupKey(key, PACKAGE_MODULES_PART) + KEY_SEP });
+      }
       if (isLeaf(node)) continue;
       if (isUnloadedChunk(node)) unloaded.push(key + KEY_SEP);
       else walk(node.items ?? [], key);
@@ -295,7 +300,9 @@ export function retainedGroupKeys(
   };
   walk(nodes, '');
   for (const stored of storedKeys) {
-    if (unloaded.some((prefix) => stored.startsWith(prefix))) keys.add(stored);
+    const underUnloaded = unloaded.some((prefix) => stored.startsWith(prefix));
+    const underOwnRows = ownRows.some(({ prefix, modules }) => stored.startsWith(prefix) && !stored.startsWith(modules));
+    if (underUnloaded || underOwnRows) keys.add(stored);
   }
   return keys;
 }
