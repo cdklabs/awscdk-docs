@@ -129,7 +129,8 @@ watch(
 // row does; the line turns to `Loading…` and the button goes, so focus moves to the row's. The line itself is not
 // live: a background failure while the reader types would otherwise be announced once per kept row. Once the
 // reader has asked this row for a fetch, the root's live line speaks the same words (one line for the whole
-// sidebar, so browse mode does not read them a second time under the row), so a click or a retry is never silent.
+// sidebar, cleared again once focus leaves the row, so browse mode does not find them later), so a click or a
+// retry is never silent.
 const rowFetching = ref(false);
 const rowAsked = ref(false);
 const rowChunkFailed = computed(() => !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk));
@@ -157,10 +158,17 @@ watch(rowLine, (line) => {
   if (!rowAsked.value || line === undefined) return;
   ctx.announceFilter(line === "loading" ? "Loading…" : "Could not load this list.");
 });
-// Whether the root's live line holds this row's `List loaded.`; cleared with the note when focus leaves the row.
+// Whether the root's live line holds this row's `List loaded.`. Once focus leaves the row, the row stops speaking:
+// whatever it wrote to the root's line (`Loading…`, the failure, `List loaded.`) is cleared, so browse mode does not
+// read it later at the top of the sidebar as current news, and a fetch still in flight ends quietly (the row's own
+// line shows the outcome). The retry's click moves focus to the row's button through a moment with no focus; that
+// moment is not a leave.
 const rowLoadedNote = ref(false);
+let rowRefocusing = false;
 function onRowFocusOut(event: FocusEvent) {
-  if (!rowLoadedNote.value || itemEl.value?.contains(event.relatedTarget as Node | null)) return;
+  if (rowRefocusing || itemEl.value?.contains(event.relatedTarget as Node | null)) return;
+  if (!rowAsked.value && !rowLoadedNote.value) return;
+  rowAsked.value = false;
   rowLoadedNote.value = false;
   ctx.announceFilter("");
 }
@@ -213,8 +221,12 @@ const holdsActive = (child: ApiSidebarNode): boolean =>
 const activeParent = computed(() => isGroup.value && open.value && (props.node.items ?? []).some(holdsActive));
 
 function retryRow() {
+  rowRefocusing = true;
   onToggle();
-  nextTick(() => headingEl.value?.focus({ preventScroll: true }));
+  nextTick(() => {
+    headingEl.value?.focus({ preventScroll: true });
+    rowRefocusing = false;
+  });
 }
 
 function onToggle() {

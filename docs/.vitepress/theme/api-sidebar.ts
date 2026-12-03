@@ -382,9 +382,11 @@ export function activeAncestorKeys(
  * name across levels (Service -> Resource -> Kind -> type), so "s3 bucket" keeps
  * `Bucket` under the S3 section while dropping `Topic` under SNS. A node whose
  * path satisfies all terms is kept with its whole subtree; otherwise a group is
- * kept only when a descendant path satisfies the remaining terms. Term order
- * never matters. Pure: never mutates the input; an empty result means "no
- * matches".
+ * kept only when a descendant path satisfies the remaining terms. A library
+ * heading or a `typeCount` fold row whose chunk has not landed is kept as it
+ * is, unsearched, so an empty result never stands for rows that were never
+ * fetched. Term order never matters. Pure: never mutates the input; an empty
+ * result means "no matches".
  */
 export function filterSidebarTree(
   nodes: readonly ApiSidebarNode[],

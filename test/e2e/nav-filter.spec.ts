@@ -778,6 +778,10 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(status).toContainText('Could not load this list.');
       await expect(live).toHaveText('Could not load this list.');
       await expect(sns).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
+      // Once focus leaves the row, the root's line is cleared.
+      await filterInput(page).focus();
+      await expect(live).toBeEmpty();
+      await expect(status).toContainText('Could not load this list.');
 
       mode = 'pass';
       await status.getByRole('button', { name: 'Try again' }).click();

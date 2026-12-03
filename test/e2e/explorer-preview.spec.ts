@@ -1746,6 +1746,10 @@ test.describe('explorer preview Framework view', () => {
     release!();
     await expect(rowStatus).toContainText('Could not load this list.');
     await expect(rowLive).toHaveText('Could not load this list.');
+    // Once focus leaves the row, the root's line is cleared, so browse mode does not find the words later.
+    await filter.focus();
+    await expect(rowLive).toBeEmpty();
+    await expect(rowStatus).toContainText('Could not load this list.');
     // A click on the row fetches once more; the rows come, the row's line goes, the filter applies to them, and the
     // landing is confirmed while focus is still on the row (as the library heading's `List loaded.` is), then
     // cleared once focus leaves the row.
