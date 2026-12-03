@@ -40,7 +40,7 @@ const DEFAULT_EXPLORER_PREVIEW: ExplorerPreview = 'off';
 
 /**
  * The view shown first, and after a stored value is missing or unknown. Services is first in the rail and holds
- * almost every page, so Locate current page works wherever a reader arrives.
+ * almost every page, so Locate current page works on almost every page a reader arrives on.
  */
 export const DEFAULT_EXPLORER_VIEW: ExplorerView = 'services';
 

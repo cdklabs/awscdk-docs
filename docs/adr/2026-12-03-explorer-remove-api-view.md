@@ -40,10 +40,10 @@ navigation style setting says.
 
 - The rail is one button shorter. The Packages view ADR placed Packages before API so that only Favorites moves up a
   slot when API goes; that is what happens here.
-- The preview-off tree keeps its own expansion store keys (`Services` › `S3`, `Framework` › `Core`) and its own scroll
+- The preview-off tree keeps its own expansion store keys (`Services` › `S3`, `Framework` › `aws-cdk-lib`) and its own scroll
   memory, as the list views never shared them. Comments and tests that compared a list view with "the API view" now
   compare it with the preview-off tree, which readers reach from the Settings panel's `Explorer preview` switch.
 - The 345 overview pages no sidebar lists are unchanged: the API view did not list them either.
 - The [rail ADR](./2026-11-26-explorer-preview-rail.md)'s API view and its `glyph-api`, and the "default view is still
-  `api`" and "anything else still means `api`" rules of the Services, Framework and Packages view ADRs, are superseded by
-  this record.
+  `api`" and "anything else still means `api`" rules of the Services, Framework and Packages view ADRs, and the five-button
+  rail heights of the Packages view ADR, are superseded by this record.
