@@ -1829,11 +1829,11 @@ test.describe('explorer preview Framework view', () => {
     await expect(triggers).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
     // The retry is described by the row's button, so two failed rows' retries never read alike.
     await expect(rowStatus.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription(/^Triggers, triggers/);
-    // A fold row's retry inside a library keeps the sidebar's own focus ring; only the library's line takes offset 0.
+    // A fold row's retry in the preview's list takes offset 0 too, so its ring stays clear of the period before it.
     const rowRetry = rowStatus.getByRole('button', { name: 'Try again' });
     await rowRetry.focus();
     await expect(rowRetry).toHaveCSS('outline-style', 'solid');
-    await expect(rowRetry).toHaveCSS('outline-offset', '2px');
+    await expect(rowRetry).toHaveCSS('outline-offset', '0px');
     // `Try again` fetches as a click on the row does; held in flight, the line reads `Loading…` and the root's live
     // line now speaks too (clipped: the row shows the words itself), the retry is gone so focus moves to the row's
     // button, and when the fetch fails once more both go back to the failure.
@@ -2596,8 +2596,23 @@ test.describe('explorer preview Packages view', () => {
   // What a loading or failure line shares in the three places: its text starts at `anchor`'s text, it is in the quiet
   // ink, and its retry's ring (outline offset 0) stays clear of the period before it. The drawer slides in, so the
   // measurements are polled until both ends are taken at rest.
+  // Both edges are read in one evaluation, so a re-render between two reads cannot skew the difference.
+  const startGap = async (line: ReturnType<Page['locator']>, anchor: ReturnType<Page['locator']>) => {
+    const target = await anchor.elementHandle();
+    return line.evaluate((el, other) => {
+      const left = (node: Element) => {
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        let text = walker.nextNode();
+        while (text && !text.textContent!.trim()) text = walker.nextNode();
+        const range = document.createRange();
+        range.selectNodeContents(text ?? node);
+        return range.getBoundingClientRect().left;
+      };
+      return Math.abs(left(el) - left(other as Element));
+    }, target);
+  };
   const expectStart = async (line: ReturnType<Page['locator']>, anchor: ReturnType<Page['locator']>) =>
-    expect.poll(async () => Math.abs((await lineLeft(line)) - (await lineLeft(anchor)))).toBeLessThanOrEqual(0.5);
+    expect.poll(() => startGap(line, anchor), { timeout: 15_000 }).toBeLessThanOrEqual(0.5);
   const expectLoading = async (line: ReturnType<Page['locator']>, anchor: ReturnType<Page['locator']>, mode: 'light' | 'dark') => {
     await expect(line).toHaveText('Loading…');
     await expectStart(line, anchor);
