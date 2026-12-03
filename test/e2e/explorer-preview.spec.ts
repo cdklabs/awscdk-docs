@@ -1799,6 +1799,11 @@ test.describe('explorer preview Framework view', () => {
     await expect(triggers).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
     // The retry is described by the row's button, so two failed rows' retries never read alike.
     await expect(rowStatus.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription(/^Triggers, triggers/);
+    // A fold row's retry inside a library keeps the sidebar's own focus ring; only the library's line takes offset 0.
+    const rowRetry = rowStatus.getByRole('button', { name: 'Try again' });
+    await rowRetry.focus();
+    await expect(rowRetry).toHaveCSS('outline-style', 'solid');
+    await expect(rowRetry).toHaveCSS('outline-offset', '2px');
     // `Try again` fetches as a click on the row does; held in flight, the line reads `Loading…` and the root's live
     // line now speaks too (clipped: the row shows the words itself), the retry is gone so focus moves to the row's
     // button, and when the fetch fails once more both go back to the failure.
