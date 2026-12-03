@@ -155,7 +155,7 @@ const moveChord = computed(() =>
   shortcutShown.value ? "Alt+ArrowUp Alt+ArrowDown" : undefined,
 );
 
-/** How far a pointer travels before a press becomes a drag, and how far a finger may travel before a hold is off. */
+/** How far a pointer travels before a press becomes a drag. */
 const DRAG_SLOP = 4;
 
 /** How far the dragged card is inset from the left of the view's column. */

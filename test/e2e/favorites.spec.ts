@@ -3122,6 +3122,31 @@ test.describe('grouped favorites view', () => {
       ]);
     });
 
+    test('a finger resting on a row control carries nothing', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const order = await view(page).locator('.favorites-link-static').allInnerTexts();
+      const row = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      // The row's own controls keep their press: a finger held on one of them
+      // is aiming at the control, not at the row.
+      for (const control of ['.favorites-step', '.favorites-handle']) {
+        const box = (await row.locator(control).first().boundingBox())!;
+        await send('touchStart', [
+          { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 },
+        ]);
+        await page.waitForTimeout(600);
+        await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+        await send('touchCancel', []);
+      }
+
+      await expect(view(page).locator('.favorites-link-static')).toHaveText(order);
+    });
+
     test('a hold closes an open type preview', async ({ page }) => {
       await openDrawer(page);
       const tooltip = page.locator('#api-type-tooltip');
