@@ -803,6 +803,18 @@ watch(reordering, (on) => {
 });
 
 /**
+ * The mode can end while a finger still holds or carries a row, by Escape, by
+ * Done, by the backdrop, by a widening window or by leaving the view. The row
+ * goes back: lifting the finger must not reorder a list that has left the mode.
+ * This runs before the title span is swapped back to a link.
+ */
+watch(reordering, (on) => {
+  if (!on && hold) {
+    cancelDrag();
+  }
+});
+
+/**
  * One press of an arrow button in Reorder mode. Focus stays on the button, or
  * crosses to its partner when the press used up the only direction left.
  */

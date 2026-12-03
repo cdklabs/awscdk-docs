@@ -3297,6 +3297,35 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-link')).toHaveText(order);
     });
 
+    test('the mode ending under a carried row puts the row back', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const order = await view(page).locator('.favorites-link-static').allInnerTexts();
+
+      const title = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
+        .locator('.favorites-link-static')
+        .boundingBox())!;
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: string, touchPoints: { x: number; y: number; id: number }[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+      const from = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+      await send('touchStart', [{ ...from, id: 1 }]);
+      await page.waitForTimeout(600);
+      await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
+
+      // The row is in hand and aimed below its neighbor, so a drop would move it.
+      await send('touchMove', [{ x: from.x, y: from.y + 60, id: 1 }]);
+      await expect(view(page).locator('.favorites-drop-above, .favorites-drop-below')).toHaveCount(1);
+
+      await view(page).getByRole('button', { name: 'Done' }).click();
+      await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
+
+      // Lifting the finger after the bar has gone moves nothing.
+      await send('touchEnd', []);
+      await expect(view(page).locator('.favorites-link')).toHaveText(order);
+    });
+
     test('outside the mode a press on a row carries nothing', async ({ page }) => {
       await openDrawer(page);
       const link = (await rowOf(page, '/v2/docs/aws-cdk-lib.aws_sqs.Queue')
@@ -3312,7 +3341,7 @@ test.describe('grouped favorites view', () => {
       await page.waitForTimeout(600);
       await send('touchMove', [{ x: from.x, y: from.y + 40, id: 1 }]);
       await expect(view(page).locator('.favorites-drag-card')).toHaveCount(0);
-      // Cancelled rather than released: a release on a link follows it.
+      // Canceled rather than released: a release on a link follows it.
       await send('touchCancel', []);
       await expect(view(page).locator('.favorites-link')).toHaveText([
         'Queue · SQS',
@@ -3371,7 +3400,7 @@ test.describe('grouped favorites view', () => {
         hintLines: root.querySelector('.favorites-reorder-hint')!.getClientRects().length,
       }));
       expect(bar.hintLines).toBe(1);
-      expect(bar.height).toBeLessThanOrEqual(48);
+      expect(bar.height).toBeCloseTo(47.5, 0);
     });
 
     test('a title in the mode starts beside the handle', async ({ page }) => {
