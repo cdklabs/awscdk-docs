@@ -14,7 +14,19 @@ async function dismissConsent(page: Page) {
   if (await accept.count()) await accept.first().click();
 }
 
+// These specs check how each view lists the tree, so they start with Filter settings that show every row;
+// test/e2e/explorer-filter.spec.ts checks the defaults and what each setting hides.
+const SHOW_EVERY_ROW = {
+  'cdk-docs-explorer-filter-settings': JSON.stringify({
+    constructs: 'all',
+    deprecated: true,
+    experimental: true,
+    helperTypes: true,
+  }),
+};
+
 async function open(page: Page, stored: Record<string, string> = {}, favorites = false, path = QUEUE_PAGE) {
+  stored = { ...SHOW_EVERY_ROW, ...stored };
   await page.addInitScript(
     ([entries, fav]) => {
       for (const [key, value] of Object.entries(entries as Record<string, string>)) window.localStorage.setItem(key, value);
@@ -1284,7 +1296,11 @@ test.describe('explorer preview Framework view', () => {
     const otherTypes = await names(group('Types').getByRole('link'));
     expect(otherTypes).not.toContain('Duration');
     expect(otherTypes).not.toContain('Token');
-    expect(otherTypes).toEqual([...otherTypes].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+    // A to Z, the deprecated rows after the others.
+    const deprecated = await names(group('Types').getByRole('link', { name: /, deprecated$/ }));
+    const current = otherTypes.filter((name) => !deprecated.includes(name));
+    const byName = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    expect(otherTypes).toEqual([...byName(current), ...byName(deprecated)]);
     // Every row inside Core once, and the count on the row is their number.
     const inside = await coreItem.locator('a.api-sidebar-link').evaluateAll((els) => els.map((el) => el.getAttribute('href')));
     expect(new Set(inside).size).toBe(inside.length);
@@ -1915,7 +1931,7 @@ test.describe('explorer preview Framework view', () => {
     // A route change retries the chunk in the background: the line never goes back to "Loading…".
     await foldRow(page, 'Region information').click();
     await foldItem(page, 'Region information').getByRole('button', { name: /^Others, / }).click();
-    await list(page).getByRole('link', { name: 'Default', exact: true }).click();
+    await list(page).getByRole('link', { name: 'Default, deprecated', exact: true }).click();
     await expect(page).toHaveURL(/region_info\.Default/);
     await page.waitForTimeout(500);
     await expect(status).toContainText('Could not load this list.');
@@ -1995,7 +2011,7 @@ test.describe('explorer preview Framework view', () => {
     // A retry that succeeds brings the row, and the control goes live again.
     blocked = false;
     await lib.getByRole('button', { name: 'Try again' }).click();
-    await expect(list(page).getByRole('link', { name: 'Default', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(list(page).getByRole('link', { name: 'Default, deprecated', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
   });
 
@@ -2008,7 +2024,7 @@ test.describe('explorer preview Framework view', () => {
     blocked = false;
     await foldRow(page, 'Region information').click();
     await foldItem(page, 'Region information').getByRole('button', { name: /^Others, / }).click();
-    await list(page).getByRole('link', { name: 'Default', exact: true }).click();
+    await list(page).getByRole('link', { name: 'Default, deprecated', exact: true }).click();
     await expect(page).toHaveURL(/region_info\.Default/);
     await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
     // The list came on its own, not from the reader's retry: the live line stays, empty.
@@ -2530,8 +2546,8 @@ test.describe('explorer preview Packages view', () => {
     await expect(codestar).toBeVisible();
     await expect(list(page).locator('.api-sidebar-package')).toHaveCount(1);
     // Every row of the package, flat, rows that do not contain the term included.
-    await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct)' })).toBeVisible();
-    await expect(codestar.getByRole('link', { name: 'IGitHubRepository', exact: true })).toBeVisible();
+    await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct), preview' })).toBeVisible();
+    await expect(codestar.getByRole('link', { name: 'IGitHubRepository, preview', exact: true })).toBeVisible();
     // Clearing the filter brings the list back.
     await page.getByPlaceholder('Filter navigation…').fill('');
     await expect(pkg(page, 'aws-cdk-lib')).toBeVisible();
@@ -2556,7 +2572,7 @@ test.describe('explorer preview Packages view', () => {
     await expect(title.locator('.api-sidebar-count')).toHaveCount(0);
     await expect(title).toHaveText('@aws-cdk/aws-codestar-alpha');
     release();
-    await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct)' })).toBeVisible();
+    await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct), preview' })).toBeVisible();
     const listed = await codestar.locator('.api-sidebar-link').count();
     await expect(title.locator('.api-sidebar-count')).toHaveText(new RegExp(`^${listed}\\b`));
     await expect(list(page).getByRole('list', { name: `@aws-cdk/aws-codestar-alpha, ${listed} matches` })).toBeVisible();

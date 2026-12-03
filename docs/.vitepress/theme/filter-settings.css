@@ -334,3 +334,32 @@
     font-size: 15px;
   }
 }
+
+/* A row's tag in the list views: `Preview`, `Deprecated` or `Filtered out`, at the row's right edge. */
+.api-sidebar-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: calc(var(--density-sidebar-font) * var(--density-sidebar-line));
+  margin-left: auto;
+  padding: 0 5px;
+  border: 1px solid var(--explorer-sub);
+  border-radius: 4px;
+  color: var(--explorer-sub);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* The name gives up its width first, so the tag stays whole. */
+.api-sidebar-link:has(.api-sidebar-tag) .api-sidebar-name {
+  min-width: 0;
+  margin-right: 8px;
+}
+
+.api-sidebar-deprecated {
+  text-decoration: line-through;
+}

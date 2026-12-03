@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE } from './fixture.js';
+import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
 
 // The Explorer's Filter settings: the button beside the filter box, its menu and sheet, and what the settings do to
 // the Services, Framework and Packages lists.
@@ -93,6 +93,58 @@ test.describe('Filter settings on desktop', () => {
   test('a malformed stored value means the defaults', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', [SETTINGS_KEY]: '{oops' });
     await expect(button(page)).toHaveAccessibleName('Filter settings');
+  });
+});
+
+test.describe('what the Filter settings show', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  const list = (page: Page, name: string) => page.getByRole('navigation', { name, exact: true });
+  const countOf = async (row: ReturnType<Page['locator']>) =>
+    Number.parseInt((await row.locator('.api-sidebar-count').first().textContent()) ?? '', 10);
+
+  test('a closed count and the open list follow a change at once, with no reload', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
+    const sns = list(page, 'Services').getByRole('button', { name: /^SNS, / });
+    const sqs = list(page, 'Services').getByRole('button', { name: /^SQS, / });
+    const closedAll = await countOf(sns);
+    const openAll = await countOf(sqs);
+    await expect(list(page, 'Services').getByRole('link', { name: 'CfnQueue (L1 construct)' })).toBeVisible();
+    await button(page).click();
+    await menu(page).getByRole('radio', { name: /^Show only L2s/ }).check();
+    // The closed SNS row loads no chunk to recount; the open SQS list drops its L1 rows.
+    expect(await countOf(sns)).toBeLessThan(closedAll);
+    await expect(list(page, 'Services').getByRole('link', { name: 'CfnQueue (L1 construct)' })).toHaveCount(0);
+    // SQS, the current page's service, is the one open service.
+    const constructs = list(page, 'Services').locator('.api-sidebar-part[data-part="Constructs"]');
+    expect(await countOf(sqs)).toBeLessThan(openAll);
+    expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
+  });
+
+  test('the default settings hide helper types; the current page keeps its row, tagged Filtered out', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
+    const props = list(page, 'Services').getByRole('link', { name: 'QueueProps, filtered out' });
+    await expect(props).toHaveAttribute('aria-current', 'page');
+    await expect(props.locator('.api-sidebar-tag')).toHaveText('Filtered out');
+    // Leaving the page drops the row the settings hide.
+    await list(page, 'Services').getByRole('link', { name: 'Queue (L2 construct)' }).click();
+    await expect(page).toHaveURL(/aws_sqs\.Queue/);
+    await expect(list(page, 'Services').getByRole('link', { name: /^QueueProps/ })).toHaveCount(0);
+  });
+
+  test('deprecated rows show when asked, struck through and tagged; experimental rows carry Preview', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework', [SETTINGS_KEY]: '{"deprecated":true,"helperTypes":true}' }, DEPRECATED_TYPE_PAGE);
+    const row = list(page, 'Framework').getByRole('link', { name: 'Default, deprecated' });
+    await expect(row.locator('.api-sidebar-tag')).toHaveText('Deprecated');
+    await expect(row.locator('.api-sidebar-name')).toHaveCSS('text-decoration-line', 'line-through');
+    // Deprecated rows sort after every other row of their list.
+    const names = await row.locator('xpath=ancestor::ul[1]').locator(':scope > li .api-sidebar-link').evaluateAll((links) =>
+      links.map((link) => link.getAttribute('aria-label') ?? link.textContent ?? ''),
+    );
+    const firstDeprecated = names.findIndex((name) => name.endsWith(', deprecated'));
+    expect(names.slice(firstDeprecated).every((name) => name.endsWith(', deprecated'))).toBe(true);
+    await page.goto(EXPERIMENTAL_TYPE_PAGE);
+    await page.getByRole('navigation', { name: 'Sidebar views' }).getByRole('button', { name: 'Packages' }).click();
+    await expect(list(page, 'Packages').getByRole('link', { name: /^GitHubRepository \(L2 construct\), preview$/ })).toBeVisible();
   });
 });
 
