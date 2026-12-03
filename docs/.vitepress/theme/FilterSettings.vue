@@ -53,9 +53,14 @@ function toggle(): void {
   else openFilterSettings(phone.value);
 }
 
+// Where focus was when the menu opened (the button, or the status line's hidden-matches button), to go back to.
+let openedFrom: HTMLElement | null = null;
+
 function close(returnFocus = true): void {
   closeFilterSettings();
-  if (returnFocus) nextTick(() => buttonEl.value?.focus());
+  if (!returnFocus) return;
+  const back = openedFrom;
+  nextTick(() => (back?.isConnected ? back : buttonEl.value)?.focus());
 }
 
 function focusables(): HTMLElement[] {
@@ -118,6 +123,7 @@ watch(
   ([isOpen, isPhone], previous) => {
     setDrawerInert(isOpen && isPhone);
     if (!isOpen || previous?.[0]) return;
+    openedFrom = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!filterSettingsMenu.value.focusInside && !isPhone) return;
     nextTick(() => {
       const selected = menuEl.value?.querySelector<HTMLElement>('input[type="radio"]:checked');

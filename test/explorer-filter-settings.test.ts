@@ -2,7 +2,6 @@ import {
   changedSettings,
   DEFAULT_FILTER_SETTINGS,
   FilterSettings,
-  keepsEverything,
   keepsFact,
   keepsRow,
   parseFilterSettings,
@@ -54,8 +53,6 @@ describe('which rows the settings keep', () => {
   });
 
   test('each setting hides only the rows it names', () => {
-    expect(keepsEverything(all)).toBe(true);
-    expect(keepsEverything(DEFAULT_FILTER_SETTINGS)).toBe(false);
     const kept = (settings: FilterSettings) =>
       ['csn', 'lsn', 'osn', 'oen', 'odn', 'osy'].filter((key) => keepsFact(key, settings));
     expect(kept(all)).toEqual(['csn', 'lsn', 'osn', 'oen', 'odn', 'osy']);

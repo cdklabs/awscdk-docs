@@ -14,7 +14,14 @@
  */
 
 import { type FilterSettings, keepsFact } from './explorer-filter-rules';
-import { filterWords, groupWords, namesGroup, rankResults, type ResultRow } from './explorer-filter-results';
+import {
+  filterWords,
+  groupWords,
+  namesGroup,
+  rankResults,
+  STRUCTURAL_WORDS,
+  type ResultRow,
+} from './explorer-filter-results';
 import {
   addFactCounts,
   decodeFactCounts,
@@ -445,9 +452,6 @@ export function activeAncestorKeys(
   walk(nodes, '');
   return keys;
 }
-
-/** Words that only mark a module's structural part; alone, they name no module. */
-const STRUCTURAL_WORDS: ReadonlySet<string> = new Set(['interfaces', 'mixins', 'events']);
 
 /**
  * Whether a filter term names a module of the Packages view, by its id without the package prefix: the whole id
@@ -1425,8 +1429,6 @@ export function withFilterSettings(
 
 /** The nodes that hold the current page's row, from the root down: one walk with no copies. */
 function activeAncestors(nodes: readonly ApiSidebarNode[], activePath: string, base: string): Set<ApiSidebarNode> {
-  const last = activeAncestorsCache.get(nodes);
-  if (last && last.activePath === activePath && last.base === base) return last.nodes;
   const path: ApiSidebarNode[] = [];
   const out = new Set<ApiSidebarNode>();
   const walk = (list: readonly ApiSidebarNode[]): void => {
@@ -1441,15 +1443,8 @@ function activeAncestors(nodes: readonly ApiSidebarNode[], activePath: string, b
     }
   };
   walk(nodes);
-  activeAncestorsCache.set(nodes, { activePath, base, nodes: out });
   return out;
 }
-
-// The last answer per tree: the views call with the same tree and page on every render.
-const activeAncestorsCache = new WeakMap<
-  readonly ApiSidebarNode[],
-  { activePath: string; base: string; nodes: Set<ApiSidebarNode> }
->();
 
 /** A list view's filter result: the ranked tree and the numbers its status line and end line show. */
 export interface RankedListView {
@@ -1513,7 +1508,12 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     ...headings.filter((h) => h.library && !(h.items ?? []).some(isFold)).map(groupName),
   ];
   const words = filterWords(text);
-  const named = groupWords(words, viewGroupNames);
+  // Structural words name no Packages module; in Services `events` still names the Events service.
+  const named = groupWords(
+    words,
+    viewGroupNames,
+    headings.some((node) => node.packageHeading) ? STRUCTURAL_WORDS : undefined,
+  );
   let shown = 0;
   let hidden = 0;
   const links = new Set<string>();

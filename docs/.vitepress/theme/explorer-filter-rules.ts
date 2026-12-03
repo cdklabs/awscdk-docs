@@ -72,7 +72,3 @@ export function keepsRow(node: SidebarRowNode, kindGroup: string | undefined, se
   return keepsFact(rowFact(node, kindGroup), settings);
 }
 
-/** Whether the settings keep every row: nothing to hide, so the lists need not be filtered. */
-export function keepsEverything(settings: FilterSettings): boolean {
-  return settings.constructs === 'all' && settings.deprecated && settings.experimental && settings.helperTypes;
-}

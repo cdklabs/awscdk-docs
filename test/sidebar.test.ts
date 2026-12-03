@@ -1734,6 +1734,28 @@ describe('construct level on sidebar leaves', () => {
     expect(covered('CfnStack')).toBe(true);
   });
 
+  test('in a section of one resource the L1 is covered by its L2, and with no L2 it is not', () => {
+    const construct = (name: string, level: 'L1' | 'L2', submodule: string) =>
+      entry({
+        name,
+        kind: `Construct (${level})`,
+        level,
+        submodule,
+        indexLink: `/api/modules/aws-cdk-lib/${submodule}`,
+        link: `/v2/docs/aws-cdk-lib.${submodule}.${name}`,
+        resourceType: `AWS::Test::${name.replace(/^Cfn/, '')}`,
+      });
+    const all = (items: SidebarItem[]): SidebarItem[] => items.flatMap((item) => [item, ...all(item.items ?? [])]);
+    const rows = all(buildServiceSidebar([
+      construct('Widget', 'L2', 'aws_widget'),
+      construct('CfnWidget', 'L1', 'aws_widget'),
+      construct('CfnGadget', 'L1', 'aws_gadget'),
+    ], []));
+    const covered = (name: string) => rows.find((row) => row.text === name && row.link)?.covered;
+    expect(covered('CfnWidget')).toBe(true);
+    expect(covered('CfnGadget')).toBeUndefined();
+  });
+
   test('L3 constructs carry their level too', () => {
     const entries = [
       entry({

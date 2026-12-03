@@ -7,6 +7,7 @@ import {
   rankResults,
   ResultGroup,
   ResultRow,
+  STRUCTURAL_WORDS,
 } from '../docs/.vitepress/theme/explorer-filter-results';
 
 const row = (name: string, extra: Partial<ResultRow> = {}): ResultRow => ({ name, kept: true, ...extra });
@@ -114,12 +115,21 @@ describe('ranked filter results', () => {
       ['interfaces.aws_s3', 1],
       ['aws_s3.mixins', 2],
     ]);
-    expect([...groupWords(['interfaces', 'mixins'], modules.map((g) => g.name))]).toEqual([]);
+    expect([...groupWords(['interfaces', 'mixins'], modules.map((g) => g.name), STRUCTURAL_WORDS)]).toEqual([]);
     // Not even a group whose whole name, or first part, is structural: a bare `mixins` module, or `aws_events`.
-    expect([...groupWords(['mixins', 'events'], ['mixins', 'aws_events', 'interfaces.aws_events'])]).toEqual([]);
-    const structural = rankResults('mixins', [group('mixins', row('CfnAgentMixin')), group('aws_s3', row('Bucket'))]);
-    // `mixins` is a name word, so the bare module keeps only rows whose names hold it: none here.
-    expect(structural.groups).toEqual([]);
+    expect([...groupWords(['mixins', 'events'], ['mixins', 'aws_events', 'interfaces.aws_events'], STRUCTURAL_WORDS)])
+      .toEqual([]);
+    const bare = [group('mixins', row('CfnAgentMixin')), group('aws_s3', row('Bucket'))];
+    // `mixins` is a name word there, so the bare module keeps only rows whose names hold it: none here.
+    expect(rankResults('mixins', bare, undefined, STRUCTURAL_WORDS).groups).toEqual([]);
+  });
+
+  test('outside Packages a structural word still names its group: `events` is the Events service', () => {
+    const result = rankResults('events', [group('Events', row('Rule')), group('S3', row('BucketEvents'))]);
+    expect(result.groups.map((g) => [g.name, g.rank, names(g.rows)])).toEqual([
+      ['Events', 1, ['Rule']],
+      ['S3', 4, ['BucketEvents']],
+    ]);
   });
 
   test('no words means no result; a group with no row shown is left out', () => {

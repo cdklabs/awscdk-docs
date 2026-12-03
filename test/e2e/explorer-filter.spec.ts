@@ -193,12 +193,28 @@ test.describe('ranked filter results', () => {
     await hidden.click();
     await expect(menu(page)).toBeVisible();
     await expect(menu(page).getByRole('radio', { name: /^Show all/ })).toBeFocused();
-    // Showing helper types brings the hidden matches into the list.
+    // Escape goes back to where the menu was opened from.
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
+    await expect(hidden).toBeFocused();
+    await hidden.click();
+    // Showing helper types brings the hidden matches into the list; the hidden-matches button goes, so focus goes to
+    // the Filter settings button.
     await menu(page).getByRole('checkbox', { name: /^Show helper types/ }).check();
     await page.keyboard.press('Escape');
+    await expect(button(page)).toBeFocused();
     await expect(page.getByRole('navigation', { name: 'Services', exact: true }).getByRole('link', { name: 'QueueProps', exact: true })).toBeVisible();
     // Matched text is marked.
     await expect(page.getByRole('navigation', { name: 'Services', exact: true }).locator('mark.api-sidebar-mark').first()).toHaveText(/queue/i);
+  });
+
+  test('when the settings hide every match, only the status line speaks', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    // QueueEncryption is an enum, a helper type the defaults hide, and no other row holds the word.
+    await filter(page).fill('queueencryption');
+    await expect(status(page).getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible({ timeout: 20_000 });
+    await expect(status(page)).toContainText('0 matches');
+    await expect(page.locator('.VPSidebar').getByText('No matching entries')).toHaveCount(0);
   });
 
   test('the end line counts the rows Packages adds and switches there with the same text', async ({ page }) => {

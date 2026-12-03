@@ -66,14 +66,17 @@ export function groupNameParts(name: string): string[] {
     .filter(Boolean);
 }
 
-// Words that name a structural submodule, not a service: alone they name no group, or hundreds would match.
-const STRUCTURAL_WORDS = new Set(['interfaces', 'mixins', 'events']);
+/**
+ * Words that name a structural submodule in the Packages view (`interfaces.aws_s3`, `aws_s3.mixins`, a bare `mixins`
+ * module, `aws_events`): there they name no group, or hundreds of modules would match. The Services and Framework
+ * views have no such modules, so there `events` still names the Events service.
+ */
+export const STRUCTURAL_WORDS: ReadonlySet<string> = new Set(['interfaces', 'mixins', 'events']);
+const NO_WORDS: ReadonlySet<string> = new Set();
 
 /** The words a group name answers to: its whole lowercased name (`aws_s3`, `interfaces.aws_s3`) and its first part. */
 function nameKeys(name: string): string[] {
-  return [name.toLowerCase(), groupNameParts(name)[0]].filter(
-    (key): key is string => !!key && !STRUCTURAL_WORDS.has(key),
-  );
+  return [name.toLowerCase(), groupNameParts(name)[0]].filter((key): key is string => !!key);
 }
 
 /** Whether one of the named words names a group by this name: its whole name or its first part. */
@@ -81,10 +84,17 @@ export function namesGroup(name: string, named: ReadonlySet<string>): boolean {
   return nameKeys(name).some((key) => named.has(key));
 }
 
-/** The words that name a group of the view: its whole name (`s3` for `S3`) or the first part of it (`S3 Express`). */
-export function groupWords(words: readonly string[], groupNames: readonly string[]): Set<string> {
+/**
+ * The words that name a group of the view: its whole name (`s3` for `S3`) or the first part of it (`S3 Express`).
+ * A word in `excluded` names no group (the Packages view passes `STRUCTURAL_WORDS`).
+ */
+export function groupWords(
+  words: readonly string[],
+  groupNames: readonly string[],
+  excluded: ReadonlySet<string> = NO_WORDS,
+): Set<string> {
   const keys = new Set(groupNames.flatMap(nameKeys));
-  return new Set(words.filter((word) => keys.has(word)));
+  return new Set(words.filter((word) => keys.has(word) && !excluded.has(word)));
 }
 
 function groupRank(names: readonly string[], named: ReadonlySet<string>, holdsExact: boolean): 1 | 2 | 3 | 4 {
@@ -112,12 +122,14 @@ export function rankResults<R extends ResultRow>(
    * group of the view, not only one of these.
    */
   viewGroupWords?: ReadonlySet<string>,
+  /** Words that name no group here (`STRUCTURAL_WORDS` in the Packages view); used when `viewGroupWords` is not given. */
+  excluded: ReadonlySet<string> = NO_WORDS,
 ): FilterResult<R> {
   const words = filterWords(text);
   if (words.length === 0) return { groups: [], shown: 0, hidden: 0 };
   const named = viewGroupWords
     ? new Set(words.filter((word) => viewGroupWords.has(word)))
-    : groupWords(words, groups.flatMap((group) => [group.name, ...(group.aliases ?? [])]));
+    : groupWords(words, groups.flatMap((group) => [group.name, ...(group.aliases ?? [])]), excluded);
   const nameWords = words.filter((word) => !named.has(word));
   const exact = (nameWords.length > 0 ? nameWords : words).join('');
   const first = nameWords[0] ?? words[0];

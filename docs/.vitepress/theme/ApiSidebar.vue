@@ -478,6 +478,10 @@ watch(
   },
   { immediate: true },
 );
+// Every match is one the Filter settings hide: the status line under the filter box speaks for the list then.
+const settingsHideAll = computed(
+  () => rankedList.value !== undefined && rankedList.value.shown === 0 && rankedList.value.hidden > 0,
+);
 const displayTree = computed(() => {
   if (rankedList.value) return rankedList.value.nodes;
   return filtering.value
@@ -1102,10 +1106,12 @@ watch(activePath, (next, prev) => {
     <p
       v-else-if="filtering"
       class="api-sidebar-status"
-      :class="{ 'api-sidebar-status-quiet': displayTree.length > 0 && !filterNote }"
+      :class="{ 'api-sidebar-status-quiet': (displayTree.length > 0 && !filterNote) || settingsHideAll }"
       role="status"
     >
-      <template v-if="displayTree.length === 0">No matching entries</template>
+      <!-- When the settings hide every match, the status line under the filter box says so and offers them. -->
+      <template v-if="settingsHideAll" />
+      <template v-else-if="displayTree.length === 0">No matching entries</template>
       <template v-else>{{ filterNote || filterAnnouncement }}</template>
     </p>
     <!-- The Services view lists the services themselves as the roots, at the
