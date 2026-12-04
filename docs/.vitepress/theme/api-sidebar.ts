@@ -1337,11 +1337,18 @@ export function loadApiSidebar(url: string, key: string): Promise<ApiSidebarNode
   return promise;
 }
 
-/** Deprecated rows after the other rows of a list, each part keeping its order; fold rows and groups stay put. */
+/**
+ * Deprecated rows after the other rows of a list, each part keeping its order. Kind-less leaves after the first type
+ * row (a kind group's `Type index`) stay last, after the deprecated rows.
+ */
 function deprecatedLast(items: readonly ApiSidebarNode[]): ApiSidebarNode[] {
   if (!items.some((node) => node.stability === 'deprecated')) return [...items];
-  const rest = items.filter((node) => node.stability !== 'deprecated');
-  return [...rest, ...items.filter((node) => node.stability === 'deprecated')];
+  const firstType = items.findIndex(isTypeRow);
+  const trailing = (node: ApiSidebarNode, index: number) =>
+    firstType >= 0 && index > firstType && isLeaf(node) && !isTypeRow(node);
+  const rest = items.filter((node, index) => node.stability !== 'deprecated' && !trailing(node, index));
+  const deprecated = items.filter((node, index) => node.stability === 'deprecated' && !trailing(node, index));
+  return [...rest, ...deprecated, ...items.filter(trailing)];
 }
 
 /** The type rows a list shows, the current page kept only for the filter settings not counting. */

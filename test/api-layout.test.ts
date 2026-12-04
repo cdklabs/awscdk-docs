@@ -493,6 +493,25 @@ describe('API page layout', () => {
           expect(modulesOf(lib('s3'))).toEqual(expect.arrayContaining(['aws_s3', 'interfaces.aws_s3']));
         });
 
+        test('events names the Events service in Services, which keeps every row of it', () => {
+          const tree = loadedTree();
+          const view = rankedListView(servicesViewTree(tree, true), 'events', DEFAULT_FILTER_SETTINGS);
+          const events = view.nodes[0];
+          expect(events.text).toBe('Events');
+          const whole = withFilterSettings(servicesViewTree(tree, true), DEFAULT_FILTER_SETTINGS, '/none')
+            .find((node) => node.text === 'Events')!;
+          expect(new Set(rows(events.items!).map((row) => row.link))).toEqual(
+            new Set(rows(whole.items!).filter((row) => row.kind).map((row) => row.link)),
+          );
+        });
+
+        test('events names no Packages module, so every result row holds the word', () => {
+          const tree = loadedTree();
+          const view = rankedListView(packagesViewTree(tree, true), 'events', everything);
+          expect(view.shown).toBeGreaterThan(0);
+          expect(rows(view.nodes).every((row) => row.text.toLowerCase().includes('events'))).toBe(true);
+        });
+
         test('the end line counts the Packages rows the Services view does not show', () => {
           const tree = loadedTree();
           const services = rankedListView(servicesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);
@@ -1715,5 +1734,36 @@ describe('renderTypeMetadata', () => {
     const [html] = renderTypeMetadata([{ label: 'A & B', value: '<code>x &amp; y</code>' }]);
     expect(html).toContain('<th class="type-metadata-label" scope="row">A &amp; B</th>');
     expect(html).toContain('<td class="type-metadata-value"><code>x &amp; y</code></td>');
+  });
+});
+
+describe('withFilterSettings row order', () => {
+  test("deprecated rows go after the other rows, and a kind group's Type index row stays last", () => {
+    const everything: FilterSettings = { constructs: 'all', deprecated: true, experimental: true, helperTypes: true };
+    const group: ApiSidebarNode = {
+      text: 'Others',
+      kindGroup: true,
+      items: [
+        { text: 'Old', kind: 'class', link: '/old', stability: 'deprecated' },
+        { text: 'New', kind: 'class', link: '/new' },
+        { text: 'Type index', link: '/index' },
+      ],
+    };
+    const [shown] = withFilterSettings([{ text: 'Service', items: [group] }], everything, '/none');
+    expect(shown.items![0].items!.map((row) => row.text)).toEqual(['New', 'Old', 'Type index']);
+  });
+
+  test('a kind-less row ahead of the first type row keeps its place', () => {
+    const everything: FilterSettings = { constructs: 'all', deprecated: true, experimental: true, helperTypes: true };
+    const list: ApiSidebarNode = {
+      text: 'aws_s3',
+      items: [
+        { text: 'Overview', link: '/overview' },
+        { text: 'Old', kind: 'class', link: '/old', stability: 'deprecated' },
+        { text: 'New', kind: 'class', link: '/new' },
+      ],
+    };
+    const [shown] = withFilterSettings([list], everything, '/none');
+    expect(shown.items!.map((row) => row.text)).toEqual(['Overview', 'New', 'Old']);
   });
 });

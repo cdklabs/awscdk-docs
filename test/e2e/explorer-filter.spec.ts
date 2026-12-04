@@ -109,6 +109,19 @@ test.describe('Filter settings on desktop', () => {
     expect(await check.evaluate((el) => getComputedStyle(el).forcedColorAdjust)).toBe('none');
   });
 
+  test('on a short desktop window the menu scrolls inside the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 520 });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await button(page).click();
+    const panel = (await menu(page).boundingBox())!;
+    expect(panel.y + panel.height).toBeLessThanOrEqual(520);
+    const reset = menu(page).getByRole('button', { name: 'Reset to defaults' });
+    await reset.scrollIntoViewIfNeeded();
+    const box = (await reset.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(520);
+    await expect(reset).toBeInViewport();
+  });
+
   test('a malformed stored value means the defaults', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', [SETTINGS_KEY]: '{oops' });
     await expect(button(page)).toHaveAccessibleName('Filter settings');
