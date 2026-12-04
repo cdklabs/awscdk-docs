@@ -1829,11 +1829,13 @@ test.describe('explorer preview Framework view', () => {
     await expect(triggers).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
     // The retry is described by the row's button, so two failed rows' retries never read alike.
     await expect(rowStatus.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription(/^Triggers, triggers/);
-    // A fold row's retry inside a library keeps the sidebar's own focus ring; only the library's line takes offset 0.
+    // A fold row's retry in the preview's list takes offset 0 too, so its ring stays clear of the period before it.
     const rowRetry = rowStatus.getByRole('button', { name: 'Try again' });
     await rowRetry.focus();
     await expect(rowRetry).toHaveCSS('outline-style', 'solid');
-    await expect(rowRetry).toHaveCSS('outline-offset', '2px');
+    await expect(rowRetry).toHaveCSS('outline-offset', '0px');
+    await expect(rowStatus).toHaveCSS('color', 'rgb(66, 70, 80)');
+    await expect.poll(async () => (await ringLeft(rowRetry)) - (await textRight(rowStatus))).toBeGreaterThan(0);
     // `Try again` fetches as a click on the row does; held in flight, the line reads `Loading…` and the root's live
     // line now speaks too (clipped: the row shows the words itself), the retry is gone so focus moves to the row's
     // button, and when the fetch fails once more both go back to the failure.
@@ -1931,7 +1933,9 @@ test.describe('explorer preview Framework view', () => {
     await expect(note).toHaveText('No matches in Triggers.');
     // The click is not silent: the row's words take the note's place, then stay out of sight.
     const customResources = foldRow(page, 'Custom Resources');
-    await expect(foldItem(page, 'Custom Resources').locator('.api-sidebar-row-status')).toContainText('Could not load this list.');
+    const customResourcesStatus = foldItem(page, 'Custom Resources').locator('.api-sidebar-row-status');
+    await expect(customResourcesStatus).toContainText('Could not load this list.');
+    await expect(customResourcesStatus).toHaveCSS('color', 'rgb(66, 70, 80)');
     await customResources.click();
     await expect(note).toHaveText(/^(Loading…|Could not load this list\.)$/);
     await expect(note).toHaveText('Could not load this list.');
@@ -2535,6 +2539,192 @@ test.describe('explorer preview Packages view', () => {
     await retry.click();
     await expect(item.getByRole('link', { name: 'Overview' })).toBeVisible();
     await expect(line).toHaveCount(0);
+  });
+
+  // The quiet ink of a loading or failure line, by mode.
+  const QUIET_INK = { light: 'rgb(66, 70, 80)', dark: 'rgb(164, 164, 173)' } as const;
+  const MODES = [
+    ['light', {}],
+    ['dark', { 'vitepress-theme-appearance': 'dark' }],
+  ] as const;
+
+  // Holds a chunk's request until the test releases it, then refuses it, so a line is measured loading and then failed.
+  const holdChunk = async (page: Page, chunk: RegExp) => {
+    const waiting: Array<() => void> = [];
+    await page.route(chunk, async (route) => {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return route.abort();
+    });
+    return async () => {
+      await expect.poll(() => waiting.length).toBeGreaterThan(0);
+      for (const resolve of waiting.splice(0)) resolve();
+    };
+  };
+
+  // A module row of the filtered list: its name has no count until its rows are here.
+  const filteredModule = (page: Page, name: string) =>
+    pkg(page, 'aws-cdk-lib')
+      .locator('.api-sidebar-item[data-package-module]')
+      .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}\\b`) }) });
+
+  // What a loading or failure line shares in the three places: its text starts at `anchor`'s text, it is in the quiet
+  // ink, and its retry's ring (outline offset 0) stays clear of the period before it. The drawer slides in, so the
+  // measurements are polled until both ends are taken at rest.
+  // Both edges are read in one evaluation, so a re-render between two reads cannot skew the difference.
+  const startGap = async (line: ReturnType<Page['locator']>, anchor: ReturnType<Page['locator']>) => {
+    const target = await anchor.elementHandle();
+    return line.evaluate((el, other) => {
+      const left = (node: Element) => {
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        let text = walker.nextNode();
+        while (text && !text.textContent!.trim()) text = walker.nextNode();
+        const range = document.createRange();
+        range.selectNodeContents(text ?? node);
+        return range.getBoundingClientRect().left;
+      };
+      return Math.abs(left(el) - left(other as Element));
+    }, target);
+  };
+  const expectStart = async (line: ReturnType<Page['locator']>, anchor: ReturnType<Page['locator']>) =>
+    expect.poll(() => startGap(line, anchor), { timeout: 15_000 }).toBeLessThanOrEqual(0.5);
+  const expectLoading = async (line: ReturnType<Page['locator']>, anchor: ReturnType<Page['locator']>, mode: 'light' | 'dark') => {
+    await expect(line).toHaveText('Loading…');
+    await expectStart(line, anchor);
+    await expect(line).toHaveCSS('color', QUIET_INK[mode]);
+  };
+  const expectFailed = async (
+    page: Page,
+    line: ReturnType<Page['locator']>,
+    anchor: ReturnType<Page['locator']>,
+    mode: 'light' | 'dark',
+  ) => {
+    await expect(line).toContainText('Could not load this list.');
+    await expectStart(line, anchor);
+    await expect(line).toHaveCSS('color', QUIET_INK[mode]);
+    const retry = line.getByRole('button', { name: 'Try again' });
+    // A key press switches to keyboard modality, so `:focus-visible` matches the focused retry.
+    await page.keyboard.press('Shift');
+    await retry.focus();
+    await expect(retry).toBeFocused();
+    await expect(retry).toHaveCSS('outline-style', 'solid');
+    await expect(retry).toHaveCSS('outline-offset', '0px');
+    await expect.poll(async () => (await ringLeft(retry)) - (await textRight(line))).toBeGreaterThan(0);
+  };
+
+  for (const [mode, stored] of MODES) {
+    test(`a package's own rows line starts under the package name, in the quiet ink, with the retry ring clear of the period in ${mode} mode`, async ({
+      page,
+    }) => {
+      const settle = await holdChunk(page, /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/);
+      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+      await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+      if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+      const lib = pkg(page, 'aws-cdk-lib');
+      const line = lib.locator(':scope > .api-sidebar-status');
+      const name = lib.locator('.api-sidebar-package-name');
+      await expectLoading(line, name, mode);
+      await expect(line).toHaveCSS('padding-top', '6px');
+      await expect(line).toHaveCSS('padding-bottom', '6px');
+      await settle();
+      await expectFailed(page, line, name, mode);
+      await expect(line).toHaveCSS('padding-top', '6px');
+    });
+
+    test(`an open module row line starts under the row label, in the quiet ink, with the retry ring clear of the period in ${mode} mode`, async ({
+      page,
+    }) => {
+      const settle = await holdChunk(page, /\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/);
+      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+      if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+      const sns = moduleRow(page, 'aws_sns');
+      await sns.click();
+      const item = moduleItem(page, 'aws_sns');
+      const line = item.locator(':scope > .api-sidebar-status');
+      const label = sns.locator('.api-sidebar-text');
+      await expectLoading(line, label, mode);
+      await expect(line).toHaveCSS('padding-top', '6px');
+      await expect(line).toHaveCSS('padding-bottom', '6px');
+      await settle();
+      await expectFailed(page, line, label, mode);
+    });
+
+    test(`a fold row line keeps its start under the row label, takes the quiet ink, and the retry ring is clear of the period in ${mode} mode`, async ({
+      page,
+    }) => {
+      // The filter's own fetch is refused; the retry's fetch is held, then refused, so the line is measured failed,
+      // loading and failed again.
+      let requests = 0;
+      const held: Array<() => void> = [];
+      await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, async (route) => {
+        requests += 1;
+        if (requests > 1) await new Promise<void>((resolve) => held.push(resolve));
+        return route.abort();
+      });
+      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+      if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+      await page.getByPlaceholder('Filter navigation…').fill('sns');
+      const item = filteredModule(page, 'aws_sns');
+      const line = item.locator(':scope > .api-sidebar-row-status');
+      const label = item.getByRole('button', { name: /^aws_sns\b/ }).locator('.api-sidebar-text');
+      await expectFailed(page, line, label, mode);
+      await expect(line).toHaveCSS('padding-top', '4px');
+      await line.getByRole('button', { name: 'Try again' }).click();
+      await expectLoading(line, label, mode);
+      await expect(line).toHaveCSS('padding-top', '4px');
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      for (const release of held.splice(0)) release();
+      await expectFailed(page, line, label, mode);
+    });
+  }
+
+  test('with the preview off, a fold row retry keeps the sidebar own ring offset', async ({ page }) => {
+    await page.route(/\/api-sidebar\/chunks\/sns\./, (route) => route.abort());
+    await open(page);
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('SNS');
+    const sns = page.getByRole('button', { name: 'SNS', exact: true });
+    const item = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: sns }).last();
+    const retry = item.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await page.keyboard.press('Shift');
+    await retry.focus();
+    await expect(retry).toBeFocused();
+    await expect(retry).toHaveCSS('outline-style', 'solid');
+    await expect(retry).toHaveCSS('outline-offset', '2px');
+  });
+
+  test.describe('in the drawer on a phone', () => {
+    test.use({ viewport: { width: 375, height: 760 } });
+
+    for (const [mode, stored] of MODES) {
+      test(`the package rows, open module and fold row lines keep their start, quiet ink and retry ring in ${mode} mode`, async ({
+        page,
+      }) => {
+        await page.route(/\/api-sidebar\/chunks\/(aws-cdk-lib|sns)\.[0-9a-f]{8}\.js$/, (route) => route.abort());
+        await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+        await page.locator('.VPLocalNav button.menu').click();
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        // A package's own rows.
+        const lib = pkg(page, 'aws-cdk-lib');
+        const own = lib.locator(':scope > .api-sidebar-status');
+        await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+        await expectFailed(page, own, lib.locator('.api-sidebar-package-name'), mode);
+        await expect(own).toHaveCSS('padding-top', '12px');
+        await expect(own).toHaveCSS('padding-bottom', '12px');
+        // An open module row.
+        const sns = moduleRow(page, 'aws_sns');
+        await sns.click();
+        const openLine = moduleItem(page, 'aws_sns').locator(':scope > .api-sidebar-status');
+        await expectFailed(page, openLine, sns.locator('.api-sidebar-text'), mode);
+        await expect(openLine).toHaveCSS('padding-top', '12px');
+        await expect(openLine).toHaveCSS('padding-bottom', '12px');
+        // A fold row of the filtered list.
+        await page.getByPlaceholder('Filter navigation…').fill('sns');
+        const foldItem = filteredModule(page, 'aws_sns');
+        const fold = foldItem.locator(':scope > .api-sidebar-row-status');
+        await expectFailed(page, fold, foldItem.getByRole('button', { name: /^aws_sns\b/ }).locator('.api-sidebar-text'), mode);
+        await expect(fold).toHaveCSS('padding-top', '12px');
+      });
+    }
   });
 
   test('the package heading stays pinned while its package scrolls, and an open module row pins under it', async ({

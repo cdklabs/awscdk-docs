@@ -478,13 +478,6 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   color: var(--explorer-sub);
 }
 
-/* The retry follows the period of `list.` 3.4px away, so the sidebar's 2px ring at a 2px offset reaches over the
-   period; at offset 0 the 2px ring's outer edge stays 1.4px clear of it. Scoped to the library's line: the
-   fold-row retry keeps the sidebar's own 2px offset. */
-.api-sidebar-library > .api-sidebar-status .api-sidebar-retry:focus-visible {
-  outline-offset: 0;
-}
-
 /* Fold rows (`Core`, a module): the name at 14px weight 600, the count at the right, and a module's id on a
    second line under the name, in the code font and the quieter ink. The id is a block inside the name span, so
    the button stays a single flex line (the caret and the count on the first text line, the nesting guide over the
@@ -606,4 +599,36 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
     padding-top: 12px;
     padding-bottom: 12px;
   }
+}
+
+/* The Packages view's loading/failure lines start under the text above them and use the view's `--explorer-sub`
+   ink (7:1 or more in both modes). A package's own rows line takes the package heading's left padding; an open
+   module row's line takes the 16px a fold row's line has, so it starts under the row's label and not under the
+   caret and guide line. The clipped live lines (`.api-sidebar-status-quiet`) keep their 0 padding. These rules set
+   only the left padding and ink: the vertical padding comes from `.api-sidebar-status` (6px) and the rule above
+   (12px below 960px). A fold row's line, in every list view (Services, Framework and Packages), takes its start
+   from `.api-sidebar-row-status`, so `.list-view .api-sidebar-row-status` sets only its ink. */
+.list-view .api-sidebar-package > .api-sidebar-status:not(.api-sidebar-status-quiet) {
+  padding-left: calc(max(var(--api-sidebar-depth, 0) - 1, 0) * var(--density-sidebar-indent) + 4px);
+  color: var(--explorer-sub);
+}
+
+.list-view .api-sidebar-item[data-package-module] > .api-sidebar-status:not(.api-sidebar-status-quiet):not(.api-sidebar-row-status) {
+  padding-left: calc(max(var(--api-sidebar-depth, 0) - 1, 0) * var(--density-sidebar-indent) + 16px);
+  color: var(--explorer-sub);
+}
+
+.list-view .api-sidebar-row-status {
+  color: var(--explorer-sub);
+}
+
+/* In these four lines the retry follows the period of `list.` closely enough that the sidebar's 2px ring at a 2px
+   offset reaches over the period (a 3.4px gap on the 13px package and module lines; the gap is narrower on the 12px
+   fold-row line). At offset 0 the 2px ring stays on the button and clear of the period. Each selector is scoped to
+   its own line and to the preview's list: with the preview off, a fold row's retry keeps the sidebar's 2px offset. */
+.list-view .api-sidebar-library > .api-sidebar-status .api-sidebar-retry:focus-visible,
+.list-view .api-sidebar-package > .api-sidebar-status .api-sidebar-retry:focus-visible,
+.list-view .api-sidebar-item[data-package-module] > .api-sidebar-status:not(.api-sidebar-row-status) .api-sidebar-retry:focus-visible,
+.list-view .api-sidebar-row-status .api-sidebar-retry:focus-visible {
+  outline-offset: 0;
 }
