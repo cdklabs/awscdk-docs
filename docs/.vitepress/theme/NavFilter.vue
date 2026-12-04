@@ -163,8 +163,14 @@ function onKeydown(e: KeyboardEvent) {
     </div>
     <!-- The list views' filter result: the rows shown and, as a button that opens the menu, the matches the
          Filter settings hide. Live, so a change of text or settings is announced; the region is mounted empty
-         beforehand, since one inserted with its text already in it is not reliably read. -->
-    <p v-if="showsFilterSettings" class="filter-status-line" role="status">
+         beforehand, since one inserted with its text already in it is not reliably read. Busy while chunks still
+         land, so the count is announced once it is final. -->
+    <p
+      v-if="showsFilterSettings"
+      class="filter-status-line"
+      role="status"
+      :aria-busy="resultStatus && !resultStatus.settled ? 'true' : undefined"
+    >
       <template v-if="resultStatus">
         <span>{{ resultStatus.shown }} {{ resultStatus.shown === 1 ? "match" : "matches" }}</span>
         <button

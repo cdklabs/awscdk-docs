@@ -236,6 +236,17 @@ describe('API page layout', () => {
         }
       });
 
+      test('under the default settings Values and tools keeps every member, RemovalPolicy included', () => {
+        const tree = frameworkViewTree(loadedTree(), FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
+        const view = withFilterSettings(tree, DEFAULT_FILTER_SETTINGS, '/none');
+        const core = view[0].items!.find((node) => node.text === 'Core')!;
+        const values = core.items!.find((node) => node.text === 'Values and tools')!;
+        const group = FRAMEWORK_CORE_GROUPS.find((g) => g.title === 'Values and tools')!;
+        expect(values.items!.map((row) => row.text)).toEqual([...group.members]);
+        expect(values.count).toBe(group.members.length);
+        expect(core.count).toBe(typeRows(core.items!));
+      });
+
       test('no module of the main library is missing from the data file', () => {
         // A new `aws-cdk-lib` module that is not a service must be added to FRAMEWORK_MODULES on purpose.
         const tree = loadedTree();

@@ -7,7 +7,7 @@
  * top-level section.
  */
 
-import { ConstructLevel } from './constructs.js';
+import { ConstructLevel, RESOURCE_BASE_FQN } from './constructs.js';
 import { FRAMEWORK_NAV, FrameworkNav } from './framework-nav.js';
 import { DEFAULT_LANGUAGE, Language, translateTypeName } from './languages.js';
 import { assemblyDocId, moduleReadmeLink } from './links.js';
@@ -1060,11 +1060,15 @@ function withCoverage(members: SidebarEntry[]): SidebarEntry[] {
 
 /**
  * Coverage for a flat section, which is not split into resource groups: an L1 is covered only when an L2 shares its
- * resource group key (`resourceKeys`), so `CfnOutput` in Core is not covered by `Stack`.
+ * resource group key (`resourceKeys`), so `CfnOutput` in Core is not covered by `Stack`. The L2 base `Resource`
+ * wraps no resource, so it covers nothing (`CfnResource` shares its stem).
  */
 function withResourceCoverage(entries: SidebarEntry[]): SidebarEntry[] {
   const { keyOf } = resourceKeys(entries.filter(isConstructKind));
-  const coveredKeys = new Set(entries.filter((e) => isConstructKind(e) && e.level === 'L2').map(keyOf));
+  const isBase = (e: SidebarEntry) => !e.submodule && `${e.assemblyName}.${e.name}` === RESOURCE_BASE_FQN;
+  const coveredKeys = new Set(
+    entries.filter((e) => isConstructKind(e) && e.level === 'L2' && !isBase(e)).map(keyOf),
+  );
   return entries.map((e) =>
     isConstructKind(e) && e.level === 'L1' && coveredKeys.has(keyOf(e)) ? { ...e, covered: true } : e,
   );

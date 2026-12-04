@@ -221,6 +221,21 @@ test.describe('ranked filter results', () => {
     await expect(page.getByRole('navigation', { name: 'Services', exact: true }).locator('mark.api-sidebar-mark').first()).toHaveText(/queue/i);
   });
 
+  test('the status line stays busy until every chunk the filter needs is in', async ({ page }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api-sidebar\/chunks\/codestar\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await filter(page).fill('queue');
+    await expect(status(page)).toContainText(/^\d+ match(es)?/);
+    await expect(status(page)).toHaveAttribute('aria-busy', 'true');
+    release();
+    await expect(status(page)).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
+  });
+
   test('when the settings hide every match, only the status line speaks', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     // QueueEncryption is an enum, a helper type the defaults hide, and no other row holds the word.

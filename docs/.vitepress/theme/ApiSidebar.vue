@@ -12,6 +12,7 @@ import {
   frameworkChunks,
   frameworkListFailed,
   frameworkViewTree,
+  isUnloadedChunk,
   groupKeys,
   loadApiSidebar,
   normalizePath,
@@ -471,10 +472,23 @@ function showInPackages(): void {
   setExplorerView("packages");
   nextTick(() => rootEl.value?.closest(".VPSidebar")?.querySelector<HTMLElement>(".nav-filter-input")?.focus());
 }
+// Every chunk the filter fetches is in the ranked tree or failed, so the counts no longer climb.
+const filterChunksSettled = computed(() => {
+  const tree = rankTree.value;
+  const wanted = new Set(frameworkView.value ? frameworkChunks(tree) : chunkNames(tree));
+  const failed = failedChunks.value;
+  const pending = (nodes: readonly ApiSidebarNode[]): boolean =>
+    nodes.some(
+      (node) =>
+        (node.chunk !== undefined && wanted.has(node.chunk) && isUnloadedChunk(node) && !failed.has(node.chunk)) ||
+        (node.items !== undefined && pending(node.items)),
+    );
+  return !pending(tree);
+});
 watch(
-  [rankedList, morePackageResults],
-  ([ranked, more]) => {
-    filterResultStatus.value = ranked ? { shown: ranked.shown, hidden: ranked.hidden, more } : undefined;
+  [rankedList, morePackageResults, filterChunksSettled],
+  ([ranked, more, settled]) => {
+    filterResultStatus.value = ranked ? { shown: ranked.shown, hidden: ranked.hidden, more, settled } : undefined;
   },
   { immediate: true },
 );

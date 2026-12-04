@@ -1728,10 +1728,13 @@ describe('construct level on sidebar leaves', () => {
       core('CfnOutput', 'L1'),
       core('CfnStack', 'L1', 'AWS::CloudFormation::Stack'),
       core('NestedStack', 'L2', 'AWS::CloudFormation::Stack'),
+      core('Resource', 'L2'),
+      core('CfnResource', 'L1'),
     ], []));
     const covered = (name: string) => rows.find((row) => row.text === name && row.link)?.covered;
     expect(covered('CfnOutput')).toBeUndefined();
     expect(covered('CfnStack')).toBe(true);
+    expect(covered('CfnResource')).toBeUndefined();
   });
 
   test('in a section of one resource the L1 is covered by its L2, and with no L2 it is not', () => {

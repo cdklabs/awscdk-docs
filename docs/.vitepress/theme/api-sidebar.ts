@@ -846,11 +846,13 @@ export function frameworkCoreItems(
   const grouped = new Set<ApiSidebarNode>();
   const groupNodes: ApiSidebarNode[] = [];
   for (const group of groups) {
-    const members = group.members
+    const found = group.members
       .map((name) => byId.get(`${CDK_LIB}.${name}`))
       .filter((row): row is ApiSidebarNode => row !== undefined);
-    if (members.length === 0) continue;
-    for (const row of members) grouped.add(row);
+    if (found.length === 0) continue;
+    for (const row of found) grouped.add(row);
+    // A hand-picked member is one readers look for first, so the helper-type setting never hides it.
+    const members = found.map((row) => (row.helper ? (({ helper: _helper, ...rest }) => rest)(row) : row));
     groupNodes.push({ text: group.title, part: true, count: members.length, items: members });
   }
   const constructs = rows.constructs.filter((row) => !grouped.has(row));
