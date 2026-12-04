@@ -14,14 +14,29 @@ import {
   unlistedFrameworkModules,
   withChunk,
   type ApiSidebarNode,
+  servicesViewTree,
+  withFilterSettings,
+  rankedListView,
+  normalizePath,
 } from '../docs/.vitepress/theme/api-sidebar.js';
+import { moreResults } from '../docs/.vitepress/theme/explorer-filter-results';
+import {
+  DEFAULT_FILTER_SETTINGS,
+  FilterSettings,
+  keepsFact,
+  keepsRow,
+} from '../docs/.vitepress/theme/explorer-filter-settings';
 import { assetHash } from '../src/docgen/asset-hash.js';
 import { generateDocs } from '../src/docgen/index.js';
 import { renderExpandableProps, renderTypeMetadata, TypeMetadataRow } from '../src/docgen/layout.js';
 import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from '../src/framework-view.js';
-import { constructCount } from '../src/sidebar-rows.js';
+import { constructCount, decodeFactCounts, serviceRows, sumFactCounts } from '../src/sidebar-rows.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
+// Gzip growth the filter facts may add: the row facts to the chunks (largest and all), the Services `facts` to the
+// skeleton. The ADR holds the figures measured on the full module set.
+const FACTS_CHUNK_FACTOR = 1.05;
+const SERVICE_FACTS_FACTOR = 1.08;
 
 /**
  * Strip CSS comments before any selector lookup. A selector named in the prose
@@ -110,27 +125,43 @@ describe('API page layout', () => {
       expect(sections.every((s: any) => s.items === undefined && typeof s.chunk === 'string')).toBe(true);
       expect(new Set(sections.map((s: any) => s.chunk)).size).toBe(sections.length);
       // Putting every chunk back yields exactly the canonical tree. The skeleton's own additions come off first:
-      // the package table on the first root, and the construct `count` on every Services section (the Explorer's
-      // Services view shows it on a closed row); Framework sections carry none; and the module row counts on every
-      // section (the Explorer's Packages view shows them before any chunk is loaded).
+      // the package table on the first root, and the construct `facts` on every Services section (the Explorer's
+      // Services view counts them on a closed row); Framework sections carry none; and the module `moduleFacts` on
+      // every section (the Explorer's Packages view counts them before any chunk is loaded).
       const rebuilt = skeleton.map(({ packageModules: _packageModules, ...root }: any) => ({
         ...root,
-        items: root.items.map(({ chunk, count: _count, moduleRows: _moduleRows, ...section }: any) => ({
+        items: root.items.map(({ chunk, facts: _facts, moduleFacts: _moduleFacts, ...section }: any) => ({
           ...section,
           items: JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', chunk), 'utf-8')),
         })),
       }));
       expect(rebuilt).toEqual(generated);
-      expect(skeleton[0].items.every((s: any) => s.count === undefined)).toBe(true);
-      expect(skeleton[1].items.every((s: any) => typeof s.count === 'number' && s.count >= 0)).toBe(true);
+      expect(skeleton[0].items.every((s: any) => s.facts === undefined)).toBe(true);
+      expect(skeleton[1].items.every((s: any) => typeof s.facts === 'string')).toBe(true);
       // The count is the number of construct rows the client lists once the chunk is open: the rows of the
       // `Constructs` part the Services view builds from the generated chunk (none for a service without one).
       // Docgen and the client share the rule (src/sidebar-rows.ts); this pins the two on the generated data.
       for (const section of skeleton[1].items) {
         const items = JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', section.chunk), 'utf-8'));
         const listed = serviceViewItems(items).find((node: any) => node.text === 'Constructs')?.count ?? 0;
-        expect(section.count).toBe(listed);
-        expect(section.count).toBe(constructCount(items));
+        const count = sumFactCounts(decodeFactCounts(section.facts));
+        expect(count).toBe(listed);
+        expect(count).toBe(constructCount(items));
+      }
+    });
+
+    test('a closed service counts the constructs each construct setting keeps, as the open list does', () => {
+      const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
+      const s3 = skeleton[1].items.find((section: any) => section.text === 'S3');
+      const items = JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', s3.chunk), 'utf-8'));
+      const constructs = serviceRows(items).constructs;
+      const base: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, deprecated: true };
+      const expected = { 'all': 16, 'l2': 6, 'l2-or-uncovered-l1': 14 } as const;
+      for (const [setting, n] of Object.entries(expected)) {
+        const settings: FilterSettings = { ...base, constructs: setting as FilterSettings['constructs'] };
+        const closed = sumFactCounts(decodeFactCounts(s3.facts), (key) => keepsFact(key, settings));
+        const open = constructs.filter((row: any) => keepsRow(row, undefined, settings)).length;
+        expect([setting, closed, open]).toEqual([setting, n, n]);
       }
     });
 
@@ -205,6 +236,17 @@ describe('API page layout', () => {
         }
       });
 
+      test('under the default settings Values and tools keeps every member, RemovalPolicy included', () => {
+        const tree = frameworkViewTree(loadedTree(), FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
+        const view = withFilterSettings(tree, DEFAULT_FILTER_SETTINGS, '/none');
+        const core = view[0].items!.find((node) => node.text === 'Core')!;
+        const values = core.items!.find((node) => node.text === 'Values and tools')!;
+        const group = FRAMEWORK_CORE_GROUPS.find((g) => g.title === 'Values and tools')!;
+        expect(values.items!.map((row) => row.text)).toEqual([...group.members]);
+        expect(values.count).toBe(group.members.length);
+        expect(core.count).toBe(typeRows(core.items!));
+      });
+
       test('no module of the main library is missing from the data file', () => {
         // A new `aws-cdk-lib` module that is not a service must be added to FRAMEWORK_MODULES on purpose.
         const tree = loadedTree();
@@ -254,7 +296,7 @@ describe('API page layout', () => {
       test('the skeleton carries a row count and a chunk for every module', () => {
         const sections = readSkeleton().flatMap((root) => root.items!);
         for (const section of sections) {
-          expect(section.moduleRows).toHaveLength(section.modules!.length);
+          expect(section.moduleFacts).toHaveLength(section.modules!.length);
           expect(typeof section.chunk).toBe('string');
         }
         // A module id is listed by exactly one section, so its rows sit in exactly one chunk.
@@ -297,6 +339,206 @@ describe('API page layout', () => {
           }
         });
       });
+
+      // Every combination of the four filter settings.
+      const everySetting: FilterSettings[] = (['all', 'l2', 'l2-or-uncovered-l1'] as const).flatMap((constructs) =>
+        [false, true].flatMap((deprecated) =>
+          [false, true].flatMap((experimental) =>
+            [false, true].map((helperTypes) => ({ constructs, deprecated, experimental, helperTypes })),
+          ),
+        ),
+      );
+
+      test('under every filter setting, a closed row counts the rows its open list shows', () => {
+        const tree = loadedTree();
+        const skeleton = readSkeleton();
+        for (const settings of everySetting) {
+          const label = JSON.stringify(settings);
+          // Services: a closed service counts the constructs its open `Constructs` part lists.
+          const closedServices = withFilterSettings(servicesViewTree(skeleton), settings, '/none');
+          const openServices = withFilterSettings(servicesViewTree(tree), settings, '/none');
+          openServices.forEach((service, index) => {
+            const constructs = service.items!.find((node) => node.text === 'Constructs')?.items?.length ?? 0;
+            expect([label, service.text, closedServices[index].count]).toEqual([label, service.text, constructs]);
+            expect(service.count).toBe(constructs);
+          });
+          // Packages: a closed heading and module row count the type rows their open lists show.
+          const closed = withFilterSettings(packagesViewTree(skeleton), settings, '/none');
+          const open = withFilterSettings(packagesViewTree(tree), settings, '/none');
+          open.forEach((pkg, index) => {
+            expect([label, pkg.text, closed[index].count]).toEqual([label, pkg.text, typeRowCount(pkg.items!)]);
+            for (const row of pkg.items!.find((node) => node.text === 'Modules')?.items ?? []) {
+              expect([label, row.text, row.count]).toEqual([label, row.text, typeRowCount(row.items!)]);
+            }
+          });
+          // Framework: a fold row counts the rows it shows, and a kind group with no row left is gone.
+          for (const library of withFilterSettings(
+            frameworkViewTree(tree, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES),
+            settings,
+            '/none',
+          )) {
+            const check = (nodes: readonly ApiSidebarNode[]): void => {
+              for (const node of nodes) {
+                if (node.kindGroup) expect(typeRowCount(node.items!)).toBeGreaterThan(0);
+                if (node.typeCount || node.kindGroup) expect(node.count).toBe(typeRowCount(node.items ?? []));
+                check(node.items ?? []);
+              }
+            };
+            check(library.items ?? []);
+          }
+        }
+      });
+
+      test('the defaults hide helper types and deprecated rows; the current page keeps its row, tagged', () => {
+        const tree = loadedTree();
+        const leaves = (nodes: readonly ApiSidebarNode[], group?: string): { node: ApiSidebarNode; group?: string }[] =>
+          nodes.flatMap((node) =>
+            node.items ? leaves(node.items, node.kindGroup ? node.text : group) : [{ node, group }],
+          );
+        const view = withFilterSettings(servicesViewTree(tree), DEFAULT_FILTER_SETTINGS, '/none');
+        const rows = leaves(view);
+        expect(rows.some(({ node }) => node.stability === 'deprecated')).toBe(false);
+        expect(
+          rows.some(({ node, group }) => group === 'Others' && ['struct', 'interface', 'enum', 'cfn-property'].includes(node.kind!)),
+        ).toBe(false);
+        expect(rows.some(({ group }) => group === 'Mixins')).toBe(true);
+        // A struct page the defaults hide still shows in its open service, tagged.
+        const hidden = leaves(servicesViewTree(tree)).find(({ node, group }) => group === 'Others' && node.kind === 'struct' && node.link)!;
+        const current = leaves(withFilterSettings(servicesViewTree(tree), DEFAULT_FILTER_SETTINGS, normalizePath(hidden.node.link!, '/')))
+          .filter(({ node }) => node.link === hidden.node.link);
+        expect(current.map(({ node }) => node.filteredOut)).toEqual([true]);
+      });
+
+      test('a page change rebuilds only the service that holds the page row', () => {
+        const view = servicesViewTree(loadedTree());
+        const sqs = view.find((node) => node.text === 'SQS')!;
+        const sns = view.find((node) => node.text === 'SNS')!;
+        const pageIn = (service: ApiSidebarNode) =>
+          normalizePath(rowsOf(service).find((row) => row.link)!.link!, '/');
+        const rowsOf = (node: ApiSidebarNode): ApiSidebarNode[] => (node.items ?? []).flatMap((child) => (child.items ? rowsOf(child) : [child]));
+        const onSqs = withFilterSettings(view, DEFAULT_FILTER_SETTINGS, pageIn(sqs));
+        const onSns = withFilterSettings(view, DEFAULT_FILTER_SETTINGS, pageIn(sns));
+        const index = (name: string) => view.findIndex((node) => node.text === name);
+        const others = view.map((node, i) => i).filter((i) => i !== index('SQS') && i !== index('SNS'));
+        expect(onSqs.length).toBe(onSns.length);
+        expect(others.every((i) => onSqs[i] === onSns[i])).toBe(true);
+        expect(onSqs[index('SQS')]).not.toBe(onSns[index('SQS')]);
+      });
+
+      describe('ranked filter results', () => {
+        const everything: FilterSettings = { constructs: 'all', deprecated: true, experimental: true, helperTypes: true };
+        const rows = (nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] =>
+          nodes.flatMap((node) => (node.items ? rows(node.items) : [node]));
+
+        test('s3 bucket in Services: S3 first with Bucket first; every row holds the name word; counts add up', () => {
+          const tree = loadedTree();
+          const view = rankedListView(servicesViewTree(tree, true), 's3 bucket', DEFAULT_FILTER_SETTINGS);
+          expect(view.nodes[0].text).toBe('S3');
+          expect(view.nodes[0].items![0].text).toBe('Bucket');
+          // Result rows show their owner-qualified name, which holds every name word.
+          expect(rows(view.nodes).every((row) => row.text.toLowerCase().includes('bucket'))).toBe(true);
+          expect(view.nodes.map((group) => group.count)).toEqual(view.nodes.map((group) => group.items!.length));
+          expect(rows(view.nodes)).toHaveLength(view.shown);
+          // The hidden count is the matches the defaults hide: every match minus the rows shown.
+          const all = rankedListView(servicesViewTree(tree, true), 's3 bucket', everything);
+          expect(all.hidden).toBe(0);
+          expect(view.hidden).toBe(all.shown - view.shown);
+          expect(view.hidden).toBeGreaterThan(0);
+        });
+
+        test('Overview rows never match, and a deprecated match sorts after the others of its group', () => {
+          const tree = loadedTree();
+          // The name of a deprecated row, so the text matches at least one deprecated row.
+          const word = rows(servicesViewTree(tree, true)).find((row) => row.stability === 'deprecated')!.text.toLowerCase();
+          const view = rankedListView(servicesViewTree(tree, true), word, everything);
+          expect(rows(view.nodes).some((row) => !row.kind && row.text === 'Overview')).toBe(false);
+          // Some match is deprecated, so the order below is really checked.
+          expect(rows(view.nodes).some((row) => row.stability === 'deprecated')).toBe(true);
+          for (const group of view.nodes) {
+            const deprecated = group.items!.map((row) => row.stability === 'deprecated');
+            expect(deprecated).toEqual([...deprecated].sort((a, b) => Number(a) - Number(b)));
+          }
+        });
+
+        test("Packages: a package's own matches come first under its heading; a word that names a package keeps it whole", () => {
+          const tree = loadedTree();
+          const view = rankedListView(packagesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);
+          const lib = view.nodes.find((node) => node.text === 'aws-cdk-lib')!;
+          const firstFold = lib.items!.findIndex((node) => node.items !== undefined);
+          expect(lib.items!.slice(firstFold).every((node) => node.items !== undefined)).toBe(true);
+          expect(lib.count).toBe(rows(lib.items!).length);
+          // The whole codestar package under the defaults: every row the settings keep.
+          const named = rankedListView(packagesViewTree(tree, true), 'aws-codestar-alpha', DEFAULT_FILTER_SETTINGS);
+          expect(named.nodes.map((node) => node.text)).toEqual(['@aws-cdk/aws-codestar-alpha']);
+          const codestar = named.nodes[0];
+          const whole = withFilterSettings(packagesViewTree(tree, true), DEFAULT_FILTER_SETTINGS, '/none')
+            .find((node) => node.text === codestar.text)!;
+          expect(rows(codestar.items!).map((row) => row.link)).toEqual(
+            rows(whole.items!).filter((row) => row.kind).map((row) => row.link),
+          );
+          // With deprecated rows shown, a named package's lists still put them last.
+          const wholeLib = rankedListView(packagesViewTree(tree, true), 'aws-cdk-lib', everything).nodes
+            .find((node) => node.text === 'aws-cdk-lib')!;
+          const lists = [
+            wholeLib.items!.filter((node) => !node.items),
+            ...wholeLib.items!.filter((node) => node.items).map((node) => node.items!),
+          ];
+          expect(lists.some((list) => list.some((row) => row.stability === 'deprecated'))).toBe(true);
+          for (const list of lists) {
+            const deprecated = list.map((row) => row.stability === 'deprecated');
+            expect(deprecated).toEqual([...deprecated].sort((a, b) => Number(a) - Number(b)));
+          }
+        });
+
+        test("Packages: a module's whole id keeps every row of it, and its service's name keeps its interfaces", () => {
+          const tree = loadedTree();
+          const lib = (text: string) =>
+            rankedListView(packagesViewTree(tree, true), text, everything).nodes.find((node) => node.text === 'aws-cdk-lib')!;
+          const modulesOf = (heading: ApiSidebarNode) => heading.items!.filter((node) => node.items).map((node) => node.text);
+          // The flat tree lists each module as one fold row under its package heading.
+          const s3 = packagesViewTree(tree, true)
+            .find((node) => node.text === 'aws-cdk-lib')!
+            .items!.find((node) => node.text === 'aws_s3' && node.items)!;
+          const named = lib('aws_s3').items!.find((node) => node.text === 'aws_s3')!;
+          expect(named.items!.length).toBe(rows(s3.items!).filter((row) => row.kind).length);
+          expect(modulesOf(lib('s3'))).toEqual(expect.arrayContaining(['aws_s3', 'interfaces.aws_s3']));
+        });
+
+        test('events names the Events service in Services, which keeps every row of it', () => {
+          const tree = loadedTree();
+          const view = rankedListView(servicesViewTree(tree, true), 'events', DEFAULT_FILTER_SETTINGS);
+          const events = view.nodes[0];
+          expect(events.text).toBe('Events');
+          const whole = withFilterSettings(servicesViewTree(tree, true), DEFAULT_FILTER_SETTINGS, '/none')
+            .find((node) => node.text === 'Events')!;
+          expect(new Set(rows(events.items!).map((row) => row.link))).toEqual(
+            new Set(rows(whole.items!).filter((row) => row.kind).map((row) => row.link)),
+          );
+        });
+
+        test('events names no Packages module, so every result row holds the word', () => {
+          const tree = loadedTree();
+          const view = rankedListView(packagesViewTree(tree, true), 'events', everything);
+          expect(view.shown).toBeGreaterThan(0);
+          expect(rows(view.nodes).every((row) => row.text.toLowerCase().includes('events'))).toBe(true);
+        });
+
+        test('the end line counts the Packages rows the Services view does not show', () => {
+          const tree = loadedTree();
+          const services = rankedListView(servicesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);
+          const packages = rankedListView(packagesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);
+          // A word that names no group matches by row name in every view, and Packages lists every page once.
+          expect([...services.links].every((link) => packages.links.has(link))).toBe(true);
+          expect(moreResults(services.links, [...packages.links])).toBe(packages.links.size - services.links.size);
+          const framework = rankedListView(
+            frameworkViewTree(tree, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, true),
+            'stack',
+            DEFAULT_FILTER_SETTINGS,
+          );
+          const stackPackages = rankedListView(packagesViewTree(tree, true), 'stack', DEFAULT_FILTER_SETTINGS);
+          expect(moreResults(framework.links, [...stackPackages.links])).toBeGreaterThan(0);
+        });
+      });
     });
 
     test('skeleton metadata stays within its gzip limits', () => {
@@ -304,16 +546,16 @@ describe('API page layout', () => {
       const gzip = (value: unknown): number => gzipSync(JSON.stringify(value)).length;
       // Each field is bounded against a baseline with the other stripped too, so neither gives the other headroom.
       // The Packages view's module row counts ride in the same skeleton every reader downloads.
-      const withoutModuleRows = skeleton.map((root: any) => ({
+      const withoutModuleFacts = skeleton.map((root: any) => ({
         ...root,
-        items: root.items.map(({ moduleRows: _moduleRows, ...section }: any) => section),
+        items: root.items.map(({ moduleFacts: _moduleFacts, ...section }: any) => section),
       }));
-      const withoutBoth = withoutModuleRows.map(({ packageModules: _packageModules, ...root }: any) => root);
-      expect(gzip(withoutModuleRows)).toBeLessThanOrEqual(gzip(withoutBoth) * 1.1);
+      const withoutBoth = withoutModuleFacts.map(({ packageModules: _packageModules, ...root }: any) => root);
+      expect(gzip(withoutModuleFacts)).toBeLessThanOrEqual(gzip(withoutBoth) * 1.1);
       // The module row counts are bounded per module id. The per-id cost varies with the package mix, and this
       // four-package build is the only one checked; the ADR holds the measured figures.
       const moduleIds = skeleton.flatMap((root: any) => root.items).flatMap((section: any) => section.modules ?? []);
-      expect((gzip(skeleton) - gzip(withoutModuleRows)) / moduleIds.length).toBeLessThanOrEqual(1.9);
+      expect((gzip(skeleton) - gzip(withoutModuleFacts)) / moduleIds.length).toBeLessThanOrEqual(3.5);
 
       const chunksDir = join(publicDir, 'api-sidebar', 'chunks');
       const sizes = readdirSync(chunksDir).map((file) => {
@@ -322,10 +564,25 @@ describe('API page layout', () => {
           ...node,
           ...(items ? { items: strip(items) } : {}),
         }));
-        return { full: gzip(chunk), base: gzip(strip(chunk)) };
+        // The row filter facts are bounded on their own, against a baseline without them and with everything else.
+        const stripFacts = (nodes: any[]): any[] =>
+          nodes.map(({ stability: _s, covered: _c, helper: _h, items, ...node }) => ({
+            ...node,
+            ...(items ? { items: stripFacts(items) } : {}),
+          }));
+        return { full: gzip(chunk), base: gzip(strip(chunk)), withoutFacts: gzip(stripFacts(chunk)) };
       });
       const largest = sizes.reduce((left, right) => right.full > left.full ? right : left);
       expect(largest.full).toBeLessThanOrEqual(largest.base * 1.1);
+      const total = (key: 'full' | 'withoutFacts') => sizes.reduce((sum, size) => sum + size[key], 0);
+      expect(largest.full).toBeLessThanOrEqual(largest.withoutFacts * FACTS_CHUNK_FACTOR);
+      expect(total('full')).toBeLessThanOrEqual(total('withoutFacts') * FACTS_CHUNK_FACTOR);
+      // The Services `facts` strings ride in the skeleton too.
+      const withoutServiceFacts = skeleton.map((root: any) => ({
+        ...root,
+        items: root.items.map(({ facts: _facts, ...section }: any) => section),
+      }));
+      expect(gzip(skeleton)).toBeLessThanOrEqual(gzip(withoutServiceFacts) * SERVICE_FACTS_FACTOR);
     });
 
     test('a section names the page stems it owns so the client can pick its chunk from the page path', () => {
@@ -1488,5 +1745,36 @@ describe('renderTypeMetadata', () => {
     const [html] = renderTypeMetadata([{ label: 'A & B', value: '<code>x &amp; y</code>' }]);
     expect(html).toContain('<th class="type-metadata-label" scope="row">A &amp; B</th>');
     expect(html).toContain('<td class="type-metadata-value"><code>x &amp; y</code></td>');
+  });
+});
+
+describe('withFilterSettings row order', () => {
+  test("deprecated rows go after the other rows, and a kind group's Type index row stays last", () => {
+    const everything: FilterSettings = { constructs: 'all', deprecated: true, experimental: true, helperTypes: true };
+    const group: ApiSidebarNode = {
+      text: 'Others',
+      kindGroup: true,
+      items: [
+        { text: 'Old', kind: 'class', link: '/old', stability: 'deprecated' },
+        { text: 'New', kind: 'class', link: '/new' },
+        { text: 'Type index', link: '/index' },
+      ],
+    };
+    const [shown] = withFilterSettings([{ text: 'Service', items: [group] }], everything, '/none');
+    expect(shown.items![0].items!.map((row) => row.text)).toEqual(['New', 'Old', 'Type index']);
+  });
+
+  test('a kind-less row ahead of the first type row keeps its place', () => {
+    const everything: FilterSettings = { constructs: 'all', deprecated: true, experimental: true, helperTypes: true };
+    const list: ApiSidebarNode = {
+      text: 'aws_s3',
+      items: [
+        { text: 'Overview', link: '/overview' },
+        { text: 'Old', kind: 'class', link: '/old', stability: 'deprecated' },
+        { text: 'New', kind: 'class', link: '/new' },
+      ],
+    };
+    const [shown] = withFilterSettings([list], everything, '/none');
+    expect(shown.items!.map((row) => row.text)).toEqual(['Overview', 'New', 'Old']);
   });
 });

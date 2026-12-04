@@ -1,0 +1,195 @@
+// How the Explorer's list views match, group and rank rows while the reader types. Pure: the views hand in their
+// groups (a service, a framework module, a package's module) with their rows and read back the ranked result.
+
+/** A row a group offers to the filter. */
+export interface ResultRow {
+  /** The full, owner-qualified name (`ObjectCreated.Bucket`), which the words are matched against. */
+  readonly name: string;
+  readonly deprecated?: boolean;
+  /** Whether the filter settings show the row. A match they hide is counted, not shown. */
+  readonly kept: boolean;
+}
+
+export interface ResultGroup<R extends ResultRow> {
+  /** The name the view shows for the group (`S3 Express`, `aws_s3_assets`). */
+  readonly name: string;
+  /** Other names the group answers to: a Framework module's id under its label (`assertions` under `Testing`). */
+  readonly aliases?: readonly string[];
+  readonly rows: readonly R[];
+}
+
+/** One group of the result: its rows ranked, and why the group sits where it does (1 is first). */
+export interface RankedGroup<R extends ResultRow> {
+  readonly name: string;
+  readonly rows: R[];
+  readonly rank: 1 | 2 | 3 | 4;
+}
+
+export interface FilterResult<R extends ResultRow> {
+  readonly groups: RankedGroup<R>[];
+  /** The rows shown. */
+  readonly shown: number;
+  /** The matching rows the filter settings hide. */
+  readonly hidden: number;
+}
+
+// One collator for every comparison: `localeCompare` with options builds one per call.
+const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+const compare = (a: string, b: string): number => collator.compare(a, b);
+
+// Row names repeat on every keystroke and every chunk landing; their lowercase forms are kept.
+const lowered = new Map<string, string>();
+function lowerName(name: string): string {
+  let value = lowered.get(name);
+  if (value === undefined) {
+    value = name.toLowerCase();
+    lowered.set(name, value);
+  }
+  return value;
+}
+
+/** The words of the filter text: lowercased, split at spaces. */
+export function filterWords(text: string): string[] {
+  return text.toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/**
+ * A group name's parts: lowercased, a leading `interfaces.` and then a leading `aws_` or `aws-` dropped, split at
+ * spaces, `_`, `.` and `-`. So a Packages module `interfaces.aws_s3` has the parts `s3`, like `aws_s3`.
+ */
+export function groupNameParts(name: string): string[] {
+  return name
+    .toLowerCase()
+    .replace(/^interfaces\./, '')
+    .replace(/^aws[_-]/, '')
+    .split(/[\s_.-]+/)
+    .filter(Boolean);
+}
+
+/**
+ * Words that name a structural submodule in the Packages view (`interfaces.aws_s3`, `aws_s3.mixins`, a bare `mixins`
+ * module, `aws_events`): there they name no group, or hundreds of modules would match. The Services and Framework
+ * views have no such modules, so there `events` still names the Events service.
+ */
+export const STRUCTURAL_WORDS: ReadonlySet<string> = new Set(['interfaces', 'mixins', 'events']);
+const NO_WORDS: ReadonlySet<string> = new Set();
+
+/** The words a group name answers to: its whole lowercased name (`aws_s3`, `interfaces.aws_s3`) and its first part. */
+function nameKeys(name: string): string[] {
+  return [name.toLowerCase(), groupNameParts(name)[0]].filter((key): key is string => !!key);
+}
+
+/** Whether one of the named words names a group by this name: its whole name or its first part. */
+export function namesGroup(name: string, named: ReadonlySet<string>): boolean {
+  return nameKeys(name).some((key) => named.has(key));
+}
+
+/**
+ * The words that name a group of the view: its whole name (`s3` for `S3`) or the first part of it (`S3 Express`).
+ * A word in `excluded` names no group (the Packages view passes `STRUCTURAL_WORDS`).
+ */
+export function groupWords(
+  words: readonly string[],
+  groupNames: readonly string[],
+  excluded: ReadonlySet<string> = NO_WORDS,
+): Set<string> {
+  const keys = new Set(groupNames.flatMap(nameKeys));
+  return new Set(words.filter((word) => keys.has(word) && !excluded.has(word)));
+}
+
+function groupRank(names: readonly string[], named: ReadonlySet<string>, holdsExact: boolean): 1 | 2 | 3 | 4 {
+  const whole = (name: string) => {
+    const parts = groupNameParts(name);
+    return named.has(name.toLowerCase()) || (parts.length === 1 && named.has(parts[0]));
+  };
+  if (names.some(whole)) return 1;
+  if (names.some((name) => named.has(groupNameParts(name)[0] ?? ''))) return 2;
+  return holdsExact ? 3 : 4;
+}
+
+/**
+ * Match, group and rank the rows of a view. With name words (words that name no group), a row matches when its full
+ * name holds every name word, in any group. With group words only, every row of a group a word names matches, and
+ * elsewhere a row matches when its name holds every word. Rows rank not deprecated first, then the exact name, then
+ * names that start with the first name word, then the rest, each part A to Z. Groups rank by a group word that is
+ * their whole name, then by one that is their first part, then by holding an exact name, then the rest, A to Z.
+ */
+export function rankResults<R extends ResultRow>(
+  text: string,
+  groups: readonly ResultGroup<R>[],
+  /**
+   * The group words of the whole view (`groupWords`), when `groups` is only part of it: the words that name any
+   * group of the view, not only one of these.
+   */
+  viewGroupWords?: ReadonlySet<string>,
+  /** Words that name no group here (`STRUCTURAL_WORDS` in the Packages view); used when `viewGroupWords` is not given. */
+  excluded: ReadonlySet<string> = NO_WORDS,
+): FilterResult<R> {
+  const words = filterWords(text);
+  if (words.length === 0) return { groups: [], shown: 0, hidden: 0 };
+  const named = viewGroupWords
+    ? new Set(words.filter((word) => viewGroupWords.has(word)))
+    : groupWords(words, groups.flatMap((group) => [group.name, ...(group.aliases ?? [])]), excluded);
+  const nameWords = words.filter((word) => !named.has(word));
+  const exact = (nameWords.length > 0 ? nameWords : words).join('');
+  const first = nameWords[0] ?? words[0];
+  const holdsAll = (name: string, list: readonly string[]) => list.every((word) => name.includes(word));
+  const lower = (row: R): string => lowerName(row.name);
+  const rowRank = (row: R): number => {
+    const name = lower(row);
+    const order = name === exact ? 0 : name.startsWith(first) ? 1 : 2;
+    return (row.deprecated ? 3 : 0) + order;
+  };
+
+  let shown = 0;
+  let hidden = 0;
+  const ranked: RankedGroup<R>[] = [];
+  for (const group of groups) {
+    const names = [group.name, ...(group.aliases ?? [])];
+    const groupNamed = names.some((name) => namesGroup(name, named));
+    const matches = group.rows.filter((row) => {
+      const name = lower(row);
+      if (nameWords.length > 0) return holdsAll(name, nameWords);
+      return groupNamed || holdsAll(name, words);
+    });
+    const kept = matches.filter((row) => row.kept);
+    hidden += matches.length - kept.length;
+    if (kept.length === 0) continue;
+    shown += kept.length;
+    const rows = [...kept].sort((a, b) => rowRank(a) - rowRank(b) || compare(a.name, b.name));
+    const holdsExact = rows.some((row) => lower(row) === exact);
+    ranked.push({ name: group.name, rows, rank: groupRank(names, named, holdsExact) });
+  }
+  ranked.sort((a, b) => a.rank - b.rank || compare(a.name, b.name));
+  return { groups: ranked, shown, hidden };
+}
+
+/** A piece of text and whether the filter matched it, for drawing `<mark>`. */
+export interface MarkedText {
+  readonly text: string;
+  readonly mark: boolean;
+}
+
+/** Split a name into the pieces some words match and the rest, case-insensitive. Overlapping matches merge. */
+export function markWords(text: string, words: readonly string[]): MarkedText[] {
+  const lower = text.toLowerCase();
+  const marked = new Array<boolean>(text.length).fill(false);
+  for (const word of words) {
+    if (!word) continue;
+    for (let at = lower.indexOf(word); at !== -1; at = lower.indexOf(word, at + 1)) {
+      marked.fill(true, at, at + word.length);
+    }
+  }
+  const out: MarkedText[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const last = out[out.length - 1];
+    if (last && last.mark === marked[i]) out[out.length - 1] = { text: last.text + text[i], mark: last.mark };
+    else out.push({ text: text[i], mark: marked[i] });
+  }
+  return out;
+}
+
+/** The rows another view would show for the same text that this view does not, by link. */
+export function moreResults(shownHere: ReadonlySet<string>, shownThere: readonly string[]): number {
+  return new Set(shownThere.filter((link) => !shownHere.has(link))).size;
+}

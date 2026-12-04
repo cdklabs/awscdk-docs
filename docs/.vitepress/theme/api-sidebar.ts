@@ -13,7 +13,26 @@
  * be unit-tested in plain Node.
  */
 
-import { moduleOf, rowPageId, serviceRows } from '../../../src/sidebar-rows';
+import { type FilterSettings, keepsFact } from './explorer-filter-rules';
+import {
+  filterWords,
+  groupWords,
+  namesGroup,
+  rankResults,
+  STRUCTURAL_WORDS,
+  type ResultRow,
+} from './explorer-filter-results';
+import {
+  addFactCounts,
+  decodeFactCounts,
+  encodeFactCounts,
+  moduleOf,
+  rowFact,
+  rowPageId,
+  type RowStability,
+  serviceRows,
+  sumFactCounts,
+} from '../../../src/sidebar-rows';
 
 export type ApiSidebarKind =
   | 'construct'
@@ -81,6 +100,17 @@ export interface ApiSidebarNode {
    * a filter for `l2`. Absent on groups and non-leveled constructs.
    */
   readonly level?: 'L1' | 'L2' | 'L3';
+  /** A type leaf's jsii stability when it is `experimental` or `deprecated`; absent when stable. */
+  readonly stability?: RowStability;
+  /** An L1 leaf whose resource has an L2 in the same section. */
+  readonly covered?: boolean;
+  /** A helper type, as docgen marks it in an `Others` kind group (`isHelperRow`). */
+  readonly helper?: boolean;
+  /**
+   * The row of the current page, which the filter settings would hide: the list views keep it, tagged `Filtered
+   * out`, so the reader sees where they are. Client-derived only.
+   */
+  readonly filteredOut?: boolean;
   /** Owning jsii module FQN for a type leaf. */
   readonly module?: string;
   /** Stable package-view kind for a type leaf. */
@@ -96,7 +126,7 @@ export interface ApiSidebarNode {
   /** Name of the chunk file holding this section's items, which the served skeleton omits. */
   readonly chunk?: string;
   /**
-   * A number shown at the row's right edge. On a Services section of the served skeleton, docgen's construct
+   * A number shown at the row's right edge. On a closed Services row, the construct rows its skeleton `facts`
    * count (`src/sidebar-rows.ts`); on the rows the list views derive (`servicesViewTree`, `frameworkViewTree`,
    * `packagesViewTree`), the row count of a part and of a kind group, a module row's type count, a Framework fold
    * row's (`Core`, a module) type rows, and the construct and type rows of a package heading or a package's module
@@ -134,10 +164,16 @@ export interface ApiSidebarNode {
    */
   readonly typeCount?: boolean;
   /**
-   * On a section of the served skeleton, one number per entry of `modules`: the construct and type rows that module
-   * owns, which the Packages view shows before any chunk is loaded.
+   * On a section of the served skeleton, one entry per entry of `modules`: the construct and type rows that module
+   * owns, counted per filter fact (`decodeFactCounts`), which the Packages view shows before any chunk is loaded.
    */
-  readonly moduleRows?: readonly number[];
+  readonly moduleFacts?: readonly string[];
+  /**
+   * The rows a row's count counts, per filter fact (`decodeFactCounts`): on a Services section of the served
+   * skeleton its construct rows, on a Packages module row and package heading their construct and type rows. The
+   * filter settings sum the facts they keep (`withFilterSettings`), so a closed row needs no chunk.
+   */
+  readonly facts?: string;
   /**
    * A package heading of the Packages view (`aws-cdk-lib`, `@aws-cdk/aws-amplify-alpha`): a non-interactive heading
    * that pins while its rows scroll, over every row of the package. Its text is the package id, and it is the first
@@ -417,9 +453,6 @@ export function activeAncestorKeys(
   return keys;
 }
 
-/** Words that only mark a module's structural part; alone, they name no module. */
-const STRUCTURAL_WORDS: ReadonlySet<string> = new Set(['interfaces', 'mixins', 'events']);
-
 /**
  * Whether a filter term names a module of the Packages view, by its id without the package prefix: the whole id
  * (`interfaces.aws_s3`, `aws_s3.mixins`), the service module it is a structural part of (`aws_s3`, with the
@@ -671,13 +704,28 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false)
 
 /**
  * The Services view's tree: the generated Services section's nodes, A to Z, each loaded one carrying the rows of
- * `serviceViewItems` and each unloaded one kept as the skeleton node (its `chunk` names the file to fetch, its
- * `count` is docgen's construct count). The service nodes are the roots, so a service's group key is its text and
+ * `serviceViewItems` and each unloaded one kept as the skeleton node (its `chunk` names the file to fetch) with the
+ * `count` its skeleton `facts` give. The service nodes are the roots, so a service's group key is its text and
  * the keys of its parts and their kind groups nest under it (`S3` › `Types` › `Others`), apart from the preview-off
  * tree's keys under `Services`.
  */
 export function servicesViewTree(nodes: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
-  return serviceNodes(nodes).map((service) => (isUnloadedChunk(service) ? service : serviceViewNode(service, flat)));
+  return serviceNodes(nodes).map((service) =>
+    isUnloadedChunk(service) ? closedServiceNode(service) : serviceViewNode(service, flat),
+  );
+}
+
+// A closed service row with its count, one per skeleton node, so an untouched row keeps its identity.
+const closedServiceNodes = new WeakMap<ApiSidebarNode, ApiSidebarNode>();
+
+function closedServiceNode(service: ApiSidebarNode): ApiSidebarNode {
+  if (service.facts === undefined) return service;
+  let node = closedServiceNodes.get(service);
+  if (!node) {
+    node = { ...service, count: sumFactCounts(decodeFactCounts(service.facts)) };
+    closedServiceNodes.set(service, node);
+  }
+  return node;
 }
 
 // The derived rows of a loaded service, by the service node. `withChunk` keeps every untouched node's identity,
@@ -798,11 +846,13 @@ export function frameworkCoreItems(
   const grouped = new Set<ApiSidebarNode>();
   const groupNodes: ApiSidebarNode[] = [];
   for (const group of groups) {
-    const members = group.members
+    const found = group.members
       .map((name) => byId.get(`${CDK_LIB}.${name}`))
       .filter((row): row is ApiSidebarNode => row !== undefined);
-    if (members.length === 0) continue;
-    for (const row of members) grouped.add(row);
+    if (found.length === 0) continue;
+    for (const row of found) grouped.add(row);
+    // A hand-picked member is one readers look for first, so the helper-type setting never hides it.
+    const members = found.map((row) => (row.helper ? (({ helper: _helper, ...rest }) => rest)(row) : row));
     groupNodes.push({ text: group.title, part: true, count: members.length, items: members });
   }
   const constructs = rows.constructs.filter((row) => !grouped.has(row));
@@ -1140,7 +1190,14 @@ function moduleRowOf(
   const key = `${flat ? 'flat' : 'parts'}:${module.id}`;
   let row = cached.rows.get(key);
   if (!row) {
-    const base = { text: name, collapsed: true, typeCount: true, packageModule: true, count: module.count };
+    const base = {
+      text: name,
+      collapsed: true,
+      typeCount: true,
+      packageModule: true,
+      count: module.count,
+      facts: module.facts,
+    };
     row = isUnloadedChunk(module.section)
       ? { ...base, chunk: module.section.chunk }
       : { ...base, items: moduleItemsOf(module.section, module.id, ids, flat) };
@@ -1163,6 +1220,8 @@ function moduleIdsOf(sections: readonly ApiSidebarNode[]): Set<string> {
 interface PackageModuleRef {
   readonly id: string;
   readonly count: number;
+  /** The rows of `count` per filter fact, as the skeleton carries them. */
+  readonly facts: string;
   readonly section: ApiSidebarNode;
 }
 
@@ -1171,7 +1230,7 @@ interface PackageModuleRef {
  * id's first segment), the ones without a scope first, then the `@` ones, each in code point order of the shown
  * id. Under a heading: the package's own rows (`packageModuleItems` of the module whose id is the package id), then
  * the `Modules` sub-heading with one closed fold row per other module, in code point order of its id without the
- * package prefix (`aws_s3`). Every heading, module row and count comes from the skeleton (`moduleRows`); a module
+ * package prefix (`aws_s3`). Every heading, module row and count comes from the skeleton (`moduleFacts`); a module
  * whose chunk is not here yet is a closed row naming it, fetched when opened, and a package whose own rows are not
  * here yet names their chunk in `ownChunk`. The package headings are the roots, so a module row keys as
  * `aws-cdk-lib` › `Modules` › `aws_s3`. With `flat` set (the filter is active) each module row holds one flat list,
@@ -1191,7 +1250,8 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
         entry = { modules: [] };
         packages.set(pkg, entry);
       }
-      const ref = { id, count: section.moduleRows?.[index] ?? 0, section };
+      const facts = section.moduleFacts?.[index] ?? '';
+      const ref = { id, count: sumFactCounts(decodeFactCounts(facts)), facts, section };
       if (id === pkg) entry.root = ref;
       else entry.modules.push(ref);
     });
@@ -1213,12 +1273,16 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
         items.push({ text: PACKAGE_MODULES_PART, part: true, count: moduleRows.length, items: moduleRows });
       }
       const count = (root?.count ?? 0) + modules.reduce((sum, module) => sum + module.count, 0);
+      const facts = encodeFactCounts(
+        addFactCounts([root, ...modules].flatMap((module) => (module ? [decodeFactCounts(module.facts)] : []))),
+      );
       const ownPending = root !== undefined && !rootLoaded;
       const pending = ownPending || modules.some((module) => isUnloadedChunk(module.section));
       return {
         text: shown,
         packageHeading: true,
         count,
+        facts,
         ...(root !== undefined && ownPending ? { ownChunk: root.section.chunk } : {}),
         ...(pending ? { rowsPending: true } : {}),
         items,
@@ -1273,4 +1337,275 @@ export function loadApiSidebar(url: string, key: string): Promise<ApiSidebarNode
     sidebarCache.set(key, promise);
   }
   return promise;
+}
+
+/**
+ * Deprecated rows after the other rows of a list, each part keeping its order. Kind-less leaves after the first type
+ * row (a kind group's `Type index`) stay last, after the deprecated rows.
+ */
+function deprecatedLast(items: readonly ApiSidebarNode[]): ApiSidebarNode[] {
+  if (!items.some((node) => node.stability === 'deprecated')) return [...items];
+  const firstType = items.findIndex(isTypeRow);
+  const trailing = (node: ApiSidebarNode, index: number) =>
+    firstType >= 0 && index > firstType && isLeaf(node) && !isTypeRow(node);
+  const rest = items.filter((node, index) => node.stability !== 'deprecated' && !trailing(node, index));
+  const deprecated = items.filter((node, index) => node.stability === 'deprecated' && !trailing(node, index));
+  return [...rest, ...deprecated, ...items.filter(trailing)];
+}
+
+/** The type rows a list shows, the current page kept only for the filter settings not counting. */
+function shownTypeRows(items: readonly ApiSidebarNode[]): number {
+  let count = 0;
+  for (const node of items) {
+    if (isLeaf(node)) {
+      if (isTypeRow(node) && !node.filteredOut) count += 1;
+    } else {
+      count += shownTypeRows(node.items ?? []);
+    }
+  }
+  return count;
+}
+
+// One result per tree node, settings and enclosing kind group: the list views rebuild often (a chunk landing, a
+// fold), and an untouched node must keep its identity.
+const settingsCache = new WeakMap<ApiSidebarNode, Map<string, ApiSidebarNode | null>>();
+
+/**
+ * A list view's tree (Services, Framework, Packages) as the filter settings show it. A construct or type row the
+ * settings hide goes, except the row of the current page, which stays tagged `filteredOut`. A kind group with no
+ * type row left goes, and so does a part with no row left; a service, module or heading always stays. Counts
+ * follow: a row with `facts` (a closed or open service, a Packages module row and heading) sums the facts the
+ * settings keep, so a closed row and its open list agree with no chunk loaded; a kind group, a part and a Framework
+ * fold row count the rows they still show. Deprecated rows sort after the other rows of their list.
+ */
+export function withFilterSettings(
+  nodes: readonly ApiSidebarNode[],
+  settings: FilterSettings,
+  activePath: string,
+  base = '/',
+): ApiSidebarNode[] {
+  // The cache does not key on the current page: only the nodes that hold its row depend on it, and those are rebuilt
+  // on every call, so a page change rebuilds one path from the root and caches nothing per page.
+  const key = `${settings.constructs}|${settings.deprecated}|${settings.experimental}|${settings.helperTypes}|${base}`;
+  const onActivePath = activeAncestors(nodes, activePath, base);
+  const keep = (fact: string) => keepsFact(fact, settings);
+  const factCount = (facts: string) => sumFactCounts(decodeFactCounts(facts), keep);
+
+  const visit = (node: ApiSidebarNode, kindGroup: string | undefined): ApiSidebarNode | undefined => {
+    // A package heading whose own rows are not here yet has no items, but it is a heading, not a row.
+    if (isLeaf(node) && !node.chunk && !node.packageHeading) {
+      if (!isTypeRow(node) || keepsFact(rowFact(node, kindGroup), settings)) return node;
+      return isActiveLink(node.link, activePath, base) ? { ...node, filteredOut: true } : undefined;
+    }
+    // The views keep the identity of every untouched node (a module row, an open service), so a subtree is
+    // rebuilt only when it changed: a chunk landing re-reads one module, not the whole list.
+    const nodeKey = `${key}|${kindGroup ?? ''}`;
+    const fresh = onActivePath.has(node);
+    let cached = settingsCache.get(node);
+    const hit = fresh ? undefined : cached?.get(nodeKey);
+    if (hit !== undefined) return hit ?? undefined;
+    let result: ApiSidebarNode | undefined;
+    if (!node.items) {
+      result = node.facts !== undefined ? { ...node, count: factCount(node.facts) } : node;
+    } else {
+      const inner = node.kindGroup ? node.text : kindGroup;
+      const items = deprecatedLast(node.items.flatMap((child) => visit(child, inner) ?? []));
+      const empty = node.kindGroup ? shownTypeRows(items) === 0 && !items.some((row) => row.filteredOut) : items.length === 0;
+      if ((node.kindGroup || node.part) && empty) {
+        result = undefined;
+      } else {
+        let count = node.count;
+        if (node.facts !== undefined) count = factCount(node.facts);
+        else if (node.kindGroup) count = shownTypeRows(items);
+        else if (node.part) {
+          count = items.every((child) => child.kindGroup)
+            ? items.reduce((sum, child) => sum + (child.count ?? 0), 0)
+            : items.filter((child) => !child.filteredOut).length;
+        } else if (node.typeCount && count !== undefined) count = shownTypeRows(items);
+        result = { ...node, items, ...(count !== undefined ? { count } : {}) };
+      }
+    }
+    if (fresh) return result;
+    if (!cached) {
+      cached = new Map();
+      settingsCache.set(node, cached);
+    }
+    cached.set(nodeKey, result ?? null);
+    return result;
+  };
+  return nodes.flatMap((node) => visit(node, undefined) ?? []);
+}
+
+/** The nodes that hold the current page's row, from the root down: one walk with no copies. */
+function activeAncestors(nodes: readonly ApiSidebarNode[], activePath: string, base: string): Set<ApiSidebarNode> {
+  const path: ApiSidebarNode[] = [];
+  const out = new Set<ApiSidebarNode>();
+  const walk = (list: readonly ApiSidebarNode[]): void => {
+    for (const node of list) {
+      if (!node.items) {
+        if (node.link && isActiveLink(node.link, activePath, base)) for (const ancestor of path) out.add(ancestor);
+        continue;
+      }
+      path.push(node);
+      walk(node.items);
+      path.pop();
+    }
+  };
+  walk(nodes);
+  return out;
+}
+
+/** A list view's filter result: the ranked tree and the numbers its status line and end line show. */
+export interface RankedListView {
+  readonly nodes: ApiSidebarNode[];
+  /** The rows shown. */
+  readonly shown: number;
+  /** The matching rows the filter settings hide. */
+  readonly hidden: number;
+  /** The links of the rows shown, for the end line's count of rows another view adds. */
+  readonly links: ReadonlySet<string>;
+}
+
+interface RankedRow extends ResultRow {
+  readonly node: ApiSidebarNode;
+  /** The row's filter facts (`rowFact`), read once. */
+  readonly fact: string;
+}
+
+// The result rows of a fold's flat list, by the list: an untouched fold keeps its items array.
+const rankedRowsCache = new WeakMap<readonly ApiSidebarNode[], RankedRow[]>();
+
+/** The name a fold row is grouped and ranked by: the name it shows (`Testing` for `aws-cdk-lib.assertions`). */
+function groupName(node: ApiSidebarNode): string {
+  return node.label ?? node.text;
+}
+
+function isFold(node: ApiSidebarNode): boolean {
+  return !node.library && !node.packageHeading && (node.items !== undefined || node.chunk !== undefined) && !isLeaf(node);
+}
+
+/**
+ * The Services, Framework or Packages view while the filter is active, as the filter results rank it. `nodes` is
+ * the view's flat tree (each fold row one flat list), before the filter settings apply: a match they hide is
+ * counted for the status line, not shown. A row matches by its full name (`rankResults`); Overview and module rows
+ * never do. Each group is one fold row of the view (a service, a framework module, a package's module) holding its
+ * matches ranked, its count the rows shown. Library and package headings keep their order; a package's own matches
+ * come first under its heading, then its modules ranked. A fold row whose chunk is not here yet stays, after the
+ * ranked groups, when a word names it or it is a Framework fold row, so its loading or failure line can show.
+ */
+export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, settings: FilterSettings): RankedListView {
+  const rowsOf = (items: readonly ApiSidebarNode[]): RankedRow[] => {
+    let rows = rankedRowsCache.get(items);
+    if (!rows) {
+      rows = items
+        .filter((node) => isLeaf(node) && !node.chunk && isTypeRow(node))
+        .map((node) => ({
+          name: node.text,
+          deprecated: node.stability === 'deprecated',
+          kept: true,
+          fact: rowFact(node, undefined),
+          node,
+        }));
+      rankedRowsCache.set(items, rows);
+    }
+    return rows.map((row) => ({ ...row, kept: keepsFact(row.fact, settings) }));
+  };
+  const headings = nodes.filter((node) => node.library || node.packageHeading);
+  const folds = headings.length > 0 ? headings.flatMap((heading) => (heading.items ?? []).filter(isFold)) : nodes.filter(isFold);
+  const viewGroupNames = [
+    ...folds.flatMap((fold) => [groupName(fold), ...(fold.subtext ? [fold.subtext] : [])]),
+    ...headings.filter((h) => h.library && !(h.items ?? []).some(isFold)).map(groupName),
+  ];
+  const words = filterWords(text);
+  // Structural words name no Packages module; in Services `events` still names the Events service.
+  const named = groupWords(
+    words,
+    viewGroupNames,
+    headings.some((node) => node.packageHeading) ? STRUCTURAL_WORDS : undefined,
+  );
+  let shown = 0;
+  let hidden = 0;
+  const links = new Set<string>();
+  // A result row shows its full owner-qualified name, which it is matched and ranked by.
+  const show = (rows: readonly RankedRow[]): ApiSidebarNode[] =>
+    rows.map((row) => {
+      if (row.node.link) links.add(row.node.link);
+      if (row.node.label === undefined) return row.node;
+      const { label: _label, ...qualified } = row.node;
+      return qualified;
+    });
+  const rankFolds = (list: readonly ApiSidebarNode[], query = text): ApiSidebarNode[] => {
+    const loaded = list.filter((fold) => fold.items !== undefined);
+    const result = rankResults(
+      query,
+      loaded.map((fold) => ({
+        name: groupName(fold),
+        ...(fold.subtext ? { aliases: [fold.subtext] } : {}),
+        rows: rowsOf(fold.items!),
+      })),
+      named,
+    );
+    shown += result.shown;
+    hidden += result.hidden;
+    const byName = new Map(loaded.map((fold) => [groupName(fold), fold]));
+    const ranked = result.groups.map((group) => {
+      const fold = byName.get(group.name)!;
+      return { ...fold, items: show(group.rows), count: group.rows.length };
+    });
+    const waiting = list.filter(
+      (fold) =>
+        fold.items === undefined &&
+        ((fold.typeCount && !fold.packageModule) ||
+          [groupName(fold), ...(fold.subtext ? [fold.subtext] : [])].some((name) => namesGroup(name, named))),
+    );
+    return [...ranked, ...waiting];
+  };
+  const rankOwn = (heading: ApiSidebarNode, query = text): ApiSidebarNode[] => {
+    const result = rankResults(query, [{ name: groupName(heading), rows: rowsOf(heading.items ?? []) }], named);
+    shown += result.shown;
+    hidden += result.hidden;
+    return show(result.groups[0]?.rows ?? []);
+  };
+
+  if (headings.length === 0) {
+    const ranked = rankFolds(nodes);
+    return { nodes: ranked, shown, hidden, links };
+  }
+  // A word that names a package keeps every row of it, as in the unfiltered Packages view (`namesPackage`): every
+  // row the settings keep, in the view's order with deprecated rows last, its own rows first and then its modules.
+  const notDeprecatedFirst = (rows: readonly RankedRow[]): RankedRow[] => [
+    ...rows.filter((row) => !row.deprecated),
+    ...rows.filter((row) => row.deprecated),
+  ];
+  const everyRow = (heading: ApiSidebarNode): ApiSidebarNode[] => {
+    const own = rowsOf(heading.items ?? []);
+    const kept = notDeprecatedFirst(own.filter((row) => row.kept));
+    shown += kept.length;
+    hidden += own.length - kept.length;
+    const folds = (heading.items ?? []).filter(isFold).flatMap((fold) => {
+      if (fold.items === undefined) return [fold];
+      const rows = rowsOf(fold.items);
+      const keep = notDeprecatedFirst(rows.filter((row) => row.kept));
+      shown += keep.length;
+      hidden += rows.length - keep.length;
+      return keep.length > 0 ? [{ ...fold, items: show(keep), count: keep.length }] : [];
+    });
+    return [...show(kept), ...folds];
+  };
+
+  const out: ApiSidebarNode[] = [];
+  for (const heading of headings) {
+    const before = shown;
+    const others = heading.packageHeading ? words.filter((word) => !namesPackage(heading.text, word)) : words;
+    const packageNamed = others.length < words.length;
+    // With more words than the package's name, the rest match its rows as any words do.
+    const query = others.join(' ');
+    let items: ApiSidebarNode[];
+    if (packageNamed && others.length === 0) items = everyRow(heading);
+    else items = [...rankOwn(heading, query), ...rankFolds((heading.items ?? []).filter(isFold), query)];
+    // A heading whose own rows are not here yet (loading or failed) stays, so its loading or failure line shows.
+    if (items.length === 0 && !heading.ownChunk && !isUnloadedChunk(heading)) continue;
+    out.push({ ...heading, items, ...(heading.count !== undefined ? { count: shown - before } : {}) });
+  }
+  return { nodes: out, shown, hidden, links };
 }

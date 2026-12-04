@@ -1,0 +1,473 @@
+/* The Explorer's Filter settings button and its menu (FilterSettings.vue): the button sits right of the filter box,
+   the menu is a panel under the filter row from 960px up and a modal bottom sheet below that. */
+
+.filter-settings {
+  /* The menu is placed against the filter row, which is the positioned box. */
+  display: contents;
+}
+
+.filter-settings-button {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: var(--vp-c-bg-alt);
+  color: var(--explorer-sub);
+  cursor: pointer;
+  transition: border-color 0.25s, color 0.25s;
+}
+
+.filter-settings-glyph {
+  width: 20px;
+  height: 20px;
+}
+
+.filter-settings-button:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-1);
+}
+
+.filter-settings-button:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+  border-color: var(--vp-c-brand-1);
+}
+
+.filter-settings-button[aria-expanded="true"] {
+  border-color: var(--vp-c-brand-1);
+  background-color: var(--vp-c-default-soft);
+  color: var(--vp-c-text-1);
+}
+
+.filter-settings-button-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  box-sizing: content-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--vp-sidebar-bg-color);
+  border-radius: 50%;
+  background-color: var(--vp-c-brand-1);
+}
+
+.filter-settings-menu {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  max-height: calc(100vh - var(--vp-layout-top-height, 0px) - var(--vp-nav-height) - 64px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--vp-c-text-2);
+  border-radius: 12px;
+  background-color: var(--vp-sidebar-bg-color);
+  box-shadow: var(--vp-shadow-3);
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.filter-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.filter-settings-title {
+  margin: 0;
+  padding: 2px 6px 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.filter-settings-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filter-settings-legend {
+  padding: 0 6px;
+  color: var(--explorer-sub);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.filter-settings-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.filter-settings-option:hover {
+  background-color: var(--vp-c-default-soft);
+}
+
+.filter-settings-option:focus-within {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+}
+
+.filter-settings-radio,
+.filter-settings-checkbox {
+  appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  border: 2px solid var(--explorer-sub);
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.filter-settings-radio:focus-visible,
+.filter-settings-checkbox:focus-visible {
+  outline: none;
+}
+
+.filter-settings-radio {
+  border-radius: 50%;
+}
+
+.filter-settings-radio:checked {
+  border-color: var(--vp-c-brand-2);
+  background-color: var(--vp-c-brand-2);
+  box-shadow: inset 0 0 0 3px var(--vp-sidebar-bg-color);
+}
+
+.filter-settings-checkbox {
+  border-radius: 4px;
+}
+
+/* The check mark is drawn in the sidebar color over the brand fill: a mask keeps it theme-aware. */
+.filter-settings-checkbox:checked {
+  position: relative;
+  border-color: var(--vp-c-brand-2);
+  background-color: var(--vp-c-brand-2);
+}
+
+.filter-settings-checkbox:checked::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 14px;
+  height: 14px;
+  background-color: var(--vp-sidebar-bg-color);
+  mask: url("lucide-static/icons/check.svg") center / contain no-repeat;
+  -webkit-mask: url("lucide-static/icons/check.svg") center / contain no-repeat;
+}
+
+.filter-settings-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.filter-settings-label {
+  display: flex;
+  align-items: center;
+  font-weight: 400;
+}
+
+.filter-settings-option:has(:checked) .filter-settings-label {
+  font-weight: 600;
+}
+
+.filter-settings-sub {
+  color: var(--explorer-sub);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.filter-settings-badge {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--explorer-sub);
+  border-radius: 4px;
+  color: var(--explorer-sub);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.filter-settings-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background-color: var(--vp-c-brand-1);
+}
+
+/* Forced colors drop background fills and shadows, so the checked marks and the changed dots use system colors. */
+@media (forced-colors: active) {
+  .filter-settings-radio:checked,
+  .filter-settings-checkbox:checked {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  .filter-settings-radio:checked {
+    box-shadow: inset 0 0 0 3px Canvas;
+  }
+
+  .filter-settings-checkbox:checked::after {
+    forced-color-adjust: none;
+    background-color: HighlightText;
+  }
+
+  .filter-settings-dot,
+  .filter-settings-button-dot {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+}
+
+.filter-settings-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.filter-settings-separator {
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+.filter-settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 6px;
+}
+
+.filter-settings-reset {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vp-c-brand-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.filter-settings-reset[aria-disabled="true"] {
+  color: var(--explorer-sub);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: default;
+}
+
+.filter-settings-reset:focus-visible,
+.filter-settings-done:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.filter-settings-summary {
+  color: var(--explorer-sub);
+  font-size: 12px;
+}
+
+.filter-settings-done {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vp-c-brand-2);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 959px) {
+  /* A 44px touch area around the 40px button: `inset` counts from the padding box, 1px inside each border. The
+     button paints above the line under the filter row, so the area's lower edge is not covered by it. */
+  .filter-settings-button {
+    z-index: 1;
+  }
+
+  .filter-settings-button::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+  }
+
+  .filter-settings-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background-color: rgba(0, 7, 22, 0.5);
+  }
+
+  .filter-settings-menu.filter-settings-sheet {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 201;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 8px 12px 16px;
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .filter-settings-sheet .filter-settings-title {
+    font-size: 16px;
+  }
+
+  .filter-settings-sheet .filter-settings-option {
+    min-height: 48px;
+    padding: 8px 4px;
+    font-size: 15px;
+  }
+
+  .filter-settings-sheet .filter-settings-sub {
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .filter-settings-sheet .filter-settings-reset {
+    min-height: 44px;
+    font-size: 15px;
+  }
+}
+
+/* A row's tag in the list views: `Preview`, `Deprecated` or `Filtered out`, at the row's right edge. */
+/* The word is drawn from `data-tag`, as the level glyph is from `data-level`, so the link's visible text stays the
+   name and label-in-name holds; the accessible name ends with the word. */
+.api-sidebar-tag::before {
+  content: attr(data-tag);
+}
+
+.api-sidebar-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: calc(var(--density-sidebar-font) * var(--density-sidebar-line));
+  margin-left: auto;
+  padding: 0 5px;
+  border: 1px solid var(--explorer-sub);
+  border-radius: 4px;
+  color: var(--explorer-sub);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* The name gives up its width first, so the tag stays whole. */
+.api-sidebar-link:has(.api-sidebar-tag) .api-sidebar-name {
+  min-width: 0;
+  margin-right: 8px;
+}
+
+.api-sidebar-deprecated {
+  text-decoration: line-through;
+}
+
+/* The status line under the filter box while a list view filters: `N matches` and `M hidden by filter settings`. */
+.filter-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin: 6px 0 0;
+  padding: 0 2px;
+  color: var(--explorer-sub);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Mounted empty while the filter is off, so it is a live region before its first count; it takes no room then. */
+.filter-status-line:empty {
+  margin: 0;
+}
+
+/* 24px tall at every width, so each meets the WCAG 2.5.8 floor on its own; below 960px a 44px touch area wraps it. */
+.filter-status-hidden,
+.filter-end-line-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vp-c-brand-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.filter-status-hidden:focus-visible,
+.filter-end-line-button:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* The end line after the last group: more results in Packages. */
+.filter-end-line {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+@media (max-width: 959px) {
+  /* 44px touch areas around the two text buttons. */
+  .filter-status-hidden::before,
+  .filter-end-line-button::before {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
+/* Matched text in a filtered row or group name. */
+.api-sidebar-mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

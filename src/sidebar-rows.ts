@@ -4,15 +4,20 @@
  * A service's chunk (`docs/public/api-sidebar/chunks/<service>`) is the generated tree for that service: its overview
  * pages first, then one group per resource (a leaf per construct, plus kind groups for the supporting types) or,
  * for a service with a single resource, the constructs and kind groups directly. This module flattens that tree
- * into three lists under one rule, shared by docgen (which writes each service's construct count into the served
- * skeleton, so a closed row shows it without loading the chunk) and the client (which lists the same rows once the
- * service is open), so the count on a closed row always equals the rows under `Constructs` once it is open.
+ * into three lists under one rule, shared by docgen (which writes each service's row counts per filter fact into
+ * the served skeleton, so a closed row shows its count without loading the chunk) and the client (which lists the
+ * same rows once the service is open), so the count on a closed row always equals the rows under `Constructs` once
+ * it is open.
  *
- * It also holds the page-id and module-ownership rule (`rowPageId`, `moduleOf`, `moduleRowCounts`, `rowOwners`) that
- * docgen's build-failing checks in `splitSidebarChunks` and the Packages view use.
+ * It also holds the page-id and module-ownership rule (`rowPageId`, `moduleOf`, `rowOwners`) that docgen's
+ * build-failing checks in `splitSidebarChunks` and the Packages view use, and the filter facts (`rowFact`,
+ * `factCounts`, `moduleFactCounts`) docgen writes as `facts` and `moduleFacts`.
  *
  * Framework-free and dependency-free: docgen runs it in Node, the theme in the browser, and the tests in plain Node.
  */
+
+/** A type's jsii stability when it is not stable. */
+export type RowStability = 'experimental' | 'deprecated';
 
 /** The structural shape both `SidebarItem` (docgen) and `ApiSidebarNode` (theme) satisfy. */
 export interface SidebarRowNode {
@@ -20,6 +25,13 @@ export interface SidebarRowNode {
   readonly link?: string;
   /** Stable kind of a type leaf. Absent on an overview (readme) leaf, which is how the two are told apart. */
   readonly kind?: string;
+  /** Construct level tag of a leaf (`L1`, `L2`, `L3`). */
+  readonly level?: string;
+  readonly stability?: RowStability;
+  /** An L1 leaf whose resource has an L2 in the same section. */
+  readonly covered?: boolean;
+  /** Docgen's mark on a helper type (see {@link isHelperRow}), so a regrouped list still knows it. */
+  readonly helper?: boolean;
   readonly kindGroup?: boolean;
   readonly chunk?: string;
   readonly items?: readonly SidebarRowNode[];
@@ -97,7 +109,7 @@ export function serviceRows<T extends SidebarRowNode>(items: readonly T[]): Serv
   return rows;
 }
 
-/** The number of construct rows of a service: what the Services view shows on a closed service row. */
+/** The number of construct rows of a service, unfiltered: the total the tests check `facts` against. */
 export function constructCount(items: readonly SidebarRowNode[]): number {
   return serviceRows(items).constructs.length;
 }
@@ -126,10 +138,9 @@ export function moduleOf(id: string, modules: ReadonlySet<string>): string | und
 
 /**
  * The number of construct and type rows (every leaf with a `kind`; overviews and `Type index` rows are not
- * counted) each module owns in one section's items, by module id. The Packages view shows these counts on a closed
- * module row and on a package heading before any chunk is loaded, so docgen writes them into the served skeleton
- * by the ownership rule the client also uses (`moduleOf`, `rowPageId`). The client lists the rows with its own walk;
- * `test/api-layout.test.ts` checks that each count equals the rows it lists.
+ * counted) each module owns in one section's items, by module id, unfiltered, by the ownership rule the client also
+ * uses (`moduleOf`, `rowPageId`). Docgen writes the same rows per filter fact instead (`moduleFactCounts`); the tests
+ * check those against these totals.
  */
 export function moduleRowCounts(items: readonly SidebarRowNode[], modules: ReadonlySet<string>): Map<string, number> {
   const counts = new Map<string, number>();
@@ -158,4 +169,108 @@ export function rowOwners(
     else owners.add(owner);
   }
   return { owners, unowned };
+}
+
+/** The kind group whose structs, interfaces, enums and property types are helper types. */
+const OTHERS_KIND = 'Others';
+const HELPER_KINDS: ReadonlySet<string> = new Set(['struct', 'interface', 'enum', 'cfn-property']);
+
+/** Whether a row is a helper type: a struct, interface, enum or property type in the `Others` kind group. */
+export function isHelperRow(node: SidebarRowNode, kindGroup: string | undefined): boolean {
+  if (node.helper) return true;
+  return kindGroup === OTHERS_KIND && node.kind !== undefined && HELPER_KINDS.has(node.kind);
+}
+
+/**
+ * The facts the Explorer's filter settings read from a row, as a three-letter key: the level class (`c` an L1 an L2
+ * covers, `l` any other L1, `o` everything else), the stability (`s`table, `e`xperimental, `d`eprecated) and whether
+ * it is a helper type (`y`, `n`). Counts on closed rows are kept per key, so the client sums the keys the settings
+ * keep without loading a chunk.
+ */
+export function rowFact(node: SidebarRowNode, kindGroup: string | undefined): string {
+  const level = node.level === 'L1' ? (node.covered ? 'c' : 'l') : 'o';
+  const stability = node.stability === 'deprecated' ? 'd' : node.stability === 'experimental' ? 'e' : 's';
+  return `${level}${stability}${isHelperRow(node, kindGroup) ? 'y' : 'n'}`;
+}
+
+/** Row counts by fact key (see {@link rowFact}), written sparsely: only the keys that occur. */
+export type FactCounts = Readonly<Record<string, number>>;
+
+/** Every leaf under some items with the name of the kind group it sits in, if any. */
+export function leavesInKindGroups<T extends SidebarRowNode>(
+  items: readonly T[],
+  kindGroup?: string,
+): { leaf: T; kindGroup: string | undefined }[] {
+  const out: { leaf: T; kindGroup: string | undefined }[] = [];
+  for (const node of items) {
+    if (isLeaf(node)) out.push({ leaf: node, kindGroup });
+    else out.push(...leavesInKindGroups((node.items ?? []) as readonly T[], node.kindGroup ? node.text : kindGroup));
+  }
+  return out;
+}
+
+/** Count rows by fact key, with the keys in a stable order. */
+export function factCounts(rows: readonly { leaf: SidebarRowNode; kindGroup: string | undefined }[]): FactCounts {
+  const counts: Record<string, number> = {};
+  for (const { leaf, kindGroup } of rows) {
+    const key = rowFact(leaf, kindGroup);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/** The construct rows of a service by fact key: what a closed Services row counts under any settings. */
+export function constructFactCounts(items: readonly SidebarRowNode[]): FactCounts {
+  return factCounts(serviceRows(items).constructs.map((leaf) => ({ leaf, kindGroup: undefined })));
+}
+
+/**
+ * The construct and type rows each module owns in one section's items, by module id and fact key: what a closed
+ * Packages module row and package heading count under any settings. The same rows {@link moduleRowCounts} counts.
+ */
+export function moduleFactCounts(
+  items: readonly SidebarRowNode[],
+  modules: ReadonlySet<string>,
+): Map<string, FactCounts> {
+  const byModule = new Map<string, { leaf: SidebarRowNode; kindGroup: string | undefined }[]>();
+  for (const row of leavesInKindGroups(items)) {
+    if (row.leaf.kind === undefined || !row.leaf.link) continue;
+    const owner = moduleOf(rowPageId(row.leaf.link), modules);
+    if (owner === undefined) continue;
+    const list = byModule.get(owner) ?? [];
+    list.push(row);
+    byModule.set(owner, list);
+  }
+  return new Map([...byModule].map(([id, rows]) => [id, factCounts(rows)]));
+}
+
+/**
+ * Fact counts as the served skeleton carries them: each key followed by its count (`csn2lsn8osn6`), the keys in
+ * {@link factCounts} order. An empty string is no rows.
+ */
+export function encodeFactCounts(counts: FactCounts): string {
+  return Object.entries(counts).map(([key, n]) => `${key}${n}`).join('');
+}
+
+const FACT_ENTRY = /([clo][sed][yn])(\d+)/g;
+
+/** Read {@link encodeFactCounts} back. */
+export function decodeFactCounts(encoded: string | undefined): FactCounts {
+  const counts: Record<string, number> = {};
+  for (const [, key, n] of (encoded ?? '').matchAll(FACT_ENTRY)) counts[key] = Number(n);
+  return counts;
+}
+
+/** The rows of some fact counts whose key `keep` accepts; every row when `keep` is absent. */
+export function sumFactCounts(counts: FactCounts, keep?: (key: string) => boolean): number {
+  let sum = 0;
+  for (const [key, n] of Object.entries(counts)) if (!keep || keep(key)) sum += n;
+  return sum;
+}
+
+/** Several fact counts added together, with the keys in a stable order. */
+export function addFactCounts(list: readonly FactCounts[]): FactCounts {
+  const sum: Record<string, number> = {};
+  for (const counts of list) for (const [key, n] of Object.entries(counts)) sum[key] = (sum[key] ?? 0) + n;
+  return Object.fromEntries(Object.entries(sum).sort(([a], [b]) => a.localeCompare(b)));
 }

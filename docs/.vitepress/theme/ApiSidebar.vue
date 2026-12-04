@@ -12,6 +12,7 @@ import {
   frameworkChunks,
   frameworkListFailed,
   frameworkViewTree,
+  isUnloadedChunk,
   groupKeys,
   loadApiSidebar,
   normalizePath,
@@ -26,6 +27,8 @@ import {
   unloadedOwnChunkForKey,
   withChunk,
   type ApiSidebarNode,
+  rankedListView,
+  withFilterSettings,
 } from "./api-sidebar";
 import { buildPackageSidebar, decodePackageModules } from "./api-sidebar-package";
 import { API_ROOT } from "../../../src/site-routes";
@@ -34,7 +37,9 @@ import { splitTerms, termRank } from "./filterSymbols";
 import { pageHref } from "./page-href";
 import { activeLanguage, initLanguageState } from "./language-state";
 import { initNavStyle, navStyle, styleStorageKey, type NavStyle } from "./nav-style";
-import { explorerPreview, explorerView } from "./explorer-preview";
+import { explorerPreview, explorerView, setExplorerView } from "./explorer-preview";
+import { filterResultStatus, filterSettings, initFilterSettings } from "./explorer-filter-settings";
+import { filterWords, moreResults } from "./explorer-filter-results";
 import { sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
 import { jumpToCurrentRequest, jumpToCurrentUnavailable, jumpToCurrentUnavailableReason } from "./sidebar-jump";
 import { animateScrollTop } from "./smooth-scroll";
@@ -64,6 +69,29 @@ const isApi = computed(
 // in place. It is the only data ever fetched; the package style below is a
 // regrouping of it (docs/adr/2026-10-23-sidebar-navigation-styles.md).
 const serviceTree = shallowRef<ApiSidebarNode[]>([]);
+// The tree the list views read while filtering: the service tree, refreshed at once and then at most once per
+// cooldown while chunks land, so the burst of landings a filter starts re-ranks a few times instead of once per
+// chunk. A keystroke ranks against it at once; only landings wait.
+const rankTree = shallowRef<ApiSidebarNode[]>([]);
+const RANK_TREE_COOLDOWN_MS = 250;
+let rankTreeCooldown: ReturnType<typeof setTimeout> | undefined;
+let rankTreeStale = false;
+function scheduleRankTree(): void {
+  // The server render has nothing to throttle and must leave no timer behind.
+  if (typeof window === "undefined") {
+    rankTree.value = serviceTree.value;
+    return;
+  }
+  rankTreeStale = true;
+  if (rankTreeCooldown !== undefined) return;
+  rankTreeStale = false;
+  rankTree.value = serviceTree.value;
+  rankTreeCooldown = setTimeout(() => {
+    rankTreeCooldown = undefined;
+    if (rankTreeStale) scheduleRankTree();
+  }, RANK_TREE_COOLDOWN_MS);
+}
+watch(serviceTree, scheduleRankTree, { immediate: true });
 // Items of every loaded chunk, by chunk name: the grouper reads leaves from
 // here, and a name's presence is what marks a section as loaded.
 const chunkItems = new Map<string, readonly ApiSidebarNode[]>();
@@ -108,8 +136,18 @@ const mounted = ref(false);
 const servicesView = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "services",
 );
+// The three list views show what the Filter settings keep (explorer-filter-settings.ts); read before the first
+// list renders, so a reload shows no row the settings hide.
+initFilterSettings();
+function listUnderSettings(nodes: ApiSidebarNode[]): ApiSidebarNode[] {
+  return withFilterSettings(nodes, filterSettings.value, activePath.value, base.value);
+}
+// While filtering the list views read the throttled tree, so a landing does not rebuild them each time.
+function listSource(): ApiSidebarNode[] {
+  return filtering.value ? rankTree.value : serviceTree.value;
+}
 const servicesTree = computed(() =>
-  servicesView.value ? servicesViewTree(serviceTree.value, filtering.value) : [],
+  servicesView.value ? listUnderSettings(servicesViewTree(listSource(), filtering.value)) : [],
 );
 // The Explorer preview's Framework view: the two libraries of the generated
 // tree's Framework section, Core in the hand-kept groups of src/framework-view.ts
@@ -121,7 +159,7 @@ const frameworkView = computed(
 );
 const frameworkTree = computed(() =>
   frameworkView.value
-    ? frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, filtering.value)
+    ? listUnderSettings(frameworkViewTree(listSource(), FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, filtering.value))
     : [],
 );
 // The Explorer preview's Packages view: one pinned heading per package, its own
@@ -133,7 +171,7 @@ const packagesView = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "packages",
 );
 const packagesTree = computed(() =>
-  packagesView.value ? packagesViewTree(serviceTree.value, filtering.value) : [],
+  packagesView.value ? listUnderSettings(packagesViewTree(listSource(), filtering.value)) : [],
 );
 // The Services, Framework and Packages views are the Explorer's list views:
 // counts on their rows, the parts and the sub-headings they share.
@@ -368,15 +406,106 @@ function rowPruned(label: string) {
     input?.focus();
   });
 }
-const displayTree = computed(() =>
-  filtering.value
+// While filtering, the list views show the ranked filter results (explorer-filter-results.ts), read from the
+// view's flat tree before the filter settings apply, so the matches the settings hide are counted.
+// Kept per tree, so a keystroke ranks the same flat tree again and its per-list row cache hits.
+const rawListTrees = new WeakMap<readonly ApiSidebarNode[], Map<string, ApiSidebarNode[]>>();
+function rawListTree(view: "services" | "framework" | "packages"): ApiSidebarNode[] {
+  const tree = rankTree.value;
+  let byView = rawListTrees.get(tree);
+  if (!byView) rawListTrees.set(tree, (byView = new Map()));
+  let flat = byView.get(view);
+  if (!flat) {
+    if (view === "services") flat = servicesViewTree(tree, true);
+    else if (view === "framework") flat = frameworkViewTree(tree, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, true);
+    else flat = packagesViewTree(tree, true);
+    byView.set(view, flat);
+  }
+  return flat;
+}
+const currentListView = computed(() =>
+  servicesView.value ? "services" : frameworkView.value ? "framework" : packagesView.value ? "packages" : undefined,
+);
+const rankedList = computed(() =>
+  filtering.value && currentListView.value
+    ? rankedListView(rawListTree(currentListView.value), sidebarFilterQuery.value, filterSettings.value)
+    : undefined,
+);
+// The end line: the rows Packages shows for the same text and settings that this view does not. It needs a second
+// ranking pass over the Packages tree, so it runs off the hot path: once per cooldown after a change, never in the
+// flush of a keystroke or a chunk landing, so the ranked list renders first and the end line follows.
+const morePackageResults = shallowRef(0);
+const END_LINE_COOLDOWN_MS = 250;
+let endLineCooldown: ReturnType<typeof setTimeout> | undefined;
+let endLineStale = false;
+function countMorePackageResults(): void {
+  endLineStale = false;
+  const ranked = rankedList.value;
+  if (!ranked || currentListView.value === "packages") {
+    morePackageResults.value = 0;
+    return;
+  }
+  const packages = rankedListView(rawListTree("packages"), sidebarFilterQuery.value, filterSettings.value);
+  morePackageResults.value = moreResults(ranked.links, [...packages.links]);
+}
+function scheduleEndLine(): void {
+  endLineStale = true;
+  // No end line to count: clear it at once, which costs nothing.
+  if (!rankedList.value || currentListView.value === "packages") {
+    countMorePackageResults();
+    return;
+  }
+  if (endLineCooldown !== undefined) return;
+  endLineCooldown = setTimeout(() => {
+    endLineCooldown = undefined;
+    if (endLineStale) countMorePackageResults();
+  }, END_LINE_COOLDOWN_MS);
+}
+// The tree too: a chunk that adds only Packages rows (the `constructs` library) leaves this view's result as it was.
+watch([rankedList, rankTree], scheduleEndLine, { immediate: true });
+onUnmounted(() => {
+  if (endLineCooldown !== undefined) clearTimeout(endLineCooldown);
+  if (rankTreeCooldown !== undefined) clearTimeout(rankTreeCooldown);
+});
+// Switches to Packages with the same filter text and puts focus in the filter box.
+function showInPackages(): void {
+  setExplorerView("packages");
+  nextTick(() => rootEl.value?.closest(".VPSidebar")?.querySelector<HTMLElement>(".nav-filter-input")?.focus());
+}
+// Every chunk the filter fetches is in the ranked tree or failed, so the counts no longer climb.
+const filterChunksSettled = computed(() => {
+  const tree = rankTree.value;
+  const wanted = new Set(frameworkView.value ? frameworkChunks(tree) : chunkNames(tree));
+  const failed = failedChunks.value;
+  const pending = (nodes: readonly ApiSidebarNode[]): boolean =>
+    nodes.some(
+      (node) =>
+        (node.chunk !== undefined && wanted.has(node.chunk) && isUnloadedChunk(node) && !failed.has(node.chunk)) ||
+        (node.items !== undefined && pending(node.items)),
+    );
+  return !pending(tree);
+});
+watch(
+  [rankedList, morePackageResults, filterChunksSettled],
+  ([ranked, more, settled]) => {
+    filterResultStatus.value = ranked ? { shown: ranked.shown, hidden: ranked.hidden, more, settled } : undefined;
+  },
+  { immediate: true },
+);
+// Every match is one the Filter settings hide: the status line under the filter box speaks for the list then.
+const settingsHideAll = computed(
+  () => rankedList.value !== undefined && rankedList.value.shown === 0 && rankedList.value.hidden > 0,
+);
+const displayTree = computed(() => {
+  if (rankedList.value) return rankedList.value.nodes;
+  return filtering.value
     ? filterSidebarTree(
       tree.value,
       filterTerms.value,
       (text, term) => termRank(text, term) !== undefined,
     )
-    : tree.value,
-);
+    : tree.value;
+});
 
 
 function flashActive(active: HTMLElement) {
@@ -861,6 +990,7 @@ provide("apiSidebar", {
   watchHeading,
   unwatchHeading,
   filtering,
+  markWords: computed(() => (rankedList.value ? filterWords(sidebarFilterQuery.value) : [])),
   filterCollapsed,
   displayLang: activeLanguage,
   sticky,
@@ -990,10 +1120,12 @@ watch(activePath, (next, prev) => {
     <p
       v-else-if="filtering"
       class="api-sidebar-status"
-      :class="{ 'api-sidebar-status-quiet': displayTree.length > 0 && !filterNote }"
+      :class="{ 'api-sidebar-status-quiet': (displayTree.length > 0 && !filterNote) || settingsHideAll }"
       role="status"
     >
-      <template v-if="displayTree.length === 0">No matching entries</template>
+      <!-- When the settings hide every match, the status line under the filter box says so and offers them. -->
+      <template v-if="settingsHideAll" />
+      <template v-else-if="displayTree.length === 0">No matching entries</template>
       <template v-else>{{ filterNote || filterAnnouncement }}</template>
     </p>
     <!-- The Services view lists the services themselves as the roots, at the
@@ -1011,5 +1143,11 @@ watch(activePath, (next, prev) => {
         />
       </ul>
     </nav>
+    <!-- The end line: the same text has more results in Packages. Pressing it shows them there. -->
+    <div v-if="status === 'ready' && morePackageResults > 0" class="filter-end-line">
+      <button type="button" class="filter-end-line-button" @click="showInPackages">
+        {{ morePackageResults }} more {{ morePackageResults === 1 ? "result" : "results" }} in Packages
+      </button>
+    </div>
   </div>
 </template>

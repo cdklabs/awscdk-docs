@@ -556,6 +556,8 @@ describe('construct level tags', () => {
     // belongs in the accessible name, expanded to "(L2 construct)".
     expect(source).toMatch(/api-sidebar-level"\s+aria-hidden="true"/);
     expect(source).toContain(':aria-label="accessibleName"');
+    // The row tag is drawn the same way: its word comes from `data-tag`, not DOM text.
+    expect(source).toContain('class="api-sidebar-tag" aria-hidden="true" :data-tag="rowTag"></span>');
   });
 
   test('the accessible name ENDS with the level so label-in-name survives', () => {
@@ -780,7 +782,7 @@ describe('Services view', () => {
     collapsed: true,
     modules,
     chunk,
-    ...(count !== undefined ? { count } : {}),
+    ...(count !== undefined ? { facts: `osn${count}` } : {}),
     ...(items ? { items } : {}),
   });
   const skeleton: ApiSidebarNode[] = [
@@ -811,7 +813,7 @@ describe('Services view', () => {
     expect(rows.overviews.map((r) => r.text)).toEqual(['Overview', 'aws_s3_assets', 'aws_s3_deployment', 'aws_s3_notifications']);
     expect([...rows.kinds.keys()]).toEqual(['Others', 'Mixins', 'Facades', 'Events']);
     expect(rows.kinds.get('Others')!.map((r) => r.text)).toEqual(['AssetProps', 'CfnBucket.PolicyProperty', 'BucketProps', 'IBucketRef']);
-    expect(constructCount(s3Items)).toBe(serviceNodes(skeleton).find((s) => s.text === 'S3')!.count);
+    expect(`osn${constructCount(s3Items)}`).toBe(serviceNodes(skeleton).find((s) => s.text === 'S3')!.facts);
     // A single-resource service keeps its constructs at the top level; they still count, its overview does not.
     expect(serviceRows(polly).constructs.map((r) => r.text)).toEqual(['CfnLexicon']);
     // A construct docgen routes to `General` sits in a `Constructs` kind group: a construct row, not a kind.
@@ -831,7 +833,9 @@ describe('Services view', () => {
 
   test('an unloaded service keeps its skeleton node, so the chunk is fetched on open and the count shows closed', () => {
     const eks = servicesViewTree(skeleton).find((s) => s.text === 'EKS (legacy)')!;
-    expect(eks).toBe(serviceNodes(skeleton).find((s) => s.text === 'EKS (legacy)'));
+    expect(eks).toMatchObject(serviceNodes(skeleton).find((s) => s.text === 'EKS (legacy)')!);
+    // The same node on every read, so an untouched closed row keeps its identity.
+    expect(servicesViewTree(skeleton).find((s) => s.text === 'EKS (legacy)')).toBe(eks);
     expect(isUnloadedChunk(eks)).toBe(true);
     expect(eks.count).toBe(25);
     expect(unloadedChunkForKey(servicesViewTree(skeleton), 'EKS (legacy)')).toBe('eks_legacy');

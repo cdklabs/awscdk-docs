@@ -5,13 +5,33 @@
 // generated symbol index, fetched lazily on first focus. Distinct from
 // Pagefind full-text search.
 import { useData, useRouter, withBase } from "vitepress";
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { apiSidebarAsset } from "./api-sidebar";
+import { explorerPreview, explorerView } from "./explorer-preview";
+import FilterSettings from "./FilterSettings.vue";
+import { filterResultStatus, openFilterSettings } from "./explorer-filter-settings";
 import { filterSymbols, type SymbolEntry } from "./filterSymbols";
 import { pageHref } from "./page-href";
 import { isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
 
 const query = ref("");
+// The Filter settings decide what the three list views show; the Favorites and API views and the preview-off
+// sidebar have none.
+// The stored preview and view are read on the client only, so the button waits for mount: the server-rendered
+// markup never has it, and hydration matches.
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
+const resultStatus = computed(() =>
+  showsFilterSettings.value && isFilterActive(query.value) ? filterResultStatus.value : undefined,
+);
+const showsFilterSettings = computed(
+  () =>
+    mounted.value &&
+    explorerPreview.value === "on" &&
+    (explorerView.value === "services" || explorerView.value === "framework" || explorerView.value === "packages"),
+);
 const symbols = ref<SymbolEntry[]>([]);
 const inputEl = ref<HTMLInputElement | null>(null);
 const router = useRouter();
@@ -114,30 +134,55 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="nav-filter">
-    <div class="nav-filter-box">
-      <span class="glyph glyph-search nav-filter-icon" aria-hidden="true" />
-      <input
-        ref="inputEl"
-        v-model="query"
-        class="nav-filter-input"
-        type="text"
-        placeholder="Filter navigation…"
-        aria-label="Filter navigation in the sidebar"
-        @focus="load()"
-        @keydown="onKeydown"
-      />
-      <!-- Rendered only while the input has a value (v-if), so the hidden
-           control is never announced or tab-reachable when empty. -->
-      <button
-        v-if="query.length > 0"
-        class="nav-filter-clear"
-        type="button"
-        aria-label="Clear filter"
-        @click="onClear"
-      >
-        <span class="glyph glyph-clear nav-filter-clear-glyph" aria-hidden="true" />
-      </button>
+    <div class="nav-filter-row">
+      <div class="nav-filter-box">
+        <span class="glyph glyph-search nav-filter-icon" aria-hidden="true" />
+        <input
+          ref="inputEl"
+          v-model="query"
+          class="nav-filter-input"
+          type="text"
+          placeholder="Filter navigation…"
+          aria-label="Filter navigation in the sidebar"
+          @focus="load()"
+          @keydown="onKeydown"
+        />
+        <!-- Rendered only while the input has a value (v-if), so the hidden
+             control is never announced or tab-reachable when empty. -->
+        <button
+          v-if="query.length > 0"
+          class="nav-filter-clear"
+          type="button"
+          aria-label="Clear filter"
+          @click="onClear"
+        >
+          <span class="glyph glyph-clear nav-filter-clear-glyph" aria-hidden="true" />
+        </button>
+      </div>
+      <FilterSettings v-if="showsFilterSettings" />
     </div>
+    <!-- The list views' filter result: the rows shown and, as a button that opens the menu, the matches the
+         Filter settings hide. Live, so a change of text or settings is announced; the region is mounted empty
+         beforehand, since one inserted with its text already in it is not reliably read. Busy while chunks still
+         land, so the count is announced once it is final. -->
+    <p
+      v-if="showsFilterSettings"
+      class="filter-status-line"
+      role="status"
+      :aria-busy="resultStatus && !resultStatus.settled ? 'true' : undefined"
+    >
+      <template v-if="resultStatus">
+        <span>{{ resultStatus.shown }} {{ resultStatus.shown === 1 ? "match" : "matches" }}</span>
+        <button
+          v-if="resultStatus.hidden > 0"
+          type="button"
+          class="filter-status-hidden"
+          @click="openFilterSettings(true)"
+        >
+          {{ resultStatus.hidden }} hidden by filter settings
+        </button>
+      </template>
+    </p>
     <div class="nav-filter-status">
       <p class="nav-filter-hint" aria-live="polite">
         <!-- One button, so a pointer does what Enter does. Its name is its visible text. -->
@@ -169,7 +214,17 @@ function onKeydown(e: KeyboardEvent) {
   margin: 0;
 }
 
+/* The box takes the width the Filter settings button leaves; the row places the settings menu. */
+.nav-filter-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .nav-filter-box {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   height: 40px;
@@ -183,6 +238,16 @@ function onKeydown(e: KeyboardEvent) {
 .nav-filter-box:hover,
 .nav-filter-box:focus-within {
   border-color: var(--vp-c-brand-1);
+}
+
+/* Below 960px the status line's 44px touch area reaches past its 24px button; the box and the hint paint above
+   it, so a tap on either still lands on its own control. */
+@media (max-width: 959px) {
+  .nav-filter-box,
+  .nav-filter-hint-button {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 /* Focus gets its own indicator on top of the shared brand border so a keyboard

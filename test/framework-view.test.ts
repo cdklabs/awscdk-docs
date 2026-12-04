@@ -100,7 +100,7 @@ const SKELETON: ApiSidebarNode[] = [
     text: 'Services',
     section: true,
     collapsed: false,
-    items: [{ text: 'S3', collapsed: true, modules: ['aws-cdk-lib.aws_s3'], chunk: 's3', count: 1 }],
+    items: [{ text: 'S3', collapsed: true, modules: ['aws-cdk-lib.aws_s3'], chunk: 's3', facts: 'osn1' }],
   },
 ];
 const GROUPS = [

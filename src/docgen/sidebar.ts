@@ -7,12 +7,19 @@
  * top-level section.
  */
 
-import { ConstructLevel } from './constructs.js';
+import { ConstructLevel, RESOURCE_BASE_FQN } from './constructs.js';
 import { FRAMEWORK_NAV, FrameworkNav } from './framework-nav.js';
 import { DEFAULT_LANGUAGE, Language, translateTypeName } from './languages.js';
 import { assemblyDocId, moduleReadmeLink } from './links.js';
 import { byLevelThenName } from './ordering.js';
-import { constructCount, moduleRowCounts, rowOwners } from '../sidebar-rows.js';
+import {
+  constructFactCounts,
+  encodeFactCounts,
+  isHelperRow,
+  moduleFactCounts,
+  RowStability,
+  rowOwners,
+} from '../sidebar-rows.js';
 
 export interface SidebarItem {
   readonly text: string;
@@ -49,6 +56,12 @@ export interface SidebarItem {
    * on groups and on everything that is not a leveled construct.
    */
   readonly level?: ConstructLevel;
+  /** A type leaf's jsii stability when it is `experimental` or `deprecated`; absent when stable. */
+  readonly stability?: RowStability;
+  /** An L1 leaf whose CloudFormation resource also has an L2 construct in the same section. */
+  readonly covered?: boolean;
+  /** A helper type: a struct, interface, enum or property type in an `Others` kind group (`isHelperRow`). */
+  readonly helper?: boolean;
   /** Owning jsii module FQN for a type leaf. */
   readonly module?: string;
   /** Stable package-view kind for a type leaf. */
@@ -60,19 +73,21 @@ export interface SidebarItem {
   /** Page-id stems (`<docId>[.<submodule>]`) whose type and overview pages live under this section. Sections only. */
   readonly modules?: readonly string[];
   /**
-   * In the served skeleton, one number per entry of `modules`, in the same order: the construct and type rows that
-   * module owns (see `moduleRowCounts` in `src/sidebar-rows.ts`), so the Explorer's Packages view shows every
-   * package and module count without loading a chunk. Sections only.
+   * In the served skeleton, one entry per entry of `modules`, in the same order: the construct and type rows that
+   * module owns, counted per filter fact (`moduleFactCounts` and `encodeFactCounts` in `src/sidebar-rows.ts`), so
+   * the Explorer's Packages view shows every package and module count, under any filter settings, without loading
+   * a chunk. Sections only.
    */
-  readonly moduleRows?: readonly number[];
+  readonly moduleFacts?: readonly string[];
 
   /** In the served skeleton, the chunk file (`api-sidebar/chunks/<chunk>`) holding this section's `items`. */
   readonly chunk?: string;
   /**
-   * In the served skeleton, the number of construct rows of a Services section (see `src/sidebar-rows.ts`), so the
-   * Explorer's Services view shows it on a closed row without loading the chunk. Services sections only.
+   * In the served skeleton, the construct rows of a Services section counted per filter fact
+   * (`constructFactCounts` and `encodeFactCounts` in `src/sidebar-rows.ts`), so the Explorer's Services view shows
+   * the count on a closed row, under any filter settings, without loading the chunk. Services sections only.
    */
-  readonly count?: number;
+  readonly facts?: string;
   readonly items?: SidebarItem[];
 }
 
@@ -137,6 +152,13 @@ export interface SidebarEntry {
    * by the caller, never inferred from the package name. Absent for stable assemblies.
    */
   readonly experimental?: boolean;
+  /**
+   * The type's jsii stability when it is `experimental` or `deprecated` (its own, else its package's: the value the
+   * type page's header chip reads). Absent for a stable type.
+   */
+  readonly stability?: RowStability;
+  /** Set by the section builder on an L1 construct whose resource has an L2 in the same section. */
+  readonly covered?: boolean;
 }
 
 /**
@@ -663,7 +685,7 @@ export function buildServiceSidebar(
         items: [
           ...rootOverview,
           ...overviews,
-          ...(flat.has(name) ? kindGroups(list, languages) : resourceGroups(list, languages)),
+          ...(flat.has(name) ? kindGroups(withResourceCoverage(list), languages) : resourceGroups(list, languages)),
         ],
       };
     });
@@ -790,7 +812,8 @@ export function splitSidebarChunks(
       chunks.push({ chunk, items: items ?? [] });
       // The Explorer's Packages view shows each module's row count on a closed row and sums them on the package
       // heading, before any chunk is fetched.
-      const counts = moduleRowCounts(items ?? [], moduleIds);
+      // Counted per filter fact, so the counts follow the Explorer's filter settings.
+      const counts = moduleFactCounts(items ?? [], moduleIds);
       // The view reads a module's rows from the section that lists it, so a row (an Overview and a `Type index` row
       // included) owned by a module of another section, or by no module, would be in no row of the view and, for a
       // construct or type, in no count. Fail the build instead.
@@ -803,12 +826,14 @@ export function splitSidebarChunks(
       if (unowned.length > 0) {
         throw new Error(`sidebar section ${section.text} holds rows no module owns: ${unowned.slice(0, 5).join(', ')}`);
       }
-      const moduleRows = section.modules ? { moduleRows: section.modules.map((id) => counts.get(id) ?? 0) } : {};
+      const moduleFacts = section.modules
+        ? { moduleFacts: section.modules.map((id) => encodeFactCounts(counts.get(id) ?? {})) }
+        : {};
       // A service row in the Explorer's Services view shows its construct count while closed, before its chunk is
-      // fetched, so the skeleton carries the count under the same rule the client lists the rows by.
+      // fetched, so the skeleton carries the counts under the same rule the client lists the rows by.
       return root.text === SERVICES_SECTION
-        ? { ...rest, ...moduleRows, chunk, count: constructCount(items ?? []) }
-        : { ...rest, ...moduleRows, chunk };
+        ? { ...rest, ...moduleFacts, chunk, facts: encodeFactCounts(constructFactCounts(items ?? [])) }
+        : { ...rest, ...moduleFacts, chunk };
     }),
   }));
   const compactModules = encodePackageSidebarModules(packageModules, skeleton);
@@ -1025,21 +1050,35 @@ function isConstructKind(entry: SidebarEntry): boolean {
 }
 
 /**
- * Group a section's entries by resource. A construct that resolves a CloudFormation resource type groups by that
- * type, so `CfnVPC`, `Vpc` and `VpcV2` (all `AWS::EC2::VPC`) share one group whatever their names; a construct that
- * resolves none groups by its name stem as before (pairing L1 `CfnBucket` with L2 `Bucket`), and joins a typed group
- * when its stem matches one of that group's constructs. Related types attach to the construct their stem names —
- * exactly, or as the longest resource that prefixes the stem at an uppercase boundary (`BucketPolicyProps` →
- * BucketPolicy, not Bucket) — and follow it into its group. Types matching no construct (and types without dedicated
- * pages) land in a service-level General group, as do the non-facade types of an events submodule, which never
- * attach by name (see the events rule inside). Resource groups are collapsed; kind headings inside them are
- * pre-opened.
+ * Mark the L1 constructs of one resource group as covered when the group has an L2 (`CfnBucket`, covered by
+ * `Bucket`): the L2 and its L1 describe the same CloudFormation resource, which is what put them in one group.
  */
-function resourceGroups(entries: SidebarEntry[], languages: readonly Language[]): SidebarItem[] {
-  const constructs = entries.filter(isConstructKind);
+function withCoverage(members: SidebarEntry[]): SidebarEntry[] {
+  if (!members.some((e) => isConstructKind(e) && e.level === 'L2')) return members;
+  return members.map((e) => (isConstructKind(e) && e.level === 'L1' ? { ...e, covered: true } : e));
+}
 
-  // Group key per construct: the resource type when known, else the stem. A stem-only construct whose stem a typed
-  // construct also carries joins that typed group instead of opening a second group under the same resource.
+/**
+ * Coverage for a flat section, which is not split into resource groups: an L1 is covered only when an L2 shares its
+ * resource group key (`resourceKeys`), so `CfnOutput` in Core is not covered by `Stack`. The L2 base `Resource`
+ * wraps no resource, so it covers nothing (`CfnResource` shares its stem).
+ */
+function withResourceCoverage(entries: SidebarEntry[]): SidebarEntry[] {
+  const { keyOf } = resourceKeys(entries.filter(isConstructKind));
+  const isBase = (e: SidebarEntry) => !e.submodule && `${e.assemblyName}.${e.name}` === RESOURCE_BASE_FQN;
+  const coveredKeys = new Set(
+    entries.filter((e) => isConstructKind(e) && e.level === 'L2' && !isBase(e)).map(keyOf),
+  );
+  return entries.map((e) =>
+    isConstructKind(e) && e.level === 'L1' && coveredKeys.has(keyOf(e)) ? { ...e, covered: true } : e,
+  );
+}
+
+/**
+ * Group key per construct: the resource type when known, else the stem. A stem-only construct whose stem a typed
+ * construct also carries joins that typed group instead of opening a second group under the same resource.
+ */
+function resourceKeys(constructs: SidebarEntry[]): { keyOf: (c: SidebarEntry) => string; keyByStem: Map<string, string> } {
   const keyByStem = new Map<string, string>();
   for (const c of constructs) {
     if (c.resourceType) {
@@ -1053,6 +1092,23 @@ function resourceGroups(entries: SidebarEntry[], languages: readonly Language[])
       keyByStem.set(stem, keyOf(c));
     }
   }
+  return { keyOf, keyByStem };
+}
+
+/**
+ * Group a section's entries by resource. A construct that resolves a CloudFormation resource type groups by that
+ * type, so `CfnVPC`, `Vpc` and `VpcV2` (all `AWS::EC2::VPC`) share one group whatever their names; a construct that
+ * resolves none groups by its name stem as before (pairing L1 `CfnBucket` with L2 `Bucket`), and joins a typed group
+ * when its stem matches one of that group's constructs. Related types attach to the construct their stem names —
+ * exactly, or as the longest resource that prefixes the stem at an uppercase boundary (`BucketPolicyProps` →
+ * BucketPolicy, not Bucket) — and follow it into its group. Types matching no construct (and types without dedicated
+ * pages) land in a service-level General group, as do the non-facade types of an events submodule, which never
+ * attach by name (see the events rule inside). Resource groups are collapsed; kind headings inside them are
+ * pre-opened.
+ */
+function resourceGroups(entries: SidebarEntry[], languages: readonly Language[]): SidebarItem[] {
+  const constructs = entries.filter(isConstructKind);
+  const { keyOf, keyByStem } = resourceKeys(constructs);
   const stems = new Set(keyByStem.keys());
 
   const byKey = new Map<string, SidebarEntry[]>();
@@ -1092,7 +1148,8 @@ function resourceGroups(entries: SidebarEntry[], languages: readonly Language[])
   // so the heading restates the section name and buries its construct behind a click. Zero named resources is the
   // same condition (a section whose only group is `General`), so both collapse here.
   if (byHeading.size <= 1) {
-    return resourceItems(entries, languages);
+    // The general types hold no construct, so the whole section is the one resource.
+    return resourceItems(withCoverage(entries), languages);
   }
 
   const groups: SidebarItem[] = [...byHeading.keys()]
@@ -1100,7 +1157,7 @@ function resourceGroups(entries: SidebarEntry[], languages: readonly Language[])
     .map((heading) => ({
       text: heading,
       collapsed: true,
-      items: resourceItems(byHeading.get(heading)!, languages),
+      items: resourceItems(withCoverage(byHeading.get(heading)!), languages),
     }));
   if (general.length > 0) {
     groups.push({ text: GENERAL_GROUP, collapsed: true, items: kindGroups(general, languages) });
@@ -1206,7 +1263,9 @@ function kindGroups(
     groups.push({ text: 'Events', collapsed, kindGroup: true, items: linkedItems(events, languages) });
   }
   if (others.length > 0) {
-    groups.push({ text: 'Others', collapsed, kindGroup: true, items: otherItems(others, languages) });
+    // A helper type says so itself, so a view that regroups the rows (the filter's flat lists) still knows it.
+    const items = otherItems(others, languages).map((item) => (isHelperRow(item, 'Others') ? { ...item, helper: true } : item));
+    groups.push({ text: 'Others', collapsed, kindGroup: true, items });
   }
   return groups;
 }
@@ -1338,6 +1397,8 @@ function linkedItems(entries: SidebarEntry[], languages: readonly Language[]): S
         link: e.link,
         ...(labels ? { labels } : {}),
         ...(e.level ? { level: e.level } : {}),
+        ...(e.stability ? { stability: e.stability } : {}),
+        ...(e.covered ? { covered: true } : {}),
         module: entryModule(e),
         kind: packageSidebarKind(e),
       };

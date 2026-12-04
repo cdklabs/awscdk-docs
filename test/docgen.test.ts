@@ -1232,6 +1232,8 @@ describe('docgen generation', () => {
           level: 'L1',
           module: 'aws-cdk-lib.aws_s3',
           kind: 'cfn-resource',
+          // `Bucket` shares its resource group, so the L1 is covered.
+          covered: true,
         },
       ]),
     );
@@ -1269,6 +1271,7 @@ describe('docgen generation', () => {
           level: 'L2',
           module: '@aws-cdk/aws-ec2-alpha',
           kind: 'construct',
+          stability: 'experimental',
         },
         {
           text: 'CfnVPC',
@@ -1276,6 +1279,7 @@ describe('docgen generation', () => {
           level: 'L1',
           module: 'aws-cdk-lib.aws_ec2',
           kind: 'cfn-resource',
+          covered: true,
         },
       ]),
     );

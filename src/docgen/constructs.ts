@@ -32,7 +32,7 @@ export { escapeCell, escapeProse } from './layout.js';
 export { shortName } from './signatures.js';
 
 const CONSTRUCT_BASE_FQN = 'constructs.Construct';
-const RESOURCE_BASE_FQN = 'aws-cdk-lib.Resource';
+export const RESOURCE_BASE_FQN = 'aws-cdk-lib.Resource';
 const CFN_ELEMENT_BASE_FQN = 'aws-cdk-lib.CfnElement';
 
 /** A type together with the assembly it was loaded from. */

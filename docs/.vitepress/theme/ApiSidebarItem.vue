@@ -10,6 +10,7 @@ import {
   rootKeyOf,
   type ApiSidebarNode,
 } from "./api-sidebar";
+import { markWords } from "./explorer-filter-results";
 import { pageHref } from "./page-href";
 import { isOpenWhileFiltering } from "./sidebar-filter";
 import { collapseScrollDelta, isStuck, packageTitleHeight, type StickyHeadings } from "./sidebar-sticky";
@@ -24,6 +25,8 @@ interface ApiSidebarContext {
   unwatchHeading: (el: Element) => void;
   /** True while the in-sidebar symbol filter is active. */
   filtering: Ref<boolean>;
+  /** While a list view filters, the words its rows and groups mark (`<mark>`); empty otherwise. */
+  markWords: Ref<string[]>;
   /** Groups folded during the current filter session; empty outside it. */
   filterCollapsed: Ref<Set<string>>;
   /** Shared display language; label variants flip with it. */
@@ -213,6 +216,10 @@ function onRowFocusOut(event: FocusEvent) {
 // The active language's display label: flips in place on a language switch while
 // the key, link target, and filter stay on the canonical `node.text`.
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
+// The shown name in pieces, the matched words marked while a list view filters.
+const marked = computed(() =>
+  ctx.markWords.value.length > 0 ? markWords(label.value, ctx.markWords.value) : [{ text: label.value, mark: false }],
+);
 // Full canonical FQN for the leaf link's `title`/`aria-label` when the short
 // display label is in effect: the visible text drops the owner qualifier
 // (`CfnTopic.SubscriptionProperty` -> `SubscriptionProperty`), so hover and
@@ -227,10 +234,21 @@ const canonicalName = computed(() =>
 // The level tag is `aria-hidden`, so the level is spelled out here, appended
 // after the visible name so label-in-name still holds for voice control
 // ("click Bucket" matches; "L2 construct Bucket" would not).
+// The list views tag a row the filter settings concern: `Filtered out` on the current page's row they would hide,
+// else `Deprecated` or `Preview`. The tag is hidden from assistive tech and its word ends the accessible name.
+const rowTag = computed(() => {
+  if (isGroup.value || !(ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value)) return undefined;
+  if (props.node.filteredOut) return "Filtered out";
+  if (props.node.stability === "deprecated") return "Deprecated";
+  if (props.node.stability === "experimental") return "Preview";
+  return undefined;
+});
 const accessibleName = computed(() => {
   const level = !isGroup.value ? props.node.level : undefined;
   const base = canonicalName.value ?? label.value;
-  return level ? `${base} (${level} construct)` : canonicalName.value;
+  const named = level ? `${base} (${level} construct)` : canonicalName.value;
+  if (!rowTag.value) return named;
+  return `${named ?? base}, ${rowTag.value.toLowerCase()}`;
 });
 // While the symbol filter is active every surviving group starts open so
 // matches are reachable, and the reader may fold it for the rest of the filter
@@ -627,7 +645,10 @@ onBeforeUnmount(() => {
            line and the nesting guide runs its full height; the id is part of the name, since several labels share
            no word with their id (`Testing` over `assertions`): `Testing, assertions, 10 types`. -->
       <span class="api-sidebar-text"
-        >{{ label }}<span v-if="countNoun !== undefined || node.subtext" class="api-sidebar-hidden">,</span
+        ><template v-for="(piece, index) in marked" :key="index"
+          ><mark v-if="piece.mark" class="api-sidebar-mark">{{ piece.text }}</mark
+          ><template v-else>{{ piece.text }}</template></template
+        ><span v-if="countNoun !== undefined || node.subtext" class="api-sidebar-hidden">,</span
         ><span v-if="node.subtext" class="api-sidebar-subtext"
           >{{ node.subtext }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
         ></span
@@ -651,11 +672,14 @@ onBeforeUnmount(() => {
            text, so the link's visible text stays the name alone. Only leveled
            constructs render it. -->
       <span v-if="node.level" class="api-sidebar-level" aria-hidden="true" :data-level="node.level"></span
-      ><span class="api-sidebar-name"
-        >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
+      ><span class="api-sidebar-name" :class="{ 'api-sidebar-deprecated': rowTag === 'Deprecated' }"
+        ><template v-for="(piece, index) in marked" :key="index"
+          ><mark v-if="piece.mark" class="api-sidebar-mark">{{ piece.text }}</mark
+          ><template v-else>{{ piece.text }}</template></template
+        ><span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
       ><span v-if="countNoun !== undefined" class="api-sidebar-count"
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
-      ></a
+      ><span v-if="rowTag" class="api-sidebar-tag" aria-hidden="true" :data-tag="rowTag"></span></a
     >
 
     <!-- An open module row of the Packages view whose chunk is not here yet:

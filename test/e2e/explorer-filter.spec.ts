@@ -1,0 +1,326 @@
+import { expect, test, type Page } from '@playwright/test';
+import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
+
+// The Explorer's Filter settings: the button beside the filter box, its menu and sheet, and what the settings do to
+// the Services, Framework and Packages lists.
+const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+const VIEW_KEY = 'cdk-docs-explorer-view';
+const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
+
+async function open(page: Page, stored: Record<string, string> = {}, path = QUEUE_PAGE) {
+  await page.addInitScript((entries) => {
+    for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
+  }, stored);
+  await page.goto(path);
+  const accept = page.getByRole('button', { name: 'Accept' });
+  if (await accept.count()) await accept.first().click();
+}
+
+const button = (page: Page) => page.getByRole('button', { name: /^Filter settings/ });
+const menu = (page: Page) => page.getByRole('dialog', { name: 'Filter settings' });
+const filter = (page: Page) => page.getByPlaceholder('Filter navigation…');
+
+test.describe('Filter settings on desktop', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('the button sits right of the filter box in the three list views only', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await expect(button(page)).toBeVisible();
+    const box = (await page.locator('.nav-filter-box').boundingBox())!;
+    const own = (await button(page).boundingBox())!;
+    expect([own.width, own.height]).toEqual([40, 40]);
+    expect(Math.round(own.x - (box.x + box.width))).toBe(8);
+    expect(await glyphIcon(button(page).locator('.glyph'))).toBe('sliders-horizontal');
+    for (const view of ['Framework', 'Packages']) {
+      await page.getByRole('navigation', { name: 'Sidebar views' }).getByRole('button', { name: view }).click();
+      await expect(button(page)).toBeVisible();
+    }
+    await page.getByRole('navigation', { name: 'Sidebar views' }).getByRole('button', { name: 'Favorites' }).click();
+    await expect(button(page)).toHaveCount(0);
+  });
+
+  test('the preview-off sidebar has no Filter settings button', async ({ page }) => {
+    await open(page);
+    await expect(page.locator('.nav-filter-box')).toBeVisible();
+    await expect(button(page)).toHaveCount(0);
+  });
+
+  test('the menu opens and closes from the keyboard, and a change shows on the button and in the footer', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await button(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(menu(page)).toBeVisible();
+    await expect(button(page)).toHaveAttribute('aria-expanded', 'true');
+    // On desktop focus stays on the button.
+    await expect(button(page)).toBeFocused();
+    await expect(menu(page).getByRole('radio', { name: /^Show all/ })).toBeChecked();
+    await expect(menu(page).getByRole('checkbox', { name: /^Show experimental/ })).toBeChecked();
+    await expect(menu(page).getByText('All defaults')).toBeVisible();
+    await expect(menu(page).getByRole('button', { name: 'Reset to defaults' })).toHaveAttribute('aria-disabled', 'true');
+    // Every row starts with Show.
+    const labels = await menu(page).locator('.filter-settings-label').allTextContents();
+    expect(labels.every((label) => label.startsWith('Show'))).toBe(true);
+    // Arrow keys move the radio selection.
+    await menu(page).getByRole('radio', { name: /^Show all/ }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(menu(page).getByRole('radio', { name: /^Show only L2s/ })).toBeChecked();
+    await expect(button(page)).toHaveAccessibleName('Filter settings, 1 changed');
+    await expect(menu(page).getByText('1 changed', { exact: true })).toBeVisible();
+    // Space toggles a checkbox.
+    await menu(page).getByRole('checkbox', { name: /^Show deprecated/ }).focus();
+    await page.keyboard.press('Space');
+    await expect(button(page)).toHaveAccessibleName('Filter settings, 2 changed');
+    // Escape closes and returns focus to the button.
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
+    await expect(button(page)).toBeFocused();
+    // The settings survive a reload.
+    await page.reload();
+    await expect(button(page)).toHaveAccessibleName('Filter settings, 2 changed');
+    expect(JSON.parse((await page.evaluate((key) => window.localStorage.getItem(key), SETTINGS_KEY))!)).toEqual({
+      constructs: 'l2',
+      deprecated: true,
+      experimental: true,
+      helperTypes: false,
+    });
+    // Reset brings back the defaults.
+    await button(page).click();
+    await menu(page).getByRole('button', { name: 'Reset to defaults' }).click();
+    await expect(button(page)).toHaveAccessibleName('Filter settings');
+    // Tabbing past Reset leaves the panel, which closes so it no longer covers the list.
+    await menu(page).getByRole('button', { name: 'Reset to defaults' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(menu(page)).toBeHidden();
+    // A click outside closes the menu.
+    await button(page).click();
+    await expect(menu(page)).toBeVisible();
+    await page.locator('main').click({ position: { x: 10, y: 10 } });
+    await expect(menu(page)).toBeHidden();
+  });
+
+  test('in forced colors a checked control still looks checked', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await button(page).click();
+    const fill = (name: RegExp) =>
+      menu(page).getByRole('radio', { name }).evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await fill(/^Show all/)).not.toBe(await fill(/^Show only L2s/));
+    const check = menu(page).getByRole('checkbox', { name: /^Show experimental/ });
+    expect(await check.evaluate((el) => getComputedStyle(el).forcedColorAdjust)).toBe('none');
+  });
+
+  test('on a short desktop window the menu scrolls inside the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 520 });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await button(page).click();
+    const panel = (await menu(page).boundingBox())!;
+    expect(panel.y + panel.height).toBeLessThanOrEqual(520);
+    const reset = menu(page).getByRole('button', { name: 'Reset to defaults' });
+    await reset.scrollIntoViewIfNeeded();
+    const box = (await reset.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(520);
+    await expect(reset).toBeInViewport();
+  });
+
+  test('a malformed stored value means the defaults', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', [SETTINGS_KEY]: '{oops' });
+    await expect(button(page)).toHaveAccessibleName('Filter settings');
+  });
+});
+
+test.describe('what the Filter settings show', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  const list = (page: Page, name: string) => page.getByRole('navigation', { name, exact: true });
+  const countOf = async (row: ReturnType<Page['locator']>) =>
+    Number.parseInt((await row.locator('.api-sidebar-count').first().textContent()) ?? '', 10);
+
+  test('a closed count and the open list follow a change at once, with no reload', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
+    const sns = list(page, 'Services').getByRole('button', { name: /^SNS, / });
+    const sqs = list(page, 'Services').getByRole('button', { name: /^SQS, / });
+    const closedAll = await countOf(sns);
+    const openAll = await countOf(sqs);
+    await expect(list(page, 'Services').getByRole('link', { name: 'CfnQueue (L1 construct)' })).toBeVisible();
+    await button(page).click();
+    await menu(page).getByRole('radio', { name: /^Show only L2s/ }).check();
+    // The closed SNS row loads no chunk to recount; the open SQS list drops its L1 rows.
+    expect(await countOf(sns)).toBeLessThan(closedAll);
+    await expect(list(page, 'Services').getByRole('link', { name: 'CfnQueue (L1 construct)' })).toHaveCount(0);
+    // SQS, the current page's service, is the one open service.
+    const constructs = list(page, 'Services').locator('.api-sidebar-part[data-part="Constructs"]');
+    expect(await countOf(sqs)).toBeLessThan(openAll);
+    expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
+  });
+
+  test('the default settings hide helper types; the current page keeps its row, tagged Filtered out', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
+    const props = list(page, 'Services').getByRole('link', { name: 'QueueProps, filtered out' });
+    await expect(props).toHaveAttribute('aria-current', 'page');
+    // The tag's word is drawn from `data-tag`, so the link's visible text stays the name.
+    await expect(props.locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Filtered out');
+    expect(await props.locator('.api-sidebar-tag').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"Filtered out"');
+    // Leaving the page drops the row the settings hide.
+    await list(page, 'Services').getByRole('link', { name: 'Queue (L2 construct)' }).click();
+    await expect(page).toHaveURL(/aws_sqs\.Queue/);
+    await expect(list(page, 'Services').getByRole('link', { name: /^QueueProps/ })).toHaveCount(0);
+  });
+
+  test('deprecated rows show when asked, struck through and tagged; experimental rows carry Preview', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework', [SETTINGS_KEY]: '{"deprecated":true,"helperTypes":true}' }, DEPRECATED_TYPE_PAGE);
+    const row = list(page, 'Framework').getByRole('link', { name: 'Default, deprecated' });
+    await expect(row.locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Deprecated');
+    await expect(row.locator('.api-sidebar-name')).toHaveCSS('text-decoration-line', 'line-through');
+    // Deprecated rows sort after every other row of their list.
+    const names = await row.locator('xpath=ancestor::ul[1]').locator(':scope > li .api-sidebar-link').evaluateAll((links) =>
+      links.map((link) => link.getAttribute('aria-label') ?? link.textContent ?? ''),
+    );
+    const firstDeprecated = names.findIndex((name) => name.endsWith(', deprecated'));
+    expect(names.slice(firstDeprecated).every((name) => name.endsWith(', deprecated'))).toBe(true);
+    await page.goto(EXPERIMENTAL_TYPE_PAGE);
+    await page.getByRole('navigation', { name: 'Sidebar views' }).getByRole('button', { name: 'Packages' }).click();
+    await expect(list(page, 'Packages').getByRole('link', { name: /^GitHubRepository \(L2 construct\), preview$/ })).toBeVisible();
+  });
+});
+
+test.describe('ranked filter results', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  const status = (page: Page) => page.locator('.VPSidebar .filter-status-line');
+
+  test('the status line counts the matches and opens the menu on the ones the settings hide', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    // Mounted empty before the filter starts, so the first count is a change the live region announces.
+    await expect(status(page)).toBeEmpty();
+    await filter(page).fill('queue');
+    await expect(status(page)).toHaveAttribute('role', 'status');
+    await expect(status(page)).toContainText(/^\d+ match(es)?/);
+    // Once every chunk is in, the number is the rows the list shows.
+    const links = page.locator('.api-sidebar-nav a.api-sidebar-link');
+    await expect
+      .poll(async () => {
+        const said = Number.parseInt((await status(page).textContent()) ?? '', 10);
+        return said - (await links.count());
+      }, { timeout: 20_000 })
+      .toBe(0);
+    // The defaults hide QueueProps, so a match is hidden.
+    const hidden = status(page).getByRole('button', { name: /^\d+ hidden by filter settings$/ });
+    await hidden.click();
+    await expect(menu(page)).toBeVisible();
+    await expect(menu(page).getByRole('radio', { name: /^Show all/ })).toBeFocused();
+    // Escape goes back to where the menu was opened from.
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
+    await expect(hidden).toBeFocused();
+    await hidden.click();
+    // Showing helper types brings the hidden matches into the list; the hidden-matches button goes, so focus goes to
+    // the Filter settings button.
+    await menu(page).getByRole('checkbox', { name: /^Show helper types/ }).check();
+    await page.keyboard.press('Escape');
+    await expect(button(page)).toBeFocused();
+    await expect(page.getByRole('navigation', { name: 'Services', exact: true }).getByRole('link', { name: 'QueueProps', exact: true })).toBeVisible();
+    // Matched text is marked.
+    await expect(page.getByRole('navigation', { name: 'Services', exact: true }).locator('mark.api-sidebar-mark').first()).toHaveText(/queue/i);
+  });
+
+  test('the status line stays busy until every chunk the filter needs is in', async ({ page }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api-sidebar\/chunks\/codestar\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await filter(page).fill('queue');
+    await expect(status(page)).toContainText(/^\d+ match(es)?/);
+    await expect(status(page)).toHaveAttribute('aria-busy', 'true');
+    release();
+    await expect(status(page)).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
+  });
+
+  test('when the settings hide every match, only the status line speaks', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    // QueueEncryption is an enum, a helper type the defaults hide, and no other row holds the word.
+    await filter(page).fill('queueencryption');
+    await expect(status(page).getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible({ timeout: 20_000 });
+    await expect(status(page)).toContainText('0 matches');
+    await expect(page.locator('.VPSidebar').getByText('No matching entries')).toHaveCount(0);
+  });
+
+  test('the end line counts the rows Packages adds and switches there with the same text', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    // The constructs library is in Packages, not in Services.
+    await filter(page).fill('construct');
+    const end = page.getByRole('button', { name: /^\d+ more results? in Packages$/ });
+    // The count needs the `constructs` chunk, which lands among every chunk the filter fetches; on a loaded runner
+    // that takes longer than the default wait.
+    await expect(end).toBeVisible({ timeout: 20_000 });
+    await end.click();
+    await expect(page.getByRole('navigation', { name: 'Sidebar views' }).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(filter(page)).toHaveValue('construct');
+    await expect(filter(page)).toBeFocused();
+    await expect(page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-package[data-package="constructs"]')).toBeVisible();
+    // Packages itself has no end line.
+    await expect(page.getByRole('button', { name: /more results? in Packages$/ })).toHaveCount(0);
+  });
+});
+
+test.describe('Filter settings on a phone', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test("the status line's touch area leaves the filter box and the Enter hint their own taps", async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await page.locator('.VPLocalNav button.menu').click();
+    await filter(page).fill('queue');
+    await expect(page.getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.VPSidebar .nav-filter-hint-button')).toBeVisible();
+    const lands = await page.evaluate(() => {
+      const hint = document.querySelector<HTMLElement>('.VPSidebar .nav-filter-hint-button')!;
+      const box = document.querySelector<HTMLElement>('.VPSidebar .nav-filter-box')!;
+      const own = (el: HTMLElement, x: number, y: number) => el.contains(document.elementFromPoint(x, y));
+      const h = hint.getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      return { hint: own(hint, h.left + h.width / 2, h.top + 4), box: own(box, b.left + 40, b.bottom - 3) };
+    });
+    expect(lands).toEqual({ hint: true, box: true });
+  });
+
+  test('the menu is a modal bottom sheet with 48px rows and Done', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const own = (await button(page).boundingBox())!;
+    expect([own.width, own.height]).toEqual([40, 40]);
+    // A 44px touch area: a tap 1.5px past each edge still hits the button.
+    const hits = await button(page).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const at = (x: number, y: number) => el.contains(document.elementFromPoint(x, y));
+      return [at(r.left - 1.5, r.top + 20), at(r.right + 1.5, r.top + 20), at(r.left + 20, r.top - 1.5), at(r.left + 20, r.bottom + 1.5)];
+    });
+    expect(hits).toEqual([true, true, true, true]);
+    await button(page).click();
+    await expect(menu(page)).toHaveAttribute('aria-modal', 'true');
+    await expect(menu(page).getByRole('radio', { name: /^Show all/ })).toBeFocused();
+    const sheet = (await menu(page).boundingBox())!;
+    expect(Math.round(sheet.y + sheet.height)).toBe(760);
+    const row = (await menu(page).locator('.filter-settings-option').first().boundingBox())!;
+    expect(row.height).toBeGreaterThanOrEqual(48);
+    expect(await page.locator('.VPSidebar').evaluate((el) => (el as HTMLElement).inert)).toBe(true);
+    const done = menu(page).getByRole('button', { name: 'Done' });
+    expect((await done.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Tab wraps inside the modal sheet, both ways.
+    await done.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(menu(page).getByRole('button', { name: 'Reset to defaults' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(done).toBeFocused();
+    await done.click();
+    await expect(menu(page)).toBeHidden();
+    await expect(button(page)).toBeFocused();
+    expect(await page.locator('.VPSidebar').evaluate((el) => (el as HTMLElement).inert)).toBe(false);
+    // Escape closes the sheet alone: the drawer stays open and focus returns to the button.
+    await button(page).click();
+    await expect(menu(page).getByRole('radio', { name: /^Show all/ })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
+    await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
+    await expect(button(page)).toBeFocused();
+  });
+});

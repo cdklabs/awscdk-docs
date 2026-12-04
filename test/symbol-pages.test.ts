@@ -613,6 +613,8 @@ describe('symbol page generation', () => {
       link: '/v2/docs/aws-cdk-lib.aws_s3.BucketEncryption',
       module: 'aws-cdk-lib.aws_s3',
       kind: 'enum',
+      // A helper type of the Others list, for the Explorer's filter settings.
+      helper: true,
     });
   });
 
