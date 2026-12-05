@@ -2,7 +2,8 @@
 // CommonJS on purpose: these scripts require each other and the suite loads them through createRequire, so the .cjs extension is what keeps them CommonJS under an ESM package.
 // Lighthouse performance gate: owns the static server, runs the `lighthouse`
 // CLI per configured page, asserts the median performance score. Agentic
-// Browsing is logged per run, never gated.
+// Browsing is logged per run and its score never gated; a Lighthouse without
+// that category rejects the flag and fails the run.
 // Direct CLI instead of @lhci/cli (stale Lighthouse pin).
 //
 // Port 0 (OS-assigned) because a fixed port collides with the e2e suite and

@@ -154,7 +154,9 @@ of **90** (`minScore: 0.9`) and a **combined 400KB gzipped JS+CSS** budget per p
 - **Score in the runner, budget in a script.** The score is the median of three runs per
   page (desktop preset, performance category); a `null` score fails loudly. The same runs
   also collect the Agentic Browsing category, which the runner logs per run (with the
-  Chrome version) and never gates on. The
+  Chrome version) and never gates on. Requesting the category does tie the job to a
+  Lighthouse that defines it: an upgrade that drops or renames it fails the run, so that
+  upgrade also removes it from the requested categories. The
   combined budget is asserted by `scripts/lighthouse-budget.cjs`, which sums the `script`
   and `stylesheet` rows of the `resource-summary` audit in reports already written —
   Lighthouse's own budget mechanism caps each type separately and cannot express a

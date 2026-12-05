@@ -258,7 +258,7 @@ describe('Lighthouse performance gate', () => {
   });
 
   describe('audited pages must really be served', () => {
-    // --only-categories=performance means Lighthouse never runs
+    // With only the categories the runner requests, Lighthouse never runs
     // http-status-code, so it would score the 404 page — which is small and
     // fast, so it passes both gates while measuring nothing.
     test('reports every non-200 page', async () => {
