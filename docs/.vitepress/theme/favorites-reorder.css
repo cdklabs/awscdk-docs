@@ -209,8 +209,8 @@
 /* Reorder is for a screen with no hover, and for a window below the drawer
    breakpoint; elsewhere the handle, the keys and the menu items do the job.
    Wherever it is shown the head wraps, so the heading keeps the first line and
-   the two tools share the second: the three of them do not fit the sidebar's
-   256px column on one line at any width. */
+   the two tools share the second: on one line the three of them need about
+   290px, more than the list column has at any width (288px at its widest). */
 .favorites-reorder {
   display: none;
 }
