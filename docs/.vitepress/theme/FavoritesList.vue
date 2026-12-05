@@ -1693,6 +1693,14 @@ function onDocumentKey(event: KeyboardEvent): void {
   ) {
     return;
   }
+  // The collapsed layout hides the sidebar, toast included, from 960px up, wherever the offer was made (a drawer
+  // widened past 960px keeps its toast), so the shortcut is ignored there too.
+  if (
+    document.documentElement.getAttribute("data-explorer-collapsed") === "on" &&
+    window.matchMedia("(min-width: 960px)").matches
+  ) {
+    return;
+  }
   if (
     (event.key !== "z" && event.key !== "Z") ||
     !(event.ctrlKey || event.metaKey) ||

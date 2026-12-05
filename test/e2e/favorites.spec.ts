@@ -2584,6 +2584,26 @@ test.describe('grouped favorites view', () => {
       await expect(page.locator('.VPSidebar')).not.toHaveClass(/open/);
     });
 
+    test('a toast from the drawer does not undo once the window grows into the collapsed layout', async ({ page }) => {
+      await openView(page, STARRED, { 'cdk-docs-explorer-collapsed': 'on' });
+      await page.locator('.VPLocalNav button.menu').click();
+      const row = view(page).locator('.favorites-item').first();
+      await expect(row).toBeVisible();
+      await expect
+        .poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x)
+        .toBeGreaterThanOrEqual(0);
+      await row.getByRole('button', { name: /^Actions for / }).click();
+      await row.getByRole('menuitem', { name: 'Remove from Favorites' }).click();
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+      // The toast is hidden with the list column, so the shortcut must not act on it.
+      await page.keyboard.press('Control+z');
+      await page.locator('.explorer-rail-toggle').click();
+      await expect(view(page).locator('.favorites-link')).toHaveText(['Topic · SNS', 'Construct · constructs']);
+    });
+
     test('a window grown past the drawer width leaves the mode', async ({ page }) => {
       await openView(page);
       await page.locator('.VPLocalNav button.menu').click();
