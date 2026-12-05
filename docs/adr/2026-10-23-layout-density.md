@@ -209,7 +209,17 @@ Added with the density picker step. The decisions above stand.
   sidebar font and line tokens (`calc(1em * var(--density-sidebar-line))` and
   `calc(var(--density-sidebar-font) * var(--density-sidebar-line))`), so group
   rows are never taller than link rows and the tag stays centered on the
-  name's first line at each level.
+  name's first line at each level. The Explorer preview sets its own line:
+  `explorer-preview.css` gives `--density-sidebar-line: 1.428571` on the
+  preview root, so a 14px row has a 20px line and rows are 26px at Compact,
+  28px at Balanced and 31.4px at Spacious. Below 960px its rows set
+  `--density-sidebar-pad-y: 12px`, so a one-line row is 44px with the text
+  centered; the padding goes through the token because the nesting guide
+  cancels it with negative margins and stays unbroken. The preview's caret
+  hides its text with `font-size: 0` and sizes its box from
+  `calc(var(--density-sidebar-font) * var(--density-sidebar-line))`; the
+  grouped Favorites carets pin it to their rows' fixed 20px line instead. The
+  preview-off sidebar keeps the 1.4 line and the values above.
 - `test/density.test.ts` checks the level order for every token, the areas
   each preset must leave alone, the 24px sidebar target height at every level,
   and that the outline font equals the sidebar font per level.

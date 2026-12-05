@@ -1116,6 +1116,41 @@ test.describe('explorer preview Services view', () => {
   const serviceRow = (page: Page, name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
   const locate = (page: Page) => page.locator('button.sidebar-jump-current');
 
+  test('a row caret is the Lucide chevron in a 16px box, with no text glyph painted', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    const caret = serviceRow(page, 'SQS').locator('.api-sidebar-caret');
+    const mark = await caret.evaluate((el) => {
+      const before = getComputedStyle(el, '::before');
+      return { mask: before.maskImage, width: before.width, height: before.height, font: getComputedStyle(el).fontSize };
+    });
+    expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
+    expect([mark.width, mark.height]).toEqual(['16px', '16px']);
+    expect(mark.font).toBe('0px');
+    // The caret box is the row's first 20px line, so the chevron centers on it (4px padding + 10px).
+    const rowBox = (await serviceRow(page, 'SQS').boundingBox())!;
+    const caretBox = (await caret.boundingBox())!;
+    expect(caretBox.y + caretBox.height / 2).toBeCloseTo(rowBox.y + 14, 0);
+    // The 28px row: a 20px line and 4px padding. Measured on a row with no count, because a count's fixed 20px
+    // line would hold a row at 28px whatever the line token is; precision 1 tells a 28px row from a 1.4 line's 27.6px.
+    const cfnQueue = list(page).getByRole('link', { name: 'CfnQueue (L1 construct)' });
+    await cfnQueue.scrollIntoViewIfNeeded();
+    expect((await cfnQueue.boundingBox())!.height).toBeCloseTo(28, 1);
+  });
+
+  test('in forced colors a row caret keeps the system text color', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    const { ink, text } = await serviceRow(page, 'SQS').locator('.api-sidebar-caret').evaluate((el) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'CanvasText';
+      document.body.appendChild(probe);
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      return { ink: getComputedStyle(el, '::before').backgroundColor, text: value };
+    });
+    expect(ink).toBe(text);
+  });
+
   test('the rail lists Services first with its glyph; selecting it shows one A to Z list with counts', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' });
     const services = rail(page).getByRole('button', { name: 'Services' });
@@ -1229,6 +1264,8 @@ test.describe('explorer preview Services view', () => {
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(66, 70, 80)');
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('font-size', '12px');
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('padding-left', '14px');
+    // On the 28px row grid: 8px above, a 16px line, 4px below.
+    expect((await constructs.locator('.api-sidebar-part-title').boundingBox())!.height).toBeCloseTo(28, 1);
     await expect(serviceRow(page, 'SQS').locator('.api-sidebar-text')).toHaveCSS('color', 'rgb(15, 20, 26)');
     // Closing a service hides its rows. Opening another and reloading keeps it open: the choice is stored
     // (the active page's own service re-opens on load, as the preview-off tree reveals the page).
@@ -1512,8 +1549,9 @@ test.describe('explorer preview Services view on a phone', () => {
     await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-services/);
     await expect(list(page)).toBeVisible();
 
-    // The rows are drawer rows like the preview-off tree's: 44px tall from responsive.css, with no overlay, so a tap
-    // near a row's bottom edge and a tap on the boundary between two construct rows both land on the upper row.
+    // The rows are 44px drawer rows with no overlay: 12px padding through the density token (so the nesting guide
+    // grows with it) around the 20px line. A tap near a row's bottom edge and a tap on the boundary between two
+    // construct rows both land on the upper row.
     const sqs = list(page).getByRole('button', { name: /^SQS, / });
     await sqs.scrollIntoViewIfNeeded();
     const sqsBox = (await sqs.boundingBox())!;
@@ -1523,7 +1561,11 @@ test.describe('explorer preview Services view on a phone', () => {
     await queue.scrollIntoViewIfNeeded();
     const queueBox = (await queue.boundingBox())!;
     const cfnBox = (await cfnQueue.boundingBox())!;
-    expect(queueBox.height).toBeGreaterThanOrEqual(44);
+    expect(queueBox.height).toBeCloseTo(44, 1);
+    await expect(queue).toHaveCSS('padding-top', '12px');
+    await expect(queue).toHaveCSS('padding-bottom', '12px');
+    // The guide line cancels the padding through the same token, so it stays unbroken.
+    expect(await queue.evaluate((el) => getComputedStyle(el, '::before').marginTop)).toBe('-12px');
     expect(cfnBox.y).toBeGreaterThanOrEqual(queueBox.y + queueBox.height);
     const hitAt = (x: number, y: number) =>
       page.evaluate(
@@ -1660,6 +1702,8 @@ test.describe('explorer preview Framework view', () => {
     await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-size', '13px');
     await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-weight', '400');
     expect(await fontOf(moduleRows.locator('.api-sidebar-subtext').first())).toMatch(SANS);
+    // A two-line module row: the 20px name line, the 16px id line and 4px padding above and below.
+    expect((await moduleRows.first().boundingBox())!.height).toBeCloseTo(44, 1);
     for (const row of await moduleRows.all()) {
       await expect(row).toHaveAttribute('aria-expanded', 'false');
       expect(await countOf(row)).toBeGreaterThan(0);

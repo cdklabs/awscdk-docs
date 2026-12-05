@@ -105,6 +105,12 @@
   color: var(--explorer-sub);
 }
 
+/* The box takes the group row's fixed 20px line, so it does not grow with the
+   density font. */
+html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
+  height: 20px;
+}
+
 /* The sidebar header is static in this view, not pinned, so focus scrolling has
    no band to keep clear of it. The inline padding the sticky header sets is as
    tall as the whole list here, which would scroll an open menu out of sight. */
@@ -221,7 +227,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: 32px;
+  min-height: 28px;
 }
 
 .favorites-group-toggle {
@@ -232,8 +238,10 @@
      names (the toggle's own padding). The count keeps 6px by its margin. */
   gap: 0;
   min-width: 0;
-  padding: 5px 4px;
+  /* 4 + 20 + 4 = 28px, the height of an entry row. */
+  padding: 4px;
   border-radius: 4px;
+  line-height: 20px;
   text-align: left;
 }
 
@@ -253,7 +261,7 @@
   overflow-wrap: anywhere;
   font-size: 13px;
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 20px;
   color: var(--vp-c-text-1);
 }
 
@@ -261,16 +269,16 @@
   margin-left: 6px;
   font-size: 13px;
   font-weight: 400;
-  line-height: 1.5;
+  line-height: 20px;
   color: var(--explorer-sub);
 }
 
 .favorites-group-empty {
   margin: 0;
-  padding: 5px 4px 5px 16px;
+  padding: 4px 4px 4px 16px;
   color: var(--explorer-sub);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 20px;
 }
 
 /* A row is the hover target, so its buttons appear with it. `position: relative`
@@ -295,10 +303,18 @@
    row grows instead. */
 .favorites-grouped .favorites-link {
   overflow: visible;
+  /* 4 + 20 + 4 = 28px, the height of a list row. */
+  padding-block: 4px;
+  line-height: 20px;
   color: var(--vp-c-text-1);
   white-space: normal;
   overflow-wrap: anywhere;
   text-overflow: clip;
+}
+
+/* The smaller service name does not grow the 20px line. */
+.favorites-grouped .favorites-link .favorites-service {
+  line-height: 1;
 }
 
 /* The underline goes on the title span only: a decoration the `<a>` draws
@@ -563,8 +579,9 @@
 
 /* Below the sidebar-drawer breakpoint the ⋯ button is always shown and the x
    is gone, so a removal goes through the menu. The buttons grow from 24 to
-   28px and take their 40px touch area from a transparent overlay, so what the
-   reader sees stays as it is on desktop. */
+   28px and take a larger touch area from a transparent overlay (44px for the
+   ⋯ button, the height of a row), so what the reader sees stays as it is on
+   desktop. */
 @media (max-width: 959px) {
   .favorites-grouped .favorites-actions {
     opacity: 1;
@@ -587,10 +604,9 @@
     position: relative;
   }
 
-  /* `-6px` top and bottom on a 28px button reaches the row's own 40px and no
-     further. A 44px area would reach 2px into the rows either side, and the
-     later row in the DOM would win that band, so a finger at the bottom of one
-     row would open the next row's menu. */
+  /* `-6px` top and bottom on a 28px button gives these header buttons a 40px
+     area. A taller one would reach into the 44px rows next to them, and the
+     later element in the DOM would win that band. */
   .favorites-grouped .favorites-new-group::before,
   .favorites-grouped .favorites-undo::before {
     content: '';
@@ -600,16 +616,20 @@
 
   /* The ⋯ button sits 2px from the row link and the group toggle, so its own
      overlay stops at that gap on the left. Reaching 8px there would put a tap
-     on the end of the link, or of the toggle, into the menu instead. */
+     on the end of the link, or of the toggle, into the menu instead. `-8px` top
+     and bottom on the 28px button fills the 44px row and goes no further, so a
+     finger at the edge of one row never opens the next row's menu. */
   .favorites-grouped .favorites-actions::before {
     content: '';
     position: absolute;
-    inset: -6px -8px -6px -2px;
+    inset: -8px -8px -8px -2px;
   }
 
+  /* 12 + 20 + 12 = 44px with the text centered, so the ⋯ button lines up with it. */
   .favorites-grouped .favorites-link,
   .favorites-grouped .favorites-group-toggle {
-    min-height: 40px;
+    min-height: 44px;
+    padding-block: 12px;
   }
 
   /* At most 280px, and never wider than the drawer, so the menu does not hang
