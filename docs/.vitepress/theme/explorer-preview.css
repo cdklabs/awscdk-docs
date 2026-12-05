@@ -266,6 +266,11 @@ html[data-explorer-preview="on"] .favorites-empty {
   color: var(--explorer-sub);
 }
 
+/* In dark mode the quieter ink is 6.34:1 on the hover fill, so the toggle takes the ink the list rows take on hover. */
+.explorer-rail-toggle:hover {
+  color: var(--explorer-sub-hover);
+}
+
 @media (max-width: 959px) {
   .explorer-rail-end {
     display: none;

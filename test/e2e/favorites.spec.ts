@@ -2598,10 +2598,12 @@ test.describe('grouped favorites view', () => {
 
       await page.setViewportSize({ width: 1280, height: 900 });
       await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
-      // The toast is hidden with the list column, so the shortcut must not act on it.
+      // The offer is still there, only hidden: the guard, not a missing toast, is what stops the key.
+      await expect(view(page).locator('.favorites-toast')).toHaveCount(1);
       await page.keyboard.press('Control+z');
       await page.locator('.explorer-rail-toggle').click();
       await expect(view(page).locator('.favorites-link')).toHaveText(['Topic · SNS', 'Construct · constructs']);
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
     });
 
     test('a window grown past the drawer width leaves the mode', async ({ page }) => {

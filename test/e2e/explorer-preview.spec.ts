@@ -577,7 +577,7 @@ test.describe('explorer preview collapse toggle', () => {
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vp-sidebar-width').trim())).toBe('392px');
   });
 
-  test('the state survives a reload with no layout shift, and the head script sets the attribute first', async ({ page }) => {
+  test('the collapsed state survives a reload and the head script sets the attribute before hydration', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await toggle(page).click();
     await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
@@ -638,7 +638,11 @@ test.describe('explorer preview collapse toggle', () => {
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
-    await rail(page).getByRole('button', { name: 'Favorites' }).focus();
+    await rail(page).getByRole('button', { name: 'Services' }).focus();
+    for (const name of ['Framework', 'Packages', 'Favorites']) {
+      await page.keyboard.press('Tab');
+      await expect(rail(page).getByRole('button', { name })).toBeFocused();
+    }
     await page.keyboard.press('Tab');
     await expect(toggle(page)).toBeFocused();
     await page.keyboard.press('Tab');
@@ -647,6 +651,22 @@ test.describe('explorer preview collapse toggle', () => {
     );
     expect(inListOrRail, 'focus left the sidebar for the page').toBe(false);
     await expect(page.locator('.VPSidebar .nav-filter-input')).toBeHidden();
+  });
+
+  test('the toggle takes the hover ink of the list rows in dark mode', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', 'vitepress-theme-appearance': 'dark' });
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await toggle(page).hover();
+    const hoverInk = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--explorer-sub-hover)';
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    // The rail buttons transition their color, so wait for it to settle.
+    await expect.poll(() => toggle(page).evaluate((el) => getComputedStyle(el).color)).toBe(hoverInk);
   });
 
   test('the list comes back at the scroll position it had', async ({ page }) => {
