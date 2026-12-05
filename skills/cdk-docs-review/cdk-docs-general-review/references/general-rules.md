@@ -82,15 +82,15 @@ with no `test/e2e/` spec added or extended, "because Jest unit tests never load 
 output — rendered pages, built assets, generated files after `npx projen` — rather than on configuration
 source."
 
-- **Conditional:** not a finding for the existing guards on action pinning, secret handling and
-  no-interpolation rules in workflow `run:` blocks, which rule 6 keeps.
+- **Conditional:** not a finding for a guard on action pinning, secret handling or no-interpolation rules
+  in workflow `run:` blocks, which rule 6 keeps, including one that covers a new workflow.
 
 **[GEN-TEST-CONFIG-ONLY] (RECOMMENDED)**: A new test whose only subject is configuration: it reads a
 workflow step, a projen task, a dependency list or a flag back and checks its shape. `AGENTS.md` rule 6:
 "Do not write a test whose only subject is configuration." Ask to drop the test, not to move it.
 
-- **Conditional:** not a finding when the test extends one of the existing security guards (action
-  pinning, secret handling, no-interpolation in `run:` blocks).
+- **Conditional:** not a finding when the test extends a security guard of the kind rule 6 keeps (action
+  pinning, secret handling, no-interpolation in `run:` blocks) or adds one for a new workflow.
 
 **[GEN-TEST-ASSERTS-ADR] (RECOMMENDED)**: An expectation references an ADR's existence, status, headings or
 wording. `AGENTS.md` rule 6: "Never reference an ADR in an expectation." Exception: ADR-corpus suites.
