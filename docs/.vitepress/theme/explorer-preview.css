@@ -60,11 +60,15 @@
 }
 
 /* The filter's secondary text uses the Explorer's quieter ink. The hint moves by position, not a negative margin,
-   so its box keeps its width and the best-match name is not cut off. */
+   so its box keeps its width and the best-match name is not cut off. Only a filter with a status line has a
+   text column to align with, so the offset waits for that line. */
 html[data-explorer-preview="on"] .nav-filter-hint-button {
+  color: var(--explorer-sub);
+}
+
+html[data-explorer-preview="on"] .nav-filter:has(> .filter-status-line) .nav-filter-hint-button {
   position: relative;
   left: -7px;
-  color: var(--explorer-sub);
 }
 
 html[data-explorer-preview="on"] .nav-filter-key {
