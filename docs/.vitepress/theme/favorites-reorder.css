@@ -467,9 +467,10 @@
     padding: 12px 4px 12px 20px;
   }
 
+  /* The 20px caret box spans 12-32px, so the chevron centers on the name's first line (12px padding + 10px). */
   .favorites-grouped .favorites-group-head:has(.favorites-step) .favorites-caret {
     position: absolute;
-    top: 14px;
+    top: 12px;
     left: 4px;
   }
 

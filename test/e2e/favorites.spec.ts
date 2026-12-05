@@ -2956,6 +2956,17 @@ test.describe('grouped favorites view', () => {
       expect(focused.row).toBe('/v2/docs/aws-cdk-lib.aws_sqs.Queue');
     });
 
+    test('in the mode the group caret centers on the heading name line', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const toggle = view(page).locator('.favorites-group-head .favorites-group-toggle').first();
+      await expect(toggle).toHaveCSS('padding-top', '12px');
+      const box = (await toggle.boundingBox())!;
+      const caret = (await toggle.locator('.favorites-caret').boundingBox())!;
+      // 12px padding + half of the 20px line.
+      expect(caret.y + caret.height / 2 - box.y).toBeCloseTo(22, 0);
+    });
+
     test('Escape during a drag in the mode calls the drag off and keeps the mode', async ({
       page,
     }) => {
