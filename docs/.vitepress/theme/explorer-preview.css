@@ -540,7 +540,6 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 .api-sidebar-package-title .api-sidebar-count {
-  font-family: var(--vp-font-family-base);
   white-space: nowrap;
 }
 

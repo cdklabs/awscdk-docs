@@ -3209,10 +3209,18 @@ test.describe('explorer preview typefaces', () => {
     expect(await codeFontText(page)).toEqual([]);
   });
 
-  test('the Favorites view sets no text in a code font', async ({ page }) => {
+  // The key cap in the undo toast keeps the code font, so the toast is shown and that one element is let through.
+  test('the Favorites view sets no text in a code font but the undo toast key', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
-    await expect(page.locator('.favorites-section .favorites-link').first()).toBeVisible();
+    const section = page.locator('.favorites-section');
+    await expect(section.locator('.favorites-link').first()).toBeVisible();
     expect(await codeFontText(page)).toEqual([]);
+
+    await section.getByRole('button', { name: /^Remove / }).first().click();
+    await expect(page.locator('.VPSidebar .favorites-toast-key')).toBeVisible();
+    expect(await fontOf(page.locator('.VPSidebar .favorites-toast-key'))).toMatch(CODE_FONT);
+    const found = await codeFontText(page);
+    expect(found.filter((entry) => !entry.startsWith('kbd.favorites-toast-key'))).toEqual([]);
   });
 
   test('the filter hint names its best match in sans with the preview on and in the code font with it off', async ({
