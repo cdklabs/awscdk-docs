@@ -323,7 +323,7 @@ html[data-explorer-preview="on"] .favorites-empty {
  * tree with `.list-view` and the view's own class on its root), so density, indent, guide lines, sticky headings
  * and level tags come from api-sidebar.css unchanged. The rules here are what differs: the quieter
  * `--explorer-sub` ink on everything but the fold row names and the active row, the counts at the right edge, the
- * part sub-headings, the mono module rows and the tag space on untagged construct rows. The Framework view adds
+ * part sub-headings and the tag space on untagged construct rows. The Framework view adds
  * its library headings and the two-line module rows. Below 960px the rows are drawer rows like the preview-off
  * tree's and take the 44px height from responsive.css.
  */

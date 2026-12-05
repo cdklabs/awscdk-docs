@@ -13,8 +13,10 @@ chose it because an id is what a reader types in an import. Every other name in 
 constructs, favorites) is in the site's sans family.
 
 In a list an id does the job of a service row: the reader scans it and picks it. It is not code to copy. The code font
-is also wider, about 7.8px a character at 13px. Measured on the full site with every group expanded, in a 256px list at
-1280px and a 247px list in the phone drawer, 163 of the 1,075 module rows wrapped at 1280px and 186 at 375px.
+is also wider, about 7.8px a character at 13px. Measured on a full generation of `aws-cdk-lib` 2.278.0 (42 packages,
+1,075 module rows) with every group expanded, in a 256px list at 1280px and a 247px list in the phone drawer, 163 of
+the module rows wrapped at 1280px and 186 at 375px. No test asserts these figures or the ones under Consequences: they
+need the full site, and the browser tests run on a small fixture.
 
 ## Decision
 
