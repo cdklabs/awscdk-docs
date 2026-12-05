@@ -309,6 +309,7 @@ test.describe('the Explorer filter visual contract', () => {
       await page.mouse.move(0, 0);
       const status = page.locator('.VPSidebar .filter-status-line');
       await expect(status).toHaveCSS('margin-top', '4px');
+      // The spec aligns the hint button's box, not the key chip inside its 3px padding, with the status text.
       expect(Math.round((await hint.boundingBox())!.x)).toBe(Math.round(await textLeft(status)));
       // The quiet live line stays clipped, so the empty-state rule must not reach it.
       const quiet = page.locator('.list-view > .api-sidebar-status-quiet');
@@ -334,6 +335,10 @@ test.describe('the Explorer filter visual contract', () => {
     await expect(hint).toHaveCSS('color', text2);
     await expect(hint.locator('.nav-filter-key')).toHaveCSS('color', text2);
     await expect(hint.locator('.nav-filter-best')).toHaveCSS('color', text2);
+    await filter(page).fill('zzzzzzzz');
+    const empty = page.locator('.api-sidebar > .api-sidebar-status[role="status"]');
+    await expect(empty).toHaveText('No matching entries');
+    await expect(empty).toHaveCSS('color', text2);
   });
 
   test('the Packages end line starts in the same text column', async ({ page }) => {
@@ -352,10 +357,12 @@ test.describe('the Explorer filter visual contract', () => {
     await expect(title).toHaveCSS('padding-top', '4px');
     await expect(title).toHaveCSS('padding-right', '6px');
     await expect(title).toHaveCSS('padding-bottom', '4px');
+    await expect(title).toHaveCSS('padding-left', '6px');
     const option = menu(page).locator('.filter-settings-option').first();
     await expect(option).toHaveCSS('padding-top', '8px');
     await expect(option).toHaveCSS('padding-right', '6px');
     await expect(option).toHaveCSS('padding-bottom', '8px');
+    await expect(option).toHaveCSS('padding-left', '6px');
     const separator = menu(page).locator('.filter-settings-separator').first();
     await expect(separator).toHaveCSS('margin-top', '8px');
     await expect(separator).toHaveCSS('margin-bottom', '8px');
