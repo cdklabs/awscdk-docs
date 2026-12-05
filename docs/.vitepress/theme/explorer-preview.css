@@ -69,26 +69,41 @@ html[data-explorer-preview="on"][data-explorer-view="favorites"] .VPSidebar .sid
   position: static;
 }
 
+/* 6 + 20 + 6 = 32px, the height of a package heading. */
 html[data-explorer-preview="on"] .favorites-static-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
-  padding: 5px 4px;
+  padding: 6px 4px;
   font-size: 13px;
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 20px;
   /* Navigation text, not a link: 17.15:1 light, 10.89:1 dark on the sidebar. */
   color: var(--vp-c-text-1);
 }
 
-/* The ★ keeps a brand accent: 12.11:1 light, 10.68:1 dark on the sidebar. */
+/* The Lucide star (the `.glyph` mask) keeps a brand accent: 12.11:1 light, 10.68:1 dark on the sidebar. */
 html[data-explorer-preview="on"] .favorites-static-star {
+  width: 14px;
+  height: 14px;
   color: var(--vp-c-brand-2);
 }
 
+/* Forced colors flatten the mask's background color, so the star paints in the system text color. */
+@media (forced-colors: active) {
+  html[data-explorer-preview="on"] .favorites-static-star {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+
+/* 4 + 20 + 4 = 28px, the height of a row. */
 html[data-explorer-preview="on"] .favorites-empty {
   margin: 0;
-  padding: 5px 4px;
+  padding: 4px;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 20px;
   color: var(--explorer-sub);
 }
 
@@ -338,6 +353,48 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   color: var(--vp-c-brand-1);
 }
 
+/* Rows on a 28px grid: at the default density a 14px row has a 20px line and 4px padding. Only the preview takes
+   this line; `density.css` keeps 1.4 for the preview-off sidebar. */
+html[data-explorer-preview="on"] {
+  --density-sidebar-line: 1.428571;
+}
+
+/* Below 960px a row is 12 + 20 + 12 = 44px with the text centered. The padding goes through the token, so the
+   nesting guide's negative margins grow with it and the guide line stays unbroken. */
+@media (max-width: 959px) {
+  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-group,
+  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-link {
+    --density-sidebar-pad-y: 12px;
+  }
+}
+
+/* The caret is the Lucide `chevron-right`, painted by CSS only in the preview: the `›` stays in the markup
+   (aria-hidden) for the preview-off sidebar and is hidden here with a 0 font size. The box keeps the first text
+   line's height, its 16px width, the open rotation and its transition. */
+html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
+  font-size: 0;
+  line-height: 0;
+  height: calc(var(--density-sidebar-font) * var(--density-sidebar-line));
+}
+
+html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  --glyph: url("lucide-static/icons/chevron-right.svg");
+  mask: var(--glyph) center / contain no-repeat;
+  -webkit-mask: var(--glyph) center / contain no-repeat;
+}
+
+/* Forced colors flatten the mask's background color, so the caret paints in the system text color. */
+@media (forced-colors: active) {
+  html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+
 /* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service and fold row
    names keep `--vp-c-text-1` from the group rule, the active row keeps its accent, hover keeps brand-1. */
 .list-view .api-sidebar-link,
@@ -371,6 +428,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   padding-left: 8px;
   font-size: 13px;
   font-weight: 400;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   color: var(--explorer-sub);
 }
@@ -381,16 +439,16 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 
 /* Part sub-headings (Modules, Constructs, Types): not controls, so no hover and no caret; their left edge is the
    indent of their depth (14px at the default density), so the text starts under the caret of the rows below.
-   The count follows the name at the regular weight. */
+   The count follows the name at the regular weight. 8 + 16 + 4 = 28px, the height of a row. */
 .api-sidebar-part-title {
   display: flex;
   align-items: baseline;
   margin: 0;
-  padding: 8px 4px 2px;
+  padding: 8px 4px 4px;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent));
   font-size: 12px;
   font-weight: 700;
-  line-height: 18px;
+  line-height: 16px;
   color: var(--explorer-sub);
 }
 
@@ -398,12 +456,14 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   margin-left: 6px;
   padding-left: 0;
   font-size: 12px;
+  line-height: 16px;
 }
 
-/* Module rows are named by module id, in the code font. */
+/* Module rows are named by module id, in the code font, on the 20px line of a 14px row. */
 .api-sidebar-module .api-sidebar-name {
   font-family: var(--vp-font-family-mono);
   font-size: 13px;
+  line-height: 20px;
 }
 
 /* A construct row without a level tag keeps the tag's space (22px minimum tag width plus its 6px gap), so every
@@ -464,7 +524,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
   font-weight: 400;
-  line-height: 18px;
+  line-height: 16px;
   color: var(--explorer-sub);
 }
 
@@ -487,12 +547,13 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   font-weight: 600;
 }
 
+/* A two-line module row is 20 + 16 + 8 = 44px. */
 .api-sidebar-subtext {
   display: block;
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
   font-weight: 400;
-  line-height: 18px;
+  line-height: 16px;
   color: var(--explorer-sub);
 }
 
@@ -559,6 +620,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   font-family: var(--vp-font-family-mono);
   font-size: 13px;
   font-weight: 500;
+  line-height: 20px;
   overflow-wrap: anywhere;
 }
 

@@ -1737,7 +1737,7 @@ function cssEscape(value: string): string {
     <template v-if="viewShown">
       <div class="favorites-view-head">
         <h2 class="favorites-static-heading">
-          <span class="favorites-static-star" aria-hidden="true">★ </span>Favorites ({{ entries.length }})
+          <span class="glyph glyph-star favorites-static-star" aria-hidden="true"></span>Favorites ({{ entries.length }})
         </h2>
         <!-- One button, wherever the line puts it: two would give the view two
              controls with one name. -->
