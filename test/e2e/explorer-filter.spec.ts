@@ -309,7 +309,7 @@ test.describe('the Explorer filter visual contract', () => {
       await page.mouse.move(0, 0);
       const status = page.locator('.VPSidebar .filter-status-line');
       await expect(status).toHaveCSS('margin-top', '4px');
-      // The spec aligns the hint button's box, not the key chip inside its 3px padding, with the status text.
+      // The hint button's box, not the key chip inside its 3px padding, starts at the status text.
       expect(Math.round((await hint.boundingBox())!.x)).toBe(Math.round(await textLeft(status)));
       // The quiet live line stays clipped, so the empty-state rule must not reach it.
       const quiet = page.locator('.list-view > .api-sidebar-status-quiet');
