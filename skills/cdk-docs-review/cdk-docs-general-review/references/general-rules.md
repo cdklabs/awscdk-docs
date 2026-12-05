@@ -67,7 +67,8 @@ discharge it.
 depends on it. Applied at branch granularity.
 
 - **Conditional:** not a finding for a change that only edits configuration (workflow YAML, projen tasks,
-  dependency lists, flags). Rule 6: such a change "needs no new test."
+  dependency lists, flags). Rule 6: such a change "needs no new test." A script embedded in a workflow or
+  task is code, not configuration, and still owes a test.
 
 **[GEN-TEST-MISSING-E2E] (BLOCKING)**: `AGENTS.md` rule 7: an interactive theme feature (type-ahead filter,
 lazy API sidebar, type tooltips, favorites, feedback widget, language switcher, Pagefind search) changed
@@ -87,7 +88,8 @@ source."
 
 **[GEN-TEST-CONFIG-ONLY] (RECOMMENDED)**: A new test whose only subject is configuration: it reads a
 workflow step, a projen task, a dependency list or a flag back and checks its shape. `AGENTS.md` rule 6:
-"Do not write a test whose only subject is configuration." Ask to drop the test, not to move it.
+"Do not write a test whose only subject is configuration." When the property has rendered output, apply
+`GEN-TEST-ASSERTS-CONFIG` instead and ask for an assertion on the output; otherwise ask to drop the test.
 
 - **Conditional:** not a finding when the test extends a security guard of the kind rule 6 keeps (action
   pinning, secret handling, no-interpolation in `run:` blocks) or adds one for a new workflow.
