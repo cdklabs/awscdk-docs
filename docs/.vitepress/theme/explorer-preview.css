@@ -78,9 +78,29 @@
   }
 }
 
-/* The filter hint's best match is a name to pick, like the rows below it, so it takes their family. */
+/* The filter's secondary text uses the Explorer's quieter ink. The hint shifts with left, which keeps its box width,
+   so the best-match name is not cut off. The offset applies only when a status line gives it a text column to align
+   with. */
+html[data-explorer-preview="on"] .nav-filter-hint-button {
+  color: var(--explorer-sub);
+}
+
+html[data-explorer-preview="on"] .nav-filter:has(> .filter-status-line) .nav-filter-hint-button {
+  position: relative;
+  left: -7px;
+}
+
+html[data-explorer-preview="on"] .nav-filter-key {
+  color: var(--explorer-sub);
+}
+
 html[data-explorer-preview="on"] .nav-filter-best {
+  color: var(--explorer-sub);
   font-family: var(--vp-font-family-base);
+}
+
+html[data-explorer-preview="on"] .nav-filter-input::placeholder {
+  color: var(--explorer-sub);
 }
 
 /* Favorites view: only the favorites list, always open. The pinned header would clip a long list. */
@@ -753,6 +773,16 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 .list-view .api-sidebar-row-status {
+  color: var(--explorer-sub);
+}
+
+/* The root status line, when not clipped: the empty-state message or the note for a row the filter pruned. It is a
+   direct child; the library, package and module status lines carry the same role but have their own padding rules
+   above. */
+.list-view > .api-sidebar-status[role="status"]:not(.api-sidebar-status-quiet) {
+  padding: 4px 2px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--explorer-sub);
 }
 
