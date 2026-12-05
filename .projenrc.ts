@@ -17,6 +17,11 @@ const PROJEN_GITHUB_TOKEN = github.GithubCredentials.fromPersonalAccessToken({
 const CODEBUILD_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}';
 
+// The Node.js floor in package.json `engines`, set by the dependency with the highest Node.js and npm requirement.
+// The docs workflows run this major, so CI proves the floor; projen's own workflows run the current LTS.
+// actions/setup-node downloads it on the CodeBuild runner too.
+const NODE_MAJOR = '24';
+
 // ---------------------------------------------------------------------------
 // Documented CDK ecosystem packages.
 //
@@ -60,6 +65,8 @@ const project = new CdkTypeScriptProject({
   // Nothing imports this package, so package.json gets no `main`/`types`, and projen writes no sample `src/index.ts`.
   entrypoint: '',
   sampleCode: false,
+
+  minNodeVersion: `${NODE_MAJOR}.0.0`,
 
   githubOptions: {
     projenCredentials: PROJEN_GITHUB_TOKEN,
@@ -140,6 +147,8 @@ const project = new CdkTypeScriptProject({
   ],
 
   devDeps: [
+    // Named here so minNodeVersion does not hold it at the floor's major; it tracks its newest major.
+    '@types/node',
     // Documented CDK packages: their prose is the site's content, but none of their code ships.
     ...DOCUMENTED_ALPHA_MODULES.map((name) => `${name}@${alphaVersionForModule(CDK_PINS, name)}`),
     ...CDK_ALPHA_PACKAGES.map((name) => `${name}@${CDK_ALPHA_VERSION}`),
@@ -159,10 +168,6 @@ const project = new CdkTypeScriptProject({
     'lighthouse',
     // Agent-readiness gate
     'botvisibility',
-    // Generates the third-party license list (src/docgen/third-party-licenses.ts). Same package and major as
-    // projen's checkLicenses uses from projen 0.105. Held at ^4 because the next major needs a newer Node.js and npm
-    // than the floor in CONTRIBUTING.md.
-    'license-checker-rseidelsohn@^4',
   ],
 });
 
@@ -184,6 +189,9 @@ for (const upgrade of project.components.filter((c) => c instanceof javascript.U
 // FSL-licensed `sentry` CLI, so an empty local package stands in for it.
 project.package.addPackageResolutions('@sentry/node@file:projenrc/stubs/sentry-node');
 
+// The npm that ships with NODE_MAJOR; license-checker-rseidelsohn needs it.
+project.package.addEngine('npm', '>= 11');
+
 // The default no-extraneous-dependencies setup assumes prod deps are "what src/ imports at runtime", which is
 // meaningless for an unpublished static-site repo. Docgen (src/) may import devDeps: it runs at build time and
 // nothing it imports ships in the site.
@@ -193,6 +201,9 @@ project.eslint?.allowDevDeps('src/**');
 // accepts the next one. For @stylistic/eslint-plugin the component asks for an older major. A later request for the
 // same dependency replaces it; without a version, projen keeps the range in package.json.
 project.addDevDeps('@stylistic/eslint-plugin');
+// Generates the third-party license list (src/docgen/third-party-licenses.ts) and runs the check-licenses task.
+// projen's checkLicenses asks for an older major.
+project.addDevDeps('license-checker-rseidelsohn');
 // Requires a space between `catch` and its parameter; the other function-paren cases stay unchecked.
 project.eslint?.addRules({
   '@stylistic/space-before-function-paren': ['error', { anonymous: 'ignore', named: 'ignore', asyncArrow: 'ignore', catch: 'always' }],
@@ -399,7 +410,7 @@ docsE2eWorkflow.addJob('e2e', {
     {
       uses: github.ActionRefs.ACTIONS_SETUP_NODE,
       with: {
-        'node-version': '22',
+        'node-version': NODE_MAJOR,
         'cache': 'npm',
       },
     },
@@ -443,7 +454,7 @@ docsA11yWorkflow.addJob('a11y', {
     {
       uses: github.ActionRefs.ACTIONS_SETUP_NODE,
       with: {
-        'node-version': '22',
+        'node-version': NODE_MAJOR,
         'cache': 'npm',
       },
     },
@@ -504,7 +515,7 @@ lighthouseWorkflow.addJob('lighthouse', {
     {
       uses: github.ActionRefs.ACTIONS_SETUP_NODE,
       with: {
-        'node-version': '22',
+        'node-version': NODE_MAJOR,
         'cache': 'npm',
       },
     },
@@ -560,7 +571,7 @@ agentReadinessWorkflow.addJob('agent-readiness', {
     {
       uses: github.ActionRefs.ACTIONS_SETUP_NODE,
       with: {
-        'node-version': '22',
+        'node-version': NODE_MAJOR,
         'cache': 'npm',
       },
     },
@@ -681,7 +692,7 @@ const addDocsBuildJob = (workflow: github.GithubWorkflow) => workflow.addJob('bu
     {
       uses: github.ActionRefs.ACTIONS_SETUP_NODE,
       with: {
-        'node-version': '22',
+        'node-version': NODE_MAJOR,
         'cache': 'npm',
       },
     },
@@ -797,7 +808,7 @@ versionCheck.addJob('check', {
     { uses: github.ActionRefs.ACTIONS_CHECKOUT },
     {
       uses: github.ActionRefs.ACTIONS_SETUP_NODE,
-      with: { 'node-version': '22', 'cache': 'npm' },
+      with: { 'node-version': NODE_MAJOR, 'cache': 'npm' },
     },
     {
       name: 'Install dependencies',
@@ -889,7 +900,7 @@ versionCheck.addJob('sync-modules', {
     { uses: github.ActionRefs.ACTIONS_CHECKOUT },
     {
       uses: github.ActionRefs.ACTIONS_SETUP_NODE,
-      with: { 'node-version': '22', 'cache': 'npm' },
+      with: { 'node-version': NODE_MAJOR, 'cache': 'npm' },
     },
     {
       name: 'Install dependencies',
