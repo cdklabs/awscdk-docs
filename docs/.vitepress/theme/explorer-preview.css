@@ -450,9 +450,9 @@ html[data-explorer-preview="on"] {
   --density-sidebar-line: 1.428571;
 }
 
-/* Below 960px a row is 12 + 20 + 12 = 44px with the text centered (45.4px at Spacious, on its 21.4px line). The
-   padding goes through the token, so the nesting guide's negative margins grow with it and the guide line stays
-   unbroken. */
+/* Below 960px a row is 12 + 20 + 12 = 44px with the text centered (45.4px at Spacious, on its 21.4px line; a
+   module link keeps 44px on its 20px line). The padding goes through the token, so the nesting guide's negative
+   margins grow with it and the guide line stays unbroken. */
 @media (max-width: 959px) {
   html[data-explorer-preview="on"] .VPSidebar .api-sidebar-group,
   html[data-explorer-preview="on"] .VPSidebar .api-sidebar-link {
