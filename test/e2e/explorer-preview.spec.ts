@@ -3227,6 +3227,19 @@ test.describe('explorer rail on a short viewport', () => {
     });
   }
 
+  test('at 1280x333 the desktop rail with the collapse toggle fits without scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 333 });
+    await showRail(page, 1280);
+    await expect(toggle(page)).toHaveCSS('height', '46px');
+    expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  });
+
+  test('at 1280x332 the desktop rail with the collapse toggle scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 332 });
+    await showRail(page, 1280);
+    expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  });
+
   test('on a viewport shorter still the rail scrolls by wheel and by focus, with no scrollbar taking width', async ({
     page,
   }) => {

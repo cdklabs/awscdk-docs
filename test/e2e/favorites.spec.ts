@@ -618,6 +618,21 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-link').first()).toBeFocused();
     });
 
+    test('collapsing the list column withdraws the Undo offer and its key', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      await row.getByRole('button', { name: 'Remove Queue (SQS) from Favorites' }).click();
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+      await page.locator('.explorer-rail-toggle').click();
+      await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+      // The toast is hidden with the list, so the shortcut must not bring the favorite back.
+      await page.keyboard.press('Control+z');
+      await page.locator('.explorer-rail-toggle').click();
+      await expect(view(page).locator('.favorites-toast')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link')).toHaveText(['Topic · SNS', 'Construct · constructs']);
+    });
+
     test('Undo into a group folded meanwhile opens that group again', async ({ page }) => {
       await openView(page);
       const row = view(page).locator('.favorites-item').first();

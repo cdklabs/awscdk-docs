@@ -21,7 +21,7 @@ import { useData, useRoute, withBase } from "vitepress";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
 import { apiSidebarAsset, loadApiSidebar, type ApiSidebarNode } from "./api-sidebar";
-import { explorerPreview, explorerView } from "./explorer-preview";
+import { explorerCollapsed, explorerPreview, explorerView } from "./explorer-preview";
 import {
   favoritesStore,
   GROUP_NAME_MAX_LENGTH,
@@ -1455,6 +1455,13 @@ function dismissToast(): void {
 /** An offer the reader can no longer see is withdrawn, along with the key that takes it. */
 watch(viewShown, (shown) => {
   if (!shown) {
+    dismissToast();
+  }
+});
+
+// A collapsed list column hides the toast, so its offer and shortcut go with it.
+watch(explorerCollapsed, (collapsed) => {
+  if (collapsed === "on") {
     dismissToast();
   }
 });
