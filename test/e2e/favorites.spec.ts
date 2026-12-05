@@ -1283,6 +1283,14 @@ test.describe('grouped favorites view', () => {
       expect((await star.boundingBox())!.width).toBeCloseTo(14, 0);
     });
 
+    test('on desktop the heading is 32px and entry and group rows are 28px', async ({ page }) => {
+      await openView(page);
+      // Precision 1 rejects the old 29.5px heading-row line, 30px group rows and 31px entry rows.
+      expect((await page.locator('.favorites-static-heading').boundingBox())!.height).toBeCloseTo(32, 1);
+      expect((await view(page).locator('.favorites-link').first().boundingBox())!.height).toBeCloseTo(28, 1);
+      expect((await view(page).locator('.favorites-group-head').first().boundingBox())!.height).toBeCloseTo(28, 1);
+    });
+
     test('in forced colors the group caret and the heading star keep the system text color', async ({ page }) => {
       await page.emulateMedia({ forcedColors: 'active' });
       await openView(page);

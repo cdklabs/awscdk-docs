@@ -98,7 +98,7 @@ html[data-explorer-preview="on"] .favorites-static-star {
   }
 }
 
-/* 4 + 20 + 4 = 28px, the height of a row. */
+/* Each line takes the 20px row line, with a row's 4px padding; the message runs to two lines or more. */
 html[data-explorer-preview="on"] .favorites-empty {
   margin: 0;
   padding: 4px;

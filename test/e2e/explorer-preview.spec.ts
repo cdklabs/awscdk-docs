@@ -769,8 +769,8 @@ test.describe('explorer preview Services view', () => {
     expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
     expect([mark.width, mark.height]).toEqual(['16px', '16px']);
     expect(mark.font).toBe('0px');
-    // The 28px row: a 20px line and 4px padding. Measured on a row with no count, whose fixed 20px line would
-    // hold the row at 28px whatever the line token is, and precise enough to reject the old 27.6px.
+    // The 28px row: a 20px line and 4px padding. Measured on a row with no count, because a count's fixed 20px
+    // line would hold a row at 28px whatever the line token is; precision 1 rejects the old 27.6px.
     const cfnQueue = list(page).getByRole('link', { name: 'CfnQueue (L1 construct)' });
     await cfnQueue.scrollIntoViewIfNeeded();
     expect((await cfnQueue.boundingBox())!.height).toBeCloseTo(28, 1);

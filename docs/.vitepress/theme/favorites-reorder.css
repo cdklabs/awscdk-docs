@@ -75,6 +75,13 @@
   inset: -2px 0 -2px -8px;
 }
 
+/* Below 960px a row's first line is 12 to 32px, so the 24px grip sits at 10px to center on it. */
+@media (max-width: 959px) {
+  .favorites-grouped .favorites-handle:not(.favorites-handle-mode) {
+    top: 10px;
+  }
+}
+
 /* The row keeps its place in the list while the card carries it, so the list
    does not jump under the reader's hand. */
 .favorites-item-dragging {
