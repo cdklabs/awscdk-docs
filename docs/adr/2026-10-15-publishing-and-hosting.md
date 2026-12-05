@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-The built VitePress site must publish to S3 on every merge to `main`,
+The built VitePress site must publish `main` to S3 on a regular schedule,
 serve at the historical AWS CDK reference address so existing bookmarks keep
 resolving, and tag the exact commit that went live. These concerns are
 coupled: where the site is hosted dictates its internal URL shape, which
@@ -24,8 +24,14 @@ projen-managed workflows (never hand-edit the YAML):
 - `docs-build.yml` runs it on pull requests and in the merge queue, so
   docs-build breakage is caught before merge. It only builds: it has no
   release, publish or tag job, no environment and no secrets.
-- `deploy-and-release.yml` runs it on pushes to `main` and on manual
+- `deploy-and-release.yml` runs it on `main` once a day and on manual
   dispatch, then publishes and releases.
+
+The daily run is scheduled a few hours after the nightly `cdk-version-check`
+pull request usually merges, so a new CDK release goes live the same day
+without a deploy for every merge. A manual dispatch deploys off schedule. A
+run with no commits since the last tag bumps no version, so the existing tag
+makes it skip publishing and releasing; its build still runs.
 
 Both report the required `build-docs` check, and a unit test pins the two
 rendered jobs as identical. Disabling `deploy-and-release` stops releases and
@@ -60,7 +66,7 @@ in `.projenrc.ts`:
   release job's artifact steps. The gate skips tagging when `main` has moved
   on, but with the build and publish jobs ahead of the release, `main` usually
   has newer commits by then, so deployed commits stopped getting tagged. It is
-  redundant here: pushes to `main` serialize through a per-ref concurrency
+  redundant here: runs on `main` serialize through a per-ref concurrency
   group (`${{ github.workflow }}-${{ github.ref }}`), so no two release jobs
   race, and each run checks out its own `github.sha` with full history, so
   version bumps always see the previous run's tag. Only the tag-already-exists
@@ -202,9 +208,10 @@ addresses to the canonical pages; the site itself carries no redirect layer.
 
 ## Consequences
 
-- Every push to `main` that publishes successfully produces a git tag and a
-  GitHub Release pointing at the published commit, and publishes the S3
-  `awscdk-docs` stream. A failed S3 upload holds back the tag and release until
+- Every run on `main` with new commits that publishes successfully produces a
+  git tag and a GitHub Release pointing at the published commit, and publishes
+  the S3 `awscdk-docs` stream. One release covers all commits merged since the
+  previous run. A failed S3 upload holds back the tag and release until
   it succeeds.
 - S3 keys are meaningful to consumers (`awscdk-docs-v<cdk version>.zip`) and
   stable across site-only releases; later uploads for the same CDK version

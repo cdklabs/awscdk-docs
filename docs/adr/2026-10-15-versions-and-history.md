@@ -115,7 +115,8 @@ rendering the full one for every tracked package (measured ~1,900 `time` entries
 `cdk-version-check` runs once nightly, resolves released versions, applies whatever moved (the core
 `aws-cdk-lib` pin, the default alpha-module pin, per-module alpha holds, the snapshot, and the history ledger), and
 opens one PR labeled `auto-approve` on the fixed branch `chore/cdk-version-bot/refresh-cdk-versions`. Merge stays
-gated on a green `build`; the merge to `main` triggers the existing deploy/release flow via `enablePRAutoMerge`.
+gated on a green `build` and happens via `enablePRAutoMerge`; the next daily deploy/release run, scheduled a few
+hours later, publishes it.
 The run is split into `versions:plan` (the only registry query, records a plan) → `versions:apply` (offline) →
 `docs:baseline` (updates the ledger from the newly installed release), so applied versions cannot differ from
 planned ones.

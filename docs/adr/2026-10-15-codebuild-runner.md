@@ -49,7 +49,7 @@ Build the site in a single `build` job on a self-hosted AWS CodeBuild runner. Th
 
 ### Trust model
 
-The same job definition builds pull requests and merge-queue entries (in `docs-build`) and pushes to `main` (in
+The same job definition builds pull requests and merge-queue entries (in `docs-build`) and `main` (in
 `deploy-and-release`), and only the `deploy-and-release` run on `main` is published.
 Builds stay isolated from each other, so a pull request build cannot affect what gets published.
 

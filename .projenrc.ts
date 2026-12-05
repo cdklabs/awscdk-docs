@@ -1,5 +1,5 @@
 import { CdkTypeScriptProject } from 'cdklabs-projen-project-types';
-import { github, javascript, typescript } from 'projen';
+import { github, javascript, release, typescript } from 'projen';
 import DOCGEN_CONFIG from './docgen.config.json' with { type: 'json' };
 import CDK_PINS from './projenrc/cdk-versions.json' with { type: 'json' };
 import { S3DocsPublishing } from './projenrc/s3-docs-publishing.js';
@@ -60,6 +60,9 @@ const project = new CdkTypeScriptProject({
   // Combined deploy + release workflow: the GitHub release is only created after the site has been published,
   // so a version tag can never point at unpublished docs. The docs build and publish jobs are added below.
   releaseWorkflowName: 'deploy-and-release',
+  // Deploy once a day, a few hours after the nightly cdk-version-check PR usually merges, instead of on every push
+  // to main. Manual dispatch stays for an off-schedule deploy.
+  releaseTrigger: release.ReleaseTrigger.scheduled({ schedule: '0 10 * * *' }),
   minMajorVersion: 1,
 
   // Nothing imports this package, so package.json gets no `main`/`types`, and projen writes no sample `src/index.ts`.
@@ -619,8 +622,9 @@ project.gitignore.addPatterns(
 //
 // - `docs-build` runs it on pull requests and in the merge queue, so docs-build breakage is caught before merge.
 //   It only builds: no release, publish or tag job, no environment and no secrets.
-// - `deploy-and-release` (projen-managed release workflow) runs it on pushes to main and on manual dispatch, then
-//   publishes and releases. Job graph:
+// - `deploy-and-release` (projen-managed release workflow) runs it on main once a day and on manual dispatch,
+//   then publishes and releases. A run with no new commits since the last tag publishes and releases nothing.
+//   Job graph:
 //
 //     build ───┬─> release_docs_<stream> ─> release_github
 //     release ─┘
@@ -737,7 +741,7 @@ for (const workflow of [docsBuildWorkflow, docsE2eWorkflow, docsA11yWorkflow, li
 // `release` runs on main only, including dry runs, which are dispatched on main.
 combined.file!.addOverride('jobs.release.if', "github.ref == 'refs/heads/main'");
 
-// Projen's release concurrency group is workflow-wide; scope it per ref so pushes to main serialize (the removed
+// Projen's release concurrency group is workflow-wide; scope it per ref so runs on main serialize (the removed
 // anti-race gate below relies on that) and a branch dry run does not wait on main. Runs never cancel each other,
 // so main deploys in order.
 combined.file!.addOverride('concurrency.group', '${{ github.workflow }}-${{ github.ref }}');
@@ -756,7 +760,7 @@ releaseTask.exec('git diff --ignore-space-at-eol --exit-code');
 
 // Projen's default anti-race gate skips publishing when main has moved on (`latest_commit == github.sha`). With
 // the build and publish jobs ahead of the GitHub release, main often has newer commits by then,
-// so deployed commits stopped getting tagged. The gate is redundant here: pushes to main serialize through the
+// so deployed commits stopped getting tagged. The gate is redundant here: runs on main serialize through the
 // per-ref concurrency group above, so no two release jobs can race. Keep only the tag-already-exists guard.
 combined.file!.addDeletionOverride('jobs.release.steps.7.if'); // Backup artifact permissions
 combined.file!.addDeletionOverride('jobs.release.steps.8.if'); // Upload artifact

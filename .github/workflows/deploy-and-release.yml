@@ -3,9 +3,8 @@
 name: deploy-and-release
 run-name: ${{ inputs.dry_run && format('[DRY RUN] deploy-and-release by @{0}', github.actor) || '' }}
 on:
-  push:
-    branches:
-      - main
+  schedule:
+    - cron: 0 10 * * *
   workflow_dispatch:
     inputs:
       dry_run:
