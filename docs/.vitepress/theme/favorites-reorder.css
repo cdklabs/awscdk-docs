@@ -101,10 +101,12 @@
   z-index: 30;
   display: flex;
   width: 216px;
+  /* 1 + 3 + 20 + 3 + 1 = 28px, the height of the row it carries. */
   min-height: 28px;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px 4px 15px;
+  padding: 3px 8px 3px 15px;
+  line-height: 20px;
   border: 1px solid var(--fv-edge);
   border-radius: 4px;
   background-color: var(--vp-c-bg);
@@ -130,13 +132,15 @@
 
 .favorites-drag-title {
   font-size: 14px;
-  line-height: 1.4;
+  line-height: 20px;
   color: var(--vp-c-text-1);
   overflow-wrap: anywhere;
 }
 
+/* The smaller service name does not grow the 20px line. */
 .favorites-drag-service {
   font-size: 12px;
+  line-height: 1;
   color: var(--explorer-sub-raised);
 }
 

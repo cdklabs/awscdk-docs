@@ -1285,10 +1285,16 @@ test.describe('grouped favorites view', () => {
 
     test('on desktop the heading is 32px and entry and group rows are 28px', async ({ page }) => {
       await openView(page);
-      // Precision 1 rejects the old 29.5px heading-row line, 30px group rows and 31px entry rows.
+      // Precision 1 holds the heading to 32px and the rows to the 28px grid.
       expect((await page.locator('.favorites-static-heading').boundingBox())!.height).toBeCloseTo(32, 1);
-      expect((await view(page).locator('.favorites-link').first().boundingBox())!.height).toBeCloseTo(28, 1);
+      const link = view(page).locator('.favorites-link').first();
+      const linkBox = (await link.boundingBox())!;
+      expect(linkBox.height).toBeCloseTo(28, 1);
       expect((await view(page).locator('.favorites-group-head').first().boundingBox())!.height).toBeCloseTo(28, 1);
+      // The drag grip, shown on hover, centers on the row's 20px line (4px padding + 10px).
+      await view(page).locator('.favorites-item').first().hover();
+      const grip = (await view(page).locator('.favorites-item').first().locator('.favorites-handle').boundingBox())!;
+      expect(grip.y + grip.height / 2).toBeCloseTo(linkBox.y + 14, 0);
     });
 
     test('in forced colors the group caret and the heading star keep the system text color', async ({ page }) => {
@@ -1808,6 +1814,8 @@ test.describe('grouped favorites view', () => {
       const card = (await view(page).locator('.favorites-drag-card').boundingBox())!;
       const column = (await view(page).boundingBox())!;
       expect(card.x).toBeCloseTo(column.x + 24, 0);
+      // A one-line card is as tall as the 28px row it carries.
+      expect(card.height).toBeCloseTo(28, 0);
       await aimAt(page, queue, 'top');
       await expect(queue).toHaveClass(/favorites-drop-above/);
       // The page says a row is in hand, which the card cannot say itself.
@@ -2552,6 +2560,21 @@ test.describe('grouped favorites view', () => {
   // has no room for a handle's hover target, but the pointer rules apply.
   test.describe('narrow window with a pointer', () => {
     test.use({ viewport: { width: 375, height: 760 } });
+
+    test('the drag grip centers on a 44px row\'s text line', async ({ page }) => {
+      await openView(page);
+      await page.locator('.VPLocalNav button.menu').click();
+      const row = view(page).locator('.favorites-item').first();
+      await expect(row).toBeVisible();
+      await expect
+        .poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x)
+        .toBeGreaterThanOrEqual(0);
+      await row.hover();
+      const linkBox = (await row.locator('.favorites-link').boundingBox())!;
+      const grip = (await row.locator('.favorites-handle').boundingBox())!;
+      // 12px padding + half of the 20px line.
+      expect(grip.y + grip.height / 2).toBeCloseTo(linkBox.y + 22, 0);
+    });
 
     test('a mouse drags a row in the mode from the row itself', async ({ page }) => {
       await openView(page);

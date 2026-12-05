@@ -155,10 +155,14 @@ visual review.
 
 Monochrome stroke glyphs in the chrome (theme, code, link, settings, clear,
 locate, back-to-top, density, API, favorites, Services, Framework and Packages controls, the
-Favorites reorder arrows and drag grip, the Filter settings button, and the navigation filter's search icon) render as
+Favorites reorder arrows and drag grip, the Filter settings button, the navigation filter's search icon, and the Explorer preview's disclosure caret) render as
 CSS `mask-image`, not inline SVG. An empty `aria-hidden` span
 with class `.glyph .glyph-<name>` carries the mask; `background-color:
-currentColor` paints it, so each glyph follows the theme. `glyphs.css` declares
+currentColor` paints it, so each glyph follows the theme. The disclosure caret
+is the one exception to the span: in the preview it is a `::before` mask
+declared in `glyphs.css` on the caret element, drawn over the `›` that the
+preview-off sidebar still shows (hidden in the preview with `font-size: 0`).
+`glyphs.css` declares
 one `url()` per glyph, naming the `lucide-static` icon by package path
 (`url("lucide-static/icons/<name>.svg")`). The repository draws no glyph of
 its own: every chrome glyph, like every home page icon, is a library icon. Vite
