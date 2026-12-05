@@ -296,9 +296,9 @@ test.describe('the Explorer filter visual contract', () => {
       await expect(hint).toHaveCSS('color', sub);
       await expect(hint.locator('.nav-filter-key')).toHaveCSS('color', sub);
       await expect(hint.locator('.nav-filter-best')).toHaveCSS('color', sub);
-      expect(Math.round((await hint.boundingBox())!.x)).toBe(106);
       const status = page.locator('.VPSidebar .filter-status-line');
       await expect(status).toHaveCSS('margin-top', '4px');
+      expect(Math.round((await hint.boundingBox())!.x)).toBe(Math.round(await textLeft(status)));
       // The quiet live line stays clipped, so the empty-state rule must not reach it.
       const quiet = page.locator('.list-view > .api-sidebar-status-quiet');
       await expect(quiet).toHaveCSS('padding', '0px');
@@ -309,7 +309,7 @@ test.describe('the Explorer filter visual contract', () => {
       await expect(empty).toHaveText('No matching entries');
       await expect(empty).toHaveCSS('color', sub);
       await expect(empty).toHaveCSS('line-height', '20px');
-      expect(Math.round(await textLeft(empty))).toBe(106);
+      expect(Math.round(await textLeft(empty))).toBe(Math.round(await textLeft(status)));
     });
   }
 
@@ -330,7 +330,8 @@ test.describe('the Explorer filter visual contract', () => {
     await filter(page).fill('construct');
     const end = page.getByRole('button', { name: /^\d+ more results? in Packages$/ });
     await expect(end).toBeVisible({ timeout: 20_000 });
-    expect(Math.round(await textLeft(end))).toBe(106);
+    const status = page.locator('.VPSidebar .filter-status-line');
+    expect(Math.round(await textLeft(end))).toBe(Math.round(await textLeft(status)));
   });
 
   test('the settings menu uses the 4px grid', async ({ page }) => {
