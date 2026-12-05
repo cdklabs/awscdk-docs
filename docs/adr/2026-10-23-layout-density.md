@@ -213,8 +213,9 @@ Added with the density picker step. The decisions above stand.
   `explorer-preview.css` gives `--density-sidebar-line: 1.428571` on the
   preview root, so a 14px row has a 20px line and rows are 26px at Compact,
   28px at Balanced and 31.4px at Spacious. Below 960px its rows set
-  `--density-sidebar-pad-y: 12px`, so a one-line row is 44px with the text
-  centered; the padding goes through the token because the nesting guide
+  `--density-sidebar-pad-y: 12px`, so a one-line row is 44px at Compact and
+  Balanced and 45.4px at Spacious (its 15px font gives a 21.4px line), with
+  the text centered; the padding goes through the token because the nesting guide
   cancels it with negative margins and stays unbroken. The preview's caret
   hides its text with `font-size: 0` and sizes its box from
   `calc(var(--density-sidebar-font) * var(--density-sidebar-line))`; the
