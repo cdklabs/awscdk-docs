@@ -3220,6 +3220,8 @@ test.describe('explorer preview typefaces', () => {
     await expect(page.locator('.VPSidebar .favorites-toast-key')).toBeVisible();
     expect(await fontOf(page.locator('.VPSidebar .favorites-toast-key'))).toMatch(CODE_FONT);
     const found = await codeFontText(page);
+    // The key is the one element known to be in the code font, so the scan has to report it.
+    expect(found.some((entry) => entry.startsWith('kbd.favorites-toast-key'))).toBe(true);
     expect(found.filter((entry) => !entry.startsWith('kbd.favorites-toast-key'))).toEqual([]);
   });
 
