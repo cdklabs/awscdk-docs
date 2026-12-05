@@ -455,8 +455,9 @@ html[data-explorer-preview="on"] .favorites-empty {
  * and level tags come from api-sidebar.css unchanged. The rules here are what differs: the quieter
  * `--explorer-sub` ink on everything but the fold row names and the active row, the counts at the right edge, the
  * part sub-headings and the tag space on untagged construct rows. The Framework view adds
- * its library headings and the two-line module rows. Below 960px a one-line row is 44px: 12px padding from the
- * phone rule below around the 20px line, with responsive.css's 44px minimum as the floor.
+ * its library headings and the two-line module rows. Below 960px a one-line row is 44px at Compact and Balanced
+ * (45.4px at Spacious; a module link, `.api-sidebar-module`, keeps 44px on its 20px line): 12px padding from the
+ * phone rule below around the text line, with responsive.css's 44px minimum as the floor.
  */
 
 /* The Locate current page label at rest takes the same quiet ink in every list view (8.76:1 light, 7.48:1 dark on
@@ -480,8 +481,9 @@ html[data-explorer-preview="on"] {
   --density-sidebar-line: 1.428571;
 }
 
-/* Below 960px a row is 12 + 20 + 12 = 44px with the text centered. The padding goes through the token, so the
-   nesting guide's negative margins grow with it and the guide line stays unbroken. */
+/* Below 960px a row is 12 + 20 + 12 = 44px with the text centered (45.4px at Spacious, on its 21.4px line; a
+   module link keeps 44px on its 20px line). The padding goes through the token, so the nesting guide's negative
+   margins grow with it and the guide line stays unbroken. */
 @media (max-width: 959px) {
   html[data-explorer-preview="on"] .VPSidebar .api-sidebar-group,
   html[data-explorer-preview="on"] .VPSidebar .api-sidebar-link {
