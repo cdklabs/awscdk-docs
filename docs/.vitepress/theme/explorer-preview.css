@@ -113,9 +113,10 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
-  /* Four buttons need 246px; below 400px of viewport height they shrink to 46px, so all four fit in 206px (384x216 is
-     a 1920x1080 screen at 500% zoom). On a viewport shorter still the rail scrolls, and a focused button scrolls into
-     view. No scrollbar is drawn, since a classic one would eat into the 72px column: a shadow at the clipped edge
+  /* The phone drawer holds four buttons, which need 246px; below 400px of viewport height they shrink to 46px, so all
+     four fit in 206px (384x216 is a 1920x1080 screen at 500% zoom). The desktop rail also holds the collapse toggle
+     and its separator: it needs 319px from 400px of height up and 269px below that, so it fits down to 333px of
+     viewport height. On a viewport shorter still the rail scrolls, and a focused button scrolls into view. No scrollbar is drawn, since a classic one would eat into the 72px column: a shadow at the clipped edge
      shows there is more, and it appears only while there is (the `local` covers scroll with the content and hide the
      `scroll` shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so
      they are not clipped. */
@@ -643,7 +644,8 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 /* Below 400px of viewport height the rail buttons shrink from 56px to 46px (the 20px glyph, 2px gap and 14px label
-   still fit, and the target stays over 44px), so the four of them fit in 206px without scrolling. */
+   still fit, and the target stays over 44px), so the four views of the phone drawer fit in 206px without scrolling,
+   and the desktop rail, with the collapse toggle, fits in 269px. */
 @media (max-height: 399px) {
   .explorer-rail-button {
     height: 46px;
