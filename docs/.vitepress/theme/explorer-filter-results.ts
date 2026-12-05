@@ -19,13 +19,13 @@ export interface ResultGroup<R extends ResultRow> {
 }
 
 /** One group of the result: its rows ranked, and why the group sits where it does (1 is first). */
-export interface RankedGroup<R extends ResultRow> {
+interface RankedGroup<R extends ResultRow> {
   readonly name: string;
   readonly rows: R[];
   readonly rank: 1 | 2 | 3 | 4;
 }
 
-export interface FilterResult<R extends ResultRow> {
+interface FilterResult<R extends ResultRow> {
   readonly groups: RankedGroup<R>[];
   /** The rows shown. */
   readonly shown: number;
@@ -165,7 +165,7 @@ export function rankResults<R extends ResultRow>(
 }
 
 /** A piece of text and whether the filter matched it, for drawing `<mark>`. */
-export interface MarkedText {
+interface MarkedText {
   readonly text: string;
   readonly mark: boolean;
 }
