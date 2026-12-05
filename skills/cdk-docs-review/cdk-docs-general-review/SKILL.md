@@ -47,7 +47,7 @@ Beyond the shared exclusions in `cdk-docs-review-principles`, stay silent on:
   (workflow YAML, projen tasks, dependency lists, flags) "needs no new test." Never ask for a test that
   reads a workflow step, a task or a flag back.
 - **Security guards**: tests on action pinning, secret handling and no-interpolation rules in workflow
-  `run:` blocks stay under rule 6, and so does such a guard extended to a new workflow.
+  `run:` blocks are the kind rule 6 keeps, in an existing suite or a new one.
 - **ADR-corpus suites**: `test/adr-hygiene.test.ts` and its kin may read ADR text; that is rule 6's stated
   exception.
 - **Hand-written workflow YAML you are tempted to fix line by line**: review the `.projenrc.ts` or

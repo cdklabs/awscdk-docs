@@ -88,7 +88,7 @@ NavFilter and broken `/api/modules/` navigation both reached
 `main` for exactly this reason.
 
 This rule is **scoped to interactive features** — it does not apply to
-docgen, build, or workflow changes, whose correct test is a Jest unit test.
+docgen, build, or workflow-script changes, whose correct test is a Jest unit test.
 Do not add an empty or trivial e2e spec just to satisfy the rule; if a change
 has no interactive surface, a browser test is not expected.
 
