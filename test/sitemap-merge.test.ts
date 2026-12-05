@@ -1,8 +1,8 @@
-import { execFileSync } from 'child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
+import { runCli } from './cli-run.js';
 const require = createRequire(import.meta.url);
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -99,12 +99,12 @@ describe('merge-shards sitemap', () => {
     return dist;
   }
 
-  test('the merged site carries one sitemap listing every shard page exactly once', () => {
+  test('the merged site carries one sitemap listing every shard page exactly once', async () => {
     const a = shard('a', ['v2/docs/aws-cdk-lib.aws_sqs.Queue.html']);
     const b = shard('b', ['v2/docs/aws-cdk-lib.aws_sns.Topic.html']);
     const out = join(tmp, 'docs', '.vitepress', 'dist');
 
-    const log = execFileSync('node', [MERGE, out, a, b], { cwd: tmp }).toString();
+    const { stdout: log } = await runCli(MERGE, { cwd: tmp, args: [out, a, b] });
 
     expect(locsOf(readFileSync(join(out, 'sitemap.xml'), 'utf-8'))).toEqual([
       SITE,
@@ -115,12 +115,12 @@ describe('merge-shards sitemap', () => {
     expect(log).toContain('3 sitemap URLs');
   });
 
-  test('shards without a sitemap merge as before', () => {
+  test('shards without a sitemap merge as before', async () => {
     const a = shard('a', ['v2/docs/x.html']);
     rmSync(join(a, 'sitemap.xml'));
     const out = join(tmp, 'docs', '.vitepress', 'dist');
 
-    const log = execFileSync('node', [MERGE, out, a], { cwd: tmp }).toString();
+    const { stdout: log } = await runCli(MERGE, { cwd: tmp, args: [out, a] });
 
     expect(existsSync(join(out, 'sitemap.xml'))).toBe(false);
     expect(log).toContain('0 sitemap URLs');

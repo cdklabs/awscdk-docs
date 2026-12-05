@@ -2,6 +2,7 @@ import { execFileSync } from 'child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
+import { runCli } from './cli-run.js';
 import { agentMarkdownHref } from '../docs/.vitepress/agent-markdown.js';
 import { copyMarkdownFrom } from '../docs/.vitepress/copy-markdown.js';
 import { PAGE_REWRITES, pageSourceExcludes, pageUrl } from '../docs/.vitepress/page-url.js';
@@ -199,7 +200,7 @@ describe('agentMarkdownHref', () => {
 });
 
 describe('merge-shards overlays the twins once, after the shards', () => {
-  test('--agent-markdown copies the tree into the merged site and reports the count', () => {
+  test('--agent-markdown copies the tree into the merged site and reports the count', async () => {
     const work = mkdtempSync(join(tmpdir(), 'agent-md-merge-'));
     try {
       const shard = join(work, 'shard-0');
@@ -212,11 +213,10 @@ describe('merge-shards overlays the twins once, after the shards', () => {
       writeFileSync(join(agent, 'v2', 'docs', 'pkg.Type.md'), '# Type\n');
       const out = join(work, 'docs', '.vitepress', 'dist');
 
-      const log = execFileSync(
-        'node',
-        [join(ROOT, 'scripts', 'merge-shards.cjs'), out, '--agent-markdown', agent, shard],
-        { encoding: 'utf-8', cwd: work },
-      );
+      const { stdout: log } = await runCli(join(ROOT, 'scripts', 'merge-shards.cjs'), {
+        cwd: work,
+        args: [out, '--agent-markdown', agent, shard],
+      });
 
       expect(readFileSync(join(out, 'v2', 'docs', 'pkg.Type.md'), 'utf-8')).toBe('# Type\n');
       const rootTwin = readFileSync(join(out, 'index.md'), 'utf-8');

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { createRequire } from 'module';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
+import { runCli } from './cli-run.js';
 const require = createRequire(import.meta.url);
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -282,7 +283,7 @@ describe('assignShards (page-count balancing)', () => {
 });
 
 describe('merge-shards', () => {
-  test('unions hashmap.json and overlays disjoint pages', () => {
+  test('unions hashmap.json and overlays disjoint pages', async () => {
     const work = mkdtempSync(join(tmpdir(), 'merge-'));
     const shardA = join(work, 'a');
     const shardB = join(work, 'b');
@@ -302,7 +303,9 @@ describe('merge-shards', () => {
     writeFileSync(join(shardB, 'assets', 'shared.abc.js'), 'shared');
     writeFileSync(join(shardB, 'hashmap.json'), JSON.stringify({ p2: 'bbb' }));
 
-    execFileSync('node', [MERGE, out, shardA, shardB], { cwd: work });
+    const { stdout } = await runCli(MERGE, { cwd: work, args: [out, shardA, shardB] });
+    expect(stdout).toContain('merged 2 shards');
+    expect(stdout).toContain('2 hashmap entries, 3 HTML pages');
 
     expect(existsSync(join(out, 'p1.html'))).toBe(true);
     expect(existsSync(join(out, 'p2.html'))).toBe(true);
@@ -313,14 +316,14 @@ describe('merge-shards', () => {
     // projen's receiveArgs forwards the CLI `--` separator; merge must ignore
     // it rather than treat it as a shard dir.
     rmSync(out, { recursive: true, force: true });
-    execFileSync('node', [MERGE, out, '--', shardA, shardB], { cwd: work });
+    await runCli(MERGE, { cwd: work, args: [out, '--', shardA, shardB] });
     expect(existsSync(join(out, 'p1.html'))).toBe(true);
     expect(existsSync(join(out, 'p2.html'))).toBe(true);
 
     rmSync(work, { recursive: true, force: true });
   });
 
-  test('refuses an out directory outside the dist root before deleting anything', () => {
+  test('refuses an out directory outside the dist root before deleting anything', async () => {
     const work = mkdtempSync(join(tmpdir(), 'merge-'));
     const shard = join(work, 'a');
     mkdirSync(shard, { recursive: true });
@@ -330,20 +333,31 @@ describe('merge-shards', () => {
     writeFileSync(join(outside, 'keep.txt'), 'keep');
 
     for (const out of [outside, join(work, 'docs', '.vitepress', 'dist', '..', '..', 'x'), '/']) {
-      expect(() => execFileSync('node', [MERGE, out, shard], { cwd: work, stdio: 'pipe' })).toThrow(/outside/);
+      await expect(runCli(MERGE, { cwd: work, args: [out, shard] })).rejects.toThrow(/outside/);
     }
     expect(existsSync(join(outside, 'keep.txt'))).toBe(true);
 
     // The dist root itself and the hosted sub-path both merge.
     for (const out of [join(work, 'docs', '.vitepress', 'dist'), join(work, 'docs', '.vitepress', 'dist', 'cdk', 'api')]) {
-      execFileSync('node', [MERGE, out, shard], { cwd: work });
+      await runCli(MERGE, { cwd: work, args: [out, shard] });
       expect(existsSync(join(out, 'index.html'))).toBe(true);
     }
 
     rmSync(work, { recursive: true, force: true });
   });
 
-  test('rejects prototype-shaped hashmap keys and keeps ordinary ones', () => {
+  test('rejects a call without shards, a bare --agent-markdown and a missing shard dist', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'merge-'));
+    const out = join(work, 'docs', '.vitepress', 'dist');
+
+    await expect(runCli(MERGE, { cwd: work, args: [out] })).rejects.toThrow('Usage: merge-shards.cjs');
+    await expect(runCli(MERGE, { cwd: work, args: [out, '--agent-markdown'] })).rejects.toThrow('needs a directory');
+    await expect(runCli(MERGE, { cwd: work, args: [out, join(work, 'gone')] })).rejects.toThrow('shard dist not found');
+
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  test('rejects prototype-shaped hashmap keys and keeps ordinary ones', async () => {
     const work = mkdtempSync(join(tmpdir(), 'merge-'));
     const out = join(work, 'docs', '.vitepress', 'dist');
     const shard = join(work, 'a');
@@ -352,11 +366,11 @@ describe('merge-shards', () => {
 
     for (const key of ['__proto__', 'constructor', 'prototype']) {
       writeFileSync(join(shard, 'hashmap.json'), `{"ok":"aaa",${JSON.stringify(key)}:{"polluted":true}}`);
-      expect(() => execFileSync('node', [MERGE, out, shard], { cwd: work, stdio: 'pipe' })).toThrow(key);
+      await expect(runCli(MERGE, { cwd: work, args: [out, shard] })).rejects.toThrow(key);
     }
 
     writeFileSync(join(shard, 'hashmap.json'), JSON.stringify({ 'ok': 'aaa', 'v2_docs_x.md': 'bbb' }));
-    execFileSync('node', [MERGE, out, shard], { cwd: work });
+    await runCli(MERGE, { cwd: work, args: [out, shard] });
     expect(JSON.parse(readFileSync(join(out, 'hashmap.json'), 'utf-8'))).toEqual({ 'ok': 'aaa', 'v2_docs_x.md': 'bbb' });
 
     rmSync(work, { recursive: true, force: true });
@@ -379,27 +393,28 @@ describe('shard-verify', () => {
     return root;
   }
 
-  test('passes when every markdown page has a rendered HTML page', () => {
+  test('passes when every markdown page has a rendered HTML page', async () => {
     const root = fakeBuild(3, 3);
-    expect(() => execFileSync('node', [VERIFY], { cwd: root })).not.toThrow();
+    const { stdout } = await runCli(VERIFY, { cwd: root, args: [] });
+    expect(stdout).toBe('shard-verify: 3 HTML pages rendered for 3 markdown source pages');
     rmSync(root, { recursive: true, force: true });
   });
 
-  test('fails when the dist has fewer HTML pages than markdown sources (OOM-dropped pages)', () => {
+  test('fails when the dist has fewer HTML pages than markdown sources (OOM-dropped pages)', async () => {
     const root = fakeBuild(3, 0);
-    expect(() => execFileSync('node', [VERIFY], { cwd: root })).toThrow();
+    await expect(runCli(VERIFY, { cwd: root, args: [] })).rejects.toThrow('only 0 HTML pages in dist but 3 markdown pages');
     rmSync(root, { recursive: true, force: true });
   });
 
-  test('fails when the dist directory is missing entirely', () => {
+  test('fails when the dist directory is missing entirely', async () => {
     const root = mkdtempSync(join(tmpdir(), 'shard-verify-nodist-'));
     mkdirSync(join(root, 'docs'), { recursive: true });
     writeFileSync(join(root, 'docs', 'index.md'), '# hi\n');
-    expect(() => execFileSync('node', [VERIFY], { cwd: root })).toThrow();
+    await expect(runCli(VERIFY, { cwd: root, args: [] })).rejects.toThrow('dist not found');
     rmSync(root, { recursive: true, force: true });
   });
 
-  test('ignores srcExclude trees (adr/, spike/) and .vitepress when counting sources', () => {
+  test('ignores srcExclude trees (adr/, spike/) and .vitepress when counting sources', async () => {
     const root = fakeBuild(2, 2);
     for (const excluded of ['adr', 'spike']) {
       mkdirSync(join(root, 'docs', excluded), { recursive: true });
@@ -407,7 +422,8 @@ describe('shard-verify', () => {
     }
     // Pages under docs/.vitepress (e.g. theme docs) are never built either.
     writeFileSync(join(root, 'docs', '.vitepress', 'note.md'), '# internal\n');
-    expect(() => execFileSync('node', [VERIFY], { cwd: root })).not.toThrow();
+    const { stdout } = await runCli(VERIFY, { cwd: root, args: [] });
+    expect(stdout).toBe('shard-verify: 2 HTML pages rendered for 2 markdown source pages');
     rmSync(root, { recursive: true, force: true });
   });
 });
