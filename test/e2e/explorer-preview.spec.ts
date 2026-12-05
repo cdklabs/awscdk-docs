@@ -646,6 +646,25 @@ test.describe('explorer preview collapse toggle', () => {
     });
   }
 
+  for (const width of [1024, 1280, 1600]) {
+    test(`in forced colors the collapsed page is not covered by the rail at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
+      const railBox = await boxOf(rail(page));
+      // The rail grows by its scrollbar gutter, so it is wider than 72px here.
+      expect(railBox.width).toBeGreaterThan(72);
+      const railRight = railBox.x + railBox.width;
+      expect((await boxOf(page.locator('.VPDoc'))).x).toBeGreaterThanOrEqual(railRight);
+      if (width < 1280) {
+        expect((await boxOf(page.locator('.VPLocalNavOutlineDropdown > button'))).x).toBeGreaterThanOrEqual(railRight);
+      }
+      expect(
+        await page.locator('footer.site-footer').evaluate((el) => el.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el).paddingLeft)),
+      ).toBeGreaterThanOrEqual(railRight);
+    });
+  }
+
   test('the top bar is the same expanded and collapsed', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     const bar = page.locator('.VPNavBar .settings-trigger');

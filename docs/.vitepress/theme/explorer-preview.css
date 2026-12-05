@@ -117,8 +117,9 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* The rail. Left edge: where the sidebar's content starts today, less the 32px the sidebar pads it by,
-   so extra width at 1440px and up lands to the left of the rail as it does to the left of the sidebar. */
-.ExplorerRailRoot {
+   so extra width at 1440px and up lands to the left of the rail as it does to the left of the sidebar. It is declared
+   on <html> so the rail and the collapsed page rules read one value; `100%` resolves where it is used. */
+html[data-explorer-preview="on"] {
   --explorer-rail-left: max(0px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px));
 }
 
@@ -303,7 +304,7 @@ html[data-explorer-preview="on"] .favorites-empty {
 
 /* Collapsed (desktop only): the sidebar keeps its box, so the list's scroll position survives, and
    `visibility: hidden` takes the list column out of the tab order and the accessibility tree. The rail lives in
-   the sidebar and shows itself again. The page starts at the rail's right edge. */
+   the sidebar and shows itself again. The page starts at the rail's right edge (in forced colors, see below). */
 @media (min-width: 960px) {
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPSidebar {
     visibility: hidden;
@@ -314,7 +315,7 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPContent.has-sidebar {
-    padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px);
+    padding-left: calc(var(--explorer-rail-left) + 72px);
   }
 
   /* From 960px to 1279px VitePress's local nav bar (the "On this page" dropdown) keeps the sidebar's width as its left
@@ -324,7 +325,23 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .site-footer.has-sidebar {
-    padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px + 24px);
+    padding-left: calc(var(--explorer-rail-left) + 96px);
+  }
+}
+
+/* In forced colors the rail grows by its scrollbar gutter, so the page keeps the same 32px allowance the expanded
+   layout does (104px from the rail's left edge) and is not covered by the rail. */
+@media (forced-colors: active) and (min-width: 960px) {
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPContent.has-sidebar {
+    padding-left: calc(var(--explorer-rail-left) + 104px);
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPLocalNav.has-sidebar {
+    padding-left: 104px;
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .site-footer.has-sidebar {
+    padding-left: calc(var(--explorer-rail-left) + 128px);
   }
 }
 
