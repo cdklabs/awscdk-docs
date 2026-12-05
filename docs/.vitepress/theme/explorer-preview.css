@@ -531,7 +531,7 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   font-weight: 600;
 }
 
-/* A two-line module row is 20 + 16 + 8 = 44px. */
+/* A two-line module row is 20 + 16 + 8 = 44px; 60px below 960px with the 12px phone padding. */
 .api-sidebar-subtext {
   display: block;
   font-family: var(--vp-font-family-mono);

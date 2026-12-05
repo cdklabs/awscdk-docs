@@ -769,8 +769,11 @@ test.describe('explorer preview Services view', () => {
     expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
     expect([mark.width, mark.height]).toEqual(['16px', '16px']);
     expect(mark.font).toBe('0px');
-    // The 28px row: a 20px line and 4px padding.
-    expect((await serviceRow(page, 'SQS').boundingBox())!.height).toBeCloseTo(28, 0);
+    // The 28px row: a 20px line and 4px padding. Measured on a row with no count, whose fixed 20px line would
+    // hold the row at 28px whatever the line token is, and precise enough to reject the old 27.6px.
+    const cfnQueue = list(page).getByRole('link', { name: 'CfnQueue (L1 construct)' });
+    await cfnQueue.scrollIntoViewIfNeeded();
+    expect((await cfnQueue.boundingBox())!.height).toBeCloseTo(28, 1);
   });
 
   test('in forced colors a row caret keeps the system text color', async ({ page }) => {
@@ -1180,8 +1183,9 @@ test.describe('explorer preview Services view on a phone', () => {
     await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-services/);
     await expect(list(page)).toBeVisible();
 
-    // The rows are drawer rows like the preview-off tree's: 44px tall from responsive.css, with no overlay, so a tap
-    // near a row's bottom edge and a tap on the boundary between two construct rows both land on the upper row.
+    // The rows are 44px drawer rows with no overlay: 12px padding through the density token (so the nesting guide
+    // grows with it) around the 20px line. A tap near a row's bottom edge and a tap on the boundary between two
+    // construct rows both land on the upper row.
     const sqs = list(page).getByRole('button', { name: /^SQS, / });
     await sqs.scrollIntoViewIfNeeded();
     const sqsBox = (await sqs.boundingBox())!;
@@ -1191,7 +1195,9 @@ test.describe('explorer preview Services view on a phone', () => {
     await queue.scrollIntoViewIfNeeded();
     const queueBox = (await queue.boundingBox())!;
     const cfnBox = (await cfnQueue.boundingBox())!;
-    expect(queueBox.height).toBeGreaterThanOrEqual(44);
+    expect(queueBox.height).toBeCloseTo(44, 1);
+    await expect(queue).toHaveCSS('padding-top', '12px');
+    await expect(queue).toHaveCSS('padding-bottom', '12px');
     expect(cfnBox.y).toBeGreaterThanOrEqual(queueBox.y + queueBox.height);
     const hitAt = (x: number, y: number) =>
       page.evaluate(
