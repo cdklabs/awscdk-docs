@@ -1297,6 +1297,14 @@ test.describe('grouped favorites view', () => {
       expect(grip.y + grip.height / 2).toBeCloseTo(linkBox.y + 14, 0);
     });
 
+    test('at Spacious a group heading stays on the 28px grid', async ({ page }) => {
+      // The 15px Spacious font would make the caret box 21.4px, and the heading with it, without its fixed 20px.
+      await page.addInitScript(() => window.localStorage.setItem('cdk-docs-density', 'spacious'));
+      await openView(page);
+      await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
+      expect((await view(page).locator('.favorites-group-head').first().boundingBox())!.height).toBeCloseTo(28, 1);
+    });
+
     test('in forced colors the group caret and the heading star keep the system text color', async ({ page }) => {
       await page.emulateMedia({ forcedColors: 'active' });
       await openView(page);

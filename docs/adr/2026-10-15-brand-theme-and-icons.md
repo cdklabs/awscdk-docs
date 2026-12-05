@@ -159,9 +159,11 @@ Favorites reorder arrows and drag grip, the Filter settings button, the navigati
 CSS `mask-image`, not inline SVG. An empty `aria-hidden` span
 with class `.glyph .glyph-<name>` carries the mask; `background-color:
 currentColor` paints it, so each glyph follows the theme. The disclosure caret
-is the one exception to the span: in the preview it is a `::before` mask
-declared in `glyphs.css` on the caret element, drawn over the `›` that the
-preview-off sidebar still shows (hidden in the preview with `font-size: 0`).
+does not use the span: in the preview it is a `::before` mask declared in
+`glyphs.css` on the caret element, drawn over the `›` that the preview-off
+sidebar still shows (hidden in the preview with `font-size: 0`). The Filter
+settings check mark is another pseudo-element mask, declared with its checkbox
+in `filter-settings.css`.
 `glyphs.css` declares
 one `url()` per glyph, naming the `lucide-static` icon by package path
 (`url("lucide-static/icons/<name>.svg")`). The repository draws no glyph of
