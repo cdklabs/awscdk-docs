@@ -14,7 +14,7 @@
   width: 100%;
 }
 
-/* Sidebar column: the rail's 72px come out of the sidebar's width, so the tree keeps its 256px. */
+/* Sidebar column: the rail takes 72px of the 392px, and 16px gutters on both sides leave the list 288px. */
 @media (min-width: 960px) {
   /* The title lane follows the preview, not the page: it is 392px on every page with the preview on, so the
      top bar's controls stay put when the reader navigates. */
@@ -23,7 +23,8 @@
   }
 
   html[data-explorer-preview="on"] .VPSidebar {
-    padding-left: 104px;
+    padding-left: 88px;
+    padding-right: 16px;
     transform: none;
     transition: none;
   }
@@ -49,11 +50,16 @@
 
 @media (min-width: 1440px) {
   html[data-explorer-preview="on"] .VPSidebar {
-    padding-left: calc(max(32px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2)) + 72px);
+    padding-left: calc(max(16px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2 - 16px)) + 72px);
   }
 }
 
 @media (max-width: 959px) {
+  html[data-explorer-preview="on"] .VPSidebar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
   html[data-explorer-preview="on"] .VPSidebar.open {
     transform: none;
   }

@@ -104,7 +104,7 @@ test.describe('explorer preview on desktop', () => {
     expect(box!.width).toBe(72);
     expect(box!.x).toBe(0);
     await expect(page.locator('.VPSidebar')).toHaveCSS('width', '392px');
-    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '104px');
+    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '88px');
 
     // The panel stays open under the gear, and focus sits on the same segment.
     const on = page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true });
@@ -459,7 +459,7 @@ test.describe('explorer preview on desktop', () => {
     await page.mouse.click(700, 300);
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
   });
-  test('at 1600px the rail sits where the sidebar content used to start and the tree keeps its width', async ({
+  test('at 1600px the rail sits where the sidebar content used to start and the tree starts 16px after it', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -467,9 +467,59 @@ test.describe('explorer preview on desktop', () => {
     const box = await rail(page).boundingBox();
     expect(box!.x).toBe(80);
     expect(box!.width).toBe(72);
-    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '184px');
+    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '168px');
     const tree = await page.locator('.VPSidebar .api-sidebar').boundingBox();
-    expect(tree!.x).toBe(184);
+    expect(tree!.x).toBe(168);
+  });
+
+  // The rail's left edge and the sidebar's left padding at each width; the list column sits between 16px gutters.
+  // From 1920px the wide tier raises the layout width to 1920px, so the rail is back at the viewport edge there.
+  for (const { width, railLeft, paddingLeft } of [
+    { width: 1280, railLeft: 0, paddingLeft: 88 },
+    { width: 1440, railLeft: 0, paddingLeft: 88 },
+    { width: 1600, railLeft: 80, paddingLeft: 168 },
+    { width: 1920, railLeft: 0, paddingLeft: 88 },
+    { width: 2560, railLeft: 320, paddingLeft: 408 },
+  ]) {
+    test(`at ${width}px the list column is 288px wide between 16px gutters`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, { [PREVIEW_KEY]: 'on' });
+      const sidebar = page.locator('.VPSidebar');
+      await expect(sidebar).toHaveCSS('padding-left', `${paddingLeft}px`);
+      await expect(sidebar).toHaveCSS('padding-right', '16px');
+      const railBox = (await rail(page).boundingBox())!;
+      expect(railBox.x).toBe(railLeft);
+      expect(railBox.width).toBe(72);
+      const sidebarBox = (await sidebar.boundingBox())!;
+      const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
+      expect(list.x).toBe(railBox.x + railBox.width + 16);
+      expect(list.width).toBe(288);
+      expect(sidebarBox.x + sidebarBox.width - (list.x + list.width)).toBe(16);
+    });
+  }
+
+  test('at 1280px the sidebar stays 392px wide, the filter input is 194px and Filter settings ends 16px from the edge', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const sidebar = (await page.locator('.VPSidebar').boundingBox())!;
+    expect(sidebar.x).toBe(0);
+    expect(sidebar.width).toBe(392);
+    expect((await page.locator('.VPSidebar .nav-filter-input').boundingBox())!.width).toBe(194);
+    const settings = (await page.locator('.VPSidebar .filter-settings-button').boundingBox())!;
+    expect(settings.width).toBe(40);
+    expect(sidebar.width - (settings.x + settings.width)).toBe(16);
+    // The page column starts where the sidebar ends.
+    await expect(page.locator('.VPContent')).toHaveCSS('padding-left', '392px');
+  });
+
+  test('with the preview off the sidebar keeps its 32px gutters', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'off' });
+    const sidebar = page.locator('.VPSidebar');
+    await expect(sidebar).toHaveCSS('width', '320px');
+    await expect(sidebar).toHaveCSS('padding-left', '32px');
+    await expect(sidebar).toHaveCSS('padding-right', '32px');
+    expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.width).toBe(256);
   });
 
   test('scrolling the sidebar leaves the rail where it is', async ({ page }) => {
@@ -596,6 +646,39 @@ test.describe('explorer preview on a phone', () => {
     await expect(gear).toBeFocused();
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
   });
+  test('the drawer has 16px gutters, so the list column is 279px wide and rows stay 44px tall', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const sidebar = page.locator('.VPSidebar');
+    await expect(sidebar).toHaveCSS('padding-left', '16px');
+    await expect(sidebar).toHaveCSS('padding-right', '16px');
+    await expect(sidebar).toHaveCSS('padding-top', '32px');
+    await expect(sidebar).toHaveCSS('padding-bottom', '96px');
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
+    expect((await sidebar.boundingBox())!.width).toBe(311);
+    const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
+    expect(list.x).toBe(16);
+    expect(list.width).toBe(279);
+
+    expect((await page.getByRole('button', { name: /^Views/ }).boundingBox())!.height).toBe(44);
+    const heights = await page
+      .locator('.VPSidebar .api-sidebar a:visible, .VPSidebar .api-sidebar button:visible')
+      .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+    expect(heights.length).toBeGreaterThan(0);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+  });
+
+  test('with the preview off the drawer keeps its 32px gutters', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'off' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const sidebar = page.locator('.VPSidebar');
+    await expect(sidebar).toHaveCSS('padding-left', '32px');
+    await expect(sidebar).toHaveCSS('padding-right', '32px');
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
+    expect((await sidebar.boundingBox())!.width).toBe(311);
+    expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.width).toBe(247);
+  });
+
   test('the unfolded rail and scrim stay fixed to the viewport when the drawer scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 400 });
     await open(page, { [PREVIEW_KEY]: 'on' });
