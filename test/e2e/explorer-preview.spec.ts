@@ -562,6 +562,9 @@ test.describe('explorer preview collapse toggle', () => {
       await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
       expect(await boxOf(page.locator('.VPDoc .content-container'))).toMatchObject({ x, width: columnWidth });
       expect((await boxOf(page.locator('.VPDoc')))!.x).toBe(areaX);
+      // The page starts at the rail's actual right edge, so the copies of the rail's left-edge formula cannot drift.
+      const railBox = await boxOf(rail(page));
+      expect((await boxOf(page.locator('.VPDoc'))).x).toBe(railBox.x + railBox.width);
       expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe(`${areaX + 24}px`);
     });
   }

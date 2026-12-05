@@ -1662,7 +1662,7 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
     !event.shiftKey &&
     !event.altKey
   ) {
-    if (toast.value) {
+    if (toast.value && !collapsedHidesView()) {
       event.preventDefault();
       undoLast();
     }
@@ -1672,6 +1672,17 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
     event.preventDefault();
     removeEntry(entry);
   }
+}
+
+/**
+ * The collapsed layout hides the sidebar, toast included, from 960px up, wherever the offer was made (a drawer widened
+ * past 960px keeps its toast), so the Undo shortcut is ignored there, in the view's own handler and the page's.
+ */
+function collapsedHidesView(): boolean {
+  return (
+    document.documentElement.getAttribute("data-explorer-collapsed") === "on" &&
+    window.matchMedia("(min-width: 960px)").matches
+  );
 }
 
 /**
@@ -1693,12 +1704,7 @@ function onDocumentKey(event: KeyboardEvent): void {
   ) {
     return;
   }
-  // The collapsed layout hides the sidebar, toast included, from 960px up, wherever the offer was made (a drawer
-  // widened past 960px keeps its toast), so the shortcut is ignored there too.
-  if (
-    document.documentElement.getAttribute("data-explorer-collapsed") === "on" &&
-    window.matchMedia("(min-width: 960px)").matches
-  ) {
+  if (collapsedHidesView()) {
     return;
   }
   if (

@@ -2601,6 +2601,12 @@ test.describe('grouped favorites view', () => {
       // The offer is still there, only hidden: the guard, not a missing toast, is what stops the key.
       await expect(view(page).locator('.favorites-toast')).toHaveCount(1);
       await page.keyboard.press('Control+z');
+      // A key that starts inside the hidden view reaches the view's own handler first, whatever the browser does with
+      // focus, so send one from a row as well.
+      await view(page)
+        .locator('.favorites-item')
+        .first()
+        .dispatchEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true });
       await page.locator('.explorer-rail-toggle').click();
       await expect(view(page).locator('.favorites-link')).toHaveText(['Topic · SNS', 'Construct · constructs']);
       await expect(view(page).locator('.favorites-toast')).toBeVisible();
