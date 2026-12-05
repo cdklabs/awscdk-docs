@@ -284,9 +284,10 @@ test.describe('ranked filter results', () => {
 test.describe('the Explorer filter visual contract', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('filter text uses secondary ink and one 4px-grid column', async ({ page }) => {
-    for (const appearance of ['light', 'dark']) {
+  for (const appearance of ['light', 'dark']) {
+    test(`filter text uses secondary ink and one 4px-grid column in ${appearance} mode`, async ({ page }) => {
       await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', 'vitepress-theme-appearance': appearance });
+      expect(await page.locator('html').evaluate((el) => el.classList.contains('dark'))).toBe(appearance === 'dark');
       const sub = await tokenColor(page, '--explorer-sub');
       await filter(page).fill('queue');
       const hint = page.locator('.VPSidebar .nav-filter-hint-button');
@@ -298,6 +299,10 @@ test.describe('the Explorer filter visual contract', () => {
       expect(Math.round((await hint.boundingBox())!.x)).toBe(106);
       const status = page.locator('.VPSidebar .filter-status-line');
       await expect(status).toHaveCSS('margin-top', '4px');
+      // The quiet live line stays clipped, so the empty-state rule must not reach it.
+      const quiet = page.locator('.list-view > .api-sidebar-status-quiet');
+      await expect(quiet).toHaveCSS('padding', '0px');
+      expect((await quiet.boundingBox())!.height).toBeLessThanOrEqual(1);
       // The empty message has the same ink, line height and text column as the status line above it.
       await filter(page).fill('zzzzzzzz');
       const empty = page.locator('.list-view > .api-sidebar-status[role="status"]');
@@ -305,7 +310,19 @@ test.describe('the Explorer filter visual contract', () => {
       await expect(empty).toHaveCSS('color', sub);
       await expect(empty).toHaveCSS('line-height', '20px');
       expect(Math.round(await textLeft(empty))).toBe(106);
-    }
+    });
+  }
+
+  test('the preview-off filter keeps its default secondary ink', async ({ page }) => {
+    await open(page);
+    const text2 = await tokenColor(page, '--vp-c-text-2');
+    await filter(page).fill('queue');
+    const hint = page.locator('.VPSidebar .nav-filter-hint-button');
+    await expect(hint).toBeVisible();
+    expect(await filter(page).evaluate((el) => getComputedStyle(el, '::placeholder').color)).toBe(text2);
+    await expect(hint).toHaveCSS('color', text2);
+    await expect(hint.locator('.nav-filter-key')).toHaveCSS('color', text2);
+    await expect(hint.locator('.nav-filter-best')).toHaveCSS('color', text2);
   });
 
   test('the Packages end line starts in the same text column', async ({ page }) => {
@@ -351,6 +368,25 @@ test.describe('Filter settings on a phone', () => {
       return { hint: own(hint, h.left + h.width / 2, h.top + 4), box: own(box, b.left + 40, b.bottom - 3) };
     });
     expect(lands).toEqual({ hint: true, box: true });
+  });
+
+  test('filter text uses the Explorer secondary ink in the drawer', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await page.locator('.VPLocalNav button.menu').click();
+    await page.mouse.move(0, 0);
+    const sub = await tokenColor(page, '--explorer-sub');
+    await filter(page).fill('queue');
+    const hint = page.locator('.VPSidebar .nav-filter-hint-button');
+    await expect(hint).toBeVisible();
+    expect(await filter(page).evaluate((el) => getComputedStyle(el, '::placeholder').color)).toBe(sub);
+    await expect(hint).toHaveCSS('color', sub);
+    await expect(hint.locator('.nav-filter-key')).toHaveCSS('color', sub);
+    await expect(hint.locator('.nav-filter-best')).toHaveCSS('color', sub);
+    await filter(page).fill('zzzzzzzz');
+    const empty = page.locator('.list-view > .api-sidebar-status[role="status"]');
+    await expect(empty).toHaveText('No matching entries');
+    await expect(empty).toHaveCSS('color', sub);
+    await expect(empty).toHaveCSS('line-height', '20px');
   });
 
   test('the menu is a modal bottom sheet with 48px rows and Done', async ({ page }) => {

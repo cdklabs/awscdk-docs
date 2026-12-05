@@ -643,7 +643,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 /* The root status line is the empty-state message. It is a direct child; the library, package and module status
-   lines carry the same role but have their own padding rules below. */
+   lines carry the same role but have their own padding rules above. */
 .list-view > .api-sidebar-status[role="status"]:not(.api-sidebar-status-quiet) {
   padding: 4px 2px;
   font-size: 13px;
