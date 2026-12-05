@@ -200,7 +200,7 @@
       ".ts",
       ".tsx"
     ],
-    "workerIdleMemoryLimit": "512MB",
+    "workerGracefulExitTimeout": 2000,
     "collectCoverageFrom": [
       "src/**/*.ts",
       "scripts/**/*.cjs",
