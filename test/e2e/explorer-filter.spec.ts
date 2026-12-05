@@ -296,6 +296,17 @@ test.describe('the Explorer filter visual contract', () => {
       await expect(hint).toHaveCSS('color', sub);
       await expect(hint.locator('.nav-filter-key')).toHaveCSS('color', sub);
       await expect(hint.locator('.nav-filter-best')).toHaveCSS('color', sub);
+      // The preview-scoped ink yields to the existing hover colors.
+      const text1 = await tokenColor(page, '--vp-c-text-1');
+      await page.locator('.VPSidebar .nav-filter-box').hover();
+      await expect
+        .poll(() => filter(page).evaluate((el) => getComputedStyle(el, '::placeholder').color))
+        .toBe(text1);
+      await page.mouse.move(0, 0);
+      const brand1 = await tokenColor(page, '--vp-c-brand-1');
+      await hint.hover();
+      await expect(hint.locator('.nav-filter-best')).toHaveCSS('color', brand1);
+      await page.mouse.move(0, 0);
       const status = page.locator('.VPSidebar .filter-status-line');
       await expect(status).toHaveCSS('margin-top', '4px');
       expect(Math.round((await hint.boundingBox())!.x)).toBe(Math.round(await textLeft(status)));
