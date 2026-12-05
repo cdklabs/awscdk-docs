@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // CommonJS on purpose: these scripts require each other and the suite loads them through createRequire, so the .cjs extension is what keeps them CommonJS under an ESM package.
 // Lighthouse performance gate: owns the static server, runs the `lighthouse`
-// CLI per configured page, asserts the median performance score.
+// CLI per configured page, asserts the median performance score. Agentic
+// Browsing is logged per run and its score never gated; a Lighthouse without
+// that category rejects the flag and fails the run.
 // Direct CLI instead of @lhci/cli (stale Lighthouse pin).
 //
 // Port 0 (OS-assigned) because a fixed port collides with the e2e suite and
@@ -63,7 +65,7 @@ function clearReports(dir) {
 }
 
 /**
- * Confirm every audited URL returns 200. With --only-categories=performance
+ * Confirm every audited URL returns 200. With only the categories we run,
  * Lighthouse skips http-status-code and would happily score the 404 page.
  *
  * @param {string[]} urls
@@ -100,7 +102,7 @@ function lighthouseArgs(url, outputBase, asRoot = process.getuid?.() === 0) {
   const chromeFlags = asRoot ? '--headless=new --no-sandbox' : '--headless=new';
   return [
     url,
-    '--only-categories=performance',
+    '--only-categories=performance,agentic-browsing',
     '--preset=desktop',
     `--chrome-flags=${chromeFlags}`,
     '--output=json',
@@ -154,6 +156,39 @@ function assertScores(reports, minScore) {
     .map(([url, scores]) => ({ url, score: median(scores), runs: scores.length }))
     .sort((a, b) => a.url.localeCompare(b.url));
   return { results, failures: results.filter((r) => r.score < minScore) };
+}
+
+/**
+ * Report-only summary of one run: the Chrome version and the Agentic Browsing
+ * category. Never gates. Pure, for the Jest suite.
+ *
+ * @param {object} report parsed Lighthouse JSON report
+ * @returns {string[]} log lines
+ */
+function agenticSummary(report) {
+  const url = report?.requestedUrl ?? report?.finalDisplayedUrl ?? '<unknown>';
+  const ua = report?.environment?.hostUserAgent ?? report?.userAgent ?? '';
+  const chrome = /(?:Headless)?Chrome\/([\d.]+)/.exec(ua)?.[1] ?? 'unknown';
+  const lines = [`chrome ${chrome} — ${url}`];
+  const category = report?.categories?.['agentic-browsing'];
+  if (!category) {
+    lines.push(
+      `agentic-browsing missing from report (Lighthouse ${report?.lighthouseVersion ?? 'unknown'}) — ${url}`,
+    );
+    return lines;
+  }
+  const score = typeof category.score === 'number' ? category.score.toFixed(2) : 'n/a';
+  lines.push(`agentic-browsing ${score} (report only) — ${url}`);
+  for (const { id } of category.auditRefs ?? []) {
+    const audit = report.audits?.[id];
+    let result;
+    if (!audit) result = 'missing';
+    else if (audit.scoreDisplayMode === 'error') result = 'error';
+    else if (typeof audit.score !== 'number') result = 'n/a';
+    else result = audit.score >= 0.9 ? 'pass' : 'fail';
+    lines.push(`  ${id}: ${result}`);
+  }
+  return lines;
 }
 
 function startServer() {
@@ -235,7 +270,10 @@ async function main() {
     const reports = [];
     for (const url of urls) {
       for (let run = 1; run <= config.numberOfRuns; run++) {
-        reports.push(collectOne(url, run));
+        const report = collectOne(url, run);
+        // eslint-disable-next-line no-console
+        for (const line of agenticSummary(report)) console.log(line);
+        reports.push(report);
       }
     }
 
@@ -270,5 +308,5 @@ if (require.main === module) {
 }
 
 module.exports = {
-  urlsForPort, clearReports, checkUrls, lighthouseArgs, median, assertScores,
+  urlsForPort, clearReports, checkUrls, lighthouseArgs, median, assertScores, agenticSummary,
 };

@@ -3037,6 +3037,9 @@ test.describe('grouped favorites view', () => {
       );
       const rows = view(page).locator(`[data-fav-group-name="${group}"] .favorites-item`);
       const last = (await rows.last().boundingBox())!;
+      const head = (await view(page)
+        .locator(`[data-fav-group-name="${group}"] .favorites-group-head`)
+        .boundingBox())!;
       const title = (await rowOf(page, MANY[0].path)
         .locator('.favorites-link-static')
         .boundingBox())!;
@@ -3052,10 +3055,10 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
       await watchMoves(page);
 
-      // The same upward travel the swipe spec scrolls the list with. Here the
-      // view cancels it, which is what keeps the list under the finger.
+      // Upward travel, as in the swipe spec, up to the group's heading so the drop has a place at any
+      // row height. Here the view cancels it, which is what keeps the list under the finger.
       await send('touchMove', [{ x: from.x, y: from.y - 10, id: 1 }]);
-      await send('touchMove', [{ x: from.x, y: from.y - 120, id: 1 }]);
+      await send('touchMove', [{ x: from.x, y: head.y + head.height / 2, id: 1 }]);
       await expect(view(page).locator('.favorites-drop-above, .favorites-drop-below')).toHaveCount(1);
       const carriedMoves = await canceledMoves(page);
       expect(carriedMoves.length).toBeGreaterThan(0);

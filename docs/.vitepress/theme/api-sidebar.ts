@@ -187,7 +187,7 @@ export interface ApiSidebarNode {
    * once in view. Absent once the rows are here, and on a package without rows of its own. Client-derived only.
    */
   readonly ownChunk?: string;
-  /** A module row of the Packages view: a fold row named by its module id, in the code font. Client-derived only. */
+  /** A module row of the Packages view: a fold row named by its module id. Client-derived only. */
   readonly packageModule?: boolean;
   /**
    * On a package heading, set while the package's own rows or any of its modules' rows are not loaded yet, so a
