@@ -40,6 +40,11 @@ async function open(page: Page, stored: Record<string, string> = {}, favorites =
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
 
+// The site's sans stack (`--vp-font-family-base`) and any code font, as `getComputedStyle` reports them.
+const SANS = /^"?Amazon Ember"?, Helvetica, Arial, sans-serif$/;
+const CODE_FONT = /mono|Menlo|Consolas|Courier/i;
+const fontOf = (locator: ReturnType<Page['locator']>) => locator.evaluate((el) => getComputedStyle(el).fontFamily);
+
 // The left edge of an element's first text run: a status line's words, or a library heading's name. Template
 // whitespace before the first child is skipped.
 const textLeft = async (locator: ReturnType<Page['locator']>) =>
@@ -95,7 +100,7 @@ test.describe('explorer preview on desktop', () => {
 
     await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
     await expect(rail(page)).toBeVisible();
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites', 'Collapse']);
     await expect(rail(page).getByRole('button', { name: 'Settings' })).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'API' })).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
@@ -104,7 +109,7 @@ test.describe('explorer preview on desktop', () => {
     expect(box!.width).toBe(72);
     expect(box!.x).toBe(0);
     await expect(page.locator('.VPSidebar')).toHaveCSS('width', '392px');
-    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '104px');
+    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '88px');
 
     // The panel stays open under the gear, and focus sits on the same segment.
     const on = page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true });
@@ -459,7 +464,7 @@ test.describe('explorer preview on desktop', () => {
     await page.mouse.click(700, 300);
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
   });
-  test('at 1600px the rail sits where the sidebar content used to start and the tree keeps its width', async ({
+  test('at 1600px the rail sits where the sidebar content used to start and the tree starts 16px after it', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -467,9 +472,81 @@ test.describe('explorer preview on desktop', () => {
     const box = await rail(page).boundingBox();
     expect(box!.x).toBe(80);
     expect(box!.width).toBe(72);
-    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '184px');
+    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '168px');
     const tree = await page.locator('.VPSidebar .api-sidebar').boundingBox();
-    expect(tree!.x).toBe(184);
+    expect(tree!.x).toBe(168);
+  });
+
+  // The rail's left edge and the sidebar's left padding at each width; the list column sits between 16px gutters.
+  // From 1920px the wide tier raises the layout width to 1920px, so the rail is back at the viewport edge there.
+  for (const { width, railLeft, paddingLeft } of [
+    { width: 1280, railLeft: 0, paddingLeft: 88 },
+    { width: 1440, railLeft: 0, paddingLeft: 88 },
+    { width: 1600, railLeft: 80, paddingLeft: 168 },
+    { width: 1920, railLeft: 0, paddingLeft: 88 },
+    { width: 2560, railLeft: 320, paddingLeft: 408 },
+  ]) {
+    test(`at ${width}px the list column is 288px wide between 16px gutters`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, { [PREVIEW_KEY]: 'on' });
+      const sidebar = page.locator('.VPSidebar');
+      await expect(sidebar).toHaveCSS('padding-left', `${paddingLeft}px`);
+      await expect(sidebar).toHaveCSS('padding-right', '16px');
+      const railBox = (await rail(page).boundingBox())!;
+      expect(railBox.x).toBe(railLeft);
+      expect(railBox.width).toBe(72);
+      const sidebarBox = (await sidebar.boundingBox())!;
+      const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
+      expect(list.x).toBe(railBox.x + railBox.width + 16);
+      expect(list.width).toBe(288);
+      expect(sidebarBox.x + sidebarBox.width - (list.x + list.width)).toBe(16);
+    });
+  }
+
+  test('at 1280px the sidebar stays 392px wide, the filter input is 194px and Filter settings ends 16px from the edge', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const sidebar = (await page.locator('.VPSidebar').boundingBox())!;
+    expect(sidebar.x).toBe(0);
+    expect(sidebar.width).toBe(392);
+    expect((await page.locator('.VPSidebar .nav-filter-input').boundingBox())!.width).toBe(194);
+    const settings = (await page.locator('.VPSidebar .filter-settings-button').boundingBox())!;
+    expect(settings.width).toBe(40);
+    expect(sidebar.width - (settings.x + settings.width)).toBe(16);
+    // The page column starts where the sidebar ends.
+    await expect(page.locator('.VPContent')).toHaveCSS('padding-left', '392px');
+  });
+
+  // In forced colors the rail reserves a scrollbar gutter and grows by it, into the gap before the list. Headless
+  // Chromium hides scrollbars, so the gutter has no width here: the test checks the reservation and the 32px gap.
+  for (const { width, railLeft, paddingLeft } of [
+    { width: 1280, railLeft: 0, paddingLeft: 104 },
+    { width: 1600, railLeft: 80, paddingLeft: 184 },
+  ]) {
+    test(`in forced colors at ${width}px the list keeps a 32px gap after the rail`, async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, { [PREVIEW_KEY]: 'on' });
+      const sidebar = page.locator('.VPSidebar');
+      await expect(sidebar).toHaveCSS('padding-left', `${paddingLeft}px`);
+      await expect(sidebar).toHaveCSS('padding-right', '16px');
+      await expect(rail(page)).toHaveCSS('scrollbar-gutter', 'stable');
+      const railBox = (await rail(page).boundingBox())!;
+      expect(railBox.x).toBe(railLeft);
+      const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
+      expect(list.x - (railBox.x + 72)).toBe(32);
+      expect(list.width).toBe(272);
+    });
+  }
+
+  test('with the preview off the sidebar keeps its 32px gutters', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'off' });
+    const sidebar = page.locator('.VPSidebar');
+    await expect(sidebar).toHaveCSS('width', '320px');
+    await expect(sidebar).toHaveCSS('padding-left', '32px');
+    await expect(sidebar).toHaveCSS('padding-right', '32px');
+    expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.width).toBe(256);
   });
 
   test('scrolling the sidebar leaves the rail where it is', async ({ page }) => {
@@ -494,6 +571,253 @@ test.describe('explorer preview on desktop', () => {
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
   });
+});
+
+const COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
+const toggle = (page: Page) => rail(page).locator('.explorer-rail-toggle');
+const boxOf = async (locator: ReturnType<Page['locator']>) => {
+  const b = await locator.boundingBox();
+  return { x: b!.x, y: b!.y, width: b!.width, height: b!.height };
+};
+
+test.describe('explorer preview collapse toggle', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('the toggle is the rail\'s last button, at the bottom, and the views keep their places', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const button = toggle(page);
+    await expect(button).toHaveAccessibleName('Collapse sidebar');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(button).not.toHaveAttribute('title');
+    await expect(button.locator('.explorer-rail-label')).toHaveText('Collapse');
+    await expect(button.locator('.explorer-rail-icon')).toHaveClass(/glyph-panel-left-close/);
+    expect(await boxOf(button)).toEqual({ x: 3.5, y: 736, width: 64, height: 56 });
+    const tops = [];
+    for (const name of ['Services', 'Framework', 'Packages', 'Favorites']) {
+      tops.push((await boxOf(rail(page).getByRole('button', { name })))!.y);
+    }
+    expect(tops).toEqual([72, 130, 188, 246]);
+    const separator = await rail(page).locator('.explorer-rail-end').evaluate((el) => {
+      const style = getComputedStyle(el, '::before');
+      return { width: style.width, height: style.height, border: style.borderTopWidth };
+    });
+    expect(separator).toEqual({ width: '48px', height: '1px', border: '1px' });
+    // It is not a view: no pressed state.
+    await expect(button).not.toHaveAttribute('aria-pressed');
+  });
+
+  test('collapsing leaves the rail alone and widens the page, expanding puts the list back', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
+    await toggle(page).click();
+    await expect(toggle(page)).toHaveAccessibleName('Expand sidebar');
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle(page).locator('.explorer-rail-label')).toHaveText('Expand');
+    await expect(toggle(page).locator('.explorer-rail-icon')).toHaveClass(/glyph-panel-left-open/);
+    await expect(toggle(page)).toBeFocused();
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+    await expect(page.locator('.VPSidebar .nav-filter')).toBeHidden();
+    await expect(page.locator('.VPSidebar .api-sidebar')).toBeHidden();
+    expect(await boxOf(rail(page))).toEqual({ x: 0, y: 64, width: 72, height: 736 });
+    expect(await boxOf(toggle(page))).toEqual({ x: 3.5, y: 736, width: 64, height: 56 });
+    expect((await boxOf(page.locator('.VPDoc')))!.x).toBe(72);
+    expect((await boxOf(page.locator('.VPDoc .content-container')))).toMatchObject({ x: 204, width: 688 });
+    expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('96px');
+    await toggle(page).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+    await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
+    expect((await boxOf(page.locator('.VPDoc .content-container')))).toMatchObject({ x: 456, width: 504 });
+  });
+
+  for (const [width, x, columnWidth, areaX] of [
+    [1440, 284, 688, 72],
+    [1600, 364, 688, 152],
+    [1920, 372, 992, 72],
+  ] as const) {
+    test(`collapsed at ${width}px the content column is ${columnWidth}px wide`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
+      expect(await boxOf(page.locator('.VPDoc .content-container'))).toMatchObject({ x, width: columnWidth });
+      expect((await boxOf(page.locator('.VPDoc')))!.x).toBe(areaX);
+      // The page starts at the rail's actual right edge, so the copies of the rail's left-edge formula cannot drift.
+      const railBox = await boxOf(rail(page));
+      expect((await boxOf(page.locator('.VPDoc'))).x).toBe(railBox.x + railBox.width);
+      expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe(`${areaX + 24}px`);
+    });
+  }
+
+  test('the top bar is the same expanded and collapsed', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const bar = page.locator('.VPNavBar .settings-trigger');
+    const before = await boxOf(bar);
+    const lane = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vp-sidebar-width').trim());
+    await toggle(page).click();
+    expect(await boxOf(bar)).toEqual(before);
+    expect(lane).toBe('392px');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vp-sidebar-width').trim())).toBe('392px');
+  });
+
+  test('the collapsed state survives a reload and the head script sets the attribute before hydration', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await toggle(page).click();
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
+    await page.addInitScript(() => {
+      document.addEventListener('readystatechange', () => {
+        if (document.readyState !== 'interactive') return;
+        (window as unknown as { __early: string }).__early =
+          document.documentElement.getAttribute('data-explorer-collapsed') ?? '';
+      });
+    });
+    await page.reload();
+    expect(await page.evaluate(() => (window as unknown as { __early: string }).__early)).toBe('on');
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+    await toggle(page).click();
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('off');
+  });
+
+  test('an unknown stored value means expanded', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'yes' });
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('with the preview off the stored value does nothing and is kept for later', async ({ page }) => {
+    await open(page, { [COLLAPSED_KEY]: 'on' });
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+    await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
+    await page.locator('.VPNavBar .settings-trigger').click();
+    await page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
+  });
+
+  test('pressing a view while collapsed expands the list, selects the view and keeps focus on that button', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
+    const framework = rail(page).getByRole('button', { name: 'Framework' });
+    await framework.click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+    await expect(framework).toHaveAttribute('aria-pressed', 'true');
+    await expect(framework).toBeFocused();
+    await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
+    // The selected view's own button, pressed collapsed, also expands.
+    await toggle(page).click();
+    await framework.click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+    await expect(framework).toHaveAttribute('aria-pressed', 'true');
+    // Pressed expanded, it changes nothing.
+    await framework.click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+    await expect(framework).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('Tab goes through the four views, then the toggle, then the page; collapsed, no list control takes focus', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
+    await rail(page).getByRole('button', { name: 'Services' }).focus();
+    for (const name of ['Framework', 'Packages', 'Favorites']) {
+      await page.keyboard.press('Tab');
+      await expect(rail(page).getByRole('button', { name })).toBeFocused();
+    }
+    await page.keyboard.press('Tab');
+    await expect(toggle(page)).toBeFocused();
+    await page.keyboard.press('Tab');
+    const inListOrRail = await page.evaluate(
+      () => !!document.activeElement?.closest('.VPSidebar') || document.activeElement === document.body,
+    );
+    expect(inListOrRail, 'focus left the sidebar for the page').toBe(false);
+    await expect(page.locator('.VPSidebar .nav-filter-input')).toBeHidden();
+  });
+
+  test('the toggle takes the hover ink of the list rows in dark mode', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', 'vitepress-theme-appearance': 'dark' });
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await toggle(page).hover();
+    const hoverInk = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--explorer-sub-hover)';
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    // The rail buttons transition their color, so wait for it to settle.
+    await expect.poll(() => toggle(page).evaluate((el) => getComputedStyle(el).color)).toBe(hoverInk);
+  });
+
+  test('the list comes back at the scroll position it had', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    // The list first scrolls to the current page's row; scroll after that, so it does not overwrite the position.
+    let last = -1;
+    await expect
+      .poll(
+        async () => {
+          const top = await page.locator('.VPSidebar').evaluate((el) => el.scrollTop);
+          const settled = top > 0 && top === last;
+          last = top;
+          return settled;
+        },
+        { intervals: [250] },
+      )
+      .toBe(true);
+    const scrolled = await page.locator('.VPSidebar').evaluate((el) => {
+      el.scrollTo(0, 300);
+      return el.scrollTop;
+    });
+    expect(scrolled).toBeGreaterThan(0);
+    await toggle(page).click();
+    await toggle(page).click();
+    expect(await page.locator('.VPSidebar').evaluate((el) => el.scrollTop)).toBe(scrolled);
+  });
+
+  test('on a short viewport the focused toggle scrolls into view and covers no view button', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 300 });
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await toggle(page).focus();
+    const railBox = await boxOf(rail(page));
+    const toggleBox = await boxOf(toggle(page));
+    expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(railBox.y + railBox.height);
+    const favorites = await boxOf(rail(page).getByRole('button', { name: 'Favorites' }));
+    expect(favorites.y + favorites.height).toBeLessThanOrEqual(toggleBox.y);
+  });
+
+  test('on a phone there is no toggle and a stored collapsed value changes nothing', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 760 });
+    await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
+    await page.locator('.VPLocalNav button.menu').click();
+    await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
+    await page.getByRole('button', { name: /^Views/ }).click();
+    await expect(rail(page)).toBeVisible();
+    await expect(toggle(page)).toBeHidden();
+    // The drawer's tab wrap ends at the last view, not at the hidden toggle.
+    await rail(page).getByRole('button', { name: 'Favorites' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
+    // Picking a view in the drawer must not overwrite the reader's desktop choice.
+    await rail(page).getByRole('button', { name: 'Framework' }).click();
+    await expect(rail(page)).toBeHidden();
+    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+  });
+
+  for (const width of [960, 1024, 1279]) {
+    test(`collapsed at ${width}px the "On this page" bar keeps its place relative to the page`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, { [PREVIEW_KEY]: 'on' });
+      const outline = page.locator('.VPLocalNavOutlineDropdown > button');
+      const doc = page.locator('.VPDoc');
+      // Expanded, the dropdown button sits a fixed distance right of the page area's left edge.
+      const offset = (await boxOf(outline)).x - (await boxOf(doc)).x;
+      await toggle(page).click();
+      await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+      expect((await boxOf(doc)).x).toBe(72);
+      expect((await boxOf(outline)).x - 72).toBe(offset);
+    });
+  }
 });
 
 test.describe('explorer preview on a phone', () => {
@@ -596,6 +920,39 @@ test.describe('explorer preview on a phone', () => {
     await expect(gear).toBeFocused();
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
   });
+  test('the drawer has 16px gutters, so the list column is 279px wide and rows stay 44px tall', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const sidebar = page.locator('.VPSidebar');
+    await expect(sidebar).toHaveCSS('padding-left', '16px');
+    await expect(sidebar).toHaveCSS('padding-right', '16px');
+    await expect(sidebar).toHaveCSS('padding-top', '32px');
+    await expect(sidebar).toHaveCSS('padding-bottom', '96px');
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
+    expect((await sidebar.boundingBox())!.width).toBe(311);
+    const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
+    expect(list.x).toBe(16);
+    expect(list.width).toBe(279);
+
+    expect((await page.getByRole('button', { name: /^Views/ }).boundingBox())!.height).toBe(44);
+    const heights = await page
+      .locator('.VPSidebar .api-sidebar a:visible, .VPSidebar .api-sidebar button:visible')
+      .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+    expect(heights.length).toBeGreaterThan(0);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+  });
+
+  test('with the preview off the drawer keeps its 32px gutters', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'off' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const sidebar = page.locator('.VPSidebar');
+    await expect(sidebar).toHaveCSS('padding-left', '32px');
+    await expect(sidebar).toHaveCSS('padding-right', '32px');
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
+    expect((await sidebar.boundingBox())!.width).toBe(311);
+    expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.width).toBe(247);
+  });
+
   test('the unfolded rail and scrim stay fixed to the viewport when the drawer scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 400 });
     await open(page, { [PREVIEW_KEY]: 'on' });
@@ -759,10 +1116,45 @@ test.describe('explorer preview Services view', () => {
   const serviceRow = (page: Page, name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
   const locate = (page: Page) => page.locator('button.sidebar-jump-current');
 
+  test('a row caret is the Lucide chevron in a 16px box, with no text glyph painted', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    const caret = serviceRow(page, 'SQS').locator('.api-sidebar-caret');
+    const mark = await caret.evaluate((el) => {
+      const before = getComputedStyle(el, '::before');
+      return { mask: before.maskImage, width: before.width, height: before.height, font: getComputedStyle(el).fontSize };
+    });
+    expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
+    expect([mark.width, mark.height]).toEqual(['16px', '16px']);
+    expect(mark.font).toBe('0px');
+    // The caret box is the row's first 20px line, so the chevron centers on it (4px padding + 10px).
+    const rowBox = (await serviceRow(page, 'SQS').boundingBox())!;
+    const caretBox = (await caret.boundingBox())!;
+    expect(caretBox.y + caretBox.height / 2).toBeCloseTo(rowBox.y + 14, 0);
+    // The 28px row: a 20px line and 4px padding. Measured on a row with no count, because a count's fixed 20px
+    // line would hold a row at 28px whatever the line token is; precision 1 tells a 28px row from a 1.4 line's 27.6px.
+    const cfnQueue = list(page).getByRole('link', { name: 'CfnQueue (L1 construct)' });
+    await cfnQueue.scrollIntoViewIfNeeded();
+    expect((await cfnQueue.boundingBox())!.height).toBeCloseTo(28, 1);
+  });
+
+  test('in forced colors a row caret keeps the system text color', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    const { ink, text } = await serviceRow(page, 'SQS').locator('.api-sidebar-caret').evaluate((el) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'CanvasText';
+      document.body.appendChild(probe);
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      return { ink: getComputedStyle(el, '::before').backgroundColor, text: value };
+    });
+    expect(ink).toBe(text);
+  });
+
   test('the rail lists Services first with its glyph; selecting it shows one A to Z list with counts', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' });
     const services = rail(page).getByRole('button', { name: 'Services' });
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites', 'Collapse']);
     await expect(services).toHaveAttribute('aria-pressed', 'false');
     const box = await services.boundingBox();
     expect(box!.width).toBe(64);
@@ -836,11 +1228,14 @@ test.describe('explorer preview Services view', () => {
     const untaggedBox = (await untagged.first().locator('.api-sidebar-name').boundingBox())!;
     expect(untaggedBox.x).toBeCloseTo(taggedBox.x, 0);
     // S3 has other overview pages: the Modules part is a list named Modules whose links read as module id and
-    // type count, in the code font.
+    // type count, in the list's own 14px sans like every other row.
     const modules = serviceItem(page, 'S3').locator('.api-sidebar-part[data-part="Modules"]');
     await expect(modules.getByRole('list', { name: 'Modules' })).toBeVisible();
     await expect(modules.getByRole('link').first()).toHaveAccessibleName(/^aws_s3_\w+, \d+ types?$/);
-    await expect(modules.getByRole('link').first().locator('.api-sidebar-name')).toHaveCSS('font-size', '13px');
+    const moduleName = modules.getByRole('link').first().locator('.api-sidebar-name');
+    await expect(moduleName).toHaveCSS('font-size', '14px');
+    await expect(moduleName).toHaveCSS('font-weight', '400');
+    expect(await fontOf(moduleName)).toMatch(SANS);
     await expect(modules.getByRole('link').first()).toHaveAttribute('href', /aws-cdk-lib\.aws_s3_\w+-readme/);
     await serviceRow(page, 'S3').click();
     await serviceRow(page, 'SQS').scrollIntoViewIfNeeded();
@@ -869,6 +1264,8 @@ test.describe('explorer preview Services view', () => {
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(66, 70, 80)');
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('font-size', '12px');
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('padding-left', '14px');
+    // On the 28px row grid: 8px above, a 16px line, 4px below.
+    expect((await constructs.locator('.api-sidebar-part-title').boundingBox())!.height).toBeCloseTo(28, 1);
     await expect(serviceRow(page, 'SQS').locator('.api-sidebar-text')).toHaveCSS('color', 'rgb(15, 20, 26)');
     // Closing a service hides its rows. Opening another and reloading keeps it open: the choice is stored
     // (the active page's own service re-opens on load, as the preview-off tree reveals the page).
@@ -1152,8 +1549,9 @@ test.describe('explorer preview Services view on a phone', () => {
     await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-services/);
     await expect(list(page)).toBeVisible();
 
-    // The rows are drawer rows like the preview-off tree's: 44px tall from responsive.css, with no overlay, so a tap
-    // near a row's bottom edge and a tap on the boundary between two construct rows both land on the upper row.
+    // The rows are 44px drawer rows with no overlay: 12px padding through the density token (so the nesting guide
+    // grows with it) around the 20px line. A tap near a row's bottom edge and a tap on the boundary between two
+    // construct rows both land on the upper row.
     const sqs = list(page).getByRole('button', { name: /^SQS, / });
     await sqs.scrollIntoViewIfNeeded();
     const sqsBox = (await sqs.boundingBox())!;
@@ -1163,7 +1561,11 @@ test.describe('explorer preview Services view on a phone', () => {
     await queue.scrollIntoViewIfNeeded();
     const queueBox = (await queue.boundingBox())!;
     const cfnBox = (await cfnQueue.boundingBox())!;
-    expect(queueBox.height).toBeGreaterThanOrEqual(44);
+    expect(queueBox.height).toBeCloseTo(44, 1);
+    await expect(queue).toHaveCSS('padding-top', '12px');
+    await expect(queue).toHaveCSS('padding-bottom', '12px');
+    // The guide line cancels the padding through the same token, so it stays unbroken.
+    expect(await queue.evaluate((el) => getComputedStyle(el, '::before').marginTop)).toBe('-12px');
     expect(cfnBox.y).toBeGreaterThanOrEqual(queueBox.y + queueBox.height);
     const hitAt = (x: number, y: number) =>
       page.evaluate(
@@ -1256,7 +1658,9 @@ test.describe('explorer preview Framework view', () => {
     await expect(headings.locator('.api-sidebar-library-id')).toHaveText(['aws-cdk-lib', 'constructs']);
     await expect(headings.first()).toHaveCSS('font-size', '14px');
     await expect(headings.first()).toHaveCSS('font-weight', '700');
-    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('font-size', '12px');
+    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('font-size', '13px');
+    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('font-weight', '400');
+    expect(await fontOf(headings.first().locator('.api-sidebar-library-id'))).toMatch(SANS);
     await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('color', 'rgb(66, 70, 80)');
     await expect(list(page).getByRole('list', { name: 'AWS CDK Library' })).toBeVisible();
     await expect(list(page).getByRole('list', { name: 'Constructs library' })).toBeVisible();
@@ -1295,7 +1699,11 @@ test.describe('explorer preview Framework view', () => {
       'cloud_assembly_schema',
       'cx_api',
     ]);
-    await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-size', '12px');
+    await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-size', '13px');
+    await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-weight', '400');
+    expect(await fontOf(moduleRows.locator('.api-sidebar-subtext').first())).toMatch(SANS);
+    // A two-line module row: the 20px name line, the 16px id line and 4px padding above and below.
+    expect((await moduleRows.first().boundingBox())!.height).toBeCloseTo(44, 1);
     for (const row of await moduleRows.all()) {
       await expect(row).toHaveAttribute('aria-expanded', 'false');
       expect(await countOf(row)).toBeGreaterThan(0);
@@ -2308,7 +2716,7 @@ test.describe('explorer preview Packages view', () => {
   }) => {
     const chunks = recordChunks(page);
     await open(page, { [PREVIEW_KEY]: 'on' });
-    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites', 'Collapse']);
     const button = rail(page).getByRole('button', { name: 'Packages' });
     await expect(button).toHaveAttribute('aria-pressed', 'false');
     const box = (await button.boundingBox())!;
@@ -2334,17 +2742,18 @@ test.describe('explorer preview Packages view', () => {
     expect(scoped).toEqual([...scoped].sort());
     expect(shown).toContain('@aws-cdk/aws-codestar-alpha');
     expect(shown.some((id) => /\d+\.\d+/.test(id))).toBe(false);
-    // The heading: code font, 13px bold, pinned under the header block, not a tab stop, naming its list.
+    // The heading: sans, 14px bold, pinned under the header block, not a tab stop, naming its list.
     const title = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title');
     await expect(title).toHaveCSS('position', 'sticky');
-    await expect(title).toHaveCSS('font-size', '13px');
+    await expect(title).toHaveCSS('font-size', '14px');
     await expect(title).toHaveCSS('font-weight', '700');
+    await expect(title).toHaveCSS('line-height', '20px');
     await expect(title).toHaveCSS('min-height', '32px');
     await expect(title).toHaveAttribute('tabindex', '-1');
     // A real heading, so a screen reader moves between packages by heading.
     await expect(list(page).getByRole('heading', { level: 2, name: /^aws-cdk-lib, \d+ types$/ })).toBeVisible();
     await expect(list(page).getByRole('heading', { name: /^@aws-cdk\/aws-codestar-alpha, / })).toHaveCount(1);
-    expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    expect(await fontOf(title)).toMatch(SANS);
     const libCount = await countOf(title);
     expect(libCount).toBeGreaterThan(20000);
     await expect(list(page).getByRole('list', { name: `aws-cdk-lib, ${libCount} types` })).toBeVisible();
@@ -2363,7 +2772,9 @@ test.describe('explorer preview Packages view', () => {
     const sns = moduleRow(page, 'aws_sns');
     await expect(sns).toHaveAttribute('aria-expanded', 'false');
     await expect(sns).toHaveAccessibleName(`aws_sns, ${await countOf(sns)} types`);
-    expect(await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    expect(await fontOf(sns.locator('.api-sidebar-text'))).toMatch(SANS);
+    await expect(sns.locator('.api-sidebar-text')).toHaveCSS('font-size', '14px');
+    await expect(sns.locator('.api-sidebar-text')).toHaveCSS('font-weight', '400');
     // The module id takes the text color at rest and the brand color on hover, as every fold row does.
     const restColor = await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color);
     await sns.hover();
@@ -2983,20 +3394,38 @@ test.describe('explorer rail on a short viewport', () => {
     { width: 1280, height: 320 },
     { width: 384, height: 216 },
   ]) {
-    test(`at ${viewport.width}x${viewport.height} all four rail buttons fit without scrolling`, async ({ page }) => {
+    test(`at ${viewport.width}x${viewport.height} all four view buttons fit without scrolling`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await showRail(page, viewport.width);
-      const buttons = rail(page).getByRole('button');
+      // The collapse toggle is the rail's fifth button on desktop; below 960px it is not shown.
+      const buttons = rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)');
       await expect(buttons).toHaveCount(4);
       for (const button of await buttons.all()) {
         const box = (await button.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       }
-      const fit = await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight);
-      expect(fit).toBe(true);
+      // The toggle needs 63px more, so on a desktop viewport this short the rail scrolls to reach it; on a phone it
+      // is not shown and the four views are all the rail holds.
+      if (viewport.width < 960) {
+        const fit = await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight);
+        expect(fit).toBe(true);
+      }
     });
   }
+
+  test('at 1280x333 the desktop rail with the collapse toggle fits without scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 333 });
+    await showRail(page, 1280);
+    await expect(toggle(page)).toHaveCSS('height', '46px');
+    expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  });
+
+  test('at 1280x332 the desktop rail with the collapse toggle scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 332 });
+    await showRail(page, 1280);
+    expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  });
 
   test('on a viewport shorter still the rail scrolls by wheel and by focus, with no scrollbar taking width', async ({
     page,
@@ -3035,7 +3464,7 @@ test.describe('explorer rail on a short viewport', () => {
     const fit = await rail(page).evaluate((el) => {
       const box = el.getBoundingClientRect();
       const inner = { left: box.left + el.clientLeft, right: box.left + el.clientLeft + el.clientWidth };
-      return [...el.querySelectorAll<HTMLElement>('.explorer-rail-button')].map((button) => {
+      return [...el.querySelectorAll<HTMLElement>('.explorer-rail-button:not(.explorer-rail-toggle)')].map((button) => {
         const b = button.getBoundingClientRect();
         const marker = button.classList.contains('selected')
           ? b.left + Number.parseFloat(getComputedStyle(button, '::before').left)
@@ -3135,4 +3564,106 @@ test.describe('explorer preview Packages view on a short viewport', () => {
       expect(padding).toBeLessThanOrEqual(headerBox.y + headerBox.height - sidebarTop + titleHeight + 1);
     });
   }
+});
+
+// Package and module ids are names the reader scans and picks, so the lists set them in the sans stack. The code
+// font is left for code.
+test.describe('explorer preview typefaces', () => {
+  // Every kind of element under the sidebar that draws text in a code font: in a text node of its own, or in the
+  // generated content of its `::before` or `::after` (the level glyph and the row tags are drawn that way).
+  const codeFontText = (page: Page) =>
+    page.locator('.VPSidebar').evaluate((sidebar, pattern) => {
+      const code = new RegExp(pattern, 'i');
+      const found = new Set<string>();
+      for (const el of sidebar.querySelectorAll<HTMLElement>('*')) {
+        const name = `${el.tagName.toLowerCase()}.${el.className}`;
+        const ownText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+        if (ownText && code.test(getComputedStyle(el).fontFamily)) found.add(name);
+        for (const pseudo of ['::before', '::after']) {
+          const style = getComputedStyle(el, pseudo);
+          const drawsText = !['none', 'normal', '""'].includes(style.content);
+          if (drawsText && code.test(style.fontFamily)) found.add(`${name}${pseudo}`);
+        }
+      }
+      return [...found];
+    }, CODE_FONT.source);
+
+  const filter = (page: Page) => page.locator('.VPSidebar .nav-filter-input');
+
+  test('the Services view sets no text in a code font, with or without a filter', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    const list = page.getByRole('navigation', { name: 'Services', exact: true });
+    // S3 lists its other modules by id.
+    await list.getByRole('button', { name: /^S3, / }).click();
+    await expect(list.locator('.api-sidebar-module').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await filter(page).fill('bucket');
+    await expect(page.locator('.VPSidebar .nav-filter-best')).toBeVisible();
+    await expect(list.locator('.api-sidebar-mark').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+  });
+
+  test('the Framework view sets no text in a code font, with or without a filter', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+    await expect(list.locator('.api-sidebar-library-id').first()).toBeVisible();
+    await expect(list.locator('.api-sidebar-subtext').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await filter(page).fill('stack');
+    await expect(page.locator('.VPSidebar .nav-filter-best')).toBeVisible();
+    await expect(list.locator('.api-sidebar-mark').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+  });
+
+  test('the Packages view sets no text in a code font, with or without a filter', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+    await expect(list.locator('.api-sidebar-package-title').first()).toBeVisible();
+    await expect(list.locator('.api-sidebar-item[data-package-module]').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await filter(page).fill('queue');
+    await expect(page.locator('.VPSidebar .nav-filter-best')).toBeVisible();
+    await expect(list.locator('.api-sidebar-mark').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+  });
+
+  // The key cap in the undo toast keeps the code font, so the toast is shown and that one element is let through.
+  test('the Favorites view sets no text in a code font but the undo toast key', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
+    const section = page.locator('.favorites-section');
+    await expect(section.locator('.favorites-link').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await section.getByRole('button', { name: /^Remove / }).first().click();
+    await expect(page.locator('.VPSidebar .favorites-toast-key')).toBeVisible();
+    expect(await fontOf(page.locator('.VPSidebar .favorites-toast-key'))).toMatch(CODE_FONT);
+    const found = await codeFontText(page);
+    // The key is the one element known to be in the code font, so the scan has to report it.
+    expect(found.some((entry) => entry.startsWith('kbd.favorites-toast-key'))).toBe(true);
+    expect(found.filter((entry) => !entry.startsWith('kbd.favorites-toast-key'))).toEqual([]);
+  });
+
+  test('the filter hint names its best match in sans with the preview on and in the code font with it off', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await filter(page).fill('bucket');
+    const best = page.locator('.VPSidebar .nav-filter-best');
+    await expect(best).toBeVisible();
+    expect(await fontOf(best)).toMatch(SANS);
+    await expect(best).toHaveCSS('font-size', '12px');
+    // The Enter key cap beside it follows the hint's own family.
+    expect(await fontOf(page.locator('.VPSidebar .nav-filter-key'))).toMatch(SANS);
+
+    const off = await page.context().newPage();
+    await open(off, { [PREVIEW_KEY]: 'off' });
+    await filter(off).fill('bucket');
+    const offBest = off.locator('.VPSidebar .nav-filter-best');
+    await expect(offBest).toBeVisible();
+    expect(await fontOf(offBest)).toMatch(CODE_FONT);
+    await expect(offBest).toHaveCSS('font-size', '12px');
+  });
 });

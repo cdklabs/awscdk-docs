@@ -850,7 +850,7 @@ describe('Services view', () => {
     expect(overview).toEqual({ text: 'Overview', link: `${D}aws-cdk-lib.aws_s3-readme` });
     expect(modules.part).toBe(true);
     expect(modules.count).toBeUndefined();
-    // Module rows are named by module id, in mono, and count the type rows of their module.
+    // Module rows are named by module id and count the type rows of their module.
     expect(modules.items!.map((m) => [m.text, m.moduleRow, m.count])).toEqual([
       ['aws_s3_assets', true, 2],
       ['aws_s3_deployment', true, 1],

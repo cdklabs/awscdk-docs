@@ -618,6 +618,21 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-link').first()).toBeFocused();
     });
 
+    test('collapsing the list column withdraws the Undo offer and its key', async ({ page }) => {
+      await openView(page);
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      await row.getByRole('button', { name: 'Remove Queue (SQS) from Favorites' }).click();
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+      await page.locator('.explorer-rail-toggle').click();
+      await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+      // The toast is hidden with the list, so the shortcut must not bring the favorite back.
+      await page.keyboard.press('Control+z');
+      await page.locator('.explorer-rail-toggle').click();
+      await expect(view(page).locator('.favorites-toast')).toHaveCount(0);
+      await expect(view(page).locator('.favorites-link')).toHaveText(['Topic · SNS', 'Construct · constructs']);
+    });
+
     test('Undo into a group folded meanwhile opens that group again', async ({ page }) => {
       await openView(page);
       const row = view(page).locator('.favorites-item').first();
@@ -1267,6 +1282,64 @@ test.describe('grouped favorites view', () => {
       expect(dots).toBe(text);
     });
 
+    test('the group caret is the Lucide chevron and the heading star the Lucide star, with no text glyph', async ({ page }) => {
+      await openView(page);
+      const caret = view(page).locator('.favorites-group-toggle .favorites-caret').first();
+      const mark = await caret.evaluate((el) => {
+        const before = getComputedStyle(el, '::before');
+        return { mask: before.maskImage, width: before.width, height: before.height, font: getComputedStyle(el).fontSize };
+      });
+      expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
+      expect([mark.width, mark.height]).toEqual(['16px', '16px']);
+      expect(mark.font).toBe('0px');
+      const star = page.locator('.favorites-static-star');
+      expect(await glyphIcon(star)).toBe('star');
+      await expect(star).toHaveText('');
+      expect((await star.boundingBox())!.width).toBeCloseTo(14, 0);
+    });
+
+    test('on desktop the heading is 32px and entry and group rows are 28px', async ({ page }) => {
+      await openView(page);
+      // Precision 1 holds the heading to 32px and the rows to the 28px grid.
+      expect((await page.locator('.favorites-static-heading').boundingBox())!.height).toBeCloseTo(32, 1);
+      const link = view(page).locator('.favorites-link').first();
+      const linkBox = (await link.boundingBox())!;
+      expect(linkBox.height).toBeCloseTo(28, 1);
+      expect((await view(page).locator('.favorites-group-head').first().boundingBox())!.height).toBeCloseTo(28, 1);
+      // The drag grip, shown on hover, centers on the row's 20px line (4px padding + 10px).
+      await view(page).locator('.favorites-item').first().hover();
+      const grip = (await view(page).locator('.favorites-item').first().locator('.favorites-handle').boundingBox())!;
+      expect(grip.y + grip.height / 2).toBeCloseTo(linkBox.y + 14, 0);
+    });
+
+    test('at Spacious a group heading stays on the 28px grid', async ({ page }) => {
+      // The 15px Spacious font would make the caret box 21.4px, and the heading with it, without its fixed 20px.
+      await page.addInitScript(() => window.localStorage.setItem('cdk-docs-density', 'spacious'));
+      await openView(page);
+      await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
+      expect((await view(page).locator('.favorites-group-head').first().boundingBox())!.height).toBeCloseTo(28, 1);
+    });
+
+    test('in forced colors the group caret and the heading star keep the system text color', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await openView(page);
+      const caret = view(page).locator('.favorites-group-toggle .favorites-caret').first();
+      const { caretInk, starInk, text } = await caret.evaluate((el) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'CanvasText';
+        document.body.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return {
+          caretInk: getComputedStyle(el, '::before').backgroundColor,
+          starInk: getComputedStyle(document.querySelector('.favorites-static-star')!).backgroundColor,
+          text: value,
+        };
+      });
+      expect(caretInk).toBe(text);
+      expect(starInk).toBe(text);
+    });
+
     test('hovering a row underlines its title, not its service name', async ({ page }) => {
       await openView(page);
       const link = view(page).locator('[data-fav-link$="aws_sqs.Queue"]');
@@ -1764,6 +1837,8 @@ test.describe('grouped favorites view', () => {
       const card = (await view(page).locator('.favorites-drag-card').boundingBox())!;
       const column = (await view(page).boundingBox())!;
       expect(card.x).toBeCloseTo(column.x + 24, 0);
+      // A one-line card is as tall as the 28px row it carries.
+      expect(card.height).toBeCloseTo(28, 0);
       await aimAt(page, queue, 'top');
       await expect(queue).toHaveClass(/favorites-drop-above/);
       // The page says a row is in hand, which the card cannot say itself.
@@ -2509,6 +2584,21 @@ test.describe('grouped favorites view', () => {
   test.describe('narrow window with a pointer', () => {
     test.use({ viewport: { width: 375, height: 760 } });
 
+    test('the drag grip centers on a 44px row\'s text line', async ({ page }) => {
+      await openView(page);
+      await page.locator('.VPLocalNav button.menu').click();
+      const row = view(page).locator('.favorites-item').first();
+      await expect(row).toBeVisible();
+      await expect
+        .poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x)
+        .toBeGreaterThanOrEqual(0);
+      await row.hover();
+      const linkBox = (await row.locator('.favorites-link').boundingBox())!;
+      const grip = (await row.locator('.favorites-handle').boundingBox())!;
+      // 12px padding + half of the 20px line.
+      expect(grip.y + grip.height / 2).toBeCloseTo(linkBox.y + 22, 0);
+    });
+
     test('a mouse drags a row in the mode from the row itself', async ({ page }) => {
       await openView(page);
       await page.locator('.VPLocalNav button.menu').click();
@@ -2569,6 +2659,34 @@ test.describe('grouped favorites view', () => {
       await expect(page.locator('.VPSidebar')).not.toHaveClass(/open/);
     });
 
+    test('a toast from the drawer does not undo once the window grows into the collapsed layout', async ({ page }) => {
+      await openView(page, STARRED, { 'cdk-docs-explorer-collapsed': 'on' });
+      await page.locator('.VPLocalNav button.menu').click();
+      const row = view(page).locator('.favorites-item').first();
+      await expect(row).toBeVisible();
+      await expect
+        .poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x)
+        .toBeGreaterThanOrEqual(0);
+      await row.getByRole('button', { name: /^Actions for / }).click();
+      await row.getByRole('menuitem', { name: 'Remove from Favorites' }).click();
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+      // The offer is still there, only hidden: the guard, not a missing toast, is what stops the key.
+      await expect(view(page).locator('.favorites-toast')).toHaveCount(1);
+      await page.keyboard.press('Control+z');
+      // A key that starts inside the hidden view reaches the view's own handler first, whatever the browser does with
+      // focus, so send one from a row as well.
+      await view(page)
+        .locator('.favorites-item')
+        .first()
+        .dispatchEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true });
+      await page.locator('.explorer-rail-toggle').click();
+      await expect(view(page).locator('.favorites-link')).toHaveText(['Topic · SNS', 'Construct · constructs']);
+      await expect(view(page).locator('.favorites-toast')).toBeVisible();
+    });
+
     test('a window grown past the drawer width leaves the mode', async ({ page }) => {
       await openView(page);
       await page.locator('.VPLocalNav button.menu').click();
@@ -2595,6 +2713,35 @@ test.describe('grouped favorites view', () => {
   test.describe('phone', () => {
     test.use({ viewport: { width: 375, height: 760 } });
 
+    test('a group heading is a 44px row, and its ⋯ area stops at the row below', async ({ page }) => {
+      await openView(page, [
+        { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue', group: 'Messaging' },
+        { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic', group: 'Messaging' },
+      ]);
+      await page.locator('.VPLocalNav button.menu').click();
+      const head = view(page).locator('.favorites-group-head:has(.favorites-actions)').first();
+      await expect(head).toBeVisible();
+      const headBox = (await head.boundingBox())!;
+      expect(headBox.height).toBeCloseTo(44, 0);
+      const toggle = head.locator('.favorites-group-toggle');
+      await expect(toggle).toHaveCSS('padding-top', '12px');
+      await expect(toggle).toHaveCSS('padding-bottom', '12px');
+      const actions = head.getByRole('button', { name: 'Actions for group Messaging' });
+      expect(
+        parseFloat(await actions.evaluate((el) => getComputedStyle(el, '::before').height)),
+      ).toBeCloseTo(44, 0);
+      // 1px below the heading is the first entry row, not the group's ⋯.
+      const below = await actions.evaluate(
+        (button, [x, y]) => {
+          const hit = document.elementFromPoint(x, y);
+          return { onActions: hit?.closest('.favorites-actions') === button, onEntry: hit?.closest('.favorites-item') !== null };
+        },
+        [headBox.x + headBox.width - 10, headBox.y + headBox.height + 1] as const,
+      );
+      expect(below.onActions).toBe(false);
+      expect(below.onEntry).toBe(true);
+    });
+
     test('every row keeps its ⋯ button, loses the x, and the menu removes', async ({ page }) => {
       await openView(page);
       // The sidebar is a drawer here: the local nav's Menu opens it, and the
@@ -2613,14 +2760,27 @@ test.describe('grouped favorites view', () => {
       const box = (await actions.boundingBox())!;
       expect(box.height).toBeCloseTo(28, 0);
       // The touch area comes from an overlay, so it cannot be read from the
-      // box. It matches the row's own 40px: a 44px area would reach into the
+      // box. It matches the row's own 44px: a taller area would reach into the
       // rows either side, and the later one in the DOM would take that band,
       // so a finger at the edge of one row would open the next row's menu.
       expect(
         parseFloat(
           await actions.evaluate((el) => getComputedStyle(el, '::before').height),
         ),
-      ).toBeGreaterThanOrEqual(40);
+      ).toBeCloseTo(44, 0);
+      const rowBox = (await row.boundingBox())!;
+      expect(rowBox.height).toBeCloseTo(44, 0);
+      // The overlay takes a tap 7px above the button, and stops at the row's
+      // top edge.
+      const hits = await actions.evaluate(
+        (button, [x, near, above]) => ({
+          near: document.elementFromPoint(x, near)?.closest('.favorites-actions') === button,
+          above: document.elementFromPoint(x, above)?.closest('.favorites-actions') === button,
+        }),
+        [box.x + box.width / 2, box.y - 7, rowBox.y - 1] as const,
+      );
+      expect(hits.near).toBe(true);
+      expect(hits.above).toBe(false);
 
       // On the left the overlay stops at the 2px gap, so the end of the row
       // link still belongs to the link rather than to the menu button.
@@ -2839,6 +2999,17 @@ test.describe('grouped favorites view', () => {
       expect(focused.row).toBe('/v2/docs/aws-cdk-lib.aws_sqs.Queue');
     });
 
+    test('in the mode the group caret centers on the heading name line', async ({ page }) => {
+      await openDrawer(page);
+      await view(page).getByRole('button', { name: 'Reorder' }).click();
+      const toggle = view(page).locator('.favorites-group-head .favorites-group-toggle').first();
+      await expect(toggle).toHaveCSS('padding-top', '12px');
+      const box = (await toggle.boundingBox())!;
+      const caret = (await toggle.locator('.favorites-caret').boundingBox())!;
+      // 12px padding + half of the 20px line.
+      expect(caret.y + caret.height / 2 - box.y).toBeCloseTo(22, 0);
+    });
+
     test('Escape during a drag in the mode calls the drag off and keeps the mode', async ({
       page,
     }) => {
@@ -2920,6 +3091,9 @@ test.describe('grouped favorites view', () => {
       );
       const rows = view(page).locator(`[data-fav-group-name="${group}"] .favorites-item`);
       const last = (await rows.last().boundingBox())!;
+      const head = (await view(page)
+        .locator(`[data-fav-group-name="${group}"] .favorites-group-head`)
+        .boundingBox())!;
       const title = (await rowOf(page, MANY[0].path)
         .locator('.favorites-link-static')
         .boundingBox())!;
@@ -2935,10 +3109,10 @@ test.describe('grouped favorites view', () => {
       await expect(view(page).locator('.favorites-drag-card')).toBeVisible();
       await watchMoves(page);
 
-      // The same upward travel the swipe spec scrolls the list with. Here the
-      // view cancels it, which is what keeps the list under the finger.
+      // Upward travel, as in the swipe spec, up to the group's heading so the drop has a place at any
+      // row height. Here the view cancels it, which is what keeps the list under the finger.
       await send('touchMove', [{ x: from.x, y: from.y - 10, id: 1 }]);
-      await send('touchMove', [{ x: from.x, y: from.y - 120, id: 1 }]);
+      await send('touchMove', [{ x: from.x, y: head.y + head.height / 2, id: 1 }]);
       await expect(view(page).locator('.favorites-drop-above, .favorites-drop-below')).toHaveCount(1);
       const carriedMoves = await canceledMoves(page);
       expect(carriedMoves.length).toBeGreaterThan(0);

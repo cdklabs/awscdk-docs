@@ -14,7 +14,7 @@
   width: 100%;
 }
 
-/* Sidebar column: the rail's 72px come out of the sidebar's width, so the tree keeps its 256px. */
+/* Sidebar column: the rail takes 72px of the 392px, and 16px gutters on both sides leave the list 288px. */
 @media (min-width: 960px) {
   /* The title lane follows the preview, not the page: it is 392px on every page with the preview on, so the
      top bar's controls stay put when the reader navigates. */
@@ -23,7 +23,8 @@
   }
 
   html[data-explorer-preview="on"] .VPSidebar {
-    padding-left: 104px;
+    padding-left: 88px;
+    padding-right: 16px;
     transform: none;
     transition: none;
   }
@@ -49,11 +50,29 @@
 
 @media (min-width: 1440px) {
   html[data-explorer-preview="on"] .VPSidebar {
+    padding-left: calc(max(16px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2 - 16px)) + 72px);
+  }
+}
+
+/* In forced colors the rail grows by its scrollbar gutter, so the list keeps a 32px gap to stay clear of it. */
+@media (forced-colors: active) and (min-width: 960px) {
+  html[data-explorer-preview="on"] .VPSidebar {
+    padding-left: 104px;
+  }
+}
+
+@media (forced-colors: active) and (min-width: 1440px) {
+  html[data-explorer-preview="on"] .VPSidebar {
     padding-left: calc(max(32px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2)) + 72px);
   }
 }
 
 @media (max-width: 959px) {
+  html[data-explorer-preview="on"] .VPSidebar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
   html[data-explorer-preview="on"] .VPSidebar.open {
     transform: none;
   }
@@ -77,6 +96,7 @@ html[data-explorer-preview="on"] .nav-filter-key {
 
 html[data-explorer-preview="on"] .nav-filter-best {
   color: var(--explorer-sub);
+  font-family: var(--vp-font-family-base);
 }
 
 html[data-explorer-preview="on"] .nav-filter-input::placeholder {
@@ -93,26 +113,41 @@ html[data-explorer-preview="on"][data-explorer-view="favorites"] .VPSidebar .sid
   position: static;
 }
 
+/* 6 + 20 + 6 = 32px, the height of a package heading. */
 html[data-explorer-preview="on"] .favorites-static-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
-  padding: 5px 4px;
+  padding: 6px 4px;
   font-size: 13px;
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 20px;
   /* Navigation text, not a link: 17.15:1 light, 10.89:1 dark on the sidebar. */
   color: var(--vp-c-text-1);
 }
 
-/* The ★ keeps a brand accent: 12.11:1 light, 10.68:1 dark on the sidebar. */
+/* The Lucide star (the `.glyph` mask) keeps a brand accent: 12.11:1 light, 10.68:1 dark on the sidebar. */
 html[data-explorer-preview="on"] .favorites-static-star {
+  width: 14px;
+  height: 14px;
   color: var(--vp-c-brand-2);
 }
 
+/* Forced colors flatten the mask's background color, so the star paints in the system text color. */
+@media (forced-colors: active) {
+  html[data-explorer-preview="on"] .favorites-static-star {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+
+/* Each line takes the 20px row line, with a row's 4px padding; the message runs to two lines or more. */
 html[data-explorer-preview="on"] .favorites-empty {
   margin: 0;
-  padding: 5px 4px;
+  padding: 4px;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 20px;
   color: var(--explorer-sub);
 }
 
@@ -137,12 +172,14 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
-  /* Four buttons need 246px; below 400px of viewport height they shrink to 46px, so all four fit in 206px (384x216 is
-     a 1920x1080 screen at 500% zoom). On a viewport shorter still the rail scrolls, and a focused button scrolls into
-     view. No scrollbar is drawn, since a classic one would eat into the 72px column: a shadow at the clipped edge
-     shows there is more, and it appears only while there is (the `local` covers scroll with the content and hide the
-     `scroll` shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so
-     they are not clipped. */
+  /* The phone drawer holds four buttons, which need 246px; below 400px of viewport height they shrink to 46px, so all
+     four fit in 206px (384x216 is a 1920x1080 screen at 500% zoom). The desktop rail also holds the collapse toggle
+     and its separator: it needs 319px from 400px of height up and 269px below that, so it fits down to 333px of
+     viewport height. On a viewport shorter still the rail scrolls, and a focused button scrolls into view.
+     No scrollbar is drawn, since a classic one would eat into the 72px column: a shadow at the clipped edge shows there
+     is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
+     shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so they are
+     not clipped. */
   overflow-x: hidden;
   overflow-y: auto;
   background:
@@ -182,7 +219,7 @@ html[data-explorer-preview="on"] .favorites-empty {
 
 /* In forced colors the scrollbar takes width, so the rail reserves its gutter and grows by it rather than squeezing
    the 64px buttons (and the selected marker in the left padding) out of the column. The extra width falls in the
-   gap between the rail and the sidebar's content. */
+   gap between the rail and the sidebar's content, which is 32px in forced colors. */
 @media (forced-colors: active) {
   .ExplorerRail {
     width: auto;
@@ -260,6 +297,70 @@ html[data-explorer-preview="on"] .favorites-empty {
 
 .explorer-rail-button.selected .explorer-rail-label {
   font-weight: 700;
+}
+
+/* The collapse toggle: the last item of the rail, pinned to its bottom. It looks like a view button but is not a view,
+   so it has no selected state. The rail is the scroll box, so on a short viewport the toggle scrolls with the views and
+   never covers one. */
+.explorer-rail-end {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  /* With the rail's 2px gap: 8px between the last view and the separator. */
+  padding-top: 6px;
+}
+
+/* A border, not a background, so forced colors keep it. */
+.explorer-rail-end::before {
+  content: "";
+  width: 48px;
+  height: 0;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+.explorer-rail-toggle {
+  color: var(--explorer-sub);
+}
+
+/* In dark mode the quieter ink is 6.34:1 on the hover fill, so the toggle takes the ink the list rows take on hover. */
+.explorer-rail-toggle:hover {
+  color: var(--explorer-sub-hover);
+}
+
+@media (max-width: 959px) {
+  .explorer-rail-end {
+    display: none;
+  }
+}
+
+/* Collapsed (desktop only): the sidebar keeps its box, so the list's scroll position survives, and
+   `visibility: hidden` takes the list column out of the tab order and the accessibility tree. The rail lives in
+   the sidebar and shows itself again. The page starts at the rail's right edge. */
+@media (min-width: 960px) {
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPSidebar {
+    visibility: hidden;
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .ExplorerRail {
+    visibility: visible;
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPContent.has-sidebar {
+    padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px);
+  }
+
+  /* From 960px to 1279px VitePress's local nav bar (the "On this page" dropdown) keeps the sidebar's width as its left
+     padding; the rail's left offset is 0 below 1280px, so the bar follows the page to the rail's edge. */
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPLocalNav.has-sidebar {
+    padding-left: 72px;
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .site-footer.has-sidebar {
+    padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px + 24px);
+  }
 }
 
 /* Views button: drawer only. */
@@ -342,9 +443,9 @@ html[data-explorer-preview="on"] .favorites-empty {
  * tree with `.list-view` and the view's own class on its root), so density, indent, guide lines, sticky headings
  * and level tags come from api-sidebar.css unchanged. The rules here are what differs: the quieter
  * `--explorer-sub` ink on everything but the fold row names and the active row, the counts at the right edge, the
- * part sub-headings, the mono module rows and the tag space on untagged construct rows. The Framework view adds
- * its library headings and the two-line module rows. Below 960px the rows are drawer rows like the preview-off
- * tree's and take the 44px height from responsive.css.
+ * part sub-headings and the tag space on untagged construct rows. The Framework view adds
+ * its library headings and the two-line module rows. Below 960px a one-line row is 44px: 12px padding from the
+ * phone rule below around the 20px line, with responsive.css's 44px minimum as the floor.
  */
 
 /* The Locate current page label at rest takes the same quiet ink in every list view (8.76:1 light, 7.48:1 dark on
@@ -361,6 +462,32 @@ html[data-explorer-view="framework"] .sidebar-jump-current:hover,
 html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   color: var(--vp-c-brand-1);
 }
+
+/* Rows on a 28px grid: at the default density a 14px row has a 20px line and 4px padding. Only the preview takes
+   this line; `density.css` keeps 1.4 for the preview-off sidebar. */
+html[data-explorer-preview="on"] {
+  --density-sidebar-line: 1.428571;
+}
+
+/* Below 960px a row is 12 + 20 + 12 = 44px with the text centered. The padding goes through the token, so the
+   nesting guide's negative margins grow with it and the guide line stays unbroken. */
+@media (max-width: 959px) {
+  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-group,
+  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-link {
+    --density-sidebar-pad-y: 12px;
+  }
+}
+
+/* The caret is the Lucide `chevron-right`, painted by CSS only in the preview: the `›` stays in the markup
+   (aria-hidden) for the preview-off sidebar and is hidden here with a 0 font size. The box keeps the first text
+   line's height, its 16px width, the open rotation and its transition. The chevron itself is declared in
+   glyphs.css. */
+html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
+  font-size: 0;
+  line-height: 0;
+  height: calc(var(--density-sidebar-font) * var(--density-sidebar-line));
+}
+
 
 /* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service and fold row
    names keep `--vp-c-text-1` from the group rule, the active row keeps its accent, hover keeps brand-1. */
@@ -395,6 +522,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   padding-left: 8px;
   font-size: 13px;
   font-weight: 400;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   color: var(--explorer-sub);
 }
@@ -405,16 +533,16 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 
 /* Part sub-headings (Modules, Constructs, Types): not controls, so no hover and no caret; their left edge is the
    indent of their depth (14px at the default density), so the text starts under the caret of the rows below.
-   The count follows the name at the regular weight. */
+   The count follows the name at the regular weight. 8 + 16 + 4 = 28px, the height of a row. */
 .api-sidebar-part-title {
   display: flex;
   align-items: baseline;
   margin: 0;
-  padding: 8px 4px 2px;
+  padding: 8px 4px 4px;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent));
   font-size: 12px;
   font-weight: 700;
-  line-height: 18px;
+  line-height: 16px;
   color: var(--explorer-sub);
 }
 
@@ -422,12 +550,12 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   margin-left: 6px;
   padding-left: 0;
   font-size: 12px;
+  line-height: 16px;
 }
 
-/* Module rows are named by module id, in the code font. */
+/* Module rows sit on the 20px line of a 14px row. */
 .api-sidebar-module .api-sidebar-name {
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
+  line-height: 20px;
 }
 
 /* A construct row without a level tag keeps the tag's space (22px minimum tag width plus its 6px gap), so every
@@ -448,7 +576,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 
 /*
  * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is not a control and never pins: the
- * name in the text color, the package id under it in the code font and the quieter ink. The first heading sits
+ * name in the text color, the package id under it at 13px in the quieter ink. The first heading sits
  * 4px under the header block, the second 16px under the rows before it.
  */
 .api-sidebar-library-title {
@@ -485,10 +613,10 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 .api-sidebar-library-id {
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-family: var(--vp-font-family-base);
+  font-size: 13px;
   font-weight: 400;
-  line-height: 18px;
+  line-height: 16px;
   color: var(--explorer-sub);
 }
 
@@ -503,7 +631,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 /* Fold rows (`Core`, a module): the name at 14px weight 600, the count at the right, and a module's id on a
-   second line under the name, in the code font and the quieter ink. The id is a block inside the name span, so
+   second line under the name, at 13px in the quieter ink. The id is a block inside the name span, so
    the button stays a single flex line (the caret and the count on the first text line, the nesting guide over the
    row's full height) and the id starts under the name. */
 .framework-view .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group > .api-sidebar-text {
@@ -511,17 +639,18 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   font-weight: 600;
 }
 
+/* A two-line module row is 20 + 16 + 8 = 44px; 60px below 960px with the 12px phone padding. */
 .api-sidebar-subtext {
   display: block;
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-family: var(--vp-font-family-base);
+  font-size: 13px;
   font-weight: 400;
-  line-height: 18px;
+  line-height: 16px;
   color: var(--explorer-sub);
 }
 
 /*
- * Packages view. A package heading is not a control: the package id in the code font, the count at the right,
+ * Packages view. A package heading is not a control: the package id in bold, the count at the right,
  * pinned under the header block while its package scrolls (its `<li>` is the containing block, so the next heading
  * pushes it out). A long id wraps and the heading grows; the count stays on the first line. 8px separate one package
  * from the next. Below 960px it keeps this size, since it is no drawer row.
@@ -550,8 +679,8 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   padding: 6px 4px;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
   background-color: var(--vp-sidebar-bg-color);
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
+  font-family: var(--vp-font-family-base);
+  font-size: 14px;
   font-weight: 700;
   line-height: 20px;
   color: var(--vp-c-text-1);
@@ -565,7 +694,6 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 .api-sidebar-package-title .api-sidebar-count {
-  font-family: var(--vp-font-family-base);
   white-space: nowrap;
 }
 
@@ -575,14 +703,15 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   border-radius: 4px;
 }
 
-/* A module row: the module id without the package prefix in the code font, wrapping when long while the count stays
+/* A module row: the module id without the package prefix, wrapping when long while the count stays
    on the first line. Open, it pins right under its package heading (the heading's measured height, 32px until
    measured), so the two stay stacked when the heading wraps. */
 .api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-text {
   min-width: 0;
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: var(--vp-font-family-base);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
   overflow-wrap: anywhere;
 }
 
@@ -608,7 +737,8 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 /* Below 400px of viewport height the rail buttons shrink from 56px to 46px (the 20px glyph, 2px gap and 14px label
-   still fit, and the target stays over 44px), so the four of them fit in 206px without scrolling. */
+   still fit, and the target stays over 44px), so the four views of the phone drawer fit in 206px without scrolling,
+   and the desktop rail, with the collapse toggle, fits in 269px. */
 @media (max-height: 399px) {
   .explorer-rail-button {
     height: 46px;

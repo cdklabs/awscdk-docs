@@ -203,6 +203,18 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
   test.describe('desktop', () => {
     test.use({ viewport: { width: 1280, height: 900 } });
 
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the collapsed rail in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await open(page, { ...stored, 'cdk-docs-explorer-collapsed': 'on' });
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        await expect(page.locator('.explorer-rail-toggle')).toHaveAttribute('aria-expanded', 'false');
+        await audit(page, `the collapsed rail in ${mode} mode`);
+      });
+    }
+
     test('the rail with the gear panel open has no critical or serious violations', async ({ page }) => {
       await open(page, {});
       await page.locator('.VPNavBar .settings-trigger').click();
