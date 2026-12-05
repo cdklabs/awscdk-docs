@@ -3155,14 +3155,21 @@ test.describe('explorer preview Packages view on a short viewport', () => {
 // Package and module ids are names the reader scans and picks, so the lists set them in the sans stack. The code
 // font is left for code.
 test.describe('explorer preview typefaces', () => {
-  // Every kind of element under the sidebar that draws text of its own in a code font.
+  // Every kind of element under the sidebar that draws text in a code font: in a text node of its own, or in the
+  // generated content of its `::before` or `::after` (the level glyph and the row tags are drawn that way).
   const codeFontText = (page: Page) =>
     page.locator('.VPSidebar').evaluate((sidebar, pattern) => {
       const code = new RegExp(pattern, 'i');
       const found = new Set<string>();
       for (const el of sidebar.querySelectorAll<HTMLElement>('*')) {
+        const name = `${el.tagName.toLowerCase()}.${el.className}`;
         const ownText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
-        if (ownText && code.test(getComputedStyle(el).fontFamily)) found.add(`${el.tagName.toLowerCase()}.${el.className}`);
+        if (ownText && code.test(getComputedStyle(el).fontFamily)) found.add(name);
+        for (const pseudo of ['::before', '::after']) {
+          const style = getComputedStyle(el, pseudo);
+          const drawsText = !['none', 'normal', '""'].includes(style.content);
+          if (drawsText && code.test(style.fontFamily)) found.add(`${name}${pseudo}`);
+        }
       }
       return [...found];
     }, CODE_FONT.source);
