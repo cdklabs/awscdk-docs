@@ -48,5 +48,6 @@ Every package or module id the Explorer shows is set in `--vp-font-family-base`.
 - Inks do not change, so contrast does not: `--vp-c-text-1` and `--explorer-sub` stay above 7:1 in both modes.
 - Filter results reuse the same rows, so they show the same fonts as the unfiltered lists.
 - The code font of the module rows in the Services view ADR, of the library id and the module id in the Framework view
-  ADR, and of the package heading and module rows in the Packages view ADR, with their 12px and 13px sizes, are
-  superseded by this record.
+  ADR, and of the package heading in the Packages view ADR, with their 12px and 13px sizes, are superseded by this
+  record. The Packages view ADR gives its module rows no font: their code font was a rule in `explorer-preview.css`
+  only.
