@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
 
 // The Explorer's Filter settings: the button beside the filter box, its menu and sheet, and what the settings do to
@@ -6,6 +6,24 @@ import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QU
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
+
+// Resolve a theme token through a probe, so color assertions follow the active light or dark theme.
+const tokenColor = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${name})`;
+    document.body.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }, token);
+
+const textLeft = (locator: Locator) =>
+  locator.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().left;
+  });
 
 async function open(page: Page, stored: Record<string, string> = {}, path = QUEUE_PAGE) {
   await page.addInitScript((entries) => {
@@ -263,6 +281,58 @@ test.describe('ranked filter results', () => {
   });
 });
 
+test.describe('the Explorer filter visual contract', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('filter text uses secondary ink and one 4px-grid column', async ({ page }) => {
+    for (const appearance of ['light', 'dark']) {
+      await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', 'vitepress-theme-appearance': appearance });
+      const sub = await tokenColor(page, '--explorer-sub');
+      await filter(page).fill('queue');
+      const hint = page.locator('.VPSidebar .nav-filter-hint-button');
+      await expect(hint).toBeVisible();
+      expect(await filter(page).evaluate((el) => getComputedStyle(el, '::placeholder').color)).toBe(sub);
+      await expect(hint).toHaveCSS('color', sub);
+      await expect(hint.locator('.nav-filter-key')).toHaveCSS('color', sub);
+      await expect(hint.locator('.nav-filter-best')).toHaveCSS('color', sub);
+      expect(Math.round((await hint.boundingBox())!.x)).toBe(106);
+      const status = page.locator('.VPSidebar .filter-status-line');
+      await expect(status).toHaveCSS('margin-top', '4px');
+      // The empty message has the same ink, line height and text column as the status line above it.
+      await filter(page).fill('zzzzzzzz');
+      const empty = page.locator('.list-view > .api-sidebar-status[role="status"]');
+      await expect(empty).toHaveText('No matching entries');
+      await expect(empty).toHaveCSS('color', sub);
+      await expect(empty).toHaveCSS('line-height', '20px');
+      expect(Math.round(await textLeft(empty))).toBe(106);
+    }
+  });
+
+  test('the Packages end line starts in the same text column', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await filter(page).fill('construct');
+    const end = page.getByRole('button', { name: /^\d+ more results? in Packages$/ });
+    await expect(end).toBeVisible({ timeout: 20_000 });
+    expect(Math.round(await textLeft(end))).toBe(106);
+  });
+
+  test('the settings menu uses the 4px grid', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await button(page).click();
+    const title = menu(page).locator('.filter-settings-title');
+    await expect(title).toHaveCSS('padding-top', '4px');
+    await expect(title).toHaveCSS('padding-right', '6px');
+    await expect(title).toHaveCSS('padding-bottom', '4px');
+    const option = menu(page).locator('.filter-settings-option').first();
+    await expect(option).toHaveCSS('padding-top', '8px');
+    await expect(option).toHaveCSS('padding-right', '6px');
+    await expect(option).toHaveCSS('padding-bottom', '8px');
+    const separator = menu(page).locator('.filter-settings-separator').first();
+    await expect(separator).toHaveCSS('margin-top', '8px');
+    await expect(separator).toHaveCSS('margin-bottom', '8px');
+  });
+});
+
 test.describe('Filter settings on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
@@ -322,5 +392,14 @@ test.describe('Filter settings on a phone', () => {
     await expect(menu(page)).toBeHidden();
     await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
     await expect(button(page)).toBeFocused();
+  });
+
+  test('option subtext uses a 20px line and a 56px row', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await page.locator('.VPLocalNav button.menu').click();
+    await button(page).click();
+    const option = menu(page).locator('.filter-settings-option').first();
+    await expect(option.locator('.filter-settings-sub')).toHaveCSS('line-height', '20px');
+    expect(Math.round((await option.boundingBox())!.height)).toBe(56);
   });
 });

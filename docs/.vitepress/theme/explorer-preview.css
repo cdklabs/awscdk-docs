@@ -59,6 +59,26 @@
   }
 }
 
+/* The filter's secondary text uses the Explorer's quieter ink. The hint moves by position, not a negative margin,
+   so its box keeps its width and the best-match name is not cut off. */
+html[data-explorer-preview="on"] .nav-filter-hint-button {
+  position: relative;
+  left: -7px;
+  color: var(--explorer-sub);
+}
+
+html[data-explorer-preview="on"] .nav-filter-key {
+  color: var(--explorer-sub);
+}
+
+html[data-explorer-preview="on"] .nav-filter-best {
+  color: var(--explorer-sub);
+}
+
+html[data-explorer-preview="on"] .nav-filter-input::placeholder {
+  color: var(--explorer-sub);
+}
+
 /* Favorites view: only the favorites list, always open. The pinned header would clip a long list. */
 /* The tree and filter stay until the Favorites view has rendered, so the sidebar is never empty before hydration. */
 html[data-explorer-preview="on"][data-explorer-view="favorites"] .VPSidebar:has(.favorites-static-heading) :is(.nav-filter, .api-sidebar) {
@@ -619,6 +639,15 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 .list-view .api-sidebar-row-status {
+  color: var(--explorer-sub);
+}
+
+/* The root status line is the empty-state message. It is a direct child; the library, package and module status
+   lines carry the same role but have their own padding rules below. */
+.list-view > .api-sidebar-status[role="status"]:not(.api-sidebar-status-quiet) {
+  padding: 4px 2px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--explorer-sub);
 }
 
