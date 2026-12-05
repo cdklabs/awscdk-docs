@@ -900,6 +900,8 @@ test.describe('explorer preview Services view', () => {
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(66, 70, 80)');
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('font-size', '12px');
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('padding-left', '14px');
+    // On the 28px row grid: 8px above, a 16px line, 4px below.
+    expect((await constructs.locator('.api-sidebar-part-title').boundingBox())!.height).toBeCloseTo(28, 1);
     await expect(serviceRow(page, 'SQS').locator('.api-sidebar-text')).toHaveCSS('color', 'rgb(15, 20, 26)');
     // Closing a service hides its rows. Opening another and reloading keeps it open: the choice is stored
     // (the active page's own service re-opens on load, as the preview-off tree reveals the page).
@@ -1330,6 +1332,8 @@ test.describe('explorer preview Framework view', () => {
       'cx_api',
     ]);
     await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-size', '12px');
+    // A two-line module row: the 20px name line, the 16px id line and 4px padding above and below.
+    expect((await moduleRows.first().boundingBox())!.height).toBeCloseTo(44, 1);
     for (const row of await moduleRows.all()) {
       await expect(row).toHaveAttribute('aria-expanded', 'false');
       expect(await countOf(row)).toBeGreaterThan(0);

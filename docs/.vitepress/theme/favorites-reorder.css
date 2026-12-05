@@ -77,7 +77,7 @@
 
 /* Below 960px a row's first line is 12 to 32px, so the 24px grip sits at 10px to center on it. */
 @media (max-width: 959px) {
-  .favorites-grouped .favorites-handle:not(.favorites-handle-mode) {
+  .favorites-grouped .favorites-item .favorites-handle:not(.favorites-handle-mode) {
     top: 10px;
   }
 }

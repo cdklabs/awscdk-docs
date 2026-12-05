@@ -2662,6 +2662,35 @@ test.describe('grouped favorites view', () => {
   test.describe('phone', () => {
     test.use({ viewport: { width: 375, height: 760 } });
 
+    test('a group heading is a 44px row, and its ⋯ area stops at the row below', async ({ page }) => {
+      await openView(page, [
+        { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue', group: 'Messaging' },
+        { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic', group: 'Messaging' },
+      ]);
+      await page.locator('.VPLocalNav button.menu').click();
+      const head = view(page).locator('.favorites-group-head:has(.favorites-actions)').first();
+      await expect(head).toBeVisible();
+      const headBox = (await head.boundingBox())!;
+      expect(headBox.height).toBeCloseTo(44, 0);
+      const toggle = head.locator('.favorites-group-toggle');
+      await expect(toggle).toHaveCSS('padding-top', '12px');
+      await expect(toggle).toHaveCSS('padding-bottom', '12px');
+      const actions = head.getByRole('button', { name: 'Actions for group Messaging' });
+      expect(
+        parseFloat(await actions.evaluate((el) => getComputedStyle(el, '::before').height)),
+      ).toBeCloseTo(44, 0);
+      // 1px below the heading is the first entry row, not the group's ⋯.
+      const below = await actions.evaluate(
+        (button, [x, y]) => {
+          const hit = document.elementFromPoint(x, y);
+          return { onActions: hit?.closest('.favorites-actions') === button, onEntry: hit?.closest('.favorites-item') !== null };
+        },
+        [headBox.x + headBox.width - 10, headBox.y + headBox.height + 1] as const,
+      );
+      expect(below.onActions).toBe(false);
+      expect(below.onEntry).toBe(true);
+    });
+
     test('every row keeps its ⋯ button, loses the x, and the menu removes', async ({ page }) => {
       await openView(page);
       // The sidebar is a drawer here: the local nav's Menu opens it, and the
