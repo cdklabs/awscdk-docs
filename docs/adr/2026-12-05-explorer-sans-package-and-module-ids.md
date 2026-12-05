@@ -13,14 +13,13 @@ chose it, though none of them states why. Every other name in the same lists (se
 is in the site's sans family.
 
 In a list an id does the job of a service row: the reader scans it and picks it. It is not code to copy. The code font
-is also wider, about 7.8px a character at 13px. The proposal measured the cost on a full generation of `aws-cdk-lib`
-2.278.0 (42 packages, 1,075 module rows) with every group expanded, in a 256px list at 1280px and a 247px list in the
-phone drawer: 163 of the module rows wrapped at 1280px and 186 at 375px.
+is also wider, about 7.8px a character at 13px. A measurement on a full generation of `aws-cdk-lib` 2.278.0 (42
+packages, 1,075 module rows) with every group expanded, in a 256px list at 1280px and a 247px list in the phone
+drawer, found 163 of the module rows wrapped at 1280px and 186 at 375px.
 
-The wrap counts in this record, here and under Consequences, all come from that measurement. It was made on the
-proposal, before this change was written, and the proposal names the release but no commit or command. The counts were
-not measured again on the change itself, and no test asserts them: they need the full site, and the browser tests run
-on a small fixture.
+The wrap counts in this record, here and under Consequences, all come from that measurement. It was taken before this
+change was written and records the release but no commit or command. The counts were not measured again on the change
+itself, and no test asserts them: they need the full site, and the browser tests run on a small fixture.
 
 ## Decision
 
@@ -42,10 +41,10 @@ Every package or module id the Explorer shows is set in `--vp-font-family-base`.
 
 ## Consequences
 
-- For the sans family at the same list widths, the proposal's measurement gives 70 of the 1,075 module rows wrapped at
-  1280px and 105 at 375px. Package headings that wrap stay at 19 of 42 at 1280px and go from 20 to 22 at 375px.
+- For the sans family at the same list widths, that measurement gives 70 of the 1,075 module rows wrapped at 1280px
+  and 105 at 375px. Package headings that wrap stay at 19 of 42 at 1280px and go from 20 to 22 at 375px.
 - The package heading is 14px at weight 700 and the module rows under it 14px at weight 400, so the heading stays the
-  heavier line. The proposal also tried a 15px heading, which wrapped 22 of the 42 headings at 1280px.
+  heavier line. A 15px heading was also tried in that measurement and wrapped 22 of the 42 headings at 1280px.
 - Inks do not change, so contrast does not: `--vp-c-text-1` and `--explorer-sub` stay above 7:1 in both modes.
 - Filter results reuse the same rows, so they show the same fonts as the unfiltered lists.
 - The code font of the module rows in the Services view ADR, of the library id and the module id in the Framework view
