@@ -100,12 +100,13 @@
 }
 
 /* The grouped view's own carets, on the muted token the counts and service
-   names use. The preview-off section keeps the lighter one. The box takes the
-   group row's fixed 20px line, so it does not grow with the density font. */
+   names use. The preview-off section keeps the lighter one. */
 .favorites-grouped .favorites-caret {
   color: var(--explorer-sub);
 }
 
+/* The box takes the group row's fixed 20px line, so it does not grow with the
+   density font. */
 html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
   height: 20px;
 }
