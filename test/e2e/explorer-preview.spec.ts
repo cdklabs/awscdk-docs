@@ -39,6 +39,21 @@ async function open(page: Page, stored: Record<string, string> = {}, favorites =
 }
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
+const closeButton = (page: Page) => page.getByRole('button', { name: 'Close sidebar' });
+const menuButton = (page: Page) => page.locator('.VPLocalNav button.menu');
+
+// The touch area a control's `::before` adds around its box, in viewport coordinates.
+const hitArea = async (locator: ReturnType<Page['locator']>) =>
+  locator.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const inset = Number.parseFloat(getComputedStyle(el, '::before').top);
+    return {
+      left: box.left + inset,
+      top: box.top + inset,
+      right: box.right - inset,
+      bottom: box.bottom - inset,
+    };
+  });
 
 // The site's sans stack (`--vp-font-family-base`) and any code font, as `getComputedStyle` reports them.
 const SANS = /^"?Amazon Ember"?, Helvetica, Arial, sans-serif$/;
@@ -920,7 +935,9 @@ test.describe('explorer preview on a phone', () => {
     await expect(gear).toBeFocused();
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
   });
-  test('the drawer has 16px gutters, so the list column is 279px wide and rows stay 44px tall', async ({ page }) => {
+  test('the drawer fills the viewport with 16px gutters, so the list column is 343px wide and rows stay 44px tall', async ({
+    page,
+  }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
     const sidebar = page.locator('.VPSidebar');
@@ -929,10 +946,10 @@ test.describe('explorer preview on a phone', () => {
     await expect(sidebar).toHaveCSS('padding-top', '32px');
     await expect(sidebar).toHaveCSS('padding-bottom', '96px');
     await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
-    expect((await sidebar.boundingBox())!.width).toBe(311);
+    expect((await sidebar.boundingBox())!.width).toBe(375);
     const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
     expect(list.x).toBe(16);
-    expect(list.width).toBe(279);
+    expect(list.width).toBe(343);
 
     expect((await page.getByRole('button', { name: /^Views/ }).boundingBox())!.height).toBe(44);
     const heights = await page
@@ -951,6 +968,202 @@ test.describe('explorer preview on a phone', () => {
     await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
     expect((await sidebar.boundingBox())!.width).toBe(311);
     expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.width).toBe(247);
+    await expect(page.locator('.explorer-close')).toHaveCount(0);
+  });
+
+  test('the drawer is the full viewport width below 600px and 320px wide from 600px up', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await menuButton(page).click();
+    const sidebar = page.locator('.VPSidebar');
+    const list = page.locator('.VPSidebar .api-sidebar');
+    for (const width of [320, 360, 375, 390, 430, 599]) {
+      await page.setViewportSize({ width, height: 760 });
+      await expect.poll(async () => (await sidebar.boundingBox())!.width, `the drawer at ${width}px`).toBe(width);
+      expect((await list.boundingBox())!.width, `the list column at ${width}px`).toBe(width - 32);
+      await expect(closeButton(page), `the close button at ${width}px`).toBeVisible();
+    }
+    for (const viewport of [
+      { width: 600, height: 760 },
+      { width: 768, height: 760 },
+      { width: 959, height: 760 },
+      { width: 667, height: 375 },
+      { width: 812, height: 375 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect
+        .poll(async () => (await sidebar.boundingBox())!.width, `the drawer at ${viewport.width}px`)
+        .toBe(320);
+      expect((await list.boundingBox())!.width, `the list column at ${viewport.width}px`).toBe(288);
+      await expect(page.locator('.explorer-close'), `the close button at ${viewport.width}px`).toBeHidden();
+    }
+  });
+
+  test('at 599px the drawer covers the page and its backdrop; at 600px a tap on the dimmed page closes it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 599, height: 760 });
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await menuButton(page).click();
+    const sidebar = page.locator('.VPSidebar');
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
+    const inDrawer = (x: number) =>
+      page.evaluate((px) => document.elementFromPoint(px, 400)?.closest('.VPSidebar') !== null, x);
+    expect(await inDrawer(1), 'the left edge is the drawer').toBe(true);
+    expect(await inDrawer(598), 'the right edge is the drawer').toBe(true);
+
+    await page.setViewportSize({ width: 600, height: 760 });
+    await expect.poll(async () => (await sidebar.boundingBox())!.width).toBe(320);
+    expect(await inDrawer(598), 'the page shows beside the drawer').toBe(false);
+    await page.mouse.click(500, 400);
+    await expect(sidebar).not.toHaveClass(/\bopen\b/);
+  });
+
+  test('the close button is a 20px x with a 44px touch area, clear of the Views and Filter settings buttons', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await menuButton(page).click();
+    const close = closeButton(page);
+    await expect(close).toBeVisible();
+    await expect(close).toHaveAttribute('aria-controls', 'VPSidebarNav');
+    await expect(page.locator('.VPSidebar #VPSidebarNav')).toBeAttached();
+
+    const header = (await page.locator('.VPSidebar .sidebar-header').boundingBox())!;
+    await expect.poll(async () => (await close.boundingBox())!.x).toBe(329);
+    const box = (await close.boundingBox())!;
+    expect(box.width).toBe(20);
+    expect(box.height).toBe(20);
+    expect(box.y - header.y).toBe(12);
+    const glyph = close.locator('.glyph');
+    expect(await glyphIcon(glyph)).toBe('x');
+    const glyphBox = (await glyph.boundingBox())!;
+    expect(glyphBox.width).toBe(20);
+    expect(glyphBox.height).toBe(20);
+    // The ink is the navigation text color, in both themes.
+    const textInk = () =>
+      page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--vp-c-text-1)';
+        document.body.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      });
+    await expect(glyph).toHaveCSS('background-color', await textInk());
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.evaluate(() => document.documentElement.classList.add('dark'));
+    await expect(glyph).toHaveCSS('background-color', await textInk());
+
+    const area = await hitArea(close);
+    expect(area.right - area.left).toBe(44);
+    expect(area.bottom - area.top).toBe(44);
+    const views = (await page.getByRole('button', { name: /^Views/ }).boundingBox())!;
+    expect(views.width).toBe(291);
+    expect(area.left - (views.x + views.width), 'the gap to the Views button').toBeGreaterThanOrEqual(10);
+    const settings = await hitArea(page.locator('.VPSidebar .filter-settings-button'));
+    expect(settings.top - area.bottom, 'the gap to the Filter settings button').toBeGreaterThanOrEqual(5);
+  });
+
+  test('opening the drawer focuses the close button; Enter, Space, a tap and Escape close it from there', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const menu = menuButton(page);
+    const sidebar = page.locator('.VPSidebar');
+    const close = closeButton(page);
+    await expect(page.locator('.explorer-close'), 'no close button while the drawer is closed').toBeHidden();
+
+    for (const key of ['Enter', 'Space', 'Escape']) {
+      await menu.focus();
+      await page.keyboard.press('Enter');
+      await expect(sidebar).toHaveClass(/\bopen\b/);
+      await expect(close, `the close button takes focus before ${key}`).toBeFocused();
+      await expect(close).toHaveCSS('outline-style', 'solid');
+      await expect(close).toHaveCSS('outline-width', '2px');
+      await expect(close).toHaveCSS('outline-offset', '2px');
+      await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
+      await page.keyboard.press(key);
+      await expect(sidebar, `${key} closes the drawer`).not.toHaveClass(/\bopen\b/);
+      await expect(menu, `${key} returns focus to the Menu button`).toBeFocused();
+      await expect(page.locator('.explorer-close')).toBeHidden();
+      await expect(page.locator('body')).toHaveCSS('overflow', 'visible');
+    }
+
+    await menu.click();
+    await expect(close).toBeFocused();
+    await close.click();
+    await expect(sidebar).not.toHaveClass(/\bopen\b/);
+    await expect(menu).toBeFocused();
+  });
+
+  test('Tab runs from the close button through the drawer and wraps there, below 600px only', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await menuButton(page).click();
+    const close = closeButton(page);
+    const last = page.locator('.VPSidebar .api-sidebar a:visible, .VPSidebar .api-sidebar button:visible').last();
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: /^Views/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(close).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(last, 'Shift+Tab on the close button moves to the last row').toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(close, 'Tab on the last row moves to the close button').toBeFocused();
+
+    // From 600px the page beside the drawer is visible, so Tab leaves the drawer for it.
+    await page.setViewportSize({ width: 700, height: 760 });
+    await last.focus();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.closest('.VPSidebar') === null)).toBe(true);
+    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+  });
+
+  test('the unfolded rail covers the close button; Escape folds the rail first, then closes the drawer', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await menuButton(page).click();
+    const close = page.locator('.explorer-close');
+    await expect(close).toBeFocused();
+    const box = (await close.boundingBox())!;
+    const views = page.getByRole('button', { name: /^Views/ });
+    await views.click();
+    await expect(rail(page)).toBeVisible();
+    expect(await close.evaluate((el) => (el.closest('.sidebar-header') as HTMLElement).inert)).toBe(true);
+    const focused = await close.evaluate((el) => {
+      (el as HTMLElement).focus();
+      return document.activeElement === el;
+    });
+    expect(focused, 'the close button cannot take focus').toBe(false);
+    const covering = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.className,
+      [box.x + box.width / 2, box.y + box.height / 2],
+    );
+    expect(covering, 'the scrim is over the close button').toBe('explorer-rail-scrim');
+
+    await page.keyboard.press('Escape');
+    await expect(rail(page)).toBeHidden();
+    await expect(views).toBeFocused();
+    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.VPSidebar')).not.toHaveClass(/\bopen\b/);
+    await expect(menuButton(page)).toBeFocused();
+  });
+
+  test('in the Favorites view the close button sits 12px under the top of the header', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
+    await menuButton(page).click();
+    const close = closeButton(page);
+    await expect(close).toBeVisible();
+    const header = page.locator('.VPSidebar .sidebar-header');
+    await expect(header).toHaveCSS('position', 'relative');
+    await expect.poll(async () => (await close.boundingBox())!.x).toBe(329);
+    expect((await close.boundingBox())!.y - (await header.boundingBox())!.y).toBe(12);
   });
 
   test('the unfolded rail and scrim stay fixed to the viewport when the drawer scrolls', async ({ page }) => {
