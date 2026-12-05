@@ -1189,6 +1189,32 @@ test.describe('explorer preview on a phone', () => {
     await expect(menuButton(page)).toBeFocused();
   });
 
+  test('in a scrolled Favorites view the Tab wrap brings the close button back into view', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 260 });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
+    await menuButton(page).click();
+    const close = closeButton(page);
+    await expect(close).toBeFocused();
+    // The Favorites header is not pinned, so the button scrolls away with the list.
+    await page.keyboard.press('Shift+Tab');
+    await expect(close).not.toBeFocused();
+    await page.locator('.VPSidebar').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(close).not.toBeInViewport();
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+    await expect(close).toBeInViewport({ ratio: 1 });
+  });
+
+  test('widening past 599px while the close button has focus moves focus to the Views button', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await menuButton(page).click();
+    await expect(closeButton(page)).toBeFocused();
+    await page.setViewportSize({ width: 667, height: 375 });
+    await expect(page.locator('.explorer-close')).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Views/ })).toBeFocused();
+    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+  });
+
   test('in the Favorites view the close button sits 12px under the top of the header', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
     await menuButton(page).click();

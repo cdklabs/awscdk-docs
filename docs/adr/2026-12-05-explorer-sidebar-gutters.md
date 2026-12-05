@@ -30,13 +30,15 @@ in `explorer-preview.css`.
   + 72px)`. Both the floor and the term inside it drop by 16px, so the list starts 16px after the rail's right edge at
   every width, including where the layout is centered.
 - **Drawer, below 960px.** `.VPSidebar` has 16px of left and right padding. Its top and bottom padding stay 32px and
-  96px. At a 375px viewport the list column is 279px.
+  96px. At a 375px viewport the list column is 279px. *Superseded below 600px — see
+  [full-width drawer](./2026-12-05-explorer-drawer-full-width.md): the drawer is the full viewport width, so the list
+  column is 343px at 375px.*
 - **Forced colors.** There the rail grows by its scrollbar gutter, into the gap between the rail and the list. From
   960px up the left padding keeps the earlier 32px gap (104px below 1440px), so the wider rail stays clear of the list
   and of a row's focus ring. The right padding is 16px, and the list column is 272px.
 - **Unchanged.** The sidebar width (392px), the rail (72px, at the same place), the page column, the top bar, the
-  drawer width, the 14px indent per level, the caret, tag and count columns, the row heights and the 44px phone hit
-  areas.
+  drawer width (*superseded below 600px — see [full-width drawer](./2026-12-05-explorer-drawer-full-width.md)*), the
+  14px indent per level, the caret, tag and count columns, the row heights and the 44px phone hit areas.
 - **Preview off.** The sidebar keeps the stock 32px paddings and its 256px list, in the drawer too.
 
 ## Consequences

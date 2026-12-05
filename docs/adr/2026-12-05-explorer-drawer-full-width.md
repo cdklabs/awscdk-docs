@@ -21,8 +21,9 @@ they need the full site, and the browser tests run on a small fixture.
 
 ## Decision
 
-With the preview on, the drawer is the full viewport width below 600px and gets a close button. Every rule keys on
-`html[data-explorer-preview="on"]` in `explorer-preview.css`.
+With the preview on, the drawer is the full viewport width below 600px and gets a close button. Every layout rule
+keys on `html[data-explorer-preview="on"]` in `explorer-preview.css`. The button's base `display: none` and its
+forced-colors ink are unkeyed, since the button renders only with the preview on.
 
 - **Width.** Inside `@media (max-width: 599px)`, `.VPSidebar` has `width: 100vw` and `max-width: none`. It covers the
   page and VitePress's backdrop. At 375px the list column is 343px.
@@ -41,11 +42,16 @@ With the preview on, the drawer is the full viewport width below 600px and gets 
   and then focuses the control that opened it. The button dispatches that event, so a tap, Enter and Space behave
   exactly as Escape does.
 - **Focus.** Opening the drawer below 600px moves focus to the close button. The component watches the `open` class
-  with a `MutationObserver`, which reports after the flush in which VitePress focuses the drawer. The button is
-  focused with `preventScroll`: it is pinned with the header, and the list's scroll padding would otherwise make the
-  browser scroll the current page's row out of view. Below 600px Tab on
+  with a `MutationObserver`, which reports after the flush in which VitePress focuses the drawer. Below 600px Tab on
   the drawer's last control moves to the close button and Shift+Tab on the close button moves to the last control,
   because the page behind is fully covered. From 600px up Tab leaves the drawer as before.
+- **Focus and scrolling.** The header is pinned in every view but Favorites. A button that is in view is focused with
+  `preventScroll`: it sits inside the list's scroll padding, so the browser would otherwise scroll the list to clear
+  it and move the current page's row out of view. In the Favorites view the header scrolls with the list; a button
+  that has scrolled away is focused without `preventScroll`, so the browser brings it back into view.
+- **Crossing 600px.** From 600px up the button has no box. If the viewport widens past 599px while the button holds
+  focus (a phone rotated to landscape), focus moves to the Views button, so the reader keeps a place in the open
+  drawer.
 - **Rail.** The unfolded rail's scrim covers the button and the header is `inert`, so the button cannot be tapped or
   focused. Escape folds the rail first; a second Escape closes the drawer.
 - **Favorites view.** There the header is `position: static`, so below 600px it is `position: relative` and the

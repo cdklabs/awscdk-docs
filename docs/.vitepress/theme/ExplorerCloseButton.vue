@@ -2,7 +2,7 @@
 // Close button of the Explorer drawer, first item in the sidebar header. Below 600px the drawer covers the whole
 // page, so the dimmed strip a tap would close it by is gone (CSS shows the button only there, and only while the
 // drawer is open). Opening the drawer moves focus here, and Tab wraps between this button and the drawer's last
-// control, since nothing behind the drawer is visible.
+// control, since nothing behind the drawer is visible. Widening past 599px hands its focus to the Views button.
 import { useRoute } from "vitepress";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
@@ -30,10 +30,34 @@ function close(): void {
   window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
 }
 
-// The button is pinned with the header, so it is always in view. Without `preventScroll` the browser scrolls the
-// list to clear the header's scroll padding, which moves the current page's row out of view.
+// Focus for a control of the header. The header is pinned in every view but Favorites, where it scrolls with the
+// list. A control already in view is focused without scrolling: the browser would otherwise scroll the list to
+// clear the header's scroll padding, which moves the current page's row out of view. One that has scrolled away
+// is scrolled back into view.
+function focusInHeader(control: HTMLElement | null | undefined): void {
+  if (!control) return;
+  const box = control.getBoundingClientRect();
+  control.focus({ preventScroll: box.top >= 0 && box.bottom <= window.innerHeight });
+}
+
 function focusButton(): void {
-  button.value?.focus({ preventScroll: true });
+  focusInHeader(button.value);
+}
+
+// From 600px up the button has no box, so focus it held moves to the Views button, the next control of the header:
+// a reader who rotates a phone keeps a place in the open drawer. The browser may drop focus from the hidden button
+// before the media query reports, so `held` remembers that the button was the last control to take focus.
+let held = false;
+
+function onFocusin(event: FocusEvent): void {
+  held = event.target === button.value;
+}
+
+function onWidthChange(event: MediaQueryListEvent): void {
+  if (event.matches || !drawer()?.classList.contains("open")) return;
+  const active = document.activeElement;
+  if (active !== button.value && !(held && (!active || active === document.body))) return;
+  focusInHeader(document.querySelector<HTMLElement>(".explorer-views-button"));
 }
 
 // The last control of the drawer that Tab reaches. The list can hold thousands of rows, so it is read from the end.
@@ -87,10 +111,14 @@ watch(enabled, watchDrawer, { flush: "post" });
 onMounted(() => {
   mounted.value = true;
   document.addEventListener("keydown", onKeydown);
+  document.addEventListener("focusin", onFocusin);
+  fullWidth?.addEventListener("change", onWidthChange);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("keydown", onKeydown);
+  document.removeEventListener("focusin", onFocusin);
+  fullWidth?.removeEventListener("change", onWidthChange);
   observer?.disconnect();
 });
 </script>
