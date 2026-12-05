@@ -77,7 +77,9 @@ test.describe('Explorer icons in forced colors', () => {
     const panel = page.locator('#settings-menu-panel');
     await expect(panel).toBeVisible();
     await expectSystemInk(page, page.locator('.settings-gear'), 'ButtonText', 'the settings gear');
-    for (const icon of await panel.locator('.theme-picker-icon').all()) {
+    const panelIcons = panel.locator('.theme-picker-icon');
+    await expect(panelIcons.first()).toBeVisible();
+    for (const icon of await panelIcons.all()) {
       await expectSystemInk(page, icon, 'ButtonText', 'a theme picker icon');
     }
 
@@ -111,7 +113,9 @@ test.describe('Explorer icons in forced colors', () => {
     const groupGlyph = screen.locator('.theme-picker-group-glyph');
     await expect(groupGlyph).toBeVisible();
     await expectSystemInk(page, groupGlyph, 'CanvasText', 'the phone theme picker group glyph');
-    for (const pickerIcon of await screen.locator('.theme-picker-icon').all()) {
+    const phoneIcons = screen.locator('.theme-picker-icon');
+    await expect(phoneIcons.first()).toBeVisible();
+    for (const pickerIcon of await phoneIcons.all()) {
       await expectSystemInk(page, pickerIcon, 'ButtonText', 'a phone theme picker icon');
     }
   });
