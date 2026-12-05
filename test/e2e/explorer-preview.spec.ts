@@ -696,7 +696,27 @@ test.describe('explorer preview collapse toggle', () => {
     await rail(page).getByRole('button', { name: 'Favorites' }).focus();
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
+    // Picking a view in the drawer must not overwrite the reader's desktop choice.
+    await rail(page).getByRole('button', { name: 'Framework' }).click();
+    await expect(rail(page)).toBeHidden();
+    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
   });
+
+  for (const width of [960, 1024, 1279]) {
+    test(`collapsed at ${width}px the "On this page" bar keeps its place relative to the page`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, { [PREVIEW_KEY]: 'on' });
+      const outline = page.locator('.VPLocalNavOutlineDropdown > button');
+      const doc = page.locator('.VPDoc');
+      // Expanded, the dropdown button sits a fixed distance right of the page area's left edge.
+      const offset = (await boxOf(outline)).x - (await boxOf(doc)).x;
+      await toggle(page).click();
+      await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+      expect((await boxOf(doc)).x).toBe(72);
+      expect((await boxOf(outline)).x - 72).toBe(offset);
+    });
+  }
 });
 
 test.describe('explorer preview on a phone', () => {

@@ -286,6 +286,12 @@ html[data-explorer-preview="on"] .favorites-empty {
     padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px);
   }
 
+  /* From 960px to 1279px VitePress's local nav bar (the "On this page" dropdown) keeps the sidebar's width as its left
+     padding; the rail's left offset is 0 below 1280px, so the bar follows the page to the rail's edge. */
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPLocalNav.has-sidebar {
+    padding-left: 72px;
+  }
+
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .site-footer.has-sidebar {
     padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px + 24px);
   }

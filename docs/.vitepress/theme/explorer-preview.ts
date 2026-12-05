@@ -3,7 +3,7 @@
 // The preview is an opt-in sidebar variant: a view rail at the sidebar's left edge with a Services view (one
 // A to Z list of AWS services), a Framework view (the CDK's own framework types and modules), a Packages view
 // (every documented package with its modules) and a Favorites view. The preview-off tree stays as it is.
-// The top-bar gear stays. Every CSS rule that changes the preview-off layout keys on two attributes on <html>, and the
+// The top-bar gear stays. Every CSS rule that changes the preview-off layout keys on the attributes below on <html>, and the
 // components read the `explorerPreview` ref, so a reader who never opts in sees only the switch itself:
 //
 // - `data-explorer-preview="on"` is present only while the preview is on.
@@ -12,7 +12,7 @@
 // - `data-explorer-collapsed="on"` is present only while the preview is on and the reader collapsed the list
 //   column to the rail. Expanded is the absence of the attribute.
 //
-// Persistence: localStorage. A pre-hydration inline script in config.mts sets both attributes before first
+// Persistence: localStorage. A pre-hydration inline script in config.mts sets these attributes before first
 // paint, so a reload never jumps by the rail's width or by the list column's 320px. This module is the single
 // source for the keys, the value sets and the attribute rule that script duplicates.
 import { ref } from 'vue';

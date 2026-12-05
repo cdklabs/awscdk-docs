@@ -35,9 +35,10 @@ function views(): HTMLElement | null {
 }
 
 function pick(view: ExplorerView): void {
-  // Pressing a view while the list column is collapsed expands it and selects that view. Focus stays on the
-  // pressed button, which is not re-rendered.
-  if (explorerCollapsed.value === 'on') setExplorerCollapsed('off');
+  // Pressing a view on the desktop rail while the list column is collapsed expands it and selects that view. Focus
+  // stays on the pressed button, which is not re-rendered. In the phone drawer (`railOpen`) the stored collapsed
+  // value has no effect, so a press there must not overwrite the reader's desktop choice.
+  if (explorerCollapsed.value === 'on' && !railOpen.value) setExplorerCollapsed('off');
   setExplorerView(view);
   if (railOpen.value) {
     railOpen.value = false;
