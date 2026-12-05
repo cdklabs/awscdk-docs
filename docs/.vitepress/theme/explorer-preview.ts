@@ -3,16 +3,18 @@
 // The preview is an opt-in sidebar variant: a view rail at the sidebar's left edge with a Services view (one
 // A to Z list of AWS services), a Framework view (the CDK's own framework types and modules), a Packages view
 // (every documented package with its modules) and a Favorites view. The preview-off tree stays as it is.
-// The top-bar gear stays. Every CSS rule that changes the preview-off layout keys on two attributes on <html>, and the
-// components read the `explorerPreview` ref, so a reader who never opts in sees only the switch itself:
+// The top-bar gear stays. Every CSS rule that changes the preview-off layout keys on the attributes below on <html>,
+// and the components read the `explorerPreview` ref, so a reader who never opts in sees only the switch itself:
 //
 // - `data-explorer-preview="on"` is present only while the preview is on.
 // - `data-explorer-view="services" | "framework" | "packages" | "favorites"` is present only while the
 //   preview is on.
+// - `data-explorer-collapsed="on"` is present only while the preview is on and the reader collapsed the list
+//   column to the rail. Expanded is the absence of the attribute.
 //
-// Persistence: localStorage. A pre-hydration inline script in config.mts sets both attributes before first
-// paint, so a reload never jumps by the rail's width. This module is the single source for the keys, the
-// value sets and the attribute rule that script duplicates.
+// Persistence: localStorage. A pre-hydration inline script in config.mts sets these attributes before first
+// paint, so a reload never jumps by the rail's width or by the list column's width. This module is the single
+// source for the keys, the value sets and the attribute rule that script duplicates.
 import { ref } from 'vue';
 
 export type ExplorerPreview = 'on' | 'off';
@@ -35,6 +37,9 @@ const EXPLORER_PREVIEW_KEY = 'cdk-docs-explorer-preview';
 /** localStorage key holding the selected view; also hard-coded in config.mts's bootstrap script. */
 const EXPLORER_VIEW_KEY = 'cdk-docs-explorer-view';
 
+/** localStorage key holding the collapsed state (`on` or `off`); also hard-coded in config.mts's bootstrap script. */
+const EXPLORER_COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
+
 /** The switch position a reader who never opened the picker sees. */
 const DEFAULT_EXPLORER_PREVIEW: ExplorerPreview = 'off';
 
@@ -50,6 +55,9 @@ export const explorerPreview = ref<ExplorerPreview>(DEFAULT_EXPLORER_PREVIEW);
 /** The shared selected view. SSR-safe default (Services). */
 export const explorerView = ref<ExplorerView>(DEFAULT_EXPLORER_VIEW);
 
+/** Whether the list column is collapsed to the rail on desktop. SSR-safe default (expanded). */
+export const explorerCollapsed = ref<'on' | 'off'>('off');
+
 /** Whether the rail is unfolded below 960px, where it stays hidden until the Views button opens it. */
 export const railOpen = ref(false);
 
@@ -62,9 +70,13 @@ function applyAttributes(): void {
   if (explorerPreview.value === 'on') {
     el.setAttribute('data-explorer-preview', 'on');
     el.setAttribute('data-explorer-view', explorerView.value);
+    // Kept in storage while the preview is off, so turning it back on restores the layout.
+    if (explorerCollapsed.value === 'on') el.setAttribute('data-explorer-collapsed', 'on');
+    else el.removeAttribute('data-explorer-collapsed');
   } else {
     el.removeAttribute('data-explorer-preview');
     el.removeAttribute('data-explorer-view');
+    el.removeAttribute('data-explorer-collapsed');
   }
 }
 
@@ -87,6 +99,8 @@ export function initExplorerPreview(): void {
     if (preview === 'on') explorerPreview.value = 'on';
     const view = window.localStorage.getItem(EXPLORER_VIEW_KEY);
     if (isExplorerView(view)) explorerView.value = view;
+    // Anything but an explicit `on` means expanded.
+    if (window.localStorage.getItem(EXPLORER_COLLAPSED_KEY) === 'on') explorerCollapsed.value = 'on';
   } catch {
     // Storage unavailable (private mode, quota): keep the defaults for this session.
   }
@@ -110,5 +124,13 @@ export function setExplorerView(view: ExplorerView): void {
   explorerView.value = view;
   if (typeof window === 'undefined') return;
   store(EXPLORER_VIEW_KEY, view);
+  applyAttributes();
+}
+
+/** Collapse the list column to the rail, or expand it again; persists immediately. */
+export function setExplorerCollapsed(value: 'on' | 'off'): void {
+  explorerCollapsed.value = value;
+  if (typeof window === 'undefined') return;
+  store(EXPLORER_COLLAPSED_KEY, value);
   applyAttributes();
 }

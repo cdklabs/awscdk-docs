@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Explorer rail: a 72px column at the sidebar's left edge with the views of `EXPLORER_VIEWS` (Services, Framework,
-// Packages, Favorites), and nothing else. It renders only while the Explorer preview is on and the page has the
+// Packages, Favorites) and, at the bottom, a toggle that collapses the list column to the rail (it is not a view and
+// is not shown below 960px). It renders only while the Explorer preview is on and the page has the
 // API sidebar, and it is a plain disclosure of views, not a tablist: each view is a <button> with aria-pressed.
 //
 // Below 960px the rail stays hidden until ExplorerViewsButton.vue unfolds it over a scrim; picking a view,
@@ -14,9 +15,11 @@ import { API_ROOT } from "../../../src/site-routes";
 import { swallowEscapeRelease } from "./escape-release";
 import {
   EXPLORER_VIEWS,
+  explorerCollapsed,
   explorerPreview,
   explorerView,
   railOpen,
+  setExplorerCollapsed,
   setExplorerView,
   type ExplorerView,
 } from "./explorer-preview";
@@ -32,6 +35,10 @@ function views(): HTMLElement | null {
 }
 
 function pick(view: ExplorerView): void {
+  // Pressing a view on the desktop rail while the list column is collapsed expands it and selects that view. Focus
+  // stays on the pressed button, which is not re-rendered. In the phone drawer (`railOpen`) the stored collapsed
+  // value has no effect, so a press there must not overwrite the reader's desktop choice.
+  if (explorerCollapsed.value === 'on' && !railOpen.value) setExplorerCollapsed('off');
   setExplorerView(view);
   if (railOpen.value) {
     railOpen.value = false;
@@ -77,7 +84,10 @@ function setCoveredInert(inert: boolean): void {
 // would skip the way back to the Views button.
 function onRailKeydown(event: KeyboardEvent): void {
   if (event.key !== "Tab" || !railOpen.value) return;
-  const buttons = [...document.querySelectorAll<HTMLElement>(".ExplorerRail .explorer-rail-button")];
+  // The collapse toggle is not part of the drawer (it is not shown below 960px), so it is not a wrap end.
+  const buttons = [
+    ...document.querySelectorAll<HTMLElement>(".ExplorerRail .explorer-rail-button:not(.explorer-rail-toggle)"),
+  ];
   const first = buttons[0];
   const last = buttons[buttons.length - 1];
   if (!first || !last) return;
@@ -148,6 +158,22 @@ onBeforeUnmount(() => {
         <span class="glyph explorer-rail-icon" :class="view.glyph" aria-hidden="true" />
         <span class="explorer-rail-label">{{ view.label }}</span>
       </button>
+      <div class="explorer-rail-end">
+        <button
+          type="button"
+          class="explorer-rail-button explorer-rail-toggle"
+          :aria-expanded="explorerCollapsed === 'off'"
+          :aria-label="explorerCollapsed === 'on' ? 'Expand sidebar' : 'Collapse sidebar'"
+          @click="setExplorerCollapsed(explorerCollapsed === 'on' ? 'off' : 'on')"
+        >
+          <span
+            class="glyph explorer-rail-icon"
+            :class="explorerCollapsed === 'on' ? 'glyph-panel-left-open' : 'glyph-panel-left-close'"
+            aria-hidden="true"
+          />
+          <span class="explorer-rail-label">{{ explorerCollapsed === "on" ? "Expand" : "Collapse" }}</span>
+        </button>
+      </div>
     </nav>
   </div>
 </template>

@@ -21,7 +21,7 @@ import { useData, useRoute, withBase } from "vitepress";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
 import { apiSidebarAsset, loadApiSidebar, type ApiSidebarNode } from "./api-sidebar";
-import { explorerPreview, explorerView } from "./explorer-preview";
+import { explorerCollapsed, explorerPreview, explorerView } from "./explorer-preview";
 import {
   favoritesStore,
   GROUP_NAME_MAX_LENGTH,
@@ -1459,6 +1459,13 @@ watch(viewShown, (shown) => {
   }
 });
 
+// A collapsed list column hides the toast, so its offer and shortcut go with it.
+watch(explorerCollapsed, (collapsed) => {
+  if (collapsed === "on") {
+    dismissToast();
+  }
+});
+
 /**
  * The toast sticks to the bottom of the sidebar, so while it shows the
  * sidebar reserves its height when it scrolls something into view. Without
@@ -1655,7 +1662,7 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
     !event.shiftKey &&
     !event.altKey
   ) {
-    if (toast.value) {
+    if (toast.value && !collapsedHidesView()) {
       event.preventDefault();
       undoLast();
     }
@@ -1665,6 +1672,17 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
     event.preventDefault();
     removeEntry(entry);
   }
+}
+
+/**
+ * The collapsed layout hides the sidebar, toast included, from 960px up, wherever the offer was made (a drawer widened
+ * past 960px keeps its toast), so the Undo shortcut is ignored there, in the view's own handler and the page's.
+ */
+function collapsedHidesView(): boolean {
+  return (
+    document.documentElement.getAttribute("data-explorer-collapsed") === "on" &&
+    window.matchMedia("(min-width: 960px)").matches
+  );
 }
 
 /**
@@ -1684,6 +1702,9 @@ function onDocumentKey(event: KeyboardEvent): void {
     window.matchMedia("(max-width: 959px)").matches &&
     !sidebar?.classList.contains("open")
   ) {
+    return;
+  }
+  if (collapsedHidesView()) {
     return;
   }
   if (

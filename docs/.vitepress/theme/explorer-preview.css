@@ -137,12 +137,14 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
-  /* Four buttons need 246px; below 400px of viewport height they shrink to 46px, so all four fit in 206px (384x216 is
-     a 1920x1080 screen at 500% zoom). On a viewport shorter still the rail scrolls, and a focused button scrolls into
-     view. No scrollbar is drawn, since a classic one would eat into the 72px column: a shadow at the clipped edge
-     shows there is more, and it appears only while there is (the `local` covers scroll with the content and hide the
-     `scroll` shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so
-     they are not clipped. */
+  /* The phone drawer holds four buttons, which need 246px; below 400px of viewport height they shrink to 46px, so all
+     four fit in 206px (384x216 is a 1920x1080 screen at 500% zoom). The desktop rail also holds the collapse toggle
+     and its separator: it needs 319px from 400px of height up and 269px below that, so it fits down to 333px of
+     viewport height. On a viewport shorter still the rail scrolls, and a focused button scrolls into view.
+     No scrollbar is drawn, since a classic one would eat into the 72px column: a shadow at the clipped edge shows there
+     is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
+     shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so they are
+     not clipped. */
   overflow-x: hidden;
   overflow-y: auto;
   background:
@@ -260,6 +262,70 @@ html[data-explorer-preview="on"] .favorites-empty {
 
 .explorer-rail-button.selected .explorer-rail-label {
   font-weight: 700;
+}
+
+/* The collapse toggle: the last item of the rail, pinned to its bottom. It looks like a view button but is not a view,
+   so it has no selected state. The rail is the scroll box, so on a short viewport the toggle scrolls with the views and
+   never covers one. */
+.explorer-rail-end {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  /* With the rail's 2px gap: 8px between the last view and the separator. */
+  padding-top: 6px;
+}
+
+/* A border, not a background, so forced colors keep it. */
+.explorer-rail-end::before {
+  content: "";
+  width: 48px;
+  height: 0;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+.explorer-rail-toggle {
+  color: var(--explorer-sub);
+}
+
+/* In dark mode the quieter ink is 6.34:1 on the hover fill, so the toggle takes the ink the list rows take on hover. */
+.explorer-rail-toggle:hover {
+  color: var(--explorer-sub-hover);
+}
+
+@media (max-width: 959px) {
+  .explorer-rail-end {
+    display: none;
+  }
+}
+
+/* Collapsed (desktop only): the sidebar keeps its box, so the list's scroll position survives, and
+   `visibility: hidden` takes the list column out of the tab order and the accessibility tree. The rail lives in
+   the sidebar and shows itself again. The page starts at the rail's right edge. */
+@media (min-width: 960px) {
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPSidebar {
+    visibility: hidden;
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .ExplorerRail {
+    visibility: visible;
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPContent.has-sidebar {
+    padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px);
+  }
+
+  /* From 960px to 1279px VitePress's local nav bar (the "On this page" dropdown) keeps the sidebar's width as its left
+     padding; the rail's left offset is 0 below 1280px, so the bar follows the page to the rail's edge. */
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPLocalNav.has-sidebar {
+    padding-left: 72px;
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .site-footer.has-sidebar {
+    padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px + 24px);
+  }
 }
 
 /* Views button: drawer only. */
@@ -601,7 +667,8 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 /* Below 400px of viewport height the rail buttons shrink from 56px to 46px (the 20px glyph, 2px gap and 14px label
-   still fit, and the target stays over 44px), so the four of them fit in 206px without scrolling. */
+   still fit, and the target stays over 44px), so the four views of the phone drawer fit in 206px without scrolling,
+   and the desktop rail, with the collapse toggle, fits in 269px. */
 @media (max-height: 399px) {
   .explorer-rail-button {
     height: 46px;
