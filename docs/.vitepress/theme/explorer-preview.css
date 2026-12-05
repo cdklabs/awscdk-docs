@@ -251,25 +251,14 @@ html[data-explorer-preview="on"] .favorites-empty {
   height: 20px;
 }
 
-/* Forced colors flatten a mask's background color to the canvas, so the theme's mask icons take the system color
-   of the text beside them. The filter icons also render with the preview off, so this rule is not scoped to it. */
+/* Forced colors flatten a mask's background color to the canvas, so the preview's mask icons take the system
+   color of their text. */
 @media (forced-colors: active) {
   .explorer-rail-icon,
   .explorer-views-icon,
-  .filter-settings-glyph,
-  .jump-to-current-glyph,
-  .nav-filter-clear-glyph,
-  .back-to-top-glyph,
-  .settings-gear,
-  .theme-picker-icon {
+  .filter-settings-glyph {
     forced-color-adjust: none;
     background-color: ButtonText !important;
-  }
-
-  .nav-filter-icon,
-  .theme-picker-group-glyph {
-    forced-color-adjust: none;
-    background-color: CanvasText !important;
   }
 }
 
