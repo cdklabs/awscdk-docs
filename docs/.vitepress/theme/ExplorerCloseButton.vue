@@ -54,8 +54,16 @@ function onFocusin(event: FocusEvent): void {
 }
 
 function onWidthChange(event: MediaQueryListEvent): void {
-  if (event.matches || !drawer()?.classList.contains("open")) return;
+  const root = drawer();
+  if (!root?.classList.contains("open")) return;
   const active = document.activeElement;
+  if (event.matches) {
+    // The drawer now covers the page. Focus left on the page, or on the drawer rather than a control in it, moves
+    // to the button, as it does when the drawer opens at this width.
+    const onControl = active && root.contains(active) && active !== root && active.id !== "VPSidebarNav";
+    if (!onControl) focusButton();
+    return;
+  }
   if (active !== button.value && !(held && (!active || active === document.body))) return;
   focusInHeader(document.querySelector<HTMLElement>(".explorer-views-button"));
 }
@@ -73,16 +81,24 @@ function lastTabStop(root: HTMLElement): HTMLElement | undefined {
 }
 
 // While the rail is unfolded it keeps focus itself (ExplorerRail.vue), so the wrap applies to the folded drawer only.
+// The close button is the drawer's first Tab stop. The drawer and its `<nav>` take focus without being Tab stops
+// (VitePress focuses the drawer when it opens, a click between rows focuses the nav), so Shift+Tab wraps from
+// anything at or before the button, and Tab from anything at or after the last control.
 function onKeydown(event: KeyboardEvent): void {
   if (event.key !== "Tab" || !enabled.value || railOpen.value || !fullWidth?.matches || !button.value) return;
   const root = drawer();
-  if (!root?.classList.contains("open")) return;
-  if (event.shiftKey && document.activeElement === button.value) {
-    const last = lastTabStop(root);
-    if (!last || last === button.value) return;
+  const active = document.activeElement;
+  if (!root?.classList.contains("open") || !active || !root.contains(active)) return;
+  const last = lastTabStop(root);
+  if (!last) return;
+  if (event.shiftKey) {
+    const before = button.value.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_PRECEDING;
+    if (active !== button.value && !before) return;
     event.preventDefault();
     last.focus();
-  } else if (!event.shiftKey && document.activeElement === lastTabStop(root)) {
+  } else {
+    const after = last.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING;
+    if (active !== last && !after) return;
     event.preventDefault();
     focusButton();
   }

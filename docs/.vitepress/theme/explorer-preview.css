@@ -299,8 +299,9 @@ html[data-explorer-preview="on"] .favorites-empty {
     background-color: ButtonText !important;
   }
 
+  /* `!important`: the phone rule that sets the button's ink is more specific. */
   .explorer-close {
-    color: ButtonText;
+    color: ButtonText !important;
   }
 }
 

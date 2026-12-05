@@ -976,10 +976,14 @@ test.describe('explorer preview on a phone', () => {
     await menuButton(page).click();
     const sidebar = page.locator('.VPSidebar');
     const list = page.locator('.VPSidebar .api-sidebar');
+    // Measured once the drawer has slid in: its transform skews the boxes by a fraction of a pixel on the way.
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
     for (const width of [320, 360, 375, 390, 430, 599]) {
       await page.setViewportSize({ width, height: 760 });
       await expect.poll(async () => (await sidebar.boundingBox())!.width, `the drawer at ${width}px`).toBe(width);
-      expect((await list.boundingBox())!.width, `the list column at ${width}px`).toBe(width - 32);
+      await expect
+        .poll(async () => (await list.boundingBox())!.width, `the list column at ${width}px`)
+        .toBe(width - 32);
       await expect(closeButton(page), `the close button at ${width}px`).toBeVisible();
     }
     for (const viewport of [
@@ -993,7 +997,9 @@ test.describe('explorer preview on a phone', () => {
       await expect
         .poll(async () => (await sidebar.boundingBox())!.width, `the drawer at ${viewport.width}px`)
         .toBe(320);
-      expect((await list.boundingBox())!.width, `the list column at ${viewport.width}px`).toBe(288);
+      await expect
+        .poll(async () => (await list.boundingBox())!.width, `the list column at ${viewport.width}px`)
+        .toBe(288);
       await expect(page.locator('.explorer-close'), `the close button at ${viewport.width}px`).toBeHidden();
     }
   });
@@ -1028,8 +1034,8 @@ test.describe('explorer preview on a phone', () => {
     await expect(close).toHaveAttribute('aria-controls', 'VPSidebarNav');
     await expect(page.locator('.VPSidebar #VPSidebarNav')).toBeAttached();
 
-    const header = (await page.locator('.VPSidebar .sidebar-header').boundingBox())!;
     await expect.poll(async () => (await close.boundingBox())!.x).toBe(329);
+    const header = (await page.locator('.VPSidebar .sidebar-header').boundingBox())!;
     const box = (await close.boundingBox())!;
     expect(box.width).toBe(20);
     expect(box.height).toBe(20);
@@ -1155,6 +1161,57 @@ test.describe('explorer preview on a phone', () => {
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => document.activeElement?.closest('.VPSidebar') === null)).toBe(true);
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+  });
+
+  test('Shift+Tab from the drawer itself, focused by a click between rows, wraps to the last row', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await menuButton(page).click();
+    await expect(closeButton(page)).toBeFocused();
+    const nav = page.locator('#VPSidebarNav');
+    const last = page.locator('.VPSidebar .api-sidebar a:visible, .VPSidebar .api-sidebar button:visible').last();
+    await nav.focus();
+    await expect(nav).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(last).toBeFocused();
+
+    // Forward from there, Tab reaches the close button first.
+    await nav.focus();
+    await page.keyboard.press('Tab');
+    await expect(closeButton(page)).toBeFocused();
+  });
+
+  test('narrowing below 600px with the drawer open moves focus from the covered page to the close button', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 700, height: 760 });
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const menu = menuButton(page);
+    const sidebar = page.locator('.VPSidebar');
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    await expect(sidebar).toHaveClass(/\bopen\b/);
+    await expect(page.locator('.explorer-close'), 'no close button from 600px up').toBeHidden();
+
+    // Opened from 600px up, the drawer holds focus itself and no control in it does.
+    await page.setViewportSize({ width: 375, height: 760 });
+    await expect(closeButton(page)).toBeFocused();
+    await expect(sidebar).toHaveClass(/\bopen\b/);
+
+    // Focus on the page beside the drawer, which the narrowed drawer then covers.
+    await page.setViewportSize({ width: 700, height: 760 });
+    await menu.focus();
+    await expect(menu).toBeFocused();
+    await page.setViewportSize({ width: 375, height: 760 });
+    await expect(closeButton(page)).toBeFocused();
+    await expect(sidebar).toHaveClass(/\bopen\b/);
+
+    // A control in the drawer keeps its focus when the drawer narrows.
+    await page.setViewportSize({ width: 700, height: 760 });
+    const filter = page.locator('.VPSidebar .nav-filter-input');
+    await filter.focus();
+    await page.setViewportSize({ width: 375, height: 760 });
+    await expect(closeButton(page)).toBeVisible();
+    await expect(filter).toBeFocused();
   });
 
   test('the unfolded rail covers the close button; Escape folds the rail first, then closes the drawer', async ({
