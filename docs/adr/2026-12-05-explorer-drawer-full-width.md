@@ -41,7 +41,9 @@ With the preview on, the drawer is the full viewport width below 600px and gets 
   and then focuses the control that opened it. The button dispatches that event, so a tap, Enter and Space behave
   exactly as Escape does.
 - **Focus.** Opening the drawer below 600px moves focus to the close button. The component watches the `open` class
-  with a `MutationObserver`, which reports after the flush in which VitePress focuses the drawer. Below 600px Tab on
+  with a `MutationObserver`, which reports after the flush in which VitePress focuses the drawer. The button is
+  focused with `preventScroll`: it is pinned with the header, and the list's scroll padding would otherwise make the
+  browser scroll the current page's row out of view. Below 600px Tab on
   the drawer's last control moves to the close button and Shift+Tab on the close button moves to the last control,
   because the page behind is fully covered. From 600px up Tab leaves the drawer as before.
 - **Rail.** The unfolded rail's scrim covers the button and the header is `inert`, so the button cannot be tapped or

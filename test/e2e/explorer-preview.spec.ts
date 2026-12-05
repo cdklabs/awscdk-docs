@@ -1096,6 +1096,40 @@ test.describe('explorer preview on a phone', () => {
     await expect(menu).toBeFocused();
   });
 
+  test('focusing the close button leaves the list where it was, with the current page row in view', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const sidebar = page.locator('.VPSidebar');
+    const active = page.locator('.VPSidebar .api-sidebar-link.active');
+    await expect(active).toBeAttached();
+    // The list centers the current page row once its rows have loaded; wait until that scroll has come to rest.
+    let before = -1;
+    await expect
+      .poll(
+        async () => {
+          const top = await sidebar.evaluate((el) => el.scrollTop);
+          const settled = top > 0 && top === before;
+          before = top;
+          return settled;
+        },
+        { intervals: [500] },
+      )
+      .toBe(true);
+    await menuButton(page).click();
+    await expect(closeButton(page)).toBeFocused();
+    await expect(active).toBeInViewport({ ratio: 1 });
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(before);
+
+    // The wrap from the last row moves focus to the pinned button without scrolling the list back up.
+    await page.keyboard.press('Shift+Tab');
+    const atEnd = await sidebar.evaluate((el) => el.scrollTop);
+    expect(atEnd).toBeGreaterThan(before);
+    await page.keyboard.press('Tab');
+    await expect(closeButton(page)).toBeFocused();
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(atEnd);
+  });
+
   test('Tab runs from the close button through the drawer and wraps there, below 600px only', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await menuButton(page).click();

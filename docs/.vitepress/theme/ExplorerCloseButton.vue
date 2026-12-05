@@ -30,6 +30,12 @@ function close(): void {
   window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
 }
 
+// The button is pinned with the header, so it is always in view. Without `preventScroll` the browser scrolls the
+// list to clear the header's scroll padding, which moves the current page's row out of view.
+function focusButton(): void {
+  button.value?.focus({ preventScroll: true });
+}
+
 // The last control of the drawer that Tab reaches. The list can hold thousands of rows, so it is read from the end.
 function lastTabStop(root: HTMLElement): HTMLElement | undefined {
   const stops = root.querySelectorAll<HTMLElement>(TAB_STOPS);
@@ -54,7 +60,7 @@ function onKeydown(event: KeyboardEvent): void {
     last.focus();
   } else if (!event.shiftKey && document.activeElement === lastTabStop(root)) {
     event.preventDefault();
-    button.value.focus();
+    focusButton();
   }
 }
 
@@ -70,7 +76,7 @@ function watchDrawer(): void {
   let wasOpen = root.classList.contains("open");
   observer = new MutationObserver(() => {
     const open = root.classList.contains("open");
-    if (open && !wasOpen && fullWidth?.matches) button.value?.focus();
+    if (open && !wasOpen && fullWidth?.matches) focusButton();
     wasOpen = open;
   });
   observer.observe(root, { attributes: true, attributeFilter: ["class"] });
