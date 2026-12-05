@@ -516,7 +516,7 @@
             "jest",
             "--passWithNoTests",
             "--updateSnapshot",
-            "--coverageThreshold={\"global\":{\"lines\":88,\"statements\":88,\"branches\":92,\"functions\":93}}"
+            "--coverageThreshold={\"global\":{\"lines\":91,\"statements\":91,\"branches\":93,\"functions\":94}}"
           ],
           "receiveArgs": true
         },
