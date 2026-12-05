@@ -109,12 +109,21 @@ describe('Lighthouse performance gate', () => {
       ]);
     });
 
-    test('says the category is unavailable instead of throwing', () => {
+    test('says the category is missing instead of throwing', () => {
       const lines = runner.agenticSummary({ requestedUrl: 'http://x/a', categories: {} });
       expect(lines).toEqual([
         'chrome unknown — http://x/a',
-        'agentic-browsing not available (Chrome < 150?) — http://x/a',
+        'agentic-browsing missing from report (Lighthouse unknown) — http://x/a',
       ]);
+    });
+
+    test('prints n/a when the category score is null', () => {
+      const lines = runner.agenticSummary({
+        requestedUrl: 'http://x/a',
+        categories: { 'agentic-browsing': { score: null, auditRefs: [] } },
+        audits: {},
+      });
+      expect(lines[1]).toBe('agentic-browsing n/a (report only) — http://x/a');
     });
   });
 

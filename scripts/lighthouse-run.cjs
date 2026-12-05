@@ -171,7 +171,9 @@ function agenticSummary(report) {
   const lines = [`chrome ${chrome} — ${url}`];
   const category = report?.categories?.['agentic-browsing'];
   if (!category) {
-    lines.push(`agentic-browsing not available (Chrome < 150?) — ${url}`);
+    lines.push(
+      `agentic-browsing missing from report (Lighthouse ${report?.lighthouseVersion ?? 'unknown'}) — ${url}`,
+    );
     return lines;
   }
   const score = typeof category.score === 'number' ? category.score.toFixed(2) : 'n/a';
