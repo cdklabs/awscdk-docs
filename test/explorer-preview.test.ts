@@ -205,4 +205,40 @@ describe('explorer preview state', () => {
     expect(mod.explorerPreview.value).toBe('on');
     expect(attributes['data-explorer-preview']).toBe('on');
   });
+  test('the collapsed state reads only an explicit on, mirrors it as an attribute while the preview is on and persists', async () => {
+    store['cdk-docs-explorer-preview'] = 'on';
+    store['cdk-docs-explorer-collapsed'] = 'on';
+    const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
+    mod.initExplorerPreview();
+    expect(mod.explorerCollapsed.value).toBe('on');
+    expect(attributes['data-explorer-collapsed']).toBe('on');
+    mod.setExplorerCollapsed('off');
+    expect(store['cdk-docs-explorer-collapsed']).toBe('off');
+    expect(attributes['data-explorer-collapsed']).toBeUndefined();
+    mod.setExplorerCollapsed('on');
+    expect(store['cdk-docs-explorer-collapsed']).toBe('on');
+    expect(attributes['data-explorer-collapsed']).toBe('on');
+  });
+
+  test('an unknown stored collapsed value means expanded', async () => {
+    store['cdk-docs-explorer-preview'] = 'on';
+    store['cdk-docs-explorer-collapsed'] = 'yes';
+    const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
+    mod.initExplorerPreview();
+    expect(mod.explorerCollapsed.value).toBe('off');
+    expect(attributes['data-explorer-collapsed']).toBeUndefined();
+  });
+
+  test('the collapsed value is kept while the preview is off and sets no attribute', async () => {
+    store['cdk-docs-explorer-collapsed'] = 'on';
+    const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
+    mod.initExplorerPreview();
+    expect(mod.explorerCollapsed.value).toBe('on');
+    expect(attributes).toEqual({});
+    mod.setExplorerPreview('on');
+    expect(attributes['data-explorer-collapsed']).toBe('on');
+    mod.setExplorerPreview('off');
+    expect(attributes).toEqual({});
+    expect(store['cdk-docs-explorer-collapsed']).toBe('on');
+  });
 });

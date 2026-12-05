@@ -238,6 +238,59 @@ html[data-explorer-preview="on"] .favorites-empty {
   font-weight: 700;
 }
 
+/* The collapse toggle: the last item of the rail, pinned to its bottom. It looks like a view button but is not a view,
+   so it has no selected state. The rail is the scroll box, so on a short viewport the toggle scrolls with the views and
+   never covers one. */
+.explorer-rail-end {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  /* With the rail's 2px gap: 8px between the last view and the separator. */
+  padding-top: 6px;
+}
+
+/* A border, not a background, so forced colors keep it. */
+.explorer-rail-end::before {
+  content: "";
+  width: 48px;
+  height: 0;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+.explorer-rail-toggle {
+  color: var(--explorer-sub);
+}
+
+@media (max-width: 959px) {
+  .explorer-rail-end {
+    display: none;
+  }
+}
+
+/* Collapsed (desktop only): the sidebar keeps its box, so the list's scroll position survives, and
+   `visibility: hidden` takes the list column out of the tab order and the accessibility tree. The rail lives in
+   the sidebar and shows itself again. The page starts at the rail's right edge. */
+@media (min-width: 960px) {
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPSidebar {
+    visibility: hidden;
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .ExplorerRail {
+    visibility: visible;
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPContent.has-sidebar {
+    padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px);
+  }
+
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .site-footer.has-sidebar {
+    padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px + 24px);
+  }
+}
+
 /* Views button: drawer only. */
 .explorer-views-button {
   display: none;

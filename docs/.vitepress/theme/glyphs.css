@@ -75,6 +75,12 @@
 .glyph-packages {
   --glyph: url("lucide-static/icons/box.svg");
 }
+.glyph-panel-left-close {
+  --glyph: url("lucide-static/icons/panel-left-close.svg");
+}
+.glyph-panel-left-open {
+  --glyph: url("lucide-static/icons/panel-left-open.svg");
+}
 .glyph-sliders {
   --glyph: url("lucide-static/icons/sliders-horizontal.svg");
 }
