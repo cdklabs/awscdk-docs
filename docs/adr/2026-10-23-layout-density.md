@@ -217,7 +217,8 @@ Added with the density picker step. The decisions above stand.
   centered; the padding goes through the token because the nesting guide
   cancels it with negative margins and stays unbroken. The preview's caret
   hides its text with `font-size: 0` and sizes its box from
-  `calc(var(--density-sidebar-font) * var(--density-sidebar-line))`. The
+  `calc(var(--density-sidebar-font) * var(--density-sidebar-line))`; the
+  grouped Favorites carets pin it to their rows' fixed 20px line instead. The
   preview-off sidebar keeps the 1.4 line and the values above.
 - `test/density.test.ts` checks the level order for every token, the areas
   each preset must leave alone, the 24px sidebar target height at every level,

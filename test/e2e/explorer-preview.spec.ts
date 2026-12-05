@@ -879,6 +879,10 @@ test.describe('explorer preview Services view', () => {
     expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
     expect([mark.width, mark.height]).toEqual(['16px', '16px']);
     expect(mark.font).toBe('0px');
+    // The caret box is the row's first 20px line, so the chevron centers on it (4px padding + 10px).
+    const rowBox = (await serviceRow(page, 'SQS').boundingBox())!;
+    const caretBox = (await caret.boundingBox())!;
+    expect(caretBox.y + caretBox.height / 2).toBeCloseTo(rowBox.y + 14, 0);
     // The 28px row: a 20px line and 4px padding. Measured on a row with no count, because a count's fixed 20px
     // line would hold a row at 28px whatever the line token is; precision 1 tells a 28px row from a 1.4 line's 27.6px.
     const cfnQueue = list(page).getByRole('link', { name: 'CfnQueue (L1 construct)' });
@@ -1313,6 +1317,8 @@ test.describe('explorer preview Services view on a phone', () => {
     expect(queueBox.height).toBeCloseTo(44, 1);
     await expect(queue).toHaveCSS('padding-top', '12px');
     await expect(queue).toHaveCSS('padding-bottom', '12px');
+    // The guide line cancels the padding through the same token, so it stays unbroken.
+    expect(await queue.evaluate((el) => getComputedStyle(el, '::before').marginTop)).toBe('-12px');
     expect(cfnBox.y).toBeGreaterThanOrEqual(queueBox.y + queueBox.height);
     const hitAt = (x: number, y: number) =>
       page.evaluate(
