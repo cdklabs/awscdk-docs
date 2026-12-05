@@ -44,7 +44,8 @@ and teaches the wrong pattern. Use the `escape.ts` helpers in tests too.
 ## Testing
 
 **[GEN-TEST-HOLLOW] (BLOCKING)**: A test that stays green when the production change is reverted. `AGENTS.md`
-rule 6: "All code changes must include tests." A test that cannot fail does not discharge it.
+rule 6: "Code changes with logic or output ... must include tests." A test that cannot fail does not
+discharge it.
 
 - **Detection method (doc-absent detail):** revert the production hunk in a scratch checkout and run the
   one spec. Common shapes: a slice taken with `indexOf(start)` to `indexOf(end)` where `end` is `-1` and
@@ -65,6 +66,9 @@ rule 6: "All code changes must include tests." A test that cannot fail does not 
 **[GEN-TEST-MISSING-REGRESSION] (BLOCKING)**: A new behavior or branch ships with no test whose assertion
 depends on it. Applied at branch granularity.
 
+- **Conditional:** not a finding for a change that only edits configuration (workflow YAML, projen tasks,
+  dependency lists, flags). Rule 6: such a change "needs no new test."
+
 **[GEN-TEST-MISSING-E2E] (BLOCKING)**: `AGENTS.md` rule 7: an interactive theme feature (type-ahead filter,
 lazy API sidebar, type tooltips, favorites, feedback widget, language switcher, Pagefind search) changed
 with no `test/e2e/` spec added or extended, "because Jest unit tests never load the rendered site."
@@ -78,8 +82,15 @@ with no `test/e2e/` spec added or extended, "because Jest unit tests never load 
 output — rendered pages, built assets, generated files after `npx projen` — rather than on configuration
 source."
 
-- **Conditional:** not a finding when the property has no runtime output and the test states that reason
-  in one line (rule 6's carve-out).
+- **Conditional:** not a finding for the existing guards on action pinning, secret handling and
+  no-interpolation rules in workflow `run:` blocks, which rule 6 keeps.
+
+**[GEN-TEST-CONFIG-ONLY] (RECOMMENDED)**: A new test whose only subject is configuration: it reads a
+workflow step, a projen task, a dependency list or a flag back and checks its shape. `AGENTS.md` rule 6:
+"Do not write a test whose only subject is configuration." Ask to drop the test, not to move it.
+
+- **Conditional:** not a finding when the test extends one of the existing security guards (action
+  pinning, secret handling, no-interpolation in `run:` blocks).
 
 **[GEN-TEST-ASSERTS-ADR] (RECOMMENDED)**: An expectation references an ADR's existence, status, headings or
 wording. `AGENTS.md` rule 6: "Never reference an ADR in an expectation." Exception: ADR-corpus suites.

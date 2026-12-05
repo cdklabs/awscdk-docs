@@ -43,8 +43,11 @@ Beyond the shared exclusions in `cdk-docs-review-principles`, stay silent on:
   demand e2e for docgen, build or workflow changes.
 - **Duplicate coverage across layers**: a Jest test on generated HTML and an e2e spec on the hydrated page
   test different things. That is not redundancy.
-- **Configuration-shape tests that state their reason**: `AGENTS.md` rule 6 allows asserting on config
-  when "the property it protects has no runtime output", provided the test says so in one line.
+- **A config-only change with no new test**: `AGENTS.md` rule 6: a change that only edits configuration
+  (workflow YAML, projen tasks, dependency lists, flags) "needs no new test." Never ask for a test that
+  reads a workflow step, a task or a flag back.
+- **The existing security guards**: tests on action pinning, secret handling and no-interpolation rules in
+  workflow `run:` blocks stay under rule 6.
 - **ADR-corpus suites**: `test/adr-hygiene.test.ts` and its kin may read ADR text; that is rule 6's stated
   exception.
 - **Hand-written workflow YAML you are tempted to fix line by line**: review the `.projenrc.ts` or
@@ -54,7 +57,7 @@ Beyond the shared exclusions in `cdk-docs-review-principles`, stay silent on:
 
 Populate the structured finding fields `cdk-docs-review-principles` defines. This dimension's `category`
 is one of: Wrong escaping, Generated output defect, Hollow test, Missing regression test, Missing e2e,
-Wrong test layer, Fragile test, Missing ADR, Stale ADR, Stale docstring, Stale PR body, Overstated claim,
+Wrong test layer, Fragile test, Config-only test, Missing ADR, Stale ADR, Stale docstring, Stale PR body, Overstated claim,
 Public URL moved, Contract shape changed, Missed sibling path, Generated file hand-edited, Duplicate
 ownership.
 
