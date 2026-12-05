@@ -84,7 +84,7 @@ describe('e2e-fixture-prune', () => {
     expect(left(root)).not.toContain('constructs.Construct.md');
   });
 
-  test('fails when a named service has no pages, after pruning the rest', async () => {
+  test('fails when a named service has no pages', async () => {
     await expect(run(root, { E2E_FIXTURE_SERVICES: 'aws-sns,aws-nope' })).rejects.toThrow(
       /Fixture services not found under .*: aws-cdk-lib\/aws_nope$/,
     );
