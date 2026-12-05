@@ -513,6 +513,30 @@ test.describe('explorer preview on desktop', () => {
     await expect(page.locator('.VPContent')).toHaveCSS('padding-left', '392px');
   });
 
+  // Forced colors give the rail a scrollbar gutter, so it is wider than 72px there.
+  for (const { width, railLeft, paddingLeft } of [
+    { width: 1280, railLeft: 0, paddingLeft: 104 },
+    { width: 1600, railLeft: 80, paddingLeft: 184 },
+  ]) {
+    test(`in forced colors at ${width}px the list keeps a 32px gap, so the wider rail stays clear of it`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, { [PREVIEW_KEY]: 'on' });
+      const sidebar = page.locator('.VPSidebar');
+      await expect(sidebar).toHaveCSS('padding-left', `${paddingLeft}px`);
+      await expect(sidebar).toHaveCSS('padding-right', '16px');
+      const railBox = (await rail(page).boundingBox())!;
+      expect(railBox.x).toBe(railLeft);
+      expect(railBox.width).toBeGreaterThanOrEqual(72);
+      const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
+      expect(list.x).toBe(railLeft + 72 + 32);
+      expect(list.width).toBe(272);
+      expect(railBox.x + railBox.width).toBeLessThanOrEqual(list.x - 4);
+    });
+  }
+
   test('with the preview off the sidebar keeps its 32px gutters', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'off' });
     const sidebar = page.locator('.VPSidebar');

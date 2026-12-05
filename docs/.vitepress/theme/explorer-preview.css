@@ -54,6 +54,19 @@
   }
 }
 
+/* In forced colors the rail grows by its scrollbar gutter, so the list keeps a 32px gap to stay clear of it. */
+@media (forced-colors: active) and (min-width: 960px) {
+  html[data-explorer-preview="on"] .VPSidebar {
+    padding-left: 104px;
+  }
+}
+
+@media (forced-colors: active) and (min-width: 1440px) {
+  html[data-explorer-preview="on"] .VPSidebar {
+    padding-left: calc(max(32px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2)) + 72px);
+  }
+}
+
 @media (max-width: 959px) {
   html[data-explorer-preview="on"] .VPSidebar {
     padding-left: 16px;
@@ -164,7 +177,7 @@ html[data-explorer-preview="on"] .favorites-empty {
 
 /* In forced colors the scrollbar takes width, so the rail reserves its gutter and grows by it rather than squeezing
    the 64px buttons (and the selected marker in the left padding) out of the column. The extra width falls in the
-   gap between the rail and the sidebar's content. */
+   gap between the rail and the sidebar's content, which is 32px in forced colors. */
 @media (forced-colors: active) {
   .ExplorerRail {
     width: auto;

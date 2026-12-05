@@ -27,6 +27,9 @@ in `explorer-preview.css`.
   every width, including where the layout is centered.
 - **Drawer, below 960px.** `.VPSidebar` has 16px of left and right padding. Its top and bottom padding stay 32px and
   96px. At a 375px viewport the list column is 279px.
+- **Forced colors.** There the rail grows by its scrollbar gutter, into the gap between the rail and the list. From
+  960px up the left padding keeps the earlier 32px gap (104px below 1440px), so the wider rail stays clear of the list
+  and of a row's focus ring. The right padding is 16px, and the list column is 272px.
 - **Unchanged.** The sidebar width (392px), the rail (72px, at the same place), the page column, the top bar, the
   drawer width, the 14px indent per level, the caret, tag and count columns, the row heights and the 44px phone hit
   areas.
@@ -44,7 +47,7 @@ in `explorer-preview.css`.
 - 12px gutters were measured too: 14.8% and 13.6% of the rows wrapped at 1280px. The two extra points did not justify
   them. 16px keeps the selected row's tint clear of the rail's border and leaves room for a classic scrollbar, which
   takes its width from the list today and after.
-- Widening the sidebar by 40px would give the same list width, but would cut the page body from 504px to 464px at
-  1280px.
+- Widening the sidebar by 32px, to 424px, would give the same list width with the 32px paddings, but would cut the
+  page body from 504px to 472px at 1280px.
 - The rail ADR's left padding of 104px below 1440px, and its rule that the tree keeps a 256px content width with the
   preview on, are superseded by this record.
