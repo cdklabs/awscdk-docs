@@ -24,10 +24,10 @@ describe('Lighthouse performance gate', () => {
   const config = JSON.parse(readFileSync(resolve(ROOT, 'lighthouse.config.json'), 'utf-8'));
 
   describe('lighthouse invocation', () => {
-    test('pins the audit shape: performance only, desktop, headless, JSON+HTML', () => {
+    test('pins the audit shape: performance + agentic browsing, desktop, headless, JSON+HTML', () => {
       const args = runner.lighthouseArgs('http://127.0.0.1:1234/', '/tmp/out', false);
       expect(args[0]).toBe('http://127.0.0.1:1234/');
-      expect(args).toContain('--only-categories=performance');
+      expect(args).toContain('--only-categories=performance,agentic-browsing');
       expect(args).toContain('--preset=desktop');
       expect(args).toContain('--chrome-flags=--headless=new');
       expect(args).toContain('--output=json');
@@ -77,6 +77,44 @@ describe('Lighthouse performance gate', () => {
     test('a null score (Lighthouse runtime error) throws rather than being skipped', () => {
       expect(() => runner.assertScores([report('http://x/a', null)], 0.9))
         .toThrow(/no performance score/);
+    });
+  });
+
+  describe('agentic browsing summary (report only)', () => {
+    test('logs Chrome version, category score and each audit result', () => {
+      const lines = runner.agenticSummary({
+        requestedUrl: 'http://x/a',
+        environment: { hostUserAgent: 'Mozilla/5.0 HeadlessChrome/159.0.1.2 Safari/537.36' },
+        categories: {
+          'agentic-browsing': {
+            score: 0.5,
+            auditRefs: [{ id: 'llms-txt' }, { id: 'cls' }, { id: 'webmcp' }, { id: 'broken' }, { id: 'gone' }],
+          },
+        },
+        audits: {
+          'llms-txt': { score: 1, scoreDisplayMode: 'binary' },
+          'cls': { score: 0.4, scoreDisplayMode: 'numeric' },
+          'webmcp': { score: null, scoreDisplayMode: 'notApplicable' },
+          'broken': { score: null, scoreDisplayMode: 'error' },
+        },
+      });
+      expect(lines).toEqual([
+        'chrome 159.0.1.2 — http://x/a',
+        'agentic-browsing 0.50 (report only) — http://x/a',
+        '  llms-txt: pass',
+        '  cls: fail',
+        '  webmcp: n/a',
+        '  broken: error',
+        '  gone: missing',
+      ]);
+    });
+
+    test('says the category is unavailable instead of throwing', () => {
+      const lines = runner.agenticSummary({ requestedUrl: 'http://x/a', categories: {} });
+      expect(lines).toEqual([
+        'chrome unknown — http://x/a',
+        'agentic-browsing not available (Chrome < 150?) — http://x/a',
+      ]);
     });
   });
 

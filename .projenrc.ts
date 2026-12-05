@@ -523,6 +523,8 @@ lighthouseWorkflow.addJob('lighthouse', {
       with: {
         'name': 'lighthouse-reports',
         'path': '.lighthouseci',
+        // The directory name starts with a dot, which upload-artifact skips by default.
+        'include-hidden-files': true,
         'retention-days': 7,
       },
     },
