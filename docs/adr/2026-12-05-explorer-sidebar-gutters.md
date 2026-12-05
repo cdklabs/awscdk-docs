@@ -11,9 +11,13 @@ right padding. The [rail ADR](./2026-11-26-explorer-preview-rail.md) chose those
 has with the preview off, and left final widths to later work. Both 32px paddings are empty. The rail's own border
 already separates it from the list, and nothing sits in the right padding.
 
-The list pays for them in rows. Measured on the full site with every group expanded, 27.6% of the Packages rows and
-24.5% of the Services rows wrap onto a second line at 1280px. In the phone drawer, where the list is 247px wide, 31.0%
-and 27.6% wrap.
+The list pays for them in rows. The proposal measured it on real docgen data (9,631 Packages rows and 8,564 Services
+rows), with the preview on and every group expanded: 27.6% of the Packages rows and 24.5% of the Services rows wrap
+onto a second line at 1280px. In the phone drawer at 375px, where the list is 247px wide, 31.0% and 27.6% wrap.
+
+The wrap rates in this record all come from that measurement, for list columns of 256px, 288px and 296px at 1280px and
+of 247px and 279px in the drawer. They were not measured again on the change itself, and no test asserts them: they
+need the full site, and the browser tests run on a small fixture.
 
 ## Decision
 
@@ -38,16 +42,16 @@ in `explorer-preview.css`.
 ## Consequences
 
 - The list takes 73.5% of the sidebar instead of 65%, and 89.7% of the drawer instead of 79%. A name at depth 2 to 4
-  has about 32 characters of room instead of 27. Wrapped rows drop to 16.8% (Packages) and 15.3% (Services) at 1280px,
-  and to 19.3% and 17.6% in the drawer.
+  has about 32 characters of room instead of 27. For a 288px list the proposal's measurement gives 16.8% (Packages) and
+  15.3% (Services) of the rows wrapped at 1280px, and for a 279px list 19.3% and 17.6% in the drawer.
 - The filter input is 194px wide at 1280px, and the Filter settings button ends 16px from the sidebar's right edge.
   Every list row starts 16px further left and ends 16px further right.
 - From 1920px the wide tier raises the layout width to 1920px, so the rail is at the viewport edge again and the left
   padding is 88px, as at 1280px. At 2560px the rail starts at 320px and the list at 408px.
-- 12px gutters were measured too: 14.8% and 13.6% of the rows wrapped at 1280px. The two extra points did not justify
-  them. 16px keeps the selected row's tint clear of the rail's border and leaves room for a classic scrollbar, which
-  takes its width from the list today and after.
+- 12px gutters, a 296px list, were measured for the proposal too: 14.8% and 13.6% of the rows wrapped at 1280px. The
+  two extra points did not justify them. 16px keeps the selected row's tint clear of the rail's border and leaves room
+  for a classic scrollbar, which takes its width from the list today and after.
 - Widening the sidebar by 32px, to 424px, would give the same list width with the 32px paddings, but would cut the
   page body from 504px to 472px at 1280px.
 - The rail ADR's left padding of 104px below 1440px, and its rule that the tree keeps a 256px content width with the
-  preview on, are superseded by this record.
+  preview on, are superseded by this record, except in forced colors, where the left padding stays as it was.
