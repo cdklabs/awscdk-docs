@@ -200,6 +200,7 @@
       ".ts",
       ".tsx"
     ],
+    "workerIdleMemoryLimit": "512MB",
     "collectCoverageFrom": [
       "src/**/*.ts",
       "scripts/**/*.cjs",

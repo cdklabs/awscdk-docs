@@ -1019,6 +1019,8 @@ project.jest!.config.transform = {
   '^.+\\.[t]sx?$': ['ts-jest', { tsconfig: 'test/tsconfig.json', useESM: true }],
 };
 project.testTask.env('NODE_OPTIONS', '--experimental-vm-modules');
+// Replace a worker whose heap grew past 512 MB, so it does not miss Jest's 500 ms exit deadline at the end of the run.
+project.jest!.config.workerIdleMemoryLimit = '512MB';
 
 // Measure every source file, including ones no test imports, so an untested file counts as 0% instead of vanishing.
 // Vue components are left out: Jest has no SFC transformer here, and the browser e2e suite covers them.
