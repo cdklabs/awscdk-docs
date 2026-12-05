@@ -200,6 +200,7 @@
       ".ts",
       ".tsx"
     ],
+    "workerGracefulExitTimeout": 2000,
     "collectCoverageFrom": [
       "src/**/*.ts",
       "scripts/**/*.cjs",

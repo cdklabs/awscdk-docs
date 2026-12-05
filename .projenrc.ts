@@ -1019,6 +1019,8 @@ project.jest!.config.transform = {
   '^.+\\.[t]sx?$': ['ts-jest', { tsconfig: 'test/tsconfig.json', useESM: true }],
 };
 project.testTask.env('NODE_OPTIONS', '--experimental-vm-modules');
+// A worker with a multi-GB heap needs more than Jest's default 500 ms to exit; a real leak still warns after 2 s.
+project.jest!.config.workerGracefulExitTimeout = 2000;
 
 // Measure every source file, including ones no test imports, so an untested file counts as 0% instead of vanishing.
 // Vue components are left out: Jest has no SFC transformer here, and the browser e2e suite covers them.
