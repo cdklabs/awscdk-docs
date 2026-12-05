@@ -477,7 +477,7 @@ export function namesModule(id: string, term: string): boolean {
 }
 
 /** Whether a filter term names a package: its whole id, or its name after the scope (`aws-codestar-alpha`). */
-export function namesPackage(id: string, term: string): boolean {
+function namesPackage(id: string, term: string): boolean {
   const wanted = term.toLowerCase();
   const name = id.toLowerCase();
   return wanted === name || (name.startsWith('@') && wanted === name.slice(name.indexOf('/') + 1));
@@ -554,10 +554,10 @@ const SERVICES_SECTION = 'Services';
 const CDK_LIB_PREFIX = 'aws-cdk-lib.';
 
 /** The kind groups of an open service's `Types` part, in the order they are listed; any other kind follows them. */
-export const SERVICE_KIND_ORDER: readonly string[] = ['Mixins', 'Facades', 'Traits', 'Events', 'Others'];
+const SERVICE_KIND_ORDER: readonly string[] = ['Mixins', 'Facades', 'Traits', 'Events', 'Others'];
 
 /** Case-insensitive A to Z, the order the generated Services section already uses. */
-export function compareRowText(a: string, b: string): number {
+function compareRowText(a: string, b: string): number {
   return a.localeCompare(b, undefined, { sensitivity: 'base' });
 }
 
@@ -757,13 +757,13 @@ const CDK_LIB = 'aws-cdk-lib';
 const CONSTRUCTS_LIB = 'constructs';
 
 /** The library headings of the view, by package id. */
-export const FRAMEWORK_LIBRARIES: Readonly<Record<string, string>> = {
+const FRAMEWORK_LIBRARIES: Readonly<Record<string, string>> = {
   [CDK_LIB]: 'AWS CDK Library',
   [CONSTRUCTS_LIB]: 'Constructs library',
 };
 
 /** The fold row of the main library's own types. */
-export const FRAMEWORK_CORE = 'Core';
+const FRAMEWORK_CORE = 'Core';
 
 /** The sub-heading over the main library's module rows. */
 const FRAMEWORK_MODULES_PART = 'Modules';
@@ -777,7 +777,7 @@ function isScopedPackage(id: string): boolean {
  * The Framework section's nodes (`aws-cdk-lib`, its three chunked modules, `constructs`); empty before the skeleton
  * is loaded.
  */
-export function frameworkSectionNodes(nodes: readonly ApiSidebarNode[]): readonly ApiSidebarNode[] {
+function frameworkSectionNodes(nodes: readonly ApiSidebarNode[]): readonly ApiSidebarNode[] {
   return nodes.find((node) => node.section && node.text === FRAMEWORK_SECTION)?.items ?? [];
 }
 
@@ -1456,7 +1456,7 @@ function activeAncestors(nodes: readonly ApiSidebarNode[], activePath: string, b
 }
 
 /** A list view's filter result: the ranked tree and the numbers its status line and end line show. */
-export interface RankedListView {
+interface RankedListView {
   readonly nodes: ApiSidebarNode[];
   /** The rows shown. */
   readonly shown: number;

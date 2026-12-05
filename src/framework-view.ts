@@ -12,13 +12,13 @@
  * Framework-free and dependency-free: the theme reads it in the browser, the tests in plain Node.
  */
 
-export interface FrameworkCoreGroup {
+interface FrameworkCoreGroup {
   readonly title: string;
   /** Type names in `aws-cdk-lib`, in display order. The page id is `aws-cdk-lib.<name>`. */
   readonly members: readonly string[];
 }
 
-export interface FrameworkModule {
+interface FrameworkModule {
   /** The module's section name in the sidebar skeleton. */
   readonly section: string;
   /** Display name. The second line of the row shows the module id. */

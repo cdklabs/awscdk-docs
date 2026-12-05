@@ -37,7 +37,7 @@ export interface SidebarRowNode {
   readonly items?: readonly SidebarRowNode[];
 }
 
-export interface ServiceRows<T extends SidebarRowNode> {
+interface ServiceRows<T extends SidebarRowNode> {
   /** Overview pages: the leaves at the service's top level that are readmes (no `kind`). In tree order. */
   readonly overviews: T[];
   /**
@@ -57,7 +57,7 @@ export interface ServiceRows<T extends SidebarRowNode> {
 const CONSTRUCTS_KIND = 'Constructs';
 
 /** Whether a leaf is an overview (readme) page rather than a type page: type leaves carry a `kind`, readmes do not. */
-export function isOverviewRow(node: SidebarRowNode): boolean {
+function isOverviewRow(node: SidebarRowNode): boolean {
   return node.kind === undefined;
 }
 
@@ -194,10 +194,10 @@ export function rowFact(node: SidebarRowNode, kindGroup: string | undefined): st
 }
 
 /** Row counts by fact key (see {@link rowFact}), written sparsely: only the keys that occur. */
-export type FactCounts = Readonly<Record<string, number>>;
+type FactCounts = Readonly<Record<string, number>>;
 
 /** Every leaf under some items with the name of the kind group it sits in, if any. */
-export function leavesInKindGroups<T extends SidebarRowNode>(
+function leavesInKindGroups<T extends SidebarRowNode>(
   items: readonly T[],
   kindGroup?: string,
 ): { leaf: T; kindGroup: string | undefined }[] {
