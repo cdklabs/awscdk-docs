@@ -40,6 +40,11 @@ async function open(page: Page, stored: Record<string, string> = {}, favorites =
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
 
+// The site's sans stack (`--vp-font-family-base`) and any code font, as `getComputedStyle` reports them.
+const SANS = /^"?Amazon Ember"?, Helvetica, Arial, sans-serif$/;
+const CODE_FONT = /mono|Menlo|Consolas|Courier/i;
+const fontOf = (locator: ReturnType<Page['locator']>) => locator.evaluate((el) => getComputedStyle(el).fontFamily);
+
 // The left edge of an element's first text run: a status line's words, or a library heading's name. Template
 // whitespace before the first child is skipped.
 const textLeft = async (locator: ReturnType<Page['locator']>) =>
@@ -836,11 +841,14 @@ test.describe('explorer preview Services view', () => {
     const untaggedBox = (await untagged.first().locator('.api-sidebar-name').boundingBox())!;
     expect(untaggedBox.x).toBeCloseTo(taggedBox.x, 0);
     // S3 has other overview pages: the Modules part is a list named Modules whose links read as module id and
-    // type count, in the code font.
+    // type count, in the list's own 14px sans like every other row.
     const modules = serviceItem(page, 'S3').locator('.api-sidebar-part[data-part="Modules"]');
     await expect(modules.getByRole('list', { name: 'Modules' })).toBeVisible();
     await expect(modules.getByRole('link').first()).toHaveAccessibleName(/^aws_s3_\w+, \d+ types?$/);
-    await expect(modules.getByRole('link').first().locator('.api-sidebar-name')).toHaveCSS('font-size', '13px');
+    const moduleName = modules.getByRole('link').first().locator('.api-sidebar-name');
+    await expect(moduleName).toHaveCSS('font-size', '14px');
+    await expect(moduleName).toHaveCSS('font-weight', '400');
+    expect(await fontOf(moduleName)).toMatch(SANS);
     await expect(modules.getByRole('link').first()).toHaveAttribute('href', /aws-cdk-lib\.aws_s3_\w+-readme/);
     await serviceRow(page, 'S3').click();
     await serviceRow(page, 'SQS').scrollIntoViewIfNeeded();
@@ -1256,7 +1264,9 @@ test.describe('explorer preview Framework view', () => {
     await expect(headings.locator('.api-sidebar-library-id')).toHaveText(['aws-cdk-lib', 'constructs']);
     await expect(headings.first()).toHaveCSS('font-size', '14px');
     await expect(headings.first()).toHaveCSS('font-weight', '700');
-    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('font-size', '12px');
+    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('font-size', '13px');
+    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('font-weight', '400');
+    expect(await fontOf(headings.first().locator('.api-sidebar-library-id'))).toMatch(SANS);
     await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('color', 'rgb(66, 70, 80)');
     await expect(list(page).getByRole('list', { name: 'AWS CDK Library' })).toBeVisible();
     await expect(list(page).getByRole('list', { name: 'Constructs library' })).toBeVisible();
@@ -1295,7 +1305,9 @@ test.describe('explorer preview Framework view', () => {
       'cloud_assembly_schema',
       'cx_api',
     ]);
-    await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-size', '12px');
+    await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-size', '13px');
+    await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-weight', '400');
+    expect(await fontOf(moduleRows.locator('.api-sidebar-subtext').first())).toMatch(SANS);
     for (const row of await moduleRows.all()) {
       await expect(row).toHaveAttribute('aria-expanded', 'false');
       expect(await countOf(row)).toBeGreaterThan(0);
@@ -2334,17 +2346,18 @@ test.describe('explorer preview Packages view', () => {
     expect(scoped).toEqual([...scoped].sort());
     expect(shown).toContain('@aws-cdk/aws-codestar-alpha');
     expect(shown.some((id) => /\d+\.\d+/.test(id))).toBe(false);
-    // The heading: code font, 13px bold, pinned under the header block, not a tab stop, naming its list.
+    // The heading: sans, 14px bold, pinned under the header block, not a tab stop, naming its list.
     const title = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title');
     await expect(title).toHaveCSS('position', 'sticky');
-    await expect(title).toHaveCSS('font-size', '13px');
+    await expect(title).toHaveCSS('font-size', '14px');
     await expect(title).toHaveCSS('font-weight', '700');
+    await expect(title).toHaveCSS('line-height', '20px');
     await expect(title).toHaveCSS('min-height', '32px');
     await expect(title).toHaveAttribute('tabindex', '-1');
     // A real heading, so a screen reader moves between packages by heading.
     await expect(list(page).getByRole('heading', { level: 2, name: /^aws-cdk-lib, \d+ types$/ })).toBeVisible();
     await expect(list(page).getByRole('heading', { name: /^@aws-cdk\/aws-codestar-alpha, / })).toHaveCount(1);
-    expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    expect(await fontOf(title)).toMatch(SANS);
     const libCount = await countOf(title);
     expect(libCount).toBeGreaterThan(20000);
     await expect(list(page).getByRole('list', { name: `aws-cdk-lib, ${libCount} types` })).toBeVisible();
@@ -2363,7 +2376,9 @@ test.describe('explorer preview Packages view', () => {
     const sns = moduleRow(page, 'aws_sns');
     await expect(sns).toHaveAttribute('aria-expanded', 'false');
     await expect(sns).toHaveAccessibleName(`aws_sns, ${await countOf(sns)} types`);
-    expect(await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    expect(await fontOf(sns.locator('.api-sidebar-text'))).toMatch(SANS);
+    await expect(sns.locator('.api-sidebar-text')).toHaveCSS('font-size', '14px');
+    await expect(sns.locator('.api-sidebar-text')).toHaveCSS('font-weight', '400');
     // The module id takes the text color at rest and the brand color on hover, as every fold row does.
     const restColor = await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color);
     await sns.hover();
@@ -3135,4 +3150,89 @@ test.describe('explorer preview Packages view on a short viewport', () => {
       expect(padding).toBeLessThanOrEqual(headerBox.y + headerBox.height - sidebarTop + titleHeight + 1);
     });
   }
+});
+
+// Package and module ids are names the reader scans and picks, so the lists set them in the sans stack. The code
+// font is left for code.
+test.describe('explorer preview typefaces', () => {
+  // Every kind of element under the sidebar that draws text of its own in a code font.
+  const codeFontText = (page: Page) =>
+    page.locator('.VPSidebar').evaluate((sidebar, pattern) => {
+      const code = new RegExp(pattern, 'i');
+      const found = new Set<string>();
+      for (const el of sidebar.querySelectorAll<HTMLElement>('*')) {
+        const ownText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+        if (ownText && code.test(getComputedStyle(el).fontFamily)) found.add(`${el.tagName.toLowerCase()}.${el.className}`);
+      }
+      return [...found];
+    }, CODE_FONT.source);
+
+  const filter = (page: Page) => page.locator('.VPSidebar .nav-filter-input');
+
+  test('the Services view sets no text in a code font, with or without a filter', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    const list = page.getByRole('navigation', { name: 'Services', exact: true });
+    // S3 lists its other modules by id.
+    await list.getByRole('button', { name: /^S3, / }).click();
+    await expect(list.locator('.api-sidebar-module').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await filter(page).fill('bucket');
+    await expect(page.locator('.VPSidebar .nav-filter-best')).toBeVisible();
+    await expect(list.locator('.api-sidebar-mark').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+  });
+
+  test('the Framework view sets no text in a code font, with or without a filter', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+    await expect(list.locator('.api-sidebar-library-id').first()).toBeVisible();
+    await expect(list.locator('.api-sidebar-subtext').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await filter(page).fill('stack');
+    await expect(page.locator('.VPSidebar .nav-filter-best')).toBeVisible();
+    await expect(list.locator('.api-sidebar-mark').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+  });
+
+  test('the Packages view sets no text in a code font, with or without a filter', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+    await expect(list.locator('.api-sidebar-package-title').first()).toBeVisible();
+    await expect(list.locator('.api-sidebar-item[data-package-module]').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await filter(page).fill('queue');
+    await expect(page.locator('.VPSidebar .nav-filter-best')).toBeVisible();
+    await expect(list.locator('.api-sidebar-mark').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+  });
+
+  test('the Favorites view sets no text in a code font', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
+    await expect(page.locator('.favorites-section .favorites-link').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+  });
+
+  test('the filter hint names its best match in sans with the preview on and in the code font with it off', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await filter(page).fill('bucket');
+    const best = page.locator('.VPSidebar .nav-filter-best');
+    await expect(best).toBeVisible();
+    expect(await fontOf(best)).toMatch(SANS);
+    await expect(best).toHaveCSS('font-size', '12px');
+    // The Enter key cap beside it follows the hint's own family.
+    expect(await fontOf(page.locator('.VPSidebar .nav-filter-key'))).toMatch(SANS);
+
+    const off = await page.context().newPage();
+    await open(off, { [PREVIEW_KEY]: 'off' });
+    await filter(off).fill('bucket');
+    const offBest = off.locator('.VPSidebar .nav-filter-best');
+    await expect(offBest).toBeVisible();
+    expect(await fontOf(offBest)).toMatch(CODE_FONT);
+    await expect(offBest).toHaveCSS('font-size', '12px');
+  });
 });

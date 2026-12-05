@@ -59,6 +59,11 @@
   }
 }
 
+/* The filter hint's best match is a name to pick, like the rows below it, so it takes their family. */
+html[data-explorer-preview="on"] .nav-filter-best {
+  font-family: var(--vp-font-family-base);
+}
+
 /* Favorites view: only the favorites list, always open. The pinned header would clip a long list. */
 /* The tree and filter stay until the Favorites view has rendered, so the sidebar is never empty before hydration. */
 html[data-explorer-preview="on"][data-explorer-view="favorites"] .VPSidebar:has(.favorites-static-heading) :is(.nav-filter, .api-sidebar) {
@@ -400,12 +405,6 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   font-size: 12px;
 }
 
-/* Module rows are named by module id, in the code font. */
-.api-sidebar-module .api-sidebar-name {
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
-}
-
 /* A construct row without a level tag keeps the tag's space (22px minimum tag width plus its 6px gap), so every
    name in the Constructs list starts at the same x. In the Framework view the same holds for a part's own rows
    (Core's groups mix tagged constructs with untagged types); rows nested deeper, in a kind group, have no tagged
@@ -424,7 +423,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 
 /*
  * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is not a control and never pins: the
- * name in the text color, the package id under it in the code font and the quieter ink. The first heading sits
+ * name in the text color, the package id under it at 13px in the quieter ink. The first heading sits
  * 4px under the header block, the second 16px under the rows before it.
  */
 .api-sidebar-library-title {
@@ -461,8 +460,8 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 .api-sidebar-library-id {
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-family: var(--vp-font-family-base);
+  font-size: 13px;
   font-weight: 400;
   line-height: 18px;
   color: var(--explorer-sub);
@@ -479,7 +478,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 /* Fold rows (`Core`, a module): the name at 14px weight 600, the count at the right, and a module's id on a
-   second line under the name, in the code font and the quieter ink. The id is a block inside the name span, so
+   second line under the name, at 13px in the quieter ink. The id is a block inside the name span, so
    the button stays a single flex line (the caret and the count on the first text line, the nesting guide over the
    row's full height) and the id starts under the name. */
 .framework-view .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group > .api-sidebar-text {
@@ -489,15 +488,15 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 
 .api-sidebar-subtext {
   display: block;
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-family: var(--vp-font-family-base);
+  font-size: 13px;
   font-weight: 400;
   line-height: 18px;
   color: var(--explorer-sub);
 }
 
 /*
- * Packages view. A package heading is not a control: the package id in the code font, the count at the right,
+ * Packages view. A package heading is not a control: the package id in bold, the count at the right,
  * pinned under the header block while its package scrolls (its `<li>` is the containing block, so the next heading
  * pushes it out). A long id wraps and the heading grows; the count stays on the first line. 8px separate one package
  * from the next. Below 960px it keeps this size, since it is no drawer row.
@@ -526,8 +525,8 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   padding: 6px 4px;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
   background-color: var(--vp-sidebar-bg-color);
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
+  font-family: var(--vp-font-family-base);
+  font-size: 14px;
   font-weight: 700;
   line-height: 20px;
   color: var(--vp-c-text-1);
@@ -551,14 +550,14 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   border-radius: 4px;
 }
 
-/* A module row: the module id without the package prefix in the code font, wrapping when long while the count stays
+/* A module row: the module id without the package prefix, wrapping when long while the count stays
    on the first line. Open, it pins right under its package heading (the heading's measured height, 32px until
    measured), so the two stay stacked when the heading wraps. */
 .api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-text {
   min-width: 0;
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: var(--vp-font-family-base);
+  font-size: 14px;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 
