@@ -170,6 +170,49 @@ test.describe('what the Filter settings show', () => {
     expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
   });
 
+  test('Show L2s and L1s with no L2 hides only the L1s an L2 covers, and survives a reload', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    const services = list(page, 'Services');
+    const row = (name: string) => services.getByRole('link', { name: `${name} (L1 construct)`, exact: true });
+    const sns = services.getByRole('button', { name: /^SNS, / });
+    const radio = (name: RegExp) => menu(page).getByRole('radio', { name });
+    // Queue covers CfnQueue and QueuePolicy covers CfnQueuePolicy; no L2 covers CfnQueueInlinePolicy.
+    for (const name of ['CfnQueue', 'CfnQueuePolicy', 'CfnQueueInlinePolicy']) await expect(row(name)).toBeVisible();
+    const closedAll = await countOf(sns);
+    await button(page).click();
+    await radio(/^Show only L2s/).check();
+    await expect(row('CfnQueueInlinePolicy')).toHaveCount(0);
+    const closedL2 = await countOf(sns);
+    await radio(/^Show L2s and L1s with no L2/).check();
+    await expect(button(page)).toHaveAccessibleName('Filter settings, 1 changed');
+    await expect(row('CfnQueue')).toHaveCount(0);
+    await expect(row('CfnQueuePolicy')).toHaveCount(0);
+    await expect(row('CfnQueueInlinePolicy')).toBeVisible();
+    await expect(services.getByRole('link', { name: 'Queue (L2 construct)' })).toBeVisible();
+    await expect(services.getByRole('link', { name: 'QueuePolicy (L2 construct)' })).toBeVisible();
+    // The closed SNS count keeps its uncovered L1 too: fewer rows than Show all, more than Show only L2s.
+    const closedUncovered = await countOf(sns);
+    expect(closedUncovered).toBeLessThan(closedAll);
+    expect(closedUncovered).toBeGreaterThan(closedL2);
+    // The open SQS count is the rows its list shows.
+    const sqs = services.getByRole('button', { name: /^SQS, / });
+    const constructs = services.locator('.api-sidebar-part[data-part="Constructs"]');
+    expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
+    await page.keyboard.press('Escape');
+    // The choice survives a reload.
+    await page.reload();
+    await expect(button(page)).toHaveAccessibleName('Filter settings, 1 changed');
+    await expect(row('CfnQueue')).toHaveCount(0);
+    await expect(row('CfnQueueInlinePolicy')).toBeVisible();
+    await button(page).click();
+    await expect(radio(/^Show L2s and L1s with no L2/)).toBeChecked();
+    // Back to Show all brings the covered L1s back.
+    await radio(/^Show all/).check();
+    await expect(row('CfnQueue')).toBeVisible();
+    await expect(row('CfnQueuePolicy')).toBeVisible();
+    expect(await countOf(sns)).toBe(closedAll);
+  });
+
   test('the default settings hide helper types; the current page keeps its row, tagged Filtered out', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
     const props = list(page, 'Services').getByRole('link', { name: 'QueueProps, filtered out' });
