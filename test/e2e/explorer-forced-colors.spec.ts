@@ -80,7 +80,6 @@ test.describe('Explorer icons in forced colors', () => {
     for (const icon of await panel.locator('.theme-picker-icon').all()) {
       await expectSystemInk(page, icon, 'ButtonText', 'a theme picker icon');
     }
-    await expectSystemInk(page, panel.locator('.theme-picker-group-glyph'), 'CanvasText', 'the theme picker group glyph');
 
     // The floating control appears once the page is scrolled.
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -104,6 +103,17 @@ test.describe('Explorer icons in forced colors', () => {
     const icon = page.locator('.explorer-views-icon');
     await expect(icon).toBeVisible();
     await expectInkOf(icon, page.locator('.explorer-views-label'), 'the Views button icon');
+
+    // The phone nav screen renders the theme picker without group labels, so its decorative code glyph is visible.
+    await page.locator('.VPNavBarHamburger').click();
+    const screen = page.locator('.VPNavScreen');
+    await expect(screen).toBeVisible();
+    const groupGlyph = screen.locator('.theme-picker-group-glyph');
+    await expect(groupGlyph).toBeVisible();
+    await expectSystemInk(page, groupGlyph, 'CanvasText', 'the phone theme picker group glyph');
+    for (const pickerIcon of await screen.locator('.theme-picker-icon').all()) {
+      await expectSystemInk(page, pickerIcon, 'ButtonText', 'a phone theme picker icon');
+    }
   });
 
   test('the filter and Locate icons keep their ink with the preview off', async ({ page }) => {
