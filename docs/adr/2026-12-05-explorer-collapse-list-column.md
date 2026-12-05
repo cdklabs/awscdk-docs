@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-With the Explorer preview on, the left side of every API page is the 72px rail of view buttons plus the 320px list column (filter row, Locate control and list), 392px in all ([rail ADR](./2026-11-26-explorer-preview-rail.md)). A reader who wants to focus on the documentation cannot get the list out of the way, and the content column is squeezed to 504px at a 1280px viewport.
+With the Explorer preview on, the left side of every API page is the 72px rail of view buttons plus the 288px list column (filter row, Locate control and list) and its gutters, 392px in all ([rail ADR](./2026-11-26-explorer-preview-rail.md)). A reader who wants to focus on the documentation cannot get the list out of the way, and the content column is squeezed to 504px at a 1280px viewport.
 
 ## Decision
 

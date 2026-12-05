@@ -13,7 +13,7 @@
 //   column to the rail. Expanded is the absence of the attribute.
 //
 // Persistence: localStorage. A pre-hydration inline script in config.mts sets these attributes before first
-// paint, so a reload never jumps by the rail's width or by the list column's 320px. This module is the single
+// paint, so a reload never jumps by the rail's width or by the list column's width. This module is the single
 // source for the keys, the value sets and the attribute rule that script duplicates.
 import { ref } from 'vue';
 

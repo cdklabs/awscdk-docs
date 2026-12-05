@@ -40,6 +40,11 @@ async function open(page: Page, stored: Record<string, string> = {}, favorites =
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
 
+// The site's sans stack (`--vp-font-family-base`) and any code font, as `getComputedStyle` reports them.
+const SANS = /^"?Amazon Ember"?, Helvetica, Arial, sans-serif$/;
+const CODE_FONT = /mono|Menlo|Consolas|Courier/i;
+const fontOf = (locator: ReturnType<Page['locator']>) => locator.evaluate((el) => getComputedStyle(el).fontFamily);
+
 // The left edge of an element's first text run: a status line's words, or a library heading's name. Template
 // whitespace before the first child is skipped.
 const textLeft = async (locator: ReturnType<Page['locator']>) =>
@@ -104,7 +109,7 @@ test.describe('explorer preview on desktop', () => {
     expect(box!.width).toBe(72);
     expect(box!.x).toBe(0);
     await expect(page.locator('.VPSidebar')).toHaveCSS('width', '392px');
-    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '104px');
+    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '88px');
 
     // The panel stays open under the gear, and focus sits on the same segment.
     const on = page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true });
@@ -459,7 +464,7 @@ test.describe('explorer preview on desktop', () => {
     await page.mouse.click(700, 300);
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
   });
-  test('at 1600px the rail sits where the sidebar content used to start and the tree keeps its width', async ({
+  test('at 1600px the rail sits where the sidebar content used to start and the tree starts 16px after it', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -467,9 +472,81 @@ test.describe('explorer preview on desktop', () => {
     const box = await rail(page).boundingBox();
     expect(box!.x).toBe(80);
     expect(box!.width).toBe(72);
-    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '184px');
+    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '168px');
     const tree = await page.locator('.VPSidebar .api-sidebar').boundingBox();
-    expect(tree!.x).toBe(184);
+    expect(tree!.x).toBe(168);
+  });
+
+  // The rail's left edge and the sidebar's left padding at each width; the list column sits between 16px gutters.
+  // From 1920px the wide tier raises the layout width to 1920px, so the rail is back at the viewport edge there.
+  for (const { width, railLeft, paddingLeft } of [
+    { width: 1280, railLeft: 0, paddingLeft: 88 },
+    { width: 1440, railLeft: 0, paddingLeft: 88 },
+    { width: 1600, railLeft: 80, paddingLeft: 168 },
+    { width: 1920, railLeft: 0, paddingLeft: 88 },
+    { width: 2560, railLeft: 320, paddingLeft: 408 },
+  ]) {
+    test(`at ${width}px the list column is 288px wide between 16px gutters`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, { [PREVIEW_KEY]: 'on' });
+      const sidebar = page.locator('.VPSidebar');
+      await expect(sidebar).toHaveCSS('padding-left', `${paddingLeft}px`);
+      await expect(sidebar).toHaveCSS('padding-right', '16px');
+      const railBox = (await rail(page).boundingBox())!;
+      expect(railBox.x).toBe(railLeft);
+      expect(railBox.width).toBe(72);
+      const sidebarBox = (await sidebar.boundingBox())!;
+      const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
+      expect(list.x).toBe(railBox.x + railBox.width + 16);
+      expect(list.width).toBe(288);
+      expect(sidebarBox.x + sidebarBox.width - (list.x + list.width)).toBe(16);
+    });
+  }
+
+  test('at 1280px the sidebar stays 392px wide, the filter input is 194px and Filter settings ends 16px from the edge', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const sidebar = (await page.locator('.VPSidebar').boundingBox())!;
+    expect(sidebar.x).toBe(0);
+    expect(sidebar.width).toBe(392);
+    expect((await page.locator('.VPSidebar .nav-filter-input').boundingBox())!.width).toBe(194);
+    const settings = (await page.locator('.VPSidebar .filter-settings-button').boundingBox())!;
+    expect(settings.width).toBe(40);
+    expect(sidebar.width - (settings.x + settings.width)).toBe(16);
+    // The page column starts where the sidebar ends.
+    await expect(page.locator('.VPContent')).toHaveCSS('padding-left', '392px');
+  });
+
+  // In forced colors the rail reserves a scrollbar gutter and grows by it, into the gap before the list. Headless
+  // Chromium hides scrollbars, so the gutter has no width here: the test checks the reservation and the 32px gap.
+  for (const { width, railLeft, paddingLeft } of [
+    { width: 1280, railLeft: 0, paddingLeft: 104 },
+    { width: 1600, railLeft: 80, paddingLeft: 184 },
+  ]) {
+    test(`in forced colors at ${width}px the list keeps a 32px gap after the rail`, async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, { [PREVIEW_KEY]: 'on' });
+      const sidebar = page.locator('.VPSidebar');
+      await expect(sidebar).toHaveCSS('padding-left', `${paddingLeft}px`);
+      await expect(sidebar).toHaveCSS('padding-right', '16px');
+      await expect(rail(page)).toHaveCSS('scrollbar-gutter', 'stable');
+      const railBox = (await rail(page).boundingBox())!;
+      expect(railBox.x).toBe(railLeft);
+      const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
+      expect(list.x - (railBox.x + 72)).toBe(32);
+      expect(list.width).toBe(272);
+    });
+  }
+
+  test('with the preview off the sidebar keeps its 32px gutters', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'off' });
+    const sidebar = page.locator('.VPSidebar');
+    await expect(sidebar).toHaveCSS('width', '320px');
+    await expect(sidebar).toHaveCSS('padding-left', '32px');
+    await expect(sidebar).toHaveCSS('padding-right', '32px');
+    expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.width).toBe(256);
   });
 
   test('scrolling the sidebar leaves the rail where it is', async ({ page }) => {
@@ -843,6 +920,39 @@ test.describe('explorer preview on a phone', () => {
     await expect(gear).toBeFocused();
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
   });
+  test('the drawer has 16px gutters, so the list column is 279px wide and rows stay 44px tall', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const sidebar = page.locator('.VPSidebar');
+    await expect(sidebar).toHaveCSS('padding-left', '16px');
+    await expect(sidebar).toHaveCSS('padding-right', '16px');
+    await expect(sidebar).toHaveCSS('padding-top', '32px');
+    await expect(sidebar).toHaveCSS('padding-bottom', '96px');
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
+    expect((await sidebar.boundingBox())!.width).toBe(311);
+    const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
+    expect(list.x).toBe(16);
+    expect(list.width).toBe(279);
+
+    expect((await page.getByRole('button', { name: /^Views/ }).boundingBox())!.height).toBe(44);
+    const heights = await page
+      .locator('.VPSidebar .api-sidebar a:visible, .VPSidebar .api-sidebar button:visible')
+      .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+    expect(heights.length).toBeGreaterThan(0);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+  });
+
+  test('with the preview off the drawer keeps its 32px gutters', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'off' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const sidebar = page.locator('.VPSidebar');
+    await expect(sidebar).toHaveCSS('padding-left', '32px');
+    await expect(sidebar).toHaveCSS('padding-right', '32px');
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
+    expect((await sidebar.boundingBox())!.width).toBe(311);
+    expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.width).toBe(247);
+  });
+
   test('the unfolded rail and scrim stay fixed to the viewport when the drawer scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 400 });
     await open(page, { [PREVIEW_KEY]: 'on' });
@@ -1083,11 +1193,14 @@ test.describe('explorer preview Services view', () => {
     const untaggedBox = (await untagged.first().locator('.api-sidebar-name').boundingBox())!;
     expect(untaggedBox.x).toBeCloseTo(taggedBox.x, 0);
     // S3 has other overview pages: the Modules part is a list named Modules whose links read as module id and
-    // type count, in the code font.
+    // type count, in the list's own 14px sans like every other row.
     const modules = serviceItem(page, 'S3').locator('.api-sidebar-part[data-part="Modules"]');
     await expect(modules.getByRole('list', { name: 'Modules' })).toBeVisible();
     await expect(modules.getByRole('link').first()).toHaveAccessibleName(/^aws_s3_\w+, \d+ types?$/);
-    await expect(modules.getByRole('link').first().locator('.api-sidebar-name')).toHaveCSS('font-size', '13px');
+    const moduleName = modules.getByRole('link').first().locator('.api-sidebar-name');
+    await expect(moduleName).toHaveCSS('font-size', '14px');
+    await expect(moduleName).toHaveCSS('font-weight', '400');
+    expect(await fontOf(moduleName)).toMatch(SANS);
     await expect(modules.getByRole('link').first()).toHaveAttribute('href', /aws-cdk-lib\.aws_s3_\w+-readme/);
     await serviceRow(page, 'S3').click();
     await serviceRow(page, 'SQS').scrollIntoViewIfNeeded();
@@ -1503,7 +1616,9 @@ test.describe('explorer preview Framework view', () => {
     await expect(headings.locator('.api-sidebar-library-id')).toHaveText(['aws-cdk-lib', 'constructs']);
     await expect(headings.first()).toHaveCSS('font-size', '14px');
     await expect(headings.first()).toHaveCSS('font-weight', '700');
-    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('font-size', '12px');
+    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('font-size', '13px');
+    await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('font-weight', '400');
+    expect(await fontOf(headings.first().locator('.api-sidebar-library-id'))).toMatch(SANS);
     await expect(headings.first().locator('.api-sidebar-library-id')).toHaveCSS('color', 'rgb(66, 70, 80)');
     await expect(list(page).getByRole('list', { name: 'AWS CDK Library' })).toBeVisible();
     await expect(list(page).getByRole('list', { name: 'Constructs library' })).toBeVisible();
@@ -1542,7 +1657,9 @@ test.describe('explorer preview Framework view', () => {
       'cloud_assembly_schema',
       'cx_api',
     ]);
-    await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-size', '12px');
+    await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-size', '13px');
+    await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-weight', '400');
+    expect(await fontOf(moduleRows.locator('.api-sidebar-subtext').first())).toMatch(SANS);
     for (const row of await moduleRows.all()) {
       await expect(row).toHaveAttribute('aria-expanded', 'false');
       expect(await countOf(row)).toBeGreaterThan(0);
@@ -2581,17 +2698,18 @@ test.describe('explorer preview Packages view', () => {
     expect(scoped).toEqual([...scoped].sort());
     expect(shown).toContain('@aws-cdk/aws-codestar-alpha');
     expect(shown.some((id) => /\d+\.\d+/.test(id))).toBe(false);
-    // The heading: code font, 13px bold, pinned under the header block, not a tab stop, naming its list.
+    // The heading: sans, 14px bold, pinned under the header block, not a tab stop, naming its list.
     const title = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title');
     await expect(title).toHaveCSS('position', 'sticky');
-    await expect(title).toHaveCSS('font-size', '13px');
+    await expect(title).toHaveCSS('font-size', '14px');
     await expect(title).toHaveCSS('font-weight', '700');
+    await expect(title).toHaveCSS('line-height', '20px');
     await expect(title).toHaveCSS('min-height', '32px');
     await expect(title).toHaveAttribute('tabindex', '-1');
     // A real heading, so a screen reader moves between packages by heading.
     await expect(list(page).getByRole('heading', { level: 2, name: /^aws-cdk-lib, \d+ types$/ })).toBeVisible();
     await expect(list(page).getByRole('heading', { name: /^@aws-cdk\/aws-codestar-alpha, / })).toHaveCount(1);
-    expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    expect(await fontOf(title)).toMatch(SANS);
     const libCount = await countOf(title);
     expect(libCount).toBeGreaterThan(20000);
     await expect(list(page).getByRole('list', { name: `aws-cdk-lib, ${libCount} types` })).toBeVisible();
@@ -2610,7 +2728,9 @@ test.describe('explorer preview Packages view', () => {
     const sns = moduleRow(page, 'aws_sns');
     await expect(sns).toHaveAttribute('aria-expanded', 'false');
     await expect(sns).toHaveAccessibleName(`aws_sns, ${await countOf(sns)} types`);
-    expect(await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono|Menlo|Consolas/i);
+    expect(await fontOf(sns.locator('.api-sidebar-text'))).toMatch(SANS);
+    await expect(sns.locator('.api-sidebar-text')).toHaveCSS('font-size', '14px');
+    await expect(sns.locator('.api-sidebar-text')).toHaveCSS('font-weight', '400');
     // The module id takes the text color at rest and the brand color on hover, as every fold row does.
     const restColor = await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color);
     await sns.hover();
@@ -3400,4 +3520,106 @@ test.describe('explorer preview Packages view on a short viewport', () => {
       expect(padding).toBeLessThanOrEqual(headerBox.y + headerBox.height - sidebarTop + titleHeight + 1);
     });
   }
+});
+
+// Package and module ids are names the reader scans and picks, so the lists set them in the sans stack. The code
+// font is left for code.
+test.describe('explorer preview typefaces', () => {
+  // Every kind of element under the sidebar that draws text in a code font: in a text node of its own, or in the
+  // generated content of its `::before` or `::after` (the level glyph and the row tags are drawn that way).
+  const codeFontText = (page: Page) =>
+    page.locator('.VPSidebar').evaluate((sidebar, pattern) => {
+      const code = new RegExp(pattern, 'i');
+      const found = new Set<string>();
+      for (const el of sidebar.querySelectorAll<HTMLElement>('*')) {
+        const name = `${el.tagName.toLowerCase()}.${el.className}`;
+        const ownText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+        if (ownText && code.test(getComputedStyle(el).fontFamily)) found.add(name);
+        for (const pseudo of ['::before', '::after']) {
+          const style = getComputedStyle(el, pseudo);
+          const drawsText = !['none', 'normal', '""'].includes(style.content);
+          if (drawsText && code.test(style.fontFamily)) found.add(`${name}${pseudo}`);
+        }
+      }
+      return [...found];
+    }, CODE_FONT.source);
+
+  const filter = (page: Page) => page.locator('.VPSidebar .nav-filter-input');
+
+  test('the Services view sets no text in a code font, with or without a filter', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    const list = page.getByRole('navigation', { name: 'Services', exact: true });
+    // S3 lists its other modules by id.
+    await list.getByRole('button', { name: /^S3, / }).click();
+    await expect(list.locator('.api-sidebar-module').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await filter(page).fill('bucket');
+    await expect(page.locator('.VPSidebar .nav-filter-best')).toBeVisible();
+    await expect(list.locator('.api-sidebar-mark').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+  });
+
+  test('the Framework view sets no text in a code font, with or without a filter', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    const list = page.getByRole('navigation', { name: 'Framework', exact: true });
+    await expect(list.locator('.api-sidebar-library-id').first()).toBeVisible();
+    await expect(list.locator('.api-sidebar-subtext').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await filter(page).fill('stack');
+    await expect(page.locator('.VPSidebar .nav-filter-best')).toBeVisible();
+    await expect(list.locator('.api-sidebar-mark').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+  });
+
+  test('the Packages view sets no text in a code font, with or without a filter', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const list = page.getByRole('navigation', { name: 'Packages', exact: true });
+    await expect(list.locator('.api-sidebar-package-title').first()).toBeVisible();
+    await expect(list.locator('.api-sidebar-item[data-package-module]').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await filter(page).fill('queue');
+    await expect(page.locator('.VPSidebar .nav-filter-best')).toBeVisible();
+    await expect(list.locator('.api-sidebar-mark').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+  });
+
+  // The key cap in the undo toast keeps the code font, so the toast is shown and that one element is let through.
+  test('the Favorites view sets no text in a code font but the undo toast key', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
+    const section = page.locator('.favorites-section');
+    await expect(section.locator('.favorites-link').first()).toBeVisible();
+    expect(await codeFontText(page)).toEqual([]);
+
+    await section.getByRole('button', { name: /^Remove / }).first().click();
+    await expect(page.locator('.VPSidebar .favorites-toast-key')).toBeVisible();
+    expect(await fontOf(page.locator('.VPSidebar .favorites-toast-key'))).toMatch(CODE_FONT);
+    const found = await codeFontText(page);
+    // The key is the one element known to be in the code font, so the scan has to report it.
+    expect(found.some((entry) => entry.startsWith('kbd.favorites-toast-key'))).toBe(true);
+    expect(found.filter((entry) => !entry.startsWith('kbd.favorites-toast-key'))).toEqual([]);
+  });
+
+  test('the filter hint names its best match in sans with the preview on and in the code font with it off', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await filter(page).fill('bucket');
+    const best = page.locator('.VPSidebar .nav-filter-best');
+    await expect(best).toBeVisible();
+    expect(await fontOf(best)).toMatch(SANS);
+    await expect(best).toHaveCSS('font-size', '12px');
+    // The Enter key cap beside it follows the hint's own family.
+    expect(await fontOf(page.locator('.VPSidebar .nav-filter-key'))).toMatch(SANS);
+
+    const off = await page.context().newPage();
+    await open(off, { [PREVIEW_KEY]: 'off' });
+    await filter(off).fill('bucket');
+    const offBest = off.locator('.VPSidebar .nav-filter-best');
+    await expect(offBest).toBeVisible();
+    expect(await fontOf(offBest)).toMatch(CODE_FONT);
+    await expect(offBest).toHaveCSS('font-size', '12px');
+  });
 });

@@ -14,7 +14,7 @@
   width: 100%;
 }
 
-/* Sidebar column: the rail's 72px come out of the sidebar's width, so the tree keeps its 256px. */
+/* Sidebar column: the rail takes 72px of the 392px, and 16px gutters on both sides leave the list 288px. */
 @media (min-width: 960px) {
   /* The title lane follows the preview, not the page: it is 392px on every page with the preview on, so the
      top bar's controls stay put when the reader navigates. */
@@ -23,7 +23,8 @@
   }
 
   html[data-explorer-preview="on"] .VPSidebar {
-    padding-left: 104px;
+    padding-left: 88px;
+    padding-right: 16px;
     transform: none;
     transition: none;
   }
@@ -49,14 +50,37 @@
 
 @media (min-width: 1440px) {
   html[data-explorer-preview="on"] .VPSidebar {
+    padding-left: calc(max(16px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2 - 16px)) + 72px);
+  }
+}
+
+/* In forced colors the rail grows by its scrollbar gutter, so the list keeps a 32px gap to stay clear of it. */
+@media (forced-colors: active) and (min-width: 960px) {
+  html[data-explorer-preview="on"] .VPSidebar {
+    padding-left: 104px;
+  }
+}
+
+@media (forced-colors: active) and (min-width: 1440px) {
+  html[data-explorer-preview="on"] .VPSidebar {
     padding-left: calc(max(32px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2)) + 72px);
   }
 }
 
 @media (max-width: 959px) {
+  html[data-explorer-preview="on"] .VPSidebar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
   html[data-explorer-preview="on"] .VPSidebar.open {
     transform: none;
   }
+}
+
+/* The filter hint's best match is a name to pick, like the rows below it, so it takes their family. */
+html[data-explorer-preview="on"] .nav-filter-best {
+  font-family: var(--vp-font-family-base);
 }
 
 /* Favorites view: only the favorites list, always open. The pinned header would clip a long list. */
@@ -160,7 +184,7 @@ html[data-explorer-preview="on"] .favorites-empty {
 
 /* In forced colors the scrollbar takes width, so the rail reserves its gutter and grows by it rather than squeezing
    the 64px buttons (and the selected marker in the left padding) out of the column. The extra width falls in the
-   gap between the rail and the sidebar's content. */
+   gap between the rail and the sidebar's content, which is 32px in forced colors. */
 @media (forced-colors: active) {
   .ExplorerRail {
     width: auto;
@@ -384,7 +408,7 @@ html[data-explorer-preview="on"] .favorites-empty {
  * tree with `.list-view` and the view's own class on its root), so density, indent, guide lines, sticky headings
  * and level tags come from api-sidebar.css unchanged. The rules here are what differs: the quieter
  * `--explorer-sub` ink on everything but the fold row names and the active row, the counts at the right edge, the
- * part sub-headings, the mono module rows and the tag space on untagged construct rows. The Framework view adds
+ * part sub-headings and the tag space on untagged construct rows. The Framework view adds
  * its library headings and the two-line module rows. Below 960px the rows are drawer rows like the preview-off
  * tree's and take the 44px height from responsive.css.
  */
@@ -466,12 +490,6 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   font-size: 12px;
 }
 
-/* Module rows are named by module id, in the code font. */
-.api-sidebar-module .api-sidebar-name {
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
-}
-
 /* A construct row without a level tag keeps the tag's space (22px minimum tag width plus its 6px gap), so every
    name in the Constructs list starts at the same x. In the Framework view the same holds for a part's own rows
    (Core's groups mix tagged constructs with untagged types); rows nested deeper, in a kind group, have no tagged
@@ -490,7 +508,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 
 /*
  * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is not a control and never pins: the
- * name in the text color, the package id under it in the code font and the quieter ink. The first heading sits
+ * name in the text color, the package id under it at 13px in the quieter ink. The first heading sits
  * 4px under the header block, the second 16px under the rows before it.
  */
 .api-sidebar-library-title {
@@ -527,8 +545,8 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 .api-sidebar-library-id {
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-family: var(--vp-font-family-base);
+  font-size: 13px;
   font-weight: 400;
   line-height: 18px;
   color: var(--explorer-sub);
@@ -545,7 +563,7 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 /* Fold rows (`Core`, a module): the name at 14px weight 600, the count at the right, and a module's id on a
-   second line under the name, in the code font and the quieter ink. The id is a block inside the name span, so
+   second line under the name, at 13px in the quieter ink. The id is a block inside the name span, so
    the button stays a single flex line (the caret and the count on the first text line, the nesting guide over the
    row's full height) and the id starts under the name. */
 .framework-view .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group > .api-sidebar-text {
@@ -555,15 +573,15 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 
 .api-sidebar-subtext {
   display: block;
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
+  font-family: var(--vp-font-family-base);
+  font-size: 13px;
   font-weight: 400;
   line-height: 18px;
   color: var(--explorer-sub);
 }
 
 /*
- * Packages view. A package heading is not a control: the package id in the code font, the count at the right,
+ * Packages view. A package heading is not a control: the package id in bold, the count at the right,
  * pinned under the header block while its package scrolls (its `<li>` is the containing block, so the next heading
  * pushes it out). A long id wraps and the heading grows; the count stays on the first line. 8px separate one package
  * from the next. Below 960px it keeps this size, since it is no drawer row.
@@ -592,8 +610,8 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   padding: 6px 4px;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
   background-color: var(--vp-sidebar-bg-color);
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
+  font-family: var(--vp-font-family-base);
+  font-size: 14px;
   font-weight: 700;
   line-height: 20px;
   color: var(--vp-c-text-1);
@@ -607,7 +625,6 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
 }
 
 .api-sidebar-package-title .api-sidebar-count {
-  font-family: var(--vp-font-family-base);
   white-space: nowrap;
 }
 
@@ -617,14 +634,14 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
   border-radius: 4px;
 }
 
-/* A module row: the module id without the package prefix in the code font, wrapping when long while the count stays
+/* A module row: the module id without the package prefix, wrapping when long while the count stays
    on the first line. Open, it pins right under its package heading (the heading's measured height, 32px until
    measured), so the two stay stacked when the heading wraps. */
 .api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-text {
   min-width: 0;
-  font-family: var(--vp-font-family-mono);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: var(--vp-font-family-base);
+  font-size: 14px;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 

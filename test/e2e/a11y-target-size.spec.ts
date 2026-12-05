@@ -388,7 +388,7 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       const tools = await scanSection();
       expect(tools, `target-size violations on the tools line at 1280px:\n${tools}`).toBe('');
 
-      // The three of them hold one 256px column, so Reorder must not be
+      // The three of them hold one 288px column, so Reorder must not be
       // pushed past the section's own edge.
       const [section, reorder] = await Promise.all([
         page.locator('.favorites-section').boundingBox(),
