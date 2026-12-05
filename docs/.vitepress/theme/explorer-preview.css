@@ -425,8 +425,8 @@ html[data-explorer-preview="on"] .favorites-empty {
  * `--explorer-sub` ink on everything but the fold row names and the active row, the counts at the right edge, the
  * part sub-headings and the tag space on untagged construct rows. The Framework view adds
  * its library headings and the two-line module rows. Below 960px a one-line row is 44px at Compact and Balanced
- * (45.4px at Spacious): 12px padding from the phone rule below around the text line, with responsive.css's 44px
- * minimum as the floor.
+ * (45.4px at Spacious; a module link, `.api-sidebar-module`, keeps 44px on its 20px line): 12px padding from the
+ * phone rule below around the text line, with responsive.css's 44px minimum as the floor.
  */
 
 /* The Locate current page label at rest takes the same quiet ink in every list view (8.76:1 light, 7.48:1 dark on
