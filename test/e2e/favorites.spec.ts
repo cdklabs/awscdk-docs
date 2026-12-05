@@ -1267,6 +1267,42 @@ test.describe('grouped favorites view', () => {
       expect(dots).toBe(text);
     });
 
+    test('the group caret is the Lucide chevron and the heading star the Lucide star, with no text glyph', async ({ page }) => {
+      await openView(page);
+      const caret = view(page).locator('.favorites-group-toggle .favorites-caret').first();
+      const mark = await caret.evaluate((el) => {
+        const before = getComputedStyle(el, '::before');
+        return { mask: before.maskImage, width: before.width, height: before.height, font: getComputedStyle(el).fontSize };
+      });
+      expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
+      expect([mark.width, mark.height]).toEqual(['16px', '16px']);
+      expect(mark.font).toBe('0px');
+      const star = page.locator('.favorites-static-star');
+      expect(await glyphIcon(star)).toBe('star');
+      await expect(star).toHaveText('');
+      expect((await star.boundingBox())!.width).toBeCloseTo(14, 0);
+    });
+
+    test('in forced colors the group caret and the heading star keep the system text color', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await openView(page);
+      const caret = view(page).locator('.favorites-group-toggle .favorites-caret').first();
+      const { caretInk, starInk, text } = await caret.evaluate((el) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'CanvasText';
+        document.body.appendChild(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return {
+          caretInk: getComputedStyle(el, '::before').backgroundColor,
+          starInk: getComputedStyle(document.querySelector('.favorites-static-star')!).backgroundColor,
+          text: value,
+        };
+      });
+      expect(caretInk).toBe(text);
+      expect(starInk).toBe(text);
+    });
+
     test('hovering a row underlines its title, not its service name', async ({ page }) => {
       await openView(page);
       const link = view(page).locator('[data-fav-link$="aws_sqs.Queue"]');
@@ -2613,14 +2649,27 @@ test.describe('grouped favorites view', () => {
       const box = (await actions.boundingBox())!;
       expect(box.height).toBeCloseTo(28, 0);
       // The touch area comes from an overlay, so it cannot be read from the
-      // box. It matches the row's own 40px: a 44px area would reach into the
+      // box. It matches the row's own 44px: a taller area would reach into the
       // rows either side, and the later one in the DOM would take that band,
       // so a finger at the edge of one row would open the next row's menu.
       expect(
         parseFloat(
           await actions.evaluate((el) => getComputedStyle(el, '::before').height),
         ),
-      ).toBeGreaterThanOrEqual(40);
+      ).toBeCloseTo(44, 0);
+      const rowBox = (await row.boundingBox())!;
+      expect(rowBox.height).toBeCloseTo(44, 0);
+      // The overlay takes a tap 7px above the button, and stops at the row's
+      // top edge.
+      const hits = await actions.evaluate(
+        (button, [x, near, above]) => ({
+          near: document.elementFromPoint(x, near)?.closest('.favorites-actions') === button,
+          above: document.elementFromPoint(x, above)?.closest('.favorites-actions') === button,
+        }),
+        [box.x + box.width / 2, box.y - 7, rowBox.y - 1] as const,
+      );
+      expect(hits.near).toBe(true);
+      expect(hits.above).toBe(false);
 
       // On the left the overlay stops at the 2px gap, so the end of the row
       // link still belongs to the link rather than to the menu button.

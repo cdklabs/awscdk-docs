@@ -287,12 +287,13 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
 
       // Below 960px the touch area comes from an overlay, which axe reads from
       // the box, so the overlay's own height is measured here. It matches the
-      // row's 40px rather than 44px, which would overlap the rows either side.
+      // row's 44px, so it reaches neither the row above nor the row below.
       if (width < 960) {
         const overlay = await row
           .getByRole('button', { name: /^Actions for / })
           .evaluate((el) => getComputedStyle(el, '::before').height);
-        expect(parseFloat(overlay)).toBeGreaterThanOrEqual(40);
+        expect(parseFloat(overlay)).toBeCloseTo(44, 0);
+        expect((await row.boundingBox())!.height).toBeCloseTo(44, 0);
 
         // Reorder mode draws controls of its own: a bar with Done, and an
         // arrow pair on every row and named heading.

@@ -759,6 +759,34 @@ test.describe('explorer preview Services view', () => {
   const serviceRow = (page: Page, name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
   const locate = (page: Page) => page.locator('button.sidebar-jump-current');
 
+  test('a row caret is the Lucide chevron in a 16px box, with no text glyph painted', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    const caret = serviceRow(page, 'SQS').locator('.api-sidebar-caret');
+    const mark = await caret.evaluate((el) => {
+      const before = getComputedStyle(el, '::before');
+      return { mask: before.maskImage, width: before.width, height: before.height, font: getComputedStyle(el).fontSize };
+    });
+    expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
+    expect([mark.width, mark.height]).toEqual(['16px', '16px']);
+    expect(mark.font).toBe('0px');
+    // The 28px row: a 20px line and 4px padding.
+    expect((await serviceRow(page, 'SQS').boundingBox())!.height).toBeCloseTo(28, 0);
+  });
+
+  test('in forced colors a row caret keeps the system text color', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    const { ink, text } = await serviceRow(page, 'SQS').locator('.api-sidebar-caret').evaluate((el) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'CanvasText';
+      document.body.appendChild(probe);
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      return { ink: getComputedStyle(el, '::before').backgroundColor, text: value };
+    });
+    expect(ink).toBe(text);
+  });
+
   test('the rail lists Services first with its glyph; selecting it shows one A to Z list with counts', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' });
     const services = rail(page).getByRole('button', { name: 'Services' });

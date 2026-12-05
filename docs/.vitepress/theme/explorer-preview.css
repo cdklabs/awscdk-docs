@@ -334,8 +334,8 @@ html[data-explorer-preview="on"] .favorites-empty {
  * and level tags come from api-sidebar.css unchanged. The rules here are what differs: the quieter
  * `--explorer-sub` ink on everything but the fold row names and the active row, the counts at the right edge, the
  * part sub-headings, the mono module rows and the tag space on untagged construct rows. The Framework view adds
- * its library headings and the two-line module rows. Below 960px the rows are drawer rows like the preview-off
- * tree's and take the 44px height from responsive.css.
+ * its library headings and the two-line module rows. Below 960px a one-line row is 44px: 12px padding from the
+ * phone rule below around the 20px line, with responsive.css's 44px minimum as the floor.
  */
 
 /* The Locate current page label at rest takes the same quiet ink in every list view (8.76:1 light, 7.48:1 dark on
@@ -370,30 +370,14 @@ html[data-explorer-preview="on"] {
 
 /* The caret is the Lucide `chevron-right`, painted by CSS only in the preview: the `›` stays in the markup
    (aria-hidden) for the preview-off sidebar and is hidden here with a 0 font size. The box keeps the first text
-   line's height, its 16px width, the open rotation and its transition. */
+   line's height, its 16px width, the open rotation and its transition. The chevron itself is declared in
+   glyphs.css. */
 html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   font-size: 0;
   line-height: 0;
   height: calc(var(--density-sidebar-font) * var(--density-sidebar-line));
 }
 
-html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::before {
-  content: "";
-  width: 16px;
-  height: 16px;
-  background-color: currentColor;
-  --glyph: url("lucide-static/icons/chevron-right.svg");
-  mask: var(--glyph) center / contain no-repeat;
-  -webkit-mask: var(--glyph) center / contain no-repeat;
-}
-
-/* Forced colors flatten the mask's background color, so the caret paints in the system text color. */
-@media (forced-colors: active) {
-  html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::before {
-    forced-color-adjust: none;
-    background-color: CanvasText;
-  }
-}
 
 /* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service and fold row
    names keep `--vp-c-text-1` from the group rule, the active row keeps its accent, hover keeps brand-1. */

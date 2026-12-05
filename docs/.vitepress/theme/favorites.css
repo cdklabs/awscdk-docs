@@ -573,8 +573,9 @@
 
 /* Below the sidebar-drawer breakpoint the ⋯ button is always shown and the x
    is gone, so a removal goes through the menu. The buttons grow from 24 to
-   28px and take their 40px touch area from a transparent overlay, so what the
-   reader sees stays as it is on desktop. */
+   28px and take a larger touch area from a transparent overlay (44px for the
+   ⋯ button, the height of a row), so what the reader sees stays as it is on
+   desktop. */
 @media (max-width: 959px) {
   .favorites-grouped .favorites-actions {
     opacity: 1;
@@ -597,10 +598,9 @@
     position: relative;
   }
 
-  /* `-6px` top and bottom on a 28px button reaches the row's own 40px and no
-     further. A 44px area would reach 2px into the rows either side, and the
-     later row in the DOM would win that band, so a finger at the bottom of one
-     row would open the next row's menu. */
+  /* `-6px` top and bottom on a 28px button gives these header buttons a 40px
+     area. A taller one would reach into the 44px rows next to them, and the
+     later element in the DOM would win that band. */
   .favorites-grouped .favorites-new-group::before,
   .favorites-grouped .favorites-undo::before {
     content: '';
@@ -610,8 +610,9 @@
 
   /* The ⋯ button sits 2px from the row link and the group toggle, so its own
      overlay stops at that gap on the left. Reaching 8px there would put a tap
-     on the end of the link, or of the toggle, into the menu instead. */
-  /* `-8px` top and bottom on the 28px button reaches the 44px row and no further. */
+     on the end of the link, or of the toggle, into the menu instead. `-8px` top
+     and bottom on the 28px button fills the 44px row and goes no further, so a
+     finger at the edge of one row never opens the next row's menu. */
   .favorites-grouped .favorites-actions::before {
     content: '';
     position: absolute;
