@@ -60,8 +60,8 @@ const project = new CdkTypeScriptProject({
   // Combined deploy + release workflow: the GitHub release is only created after the site has been published,
   // so a version tag can never point at unpublished docs. The docs build and publish jobs are added below.
   releaseWorkflowName: 'deploy-and-release',
-  // Deploy once a day, a few hours after the nightly cdk-version-check PR usually merges, instead of on every push
-  // to main. Manual dispatch stays for an off-schedule deploy.
+  // Deploy once a day, a few hours after the nightly cdk-version-check PR usually merges.
+  // Manual dispatch deploys off schedule.
   releaseTrigger: release.ReleaseTrigger.scheduled({ schedule: '0 10 * * *' }),
   minMajorVersion: 1,
 
