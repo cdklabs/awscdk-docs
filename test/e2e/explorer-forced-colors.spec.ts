@@ -1,0 +1,117 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { QUEUE_PAGE } from './fixture.js';
+
+const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+
+async function dismissConsent(page: Page) {
+  const accept = page.getByRole('button', { name: 'Accept' });
+  if (await accept.count()) await accept.first().click();
+}
+
+async function open(page: Page, stored: Record<string, string> = {}) {
+  await page.addInitScript((entries) => {
+    for (const [key, value] of Object.entries(entries as Record<string, string>)) window.localStorage.setItem(key, value);
+  }, stored);
+  await page.goto(QUEUE_PAGE);
+  await dismissConsent(page);
+}
+
+const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
+
+const systemInk = (page: Page, name: 'ButtonText' | 'CanvasText') =>
+  page.evaluate((color) => {
+    const probe = document.createElement('span');
+    probe.style.color = color;
+    document.body.appendChild(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, name);
+
+const expectSystemInk = async (page: Page, locator: Locator, system: 'ButtonText' | 'CanvasText', what: string) => {
+  const [ink, expected] = await Promise.all([
+    locator.evaluate((el) => getComputedStyle(el).backgroundColor),
+    systemInk(page, system),
+  ]);
+  expect(ink, `${what} paints in ${system}`).toBe(expected);
+};
+
+const expectInkOf = async (icon: Locator, text: Locator, what: string) => {
+  const [ink, label] = await Promise.all([
+    icon.evaluate((el) => getComputedStyle(el).backgroundColor),
+    text.evaluate((el) => getComputedStyle(el).color),
+  ]);
+  expect(ink, `${what} paints in the text color beside it`).toBe(label);
+};
+
+test.describe('Explorer icons in forced colors', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('the icons paint in their text color', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await expect(rail(page)).toBeVisible();
+
+    // A mask paints through background-color, which forced colors flattens to the canvas. Each glyph takes the
+    // system color of the text beside it: ButtonText inside a button, CanvasText next to plain text.
+    for (const name of ['Services', 'Framework', 'Packages', 'Favorites']) {
+      const button = rail(page).getByRole('button', { name });
+      await expectInkOf(button.locator('.explorer-rail-icon'), button.locator('.explorer-rail-label'), `${name} rail icon`);
+    }
+    await expectInkOf(page.locator('.nav-filter-icon'), page.locator('.nav-filter-input'), 'the search icon');
+    await expectSystemInk(page, page.locator('.nav-filter-icon'), 'CanvasText', 'the search icon');
+    await expectSystemInk(page, page.locator('.filter-settings-glyph'), 'ButtonText', 'the Filter settings icon');
+    await expectInkOf(
+      page.locator('.jump-to-current-glyph'),
+      page.locator('.sidebar-jump-current-text'),
+      'the Locate current page icon',
+    );
+
+    // The clear glyph only renders once the filter has text.
+    await page.locator('.nav-filter-input').fill('queue');
+    await expect(page.locator('.nav-filter-clear-glyph')).toBeVisible();
+    await expectSystemInk(page, page.locator('.nav-filter-clear-glyph'), 'ButtonText', 'the clear icon');
+
+    // The settings gear and the theme picker glyphs live in the nav panel.
+    await page.locator('.VPNavBar .settings-trigger').click();
+    const panel = page.locator('#settings-menu-panel');
+    await expect(panel).toBeVisible();
+    await expectSystemInk(page, page.locator('.settings-gear'), 'ButtonText', 'the settings gear');
+    for (const icon of await panel.locator('.theme-picker-icon').all()) {
+      await expectSystemInk(page, icon, 'ButtonText', 'a theme picker icon');
+    }
+    await expectSystemInk(page, panel.locator('.theme-picker-group-glyph'), 'CanvasText', 'the theme picker group glyph');
+
+    // The floating control appears once the page is scrolled.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const backToTop = page.getByRole('button', { name: 'Back to top' });
+    await expect(backToTop).toBeVisible();
+    await expectSystemInk(page, backToTop.locator('.back-to-top-glyph'), 'ButtonText', 'the back-to-top icon');
+
+    // The same system colors hold in a dark forced-colors theme.
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+    for (const name of ['Services', 'Framework', 'Packages', 'Favorites']) {
+      const button = rail(page).getByRole('button', { name });
+      await expectInkOf(button.locator('.explorer-rail-icon'), button.locator('.explorer-rail-label'), `${name} rail icon`);
+    }
+    await expectSystemInk(page, page.locator('.nav-filter-icon'), 'CanvasText', 'the search icon in dark forced colors');
+  });
+
+  test('the phone Views button icon follows its label', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+    await page.setViewportSize({ width: 375, height: 800 });
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const icon = page.locator('.explorer-views-icon');
+    await expect(icon).toBeVisible();
+    await expectInkOf(icon, page.locator('.explorer-views-label'), 'the Views button icon');
+  });
+
+  test('the filter and Locate icons keep their ink with the preview off', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page);
+    await expect(page.locator('.nav-filter-icon'), 'the search icon renders with the preview off').toBeVisible();
+    await expectSystemInk(page, page.locator('.nav-filter-icon'), 'CanvasText', 'the search icon with the preview off');
+    await expect(page.locator('.jump-to-current-glyph'), 'the Locate icon renders with the preview off').toBeVisible();
+    await expectSystemInk(page, page.locator('.jump-to-current-glyph'), 'ButtonText', 'the Locate icon with the preview off');
+  });
+});
