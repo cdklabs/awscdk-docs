@@ -137,7 +137,8 @@ of **90** (`minScore: 0.9`) and a **combined 400KB gzipped JS+CSS** budget per p
 - **Depend on `lighthouse` directly** (`^13.4.0`), not `@lhci/cli`. lhci pins Lighthouse
   to an exact stale version (12.x) with no override escape, and the gate already
   re-implemented almost everything lhci offered. Lighthouse upgrades are now ordinary
-  dependency bumps. Lighthouse 13 requires Node `>= 22.19`; CI pins `node-version: 22`.
+  dependency bumps. Lighthouse's Node.js requirement must stay within the repo's Node.js floor,
+  which the gate's workflow runs.
   Scores are not comparable across the 12→13 boundary.
 - **Audit the e2e fixture, not the full site.** The budget under test is the shared theme
   JS/CSS every page loads identically, so a representative handful measures the same

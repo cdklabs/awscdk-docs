@@ -113,7 +113,7 @@
     "htmlparser2": "^12.0.0",
     "jest": "^30.5.2",
     "jest-junit": "^17",
-    "license-checker-rseidelsohn": "^4",
+    "license-checker-rseidelsohn": "^5.0.1",
     "lighthouse": "^13.6.0",
     "projen": "^0.105.15",
     "ts-jest": "^29.4.15",
@@ -133,6 +133,10 @@
   },
   "overrides": {
     "@sentry/node": "file:projenrc/stubs/sentry-node"
+  },
+  "engines": {
+    "node": ">= 24.0.0",
+    "npm": ">= 11"
   },
   "devEngines": {
     "packageManager": {
