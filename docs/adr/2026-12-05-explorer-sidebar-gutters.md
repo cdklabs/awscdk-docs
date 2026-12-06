@@ -28,7 +28,9 @@ in `explorer-preview.css`.
   The list column is 288px.
 - **1440px and up.** The left padding is `calc(max(16px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2 - 16px))
   + 72px)`. Both the floor and the term inside it drop by 16px, so the list starts 16px after the rail's right edge at
-  every width, including where the layout is centered.
+  every width, including where the layout is centered. *Superseded — see
+  [rail at the window edge](./2026-12-06-explorer-rail-at-window-edge.md): the rail is at x=0 and the left padding is
+  88px at every width.*
 - **Drawer, below 960px.** `.VPSidebar` has 16px of left and right padding. Its top and bottom padding stay 32px and
   96px. At a 375px viewport the list column is 279px. *Superseded below 600px — see
   [full-width drawer](./2026-12-05-explorer-drawer-full-width.md): the drawer is the full viewport width, so the list
@@ -50,7 +52,8 @@ in `explorer-preview.css`.
   Every list row starts 16px further left and ends 16px further right.
 - At 1920px the wide tier raises the layout width to 1920px, so the rail is back at the viewport edge and the left
   padding is 88px, as at 1280px. Above that both grow with the margin: at 2560px the rail starts at 320px and the list
-  at 408px.
+  at 408px. *Superseded — see [rail at the window edge](./2026-12-06-explorer-rail-at-window-edge.md): the rail is at
+  x=0 and the list at x=88 at every width.*
 - 12px gutters, a 296px list, were measured the same way: 14.8% and 13.6% of the rows wrapped at 1280px. The
   two extra points did not justify them. 16px keeps the selected row's tint clear of the rail's border and leaves room
   for a classic scrollbar, which takes its width from the list today and after.

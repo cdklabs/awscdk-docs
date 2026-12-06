@@ -479,42 +479,39 @@ test.describe('explorer preview on desktop', () => {
     await page.mouse.click(700, 300);
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
   });
-  test('at 1600px the rail sits where the sidebar content used to start and the tree starts 16px after it', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1600, height: 900 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
-    const box = await rail(page).boundingBox();
-    expect(box!.x).toBe(80);
-    expect(box!.width).toBe(72);
-    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '168px');
-    const tree = await page.locator('.VPSidebar .api-sidebar').boundingBox();
-    expect(tree!.x).toBe(168);
-  });
-
-  // The rail's left edge and the sidebar's left padding at each width; the list column sits between 16px gutters.
-  // From 1920px the wide tier raises the layout width to 1920px, so the rail is back at the viewport edge there.
-  for (const { width, railLeft, paddingLeft } of [
-    { width: 1280, railLeft: 0, paddingLeft: 88 },
-    { width: 1440, railLeft: 0, paddingLeft: 88 },
-    { width: 1600, railLeft: 80, paddingLeft: 168 },
-    { width: 1920, railLeft: 0, paddingLeft: 88 },
-    { width: 2560, railLeft: 320, paddingLeft: 408 },
+  // The rail and the sidebar do not follow the centered layout: at every desktop width the rail is at x=0, the sidebar
+  // is 392px wide at x=0 and the list column sits between 16px gutters. The page is centered in the space to the right.
+  for (const { width, column } of [
+    { width: 960, column: null },
+    { width: 1280, column: null },
+    { width: 1440, column: { x: 456, width: 664 } },
+    { width: 1536, column: { x: 492, width: 688 } },
+    { width: 1728, column: { x: 588, width: 688 } },
+    { width: 1920, column: { x: 532, width: 992 } },
+    { width: 2048, column: null },
+    { width: 2560, column: { x: 852, width: 992 } },
   ]) {
-    test(`at ${width}px the list column is 288px wide between 16px gutters`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+    test(`at ${width}px the rail is at the window edge and the list column is 288px wide between 16px gutters`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
       await open(page, { [PREVIEW_KEY]: 'on' });
       const sidebar = page.locator('.VPSidebar');
-      await expect(sidebar).toHaveCSS('padding-left', `${paddingLeft}px`);
+      await expect(sidebar).toHaveCSS('padding-left', '88px');
       await expect(sidebar).toHaveCSS('padding-right', '16px');
       const railBox = (await rail(page).boundingBox())!;
-      expect(railBox.x).toBe(railLeft);
+      expect(railBox.x).toBe(0);
       expect(railBox.width).toBe(72);
       const sidebarBox = (await sidebar.boundingBox())!;
+      expect(sidebarBox.x).toBe(0);
+      expect(sidebarBox.width).toBe(392);
       const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
-      expect(list.x).toBe(railBox.x + railBox.width + 16);
+      expect(list.x).toBe(88);
       expect(list.width).toBe(288);
       expect(sidebarBox.x + sidebarBox.width - (list.x + list.width)).toBe(16);
+      // The pixel at the window's left edge below the top bar is the rail, not a band of sidebar background.
+      expect(await page.evaluate(() => !!document.elementFromPoint(2, 400)?.closest('.ExplorerRail'))).toBe(true);
+      if (column) expect(await boxOf(page.locator('.VPDoc .content-container'))).toMatchObject(column);
     });
   }
 
@@ -537,7 +534,8 @@ test.describe('explorer preview on desktop', () => {
   // Chromium hides scrollbars, so the gutter has no width here: the test checks the reservation and the 32px gap.
   for (const { width, railLeft, paddingLeft } of [
     { width: 1280, railLeft: 0, paddingLeft: 104 },
-    { width: 1600, railLeft: 80, paddingLeft: 184 },
+    { width: 1600, railLeft: 0, paddingLeft: 104 },
+    { width: 2560, railLeft: 0, paddingLeft: 104 },
   ]) {
     test(`in forced colors at ${width}px the list keeps a 32px gap after the rail`, async ({ page }) => {
       await page.emulateMedia({ forcedColors: 'active' });
@@ -644,20 +642,28 @@ test.describe('explorer preview collapse toggle', () => {
     expect((await boxOf(page.locator('.VPDoc .content-container')))).toMatchObject({ x: 456, width: 504 });
   });
 
-  for (const [width, x, columnWidth, areaX] of [
-    [1440, 284, 688, 72],
-    [1600, 364, 688, 152],
-    [1920, 372, 992, 72],
+  // Collapsed, the rail stays at x=0 and the page area starts at its right edge, with the content column centered in
+  // the space to the right of the rail up to its cap.
+  for (const [width, x, columnWidth] of [
+    [960, null, null],
+    [1280, null, null],
+    [1440, 284, 688],
+    [1536, 332, 688],
+    [1600, 364, 688],
+    [1728, 428, 688],
+    [1920, 372, 992],
+    [2048, null, null],
+    [2560, 692, 992],
   ] as const) {
-    test(`collapsed at ${width}px the content column is ${columnWidth}px wide`, async ({ page }) => {
+    test(`collapsed at ${width}px the rail is at the window edge and the page starts after it`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
-      expect(await boxOf(page.locator('.VPDoc .content-container'))).toMatchObject({ x, width: columnWidth });
-      expect((await boxOf(page.locator('.VPDoc')))!.x).toBe(areaX);
-      // The page starts at the rail's actual right edge, so the copies of the rail's left-edge formula cannot drift.
       const railBox = await boxOf(rail(page));
+      expect(railBox.x).toBe(0);
       expect((await boxOf(page.locator('.VPDoc'))).x).toBe(railBox.x + railBox.width);
-      expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe(`${areaX + 24}px`);
+      if (x !== null) expect(await boxOf(page.locator('.VPDoc .content-container'))).toMatchObject({ x, width: columnWidth });
+      expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('96px');
+      expect(await page.evaluate(() => !!document.elementFromPoint(2, 400)?.closest('.ExplorerRail'))).toBe(true);
     });
   }
 

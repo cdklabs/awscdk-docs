@@ -48,9 +48,21 @@
   }
 }
 
+/* The rail and the sidebar do not follow the centered layout: from 1440px VitePress widens the sidebar by the
+   centering offset and pads the page by it, so with the preview on the sidebar keeps its 392px at x=0 and the page
+   is centered in the space to its right. */
 @media (min-width: 1440px) {
   html[data-explorer-preview="on"] .VPSidebar {
-    padding-left: calc(max(16px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2 - 16px)) + 72px);
+    width: var(--vp-sidebar-width);
+  }
+
+  html[data-explorer-preview="on"] .VPContent.has-sidebar {
+    padding-left: var(--vp-sidebar-width);
+    padding-right: 0;
+  }
+
+  html[data-explorer-preview="on"] .site-footer.has-sidebar {
+    padding-left: calc(var(--vp-sidebar-width) + 24px);
   }
 }
 
@@ -58,12 +70,6 @@
 @media (forced-colors: active) and (min-width: 960px) {
   html[data-explorer-preview="on"] .VPSidebar {
     padding-left: 104px;
-  }
-}
-
-@media (forced-colors: active) and (min-width: 1440px) {
-  html[data-explorer-preview="on"] .VPSidebar {
-    padding-left: calc(max(32px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2)) + 72px);
   }
 }
 
@@ -151,17 +157,12 @@ html[data-explorer-preview="on"] .favorites-empty {
   color: var(--explorer-sub);
 }
 
-/* The rail. Left edge: where the sidebar's content starts today, less the 32px the sidebar pads it by,
-   so extra width at 1440px and up lands to the left of the rail as it does to the left of the sidebar. */
-.ExplorerRailRoot {
-  --explorer-rail-left: max(0px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px));
-}
-
+/* The rail sits at the window's left edge at every width; it does not follow the centered layout. */
 .ExplorerRail {
   position: fixed;
   top: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height));
   bottom: 0;
-  left: var(--explorer-rail-left);
+  left: 0;
   z-index: 10;
   display: flex;
   flex-direction: column;
@@ -366,17 +367,24 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPContent.has-sidebar {
-    padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px);
+    padding-left: 72px;
   }
 
   /* From 960px to 1279px VitePress's local nav bar (the "On this page" dropdown) keeps the sidebar's width as its left
-     padding; the rail's left offset is 0 below 1280px, so the bar follows the page to the rail's edge. */
+     padding; the rail is at x=0, so the bar follows the page to the rail's edge. */
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPLocalNav.has-sidebar {
     padding-left: 72px;
   }
 
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .site-footer.has-sidebar {
-    padding-left: calc(max(0px, (100% - (var(--vp-layout-max-width) - 64px)) / 2 - 32px) + 72px + 24px);
+    padding-left: calc(72px + 24px);
+  }
+}
+
+/* From 1440px the page is centered in the space right of the rail, so VitePress's right-hand centering offset goes. */
+@media (min-width: 1440px) {
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPContent.has-sidebar {
+    padding-right: 0;
   }
 }
 

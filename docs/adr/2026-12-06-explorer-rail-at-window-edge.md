@@ -1,0 +1,50 @@
+# Explorer Preview: The Rail Stays At The Window's Left Edge
+
+## Status
+
+Accepted
+
+## Context
+
+With the Explorer preview on, the 72px view rail is meant to sit at the left edge of the window
+([rail ADR](./2026-11-26-explorer-preview-rail.md)). VitePress centers the page in `--vp-layout-max-width` (1440px, and
+1920px from 1920px up). From 1440px up it widens `.VPSidebar` by the centering offset
+`(100% - (var(--vp-layout-max-width) - 64px)) / 2` and pads `.VPContent.has-sidebar` by it on both sides, so the
+sidebar's content starts where the centered column starts.
+
+The rail copied that offset (`--explorer-rail-left`), the 1440px `.VPSidebar` left padding grew by it
+([sidebar gutters](./2026-12-05-explorer-sidebar-gutters.md)), and the collapsed page padded by it
+([collapse ADR](./2026-12-05-explorer-collapse-list-column.md)). Between 1441px and 1919px, and above 1920px, the rail
+therefore floated right by `(width - 1376px) / 2 - 32px` (or `(width - 1856px) / 2 - 32px`): 48px at 1536px, 144px at
+1728px, 320px at 2560px. Open, an empty strip of sidebar background showed to its left. Collapsed, the page background
+showed there and the rail looked pasted onto the page. At 1440px and below, and at exactly 1920px, the offset is 0, so
+the problem did not show at the widths that had been checked.
+
+## Decision
+
+The rail and the sidebar do not follow the centered layout. Every rule keys on `html[data-explorer-preview="on"]` in
+`explorer-preview.css`.
+
+- **The rail.** `.ExplorerRail` has `left: 0` at every width. `--explorer-rail-left` is gone.
+- **Open, 1440px and up.** `.VPSidebar` is `var(--vp-sidebar-width)` (392px) wide at x=0, and its left padding is the
+  88px it has from 960px (104px in forced colors), so the list column starts at x=88 and is 288px wide.
+  `.VPContent.has-sidebar` pads left by the sidebar width and right by 0, so the page is centered in the space to the
+  right of the sidebar, up to its caps (688px, or 992px from 1920px). The footer pads left by the sidebar width plus
+  24px.
+- **Collapsed, 960px and up.** `.VPContent.has-sidebar` pads left by 72px, the rail's right edge, and from 1440px right
+  by 0, so the page is centered in the space right of the rail. The footer pads left by 96px. The `.VPLocalNav` rule
+  stays.
+- **Unchanged.** Below 960px, forced colors apart from the removed 1440px rule, the top bar and its 392px title lane,
+  the list column's 288px width and the 16px gutters.
+
+## Consequences
+
+- At every desktop width, open or collapsed, the pixel at the window's left edge below the top bar is the rail.
+- Open, the page column at 1536, 1728 and 2560px starts at x=492, 588 and 852; collapsed, at 332, 428 and 692. At
+  1536px and wider, collapsing leaves the page column where it was, so the page does not jump.
+- At 1440px and below, and at 1920px, nothing moves.
+- The top bar's logo and controls still follow the centered layout. Moving them is out of scope here.
+- This record supersedes the rail-position wording of the
+  [collapse ADR](./2026-12-05-explorer-collapse-list-column.md) (the page padded by the rail's left edge plus 72px)
+  and the 1440px-and-up left padding of the [sidebar gutters ADR](./2026-12-05-explorer-sidebar-gutters.md), with its
+  consequence that the rail starts at 320px at 2560px.
