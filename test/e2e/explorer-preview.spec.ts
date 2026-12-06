@@ -2050,7 +2050,8 @@ test.describe('explorer preview Framework view', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
     await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
     await locate(page).click();
-    await rail(page).getByRole('button', { name: 'Services' }).click();
+    // A click that does not move focus, so only the view change can end the press.
+    await rail(page).getByRole('button', { name: 'Services' }).dispatchEvent('click');
     expect(release).toBeDefined();
     // Wait for the held request to end, so the fixed wait below only covers what runs after it.
     const ended = page.waitForEvent('requestfinished', (request) => /\/api-sidebar\/chunks\/constructs\./.test(request.url()));
@@ -2075,8 +2076,10 @@ test.describe('explorer preview Framework view', () => {
     });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
     await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
-    await locate(page).click();
+    // The press starts with focus in the filter box and leaves it there, so only the filter can end the press.
     const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.focus();
+    await locate(page).dispatchEvent('click');
     await filter.fill('default');
     expect(release).toBeDefined();
     // Wait for the held request to end, so the fixed wait below only covers what runs after it.
@@ -2734,7 +2737,8 @@ test.describe('explorer preview Framework view', () => {
     hold = true;
     await locate(page).click();
     await expect.poll(() => release !== undefined).toBe(true);
-    await rail(page).getByRole('button', { name: 'Services' }).click();
+    // A click that does not move focus, so only the view change can end the press.
+    await rail(page).getByRole('button', { name: 'Services' }).dispatchEvent('click');
     // The held fetch fails after the reader moved on: the press ends without touching the view.
     // Wait for the held request to end, so the fixed wait below only covers what runs after it.
     const ended = page.waitForEvent('requestfailed', (request) => /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/.test(request.url()));
