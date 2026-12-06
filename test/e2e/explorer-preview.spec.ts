@@ -2739,10 +2739,11 @@ test.describe('explorer preview Framework view', () => {
     await expect.poll(() => release !== undefined).toBe(true);
     // A click that does not move focus, so only the view change can end the press.
     await rail(page).getByRole('button', { name: 'Services' }).dispatchEvent('click');
-    // The held fetch fails after the reader moved on: the press ends without touching the view.
+    // The held fetch lands after the reader moved on. The page now has a Packages row and is in no service, so only
+    // the check after the fetch keeps the press from switching to Packages.
     // Wait for the held request to end, so the fixed wait below only covers what runs after it.
-    const ended = page.waitForEvent('requestfailed', (request) => /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/.test(request.url()));
-    release!(true);
+    const ended = page.waitForEvent('requestfinished', (request) => /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/.test(request.url()));
+    release!(false);
     await ended;
     await page.waitForTimeout(400);
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
