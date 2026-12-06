@@ -15,6 +15,7 @@ import {
   normalizePath,
   preOpenedRootKeys,
   retainedGroupKeys,
+  locateOutsideView,
   serviceForPath,
   serviceNodes,
   servicesViewTree,
@@ -992,6 +993,14 @@ describe('Services view', () => {
     expect(serviceForPath(skeleton, 'v2/docs/constructs.Construct', DOCS)).toBeUndefined();
     expect(serviceForPath(skeleton, 'v2/docs/aws-cdk-lib.Stack', DOCS)).toBeUndefined();
     expect(serviceForPath(skeleton, 'v2/', DOCS)).toBeUndefined();
+  });
+
+  test('Locate current page leaves the Services view for a page in no service, and stays for a page in one', () => {
+    const outside = (path: string) => locateOutsideView('services', skeleton, [], path, 'v2/docs/', () => true);
+    expect(outside('v2/docs/aws-cdk-lib.aws_s3.Bucket')).toBe(false);
+    expect(outside('v2/docs/aws-cdk-lib.aws_eks_v2.Cluster')).toBe(false);
+    expect(outside('v2/docs/constructs.Construct')).toBe(true);
+    expect(outside('v2/docs/aws-cdk-lib.Stack')).toBe(true);
   });
 
   test('the active page opens its service and, inside Types, its kind group', () => {

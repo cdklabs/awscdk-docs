@@ -43,13 +43,21 @@ describe('JumpToCurrent control', () => {
   test('only renders on API pages and publishes through the shared signal', () => {
     // Inert outside /api/ like the API sidebar itself.
     expect(component).toContain('activePath.value.startsWith(API_ROOT.replace(/^\\//, ""))');
-    expect(component).toContain('requestJumpToCurrent()');
+    expect(component).toContain('@click="requestJumpToCurrent"');
+  });
+
+  test('is always live: no dimmed state, no tooltip, and a polite line that speaks a view switch', () => {
+    expect(component).not.toContain('aria-disabled');
+    expect(component).not.toContain('aria-describedby');
+    expect(component).not.toContain('role="tooltip"');
+    expect(component).not.toContain('not-allowed');
+    expect(component).toContain('role="status" aria-live="polite">{{ jumpToCurrentSwitchNote }}</span>');
   });
 });
 
 describe('ApiSidebar jump handling', () => {
   test('watches the shared request signal', () => {
-    expect(sidebar).toMatch(/import \{ jumpToCurrentRequest, jumpToCurrentUnavailable[^}]*\} from "\.\/sidebar-jump"/);
+    expect(sidebar).toMatch(/import \{ jumpToCurrentRequest, jumpToCurrentSwitchNote \} from "\.\/sidebar-jump"/);
     expect(sidebar).toContain('watch(jumpToCurrentRequest,');
   });
 
@@ -62,6 +70,27 @@ describe('ApiSidebar jump handling', () => {
     expect(watcher).toContain('syncActive()');
     expect(watcher).toContain('scrollActiveIntoView(container)');
     expect(watcher).toContain('active.focus({ preventScroll: true })');
+  });
+
+  test('a page outside the showing Explorer view switches to Packages, says so, and then locates the row', () => {
+    const watcher = sidebar.slice(sidebar.indexOf('watch(jumpToCurrentRequest,'));
+    const outside = watcher.indexOf('if (!pageOutsideView()) return locateActive();');
+    expect(outside).toBeGreaterThan(-1);
+    const rest = watcher.slice(outside, watcher.indexOf('function locateActive'));
+    // The switch is the normal one (stored, and the rail button follows), the note is set, and the row is
+    // located only after the view has rendered.
+    expect(rest.indexOf('setExplorerView("packages")')).toBeGreaterThan(-1);
+    expect(rest.indexOf('jumpToCurrentSwitchNote.value = "Shown in Packages"')).toBeGreaterThan(rest.indexOf('setExplorerView'));
+    expect(rest.indexOf('await nextTick()')).toBeGreaterThan(rest.indexOf('Shown in Packages'));
+    expect(rest.lastIndexOf('locateActive()')).toBeGreaterThan(rest.indexOf('await nextTick()'));
+    // Nothing disables the request any more.
+    expect(sidebar).not.toContain('jumpToCurrentUnavailable');
+  });
+
+  test('the switch note is empty at rest: cleared on a navigation, on a view picked on the rail and on a Locate that stays', () => {
+    expect(sidebar).toMatch(/watch\(activePath, \(next, prev\) => \{\n  jumpToCurrentSwitchNote\.value = "";/);
+    expect(sidebar).toMatch(/watch\(explorerView, \(view\) => \{\n  if \(view !== "packages"\) jumpToCurrentSwitchNote\.value = "";/);
+    expect(sidebar).toMatch(/watch\(jumpToCurrentRequest, async \(\) => \{[^]*?jumpToCurrentSwitchNote\.value = "";/);
   });
 
   test('the reveal is duration-pinned, not delegated to native smooth scroll', () => {

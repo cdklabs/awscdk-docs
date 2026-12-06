@@ -10,17 +10,15 @@ import {
   chunkNames,
   filterSidebarTree,
   frameworkChunks,
-  frameworkListFailed,
   frameworkViewTree,
   isUnloadedChunk,
   groupKeys,
   loadApiSidebar,
+  locateOutsideView,
   normalizePath,
-  packagesLocateUnavailable,
   packagesViewTree,
   preOpenedRootKeys,
   retainedGroupKeys,
-  serviceForPath,
   servicesViewTree,
   treeHasLink,
   unloadedChunkForKey,
@@ -41,7 +39,7 @@ import { explorerPreview, explorerView, setExplorerView } from "./explorer-previ
 import { filterResultStatus, filterSettings, initFilterSettings } from "./explorer-filter-settings";
 import { filterWords, moreResults } from "./explorer-filter-results";
 import { sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
-import { jumpToCurrentRequest, jumpToCurrentUnavailable, jumpToCurrentUnavailableReason } from "./sidebar-jump";
+import { jumpToCurrentRequest, jumpToCurrentSwitchNote } from "./sidebar-jump";
 import { animateScrollTop } from "./smooth-scroll";
 import { enclosingStickyHeight, StickyHeadings } from "./sidebar-sticky";
 import { createCollapseMemory, effectiveExpanded, EXPANDED_STORE_KEY } from "./sidebar-collapse";
@@ -912,65 +910,6 @@ watch([navStyle, servicesView, frameworkView, packagesView], () => {
   });
 });
 
-// "Locate current page" has a target only when the showing list view can show
-// the page: in the Services view a page in no service (framework, `constructs`)
-// dims the control; in the Framework view a page that is no row of it. A page a
-// Framework chunk owns waits for every Framework chunk to settle, loaded or
-// failed (a module row renders only once `aws-cdk-lib` is here), so it never
-// flashes dimmed and a failed chunk leaves no live control with nothing to
-// locate; a page no Framework chunk owns (a service page) is dimmed at once. In
-// the Packages view a page no chunk owns, or one its loaded chunk has no row
-// for, dims it. In the API and Favorites views the control is always live.
-watch(
-  [
-    servicesView,
-    frameworkView,
-    packagesView,
-    status,
-    activePath,
-    serviceTree,
-    frameworkTree,
-    packagesTree,
-    failedChunks,
-  ],
-  () => {
-    // Every branch starts from the plain reason; only the Framework branch has a failed list to name.
-    jumpToCurrentUnavailableReason.value = "not-in-view";
-    if (status.value !== "ready") {
-      jumpToCurrentUnavailable.value = false;
-    } else if (servicesView.value) {
-      jumpToCurrentUnavailable.value =
-        serviceForPath(serviceTree.value, activePath.value, DOCS_PREFIX) === undefined;
-    } else if (frameworkView.value) {
-      const names = frameworkChunks(serviceTree.value);
-      const owner = chunkForPath(serviceTree.value, activePath.value, DOCS_PREFIX);
-      const settled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);
-      const pending = owner !== undefined && names.includes(owner) && !names.every(settled);
-      jumpToCurrentUnavailable.value = !pending && !treeHasLink(frameworkTree.value, activePath.value, base.value);
-      // A Framework page whose row depends on a failed chunk is in the view; its list is what is missing, and the
-      // tooltip says so. A scoped package's page is in no part of the view, so for it the plain reason stays.
-      if (frameworkListFailed(serviceTree.value, activePath.value, DOCS_PREFIX, failedChunks.value)) {
-        jumpToCurrentUnavailableReason.value = "list-failed";
-      }
-    } else if (packagesView.value) {
-      // Every page of the tree is a row of the Packages view; only an overview page no sidebar lists is not. A page
-      // no chunk owns is in no row. Until the page's own chunk is here (it is fetched on load), or after its fetch
-      // failed, the control stays live, so a page that has a row never flashes the dimmed state.
-      jumpToCurrentUnavailable.value = packagesLocateUnavailable(
-        serviceTree.value,
-        packagesTree.value,
-        activePath.value,
-        DOCS_PREFIX,
-        (name) => chunkItems.has(name),
-        base.value,
-      );
-    } else {
-      jumpToCurrentUnavailable.value = false;
-    }
-  },
-  { immediate: true },
-);
-
 // Fetches one chunk again, clearing its failure first: a package heading's own
 // rows, or an open module row (its Try again, or a reopen after a failure). The
 // line goes back to loading first, so a repeat failure is a change the live line
@@ -1017,7 +956,7 @@ onMounted(() => {
   ensureLoaded();
 });
 onUnmounted(() => {
-  jumpToCurrentUnavailable.value = false;
+  jumpToCurrentSwitchNote.value = "";
   window.removeEventListener("popstate", onPopState);
   sticky.detach();
   if (packageCooldown !== undefined) clearTimeout(packageCooldown);
@@ -1040,9 +979,45 @@ watch(filtering, (active) => {
   // made in the filtered view so the pre-filter tree comes back exactly.
   filterCollapsed.value = new Set();
 });
-// "Locate current page": unfold and reveal an off-screen entry, or flash an entry that is already visible.
-watch(jumpToCurrentRequest, () => {
-  if (!isApi.value || status.value !== "ready" || jumpToCurrentUnavailable.value) return;
+// A chunk is settled once it is loaded or its fetch failed.
+const chunkSettled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);
+// Whether the page is outside the showing list view: a page in no service in Services, a page that is no row of
+// Framework in Framework. Packages lists every page that has a row, and the other views have nowhere to go.
+function pageOutsideView(): boolean {
+  const view = servicesView.value ? "services" : frameworkView.value ? "framework" : undefined;
+  if (!view) return false;
+  return locateOutsideView(
+    view,
+    serviceTree.value,
+    frameworkTree.value,
+    activePath.value,
+    DOCS_PREFIX,
+    chunkSettled,
+    base.value,
+  );
+}
+// "Locate current page": unfold and reveal an off-screen entry, or flash an entry that is already visible. A page
+// outside the showing Explorer view switches to Packages first and then locates the row there.
+watch(jumpToCurrentRequest, async () => {
+  if (!isApi.value || status.value !== "ready") return;
+  jumpToCurrentSwitchNote.value = "";
+  const path = activePath.value;
+  // A page a Framework chunk owns waits for the view's chunks (one request each, joined when already in flight), so
+  // a page that will have a row is not sent to Packages for a list still on its way. Any other page goes at once.
+  const owner = chunkForPath(serviceTree.value, path, DOCS_PREFIX);
+  const names = frameworkChunks(serviceTree.value);
+  if (frameworkView.value && owner !== undefined && names.includes(owner)) {
+    await Promise.all(names.map(loadChunkNoted));
+  }
+  if (path !== activePath.value) return;
+  if (!pageOutsideView()) return locateActive();
+  setExplorerView("packages");
+  jumpToCurrentSwitchNote.value = "Shown in Packages";
+  // The view switch regroups the tree and reveals the page (the watcher above); locate once it has rendered.
+  await nextTick();
+  locateActive();
+});
+function locateActive() {
   const container = findScrollContainer();
   const active = container?.querySelector<HTMLElement>(".api-sidebar-link.active");
   if (container && active) {
@@ -1062,8 +1037,13 @@ watch(jumpToCurrentRequest, () => {
       nextActive.focus({ preventScroll: true });
     });
   });
+}
+// A view picked on the rail ends the note, so a later switch by Locate is spoken again.
+watch(explorerView, (view) => {
+  if (view !== "packages") jumpToCurrentSwitchNote.value = "";
 });
 watch(activePath, (next, prev) => {
+  jumpToCurrentSwitchNote.value = "";
   const wasTraversal = traversal;
   traversal = false;
   // Snapshot the outgoing page's position even when no scroll event fired
