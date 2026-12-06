@@ -248,7 +248,7 @@ test.describe('type page header', () => {
       });
       expect(measured.color, scheme).toBe(measured.token);
       expect(measured.border, scheme).toBe(measured.token);
-      expect(measured.decoration, scheme).toContain('underline');
+      expect(measured.decoration, scheme).toBe('none');
       // `.vp-doc a` sets weight 500 and outranks `.type-chip`, so only a
       // measurement shows the chip matching the kind chip beside it.
       expect(measured.weight, scheme).toBe('700');
@@ -259,8 +259,53 @@ test.describe('type page header', () => {
       // measurement cannot show that part, since the shipped order already
       // favors `api-layout.css`; it pins the hover ink itself.
       await chip.hover();
-      const hovered = await chip.evaluate((el) => getComputedStyle(el).color);
-      expect(hovered, `${scheme} hover`).toBe(measured.token);
+      const hovered = await chip.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { color: style.color, decoration: style.textDecorationLine, fill: style.backgroundColor };
+      });
+      expect(hovered.color, `${scheme} hover`).toBe(measured.token);
+      expect(hovered.decoration, `${scheme} hover`).toBe('none');
+      // The fill darkens 6% toward the ink: #f6e8bc light, #4d2b0a dark.
+      // Chrome reports a `color-mix()` result as `color(srgb r g b)` in 0..1.
+      const channels = (value: string) => {
+        const srgb = value.match(/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/);
+        if (srgb) return srgb.slice(1, 4).map((c) => Math.round(Number(c) * 255));
+        return (value.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+      };
+      expect(channels(hovered.fill), `${scheme} hover`).toEqual(
+        scheme === 'light' ? [246, 232, 188] : [77, 43, 10],
+      );
+
+      // And focused: still no underline. The ring itself is pinned in
+      // `test/theme.test.ts` and unchanged here.
+      await page.mouse.move(0, 0);
+      await chip.focus();
+      const focused = await chip.evaluate((el) => getComputedStyle(el).textDecorationLine);
+      expect(focused, `${scheme} focus`).toBe('none');
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+  });
+
+  test('no chip in the row carries a text underline, at rest or hovered', async ({ page }) => {
+    // Kind and stability chips on an experimental, a stable, a deprecated and
+    // an L1 page, in both schemes. Only the Experimental chip is a link, so it
+    // is the only one hovered.
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const url of [EXPERIMENTAL_TYPE_PAGE, QUEUE_PAGE, DEPRECATED_TYPE_PAGE, CFN_QUEUE_PAGE]) {
+        await page.goto(url);
+        const chips = page.locator('.type-header-row .type-chip');
+        expect(await chips.count(), `${scheme} ${url}`).toBeGreaterThanOrEqual(2);
+        const lines = await chips.evaluateAll((els) => els.map((el) => getComputedStyle(el).textDecorationLine));
+        for (const line of lines) expect(line, `${scheme} ${url}`).not.toContain('underline');
+        const link = page.locator('.type-header-row a.type-chip');
+        if (await link.count()) {
+          await link.hover();
+          const hovered = await link.evaluate((el) => getComputedStyle(el).textDecorationLine);
+          expect(hovered, `${scheme} ${url} hover`).not.toContain('underline');
+          await page.mouse.move(0, 0);
+        }
+      }
     }
     await page.emulateMedia({ colorScheme: 'light' });
   });

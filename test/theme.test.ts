@@ -833,7 +833,12 @@ describe('API kind badge palette', () => {
       expect(bare).toContain('.vp-doc a.type-chip-experimental');
       expect(bare).toContain('.vp-doc a.type-chip-experimental:hover');
       const linking = ruleBody('.vp-doc a.type-chip-stability');
-      expect(linking).toContain('text-decoration: underline');
+      // No chip carries a text underline, the linking one included.
+      expect(linking).toContain('text-decoration: none');
+      expect(linking).not.toContain('underline');
+      const hover = exactRuleBody('.vp-doc a.type-chip-experimental:hover');
+      expect(hover).toContain('color-mix(in srgb, var(--th-exp-bg), var(--th-exp-text) 6%)');
+      expect(hover).toContain('color: var(--th-exp-text)');
       // `.vp-doc a` sets weight 500 and outranks `.type-chip`, so the chip's
       // own 700 is restated here to keep both chips at one weight.
       expect(linking).toContain('font-weight: 700');

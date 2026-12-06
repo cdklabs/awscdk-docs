@@ -257,11 +257,12 @@
 }
 
 /* The Experimental chip is the only chip that links. It keeps the chip's own
-   ink and weight rather than the color and the 500 `.vp-doc a` would give it. */
+   ink and weight rather than the color and the 500 `.vp-doc a` would give it.
+   No chip carries a text underline: the link reads as one from its border, the
+   pointer cursor, a stronger fill on hover and the focus ring. */
 .vp-doc a.type-chip-stability {
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
 
 .type-chip-stable {
@@ -269,10 +270,17 @@
   color: var(--th-stable-text);
 }
 
-.vp-doc a.type-chip-experimental:hover,
 .vp-doc a.type-chip-experimental,
 .type-chip-experimental {
   background-color: var(--th-exp-bg);
+  color: var(--th-exp-text);
+}
+
+/* The pseudo-class lifts this above VitePress's `.vp-doc a:hover`, which has
+   the same specificity as the resting rule. The fill darkens 6% toward the ink;
+   the label stays above 7:1 in both schemes. */
+.vp-doc a.type-chip-experimental:hover {
+  background-color: color-mix(in srgb, var(--th-exp-bg), var(--th-exp-text) 6%);
   color: var(--th-exp-text);
 }
 
