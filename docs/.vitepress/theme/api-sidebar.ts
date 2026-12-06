@@ -788,26 +788,31 @@ export function frameworkChunks(nodes: readonly ApiSidebarNode[]): string[] {
 
 /**
  * Whether `Locate current page` has to leave the showing Explorer view to find the page. In the Services view the
- * page is in no service (a framework or `constructs` page). In the Framework view no row of the view links to it
- * (a service page, a scoped package's page, or a page whose Framework list failed to load). A page a Framework
- * chunk owns is never outside while a Framework chunk is still on its way (`settled` is false for it), since a
- * module row renders only once the `aws-cdk-lib` chunk is here. The Packages view lists every page that has a row,
- * so there is nowhere further to go.
+ * page is in no service (a framework or `constructs` page), or its service's chunk has settled (loaded or failed)
+ * and no row of the view links to it (an overview page no sidebar lists, under a service's stems). In the
+ * Framework view no row of the view links to it (a service page, a scoped package's page, or a page whose
+ * Framework list failed to load). A page a Framework chunk owns is never outside while a Framework chunk is still
+ * on its way (`settled` is false for it), since a module row renders only once the `aws-cdk-lib` chunk is here.
+ * `viewTree` is the showing view's tree. The Packages view lists every page that has a row, so there is nowhere
+ * further to go.
  */
 export function locateOutsideView(
   view: 'services' | 'framework',
   skeleton: readonly ApiSidebarNode[],
-  frameworkTree: readonly ApiSidebarNode[],
+  viewTree: readonly ApiSidebarNode[],
   activePath: string,
   docsPrefix: string,
   settled: (chunk: string) => boolean,
   base = '/',
 ): boolean {
-  if (view === 'services') return serviceForPath(skeleton, activePath, docsPrefix) === undefined;
-  const names = frameworkChunks(skeleton);
   const owner = chunkForPath(skeleton, activePath, docsPrefix);
+  if (view === 'services') {
+    if (serviceForPath(skeleton, activePath, docsPrefix) === undefined) return true;
+    return owner !== undefined && settled(owner) && !treeHasLink(viewTree, activePath, base);
+  }
+  const names = frameworkChunks(skeleton);
   const pending = owner !== undefined && names.includes(owner) && !names.every(settled);
-  return !pending && !treeHasLink(frameworkTree, activePath, base);
+  return !pending && !treeHasLink(viewTree, activePath, base);
 }
 
 /**

@@ -996,15 +996,16 @@ function sayLater(path: string, note: string) {
 }
 // A chunk is settled once it is loaded or its fetch failed.
 const chunkSettled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);
-// Whether the page is outside the showing list view: a page in no service in Services, a page that is no row of
-// Framework in Framework. Packages lists every page that has a row, and the other views have nowhere to go.
+// Whether the page is outside the showing list view: in Services a page in no service, or one no row of its loaded
+// service lists; in Framework a page that is no row of it. Packages lists every page that has a row, and the other
+// views have nowhere to go.
 function pageOutsideView(): boolean {
   const view = servicesView.value ? "services" : frameworkView.value ? "framework" : undefined;
   if (!view) return false;
   return locateOutsideView(
     view,
     serviceTree.value,
-    frameworkTree.value,
+    view === "services" ? servicesTree.value : frameworkTree.value,
     activePath.value,
     DOCS_PREFIX,
     chunkSettled,

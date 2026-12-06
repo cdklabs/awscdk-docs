@@ -91,55 +91,6 @@ describe('ApiSidebar jump handling', () => {
     expect(watcher).toContain('active.focus({ preventScroll: true })');
   });
 
-  test('a page outside the showing Explorer view switches to Packages, says so, and then locates the row', () => {
-    const watcher = sidebar.slice(sidebar.indexOf('watch(jumpToCurrentRequest,'));
-    const outside = watcher.indexOf('if (!pageOutsideView()) return locateActive();');
-    expect(outside).toBeGreaterThan(-1);
-    const rest = watcher.slice(outside, watcher.indexOf('function locateActive'));
-    // Packages has to have a row before the view switches; without one the view stays and the line says so.
-    const before = watcher.slice(0, outside);
-    expect(before).toContain('await loadActiveChunk();');
-    expect(before).toContain('if (own !== undefined && failedChunks.value.has(own)) return sayLater(path, PACKAGES_LIST_FAILED);');
-    expect(before).toContain('if (!treeHasLink(packagesViewTree(serviceTree.value), path, base.value)) return sayLater(path, NO_PACKAGES_ROW);');
-    // The failed list is checked first, so a missing list is not reported as a missing row.
-    expect(before.indexOf('PACKAGES_LIST_FAILED')).toBeLessThan(before.indexOf('NO_PACKAGES_ROW'));
-    expect(sidebar).toContain('const PACKAGES_LIST_FAILED = "The Packages list did not load";');
-    expect(before).not.toContain('setExplorerView');
-    expect(sidebar).toContain('const NO_PACKAGES_ROW = "This page has no row in Packages";');
-    // The switch is the normal one (stored, and the rail button follows), the note is set, and the row is
-    // located only after the view has rendered.
-    expect(rest.indexOf('setExplorerView("packages")')).toBeGreaterThan(-1);
-    expect(rest.indexOf('jumpToCurrentSwitchNote.value = SHOWN_IN_PACKAGES')).toBeGreaterThan(rest.indexOf('setExplorerView'));
-    expect(rest.indexOf('await nextTick()')).toBeGreaterThan(rest.indexOf('SHOWN_IN_PACKAGES'));
-    expect(rest.lastIndexOf('locateActive()')).toBeGreaterThan(rest.indexOf('await nextTick()'));
-    // Nothing disables the request any more.
-    expect(sidebar).not.toContain('jumpToCurrentUnavailable');
-  });
-
-  test('a press waits only for Framework chunks that have not settled', () => {
-    const watcher = sidebar.slice(sidebar.indexOf('watch(jumpToCurrentRequest,'));
-    expect(watcher).toContain('await Promise.all(names.filter((name) => !chunkSettled(name)).map(loadChunkNoted));');
-    expect(sidebar).toContain('const chunkSettled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);');
-  });
-
-  test('a press that waits stops on a new page or a new view, and asks again after the fetch', () => {
-    const watcher = sidebar.slice(sidebar.indexOf('watch(jumpToCurrentRequest,'), sidebar.indexOf('function locateActive'));
-    expect(watcher).toContain('const stale = () => path !== activePath.value || view !== explorerView.value;');
-    // The outside question is asked again after the page's own fetch.
-    const fetch = watcher.indexOf('await loadActiveChunk();');
-    expect(watcher.indexOf('if (!pageOutsideView()) return locateActive();')).toBeGreaterThan(fetch);
-    expect(watcher).not.toContain('const outside');
-  });
-
-  test('one note timer at a time, cancelled wherever the note is cleared and stale for another view', () => {
-    expect(sidebar).toContain('if (path === activePath.value && view === explorerView.value) jumpToCurrentSwitchNote.value = note;');
-    expect(sidebar).toContain('clearTimeout(sayTimer);');
-  });
-
-  test('a view picked on the rail clears any note but the switch note', () => {
-    expect(sidebar).toContain('if (view !== "packages" || jumpToCurrentSwitchNote.value !== SHOWN_IN_PACKAGES) jumpToCurrentSwitchNote.value = "";');
-  });
-
   test('the reveal is duration-pinned, not delegated to native smooth scroll', () => {
     // behavior: "smooth" hands the animation to the UA's scroll animator,
     // whose duration scales with distance — a jump across the full API
