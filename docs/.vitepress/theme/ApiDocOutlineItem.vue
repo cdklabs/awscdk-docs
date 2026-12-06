@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The default theme's outline item (VPDocOutlineItem), with two additions. A member entry whose row is optional shows
+// The default theme's outline item (VPDocOutlineItem), with three additions. A member entry whose row is optional shows
 // the same `?` mark the row does; the mark is hidden from assistive technology, which hears the kind's label instead
 // ("optional" for an input, "may be undefined" for an output) -- docs/adr/2026-10-23-optional-prop-marker.md. A
 // method entry shows its parameter names after the name: `grantRead(identity, objectsKeyPattern?)`, a trailing `?`
@@ -9,8 +9,9 @@
 // entry exists to show, so it meets the same contrast the name does. A `<wbr>` between the name and the list gives
 // a long entry a break point at the parenthesis, so the column's `overflow-wrap: anywhere` does not split a word
 // first. A deprecated member's entry has its name struck and a hidden word "deprecated" at the end, so the
-// accessible name keeps the visible text in order; both are read from the entry's `deprecated` flag. Markup, classes and styles are otherwise the default theme's own, so outline.css applies
-// unchanged.
+// accessible name keeps the visible text in order; both are read from the entry's `deprecated` flag
+// (docs/adr/2026-12-06-deprecation-marks.md). Markup, classes and styles are otherwise the default theme's own, so
+// outline.css applies unchanged.
 import { OPTIONAL_LABELS, formatParams, type OutlineItem } from "./outline-members";
 
 defineProps<{
