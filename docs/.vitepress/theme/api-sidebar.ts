@@ -1342,10 +1342,10 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
 }
 
 /**
- * Whether the Packages view's `Locate current page` has nothing to locate: no chunk owns the page, or the owning
- * chunk is loaded (`loaded`) and no row of the view links to the page (an overview page no sidebar lists). While
- * the owning chunk is not loaded, or its fetch failed, the control stays live, so a page that has a row never
- * flashes the dimmed state.
+ * Whether the Packages view's `Locate current page` has nothing to locate: no chunk owns the page (a hand-written
+ * page), or the owning chunk is loaded (`loaded`) and no row of the view links to the page. While the owning chunk
+ * is not loaded, or its fetch failed, the control stays live, so a page that has a row never flashes the dimmed
+ * state.
  */
 export function packagesLocateUnavailable(
   tree: readonly ApiSidebarNode[],
