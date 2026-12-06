@@ -15,6 +15,7 @@ import {
   groupKeys,
   loadApiSidebar,
   locateOutsideView,
+  mayHaveFrameworkRow,
   normalizePath,
   packagesViewTree,
   preOpenedRootKeys,
@@ -1010,12 +1011,12 @@ watch(jumpToCurrentRequest, async () => {
   // meanwhile, so it never takes focus back from where the reader went.
   const stale = () =>
     path !== activePath.value || view !== explorerView.value || filtering.value || document.activeElement !== from;
-  // A page a Framework chunk owns waits for the view's chunks that have not settled yet (one request each, joined
-  // when already in flight), so a page that will have a row is not sent to Packages for a list still on its way. This
-  // wait skips a chunk whose fetch failed; the library's Try again retries it. Any other page goes at once.
-  const owner = chunkForPath(serviceTree.value, path, DOCS_PREFIX);
-  const names = frameworkChunks(serviceTree.value);
-  if (frameworkView.value && owner !== undefined && names.includes(owner)) {
+  // A page that can have a Framework row waits for the view's chunks that have not settled yet (one request each,
+  // joined when already in flight), so it is not sent to Packages for a list still on its way. This wait skips a
+  // chunk whose fetch failed; the library's Try again retries it. Any other page, a scoped package's page included,
+  // goes at once.
+  if (frameworkView.value && mayHaveFrameworkRow(serviceTree.value, path, DOCS_PREFIX)) {
+    const names = frameworkChunks(serviceTree.value);
     await Promise.all(names.filter((name) => !chunkSettled(name)).map(loadChunkNoted));
   }
   // Guards the Framework row's own locate below, which focuses the row: a reader who moved on keeps their place.

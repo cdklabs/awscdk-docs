@@ -229,6 +229,8 @@ describe('frameworkViewTree', () => {
     expect(outside('aws-cdk-lib.Stack', () => true)).toBe(true);
     // A Framework chunk still on its way: a page it owns is not sent away yet.
     expect(outside('aws-cdk-lib.Stack', (chunk) => chunk === 'constructs')).toBe(false);
+    // A scoped package's page is never a row of the view, so it does not wait for the other chunks.
+    expect(outside('@aws-cdk_integ-tests-alpha.IntegTest', (chunk) => chunk !== 'constructs')).toBe(true);
     // A page no Framework chunk owns leaves at once.
     expect(outside('aws-cdk-lib.aws_s3.Bucket', () => false)).toBe(true);
   });

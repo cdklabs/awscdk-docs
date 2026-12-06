@@ -810,9 +810,23 @@ export function locateOutsideView(
     if (serviceForPath(skeleton, activePath, docsPrefix) === undefined) return true;
     return owner !== undefined && settled(owner) && !treeHasLink(viewTree, activePath, base);
   }
-  const names = frameworkChunks(skeleton);
-  const pending = owner !== undefined && names.includes(owner) && !names.every(settled);
+  const pending = mayHaveFrameworkRow(skeleton, activePath, docsPrefix) && !frameworkChunks(skeleton).every(settled);
   return !pending && !treeHasLink(viewTree, activePath, base);
+}
+
+/**
+ * Whether the page can have a row in the Framework view once its chunks are here: a Framework chunk owns it and it
+ * is not a scoped `@aws-cdk/` package's page, which the view never lists. Locate waits for the Framework chunks only
+ * for such a page.
+ */
+export function mayHaveFrameworkRow(
+  skeleton: readonly ApiSidebarNode[],
+  activePath: string,
+  docsPrefix: string,
+): boolean {
+  if (isScopedPackage(activePath.slice(docsPrefix.length))) return false;
+  const owner = chunkForPath(skeleton, activePath, docsPrefix);
+  return owner !== undefined && frameworkChunks(skeleton).includes(owner);
 }
 
 /**
