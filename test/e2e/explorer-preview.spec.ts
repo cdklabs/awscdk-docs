@@ -512,6 +512,8 @@ test.describe('explorer preview on desktop', () => {
       // The pixel at the window's left edge below the top bar is the rail, not a band of sidebar background.
       expect(await page.evaluate(() => !!document.elementFromPoint(2, 400)?.closest('.ExplorerRail'))).toBe(true);
       if (column) expect(await boxOf(page.locator('.VPDoc .content-container'))).toMatchObject(column);
+      // The footer starts 24px after the sidebar at every width, not after VitePress's centering offset.
+      expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('416px');
     });
   }
 

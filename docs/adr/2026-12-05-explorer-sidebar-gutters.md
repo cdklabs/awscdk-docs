@@ -37,7 +37,8 @@ in `explorer-preview.css`.
   column is 343px at 375px.*
 - **Forced colors.** There the rail grows by its scrollbar gutter, into the gap between the rail and the list. From
   960px up the left padding keeps the earlier 32px gap (104px below 1440px), so the wider rail stays clear of the list
-  and of a row's focus ring. The right padding is 16px, and the list column is 272px.
+  and of a row's focus ring. *Superseded — see [rail at the window edge](./2026-12-06-explorer-rail-at-window-edge.md):
+  104px at every width.* The right padding is 16px, and the list column is 272px.
 - **Unchanged.** The sidebar width (392px), the rail (72px, at the same place), the page column, the top bar, the
   drawer width (*superseded below 600px — see [full-width drawer](./2026-12-05-explorer-drawer-full-width.md)*), the
   14px indent per level, the caret, tag and count columns, the row heights and the 44px phone hit areas.

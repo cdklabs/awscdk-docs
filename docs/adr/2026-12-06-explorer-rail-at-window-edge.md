@@ -34,14 +34,17 @@ The rail and the sidebar do not follow the centered layout. Every rule keys on `
 - **Collapsed, 960px and up.** `.VPContent.has-sidebar` pads left by 72px, the rail's right edge, and from 1440px right
   by 0, so the page is centered in the space right of the rail. The footer pads left by 96px. The `.VPLocalNav` rule
   stays.
-- **Unchanged.** Below 960px, forced colors apart from the removed 1440px rule, the top bar and its 392px title lane,
-  the list column's 288px width and the 16px gutters.
+- **Unchanged.** Below 960px, forced colors apart from the removed 1440px rule, the top bar, the list column's 288px
+  width and the 16px gutters. The top bar's title lane is 392px up to 1440px and at 1920px; elsewhere above 1440px it
+  still follows VitePress's centering offset (536px at 1728px, with the logo at x=176), so there its lane and controls
+  do not line up with the sidebar's right edge.
 
 ## Consequences
 
 - At every desktop width, open or collapsed, the pixel at the window's left edge below the top bar is the rail.
 - Open, the page column at 1536, 1728 and 2560px starts at x=492, 588 and 852; collapsed, at 332, 428 and 692. At
-  1536px and wider, collapsing leaves the page column where it was, so the page does not jump.
+  1536px and wider the page column sits where it did before this change, open and collapsed; only the rail and the
+  sidebar move. Collapsing still moves the column 160px left, in one reflow.
 - At 1440px and below, and at 1920px, nothing moves.
 - The top bar's logo and controls still follow the centered layout. Moving them is out of scope here.
 - This record supersedes the rail-position wording of the
