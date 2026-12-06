@@ -225,7 +225,8 @@ test.describe('navbar layout', () => {
         const title = page.locator('.VPNavBarTitle > a.title');
         const label = title.locator('.nav-site-title-full');
 
-        await expect(title).toHaveAccessibleName('CDK Reference');
+        // The name carries the word the logo shows, so it matches what is painted when the logo stands alone.
+        await expect(title).toHaveAccessibleName('AWS CDK Reference');
         await expect(title).toHaveAttribute('href', '/');
         await expect(title.locator('.nav-site-logo svg')).toBeVisible();
         await expect(label).toHaveText('CDK Reference');

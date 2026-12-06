@@ -24,7 +24,10 @@ draws a visible border.
 
 ## Decision
 
-- **The logo.** The bar shows the two-color AWS logo at 57 x 35px. Its source
+- **The logo.** The bar shows the two-color AWS logo in a 57 x 35px box: the
+  guide's 35px height, and the width the logo's own 477.88 : 295.80 ratio
+  gives, 56.5px, rounded up. The guide's own box is 58px wide; this bar does not
+  copy that pixel. The logo's source
   is the inline SVG in the header of aws.amazon.com/cdk, stored as
   `docs/.vitepress/theme/aws-logo.svg`. The file holds the logo as served; only
   the `viewBox` attribute name is written in XML case, so the file is also a
@@ -40,15 +43,18 @@ draws a visible border.
   smile keeps the file's `#FF6200` in both. There is no second file, no image
   request and no CSS filter. `themeConfig.logo` is unset and the gray file is
   removed.
-- **Decorative.** The logo is hidden from assistive technology inside the named
-  home link, so the link's name does not say "AWS" twice.
+- **Decorative, and named once.** The logo is hidden from assistive technology
+  inside the named home link. The link's hidden name is "AWS CDK Reference":
+  it says the logo's word once, so the name contains the text a reader sees
+  when the logo stands alone, and a voice command that reads the logo finds the
+  link (WCAG 2.5.3, Label in Name).
 - **Clear space.** The title starts 16px after the logo, and no other part of
   the row is nearer than 16px. The 64px bar centers the 35px logo: 14px above
   and 15px below, because the home link keeps its 1px bottom border.
 - **The title.** The title is "CDK Reference". `SITE_TITLE` is its one source:
-  it is the painted label, the link's accessible name, the suffix of every
-  document title and the first line of `llms.txt`. The label is 16px, weight
-  600, in `--vp-c-text-1`. There is no short form.
+  it is the painted label, the suffix of every document title and the first
+  line of `llms.txt`, and the link's accessible name is "AWS" followed by it.
+  The label is 16px, weight 600, in `--vp-c-text-1`. There is no short form.
 - **Widths.** The label shows from 960px upward and from 390px to 767px. The
   logo stands alone at 768-959px, where the desktop controls need the row, and
   below 390px. The accessible name stays in the DOM at every width.
@@ -71,13 +77,29 @@ draws a visible border.
 ## Consequences
 
 - The bar carries the same logo as the guide and the product page, at the
-  guide's size, in both color modes.
-- The home link is named "CDK Reference" at every width. Document titles end
-  with "| CDK Reference", and `llms.txt` starts with `# CDK Reference`.
+  guide's height, in both color modes.
+- The home link is named "AWS CDK Reference" at every width, as it was before
+  this decision. Document titles end with "| CDK Reference", and `llms.txt`
+  starts with `# CDK Reference`.
 - The logo is 17px wider than the gray one. Phones below 390px show the logo
   without the title; browser tests hold the row at 414, 390, 375 and 320px.
-- The logo's markup, about 6 KB before compression, is part of every page's
-  HTML. It is no longer one image request that the browser caches.
+- The logo's markup, 6,338 bytes before compression, is part of every page's
+  HTML. It is no longer one image request that the browser caches. Measured in
+  CI on the full site of 30,093 pages, the deploy zip that
+  `scripts/package-site.sh` writes, read as the size of the artifact the
+  build uploads, grew from 709,579,009 B on `main` to
+  790,425,489 B with the inline logo: +80,846,480 B, +11.4 percent, about
+  2.7 KB a page after deflate. The gate's own line reads 676 MB before and
+  753 MB after, against its 900 MB limit. Raw HTML grows by about 6.4 KB a
+  page, about 190 MB in all; that figure is computed from the page count, not
+  measured. The zip growth is above the 5 percent line that
+  [API reference pages](./2026-10-15-api-reference-pages.md) sets for its own
+  per-page rows, so it is a known cost of this decision and the first thing
+  to revisit if the zip nears its limit.
+- Considered and not taken: one cached logo file that each page references
+  through an SVG `<use href>`. It also keeps one file and no filter, and costs
+  about a hundred bytes a page, but it brings back one image request and the
+  logo paints only after that file loads.
 - The two wordmark colors are fixed values, not theme tokens. They assume the
   bar's current backgrounds, `#ffffff` and `#161d26`, and need a second look if
   those change.

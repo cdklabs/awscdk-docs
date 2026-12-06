@@ -31,8 +31,8 @@ test.describe('navbar logo: the two-color AWS logo, inline', () => {
     await expect(logo(page)).toBeVisible();
     await expect(title(page).locator('img')).toHaveCount(0);
     await expect(title(page).locator('.nav-site-logo')).toHaveAttribute('aria-hidden', 'true');
-    // The link is named by its title text alone, so the logo adds no second "AWS".
-    await expect(title(page)).toHaveAccessibleName('CDK Reference');
+    // The link's hidden name says "AWS" once; the hidden logo adds no second one.
+    await expect(title(page)).toHaveAccessibleName('AWS CDK Reference');
     expect(logoRequests).toEqual([]);
   });
 

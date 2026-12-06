@@ -203,6 +203,8 @@ cannot affect the gate.
 - Removing inline chrome `<svg>` cuts a construct page from 16 inline SVG to 1
   and the home page from 19 to 5 (the Lucide icons plus VitePress's search
   glyph); the shared stylesheet grows once and is cached across every page.
+  *The navbar logo adds one inline SVG to every page; see
+  [navbar logo and title](./2026-12-06-navbar-logo-and-title.md).*
 - The decoupled code-chrome values in `code-theme.css` mirror the surface stacks
   in `custom.css` and VitePress's `vars.css` and must be kept in sync if those
   change; each value is annotated with its source.

@@ -181,7 +181,8 @@
   border-radius: 4px;
 }
 
-/* The two-color AWS logo is inline SVG at the developer guide's size. The
+/* The two-color AWS logo is inline SVG in a 57 x 35px box: the developer
+ * guide's 35px height, and the width the logo's own ratio gives. The
  * wordmark takes this color through `currentColor`; the smile keeps the fill
  * the file supplies. Sixteen pixels of clear space separate it from the title. */
 .nav-site-logo {
