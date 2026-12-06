@@ -76,12 +76,6 @@
   line-height: 20px;
 }
 
-/* The breadcrumb's own favorite mount point, kept for API pages that have no
-   chip row of their own (the module and submodule overviews). */
-.type-breadcrumb > :last-child {
-  margin-left: auto;
-}
-
 /* The renderer follows every dot with a `<wbr>`, so a long trail wraps after
    a dot; this only splits a segment that cannot fit on a line by itself. It
    must be `anywhere`, not `break-word`: the trail is a flex item, and only

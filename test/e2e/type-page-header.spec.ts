@@ -802,6 +802,17 @@ test.describe('overview page header', () => {
     }
   });
 
+  test('the breadcrumb trail starts at the title\'s left edge, on a type page and an overview', async ({ page }) => {
+    // The bar used to end in the star's mount point, pushed to the trailing
+    // edge; with the bar holding the trail alone, nothing may push the trail.
+    for (const path of [QUEUE_PAGE, SQS_OVERVIEW_PAGE, CODESTAR_OVERVIEW]) {
+      await page.goto(path);
+      const trail = (await page.locator('.breadcrumb-trail').boundingBox())!;
+      const title = (await page.locator('.vp-doc h1').boundingBox())!;
+      expect(Math.abs(trail.x - title.x)).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('the title of an overview is still its README heading', async ({ page }) => {
     await page.goto(SQS_OVERVIEW_PAGE);
     await expect(page.locator('.vp-doc h1')).toHaveText(/Amazon Simple Queue Service Construct Library/);
