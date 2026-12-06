@@ -1199,7 +1199,11 @@ function moduleRowsHere(module: PackageModuleRef): boolean {
   return !isUnloadedChunk(module.section) || (module.overview !== undefined && module.count === 0);
 }
 
-/** A module row: closed, named by its id without the package prefix, naming its chunk until that is loaded. */
+/**
+ * A module row: closed, named by its id without the package prefix, naming its chunk until that is loaded. A module
+ * the skeleton alone completes (`moduleRowsHere`: a flagged Overview and no type) names no chunk and holds its
+ * Overview from the start.
+ */
 function moduleRowOf(
   module: PackageModuleRef,
   name: string,
@@ -1273,7 +1277,8 @@ function flaggedOverviewOf(id: string): ApiSidebarNode {
  * the `Modules` sub-heading with one closed fold row per other module, in code point order of its id without the
  * package prefix (`aws_s3`). Every heading, module row and count comes from the skeleton (`moduleFacts`); a module
  * whose chunk is not here yet is a closed row naming it, fetched when opened, and a package whose own rows are not
- * here yet names their chunk in `ownChunk`. The package headings are the roots, so a module row keys as
+ * here yet names their chunk in `ownChunk`. A module, or a package's own module, that the skeleton completes (a
+ * flagged Overview and no type) names no chunk: its Overview row is all it has. The package headings are the roots, so a module row keys as
  * `aws-cdk-lib` › `Modules` › `aws_s3`. With `flat` set (the filter is active) each module row holds one flat list,
  * the `Modules` sub-heading is gone and the module rows follow the package's own rows. Empty before the skeleton
  * is loaded.

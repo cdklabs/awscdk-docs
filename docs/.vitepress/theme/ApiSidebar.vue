@@ -953,8 +953,8 @@ watch(
         jumpToCurrentUnavailableReason.value = "list-failed";
       }
     } else if (packagesView.value) {
-      // Every page of the tree is a row of the Packages view; only an overview page no sidebar lists is not. A page
-      // no chunk owns is in no row. Until the page's own chunk is here (it is fetched on load), or after its fetch
+      // Every generated page is a row of the Packages view, an overview page the skeleton flags included. A page
+      // no chunk owns (a hand-written page) is in no row. Until the page's own chunk is here (it is fetched on load), or after its fetch
       // failed, the control stays live, so a page that has a row never flashes the dimmed state.
       jumpToCurrentUnavailable.value = packagesLocateUnavailable(
         serviceTree.value,
