@@ -8,7 +8,9 @@
 // (docs/adr/2026-10-26-outline-method-parameters.md). The list takes the link's own color: it is the content the
 // entry exists to show, so it meets the same contrast the name does. A `<wbr>` between the name and the list gives
 // a long entry a break point at the parenthesis, so the column's `overflow-wrap: anywhere` does not split a word
-// first. Markup, classes and styles are otherwise the default theme's own, so outline.css applies unchanged.
+// first. A deprecated member's entry has its name struck and a hidden word "deprecated" after it, read from the
+// entry's `deprecated` flag. Markup, classes and styles are otherwise the default theme's own, so outline.css applies
+// unchanged.
 import { OPTIONAL_LABELS, formatParams, type OutlineItem } from "./outline-members";
 
 defineProps<{
@@ -26,16 +28,18 @@ function onClick(event: Event) {
 
 <template>
   <ul class="VPDocOutlineItem" :class="root ? 'root' : 'nested'">
-    <li v-for="{ children, link, title, optional, params } in headers" :key="link">
+    <li v-for="{ children, link, title, optional, params, deprecated } in headers" :key="link">
       <a
         class="outline-link"
         :class="{ 'outline-link-method': params }"
         :href="link"
+        :data-deprecated="deprecated ? 'true' : undefined"
         @click="onClick"
         :title="params ? `${title}${formatParams(params)}` : title"
         ><span class="outline-link-content"
-          >{{ title
-          }}<span v-if="optional" class="outline-optional"
+          ><span :class="{ 'outline-name-deprecated': deprecated }">{{ title }}</span
+          ><span v-if="deprecated" class="outline-optional-label"> deprecated</span
+          ><span v-if="optional" class="outline-optional"
             ><span aria-hidden="true">?</span
             ><span class="outline-optional-label">{{ OPTIONAL_LABELS[optional] }}</span></span
           ><wbr v-if="params" /><span v-if="params" class="outline-params"
@@ -93,6 +97,13 @@ function onClick(event: Event) {
 
 .outline-link.nested {
   padding-left: 13px;
+}
+
+/* A deprecated member's name is struck in the link's own ink, so it keeps the link's contrast; the member row next to
+   it carries the DEPRECATED label, and a hidden word tells a screen reader. */
+.outline-name-deprecated {
+  text-decoration: line-through 1px;
+  text-decoration-color: currentColor;
 }
 
 /* The marks and the parameter list are display only: never part of a copied name. The list inherits the link's

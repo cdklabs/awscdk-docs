@@ -31,12 +31,14 @@ export interface OutlineItem {
   children: OutlineItem[];
   optional?: OptionalKind;
   params?: readonly OutlineParam[];
+  deprecated?: true;
 }
 
 /** Display extras an entry may carry (docs/adr/2026-10-23-optional-prop-marker.md, 2026-10-26-outline-method-parameters.md). */
 export interface OutlineMemberExtras {
   readonly optional?: OptionalKind;
   readonly params?: readonly OutlineParam[];
+  readonly deprecated?: true;
 }
 
 /** One entry: `[anchor, name]`, or `[anchor, name, extras]` when the row has display data. */
@@ -102,6 +104,7 @@ export function nestOutlineMembers<T extends OutlineItem>(headers: T[], members:
             // Only a known kind is passed on, so a malformed entry cannot put arbitrary text in the label.
             ...(extras?.optional === "input" || extras?.optional === "output" ? { optional: extras.optional } : {}),
             ...(params ? { params } : {}),
+            ...(extras?.deprecated === true ? { deprecated: true as const } : {}),
           };
         }),
       ],

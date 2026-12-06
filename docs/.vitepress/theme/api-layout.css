@@ -882,16 +882,16 @@ html:not(.member-flash-ready) .member-list .member-row:target {
 }
 
 /* Strikethrough marks the identifier ONLY — never the parameters, the return
-   type or the anchor. Divider-weight decoration so it reads as a mark rather
-   than a scribble. */
+   type or the anchor. A 1px line in the deprecation edge color, which clears the
+   3:1 a graphic needs on the page and on the code chip in both themes. */
 .member-name-deprecated {
   text-decoration: line-through 1px;
-  text-decoration-color: var(--vp-c-divider);
+  text-decoration-color: var(--th-dep-edge);
 }
 
 .member-signature.member-name-deprecated .sig-name {
   text-decoration: line-through 1px;
-  text-decoration-color: var(--vp-c-divider);
+  text-decoration-color: var(--th-dep-edge);
 }
 
 .member-signature.member-name-deprecated {
@@ -1204,6 +1204,29 @@ html:not(.member-flash-ready) .member-list .member-row:target {
   color: var(--vp-c-text-1);
 }
 
+/* A deprecated type's preview: the name struck in the deprecation edge color and a Deprecated chip after the kind
+   chip, in the type page's deprecation palette (8.20:1 light, 8.51:1 dark). */
+.type-tooltip-name-deprecated {
+  text-decoration: line-through 1px;
+  text-decoration-color: var(--th-dep-edge);
+}
+
+.type-tooltip-deprecated {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--th-dep-edge);
+  border-radius: 9px;
+  background-color: var(--th-dep-bg);
+  color: var(--th-dep-text);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .type-tooltip-kind {
   font-size: 0.6875rem;
   font-weight: 600;
@@ -1374,4 +1397,18 @@ html:not(.member-flash-ready) .member-list .member-row:target {
   color: var(--vp-c-text-2);
   white-space: nowrap;
   vertical-align: baseline;
+}
+
+/* A deprecated type in a README Types list: the name struck in the deprecation edge color and a Deprecated chip in
+   the kind chip's shape, in the type page's deprecation palette. */
+.vp-doc .type-list code.type-name-deprecated {
+  text-decoration: line-through 1px;
+  text-decoration-color: var(--th-dep-edge);
+}
+
+.vp-doc .type-kind.type-kind-deprecated {
+  border-color: var(--th-dep-edge);
+  background: var(--th-dep-bg);
+  color: var(--th-dep-text);
+  font-weight: 700;
 }

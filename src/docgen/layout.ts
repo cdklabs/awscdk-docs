@@ -728,10 +728,13 @@ function memberRow(
   indexBody = true,
   optional?: OptionalKind,
   params?: string,
+  deprecated = false,
 ): string[] {
   const optionalAttr = optional ? ` data-optional="${optional}"` : '';
   const paramsAttr = params === undefined ? '' : ` data-params="${params}"`;
-  const lines = [`<div class="member-row" id="${anchorId}"${optionalAttr}${paramsAttr}>`];
+  // The outline strikes a deprecated member's entry, read from this attribute like the others.
+  const deprecatedAttr = deprecated ? ' data-deprecated="true"' : '';
+  const lines = [`<div class="member-row" id="${anchorId}"${optionalAttr}${paramsAttr}${deprecatedAttr}>`];
   lines.push(
     // A space between the parts, so the search excerpt reads `name static deprecated` rather than one run-together
     // word. The line is a flex row, so the spaces between its items take no room on screen.
@@ -958,7 +961,7 @@ function renderPropRow(
   const slug = memberAnchor(prop.name);
   const id = anchorPrefix ? `${anchorPrefix}-${slug}` : slug;
   return memberRow(id, prop.name, header, summary, prose,
-    { lines: detail, labels }, false, prop.optional ? optionalKind : undefined);
+    { lines: detail, labels }, false, prop.optional ? optionalKind : undefined, undefined, Boolean(prop.docs?.deprecated));
 }
 
 /** Own methods plus those inherited along the base-class chain, sorted. */
@@ -1092,5 +1095,5 @@ function renderMethodRow(
   }
   // The outline shows the parameter names: encoded from the same declaration the signature above was built from.
   return memberRow(memberAnchor(method.name), method.name, header, summary, prose,
-    { lines: detail, labels }, true, undefined, encodeOutlineParams(method.parameters));
+    { lines: detail, labels }, true, undefined, encodeOutlineParams(method.parameters), Boolean(deprecated));
 }
