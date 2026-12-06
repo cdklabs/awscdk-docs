@@ -883,7 +883,7 @@ html:not(.member-flash-ready) .member-list .member-row:target {
 
 /* Strikethrough marks the identifier ONLY — never the parameters, the return
    type or the anchor. A 1px line in the deprecation edge color, which clears the
-   3:1 a graphic needs on the page and on the code chip in both themes. */
+   3:1 a graphic needs on the page in both themes. */
 .member-name-deprecated {
   text-decoration: line-through 1px;
   text-decoration-color: var(--th-dep-edge);

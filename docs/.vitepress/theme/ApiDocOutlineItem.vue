@@ -38,7 +38,7 @@ function onClick(event: Event) {
         :title="params ? `${title}${formatParams(params)}` : title"
         ><span class="outline-link-content"
           ><span :class="{ 'outline-name-deprecated': deprecated }">{{ title }}</span
-          ><span v-if="deprecated" class="outline-optional-label"> deprecated</span
+          ><span v-if="deprecated" class="outline-deprecated"><span class="outline-optional-label"> deprecated</span></span
           ><span v-if="optional" class="outline-optional"
             ><span aria-hidden="true">?</span
             ><span class="outline-optional-label">{{ OPTIONAL_LABELS[optional] }}</span></span
@@ -109,7 +109,8 @@ function onClick(event: Event) {
 /* The marks and the parameter list are display only: never part of a copied name. The list inherits the link's
    color on purpose: a quieter token fails the 4.5:1 contrast floor at rest. */
 .outline-optional,
-.outline-params {
+.outline-params,
+.outline-deprecated {
   user-select: none;
 }
 

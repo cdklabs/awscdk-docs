@@ -810,14 +810,19 @@ describe('API page layout', () => {
   });
 
   describe('deprecation marks in the generated output', () => {
-    test('a deprecated member row carries data-deprecated, and its outline entry carries the mark', () => {
+    // Property rows (only they carry data-optional) and method rows (only they carry data-params) are written on
+    // separate paths, so each is checked on its own.
+    test.each([
+      ['property', /<div class="member-row" id="([^"]+)" data-optional="(?:input|output)" data-deprecated="true">/],
+      ['method', /<div class="member-row" id="([^"]+)" data-params="[^"]*" data-deprecated="true">/],
+    ] as const)('a deprecated %s row carries data-deprecated, and its outline entry carries the mark', (_kind, rowPattern) => {
       const docs = join(outDir, 'docs');
       const page = readdirSync(docs)
         .filter((file) => file.endsWith('.md'))
         .map((file) => readFileSync(join(docs, file), 'utf-8'))
-        .find((text) => /<div class="member-row" id="[^"]+"[^>]* data-deprecated="true">/.test(text))!;
+        .find((text) => rowPattern.test(text))!;
       expect(page).toBeDefined();
-      const [, anchor] = /<div class="member-row" id="([^"]+)"[^>]* data-deprecated="true">/.exec(page)!;
+      const [, anchor] = rowPattern.exec(page)!;
       // The row's own name is struck, so the data and the visible mark agree.
       const row = page.slice(page.indexOf(`id="${anchor}"`));
       expect(row.slice(0, row.indexOf('</div>'))).toMatch(/member-name-deprecated/);

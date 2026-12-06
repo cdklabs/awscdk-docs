@@ -48,6 +48,8 @@ test.describe('deprecation marks', () => {
       const label = entry.locator('.outline-optional-label', { hasText: 'deprecated' });
       await expect(label).toHaveCount(1);
       expect((await label.boundingBox())!.width).toBeLessThanOrEqual(1);
+      // Display only: a copied name carries no "deprecated".
+      await expect(entry.locator('.outline-deprecated')).toHaveCSS('user-select', 'none');
       // The hover title stays the bare name.
       await expect(entry).not.toHaveAttribute('title', /deprecated/);
 
