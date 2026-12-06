@@ -693,6 +693,19 @@ describe('API kind badge palette', () => {
       }
     });
 
+    test('the Experimental chip label clears 7:1 on its hover fill in both schemes', () => {
+      // The hover fill is `color-mix(in srgb, bg, ink 6%)`, pinned in the
+      // stylesheet tests below; mixing in sRGB is a per-channel blend.
+      const mix = (bg: string, ink: string, p: number) =>
+        '#' + [1, 3, 5].map((i) => Math.round(
+          parseInt(bg.slice(i, i + 2), 16) * (1 - p) + parseInt(ink.slice(i, i + 2), 16) * p,
+        ).toString(16).padStart(2, '0')).join('');
+      for (const block of [headerLight, headerDark]) {
+        const ink = cssVar(block, '--th-exp-text');
+        expect(contrast(ink, mix(cssVar(block, '--th-exp-bg'), ink, 0.06))).toBeGreaterThanOrEqual(7);
+      }
+    });
+
     test('the neutral chip label clears 7:1 on its own fill in both schemes', () => {
       // A plain class and a level-less construct take this chip, and its label
       // is 13px bold text, so it owes what any other chip label owes. The fill
