@@ -70,6 +70,11 @@ describe('overview pages and the Packages view', () => {
     if (!node) throw new Error(`no ${text}`);
     return node;
   };
+  const maybe = (nodes: readonly ApiSidebarNode[] | undefined, text: string): ApiSidebarNode | undefined =>
+    (nodes ?? []).find((n) => n.text === text);
+  /** Every module row of a package: the rows of its Modules part, each followed by the rows under it. */
+  const moduleRowsOf = (pkg: ApiSidebarNode): ApiSidebarNode[] =>
+    (maybe(pkg.items, 'Modules')?.items ?? []).flatMap((row) => [row, ...(maybe(row.items, 'Modules')?.items ?? [])]);
 
   test('every overview page written is the link of exactly one Overview row', () => {
     const written = writtenOverviews();
@@ -86,10 +91,11 @@ describe('overview pages and the Packages view', () => {
     const without: string[] = [];
     for (const pkg of view) {
       const id = pkg.text.replace('/', '_');
-      for (const row of pkg.items!.find((node) => node.text === 'Modules')?.items ?? []) {
-        const hasPage = written.has(`/v2/docs/${id}.${row.text}-readme`);
-        expect([row.text, row.items!.some((item) => item.text === 'Overview')]).toEqual([row.text, hasPage]);
-        if (!hasPage) without.push(`${id}.${row.text}`);
+      for (const row of moduleRowsOf(pkg)) {
+        const name = row.moduleName ?? row.text;
+        const hasPage = written.has(`/v2/docs/${id}.${name}-readme`);
+        expect([name, row.items!.some((item) => item.text === 'Overview')]).toEqual([name, hasPage]);
+        if (!hasPage) without.push(`${id}.${name}`);
       }
     }
     // A generated events module is one of them: it has types and no overview page.
@@ -109,13 +115,50 @@ describe('overview pages and the Packages view', () => {
     const preview = find(packagesViewTree(loadedTree()), '@aws-cdk/mixins-preview');
     expect(preview.items!.slice(0, 2).map((row) => row.text)).toEqual(['Overview', 'Modules']);
     expect(preview.items![0].link).toBe('/v2/docs/@aws-cdk_mixins-preview-readme');
-    const mixins = find(preview.items![1].items, 'aws_s3.mixins');
+    // The package has no module named `aws_s3`: that row is a group with no page, and the mixins module is under it.
+    const group = find(preview.items![1].items, 'aws_s3');
+    expect(group.link).toBeUndefined();
+    expect(group.items!.map((row) => row.text)).toEqual(['Modules']);
+    const mixins = find(group.items![0].items, 'mixins');
+    expect(mixins.moduleName).toBe('aws_s3.mixins');
     expect(mixins.items![0]).toEqual({ text: 'Overview', link: '/v2/docs/@aws-cdk_mixins-preview.aws_s3.mixins-readme' });
   });
 
+  test('modules sit under their first segment, and every module of the skeleton is one row', () => {
+    const skeleton = readSkeleton();
+    const ids = skeleton.flatMap((root) => root.items!).flatMap((section) => section.modules!);
+    const rows: string[] = [];
+    for (const pkg of packagesViewTree(skeleton)) {
+      const id = pkg.text.replace('/', '_');
+      // A package heading stands for the module that is the package itself.
+      if (ids.includes(id)) rows.push(id);
+      const top = maybe(pkg.items, 'Modules')?.items ?? [];
+      // No row of the Modules part is named with a dot; a dotted module is a row under its first segment.
+      expect(top.filter((row) => row.text.includes('.'))).toEqual([]);
+      for (const row of top) {
+        const under = maybe(row.items, 'Modules')?.items ?? [];
+        for (const child of under) {
+          expect(child.moduleName).toBe(`${row.text}.${child.text}`);
+          rows.push(`${id}.${child.moduleName}`);
+        }
+        // A first segment that is no module of its own is a group only because modules sit under it.
+        if (ids.includes(`${id}.${row.text}`)) rows.push(`${id}.${row.text}`);
+        else expect(under.length).toBeGreaterThan(0);
+      }
+    }
+    expect(rows.sort()).toEqual([...ids].sort());
+    // The interfaces modules and a service's mixins module are rows of a group.
+    const lib = find(find(packagesViewTree(skeleton), 'aws-cdk-lib').items, 'Modules');
+    const interfaces = find(find(lib.items, 'interfaces').items, 'Modules');
+    expect(interfaces.items!.map((row) => row.text)).toContain('aws_sns');
+    expect(find(find(lib.items, 'aws_lambda').items, 'Modules').items!.map((row) => row.text)).toContain('mixins');
+  });
+
   test('an interfaces module opens to one Overview row, and its closed count is its type rows', () => {
-    const row = (tree: ApiSidebarNode[]) =>
-      find(find(find(packagesViewTree(tree), 'aws-cdk-lib').items, 'Modules').items, 'interfaces.aws_sns');
+    const row = (tree: ApiSidebarNode[]) => {
+      const modules = find(find(packagesViewTree(tree), 'aws-cdk-lib').items, 'Modules');
+      return find(find(find(modules.items, 'interfaces').items, 'Modules').items, 'aws_sns');
+    };
     const closed = row(readSkeleton());
     const open = row(loadedTree());
     expect(open.items!.filter((item) => item.text === 'Overview')).toEqual([

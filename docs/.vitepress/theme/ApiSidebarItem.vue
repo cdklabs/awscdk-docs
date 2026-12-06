@@ -352,8 +352,12 @@ watch(
 const moduleRetryEl = ref<HTMLElement | null>(null);
 // The id the retry is described by: the module row's own button, by package id and module id (the package id is
 // the first segment of the row's key), so each `Try again` says which list it fetches.
+// A row under a group shows only the id after the first dot, so its whole module id (`moduleName`) names it: a
+// child `aws_sns` of `interfaces` and the `aws_sns` row beside the group have different ids.
 const moduleRowId = computed(() =>
-  props.node.packageModule ? `api-sidebar-module-${rootKeyOf(props.parentKey)}-${props.node.text}` : undefined,
+  props.node.packageModule
+    ? `api-sidebar-module-${rootKeyOf(props.parentKey)}-${props.node.moduleName ?? props.node.text}`
+    : undefined,
 );
 // A row's button id: a Packages module row's names its package and module, any other row's its key.
 const buttonId = computed(() => moduleRowId.value ?? rowButtonId.value);
@@ -387,10 +391,16 @@ watch(moduleWaiting, (waiting) => {
 // Eligible to pin under the header: a collapsible group that is not a kind
 // group. Only those `<li>`s are handed to the sticky tracker. A closed module
 // row of the Packages view never pins (there are hundreds of them), so it is
-// handed over only while open.
+// handed over only while open. A module row under a group row never pins: the
+// group row above it does, so the pinned band stays the package heading and one row.
 const itemEl = ref<HTMLElement | null>(null);
+const nestedModule = computed(() => !!props.node.packageModule && props.node.moduleName !== undefined);
 const sticky = computed(
-  () => isGroup.value && !props.node.kindGroup && (!props.node.packageModule || open.value),
+  () =>
+    isGroup.value &&
+    !props.node.kindGroup &&
+    !nestedModule.value &&
+    (!props.node.packageModule || open.value),
 );
 watch(
   [itemEl, sticky],
@@ -626,7 +636,7 @@ onBeforeUnmount(() => {
       />
     </ul>
   </li>
-  <li v-else ref="itemEl" class="api-sidebar-item" :style="{ '--api-sidebar-depth': depth }" :data-depth="depth" :data-kind-group="node.kindGroup ? '' : undefined" :data-package-module="node.packageModule ? '' : undefined" :data-active-parent="activeParent ? '' : undefined" @focusout="onRowFocusOut">
+  <li v-else ref="itemEl" class="api-sidebar-item" :style="{ '--api-sidebar-depth': depth }" :data-depth="depth" :data-kind-group="node.kindGroup ? '' : undefined" :data-package-module="node.packageModule ? (nestedModule ? 'nested' : '') : undefined" :data-active-parent="activeParent ? '' : undefined" @focusout="onRowFocusOut">
     <button
       v-if="isGroup"
       ref="headingEl"

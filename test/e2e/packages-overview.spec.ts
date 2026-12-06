@@ -25,12 +25,18 @@ async function dismissConsent(page: Page) {
 
 const list = (page: Page) => page.getByRole('navigation', { name: 'Packages', exact: true });
 const pkg = (page: Page, id: string) => list(page).locator(`.api-sidebar-package[data-package="${id}"]`);
-const named = (name: string) => new RegExp(`^${name.replace(/\./g, '\\.')}, `);
-const moduleItem = (page: Page, name: string, id = 'aws-cdk-lib') =>
-  pkg(page, id)
-    .locator('.api-sidebar-item[data-package-module]')
-    .filter({ has: page.getByRole('button', { name: named(name) }) });
-const moduleRow = (page: Page, name: string, id = 'aws-cdk-lib') => moduleItem(page, name, id).getByRole('button', { name: named(name) });
+// A module row by its id without the package prefix (`aws_sns`, `interfaces.aws_sns`). The row's element id holds
+// that whole id, which tells the `aws_sns` row under the `interfaces` group from the `aws_sns` row beside it.
+const moduleRow = (page: Page, name: string, id = 'aws-cdk-lib') =>
+  list(page).locator(`[id="api-sidebar-module-${id}-${name}"]`);
+const moduleItem = (page: Page, name: string, id = 'aws-cdk-lib') => moduleRow(page, name, id).locator('xpath=..');
+// A module with a dot in its id is a row under the group of its first segment: open that group, so the row is there.
+const openGroupOf = async (page: Page, name: string, id = 'aws-cdk-lib') => {
+  const group = moduleRow(page, name.slice(0, name.indexOf('.')), id);
+  await group.scrollIntoViewIfNeeded();
+  if ((await group.getAttribute('aria-expanded')) !== 'true') await group.click();
+  await expect(moduleRow(page, name, id)).toBeVisible();
+};
 const rowsOf = (item: ReturnType<Page['locator']>) => item.locator(':scope > .api-sidebar-list > .api-sidebar-item');
 const overviewOf = (item: ReturnType<Page['locator']>) => rowsOf(item).first().getByRole('link', { name: 'Overview', exact: true });
 const countOf = async (row: ReturnType<Page['locator']>) =>
@@ -60,6 +66,7 @@ for (const theme of ['light', 'dark'] as const) {
         await openPackages(page);
         const item = moduleItem(page, 'interfaces.aws_sns');
         const row = moduleRow(page, 'interfaces.aws_sns');
+        await openGroupOf(page, 'interfaces.aws_sns');
         await row.scrollIntoViewIfNeeded();
         await expect(row).toHaveAttribute('aria-expanded', 'false');
         const closedCount = await countOf(row);
@@ -85,8 +92,15 @@ for (const theme of ['light', 'dark'] as const) {
             const { height } = el.getBoundingClientRect();
             return { size: style.fontSize, color: style.color, weight: style.fontWeight, pad: style.paddingLeft, height };
           });
-        expect(await styleOf(overview)).toEqual(await styleOf(reference));
-        expect((await overview.boundingBox())!.x).toBeCloseTo((await reference.boundingBox())!.x, 0);
+        const { pad, ...type } = await styleOf(overview);
+        const { pad: referencePad, ...referenceType } = await styleOf(reference);
+        expect(type).toEqual(referenceType);
+        // Each Overview is indented one step past its own module row; this module's row sits one level deeper.
+        const padOf = (el: ReturnType<Page['locator']>) => el.evaluate((node) => parseFloat(getComputedStyle(node).paddingLeft));
+        const step = parseFloat(referencePad) - (await padOf(moduleRow(page, 'aws_sns')));
+        expect(step).toBeGreaterThan(0);
+        expect(parseFloat(pad) - (await padOf(row))).toBeCloseTo(step, 0);
+        expect(await padOf(row)).toBeGreaterThan(await padOf(moduleRow(page, 'aws_sns')));
 
         await overview.click();
         await expect(page).toHaveURL(INTERFACES_OVERVIEW);
@@ -103,6 +117,7 @@ for (const theme of ['light', 'dark'] as const) {
         await openPackages(page);
         const item = moduleItem(page, 'aws_lambda.mixins');
         const row = moduleRow(page, 'aws_lambda.mixins');
+        await openGroupOf(page, 'aws_lambda.mixins');
         await row.scrollIntoViewIfNeeded();
         await row.click();
         const overview = overviewOf(item);
@@ -110,6 +125,51 @@ for (const theme of ['light', 'dark'] as const) {
         await overview.click();
         await expect(page).toHaveURL(MIXINS_OVERVIEW);
         await expect(page.locator('h1')).toContainText('aws-cdk-lib.aws_lambda.mixins');
+      });
+
+      test('a module with a dot in its id is a row under its first segment', async ({ page }) => {
+        await openPackages(page);
+        // No row of the package is named with a dot while every group is closed.
+        const rowNames = await pkg(page, 'aws-cdk-lib').locator('.api-sidebar-group .api-sidebar-text').allTextContents();
+        expect(rowNames.length).toBeGreaterThan(300);
+        expect(rowNames.filter((name) => name.includes('.'))).toEqual([]);
+
+        // `interfaces` is a group: closed, it counts the rows of every module under it.
+        const group = moduleRow(page, 'interfaces');
+        await group.scrollIntoViewIfNeeded();
+        await expect(group).toHaveAttribute('aria-expanded', 'false');
+        const groupCount = await countOf(group);
+        await group.click();
+        const child = moduleRow(page, 'interfaces.aws_sns');
+        await expect(child).toBeVisible();
+        await expect(child.locator('.api-sidebar-text')).toHaveText(/^aws_sns,?$/);
+        await expect(child).toHaveAttribute('aria-expanded', 'false');
+        expect(groupCount).toBeGreaterThan(await countOf(child));
+        // The rows under it are a Modules part of the group, in id order.
+        const part = moduleItem(page, 'interfaces').locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Modules"]');
+        const underRows = part.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+        const under = (await underRows.locator('.api-sidebar-text').allTextContents()).map((text) => text.replace(/,$/, ''));
+        expect(under.length).toBeGreaterThan(100);
+        expect(under).toEqual([...under].sort());
+        expect(await countOf(part.locator('.api-sidebar-part-title'))).toBe(under.length);
+        // The `aws_sns` row beside the group is another row, with its own element.
+        await expect(moduleRow(page, 'aws_sns')).toHaveCount(1);
+        await expect(page.locator('[id="api-sidebar-module-aws-cdk-lib-aws_sns"]')).toHaveCount(1);
+
+        // Open, the group row pins under the package heading; a row under it does not.
+        await child.click();
+        await expect(overviewOf(moduleItem(page, 'interfaces.aws_sns'))).toBeVisible();
+        expect(await group.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+        expect(await child.evaluate((el) => getComputedStyle(el).position)).toBe('static');
+
+        // A group that is a module too lists its own rows first, then the modules under it.
+        const lambda = moduleRow(page, 'aws_lambda');
+        await lambda.scrollIntoViewIfNeeded();
+        await lambda.click();
+        const lambdaRows = rowsOf(moduleItem(page, 'aws_lambda'));
+        await expect(lambdaRows.first().getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
+        await expect(lambdaRows.last()).toHaveAttribute('data-part', 'Modules');
+        await expect(moduleRow(page, 'aws_lambda.mixins').locator('.api-sidebar-text')).toHaveText(/^mixins,?$/);
       });
 
       test('the package with no type is a heading with a count of 0 over one Overview row', async ({ page }) => {
@@ -189,6 +249,7 @@ test.describe('Packages view overview rows while a chunk loads', () => {
 
     const item = moduleItem(page, 'interfaces.aws_sns');
     const row = moduleRow(page, 'interfaces.aws_sns');
+    await openGroupOf(page, 'interfaces.aws_sns');
     await row.scrollIntoViewIfNeeded();
     await row.click();
     const overview = overviewOf(item);
@@ -221,6 +282,7 @@ test.describe('Packages view overview rows while a chunk loads', () => {
 
     const item = moduleItem(page, 'interfaces.aws_sns');
     const row = moduleRow(page, 'interfaces.aws_sns');
+    await openGroupOf(page, 'interfaces.aws_sns');
     await row.scrollIntoViewIfNeeded();
     await row.click();
     const overview = overviewOf(item);

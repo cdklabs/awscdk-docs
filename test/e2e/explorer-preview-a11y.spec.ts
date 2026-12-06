@@ -92,12 +92,14 @@ async function auditPackagesFailures(
   await audit(page, `the Packages view ${where} with a failed module chunk in ${mode} mode`, true);
   // A module whose Overview row comes from the skeleton lists it at once, so its failure line and the retry
   // follow that row.
-  const flagged = lib.getByRole('button', { name: /^interfaces\.aws_sns, / });
+  // The module is a row under the `interfaces` group row; a row's element id holds its whole module id.
+  const group = lib.locator('[id="api-sidebar-module-aws-cdk-lib-interfaces"]');
+  await group.scrollIntoViewIfNeeded();
+  await group.click();
+  const flagged = lib.locator('[id="api-sidebar-module-aws-cdk-lib-interfaces.aws_sns"]');
   await flagged.scrollIntoViewIfNeeded();
   await flagged.click();
-  const flaggedItem = lib
-    .locator('.api-sidebar-item[data-package-module]')
-    .filter({ has: page.getByRole('button', { name: /^interfaces\.aws_sns, / }) });
+  const flaggedItem = flagged.locator('xpath=..');
   const overview = flaggedItem
     .locator(':scope > .api-sidebar-list > .api-sidebar-item')
     .first()

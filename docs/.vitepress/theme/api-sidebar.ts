@@ -196,6 +196,12 @@ export interface ApiSidebarNode {
   /** A module row of the Packages view: a fold row named by its module id. Client-derived only. */
   readonly packageModule?: boolean;
   /**
+   * On a module row that sits under a group row of the Packages view (`interfaces` › `aws_s3`): the module's whole
+   * id without the package prefix (`interfaces.aws_s3`), since `text` is only the part after the first dot. Names
+   * the row's element, and marks the row as one that does not pin. Client-derived only.
+   */
+  readonly moduleName?: string;
+  /**
    * On a package heading, set while the package's own rows or any of its modules' rows are not loaded yet, so a
    * filtered heading shows no count until every row it would count is here. Client-derived only.
    */
@@ -1234,13 +1240,16 @@ function moduleRowsHere(module: PackageModuleRef): boolean {
 /**
  * A module row: closed, named by its id without the package prefix, naming its chunk until that is loaded. A module
  * the skeleton alone completes (`moduleRowsHere`: a flagged Overview and no type) names no chunk and holds its
- * Overview from the start.
+ * Overview from the start. A row under a group shows `name`, the id after the first dot, and carries the whole id
+ * without the package prefix as `moduleName`. A module is a row of one shape per form of the tree, so the cached
+ * row is that shape.
  */
 function moduleRowOf(
   module: PackageModuleRef,
   name: string,
   ids: ReadonlySet<string>,
   flat: boolean,
+  moduleName?: string,
 ): ApiSidebarNode {
   const cached = sectionCache(module.section, ids);
   const key = `${flat ? 'flat' : 'parts'}:${module.id}`;
@@ -1251,6 +1260,7 @@ function moduleRowOf(
       collapsed: true,
       typeCount: true,
       packageModule: true,
+      ...(moduleName !== undefined ? { moduleName } : {}),
       count: module.count,
       facts: module.facts,
     };
@@ -1265,6 +1275,66 @@ function moduleRowOf(
     cached.rows.set(key, row);
   }
   return row;
+}
+
+// A group row by its package and first segment, with the rows it was built from: the row is reused while its own
+// module's row and every child row are the same objects, so a chunk that lands rebuilds only the groups it touches.
+const moduleGroups = new Map<string, { readonly parts: readonly ApiSidebarNode[]; readonly row: ApiSidebarNode }>();
+
+/**
+ * The module rows of a package as its `Modules` part lists them, in code point order of the first segment of
+ * each id without the package prefix. A module id with no dot, and no other module under it, is its row. Ids that
+ * share a first segment are one group row named by that segment (`interfaces`, `aws_s3`): the row of the module
+ * that segment names, with its chunk and its own rows, when there is one, and a row with no page otherwise. The
+ * group ends with a `Modules` part of its own, one row per module under it, named by the id after the first dot
+ * (`aws_sns`, `mixins`) in code point order, as a package heading lists its modules. A group counts its own rows
+ * and those of every module under it.
+ */
+function groupedModuleRows(
+  pkg: string,
+  modules: readonly { readonly module: PackageModuleRef; readonly name: string }[],
+  ids: ReadonlySet<string>,
+): ApiSidebarNode[] {
+  const groups = new Map<string, { own?: PackageModuleRef; under: { module: PackageModuleRef; name: string }[] }>();
+  for (const { module, name } of modules) {
+    const dot = name.indexOf('.');
+    const head = dot === -1 ? name : name.slice(0, dot);
+    let group = groups.get(head);
+    if (!group) {
+      group = { under: [] };
+      groups.set(head, group);
+    }
+    if (dot === -1) group.own = module;
+    else group.under.push({ module, name });
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => compareCodePoints(a, b))
+    .map(([head, { own, under }]) => {
+      const ownRow = own ? moduleRowOf(own, head, ids, false) : undefined;
+      if (under.length === 0) return ownRow!;
+      const children = under
+        .map(({ module, name }) => ({ module, name, rest: name.slice(head.length + 1) }))
+        .sort((a, b) => compareCodePoints(a.rest, b.rest))
+        .map(({ module, name, rest }) => moduleRowOf(module, rest, ids, false, name));
+      const parts = ownRow ? [ownRow, ...children] : children;
+      const key = `${pkg}${KEY_SEP}${head}`;
+      const cached = moduleGroups.get(key);
+      if (cached && cached.parts.length === parts.length && cached.parts.every((part, index) => part === parts[index])) {
+        return cached.row;
+      }
+      const members = own ? [own, ...under.map(({ module }) => module)] : under.map(({ module }) => module);
+      const row: ApiSidebarNode = {
+        ...(ownRow ?? { text: head, collapsed: true, typeCount: true, packageModule: true }),
+        count: members.reduce((sum, module) => sum + module.count, 0),
+        facts: encodeFactCounts(addFactCounts(members.map((module) => decodeFactCounts(module.facts)))),
+        items: [
+          ...(ownRow?.items ?? []),
+          { text: PACKAGE_MODULES_PART, part: true, count: children.length, items: children },
+        ],
+      };
+      moduleGroups.set(key, { parts, row });
+      return row;
+    });
 }
 
 // The skeleton's module ids. A chunk landing replaces the root nodes but not the ids, so the last set is reused while
@@ -1351,10 +1421,12 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
       let own: ApiSidebarNode[] = [];
       if (root !== undefined && !isUnloadedChunk(root.section)) own = moduleItemsOf(root, ids, flat);
       else if (root?.overview && (rootLoaded || !flat)) own = [root.overview];
-      const moduleRows = modules
-        .map((module) => ({ module, name: module.id.slice(pkg.length + 1) }))
-        .sort((a, b) => compareCodePoints(a.name, b.name))
-        .map(({ module, name }) => moduleRowOf(module, name, ids, flat));
+      const named = modules.map((module) => ({ module, name: module.id.slice(pkg.length + 1) }));
+      const moduleRows = flat
+        ? named
+            .sort((a, b) => compareCodePoints(a.name, b.name))
+            .map(({ module, name }) => moduleRowOf(module, name, ids, true))
+        : groupedModuleRows(pkg, named, ids);
       const items = [...own];
       if (flat) items.push(...moduleRows);
       else if (moduleRows.length > 0) {
