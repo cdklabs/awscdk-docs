@@ -1,4 +1,5 @@
 import {
+  chunkForPath,
   filterSidebarTree,
   isUnloadedChunk,
   namesModule,
@@ -536,6 +537,18 @@ describe('Overview rows the skeleton flags (moduleOverviews)', () => {
     expect(treeHasLink(loadedView, 'v2/docs/@aws-cdk_mixins-preview.aws_s3.mixins-readme')).toBe(true);
     // A page no chunk owns has no row, so Locate stays in the showing view for it.
     expect(treeHasLink(loadedView, 'v2/docs/aws-construct-library')).toBe(false);
+  });
+
+  test('a page of a module that owns no row of a chunk waits for no chunk', () => {
+    const tree = flagged();
+    // The package with no type, and the one whose types all sit in its modules: the skeleton alone has their row.
+    expect(chunkForPath(tree, 'v2/docs/@aws-cdk_metrics-facade-alpha-readme', 'v2/docs/')).toBeUndefined();
+    expect(chunkForPath(tree, 'v2/docs/@aws-cdk_mixins-preview-readme', 'v2/docs/')).toBeUndefined();
+    // A flagged module with types names the chunk that holds them, for its overview page too.
+    expect(chunkForPath(tree, 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme', 'v2/docs/')).toBe('s3.json');
+    expect(chunkForPath(tree, 'v2/docs/aws-cdk-lib.interfaces.aws_s3.IBucketRef', 'v2/docs/')).toBe('s3.json');
+    // A page under a shorter stem of the same package still finds that stem's chunk.
+    expect(chunkForPath(tree, 'v2/docs/aws-cdk-lib.App', 'v2/docs/')).toBe('lib.json');
   });
 
   // With the filter active the module rows follow the package's own rows, with no Modules part.

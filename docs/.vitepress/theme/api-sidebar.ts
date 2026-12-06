@@ -355,7 +355,11 @@ export function retainedGroupKeys(
   return keys;
 }
 
-/** The chunk owning a normalized page path (`<prefix><stem>.<Type>` or `<prefix><stem>-readme`); longest stem wins. */
+/**
+ * The chunk owning a normalized page path (`<prefix><stem>.<Type>` or `<prefix><stem>-readme`); longest stem wins.
+ * A stem that owns no row of its section's chunk is passed over: the skeleton flags its overview page
+ * (`moduleOverviews`) and counts no row for it (`moduleFacts`), so its page waits for no chunk.
+ */
 export function chunkForPath(
   nodes: readonly ApiSidebarNode[],
   activePath: string,
@@ -365,7 +369,11 @@ export function chunkForPath(
   const visit = (items: readonly ApiSidebarNode[]): void => {
     for (const node of items) {
       if (node.chunk && node.modules) {
-        for (const stem of node.modules) {
+        for (const [index, stem] of node.modules.entries()) {
+          const rowless =
+            node.moduleOverviews?.[index] === '1' &&
+            sumFactCounts(decodeFactCounts(node.moduleFacts?.[index] ?? '')) === 0;
+          if (rowless) continue;
           const owns =
             activePath === `${docsPrefix}${stem}-readme` || activePath.startsWith(`${docsPrefix}${stem}.`);
           if (owns && (!best || stem.length > best.length)) {
