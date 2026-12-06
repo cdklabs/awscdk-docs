@@ -144,6 +144,13 @@
   }
 }
 
+/* The line takes the divider color, which is the developer guide's bar
+ * border in both color modes. The stock rules read the gutter token, so the
+ * token is set for the bar alone. */
+.VPNavBar {
+  --vp-c-gutter: var(--vp-c-divider);
+}
+
 /* --- The home button keeps the page background off the landing page --- */
 /* Above 960px the lane carries the page background and changes to it in one
  * step. `!important` clears the scoping attribute the stock declarations carry
@@ -174,18 +181,28 @@
   border-radius: 4px;
 }
 
-/* VitePress's stock gap is 8px. Sixteen separates the repeated visible AWS
- * word from the mark without changing the mark itself. */
-.VPNavBarTitle .logo {
+/* The two-color AWS logo is one SVG file, referenced in a 57 x 35px box: the
+ * developer guide's 35px height, and the width the logo's own ratio gives. The
+ * wordmark takes this color through `currentColor`; the smile keeps the fill
+ * the file supplies. Sixteen pixels of clear space separate it from the title. */
+.nav-site-logo {
+  display: flex;
+  flex-shrink: 0;
   margin-right: 16px;
+  color: #161d26;
 }
 
-.nav-site-title-short {
-  display: none;
+.dark .nav-site-logo {
+  color: #ffffff;
+}
+
+.nav-site-logo svg {
+  width: 57px;
+  height: 35px;
 }
 
 /* One stable accessible name remains in the link while the painted title
- * changes at narrow widths. */
+ * is hidden at narrow widths. */
 .nav-site-title-accessible {
   position: absolute;
   width: 1px;
@@ -195,11 +212,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* Dark mode: flatten the gray mark to black, then invert it to white. */
-.dark .VPNavBarTitle .logo {
-  filter: brightness(0) invert(1);
 }
 
 /* `.search` is the class VPNavBar passes to its search component — it
@@ -407,8 +419,9 @@
 /* --- Fitting the tabs in one row --- */
 /* The tabs give up side padding first, then the nav links, then (from 960px,
  * where the title lane is fixed) the tab minimum width and the version chip's
- * padding. 768-959px reuses the 1024-1099px values; the logo-only title gives
- * that band its room. */
+ * padding. 768-959px reuses the 1024-1099px tab padding and the 960-1023px
+ * nav-link padding; the logo-only title gives that band its room, and the
+ * narrower links pay for the logo's clear space there. */
 @media (max-width: 1279px) {
   :root {
     --tab-pad: 10px;
@@ -421,6 +434,12 @@
   }
 }
 
+@media (min-width: 768px) and (max-width: 1023px) {
+  .VPNavBar .content-body .VPNavBarMenuLink {
+    padding: 0 6px;
+  }
+}
+
 @media (min-width: 960px) and (max-width: 1023px) {
   :root {
     --tab-pad: 8px;
@@ -428,10 +447,6 @@
 
   .VPNavBar .language-toggle .language-option {
     min-width: 0;
-  }
-
-  .VPNavBar .content-body .VPNavBarMenuLink {
-    padding: 0 6px;
   }
 
   .VPNavBar .content-body > .version-badge {
@@ -506,23 +521,23 @@
   background-color: var(--tb-hover-bg);
 }
 
-/* The mobile row has fewer controls than the medium row. Keep the full name
- * from 430px, use the short label from 390px, then show only the logo. */
-@media (max-width: 429px) {
+/* The mobile row has fewer controls than the medium row. Keep the title from
+ * 390px, then show only the logo. */
+@media (max-width: 389px) {
   .nav-site-title-full {
     display: none;
   }
-}
 
-@media (min-width: 390px) and (max-width: 429px) {
-  .nav-site-title-short {
-    display: inline;
+  .nav-site-logo {
+    margin-right: 0;
   }
 }
 
-@media (max-width: 389px) {
-  .VPNavBarTitle .logo {
-    margin-right: 0;
+/* From 390 to 429px the logo, the title and the controls fill the row, so
+ * the search gives up the plugin's 32px left padding. */
+@media (min-width: 390px) and (max-width: 429px) {
+  .VPNavBar .content-body > .search {
+    padding-left: 0;
   }
 }
 
@@ -545,8 +560,11 @@
     display: none;
   }
 
-  .VPNavBarTitle .logo {
-    margin-right: 0;
+  /* The tabs start 4px after the title lane, so 12px more keep the logo's
+   * 16px of clear space. The nav links pay for it: see the 768-1023px
+   * nav-link padding under "Fitting the tabs in one row". */
+  .nav-site-logo {
+    margin-right: 12px;
   }
 }
 

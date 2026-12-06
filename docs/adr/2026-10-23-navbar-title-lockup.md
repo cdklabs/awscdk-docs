@@ -2,7 +2,12 @@
 
 ## Status
 
-Accepted. Supersedes the site-title color and accessible-name rules in
+Superseded by [navbar logo and title](./2026-12-06-navbar-logo-and-title.md)
+for the labels, the short label, the widths they show at, and the logo and its
+dark-mode filter. The steady title color, the 16px gap, the 44px mobile target
+and the focus outline below still apply.
+
+This decision superseded the site-title color and accessible-name rules in
 [navbar, footer, and layout](./2026-10-15-navbar-footer-and-layout.md#one-navbar-divider-and-a-steady-title-color)
 and [brand theme and icons](./2026-10-15-brand-theme-and-icons.md#logo-and-copyright).
 

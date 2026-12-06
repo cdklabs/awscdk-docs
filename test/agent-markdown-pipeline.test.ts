@@ -66,7 +66,7 @@ describe('agent-oriented Markdown twins', () => {
 
   test('llms.txt at the tree root lists every module overview twin exactly once, sorted, and nothing else', () => {
     const index = readFileSync(join(agentOutDir, 'llms.txt'), 'utf-8');
-    expect(index.startsWith('# AWS CDK Reference\n\n> ')).toBe(true);
+    expect(index.startsWith('# CDK Reference\n\n> ')).toBe(true);
     expect(index).toContain('](https://docs.aws.amazon.com/cdk/api/sitemap.xml)');
     const listed = [...index.matchAll(/^- \[[^\]]+\]\(https:\/\/docs\.aws\.amazon\.com\/cdk\/api\/([^)]+)\): (\S+)$/gm)]
       .map((m) => ({ twin: m[1], module: m[2] }));

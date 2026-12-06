@@ -89,8 +89,8 @@ const theme: Theme = {
       // The generated Service -> Resource -> Kind tree, fetched once. Inert
       // outside the /api/ section.
       "sidebar-nav-after": () => h(ApiSidebar),
-      // The title stays one root link, with responsive visual labels and one
-      // stable accessible name. VitePress still owns the link and logo.
+      // NavSiteTitle draws the AWS logo, the visible title and the one
+      // accessible name inside VitePress's home link.
       "nav-bar-title-after": () => h(NavSiteTitle),
       // Navbar: language slider (multi-language builds only), centered search,
       // and the two tri-state theme pickers behind the gear Settings dropdown.

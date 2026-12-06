@@ -11,13 +11,13 @@ const entry = (module: string, title = module) => ({
 describe('renderLlmsTxt', () => {
   test('renders the proposal shape: H1, summary blockquote naming the version and the sitemap, then one module list', () => {
     const text = renderLlmsTxt({
-      siteTitle: 'AWS CDK Reference',
+      siteTitle: 'CDK Reference',
       version: '2.269.0',
       siteUrl: SITE,
       entries: [entry('aws-cdk-lib')],
     });
     const lines = text.split('\n');
-    expect(lines[0]).toBe('# AWS CDK Reference');
+    expect(lines[0]).toBe('# CDK Reference');
     expect(lines[1]).toBe('');
     expect(lines[2]).toMatch(/^> API reference for version 2\.269\.0\. /);
     expect(lines[2]).toMatch(/\[sitemap\.xml\]\(https:\/\/docs\.example\.com\/cdk\/api\/sitemap\.xml\)\.$/);
