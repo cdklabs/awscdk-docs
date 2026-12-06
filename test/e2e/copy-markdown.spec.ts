@@ -277,6 +277,7 @@ test.describe('Copy Markdown control', () => {
         fail ? route.fulfill({ status: 404, body: 'missing' }) : route.continue(),
       );
       await open(page);
+      await expect(page.locator('html')).toHaveClass(stored ? /\bdark\b/ : /^(?!.*\bdark\b)/);
       const copy = page.locator('.copy-markdown-main');
       const label = copy.locator('.copy-markdown-label');
       const split = page.locator('.copy-markdown-split');
@@ -332,7 +333,7 @@ test.describe('Copy Markdown control', () => {
   }
 
   for (const width of [1280, 375]) {
-    test(`the standalone button keeps its height and the label its place in every state at ${width}px`, async ({
+    test(`the standalone button keeps its width and height and centers the label in every state at ${width}px`, async ({
       page,
     }) => {
       const overviewTwin = SQS_OVERVIEW_PAGE.replace(/\.html$/, '.md');
@@ -345,15 +346,25 @@ test.describe('Copy Markdown control', () => {
       await expect(page.locator('.copy-markdown')).toHaveClass(/standalone/);
       const copy = page.locator('.copy-markdown-main');
       const label = copy.locator('.copy-markdown-label');
+      const split = page.locator('.copy-markdown-split');
+      const options = page.locator('.copy-markdown-options');
       const measure = async () => {
         const main = (await copy.boundingBox())!;
         const text = await label.evaluate((el) => {
           const range = document.createRange();
           range.selectNodeContents(el.firstChild ?? el);
           const box = range.getBoundingClientRect();
-          return { top: box.top, bottom: box.bottom };
+          return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
         });
-        return { height: main.height, top: text.top - main.y, bottom: main.y + main.height - text.bottom };
+        return {
+          split: (await split.boundingBox())!.width,
+          options: (await options.boundingBox())!.x,
+          height: main.height,
+          top: text.top - main.y,
+          bottom: main.y + main.height - text.bottom,
+          left: text.left - main.x,
+          right: main.x + main.width - text.right,
+        };
       };
       const idle = await measure();
       // The label is centered top to bottom, within the font's ascent and descent difference.
@@ -369,6 +380,9 @@ test.describe('Copy Markdown control', () => {
       for (const state of [copied, failed]) {
         expect(Math.abs(state.height - idle.height)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(state.top - idle.top)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.split - idle.split)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.options - idle.options)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.left - state.right)).toBeLessThan(1);
       }
     });
   }
