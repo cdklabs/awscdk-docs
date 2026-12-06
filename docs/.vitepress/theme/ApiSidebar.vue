@@ -957,7 +957,6 @@ onMounted(() => {
 });
 onUnmounted(() => {
   jumpToCurrentSwitchNote.value = "";
-  clearTimeout(sayTimer);
   window.removeEventListener("popstate", onPopState);
   sticky.detach();
   if (packageCooldown !== undefined) clearTimeout(packageCooldown);
@@ -980,20 +979,6 @@ watch(filtering, (active) => {
   // made in the filtered view so the pre-filter tree comes back exactly.
   filterCollapsed.value = new Set();
 });
-// What the line says when Packages has no row for the page either, or when the list that holds the row failed.
-const NO_PACKAGES_ROW = "This page has no row in Packages";
-const PACKAGES_LIST_FAILED = "The Packages list did not load";
-// The note was cleared at the start of the press. Writing it in a later task lets the empty state render, so a
-// second press with the same answer is announced again. One timer at a time; every place that clears the note
-// cancels it, so a note never lands after a later press, a rail pick, a navigation or an unmount.
-let sayTimer: ReturnType<typeof setTimeout> | undefined;
-function sayLater(path: string, note: string) {
-  const view = explorerView.value;
-  clearTimeout(sayTimer);
-  sayTimer = setTimeout(() => {
-    if (path === activePath.value && view === explorerView.value) jumpToCurrentSwitchNote.value = note;
-  }, 150);
-}
 // A chunk is settled once it is loaded or its fetch failed.
 const chunkSettled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);
 // Whether the page is outside the showing list view: in Services a page in no service, or one no row of its loaded
@@ -1017,7 +1002,6 @@ function pageOutsideView(): boolean {
 watch(jumpToCurrentRequest, async () => {
   if (!isApi.value || status.value !== "ready") return;
   jumpToCurrentSwitchNote.value = "";
-  clearTimeout(sayTimer);
   const path = activePath.value;
   const view = explorerView.value;
   const from = document.activeElement;
@@ -1036,14 +1020,12 @@ watch(jumpToCurrentRequest, async () => {
   // Guards the Framework row's own locate below, which focuses the row: a reader who moved on keeps their place.
   if (stale()) return;
   if (!pageOutsideView() && !packagesView.value) return locateActive();
-  // Packages is the last place to look, so the page's own chunk is fetched first (again, if it failed). A page whose
-  // own list did not load, or that Packages has no row for (no chunk owns it, or an overview page no sidebar lists),
-  // stays in the showing view, and the line says which, rather than claiming a row was shown.
+  // Packages is the last place to look, so the page's own chunk is fetched first (again, if it failed). A page that
+  // Packages has no row for (no chunk owns it, an overview page no sidebar lists, or its own list did not load) stays
+  // in the showing view and the line stays empty, rather than claiming a row was shown.
   await loadActiveChunk();
   if (stale()) return;
-  const own = chunkForPath(serviceTree.value, path, DOCS_PREFIX);
-  if (own !== undefined && failedChunks.value.has(own)) return sayLater(path, PACKAGES_LIST_FAILED);
-  if (!treeHasLink(packagesViewTree(serviceTree.value), path, base.value)) return sayLater(path, NO_PACKAGES_ROW);
+  if (!treeHasLink(packagesViewTree(serviceTree.value), path, base.value)) return;
   // Asked again: the fetch may have brought the page's row into the showing view.
   if (!pageOutsideView()) return locateActive();
   setExplorerView("packages");
@@ -1076,11 +1058,9 @@ function locateActive() {
 // A view picked on the rail ends any note but the one Locate's own switch to Packages just set.
 watch(explorerView, (view) => {
   if (view !== "packages" || jumpToCurrentSwitchNote.value !== SHOWN_IN_PACKAGES) jumpToCurrentSwitchNote.value = "";
-  clearTimeout(sayTimer);
 });
 watch(activePath, (next, prev) => {
   jumpToCurrentSwitchNote.value = "";
-  clearTimeout(sayTimer);
   const wasTraversal = traversal;
   traversal = false;
   // Snapshot the outgoing page's position even when no scroll event fired

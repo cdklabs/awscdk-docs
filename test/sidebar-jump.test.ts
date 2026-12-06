@@ -51,8 +51,7 @@ describe('JumpToCurrent control', () => {
   test('only renders on API pages and publishes through the shared signal', () => {
     // Inert outside /api/ like the API sidebar itself.
     expect(component).toContain('activePath.value.startsWith(API_ROOT.replace(/^\\//, ""))');
-    expect(component).toContain('@click="press"');
-    expect(component).toMatch(/function press\(\): void \{[^}]*requestJumpToCurrent\(\);/);
+    expect(component).toContain('@click="requestJumpToCurrent"');
   });
 
   test('is always live: no dimmed state and no tooltip', () => {
