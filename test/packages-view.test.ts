@@ -2,7 +2,6 @@ import {
   filterSidebarTree,
   namesModule,
   packageDisplayId,
-  packagesLocateUnavailable,
   packagesViewTree,
   retainedGroupKeys,
   treeHasLink,
@@ -378,23 +377,6 @@ describe('packagesViewTree', () => {
     const loadedKept = retainedGroupKeys(packagesViewTree(loaded(...ALL)), stored);
     expect(loadedKept.has('aws-cdk-lib\u0000Types\u0000Others')).toBe(true);
     expect(loadedKept.has('constructs\u0000Types\u0000Mixins')).toBe(false);
-  });
-
-  test('Locate is dimmed for a page with no row once its chunk is loaded, and never for a page with a row', () => {
-    const unloaded = skeleton();
-    const withS3 = loaded('s3.json');
-    const check = (tree: ApiSidebarNode[], path: string, isLoaded: (chunk: string) => boolean) =>
-      packagesLocateUnavailable(tree, packagesViewTree(tree), path, 'v2/docs/', isLoaded);
-    const readme = 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme';
-    const bucket = 'v2/docs/aws-cdk-lib.aws_s3.Bucket';
-    // The owning chunk is not loaded yet (or failed): live.
-    expect(check(unloaded, readme, () => false)).toBe(false);
-    expect(check(unloaded, bucket, () => false)).toBe(false);
-    // Loaded: an overview page no sidebar lists has no row; a type page has one.
-    expect(check(withS3, readme, (chunk) => chunk === 's3.json')).toBe(true);
-    expect(check(withS3, bucket, (chunk) => chunk === 's3.json')).toBe(false);
-    // A page no chunk owns is dimmed at once.
-    expect(check(unloaded, 'v2/docs/aws-construct-library', () => false)).toBe(true);
   });
 
   test('treeHasLink says whether Locate current page has a target once the page chunk is here', () => {

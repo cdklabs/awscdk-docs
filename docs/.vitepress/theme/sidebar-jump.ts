@@ -18,17 +18,11 @@ export function requestJumpToCurrent(): void {
 }
 
 /**
- * Whether the control has nothing to locate in the showing Explorer list view: in the Services view, the current
- * page is in no service (a framework or `constructs` page); in the Framework view, no row of the view links to it
- * (a service page at once; a page a Framework chunk owns once every Framework chunk has loaded or failed). The
- * sidebar sets it from the loaded skeleton and chunks and the route; the control renders dimmed with a tooltip and
- * activation does nothing. False in every other view.
+ * What a screen reader hears after Locate current page leaves the showing view for Packages. Empty at rest: every
+ * press clears it first, and it is cleared on the next navigation and on another view picked on the rail (except
+ * right after the switch to Packages sets it). Nothing is spoken when Locate stays in the showing view.
  */
-export const jumpToCurrentUnavailable = ref(false);
+export const jumpToCurrentSwitchNote = ref('');
 
-/**
- * Why the control is dimmed: the page is in no part of the view (`not-in-view`), or the page's own list did not
- * load (`list-failed`), so the tooltip says the list is missing rather than the page. Read only while
- * `jumpToCurrentUnavailable` is true.
- */
-export const jumpToCurrentUnavailableReason = ref<'not-in-view' | 'list-failed'>('not-in-view');
+/** The note for a switch to Packages; the switch shows itself on screen, so this note is never painted. */
+export const SHOWN_IN_PACKAGES = 'Shown in Packages';
