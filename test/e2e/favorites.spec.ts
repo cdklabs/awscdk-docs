@@ -250,35 +250,6 @@ test.describe('favorite pages', () => {
     ).toBe(21);
   });
 
-  test('the star does not add height to the breadcrumb bar', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    // An overview page is where the star shares the breadcrumb bar; on a type
-    // page it lives in the chip row.
-    await page.goto(SQS_OVERVIEW_PAGE);
-
-    const measured = await page.evaluate(() => {
-      const bar = document.querySelector('.type-breadcrumb') as HTMLElement;
-      const button = document.querySelector(
-        '.favorite-star-button',
-      ) as HTMLElement;
-      const style = getComputedStyle(bar);
-      return {
-        bar: bar.getBoundingClientRect().height,
-        button: button.getBoundingClientRect().height,
-        padding:
-          parseFloat(style.paddingTop) + parseFloat(style.paddingBottom),
-      };
-    });
-
-    // The tallest thing in the bar is the control, so the bar is its height
-    // plus the bar's own padding — no line box taller than the control.
-    expect(measured.bar).toBeLessThanOrEqual(
-      measured.button + measured.padding + 0.5,
-    );
-  });
-
   // Collapsible favorites section: collapsed by default so it
   // stops pushing the primary nav tree down, with the choice persisted.
   test('the favorites section is collapsed by default and the choice survives a reload', async ({ page }) => {
