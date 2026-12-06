@@ -19,6 +19,13 @@ const PAGES = [
   '@aws-cdk_aws-codestar-alpha.GitHubRepository.md',
   '@aws-cdk_aws-glue-alpha.Job.md',
   '@aws-cdk_aws-glue-alpha-readme.md',
+  // Structural modules with an overview page, and the package whose only page is its overview.
+  'aws-cdk-lib.interfaces.aws_sns-readme.md',
+  'aws-cdk-lib.interfaces.aws_sns.ITopicRef.md',
+  'aws-cdk-lib.interfaces.aws_s3.IBucketRef.md',
+  'aws-cdk-lib.aws_lambda.mixins-readme.md',
+  'aws-cdk-lib.aws_lambda.Function.md',
+  '@aws-cdk_metrics-facade-alpha-readme.md',
 ];
 
 /** A generated-docs tree in the flat layout, plus a non-page file and a directory the prune must leave alone. */
@@ -49,18 +56,23 @@ describe('e2e-fixture-prune', () => {
 
     expect(left(root)).toEqual([
       '@aws-cdk_aws-codestar-alpha.GitHubRepository.md',
+      '@aws-cdk_metrics-facade-alpha-readme.md',
       'assets',
       'aws-cdk-lib-readme.md',
+      'aws-cdk-lib.aws_lambda.mixins-readme.md',
       'aws-cdk-lib.aws_sns-readme.md',
       'aws-cdk-lib.aws_sns.Topic.md',
       'aws-cdk-lib.aws_sqs.Queue.md',
+      'aws-cdk-lib.interfaces.aws_sns-readme.md',
+      'aws-cdk-lib.interfaces.aws_sns.ITopicRef.md',
       'aws-cdk-lib.region_info.Default.md',
       'aws-cdk-lib.triggers.Trigger.md',
       'constructs-readme.md',
       'constructs.Construct.md',
       'index.json',
     ]);
-    expect(stdout).toBe('e2e fixture: kept 9 pages, removed 5');
+    // The `interfaces` module of another service and the service a kept mixins module belongs to are dropped.
+    expect(stdout).toBe('e2e fixture: kept 13 pages, removed 7');
   });
 
   test('takes services and modules from the environment, matching a module by docId or directory slug', async () => {
@@ -75,7 +87,7 @@ describe('e2e-fixture-prune', () => {
       'aws-cdk-lib.aws_s3.Bucket.md',
       'index.json',
     ]);
-    expect(stdout).toBe('e2e fixture: kept 5 pages, removed 9');
+    expect(stdout).toBe('e2e fixture: kept 5 pages, removed 15');
 
     rmSync(root, { recursive: true, force: true });
     root = fakeDocs();
