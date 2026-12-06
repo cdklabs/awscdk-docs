@@ -713,10 +713,12 @@ function disclosureLabel(parts: readonly string[]): string {
 }
 
 /**
- * A member's header line, summary line, and either inline prose or a disclosure. `optional` and `params` are the
- * row's display data for the in-page outline: `data-optional` carries the optional state as data and `data-params`
- * a method's encoded parameter list, so the outline reads both from the same jsii declaration that drew the row
- * (see outline-members.ts), never from the rendered name or signature.
+ * A member's header line, summary line, and either inline prose or a disclosure. `optional`, `params` and
+ * `deprecated` are the row's display data for the in-page outline: `data-optional` carries the optional state,
+ * `data-params` a method's encoded parameter list and `data-deprecated` the deprecated mark, so the outline reads
+ * them from the same jsii declaration that drew the row (see outline-members.ts), never from the rendered name or
+ * signature. They are written in that order, which is the order outline-members.ts matches; another order drops
+ * the outline extras.
  */
 function memberRow(
   anchorId: string,
@@ -732,7 +734,6 @@ function memberRow(
 ): string[] {
   const optionalAttr = optional ? ` data-optional="${optional}"` : '';
   const paramsAttr = params === undefined ? '' : ` data-params="${params}"`;
-  // The outline strikes a deprecated member's entry, read from this attribute like the others.
   const deprecatedAttr = deprecated ? ' data-deprecated="true"' : '';
   const lines = [`<div class="member-row" id="${anchorId}"${optionalAttr}${paramsAttr}${deprecatedAttr}>`];
   lines.push(

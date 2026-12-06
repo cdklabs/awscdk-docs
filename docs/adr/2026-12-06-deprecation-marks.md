@@ -35,7 +35,7 @@ markup.
   beside `data-optional` and `data-params`.
 - **The outline strikes the name in the link's own color.** The strike is a 1px
   `line-through` in `currentColor`, so the entry keeps the link's contrast at
-  rest, on hover and when active. A hidden word "deprecated" follows the name
+  rest, on hover and when active. A hidden word "deprecated" follows the entry
   for assistive technology, inside an unselectable wrapper, so a copied name
   carries no mark. The hover title stays the bare name.
 - **A deprecated type is marked where it is listed.** `TypeEntry.deprecated` is

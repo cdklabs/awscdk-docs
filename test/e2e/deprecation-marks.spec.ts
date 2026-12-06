@@ -53,7 +53,7 @@ test.describe('deprecation marks', () => {
       await expect(entry).not.toHaveAttribute('title', /deprecated/);
 
       // A member that is not deprecated is not struck.
-      const plain = aside.locator('a.outline-link:not([data-deprecated])').first();
+      const plain = aside.locator('ul.nested a.outline-link:not([data-deprecated])').first();
       await expect(plain).toBeAttached();
       await expect(plain.locator('.outline-name-deprecated')).toHaveCount(0);
     });

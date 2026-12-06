@@ -8,8 +8,8 @@
 // (docs/adr/2026-10-26-outline-method-parameters.md). The list takes the link's own color: it is the content the
 // entry exists to show, so it meets the same contrast the name does. A `<wbr>` between the name and the list gives
 // a long entry a break point at the parenthesis, so the column's `overflow-wrap: anywhere` does not split a word
-// first. A deprecated member's entry has its name struck and a hidden word "deprecated" after it, read from the
-// entry's `deprecated` flag. Markup, classes and styles are otherwise the default theme's own, so outline.css applies
+// first. A deprecated member's entry has its name struck and a hidden word "deprecated" at the end, so the
+// accessible name keeps the visible text in order; both are read from the entry's `deprecated` flag. Markup, classes and styles are otherwise the default theme's own, so outline.css applies
 // unchanged.
 import { OPTIONAL_LABELS, formatParams, type OutlineItem } from "./outline-members";
 
@@ -38,7 +38,6 @@ function onClick(event: Event) {
         :title="params ? `${title}${formatParams(params)}` : title"
         ><span class="outline-link-content"
           ><span :class="{ 'outline-name-deprecated': deprecated }">{{ title }}</span
-          ><span v-if="deprecated" class="outline-deprecated"><span class="outline-optional-label"> deprecated</span></span
           ><span v-if="optional" class="outline-optional"
             ><span aria-hidden="true">?</span
             ><span class="outline-optional-label">{{ OPTIONAL_LABELS[optional] }}</span></span
@@ -50,6 +49,7 @@ function onClick(event: Event) {
                 ><span aria-hidden="true">?</span><span class="outline-optional-label"> optional</span></template
               ></template
             >)</span
+          ><span v-if="deprecated" class="outline-deprecated"><span class="outline-optional-label"> deprecated</span></span
           ></span
         ></a
       >
