@@ -306,14 +306,13 @@ test.describe('Copy Markdown control', () => {
       await expect(copy).toHaveText('Copied');
       // The accessible name is only the current label.
       await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
-      expect(await copy.textContent()).toBe('Copied');
       const copied = await measure();
       await expect(copy).toHaveText('Copy Markdown', { timeout: 5_000 });
       fail = true;
       await copy.focus();
       await page.keyboard.press('Enter');
       await expect(copy).toHaveText('Copy failed');
-      expect(await copy.textContent()).toBe('Copy failed');
+      await expect(page.getByRole('button', { name: 'Copy failed', exact: true })).toBeVisible();
       const failed = await measure();
       for (const state of [copied, failed]) {
         expect(Math.abs(state.split - idle.split)).toBeLessThanOrEqual(0.5);
@@ -322,7 +321,7 @@ test.describe('Copy Markdown control', () => {
         expect(Math.abs(state.star - idle.star)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(state.left - state.right)).toBeLessThan(1);
       }
-      // The focus ring after Enter is the one the pill had before.
+      // The focus ring after Enter is a 2px solid outline at a 2px offset.
       await expect(copy).toHaveCSS('outline-style', 'solid');
       await expect(copy).toHaveCSS('outline-width', '2px');
       await expect(copy).toHaveCSS('outline-offset', '2px');
@@ -357,8 +356,7 @@ test.describe('Copy Markdown control', () => {
         return { height: main.height, top: text.top - main.y, bottom: main.y + main.height - text.bottom };
       };
       const idle = await measure();
-      // The label is centered top to bottom, as the inline text was before.
-      // (within the font's own ascent and descent difference).
+      // The label is centered top to bottom, within the font's ascent and descent difference.
       expect(Math.abs(idle.top - idle.bottom)).toBeLessThan(3);
       await copy.click();
       await expect(copy).toHaveText('Copied');

@@ -163,8 +163,8 @@ pre.signature {
     font-weight: 600;
   }
 
-  /* Copy Markdown keeps the component's own width floor, so the label change
-     after a tap does not move the two controls beside it. */
+  /* Copy Markdown is left out so the component's own 8.5em floor still binds; its label reserves the idle
+     label's width, so the label change after a tap does not move the two controls beside it. */
   .vp-doc .type-actions .copy-markdown-options,
   .vp-doc .type-actions .favorite-star-button {
     min-width: 32px;

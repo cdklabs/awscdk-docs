@@ -115,9 +115,10 @@ describe('type page header below the tablet breakpoint', () => {
     });
 
     test.each(PILLS.slice(1))('%s drops the 44px width floor to its 32px box', (selector) => {
-      // Copy Markdown is left out: its component sets an 8.5em floor that keeps
-      // the row still when the label changes to Copied, and this rule's higher
-      // specificity would override it.
+      // Copy Markdown is left out so the component's own 8.5em floor still
+      // binds, which this rule's higher specificity would override; its label
+      // reserves the idle label's width, so the row stays still when the label
+      // changes to Copied.
       expect(mobileRules.get(selector)).toContain('min-width: 32px');
     });
 
