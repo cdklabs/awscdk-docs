@@ -133,6 +133,26 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(page.locator('button.sidebar-jump-current')).not.toHaveAttribute('aria-disabled');
       });
 
+      test('Locate current page in the Services view goes to the Overview row in Packages', async ({ page }) => {
+        // The Services view has no row for the overview of an interfaces module, so Locate looks in Packages.
+        const stored = { ...SHOW_EVERY_ROW, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', 'vitepress-theme-appearance': theme };
+        await page.addInitScript((entries) => {
+          for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
+        }, stored);
+        await page.goto(INTERFACES_OVERVIEW);
+        await dismissConsent(page);
+        if (width < 960) await page.locator('.VPLocalNav button.menu').click();
+        await expect(page.getByRole('navigation', { name: 'Services', exact: true })).toBeVisible();
+
+        await page.locator('button.sidebar-jump-current').click();
+        await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+        await expect(list(page)).toBeVisible();
+        const current = overviewOf(moduleItem(page, 'interfaces.aws_sns'));
+        await expect(current).toHaveAttribute('aria-current', 'page');
+        await expect(current).toBeFocused();
+        await expect(moduleRow(page, 'interfaces.aws_sns')).toHaveAttribute('aria-expanded', 'true');
+      });
+
       test('a package whose types sit in its modules lists Overview above Modules', async ({ page }) => {
         await openPackages(page);
         const preview = pkg(page, '@aws-cdk/mixins-preview');

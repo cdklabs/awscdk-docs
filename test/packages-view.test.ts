@@ -3,7 +3,6 @@ import {
   isUnloadedChunk,
   namesModule,
   packageDisplayId,
-  packagesLocateUnavailable,
   packagesViewTree,
   retainedGroupKeys,
   treeHasLink,
@@ -381,23 +380,6 @@ describe('packagesViewTree', () => {
     expect(loadedKept.has('constructs\u0000Types\u0000Mixins')).toBe(false);
   });
 
-  test('Locate is dimmed for a page with no row once its chunk is loaded, and never for a page with a row', () => {
-    const unloaded = skeleton();
-    const withS3 = loaded('s3.json');
-    const check = (tree: ApiSidebarNode[], path: string, isLoaded: (chunk: string) => boolean) =>
-      packagesLocateUnavailable(tree, packagesViewTree(tree), path, 'v2/docs/', isLoaded);
-    const readme = 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme';
-    const bucket = 'v2/docs/aws-cdk-lib.aws_s3.Bucket';
-    // The owning chunk is not loaded yet (or failed): live.
-    expect(check(unloaded, readme, () => false)).toBe(false);
-    expect(check(unloaded, bucket, () => false)).toBe(false);
-    // Loaded: an overview page no sidebar lists has no row; a type page has one.
-    expect(check(withS3, readme, (chunk) => chunk === 's3.json')).toBe(true);
-    expect(check(withS3, bucket, (chunk) => chunk === 's3.json')).toBe(false);
-    // A page no chunk owns is dimmed at once.
-    expect(check(unloaded, 'v2/docs/aws-construct-library', () => false)).toBe(true);
-  });
-
   test('treeHasLink says whether Locate current page has a target once the page chunk is here', () => {
     const view = packagesViewTree(loaded(...ALL));
     expect(treeHasLink(view, 'v2/docs/aws-cdk-lib.aws_s3.Bucket')).toBe(true);
@@ -547,10 +529,13 @@ describe('Overview rows the skeleton flags (moduleOverviews)', () => {
     const view = packagesViewTree(tree);
     expect(treeHasLink(view, 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme')).toBe(true);
     expect(treeHasLink(view, 'v2/docs/@aws-cdk_metrics-facade-alpha-readme')).toBe(true);
-    const unavailable = (path: string) => packagesLocateUnavailable(loadedFlagged(...ALL), packagesViewTree(loadedFlagged(...ALL)), path, 'v2/docs/', () => true);
-    expect(unavailable('v2/docs/aws-cdk-lib.interfaces.aws_s3-readme')).toBe(false);
-    expect(unavailable('v2/docs/@aws-cdk_metrics-facade-alpha-readme')).toBe(false);
-    expect(unavailable('v2/docs/@aws-cdk_mixins-preview.aws_s3.mixins-readme')).toBe(false);
+    // With every chunk here the rows are the same, and a module whose page is a row of its chunk has it too.
+    const loadedView = packagesViewTree(loadedFlagged(...ALL));
+    expect(treeHasLink(loadedView, 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme')).toBe(true);
+    expect(treeHasLink(loadedView, 'v2/docs/@aws-cdk_metrics-facade-alpha-readme')).toBe(true);
+    expect(treeHasLink(loadedView, 'v2/docs/@aws-cdk_mixins-preview.aws_s3.mixins-readme')).toBe(true);
+    // A page no chunk owns has no row, so Locate stays in the showing view for it.
+    expect(treeHasLink(loadedView, 'v2/docs/aws-construct-library')).toBe(false);
   });
 
   // With the filter active the module rows follow the package's own rows, with no Modules part.

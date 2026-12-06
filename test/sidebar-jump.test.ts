@@ -3,7 +3,7 @@
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { jumpToCurrentRequest, requestJumpToCurrent } from '../docs/.vitepress/theme/sidebar-jump.js';
+import { jumpToCurrentRequest, requestJumpToCurrent, SHOWN_IN_PACKAGES } from '../docs/.vitepress/theme/sidebar-jump.js';
 
 const themeDir = join(import.meta.dirname, '..', 'docs', '.vitepress', 'theme');
 const component = readFileSync(join(themeDir, 'JumpToCurrent.vue'), 'utf-8');
@@ -16,6 +16,14 @@ describe('sidebar-jump shared signal', () => {
     requestJumpToCurrent();
     requestJumpToCurrent();
     expect(jumpToCurrentRequest.value).toBe(before + 2);
+  });
+});
+
+describe('the switch note', () => {
+  test('the switch note text is defined once, in sidebar-jump.ts', () => {
+    expect(SHOWN_IN_PACKAGES).toBe('Shown in Packages');
+    expect(sidebar).not.toMatch(/['"`]Shown in Packages['"`]/);
+    expect(component).not.toMatch(/['"`]Shown in Packages['"`]/);
   });
 });
 
@@ -43,13 +51,20 @@ describe('JumpToCurrent control', () => {
   test('only renders on API pages and publishes through the shared signal', () => {
     // Inert outside /api/ like the API sidebar itself.
     expect(component).toContain('activePath.value.startsWith(API_ROOT.replace(/^\\//, ""))');
-    expect(component).toContain('requestJumpToCurrent()');
+    expect(component).toContain('@click="requestJumpToCurrent"');
+  });
+
+  test('is always live: no dimmed state and no tooltip', () => {
+    expect(component).not.toContain('aria-disabled');
+    expect(component).not.toContain('aria-describedby');
+    expect(component).not.toContain('role="tooltip"');
+    expect(component).not.toContain('not-allowed');
   });
 });
 
 describe('ApiSidebar jump handling', () => {
   test('watches the shared request signal', () => {
-    expect(sidebar).toMatch(/import \{ jumpToCurrentRequest, jumpToCurrentUnavailable[^}]*\} from "\.\/sidebar-jump"/);
+    expect(sidebar).toMatch(/import \{ jumpToCurrentRequest, jumpToCurrentSwitchNote, SHOWN_IN_PACKAGES \} from "\.\/sidebar-jump"/);
     expect(sidebar).toContain('watch(jumpToCurrentRequest,');
   });
 

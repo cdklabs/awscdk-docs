@@ -55,6 +55,9 @@ const hitArea = async (locator: ReturnType<Page['locator']>) =>
     };
   });
 
+// The main library's own chunk, not a module chunk such as `aws-cdk-lib.triggers.<hash>.js`.
+const LIB_CHUNK = /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/;
+
 // The site's sans stack (`--vp-font-family-base`) and any code font, as `getComputedStyle` reports them.
 const SANS = /^"?Amazon Ember"?, Helvetica, Arial, sans-serif$/;
 const CODE_FONT = /mono|Menlo|Consolas|Courier/i;
@@ -1627,7 +1630,7 @@ test.describe('explorer preview Services view', () => {
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('Locate current page opens the service and selects the row; on a page in no service it is dimmed with a tooltip', async ({
+  test('Locate current page opens the service and selects the row; on a page in no service it switches to Packages', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
@@ -1646,63 +1649,102 @@ test.describe('explorer preview Services view', () => {
     await page.mouse.move(0, 0);
     await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('color', 'rgb(66, 70, 80)');
 
-    // A route change to a page in no service dims the control; the tooltip shows on hover and on focus.
+    // A page in a service stays in the view and says nothing.
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+
+    // A page in no service: the control is live, with no dimming and no tooltip, and Locate goes to Packages.
     await page.goto(CONSTRUCT_PAGE);
-    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('opacity', '0.6');
-    await expect(locate(page)).toHaveCSS('opacity', '1');
-    await expect(locate(page)).toHaveCSS('cursor', 'not-allowed');
-    // Hidden with `visibility`, so it is in the DOM for `aria-describedby` before it shows.
-    const tip = page.getByRole('tooltip', { includeHidden: true });
-    await expect(tip).toHaveText('This page is not in Services');
-    await expect(tip).toBeHidden();
-    await expect(locate(page)).toHaveAttribute('aria-describedby', await tip.getAttribute('id'));
-    await locate(page).hover();
-    await expect(tip).toBeVisible();
-    await expect(tip).toHaveCSS('font-size', '12px');
-    await expect(tip).toHaveCSS('border-radius', '6px');
-    const button = (await locate(page).boundingBox())!;
-    const tipBox = (await tip.boundingBox())!;
-    expect(tipBox.y - (button.y + button.height)).toBeCloseTo(4, 0);
-    expect(tipBox.x + tipBox.width).toBeCloseTo(button.x + button.width, 0);
-    // The pointer can cross the 4px gap onto the tooltip without hiding it (WCAG 1.4.13).
-    await page.mouse.move(tipBox.x + tipBox.width / 2, tipBox.y + 1);
-    await page.mouse.move(tipBox.x + tipBox.width / 2, tipBox.y + tipBox.height / 2);
-    await expect(tip).toBeVisible();
-    await page.mouse.move(0, 0);
-    await expect(tip).toBeHidden();
-    // Hover with focus elsewhere: Escape still dismisses it.
-    await page.getByPlaceholder('Filter navigation…').focus();
-    await locate(page).hover();
-    await expect(tip).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(tip).toBeHidden();
-    await expect(page.getByPlaceholder('Filter navigation…')).toBeFocused();
-    await page.mouse.move(0, 0);
-    await locate(page).focus();
-    await expect(tip).toBeVisible();
-    // Each trigger holds on its own: the pointer passing over and leaving does not hide a tooltip the focused
-    // control still owes.
-    await locate(page).hover();
-    await page.mouse.move(0, 0);
-    await expect(tip).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(tip).toBeHidden();
-    // Still focusable, and activation does nothing but show why: no service opens, the tooltip shows. (`force`:
-    // Playwright treats `aria-disabled` as disabled and would otherwise wait for the control to become enabled.)
-    await expect(locate(page)).toBeFocused();
-    await locate(page).click({ force: true });
-    await expect(tip).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(tip).toBeHidden();
-    await page.keyboard.press('Enter');
-    await expect(tip).toBeVisible();
-    await expect(list(page).locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group[aria-expanded="true"]')).toHaveCount(0);
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled', /.*/);
+    await expect(locate(page)).not.toHaveAttribute('aria-describedby', /.*/);
+    await expect(locate(page)).toHaveCSS('cursor', 'pointer');
+    await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('opacity', '1');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await locate(page).click();
+    // The switch is a normal one: the rail button is selected, the choice is stored, and the page's row is selected
+    // and has focus in the Packages list.
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('packages');
+    const located = page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active');
+    await expect(located).toHaveAttribute('aria-current', 'page');
+    await expect(located).toBeFocused();
+    await expect(located).toBeInViewport();
+    // The polite line says where the page went, and a reload stays on Packages.
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    // `open` stores the view again on every load of this page, so the reload is checked in a second page of the
+    // same context, which shares the storage.
+    const again = await page.context().newPage();
+    await again.goto(CONSTRUCT_PAGE);
+    await dismissConsent(again);
+    await expect(rail(again).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(again.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await again.close();
+    // Every press clears the line first: Locate again, now in Packages where the page has a row, says nothing.
+    await locate(page).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    // A view picked on the rail clears the note left by Locate's own switch.
+    await rail(page).getByRole('button', { name: 'Services' }).click();
+    await locate(page).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    await rail(page).getByRole('button', { name: 'Services' }).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    // The control unmounts while a filter is active. After a switch, a filter and its clearing mount it again with an
+    // empty line, so the old note does not come back inside a new live region.
+    await locate(page).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.fill('construct');
+    await expect(locate(page)).toHaveCount(0);
+    await filter.fill('');
+    await expect(locate(page)).toHaveCount(1);
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
     // The preview-off tree has no dimmed state on the same page.
     await page.locator('.VPNavBar .settings-trigger').click();
     await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
     await expect(locate(page)).not.toHaveAttribute('aria-disabled', /.*/);
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+  });
+
+  test('Locate current page shows a row the Filter settings hide, tagged Filtered out, and changes no setting', async ({
+    page,
+  }) => {
+    const settings = JSON.stringify({ constructs: 'l2', deprecated: true, experimental: true, helperTypes: true });
+    await open(
+      page,
+      { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework', 'cdk-docs-explorer-filter-settings': settings },
+      false,
+      CFN_QUEUE_PAGE,
+    );
+    await locate(page).click();
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    const row = page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active');
+    await expect(row).toBeFocused();
+    await expect(row.locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Filtered out');
+    expect(await page.evaluate(() => window.localStorage.getItem('cdk-docs-explorer-filter-settings'))).toBe(settings);
+  });
+
+  test('Locate current page on a page Packages has no row for stays in the view and says nothing', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_LIBRARY_PAGE);
+    await locate(page).click();
+    await page.waitForTimeout(400);
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+  });
+
+  test('Locate current page is offered with one typed character and withheld from two', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
+    const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.fill('q');
+    await expect(locate(page)).toHaveCount(1);
+    await locate(page).click();
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(filter).toHaveValue('q');
+    await filter.fill('qu');
+    await expect(locate(page)).toHaveCount(0);
   });
 
   test('the filter keeps the services with matches, open and flat, with the match count; a name match keeps every row', async ({
@@ -1829,16 +1871,13 @@ test.describe('explorer preview Services view', () => {
 test.describe('explorer preview Services view with touch', () => {
   test.use({ viewport: { width: 1280, height: 900 }, hasTouch: true });
 
-  test('a tap on the dimmed Locate control shows the tooltip, and a tap elsewhere hides it', async ({ page }) => {
+  test('a tap on Locate current page on a page in no service switches to Packages, with no tooltip', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
     const locate = page.locator('button.sidebar-jump-current');
-    await expect(locate).toHaveAttribute('aria-disabled', 'true');
-    const tip = page.getByRole('tooltip', { includeHidden: true });
-    await expect(tip).toBeHidden();
-    await locate.tap({ force: true });
-    await expect(tip).toBeVisible();
-    await page.locator('.vp-doc h1').tap();
-    await expect(tip).toBeHidden();
+    await expect(locate).not.toHaveAttribute('aria-disabled', /.*/);
+    await locate.tap();
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
   });
 });
 
@@ -1847,24 +1886,24 @@ test.describe('explorer preview Services view on a phone', () => {
 
   const list = (page: Page) => page.getByRole('navigation', { name: 'Services', exact: true });
 
-  test('Escape on the dimmed Locate control hides its tooltip and leaves the drawer open with focus in place', async ({
+  test('Locate current page on a page in no service switches to Packages: the Views button reads Packages and the drawer stays open', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
     await page.locator('.VPLocalNav button.menu').click();
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+    const views = page.getByRole('button', { name: /^Views/ });
+    await expect(views).toContainText('Services');
     const locate = page.locator('button.sidebar-jump-current');
-    await expect(locate).toHaveAttribute('aria-disabled', 'true');
-    await locate.focus();
-    const tip = page.getByRole('tooltip', { includeHidden: true });
-    await expect(tip).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(tip).toBeHidden();
+    await expect(locate).not.toHaveAttribute('aria-disabled', /.*/);
+    await locate.click();
+    await expect(views).toContainText('Packages');
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
-    await expect(locate).toBeFocused();
-    // With the tooltip gone, the next Escape is the drawer's.
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.VPSidebar')).not.toHaveClass(/\bopen\b/);
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    const row = page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active');
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await expect(row).toBeFocused();
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
   });
 
   test('the Views button reads Services, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
@@ -2128,7 +2167,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('Locate current page opens the fold rows and selects the row; on a page in no part of the view it is dimmed with a tooltip', async ({
+  test('Locate current page opens the fold rows and selects the row; on a page in no part of the view it switches to Packages', async ({
     page,
   }) => {
     // A `constructs` page: its row is a construct row under the Constructs library, selected on load.
@@ -2155,33 +2194,38 @@ test.describe('explorer preview Framework view', () => {
     await expect(library(page, 'constructs').getByRole('button', { name: /^Mixins, / })).toHaveAttribute('aria-expanded', 'true');
     await expect(list(page).getByRole('link', { name: 'IMixin' })).toHaveAttribute('aria-current', 'page');
 
-    // A service page is in no part of the view: dimmed, inert, described by the tooltip; the route change updates it.
+    // A service page is in no part of the view: the control is live, with no tooltip, and Locate goes to Packages.
     await page.goto(QUEUE_PAGE);
     await dismissConsent(page);
-    const dimmed = locate(page);
-    await expect(dimmed).toHaveAttribute('aria-disabled', 'true');
-    await expect(dimmed).not.toHaveAttribute('disabled');
-    await expect(dimmed).toHaveCSS('cursor', 'not-allowed');
-    const tip = page.getByRole('tooltip', { includeHidden: true });
-    await expect(tip).toHaveText('This page is not in Framework');
-    await expect(dimmed).toHaveAttribute('aria-describedby', (await tip.getAttribute('id'))!);
-    await expect(tip).toBeHidden();
-    await dimmed.hover();
-    await expect(tip).toBeVisible();
-    await page.mouse.move(0, 0);
-    await expect(tip).toBeHidden();
-    await dimmed.focus();
-    await expect(tip).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(tip).toBeHidden();
-    await expect(dimmed).toBeFocused();
-    // A dimmed control is not `disabled`, so the click lands and does nothing (`force` skips the enabled check).
-    await dimmed.click({ force: true });
-    await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);
-    // Back to a framework page: live again.
+    const live = locate(page);
+    await expect(live).not.toHaveAttribute('aria-disabled');
+    await expect(live).not.toHaveAttribute('aria-describedby');
+    await expect(live).toHaveCSS('cursor', 'pointer');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await live.click();
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    const queueRow = page.getByRole('navigation', { name: 'Packages', exact: true }).getByRole('link', { name: 'Queue (L2 construct)' });
+    await expect(queueRow).toHaveAttribute('aria-current', 'page');
+    await expect(queueRow).toBeFocused();
+    // The row is scrolled to the middle of the list.
+    const listBox = (await page.locator('.VPSidebar').boundingBox())!;
+    const rowBox = (await queueRow.boundingBox())!;
+    expect(Math.abs(rowBox.y + rowBox.height / 2 - (listBox.y + listBox.height / 2))).toBeLessThan(listBox.height / 4);
+    // The note goes with the next navigation, so it is not read again.
+    await page.getByRole('navigation', { name: 'Packages', exact: true }).getByRole('link', { name: 'CfnQueue (L1 construct)' }).click();
+    await expect(page).toHaveURL(/aws_sqs\.CfnQueue/);
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    // Back in the Framework view on a Framework page, Locate stays and says nothing.
+    await rail(page).getByRole('button', { name: 'Framework' }).click();
     await page.goto(CONSTRUCT_PAGE);
     await dismissConsent(page);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    await locate(page).click();
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toBeFocused();
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
   });
 
   test('the filter keeps the fold rows with matches, open and flat, with the match count; a name match keeps every row', async ({
@@ -2266,8 +2310,8 @@ test.describe('explorer preview Framework view', () => {
     await expect(status).toHaveText('Loading…');
     await expect(constructs.getByRole('list')).toHaveCount(0);
     await expect(foldRow(page, 'Core')).toBeVisible();
-    // A service page is in no part of the view: no Framework chunk owns it, so the control is dimmed at once.
-    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    // A service page is in no part of the view and no Framework chunk owns it: the control is live, never dimmed.
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
     // The fetch fails: the heading says so and offers a retry; the list stays absent.
     expect(release).toBeDefined();
     release!(true);
@@ -2278,7 +2322,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(retry).toHaveAttribute('aria-describedby', 'api-sidebar-library-constructs');
     await expect(constructs.locator('#api-sidebar-library-constructs')).toContainText('Constructs library');
     await expect(constructs.getByRole('list')).toHaveCount(0);
-    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
     // A retry that fails again goes through the loading line and back to the failure line, so both are announced.
     held = true;
     // The failure line scrolled to the top: the title is above it, under the sticky header.
@@ -2297,8 +2341,7 @@ test.describe('explorer preview Framework view', () => {
     release!(true);
     await expect(status).toContainText('Could not load this list.');
     await expect(retry).toBeFocused();
-    // The retry fetches the chunk again; the list replaces the line and focus stays on the library's title. The
-    // service page's control stays dimmed.
+    // The retry fetches the chunk again; the list replaces the line and focus stays on the library's title.
     held = false;
     await page.keyboard.press('Enter');
     await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
@@ -2309,7 +2352,183 @@ test.describe('explorer preview Framework view', () => {
     // Once focus leaves the title the note is gone, so it is not read later as current news.
     await constructs.locator('.api-sidebar-library-title').blur();
     await expect(status).toBeEmpty();
-    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+  });
+
+  test('Locate waits for the Framework list that holds the row, then focuses the row in Framework', async ({ page }) => {
+    let release: (() => void) | undefined;
+    // The library chunk only, not `aws-cdk-lib.triggers`: the Trigger row sits under the library heading.
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    await locate(page).click();
+    expect(release).toBeDefined();
+    release!();
+    await expect(list(page).locator('.api-sidebar-link.active')).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a view picked while Locate waits for a Framework list still loading is kept', async ({ page }) => {
+    let release: (() => void) | undefined;
+    await page.route(LIB_CHUNK, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    // The Trigger row sits under the library heading, so Locate waits for the `aws-cdk-lib` chunk still in flight.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    await locate(page).click();
+    // A click that does not move focus, so only the view change can end the press.
+    await rail(page).getByRole('button', { name: 'Services' }).dispatchEvent('click');
+    expect(release).toBeDefined();
+    // Wait for the held request to end, so the fixed wait below only covers what runs after it.
+    const ended = page.waitForEvent('requestfinished', (request) => LIB_CHUNK.test(request.url()));
+    release!();
+    await ended;
+    await page.waitForTimeout(400);
+    // The press stops once it sees the view changed, so the page (in no service) is not sent on to Packages.
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+  });
+
+  test('a filter started while Locate waits for a Framework list ends the press, and focus stays in the filter', async ({
+    page,
+  }) => {
+    let release: (() => void) | undefined;
+    await page.route(LIB_CHUNK, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    // The press starts with focus in the filter box and leaves it there, so only the filter can end the press.
+    const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.focus();
+    await locate(page).dispatchEvent('click');
+    await filter.fill('trigger');
+    expect(release).toBeDefined();
+    // Wait for the held request to end, so the fixed wait below only covers what runs after it.
+    const ended = page.waitForEvent('requestfinished', (request) => LIB_CHUNK.test(request.url()));
+    release!();
+    await ended;
+    await page.waitForTimeout(400);
+    await expect(filter).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('focus moved while Locate waits for a Framework list ends the press, and focus stays where it went', async ({
+    page,
+  }) => {
+    let release: (() => void) | undefined;
+    await page.route(LIB_CHUNK, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    await locate(page).click();
+    // The reader moves on into the page.
+    const heading = page.locator('.vp-doc h1');
+    await heading.evaluate((el) => {
+      el.setAttribute('tabindex', '-1');
+      (el as HTMLElement).focus();
+    });
+    expect(release).toBeDefined();
+    // Wait for the held request to end, so the fixed wait below only covers what runs after it.
+    const ended = page.waitForEvent('requestfinished', (request) => LIB_CHUNK.test(request.url()));
+    release!();
+    await ended;
+    await page.waitForTimeout(400);
+    await expect(heading).toBeFocused();
+  });
+
+  test('a page change while Locate waits for a Framework list ends the press', async ({ page }) => {
+    let release: (() => void) | undefined;
+    await page.route(LIB_CHUNK, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    await locate(page).click();
+    // A client-side navigation to a service page (the router takes the click on an in-page link).
+    await page.evaluate((href) => {
+      const link = document.createElement('a');
+      link.href = href;
+      document.querySelector('.vp-doc')!.append(link);
+      link.click();
+    }, QUEUE_PAGE);
+    await expect(page).toHaveURL(/aws_sqs\.Queue/);
+    // VitePress moves focus on a route change; put it back on the control, so focus is what it was at the press.
+    await locate(page).focus();
+    expect(release).toBeDefined();
+    // Wait for the held request to end, so the fixed wait below only covers what runs after it.
+    const ended = page.waitForEvent('requestfinished', (request) => LIB_CHUNK.test(request.url()));
+    release!();
+    await ended;
+    await page.waitForTimeout(400);
+    // Without the check, the press would go on with the new page, which is in no part of Framework, and switch.
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('framework');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+  });
+
+  test('Locate waits only for Framework lists still on their way: a failed one is not fetched again', async ({ page }) => {
+    let requests = 0;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => {
+      requests += 1;
+      return route.abort();
+    });
+    let release: (() => void) | undefined;
+    await page.route(LIB_CHUNK, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    // The `constructs` chunk failed on load and the `aws-cdk-lib` chunk, which holds the Trigger row, is in flight.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'constructs').getByRole('status')).toContainText('Could not load this list.');
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    const before = requests;
+    // The press waits for the library chunk only.
+    await locate(page).click();
+    expect(release).toBeDefined();
+    release!();
+    await expect(list(page).locator('.api-sidebar-link.active')).toBeFocused();
+    await page.waitForTimeout(300);
+    expect(requests).toBe(before);
+  });
+
+  test('Locate current page on a service page does not wait for a Framework list that is still loading', async ({ page }) => {
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    // No Framework chunk owns a service page, so there is nothing to wait for: Locate goes to Packages at once.
+    await locate(page).click();
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    release?.();
   });
 
   for (const [mode, stored] of [
@@ -2829,43 +3048,86 @@ test.describe('explorer preview Framework view', () => {
     expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(0);
   });
 
-  test('a failed chunk counts as settled: Locate is dimmed on a page whose row it would hold', async ({ page }) => {
+  test('a failed chunk counts as settled: Locate stays in the view when the page needs it for its Packages row, and switches when it does not', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
     // A region_info page: its row comes with the `aws-cdk-lib` chunk, which fails.
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
     const lib = library(page, 'aws-cdk-lib');
     await expect(lib.getByRole('status')).toContainText('Could not load this list.');
-    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
-    // The page is in the view; its list is what is missing, and the tooltip says that rather than the page.
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
-    // The Services list did load: the page is in no service, and its tooltip says that, not the Framework reason.
-    await rail(page).getByRole('button', { name: 'Services' }).click();
-    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('This page is not in Services');
-    await rail(page).getByRole('button', { name: 'Framework' }).click();
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
-    // A page of a module with a chunk of its own: that chunk loads, but its row sits under the library heading,
-    // whose rows come with the failed `aws-cdk-lib` chunk, so the list is still what is missing.
+    // The failed chunk holds the page's Packages row too: the control stays live, with no tooltip, and Locate stays
+    // in Framework and says nothing.
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    const ended = page.waitForEvent('requestfailed', (request) => /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/.test(request.url()));
+    await locate(page).click();
+    await ended;
+    await page.waitForTimeout(400);
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    // A page of a module with a chunk of its own: that chunk loads, but its Framework row sits under the library
+    // heading, whose rows come with the failed chunk. Its Packages row is in its own chunk, so it goes to Packages.
     await page.goto(TRIGGER_PAGE);
     await dismissConsent(page);
     await expect(lib.getByRole('status')).toContainText('Could not load this list.');
-    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('The Framework list did not load');
-    // A service page in the same state is in no part of the view, so its tooltip keeps saying so.
-    await page.goto(QUEUE_PAGE);
-    await dismissConsent(page);
-    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toContainText('Could not load this list.');
-    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveText('This page is not in Framework');
+    await locate(page).click();
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    // A retry that succeeds brings the row, and Locate stays in the view.
+    await rail(page).getByRole('button', { name: 'Framework' }).click();
     await page.goto(DEPRECATED_TYPE_PAGE);
     await dismissConsent(page);
     await expect(lib.getByRole('status')).toContainText('Could not load this list.');
-    // A retry that succeeds brings the row, and the control goes live again.
     blocked = false;
     await lib.getByRole('button', { name: 'Try again' }).click();
     await expect(list(page).getByRole('link', { name: 'Default, deprecated', exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    await locate(page).click();
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(list(page).getByRole('link', { name: 'Default, deprecated', exact: true })).toBeFocused();
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+  });
+
+  test('Locate after a failed chunk loads on the press stays in Framework, since the fetch brought the row', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toContainText('Could not load this list.');
+    blocked = false;
+    // The press fetches the page's own chunk again; it lands, and with it the page's Framework row.
+    await locate(page).click();
+    await expect(list(page).getByRole('link', { name: 'Default, deprecated', exact: true })).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('framework');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+  });
+
+  test('a view picked while Locate waits for a fetch is kept, and no note lands afterwards', async ({ page }) => {
+    let release: ((fail: boolean) => void) | undefined;
+    let hold = false;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, async (route) => {
+      if (!hold) return route.abort();
+      const fail = await new Promise<boolean>((resolve) => {
+        release = resolve;
+      });
+      return fail ? route.abort() : route.continue();
+    });
+    // The library chunk failed on load, so the press fetches it again; that fetch is held.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toContainText('Could not load this list.');
+    hold = true;
+    await locate(page).click();
+    await expect.poll(() => release !== undefined).toBe(true);
+    // A click that does not move focus, so only the view change can end the press.
+    await rail(page).getByRole('button', { name: 'Services' }).dispatchEvent('click');
+    // The held fetch lands after the reader moved on. The page now has a Packages row and is in no service, so only
+    // the check after the fetch keeps the press from switching to Packages.
+    // Wait for the held request to end, so the fixed wait below only covers what runs after it.
+    const ended = page.waitForEvent('requestfinished', (request) => /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/.test(request.url()));
+    release!(false);
+    await ended;
+    await page.waitForTimeout(400);
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
   });
 
   test('a failed Framework chunk is fetched again on the next client-side route change', async ({ page }) => {
@@ -2883,10 +3145,12 @@ test.describe('explorer preview Framework view', () => {
     // The list came on its own, not from the reader's retry: the live line stays, empty.
     await expect(constructs.getByRole('status')).toBeEmpty();
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
-    // Back on the service page with every chunk here, the control is dimmed.
+    // Back on the service page with every chunk here, Locate goes to Packages.
     await page.goBack();
     await expect(page).toHaveURL(/aws_sqs\.Queue/);
-    await expect(locate(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    await locate(page).click();
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('a filter in the Framework view fetches only the Framework chunks; switching view mid-filter loads the other tree', async ({
@@ -3553,7 +3817,7 @@ test.describe('explorer preview Packages view', () => {
     );
   });
 
-  test('Locate current page opens the module and selects the row; on a page in no row it is dimmed with a tooltip', async ({
+  test('Locate current page opens the module and selects the row; on a page no row lists it stays live and does nothing', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
@@ -3575,19 +3839,18 @@ test.describe('explorer preview Packages view', () => {
     await page.goto(EXPERIMENTAL_TYPE_PAGE);
     await dismissConsent(page);
     await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(1);
-    // A page no row lists: dimmed, inert, with the tooltip.
+    // A page no row lists (an overview page no sidebar names): the control is live, with no tooltip, and Locate has
+    // no row to select, so it leaves the view and the list alone.
     await page.goto(CONSTRUCT_LIBRARY_PAGE);
     await dismissConsent(page);
-    const dimmed = locate(page);
-    await expect(dimmed).toHaveAttribute('aria-disabled', 'true');
-    const tip = page.getByRole('tooltip', { includeHidden: true });
-    await expect(tip).toHaveText('This page is not in Packages');
-    await expect(dimmed).toHaveAttribute('aria-describedby', (await tip.getAttribute('id'))!);
-    await dimmed.hover();
-    await expect(tip).toBeVisible();
-    await page.mouse.move(0, 0);
-    await dimmed.focus();
-    await expect(tip).toBeVisible();
+    await expect(locate(page)).not.toHaveAttribute('aria-disabled');
+    await expect(locate(page)).not.toHaveAttribute('aria-describedby');
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await locate(page).click();
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);
+    await page.waitForTimeout(400);
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
     await page.goto(QUEUE_PAGE);
     await dismissConsent(page);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');

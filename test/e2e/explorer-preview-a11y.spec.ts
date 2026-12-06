@@ -249,8 +249,8 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       await audit(page, 'the empty Favorites view');
     });
 
-    // The Services view with the active page's service open, a kind group open, the filter active, and the dimmed
-    // Locate control with its tooltip showing (docs/adr/2026-11-28-explorer-services-view.md).
+    // The Services view with the active page's service open, a kind group open, the filter active, and Locate
+    // current page switching a page in no service to Packages (docs/adr/2026-11-28-explorer-services-view.md).
     for (const [mode, stored] of [
       ['light', {}],
       ['dark', { 'vitepress-theme-appearance': 'dark' }],
@@ -279,15 +279,16 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await page.getByPlaceholder('Filter navigation…').fill('');
         await page.goto(CONSTRUCT_PAGE);
         const locate = page.locator('button.sidebar-jump-current');
-        await expect(locate).toHaveAttribute('aria-disabled', 'true');
-        await locate.hover();
-        await expect(page.getByRole('tooltip')).toBeVisible();
-        await audit(page, `the dimmed Locate control with its tooltip in ${mode} mode`, true);
+        await expect(locate).not.toHaveAttribute('aria-disabled');
+        await locate.click();
+        await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+        await expect(page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active')).toBeFocused();
+        await audit(page, `the Packages view after Locate current page switched to it from Services in ${mode} mode`, true);
       });
     }
 
-    // The Framework view with Core open, a module open, the filter active, and the dimmed Locate control with its
-    // tooltip showing on a service page (docs/adr/2026-11-30-explorer-framework-view.md).
+    // The Framework view with Core open, a module open, the filter active, and Locate current page switching a
+    // service page to Packages (docs/adr/2026-11-30-explorer-framework-view.md).
     for (const [mode, stored] of [
       ['light', {}],
       ['dark', { 'vitepress-theme-appearance': 'dark' }],
@@ -313,15 +314,16 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await page.getByPlaceholder('Filter navigation…').fill('');
         await page.goto(QUEUE_PAGE);
         const locate = page.locator('button.sidebar-jump-current');
-        await expect(locate).toHaveAttribute('aria-disabled', 'true');
-        await locate.hover();
-        await expect(page.getByRole('tooltip')).toHaveText('This page is not in Framework');
-        await audit(page, `the dimmed Locate control with its tooltip in the Framework view in ${mode} mode`, true);
+        await expect(locate).not.toHaveAttribute('aria-disabled');
+        await locate.click();
+        await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+        await expect(page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active')).toBeFocused();
+        await audit(page, `the Packages view after Locate current page switched to it from Framework in ${mode} mode`, true);
       });
     }
 
-    // The Packages view with a module open, the filter active, and the dimmed Locate control with its tooltip
-    // showing on a page no row lists (docs/adr/2026-12-03-explorer-packages-view.md).
+    // The Packages view with a module open, the filter active, and the Locate control on a
+    // page no row lists, which stays live (docs/adr/2026-12-03-explorer-packages-view.md).
     for (const [mode, stored] of [
       ['light', {}],
       ['dark', { 'vitepress-theme-appearance': 'dark' }],
@@ -342,10 +344,9 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await page.getByPlaceholder('Filter navigation…').fill('');
         await page.goto(CONSTRUCT_LIBRARY_PAGE);
         const locate = page.locator('button.sidebar-jump-current');
-        await expect(locate).toHaveAttribute('aria-disabled', 'true');
-        await locate.hover();
-        await expect(page.getByRole('tooltip')).toHaveText('This page is not in Packages');
-        await audit(page, `the dimmed Locate control with its tooltip in the Packages view in ${mode} mode`, true);
+        await expect(locate).not.toHaveAttribute('aria-disabled');
+        await locate.click();
+        await audit(page, `the Packages view after Locate current page on a page no row lists in ${mode} mode`, true);
       });
     }
 
@@ -445,8 +446,8 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
   test.describe('phone', () => {
     test.use({ viewport: { width: 375, height: 760 }, hasTouch: true });
 
-    // The Services view in the drawer: 44px rows with counts, the Views button reading Services, and the dimmed
-    // Locate tooltip in the drawer header, in both modes.
+    // The Services view in the drawer: 44px rows with counts, the Views button reading Services, and the drawer
+    // after Locate current page switched to Packages, in both modes.
     for (const [mode, stored] of [
       ['light', {}],
       ['dark', { 'vitepress-theme-appearance': 'dark' }],
@@ -462,10 +463,11 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await page.goto(CONSTRUCT_PAGE);
         await page.locator('.VPLocalNav button.menu').click();
         const locate = page.locator('button.sidebar-jump-current');
-        await expect(locate).toHaveAttribute('aria-disabled', 'true');
-        await locate.tap({ force: true });
-        await expect(page.getByRole('tooltip')).toBeVisible();
-        await audit(page, `the dimmed Locate control with its tooltip in the drawer in ${mode} mode`, true);
+        await expect(locate).not.toHaveAttribute('aria-disabled');
+        await locate.tap();
+        await expect(page.getByRole('button', { name: /^Views/ })).toContainText('Packages');
+        await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+        await audit(page, `the drawer after Locate current page switched to Packages in ${mode} mode`, true);
       });
     }
 

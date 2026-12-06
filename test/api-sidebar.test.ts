@@ -15,6 +15,7 @@ import {
   normalizePath,
   preOpenedRootKeys,
   retainedGroupKeys,
+  locateOutsideView,
   serviceForPath,
   serviceNodes,
   servicesViewTree,
@@ -992,6 +993,23 @@ describe('Services view', () => {
     expect(serviceForPath(skeleton, 'v2/docs/constructs.Construct', DOCS)).toBeUndefined();
     expect(serviceForPath(skeleton, 'v2/docs/aws-cdk-lib.Stack', DOCS)).toBeUndefined();
     expect(serviceForPath(skeleton, 'v2/', DOCS)).toBeUndefined();
+  });
+
+  test('Locate current page leaves the Services view for a page in no service, and stays for a page in one', () => {
+    const view = servicesViewTree(skeleton);
+    // The chunks the fixture loaded; the EKS ones are still on their way.
+    const loaded = (chunk: string) => ['amplify', 'polly', 's3'].includes(chunk);
+    const outside = (path: string, settled: (chunk: string) => boolean = loaded) =>
+      locateOutsideView('services', skeleton, view, path, 'v2/docs/', settled);
+    expect(outside('v2/docs/aws-cdk-lib.aws_s3.Bucket')).toBe(false);
+    expect(outside('v2/docs/constructs.Construct')).toBe(true);
+    expect(outside('v2/docs/aws-cdk-lib.Stack')).toBe(true);
+    // A service page whose chunk is not here yet stays: its row may come with it.
+    expect(outside('v2/docs/aws-cdk-lib.aws_eks_v2.Cluster')).toBe(false);
+    // A page under a service's stems that no row of the loaded service lists (an overview no sidebar names) leaves.
+    expect(outside('v2/docs/aws-cdk-lib.interfaces.aws_s3-readme')).toBe(true);
+    // So does a service page whose chunk failed: it has no row in the view.
+    expect(outside('v2/docs/aws-cdk-lib.aws_eks_v2.Cluster', () => true)).toBe(true);
   });
 
   test('the active page opens its service and, inside Types, its kind group', () => {

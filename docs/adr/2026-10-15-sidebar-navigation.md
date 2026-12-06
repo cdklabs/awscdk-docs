@@ -405,9 +405,11 @@ button overhangs the header, meeting WCAG 2.5.8's 24px minimum; the 44px floor
 here without reinstating the route-dependent height difference, and the
 control is outside that test's enumerated selectors.
 
-*With the Explorer preview's Services view showing, the control is dimmed
-(`aria-disabled`, with a tooltip) on a page that is in no service, and
-activation does nothing; see the [Services view ADR](./2026-11-28-explorer-services-view.md).*
+*With the Explorer preview's Services or Framework view showing, the control
+stays live on a page the view does not list: it switches to the Packages view
+and locates the page there when Packages has a row for the page; see the
+[Services view ADR](./2026-11-28-explorer-services-view.md) and the
+[Framework view ADR](./2026-11-30-explorer-framework-view.md).*
 
 ### Client-side favorite pages
 
