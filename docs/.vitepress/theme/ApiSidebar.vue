@@ -1028,7 +1028,7 @@ watch(jumpToCurrentRequest, async () => {
     const own = chunkForPath(serviceTree.value, path, DOCS_PREFIX);
     if (own !== undefined && !chunkSettled(own)) await loadActiveChunk();
   }
-  // Guards the Framework row's own locate below, which focuses the row: a reader who moved on keeps their place.
+  // A press that waited stops here if the reader moved on, so locateActive never takes focus back from them.
   if (stale()) return;
   if (!pageOutsideView() && !packagesView.value) return locateActive();
   // Packages is the last place to look, so the page's own chunk is fetched first (again, if it failed). A page that
