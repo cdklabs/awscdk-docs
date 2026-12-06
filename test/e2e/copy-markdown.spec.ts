@@ -82,6 +82,24 @@ test.describe('Copy Markdown control', () => {
     await expect(control).not.toHaveClass(/standalone/);
   });
 
+
+  test('a client-side navigation to a page with no chip row hands the control back out of the row', async ({ page }) => {
+    // The row mount is re-resolved to nothing, so the Teleport turns off and the
+    // control falls back to its standalone placement. A full load never runs that.
+    await open(page);
+    await expect(page.locator('.type-header-row .type-action-copy .copy-markdown')).toHaveCount(1);
+    await page.evaluate((href) => {
+      const a = document.createElement('a');
+      a.href = href;
+      document.body.appendChild(a);
+      a.click();
+    }, API_OVERVIEW);
+    await expect(page.locator('.type-header-row')).toHaveCount(0);
+    const control = page.locator('.copy-markdown');
+    await expect(control).toHaveCount(1);
+    await expect(control).toBeVisible();
+    await expect(control).toHaveClass(/standalone/);
+  });
   test('copies the page Markdown and shows Copied, then restores the label', async ({ page, request }) => {
     await open(page);
     const expected = await (await request.get(twin)).text();

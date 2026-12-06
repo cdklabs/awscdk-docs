@@ -184,6 +184,23 @@ test.describe('favorite pages', () => {
     await expect(page.locator('.type-breadcrumb .favorite-star')).toHaveCount(0);
   });
 
+  test('a client-side navigation to a page with no chip row hands the star back to doc-before', async ({ page }) => {
+    // The row mount is re-resolved to nothing, so the Teleport turns off and the
+    // star falls back to its standalone placement. A full load never runs that.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(TOPIC_PAGE);
+    await expect(page.locator('.type-header-row .type-action-fav .favorite-star')).toHaveCount(1);
+    await page.evaluate((href) => {
+      const a = document.createElement('a');
+      a.href = href;
+      document.body.appendChild(a);
+      a.click();
+    }, '/v2/');
+    await expect(page.locator('.type-header-row')).toHaveCount(0);
+    await expect(page.locator('.favorite-star.standalone .favorite-star-button')).toBeVisible();
+    await expect(page.locator('.favorite-star-button')).toHaveCount(1);
+  });
+
   test('the star keeps a 44px-tall target on a narrow viewport', async ({
     page,
   }) => {

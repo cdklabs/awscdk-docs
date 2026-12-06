@@ -105,7 +105,7 @@ describe('agent-oriented Markdown twins', () => {
     const twin = readFileSync(join(agentOutDir, 'v2', 'docs', 'constructs-readme.md'), 'utf-8');
     expect(twin.startsWith('# Constructs\n')).toBe(true);
     // The chip row becomes one classification line, as on a type page's twin.
-    expect(twin).toMatch(/^# Constructs\n\nPackage · (Stable|Experimental)\n/);
+    expect(twin).toMatch(/^# Constructs\n\nPackage · Stable\n/);
     expect(twin).toContain('> **Separate package**');
   });
 

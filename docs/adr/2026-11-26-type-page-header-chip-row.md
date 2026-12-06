@@ -188,7 +188,8 @@ would restyle the hand-written pages too.
   paint.
 - Module and package overviews render the same breadcrumb and the same chip
   row, so their actions teleport into the row as a type page's do, and their
-  Markdown twin states `Module · Stable` or `Package · Experimental`.
+  Markdown twin states `Module · Stable`, or `Package · [Experimental](…)` with
+  the stability page's absolute URL.
 - The stability chip is a third place stability appears on an alpha type page,
   alongside the banner and the metadata row. That repetition is accepted: the
   chip is what a scanning reader sees, and the banner is what a reader who
