@@ -204,39 +204,46 @@ test.describe('navbar layout', () => {
   }
 
   const titleWidths = [
-    [320, 'logo'],
-    [360, 'logo'],
-    [390, 'short'],
-    [430, 'full'],
-    [768, 'logo'],
-    [960, 'full'],
-    [1280, 'full'],
+    [320, 'logo only'],
+    [360, 'logo only'],
+    [375, 'logo only'],
+    [390, 'logo and label'],
+    [414, 'logo and label'],
+    [430, 'logo and label'],
+    [767, 'logo and label'],
+    [768, 'logo only'],
+    [959, 'logo only'],
+    [960, 'logo and label'],
+    [1280, 'logo and label'],
   ] as const;
 
-  for (const [width, visibleLabel] of titleWidths) {
-    test(`the title uses its ${visibleLabel} form at ${width}px`, async ({ page }) => {
+  for (const [width, form] of titleWidths) {
+    test(`the title shows the ${form} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       for (const path of ['/', TOPIC_PAGE]) {
         await page.goto(path);
         const title = page.locator('.VPNavBarTitle > a.title');
-        const full = title.locator('.nav-site-title-full');
-        const short = title.locator('.nav-site-title-short');
+        const label = title.locator('.nav-site-title-full');
 
-        await expect(title).toHaveAccessibleName('AWS CDK Reference');
+        await expect(title).toHaveAccessibleName('CDK Reference');
         await expect(title).toHaveAttribute('href', '/');
-        if (visibleLabel === 'full') {
-          await expect(full).toBeVisible();
+        await expect(title.locator('.nav-site-logo svg')).toBeVisible();
+        await expect(label).toHaveText('CDK Reference');
+        if (form === 'logo and label') {
+          await expect(label).toBeVisible();
+          const type = await label.evaluate((el) => {
+            const style = getComputedStyle(el);
+            return { size: style.fontSize, weight: style.fontWeight };
+          });
+          expect(type).toEqual({ size: '16px', weight: '600' });
         } else {
-          await expect(full).toBeHidden();
+          await expect(label).toBeHidden();
         }
-        if (visibleLabel === 'short') {
-          await expect(short).toBeVisible();
-        } else {
-          await expect(short).toBeHidden();
-        }
+        // One painted label: the title has no second, shorter form.
+        await expect(title.locator('span[aria-hidden="true"]:not(.nav-site-logo)')).toHaveCount(1);
 
         const visibleTextClips = await title.evaluate((element) =>
-          [...element.querySelectorAll<HTMLElement>('.nav-site-title-full, .nav-site-title-short')]
+          [...element.querySelectorAll<HTMLElement>('.nav-site-title-full')]
             .filter((part) => getComputedStyle(part).display !== 'none')
             .some((part) => part.scrollWidth > part.clientWidth + 1),
         );
@@ -304,7 +311,7 @@ test.describe('navbar layout', () => {
   // sides of each tab-padding step (1280/1279 is covered above, 1100/1099 and
   // 1024/960 here), both sides of the 960px title lane, both sides of the
   // 768px phone switch, and two phone widths.
-  const ROW_WIDTHS = [1440, 1359, 1280, 1180, 1100, 1099, 1024, 960, 959, 900, 768, 767, 375, 320];
+  const ROW_WIDTHS = [1440, 1359, 1280, 1180, 1100, 1099, 1024, 960, 959, 900, 768, 767, 414, 390, 375, 320];
 
   for (const theme of ['light', 'dark'] as const) {
     test(`no horizontal scroll and no overlapping bar controls at any width (${theme})`, async ({
@@ -786,6 +793,30 @@ test.describe('navbar geometry is page-independent', () => {
     }
   });
 
+  for (const [theme, color] of [
+    ['light', 'rgb(198, 198, 205)'],
+    ['dark', 'rgb(66, 70, 80)'],
+  ] as const) {
+    test(`the divider under the 64px bar is one pixel of ${color} in ${theme} mode`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem('vitepress-theme-appearance', t), theme);
+      for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const path of [SKILLS_PAGE, TOPIC_PAGE]) {
+          await page.goto(path);
+          const line = page.locator('.VPNavBar .divider-line');
+          // Polled: the line's color eases in.
+          await expect
+            .poll(() => line.evaluate((el) => getComputedStyle(el).backgroundColor), {
+              message: `divider color on ${path} at ${width}px`,
+            })
+            .toBe(color);
+          expect((await line.boundingBox())!.height, `divider height on ${path} at ${width}px`).toBe(1);
+          expect((await page.locator('.VPNavBar').boundingBox())!.height, `bar height at ${width}px`).toBe(64);
+        }
+      }
+    });
+  }
+
   test('the desktop title has primary color, clear spacing, and focus', async ({
     page,
   }) => {
@@ -845,11 +876,9 @@ test.describe('navbar geometry is page-independent', () => {
     }
 
     const title = page.locator('.VPNavBarTitle > a.title');
-    const logoBox = (await title.locator('img.logo').boundingBox())!;
+    const logoBox = (await title.locator('.nav-site-logo svg').boundingBox())!;
     const labelBox = (await title.locator('.nav-site-title-full').boundingBox())!;
-    const gap = labelBox.x - (logoBox.x + logoBox.width);
-    expect(gap).toBeGreaterThanOrEqual(12);
-    expect(gap).toBeLessThanOrEqual(16);
+    expect(labelBox.x - (logoBox.x + logoBox.width)).toBeCloseTo(16, 0);
 
     await title.focus();
     await page.keyboard.press('Shift+Tab');

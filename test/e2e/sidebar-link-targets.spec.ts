@@ -115,7 +115,7 @@ test.describe('sidebar links open as real page URLs', () => {
 
     // The recorder saw the loaded page (positive control), and every title seen
     // while loading is listed so a failure names the bad one.
-    expect(titles.at(-1)).toMatch(/\| AWS CDK Reference$/);
+    expect(titles.at(-1)).toMatch(/\| CDK Reference$/);
     expect(titles.filter((t) => /^404\b/.test(t))).toEqual([]);
     expect(status).toBe(200);
   });

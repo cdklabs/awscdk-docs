@@ -296,6 +296,9 @@ The former rule pinning the site title to `--vp-c-text-2` is superseded by
 the primary text color and responsive complete labels. The nav links keep their
 brand-color hover — that remains the theme's navigation affordance.
 
+The color of the line and the title's current label are recorded in
+[navbar logo and title](./2026-12-06-navbar-logo-and-title.md).
+
 ### Navbar title-lane background
 
 On a sidebar page the home button flashed color shortly after load: three stock

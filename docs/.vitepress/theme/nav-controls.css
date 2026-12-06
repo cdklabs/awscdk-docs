@@ -144,6 +144,13 @@
   }
 }
 
+/* The line takes the divider color, which is the developer guide's bar
+ * border in both color modes. The stock rules read the gutter token, so the
+ * token is set for the bar alone. */
+.VPNavBar {
+  --vp-c-gutter: var(--vp-c-divider);
+}
+
 /* --- The home button keeps the page background off the landing page --- */
 /* Above 960px the lane carries the page background and changes to it in one
  * step. `!important` clears the scoping attribute the stock declarations carry
@@ -174,18 +181,27 @@
   border-radius: 4px;
 }
 
-/* VitePress's stock gap is 8px. Sixteen separates the repeated visible AWS
- * word from the mark without changing the mark itself. */
-.VPNavBarTitle .logo {
+/* The two-color AWS logo is inline SVG at the developer guide's size. The
+ * wordmark takes this color through `currentColor`; the smile keeps the fill
+ * the file supplies. Sixteen pixels of clear space separate it from the title. */
+.nav-site-logo {
+  display: flex;
+  flex-shrink: 0;
   margin-right: 16px;
+  color: #161d26;
 }
 
-.nav-site-title-short {
-  display: none;
+.dark .nav-site-logo {
+  color: #ffffff;
+}
+
+.nav-site-logo svg {
+  width: 57px;
+  height: 35px;
 }
 
 /* One stable accessible name remains in the link while the painted title
- * changes at narrow widths. */
+ * is hidden at narrow widths. */
 .nav-site-title-accessible {
   position: absolute;
   width: 1px;
@@ -195,11 +211,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* Dark mode: flatten the gray mark to black, then invert it to white. */
-.dark .VPNavBarTitle .logo {
-  filter: brightness(0) invert(1);
 }
 
 /* `.search` is the class VPNavBar passes to its search component — it
@@ -506,23 +517,23 @@
   background-color: var(--tb-hover-bg);
 }
 
-/* The mobile row has fewer controls than the medium row. Keep the full name
- * from 430px, use the short label from 390px, then show only the logo. */
-@media (max-width: 429px) {
+/* The mobile row has fewer controls than the medium row. Keep the title from
+ * 390px, then show only the logo. */
+@media (max-width: 389px) {
   .nav-site-title-full {
     display: none;
   }
-}
 
-@media (min-width: 390px) and (max-width: 429px) {
-  .nav-site-title-short {
-    display: inline;
+  .nav-site-logo {
+    margin-right: 0;
   }
 }
 
-@media (max-width: 389px) {
-  .VPNavBarTitle .logo {
-    margin-right: 0;
+/* From 390 to 429px the logo, the title and the controls fill the row, so
+ * the search gives up the plugin's 32px left padding. */
+@media (min-width: 390px) and (max-width: 429px) {
+  .VPNavBar .content-body > .search {
+    padding-left: 0;
   }
 }
 
@@ -545,7 +556,7 @@
     display: none;
   }
 
-  .VPNavBarTitle .logo {
+  .nav-site-logo {
     margin-right: 0;
   }
 }

@@ -11,7 +11,7 @@
 export const API_ROOT = '/v2/';
 
 /** The site's title, as the navbar shows it and as `llms.txt` names the index. */
-export const SITE_TITLE = 'AWS CDK Reference';
+export const SITE_TITLE = 'CDK Reference';
 
 /** Prefix of every generated type/README page (`/v2/docs/<docId>….html`). */
 export const API_DOCS_ROOT = `${API_ROOT}docs/`;
