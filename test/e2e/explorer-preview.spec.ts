@@ -2122,6 +2122,39 @@ test.describe('explorer preview Framework view', () => {
     await expect(heading).toBeFocused();
   });
 
+  test('a page change while Locate waits for a Framework list ends the press', async ({ page }) => {
+    let release: (() => void) | undefined;
+    await page.route(LIB_CHUNK, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    await locate(page).click();
+    // A client-side navigation to a service page (the router takes the click on an in-page link).
+    await page.evaluate((href) => {
+      const link = document.createElement('a');
+      link.href = href;
+      document.querySelector('.vp-doc')!.append(link);
+      link.click();
+    }, QUEUE_PAGE);
+    await expect(page).toHaveURL(/aws_sqs\.Queue/);
+    // VitePress moves focus on a route change; put it back on the control, so focus is what it was at the press.
+    await locate(page).focus();
+    expect(release).toBeDefined();
+    // Wait for the held request to end, so the fixed wait below only covers what runs after it.
+    const ended = page.waitForEvent('requestfinished', (request) => LIB_CHUNK.test(request.url()));
+    release!();
+    await ended;
+    await page.waitForTimeout(400);
+    // Without the check, the press would go on with the new page, which is in no part of Framework, and switch.
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('framework');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+  });
+
   test('Locate waits only for Framework lists still on their way: a failed one is not fetched again', async ({ page }) => {
     let requests = 0;
     await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => {
