@@ -1346,6 +1346,15 @@ test.describe('explorer preview Services view', () => {
     await expect(rail(again).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(again.locator('.sidebar-jump-current-live')).toBeEmpty();
     await again.close();
+    // Every press clears the line first: Locate again, now in Packages where the page has a row, says nothing.
+    await locate(page).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    // A view picked on the rail clears the note left by Locate's own switch.
+    await rail(page).getByRole('button', { name: 'Services' }).click();
+    await locate(page).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    await rail(page).getByRole('button', { name: 'Services' }).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
     // The preview-off tree has no dimmed state on the same page.
     await page.locator('.VPNavBar .settings-trigger').click();
     await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
@@ -2015,7 +2024,10 @@ test.describe('explorer preview Framework view', () => {
     await locate(page).click();
     await rail(page).getByRole('button', { name: 'Services' }).click();
     expect(release).toBeDefined();
+    // Wait for the held request to end, so the fixed wait below only covers what runs after it.
+    const ended = page.waitForEvent('requestfinished', (request) => /\/api-sidebar\/chunks\/constructs\./.test(request.url()));
     release!();
+    await ended;
     await page.waitForTimeout(400);
     // The press stops once it sees the view changed, so the page (in no service) is not sent on to Packages.
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
@@ -2039,7 +2051,10 @@ test.describe('explorer preview Framework view', () => {
     const filter = page.getByPlaceholder('Filter navigation…');
     await filter.fill('default');
     expect(release).toBeDefined();
+    // Wait for the held request to end, so the fixed wait below only covers what runs after it.
+    const ended = page.waitForEvent('requestfinished', (request) => /\/api-sidebar\/chunks\/constructs\./.test(request.url()));
     release!();
+    await ended;
     await page.waitForTimeout(400);
     await expect(filter).toBeFocused();
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
@@ -2065,7 +2080,10 @@ test.describe('explorer preview Framework view', () => {
       (el as HTMLElement).focus();
     });
     expect(release).toBeDefined();
+    // Wait for the held request to end, so the fixed wait below only covers what runs after it.
+    const ended = page.waitForEvent('requestfinished', (request) => /\/api-sidebar\/chunks\/constructs\./.test(request.url()));
     release!();
+    await ended;
     await page.waitForTimeout(400);
     await expect(heading).toBeFocused();
   });
@@ -2688,7 +2706,10 @@ test.describe('explorer preview Framework view', () => {
     await expect.poll(() => release !== undefined).toBe(true);
     await rail(page).getByRole('button', { name: 'Services' }).click();
     // The held fetch fails after the reader moved on: the press ends without touching the view.
+    // Wait for the held request to end, so the fixed wait below only covers what runs after it.
+    const ended = page.waitForEvent('requestfailed', (request) => /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/.test(request.url()));
     release!(true);
+    await ended;
     await page.waitForTimeout(400);
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
