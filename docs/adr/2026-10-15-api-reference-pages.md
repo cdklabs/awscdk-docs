@@ -168,8 +168,8 @@ JOINS collapse — a dot inside one segment's own label, as a nested type
 carries (`CfnTopic.SubscriptionProperty` arrives as one segment), is part of
 the name a reader reads and stays visible. Every segment — including unlinked
 structural segments — is wrapped in an element so the chevron can hang off it.
-The copyable region is its own `breadcrumb-trail` element, distinct from the
-paragraph holding the favorite star on pages that have no chip row.
+The copyable region is its own `breadcrumb-trail` element, which is all the
+bar holds: the page actions sit in the chip row.
 
 Each dot is followed by `<wbr>` so a wide trail wraps after a dot rather than
 inside `aws-cdk-lib`; `overflow-wrap: anywhere` on the trail is the fallback

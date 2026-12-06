@@ -168,7 +168,10 @@ export function renderTypeHeader(options: TypeHeaderOptions): string[] {
   ];
 }
 
-/** What a module or package overview's header needs: its title is the README's own H1, emitted by the caller. */
+/**
+ * What a module or package overview's header needs. Its H1 is the README's own first heading, or the module name
+ * when there is none, and the caller emits it.
+ */
 export interface OverviewHeaderOptions {
   /** `Module` for a submodule overview, `Package` for a package overview. */
   readonly kind: 'Module' | 'Package';
@@ -179,7 +182,7 @@ export interface OverviewHeaderOptions {
 /**
  * The block an overview page emits directly under its H1: the same chip row, mount points and divider as
  * {@link renderTypeHeader}, built by the same code, so the two page kinds cannot drift. The kind chip is the
- * neutral one. The H1 is the caller's, because an overview's title is the README's own first heading.
+ * neutral one. The H1 is the caller's: the README's own first heading, or the module name when there is none.
  *
  * A submodule passes its package's stability: jsii records none for a submodule.
  */

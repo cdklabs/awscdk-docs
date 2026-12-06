@@ -1228,9 +1228,9 @@ export interface OverviewPageOptions {
   readonly header?: string[];
   readonly examples?: ReadmeExampleOptions;
   /**
-   * Markdown emitted directly after the H1, above the README body — for
-   * order-sensitive extras like the separate-install alert, which must
-   * stay above the fold rather than below a long README.
+   * Markdown emitted after the header block (directly after the H1 when there is none), above the README body — for
+   * order-sensitive extras like the separate-install alert, which must stay above the fold rather than below a long
+   * README.
    */
   readonly preamble?: readonly string[];
   /**

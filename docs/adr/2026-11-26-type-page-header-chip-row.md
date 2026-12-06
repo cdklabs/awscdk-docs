@@ -110,9 +110,10 @@ such as the `/v2/` landing page, keeps Copy Markdown and the star in the
 `doc-before` slot, both at the 44px box on phones.
 
 **Module and package overviews take the same header.** A submodule overview
-(`aws_sqs`) and a package overview (`aws-cdk-lib`, an alpha package) emit the
-same block under their H1, built by the same docgen function as a type page's,
-so the title, row, chips, pills and divider measure the same. The kind chip is
+(`aws_sqs`) and a package overview (`aws-cdk-lib`, or an alpha package such as
+`@aws-cdk/aws-codestar-alpha`) emit the same block under their H1, built by the
+same docgen function as a type page's, so the title, row, chips, pills and
+divider measure the same. The kind chip is
 the neutral **Module** or **Package**; the stability chip is the package's
 jsii stability, which a submodule inherits because jsii records none for it. A
 package with no stability shows the kind chip alone. The H1 stays the README's
