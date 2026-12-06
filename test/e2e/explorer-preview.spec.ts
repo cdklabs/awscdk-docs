@@ -2043,6 +2043,28 @@ test.describe('explorer preview Framework view', () => {
     await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
   });
 
+  test('a filter started while Locate waits for a Framework list ends the press, and focus stays in the filter', async ({
+    page,
+  }) => {
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    await locate(page).click();
+    const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.fill('default');
+    expect(release).toBeDefined();
+    release!();
+    await page.waitForTimeout(400);
+    await expect(filter).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('Locate waits only for Framework lists still on their way: a failed one is not fetched again', async ({ page }) => {
     let requests = 0;
     await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => {

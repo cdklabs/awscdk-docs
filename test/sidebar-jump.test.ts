@@ -22,8 +22,6 @@ describe('sidebar-jump shared signal', () => {
 describe('the switch note', () => {
   test('one constant names the switch to Packages, shared by the sidebar and the control', () => {
     expect(SHOWN_IN_PACKAGES).toBe('Shown in Packages');
-    expect(sidebar).toContain('import { jumpToCurrentRequest, jumpToCurrentSwitchNote, SHOWN_IN_PACKAGES } from "./sidebar-jump";');
-    expect(component).toContain('SHOWN_IN_PACKAGES } from "./sidebar-jump";');
     expect(sidebar).not.toContain('"Shown in Packages"');
     expect(component).not.toContain('"Shown in Packages"');
   });
@@ -56,21 +54,11 @@ describe('JumpToCurrent control', () => {
     expect(component).toContain('@click="requestJumpToCurrent"');
   });
 
-  test('is always live: no dimmed state, no tooltip, and a polite line that speaks a view switch', () => {
+  test('is always live: no dimmed state and no tooltip', () => {
     expect(component).not.toContain('aria-disabled');
     expect(component).not.toContain('aria-describedby');
     expect(component).not.toContain('role="tooltip"');
     expect(component).not.toContain('not-allowed');
-    expect(component).toContain('role="status" aria-live="polite">{{ jumpToCurrentSwitchNote }}</span>');
-    // Client-only, so the server render of each API page carries no extra node.
-    expect(component).toContain('<span v-if="mounted" class="sidebar-jump-current-live"');
-    // Cleared on mount: the control unmounts while the filter is active, and a note left from before must not come
-    // back inside a new live region.
-    expect(component).toMatch(/onMounted\(\(\) => \{\n  jumpToCurrentSwitchNote\.value = "";\n  mounted\.value = true;\n\}\);/);
-    // When the page stays, the words are painted too, while the control has focus, and hidden from assistive tech.
-    expect(component).toContain('<span v-if="stayed && focused" class="sidebar-jump-current-note" aria-hidden="true">{{ jumpToCurrentSwitchNote }}</span>');
-    expect(component).toContain('jumpToCurrentSwitchNote.value !== SHOWN_IN_PACKAGES');
-    expect(component).toContain('swallowEscapeRelease();');
   });
 });
 

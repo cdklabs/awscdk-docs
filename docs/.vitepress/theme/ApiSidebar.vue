@@ -1020,8 +1020,8 @@ watch(jumpToCurrentRequest, async () => {
   clearTimeout(sayTimer);
   const path = activePath.value;
   const view = explorerView.value;
-  // A press that waits stops if the reader moves to another page or picks another view meanwhile.
-  const stale = () => path !== activePath.value || view !== explorerView.value;
+  // A press that waits stops if the reader moves to another page, picks another view or starts a filter meanwhile.
+  const stale = () => path !== activePath.value || view !== explorerView.value || filtering.value;
   // A page a Framework chunk owns waits for the view's chunks that have not settled yet (one request each, joined
   // when already in flight), so a page that will have a row is not sent to Packages for a list still on its way. This
   // wait skips a chunk whose fetch failed; the library's Try again retries it. Any other page goes at once.
