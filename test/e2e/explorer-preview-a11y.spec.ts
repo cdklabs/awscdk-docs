@@ -327,6 +327,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         const locate = page.locator('button.sidebar-jump-current');
         await expect(locate).not.toHaveAttribute('aria-disabled');
         await locate.click();
+        await expect(page.locator('.sidebar-jump-current-note')).toHaveText('This page has no row in Packages');
         await audit(page, `the Packages view after Locate current page on a page no row lists in ${mode} mode`, true);
       });
     }

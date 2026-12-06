@@ -39,7 +39,7 @@ import { explorerPreview, explorerView, setExplorerView } from "./explorer-previ
 import { filterResultStatus, filterSettings, initFilterSettings } from "./explorer-filter-settings";
 import { filterWords, moreResults } from "./explorer-filter-results";
 import { sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
-import { jumpToCurrentRequest, jumpToCurrentSwitchNote } from "./sidebar-jump";
+import { jumpToCurrentRequest, jumpToCurrentSwitchNote, SHOWN_IN_PACKAGES } from "./sidebar-jump";
 import { animateScrollTop } from "./smooth-scroll";
 import { enclosingStickyHeight, StickyHeadings } from "./sidebar-sticky";
 import { createCollapseMemory, effectiveExpanded, EXPANDED_STORE_KEY } from "./sidebar-collapse";
@@ -1033,7 +1033,7 @@ watch(jumpToCurrentRequest, async () => {
   if (!treeHasLink(packagesViewTree(serviceTree.value), path, base.value)) return sayLater(path, NO_PACKAGES_ROW);
   if (!outside) return locateActive();
   setExplorerView("packages");
-  jumpToCurrentSwitchNote.value = "Shown in Packages";
+  jumpToCurrentSwitchNote.value = SHOWN_IN_PACKAGES;
   // The view switch regroups the tree and reveals the page (the watcher above); locate once it has rendered.
   await nextTick();
   locateActive();
@@ -1059,9 +1059,9 @@ function locateActive() {
     });
   });
 }
-// A view picked on the rail ends the note, so a later switch by Locate is spoken again.
+// A view picked on the rail ends any note but the one Locate's own switch to Packages just set.
 watch(explorerView, (view) => {
-  if (view !== "packages") jumpToCurrentSwitchNote.value = "";
+  if (view !== "packages" || jumpToCurrentSwitchNote.value !== SHOWN_IN_PACKAGES) jumpToCurrentSwitchNote.value = "";
 });
 watch(activePath, (next, prev) => {
   jumpToCurrentSwitchNote.value = "";

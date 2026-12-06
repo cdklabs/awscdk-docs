@@ -9,7 +9,7 @@ import { useData, useRoute } from "vitepress";
 import { API_ROOT } from "../../../src/site-routes";
 import { normalizePath } from "./api-sidebar";
 import { swallowEscapeRelease } from "./escape-release";
-import { jumpToCurrentSwitchNote, requestJumpToCurrent } from "./sidebar-jump";
+import { jumpToCurrentSwitchNote, requestJumpToCurrent, SHOWN_IN_PACKAGES } from "./sidebar-jump";
 
 const route = useRoute();
 const { site } = useData();
@@ -26,7 +26,7 @@ onMounted(() => {
   mounted.value = true;
 });
 // A switch to Packages shows itself (the rail and the Views button change); only a page that stays needs words.
-const stayed = computed(() => jumpToCurrentSwitchNote.value !== "" && jumpToCurrentSwitchNote.value !== "Shown in Packages");
+const stayed = computed(() => jumpToCurrentSwitchNote.value !== "" && jumpToCurrentSwitchNote.value !== SHOWN_IN_PACKAGES);
 const focused = ref(false);
 
 function onKeydown(event: KeyboardEvent): void {

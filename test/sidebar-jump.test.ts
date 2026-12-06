@@ -3,7 +3,7 @@
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { jumpToCurrentRequest, requestJumpToCurrent } from '../docs/.vitepress/theme/sidebar-jump.js';
+import { jumpToCurrentRequest, requestJumpToCurrent, SHOWN_IN_PACKAGES } from '../docs/.vitepress/theme/sidebar-jump.js';
 
 const themeDir = join(import.meta.dirname, '..', 'docs', '.vitepress', 'theme');
 const component = readFileSync(join(themeDir, 'JumpToCurrent.vue'), 'utf-8');
@@ -16,6 +16,16 @@ describe('sidebar-jump shared signal', () => {
     requestJumpToCurrent();
     requestJumpToCurrent();
     expect(jumpToCurrentRequest.value).toBe(before + 2);
+  });
+});
+
+describe('the switch note', () => {
+  test('one constant names the switch to Packages, shared by the sidebar and the control', () => {
+    expect(SHOWN_IN_PACKAGES).toBe('Shown in Packages');
+    expect(sidebar).toContain('import { jumpToCurrentRequest, jumpToCurrentSwitchNote, SHOWN_IN_PACKAGES } from "./sidebar-jump";');
+    expect(component).toContain('SHOWN_IN_PACKAGES } from "./sidebar-jump";');
+    expect(sidebar).not.toContain('"Shown in Packages"');
+    expect(component).not.toContain('"Shown in Packages"');
   });
 });
 
@@ -59,14 +69,14 @@ describe('JumpToCurrent control', () => {
     expect(component).toMatch(/onMounted\(\(\) => \{\n  jumpToCurrentSwitchNote\.value = "";\n  mounted\.value = true;\n\}\);/);
     // When the page stays, the words are painted too, while the control has focus, and hidden from assistive tech.
     expect(component).toContain('<span v-if="stayed && focused" class="sidebar-jump-current-note" aria-hidden="true">{{ jumpToCurrentSwitchNote }}</span>');
-    expect(component).toContain('jumpToCurrentSwitchNote.value !== "Shown in Packages"');
+    expect(component).toContain('jumpToCurrentSwitchNote.value !== SHOWN_IN_PACKAGES');
     expect(component).toContain('swallowEscapeRelease();');
   });
 });
 
 describe('ApiSidebar jump handling', () => {
   test('watches the shared request signal', () => {
-    expect(sidebar).toMatch(/import \{ jumpToCurrentRequest, jumpToCurrentSwitchNote \} from "\.\/sidebar-jump"/);
+    expect(sidebar).toMatch(/import \{ jumpToCurrentRequest, jumpToCurrentSwitchNote, SHOWN_IN_PACKAGES \} from "\.\/sidebar-jump"/);
     expect(sidebar).toContain('watch(jumpToCurrentRequest,');
   });
 
@@ -99,8 +109,8 @@ describe('ApiSidebar jump handling', () => {
     // The switch is the normal one (stored, and the rail button follows), the note is set, and the row is
     // located only after the view has rendered.
     expect(rest.indexOf('setExplorerView("packages")')).toBeGreaterThan(-1);
-    expect(rest.indexOf('jumpToCurrentSwitchNote.value = "Shown in Packages"')).toBeGreaterThan(rest.indexOf('setExplorerView'));
-    expect(rest.indexOf('await nextTick()')).toBeGreaterThan(rest.indexOf('Shown in Packages'));
+    expect(rest.indexOf('jumpToCurrentSwitchNote.value = SHOWN_IN_PACKAGES')).toBeGreaterThan(rest.indexOf('setExplorerView'));
+    expect(rest.indexOf('await nextTick()')).toBeGreaterThan(rest.indexOf('SHOWN_IN_PACKAGES'));
     expect(rest.lastIndexOf('locateActive()')).toBeGreaterThan(rest.indexOf('await nextTick()'));
     // Nothing disables the request any more.
     expect(sidebar).not.toContain('jumpToCurrentUnavailable');
@@ -112,13 +122,9 @@ describe('ApiSidebar jump handling', () => {
     expect(sidebar).toContain('const chunkSettled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);');
   });
 
-  test('a note for a page that stays is written in a later task, so a second press is announced again', () => {
-    expect(sidebar).toMatch(/function sayLater\(path: string, note: string\) \{\n  window\.setTimeout\(\(\) => \{\n    if \(path === activePath\.value\) jumpToCurrentSwitchNote\.value = note;\n  \}, 150\);\n\}/);
-  });
-
-  test('the switch note is empty at rest: cleared on a navigation, on a view picked on the rail and on a Locate that stays', () => {
+  test('the switch note is cleared on a navigation, on a view picked on the rail (but the switch note) and on every press', () => {
     expect(sidebar).toMatch(/watch\(activePath, \(next, prev\) => \{\n  jumpToCurrentSwitchNote\.value = "";/);
-    expect(sidebar).toMatch(/watch\(explorerView, \(view\) => \{\n  if \(view !== "packages"\) jumpToCurrentSwitchNote\.value = "";/);
+    expect(sidebar).toMatch(/watch\(explorerView, \(view\) => \{\n  if \(view !== "packages" \|\| jumpToCurrentSwitchNote\.value !== SHOWN_IN_PACKAGES\) jumpToCurrentSwitchNote\.value = "";/);
     expect(sidebar).toMatch(/watch\(jumpToCurrentRequest, async \(\) => \{\n  if \(!isApi\.value \|\| status\.value !== "ready"\) return;\n  jumpToCurrentSwitchNote\.value = "";/);
   });
 

@@ -1550,6 +1550,28 @@ test.describe('explorer preview Services view on a phone', () => {
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
   });
 
+  test('on a page Packages has no row for, the note shows in the drawer and Escape hides it with the drawer still open', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_LIBRARY_PAGE);
+    await page.locator('.VPLocalNav button.menu').click();
+    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+    const locate = page.locator('button.sidebar-jump-current');
+    await locate.click();
+    const note = page.locator('.sidebar-jump-current-note');
+    await expect(note).toHaveText('This page has no row in Packages');
+    await expect(note).toBeInViewport();
+    // The note stays inside the drawer.
+    const drawer = (await page.locator('.VPSidebar').boundingBox())!;
+    const box = (await note.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(drawer.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(drawer.x + drawer.width + 0.5);
+    await page.keyboard.press('Escape');
+    await expect(note).toHaveCount(0);
+    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+    await expect(locate).toBeFocused();
+  });
+
   test('the Views button reads Services, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
@@ -3296,9 +3318,25 @@ test.describe('explorer preview Packages view', () => {
     const note = page.locator('.sidebar-jump-current-note');
     await expect(note).toHaveText('This page has no row in Packages');
     await expect(note).toHaveAttribute('aria-hidden', 'true');
-    // A second press gives the same answer.
+    // A second press with the same answer empties the line first and keeps it empty for a moment, so it is
+    // announced again.
+    const live = page.locator('.sidebar-jump-current-live');
+    await live.evaluate((el) => {
+      const log: [string, number][] = [];
+      (window as unknown as { __live: [string, number][] }).__live = log;
+      new MutationObserver(() => log.push([el.textContent ?? '', performance.now()])).observe(el, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
     await locate(page).click();
-    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('This page has no row in Packages');
+    await expect(live).toHaveText('This page has no row in Packages');
+    const log = await page.evaluate(() => (window as unknown as { __live: [string, number][] }).__live);
+    const cleared = log.find(([text]) => text === '');
+    expect(cleared).toBeDefined();
+    expect(log.at(-1)![0]).toBe('This page has no row in Packages');
+    expect(log.at(-1)![1] - cleared![1]).toBeGreaterThanOrEqual(100);
     await page.mouse.click(5, 5);
     await expect(note).toHaveCount(0);
     await page.goto(QUEUE_PAGE);
