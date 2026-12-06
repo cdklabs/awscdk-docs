@@ -4,6 +4,7 @@ import type { Ref } from "vue";
 import {
   displayLabel,
   groupKey,
+  groupModulesPart,
   isActiveLink,
   isUnloadedChunk,
   linkRowCount,
@@ -378,27 +379,21 @@ const moduleFailed = computed(
 const listShown = computed(
   () => isGroup.value && open.value && (!!props.node.items?.length || !moduleWaiting.value),
 );
-// Where the line of an open module row sits. A row that waits for its chunk and lists only parts so far (a group
-// row, with the `Modules` part of the modules under it) has the line first: its own rows land in the line's
-// place, above that part, and a failure reads as the row's own and not as that of the last module listed. Any
-// other row has the line after its list, so an Overview row the skeleton gave the module keeps its place. It is
-// set when the wait starts and kept, so the line is one element from `Loading…` to `List loaded.`.
-const moduleLineFirst = ref(false);
-watch(
-  moduleWaiting,
-  (waiting) => {
-    if (waiting) moduleLineFirst.value = !!props.node.items?.length && props.node.items.every((item) => item.part);
-  },
-  { immediate: true, flush: "pre" },
-);
-// When a group row's own rows land, they take the line's place above its `Modules` part. If keyboard focus is on
-// a row after the line inside this row (a module under the group), the sidebar scrolls by what was inserted, so
-// the focused row stays where it is on screen, as under a package heading whose own rows land.
+// A module row lists its own rows (its Overview, Constructs and Types) and, when it is a group row, the `Modules`
+// part of the modules under it. The two are separate lists with the row's line between them, so the line always
+// follows the row's own rows and precedes the modules under it: an Overview the skeleton gave the row keeps its
+// place, the rows of the chunk land above the line's place, and a failure reads as the row's own and not as that
+// of the last module listed. A row that is no group has one list, with the line after it.
+const underPart = computed(() => groupModulesPart(props.node));
+const ownItems = computed(() => (underPart.value ? props.node.items!.slice(0, -1) : (props.node.items ?? [])));
+// When a group row's own rows land, they are inserted above its `Modules` part. If keyboard focus is on a row
+// after the line inside this row (a module under the group), the sidebar scrolls by what was inserted, so the
+// focused row stays where it is on screen, as under a package heading whose own rows land.
 const moduleStatusEl = ref<HTMLElement | null>(null);
 watch(
   moduleWaiting,
   (waiting, was) => {
-    if (!was || waiting || !moduleLineFirst.value || !itemEl.value) return;
+    if (!was || waiting || !underPart.value || !itemEl.value) return;
     // The line is still mounted here (`flush: "pre"`), so it anchors what counts as after it.
     const focused = document.activeElement;
     const line = moduleStatusEl.value;
@@ -755,9 +750,9 @@ onBeforeUnmount(() => {
          `expanded` key set (and, while filtering, its `filterCollapsed` set), and
          `syncActive` derives the active page's ancestors
          from the tree data rather than the DOM. -->
-    <ul v-if="listShown && !moduleLineFirst" class="api-sidebar-list">
+    <ul v-if="listShown && (ownItems.length > 0 || !underPart)" class="api-sidebar-list">
       <ApiSidebarItem
-        v-for="child in node.items"
+        v-for="child in ownItems"
         :key="child.text + (child.link || '')"
         :node="child"
         :parent-key="key"
@@ -767,10 +762,9 @@ onBeforeUnmount(() => {
     <!-- An open module row of the Packages view whose chunk is not here yet:
          the sidebar's loading line, or once the fetch has failed a failure
          line with a retry. Live, so the change is announced. It follows the
-         list, so an Overview row the skeleton already gave the module keeps
-         its place when the other rows land. For a group row that lists only
-         the modules under it so far (`moduleLineFirst`), the list follows the
-         line instead: the row's own rows land where the line is. -->
+         row's own rows, so an Overview row the skeleton already gave the
+         module keeps its place when the other rows land, and it precedes the
+         `Modules` part of a group row, which is a list of its own below. -->
     <p
       v-if="moduleWaiting || moduleLoadedNote"
       ref="moduleStatusEl"
@@ -793,14 +787,8 @@ onBeforeUnmount(() => {
       <template v-else-if="moduleWaiting">Loading…</template>
       <template v-else>{{ moduleLoadedNote }}</template>
     </p>
-    <ul v-if="listShown && moduleLineFirst" class="api-sidebar-list">
-      <ApiSidebarItem
-        v-for="child in node.items"
-        :key="child.text + (child.link || '')"
-        :node="child"
-        :parent-key="key"
-        :depth="depth + 1"
-      />
+    <ul v-if="listShown && underPart" class="api-sidebar-list">
+      <ApiSidebarItem :key="underPart.text" :node="underPart" :parent-key="key" :depth="depth + 1" />
     </ul>
   </li>
 </template>

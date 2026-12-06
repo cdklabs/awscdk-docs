@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE } from './fixture.js';
+import { apiSidebarAssetPath, QUEUE_PAGE } from './fixture.js';
 
 // Every overview page has a row in the Explorer's Packages view. The fixture keeps three pages that no other view
 // lists: the overview of an `interfaces` module, of a mixins module, and of a package with no type at all.
@@ -365,6 +365,64 @@ for (const width of [1280, 375]) {
       await expect(line).toHaveCount(0);
       await expect(rowsOf(item).last()).toHaveAttribute('data-part', 'Modules');
       // The own rows were inserted above the focused module; the sidebar scrolled by their height.
+      await expect(mixins).toBeFocused();
+      await expect.poll(async () => Math.abs((await mixins.boundingBox())!.y - before)).toBeLessThan(1);
+    });
+
+    test('a group row whose Overview comes from the skeleton keeps it above the line, and its modules below', async ({ page }) => {
+      // The build's `aws_lambda` gets its Overview from its chunk. Served with its flag set, it is a group row
+      // whose Overview is there before the chunk: the row's own rows and the modules under it are two lists, and
+      // the line sits between them.
+      const skeletonPath = apiSidebarAssetPath('sidebar');
+      await page.route(
+        (url) => url.pathname.endsWith(skeletonPath),
+        async (route) => {
+          const response = await route.fetch();
+          const tree = (await response.json()) as { items?: { modules?: string[]; moduleOverviews?: string }[] }[];
+          for (const section of tree.flatMap((root) => root.items ?? [])) {
+            const index = (section.modules ?? []).indexOf('aws-cdk-lib.aws_lambda');
+            if (index === -1) continue;
+            const flags = (section.moduleOverviews ?? '0'.repeat(section.modules!.length)).split('');
+            flags[index] = '1';
+            section.moduleOverviews = flags.join('');
+          }
+          await route.fulfill({ response, json: tree });
+        },
+      );
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(LAMBDA_CHUNK, async (route) => {
+        await gate;
+        await route.continue();
+      });
+      await openPackages(page);
+
+      const item = moduleItem(page, 'aws_lambda');
+      const row = moduleRow(page, 'aws_lambda');
+      await row.scrollIntoViewIfNeeded();
+      await row.click();
+      const overview = rowsOf(item).first().getByRole('link', { name: 'Overview', exact: true });
+      const line = item.locator(':scope > .api-sidebar-status');
+      const mixins = moduleRow(page, 'aws_lambda.mixins');
+      await expect(overview).toBeVisible();
+      await expect(line).toHaveText('Loading…');
+      await expect(mixins).toBeVisible();
+      // In order: the Overview, the line, the modules under the row.
+      const overviewBox = (await overview.boundingBox())!;
+      const lineBox = (await line.boundingBox())!;
+      expect(overviewBox.y + overviewBox.height).toBeLessThanOrEqual(lineBox.y + 1);
+      expect(lineBox.y + lineBox.height).toBeLessThanOrEqual((await modulesPartOf(item).boundingBox())!.y + 1);
+      await mixins.focus();
+      const before = (await mixins.boundingBox())!.y;
+
+      release();
+      await expect(rowsOf(item).nth(1).locator('.api-sidebar-part-title')).toContainText('Constructs');
+      await expect(line).toHaveCount(0);
+      await expect(rowsOf(item).first().getByRole('link', { name: 'Overview', exact: true })).toHaveCount(1);
+      await expect(rowsOf(item).last()).toHaveAttribute('data-part', 'Modules');
+      // The rows of the chunk were inserted above the focused module; the sidebar scrolled by their height.
       await expect(mixins).toBeFocused();
       await expect.poll(async () => Math.abs((await mixins.boundingBox())!.y - before)).toBeLessThan(1);
     });

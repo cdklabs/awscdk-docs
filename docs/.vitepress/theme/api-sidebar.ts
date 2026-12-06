@@ -1338,6 +1338,16 @@ function groupedModuleRows(
     });
 }
 
+/**
+ * The `Modules` part a group row of the Packages view ends with, which lists the modules under it; undefined for
+ * any other node. The row's own rows (its Overview, Constructs and Types) are the items before it.
+ */
+export function groupModulesPart(node: ApiSidebarNode): ApiSidebarNode | undefined {
+  if (!node.packageModule) return undefined;
+  const last = node.items?.[node.items.length - 1];
+  return last?.part && last.text === PACKAGE_MODULES_PART ? last : undefined;
+}
+
 // The skeleton's module ids. A chunk landing replaces the root nodes but not the ids, so the last set is reused while
 // its content is the same: the section caches are keyed on it.
 let lastIds: Set<string> | undefined;
