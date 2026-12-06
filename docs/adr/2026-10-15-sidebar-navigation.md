@@ -144,7 +144,11 @@ buried the handful of modules most readers look for under internals such as
   unscoped-alphabetical with `@`-scoped packages last, and keep their own
   Overview link (when they have one) and types, so no page leaves the nav.
   Their page stems join the parent's `modules`, so the served skeleton still finds the chunk for
-  every page. A listed module the build does not document is skipped; with
+  every page. (Amended 2026-12-06: a module with an overview page and no
+  type, which no section would list, joins the `aws-cdk-lib` section's
+  `modules` the same way and adds no row to the section. See the
+  [Packages view ADR](./2026-12-03-explorer-packages-view.md).) A listed
+  module the build does not document is skipped; with
   no listed parent available, an unlisted module stays on the top level.
 - A friendly label is display only: `text` stays the package-qualified
   module name (`aws-cdk-lib.assertions`), so links, group keys and collapse
@@ -206,7 +210,12 @@ VitePress sidebar shell:
   that fail generation on a module id listed twice or rows no listed
   module owns (see the
   [Packages view ADR](./2026-12-03-explorer-packages-view.md)) — but
-  no `items`; each section names its `chunk` instead. Each section's
+  no `items`; each section names its `chunk` instead. (Amended 2026-12-06:
+  a section also carries `moduleOverviews`, one flag per `modules` entry
+  that marks an overview page no chunk row links, with two more checks
+  that fail generation: an overview page no section lists, and a flagged
+  module whose page is not `<docs>/<id>-readme`. See the Packages view
+  ADR.) Each section's
   `items` live in `chunks/<name>.<hash>.js`. The canonical
   `docs/v2/sidebar.json` stays the full tree; the split is serving-only.
 - A theme component **`ApiSidebar`** (mounted in `sidebar-nav-after`, inert

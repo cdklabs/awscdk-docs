@@ -682,9 +682,38 @@ onBeforeUnmount(() => {
       ><span v-if="rowTag" class="api-sidebar-tag" aria-hidden="true" :data-tag="rowTag"></span></a
     >
 
+    <template v-if="ctx.filtering.value && isGroup && isUnloadedChunk(node)">
+      <p :id="rowStatusId" class="api-sidebar-status api-sidebar-row-status" :class="{ 'api-sidebar-status-quiet': !rowLine }">
+        <template v-if="rowLine === 'loading'">Loading…</template>
+        <template v-else-if="rowLine === 'failed'"
+          >Could not load this list.
+          <button type="button" class="api-sidebar-retry" :aria-describedby="buttonId" @click="retryRow">
+            Try again
+          </button></template
+        >
+      </p>
+    </template>
+    <!-- Collapsed subtrees are not rendered. `v-show` would create every
+         descendant and only set `display: none`, putting the whole ~96,500-node
+         symbol tree in the DOM of every API page. Unmounting is safe because a
+         child holds no state of its own: expansion lives in the root's shared
+         `expanded` key set (and, while filtering, its `filterCollapsed` set), and
+         `syncActive` derives the active page's ancestors
+         from the tree data rather than the DOM. -->
+    <ul v-if="isGroup && open && (node.items?.length || !moduleWaiting)" class="api-sidebar-list">
+      <ApiSidebarItem
+        v-for="child in node.items"
+        :key="child.text + (child.link || '')"
+        :node="child"
+        :parent-key="key"
+        :depth="depth + 1"
+      />
+    </ul>
     <!-- An open module row of the Packages view whose chunk is not here yet:
          the sidebar's loading line, or once the fetch has failed a failure
-         line with a retry. Live, so the change is announced. -->
+         line with a retry. Live, so the change is announced. It follows the
+         list, so an Overview row the skeleton already gave the module keeps
+         its place when the other rows land. -->
     <p
       v-if="moduleWaiting || moduleLoadedNote"
       class="api-sidebar-status"
@@ -706,33 +735,5 @@ onBeforeUnmount(() => {
       <template v-else-if="moduleWaiting">Loading…</template>
       <template v-else>{{ moduleLoadedNote }}</template>
     </p>
-
-    <template v-if="ctx.filtering.value && isGroup && isUnloadedChunk(node)">
-      <p :id="rowStatusId" class="api-sidebar-status api-sidebar-row-status" :class="{ 'api-sidebar-status-quiet': !rowLine }">
-        <template v-if="rowLine === 'loading'">Loading…</template>
-        <template v-else-if="rowLine === 'failed'"
-          >Could not load this list.
-          <button type="button" class="api-sidebar-retry" :aria-describedby="buttonId" @click="retryRow">
-            Try again
-          </button></template
-        >
-      </p>
-    </template>
-    <!-- Collapsed subtrees are not rendered. `v-show` would create every
-         descendant and only set `display: none`, putting the whole ~96,500-node
-         symbol tree in the DOM of every API page. Unmounting is safe because a
-         child holds no state of its own: expansion lives in the root's shared
-         `expanded` key set (and, while filtering, its `filterCollapsed` set), and
-         `syncActive` derives the active page's ancestors
-         from the tree data rather than the DOM. -->
-    <ul v-if="isGroup && open" class="api-sidebar-list">
-      <ApiSidebarItem
-        v-for="child in node.items"
-        :key="child.text + (child.link || '')"
-        :node="child"
-        :parent-key="key"
-        :depth="depth + 1"
-      />
-    </ul>
   </li>
 </template>
