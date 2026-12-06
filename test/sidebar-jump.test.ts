@@ -93,7 +93,7 @@ describe('ApiSidebar jump handling', () => {
 
   test('a page outside the showing Explorer view switches to Packages, says so, and then locates the row', () => {
     const watcher = sidebar.slice(sidebar.indexOf('watch(jumpToCurrentRequest,'));
-    const outside = watcher.indexOf('if (!outside) return locateActive();');
+    const outside = watcher.indexOf('if (!pageOutsideView()) return locateActive();');
     expect(outside).toBeGreaterThan(-1);
     const rest = watcher.slice(outside, watcher.indexOf('function locateActive'));
     // Packages has to have a row before the view switches; without one the view stays and the line says so.
@@ -120,6 +120,22 @@ describe('ApiSidebar jump handling', () => {
     const watcher = sidebar.slice(sidebar.indexOf('watch(jumpToCurrentRequest,'));
     expect(watcher).toContain('await Promise.all(names.filter((name) => !chunkSettled(name)).map(loadChunkNoted));');
     expect(sidebar).toContain('const chunkSettled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);');
+  });
+
+  test('a press that waits stops on a new page or a new view, and asks again after the fetch', () => {
+    const watcher = sidebar.slice(sidebar.indexOf('watch(jumpToCurrentRequest,'), sidebar.indexOf('function locateActive'));
+    expect(watcher).toContain('const stale = () => path !== activePath.value || view !== explorerView.value;');
+    // Both waits are followed by the check, and the outside question is asked again after the page's own fetch.
+    expect(watcher.match(/\n  if \(stale\(\)\) return;\n/g)).toHaveLength(2);
+    const fetch = watcher.indexOf('await loadActiveChunk();');
+    expect(watcher.indexOf('if (!pageOutsideView()) return locateActive();')).toBeGreaterThan(fetch);
+    expect(watcher).not.toContain('const outside');
+  });
+
+  test('one note timer at a time, cancelled wherever the note is cleared and stale for another view', () => {
+    expect(sidebar).toContain('if (path === activePath.value && view === explorerView.value) jumpToCurrentSwitchNote.value = note;');
+    // Each clear of the note cancels a pending one: the press, a rail pick, a navigation and the unmount.
+    expect(sidebar.match(/jumpToCurrentSwitchNote\.value = "";\n  clearTimeout\(sayTimer\);/g)).toHaveLength(4);
   });
 
   test('the switch note is cleared on a navigation, on a view picked on the rail (but the switch note) and on every press', () => {

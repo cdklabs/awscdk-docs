@@ -2594,6 +2594,45 @@ test.describe('explorer preview Framework view', () => {
     await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
   });
 
+  test('Locate after a failed chunk loads on the press stays in Framework, since the fetch brought the row', async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toContainText('Could not load this list.');
+    blocked = false;
+    // The press fetches the page's own chunk again; it lands, and with it the page's Framework row.
+    await locate(page).click();
+    await expect(list(page).getByRole('link', { name: 'Default, deprecated', exact: true })).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('framework');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+  });
+
+  test('a view picked while Locate waits for a fetch is kept, and no note lands afterwards', async ({ page }) => {
+    let release: ((fail: boolean) => void) | undefined;
+    let hold = false;
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, async (route) => {
+      if (!hold) return route.abort();
+      const fail = await new Promise<boolean>((resolve) => {
+        release = resolve;
+      });
+      return fail ? route.abort() : route.continue();
+    });
+    // The library chunk failed on load, so the press fetches it again; that fetch is held.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toContainText('Could not load this list.');
+    hold = true;
+    await locate(page).click();
+    await expect.poll(() => release !== undefined).toBe(true);
+    await rail(page).getByRole('button', { name: 'Services' }).click();
+    // The held fetch fails: the press would have said the list did not load, but the reader moved on.
+    release!(true);
+    await page.waitForTimeout(400);
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+  });
+
   test('a failed Framework chunk is fetched again on the next client-side route change', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
