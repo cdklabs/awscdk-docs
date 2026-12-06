@@ -1,5 +1,6 @@
 import {
   filterSidebarTree,
+  isUnloadedChunk,
   namesModule,
   packageDisplayId,
   packagesLocateUnavailable,
@@ -410,4 +411,150 @@ describe('packagesViewTree', () => {
     const s3 = (view: ApiSidebarNode[]) => find(find(view[0].items, 'Modules').items, 'aws_s3').items;
     expect(s3(two)).toBe(s3(one));
   });
+});
+
+describe('Overview rows the skeleton flags (moduleOverviews)', () => {
+  // The skeleton above, with the overview flags docgen writes: `1` for a module whose overview page is not a row of
+  // its section's chunk. The `interfaces` module and a mixins module are structural modules with a page; one scoped
+  // package has no type at all, and one has every type in a submodule.
+  function flagged(): ApiSidebarNode[] {
+    const [framework, services] = skeleton();
+    const [lib, constructs] = framework.items!;
+    const s3 = services.items![0];
+    return [
+      {
+        ...framework,
+        items: [
+          {
+            ...lib,
+            modules: ['@aws-cdk_metrics-facade-alpha', '@aws-cdk_mixins-preview', 'aws-cdk-lib', 'aws-cdk-lib.pipelines'],
+            moduleFacts: ['', '', 'osn5', 'osn1'],
+            moduleOverviews: '1100',
+          },
+          { ...constructs, moduleOverviews: '0' },
+        ],
+      },
+      {
+        ...services,
+        items: [
+          {
+            ...s3,
+            modules: [
+              '@aws-cdk_aws-s3tables-alpha',
+              '@aws-cdk_mixins-preview.aws_s3.mixins',
+              'aws-cdk-lib.aws_s3',
+              'aws-cdk-lib.interfaces.aws_s3',
+            ],
+            moduleFacts: ['osn1', '', 'osn6', 'osn1'],
+            moduleOverviews: '0101',
+          },
+        ],
+      },
+    ];
+  }
+  const loadedFlagged = (...names: string[]): ApiSidebarNode[] =>
+    names.reduce((tree, name) => withChunk(tree, name, CHUNKS[name]), flagged());
+  const page = (id: string): string => `${DOCS}${id}-readme`;
+  const overviewRow = (id: string): ApiSidebarNode => ({ text: 'Overview', link: page(id) });
+  const moduleRow = (view: ApiSidebarNode[], pkg: string, name: string): ApiSidebarNode =>
+    find(find(find(view, pkg).items, 'Modules').items, name);
+
+  test('a package with an overview page and no type is a heading with a count of 0 and its Overview row', () => {
+    const view = packagesViewTree(flagged());
+    expect(texts(view)).toEqual([
+      'aws-cdk-lib',
+      'constructs',
+      '@aws-cdk/aws-s3tables-alpha',
+      '@aws-cdk/metrics-facade-alpha',
+      '@aws-cdk/mixins-preview',
+    ]);
+    const facade = find(view, '@aws-cdk/metrics-facade-alpha');
+    expect(facade.packageHeading).toBe(true);
+    expect(facade.count).toBe(0);
+    expect(facade.items).toEqual([overviewRow('@aws-cdk_metrics-facade-alpha')]);
+    // Nothing of it sits in a chunk, so it waits for none.
+    expect(facade.ownChunk).toBeUndefined();
+    expect(facade.rowsPending).toBeUndefined();
+  });
+
+  test('a package whose types all sit in its modules has its Overview row above Modules', () => {
+    const preview = find(packagesViewTree(flagged()), '@aws-cdk/mixins-preview');
+    expect(texts(preview.items)).toEqual(['Overview', 'Modules']);
+    expect(preview.items![0]).toEqual(overviewRow('@aws-cdk_mixins-preview'));
+    expect(preview.ownChunk).toBeUndefined();
+    // Its one module owns no row of a chunk either: the row is complete from the skeleton.
+    const mixins = find(preview.items![1].items, 'aws_s3.mixins');
+    expect(mixins.chunk).toBeUndefined();
+    expect(mixins.count).toBe(0);
+    expect(mixins.items).toEqual([overviewRow('@aws-cdk_mixins-preview.aws_s3.mixins')]);
+    expect(preview.rowsPending).toBeUndefined();
+  });
+
+  test('a flagged module shows its Overview before its chunk is loaded, and still waits for the chunk', () => {
+    const row = moduleRow(packagesViewTree(flagged()), 'aws-cdk-lib', 'interfaces.aws_s3');
+    expect(row.chunk).toBe('s3.json');
+    expect(row.count).toBe(1);
+    expect(row.items).toEqual([overviewRow('aws-cdk-lib.interfaces.aws_s3')]);
+    expect(isUnloadedChunk(row)).toBe(true);
+    expect(unloadedChunkForKey(packagesViewTree(flagged()), 'aws-cdk-lib\u0000Modules\u0000interfaces.aws_s3')).toBe('s3.json');
+    // A module whose page is a row of the chunk gets it from the chunk, as before.
+    const s3 = moduleRow(packagesViewTree(flagged()), 'aws-cdk-lib', 'aws_s3');
+    expect(s3.items).toBeUndefined();
+  });
+
+  test('once loaded, Overview is the first row of the module, before Constructs and Types', () => {
+    const view = packagesViewTree(loadedFlagged(...ALL));
+    const row = moduleRow(view, 'aws-cdk-lib', 'interfaces.aws_s3');
+    expect(row.chunk).toBeUndefined();
+    expect(texts(row.items)).toEqual(['Overview', 'Types']);
+    expect(row.items![0]).toEqual(overviewRow('aws-cdk-lib.interfaces.aws_s3'));
+    // The count is the type rows alone.
+    expect(row.count).toBe(1);
+    expect(typeRowCount(row.items!)).toBe(1);
+    expect(texts(moduleRow(view, 'aws-cdk-lib', 'aws_s3').items)).toEqual(['Overview', 'Constructs', 'Types']);
+  });
+
+  test('every overview page is the link of exactly one Overview row', () => {
+    const overviews = (view: ApiSidebarNode[]) => links(view).filter((link) => link.endsWith('-readme')).sort();
+    const pages = [
+      '@aws-cdk_aws-s3tables-alpha',
+      '@aws-cdk_metrics-facade-alpha',
+      '@aws-cdk_mixins-preview',
+      '@aws-cdk_mixins-preview.aws_s3.mixins',
+      'aws-cdk-lib',
+      'aws-cdk-lib.aws_s3',
+      'aws-cdk-lib.interfaces.aws_s3',
+      'aws-cdk-lib.pipelines',
+      'constructs',
+    ].map(page).sort();
+    expect(overviews(packagesViewTree(loadedFlagged(...ALL)))).toEqual(pages);
+    // Without the flags no row is added: a module with no overview page gets none.
+    expect(overviews(packagesViewTree(loaded(...ALL)))).toEqual(
+      ['@aws-cdk_aws-s3tables-alpha', 'aws-cdk-lib', 'aws-cdk-lib.aws_s3', 'aws-cdk-lib.pipelines', 'constructs'].map(page).sort(),
+    );
+  });
+
+  test('while the filter is active a loaded module lists its Overview first, and an unloaded one lists nothing', () => {
+    const flat = moduleRow2(packagesViewTree(loadedFlagged(...ALL), true), 'aws-cdk-lib', 'interfaces.aws_s3');
+    expect(texts(flat.items)).toEqual(['Overview', 'IBucketRef']);
+    const waiting = moduleRow2(packagesViewTree(flagged(), true), 'aws-cdk-lib', 'interfaces.aws_s3');
+    expect(waiting.chunk).toBe('s3.json');
+    expect(waiting.items).toBeUndefined();
+  });
+
+  test('Locate current page finds a flagged overview page', () => {
+    const tree = flagged();
+    const view = packagesViewTree(tree);
+    expect(treeHasLink(view, 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme')).toBe(true);
+    expect(treeHasLink(view, 'v2/docs/@aws-cdk_metrics-facade-alpha-readme')).toBe(true);
+    const unavailable = (path: string) => packagesLocateUnavailable(loadedFlagged(...ALL), packagesViewTree(loadedFlagged(...ALL)), path, 'v2/docs/', () => true);
+    expect(unavailable('v2/docs/aws-cdk-lib.interfaces.aws_s3-readme')).toBe(false);
+    expect(unavailable('v2/docs/@aws-cdk_metrics-facade-alpha-readme')).toBe(false);
+    expect(unavailable('v2/docs/@aws-cdk_mixins-preview.aws_s3.mixins-readme')).toBe(false);
+  });
+
+  // With the filter active the module rows follow the package's own rows, with no Modules part.
+  function moduleRow2(view: ApiSidebarNode[], pkg: string, name: string): ApiSidebarNode {
+    return find(find(view, pkg).items, name);
+  }
 });

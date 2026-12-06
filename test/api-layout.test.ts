@@ -329,7 +329,15 @@ describe('API page layout', () => {
         const rows = links(view);
         expect(new Set(rows).size).toBe(rows.length);
         const pages = new Set(links(tree));
-        expect([...rows].sort()).toEqual([...pages].sort());
+        // The rows are every page of the tree, plus the overview pages the skeleton flags (`moduleOverviews`):
+        // pages of structural modules, which are no row of a chunk.
+        const flagged = readSkeleton()
+          .flatMap((root) => root.items!)
+          .flatMap((section) => section.modules!.filter((_, index) => section.moduleOverviews?.[index] === '1'))
+          .map((id) => `/v2/docs/${id}-readme`);
+        expect(flagged).toContain('/v2/docs/aws-cdk-lib.interfaces.aws_s3-readme');
+        expect(flagged.filter((link) => pages.has(link))).toEqual([]);
+        expect([...rows].sort()).toEqual([...pages, ...flagged].sort());
         const closed = packagesViewTree(readSkeleton());
         view.forEach((pkg, index) => {
           expect(pkg.count).toBe(typeRowCount(pkg.items!));
