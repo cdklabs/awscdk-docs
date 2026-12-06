@@ -50,10 +50,10 @@ markup.
 
 ## Consequences
 
-- The e2e fixture's `region-info` service now also supplies
+- The e2e fixture's existing `region-info` service also supplies
   `region_info.FactName` (a deprecated member, `servicePrincipal`, on a type
-  that is not deprecated) and the `region_info` README type list, for
-  `test/e2e/deprecation-marks.spec.ts`.
+  that is not deprecated) and the `region_info` README type list, which
+  `test/e2e/deprecation-marks.spec.ts` uses; the fixture's service set is unchanged.
 - Type pages index the same text as before. A module overview's type list now
   also indexes the word "Deprecated" after each deprecated type's kind chip, as
   it already indexes the kind chip.
