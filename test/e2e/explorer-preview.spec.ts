@@ -1355,6 +1355,16 @@ test.describe('explorer preview Services view', () => {
     await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
     await rail(page).getByRole('button', { name: 'Services' }).click();
     await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    // The control unmounts while a filter is active. After a switch, a filter and its clearing mount it again with an
+    // empty line, so the old note does not come back inside a new live region.
+    await locate(page).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    const filter = page.getByPlaceholder('Filter navigation…');
+    await filter.fill('construct');
+    await expect(locate(page)).toHaveCount(0);
+    await filter.fill('');
+    await expect(locate(page)).toHaveCount(1);
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
     // The preview-off tree has no dimmed state on the same page.
     await page.locator('.VPNavBar .settings-trigger').click();
     await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
