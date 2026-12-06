@@ -787,23 +787,47 @@ export function frameworkChunks(nodes: readonly ApiSidebarNode[]): string[] {
 }
 
 /**
- * Whether a Framework list the current page depends on failed: the page is owned by a Framework chunk (`constructs`
- * included), and that chunk or the `aws-cdk-lib` chunk (which brings the module rows under the `AWS CDK Library`
- * heading) is in `failed`. A scoped `@aws-cdk/` package's page is owned by the `aws-cdk-lib` chunk in the API tree
- * but is no row of the view, so it never counts: the control is dimmed for it because the page is not in the view,
- * not because a list failed.
+ * Whether `Locate current page` has to leave the showing Explorer view to find the page. In the Services view the
+ * page is in no service (a framework or `constructs` page), or its service's chunk has settled (loaded or failed)
+ * and no row of the view links to it (an overview page no sidebar lists, under a service's stems). In the
+ * Framework view no row of the view links to it (a service page, a scoped package's page, or a page whose
+ * Framework list failed to load). A page that can have a Framework row (`mayHaveFrameworkRow`) is never outside
+ * while a Framework chunk is still on its way (`settled` is false for it), since a module row renders only once the
+ * `aws-cdk-lib` chunk is here; a scoped `@aws-cdk/` page, which the view never lists, does not wait.
+ * `viewTree` is the showing view's tree. The Packages view lists every page that has a row, so there is nowhere
+ * further to go.
  */
-export function frameworkListFailed(
-  nodes: readonly ApiSidebarNode[],
+export function locateOutsideView(
+  view: 'services' | 'framework',
+  skeleton: readonly ApiSidebarNode[],
+  viewTree: readonly ApiSidebarNode[],
   activePath: string,
   docsPrefix: string,
-  failed: ReadonlySet<string>,
+  settled: (chunk: string) => boolean,
+  base = '/',
+): boolean {
+  const owner = chunkForPath(skeleton, activePath, docsPrefix);
+  if (view === 'services') {
+    if (serviceForPath(skeleton, activePath, docsPrefix) === undefined) return true;
+    return owner !== undefined && settled(owner) && !treeHasLink(viewTree, activePath, base);
+  }
+  const pending = mayHaveFrameworkRow(skeleton, activePath, docsPrefix) && !frameworkChunks(skeleton).every(settled);
+  return !pending && !treeHasLink(viewTree, activePath, base);
+}
+
+/**
+ * Whether the page can have a row in the Framework view once its chunks are here: a Framework chunk owns it and it
+ * is not a scoped `@aws-cdk/` package's page, which the view never lists. Locate waits for the Framework chunks only
+ * for such a page.
+ */
+export function mayHaveFrameworkRow(
+  skeleton: readonly ApiSidebarNode[],
+  activePath: string,
+  docsPrefix: string,
 ): boolean {
   if (isScopedPackage(activePath.slice(docsPrefix.length))) return false;
-  const owner = chunkForPath(nodes, activePath, docsPrefix);
-  if (owner === undefined || !frameworkChunks(nodes).includes(owner)) return false;
-  const libChunk = frameworkSectionNodes(nodes).find((node) => node.text === CDK_LIB)?.chunk;
-  return [owner, libChunk].some((name) => name !== undefined && failed.has(name));
+  const owner = chunkForPath(skeleton, activePath, docsPrefix);
+  return owner !== undefined && frameworkChunks(skeleton).includes(owner);
 }
 
 /**
@@ -1288,24 +1312,6 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
         items,
       };
     });
-}
-
-/**
- * Whether the Packages view's `Locate current page` has nothing to locate: no chunk owns the page, or the owning
- * chunk is loaded (`loaded`) and no row of the view links to the page (an overview page no sidebar lists). While
- * the owning chunk is not loaded, or its fetch failed, the control stays live, so a page that has a row never
- * flashes the dimmed state.
- */
-export function packagesLocateUnavailable(
-  tree: readonly ApiSidebarNode[],
-  view: readonly ApiSidebarNode[],
-  activePath: string,
-  docsPrefix: string,
-  loaded: (chunk: string) => boolean,
-  base = '/',
-): boolean {
-  const owner = chunkForPath(tree, activePath, docsPrefix);
-  return owner === undefined || (loaded(owner) && !treeHasLink(view, activePath, base));
 }
 
 /** The chunk a package heading's own rows still wait for, by the heading's key (its text). */

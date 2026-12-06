@@ -22,8 +22,8 @@ off does not change: it is the same tree, filter, folds and Favorites section, g
 navigation style setting says.
 
 - **Views.** `ExplorerView` is `'services' | 'framework' | 'packages' | 'favorites'`, and `isExplorerView` accepts
-  exactly these four. The `api` entry is gone from `EXPLORER_VIEWS`, so the rail, the phone Views button and the Locate
-  tooltip never show `API`. The `glyph-api` class is gone with it; nothing else used it.
+  exactly these four. The `api` entry is gone from `EXPLORER_VIEWS`, so the rail and the phone Views button never show
+  `API`. The `glyph-api` class is gone with it; nothing else used it.
 - **Default.** `DEFAULT_EXPLORER_VIEW` is `services`. Services is first in the rail and holds 29,140 of the 29,741
   pages, so Locate current page works on almost every page a reader arrives on, and it is the view built for the way
   most readers look for a construct: by AWS service. Turning the preview on starts in Services and stores `services`.
