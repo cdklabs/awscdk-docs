@@ -2021,6 +2021,44 @@ test.describe('explorer preview Framework view', () => {
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
   });
 
+  test('a view picked while Locate waits for a Framework list still loading is kept', async ({ page }) => {
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    // An `aws-cdk-lib` chunk page: Locate waits for the `constructs` chunk still in flight.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    await locate(page).click();
+    await rail(page).getByRole('button', { name: 'Services' }).click();
+    expect(release).toBeDefined();
+    release!();
+    await page.waitForTimeout(400);
+    // Without the check after the wait, the page (in no service) would be sent on to Packages.
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+  });
+
+  test('Locate waits only for Framework lists still on their way: a failed one is not fetched again', async ({ page }) => {
+    let requests = 0;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => {
+      requests += 1;
+      return route.abort();
+    });
+    // The `constructs` chunk failed on load; the page's own row comes with `aws-cdk-lib`, which loaded.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await expect(library(page, 'constructs').getByRole('status')).toContainText('Could not load this list.');
+    const before = requests;
+    await locate(page).click();
+    await expect(list(page).getByRole('link', { name: 'Default, deprecated', exact: true })).toBeFocused();
+    await page.waitForTimeout(300);
+    expect(requests).toBe(before);
+  });
+
   test('Locate current page on a service page does not wait for a Framework list that is still loading', async ({ page }) => {
     let release: (() => void) | undefined;
     await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
