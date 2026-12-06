@@ -48,7 +48,9 @@ client-side assets (`sidebar.json`, `symbols.json`, `type-summaries.json`,
 `api-sidebar/<lang>.json`) are left intact, so the features under test consume
 production-identical data. `region-info` and `aws-cdk-aws-codestar-alpha` each earn
 their place with one page the other services cannot supply: `region_info.Default` is
-a type whose own stability is `deprecated`, and the alpha package is what renders the
+a type whose own stability is `deprecated` (with `region_info.FactName`, a deprecated
+member of a type that is not, and the module's README type list for the deprecation
+marks), and the alpha package is what renders the
 experimental banner and the Experimental stability chip, the only link in the chip
 row. Both are small. `triggers` is the smallest framework module with a sidebar chunk
 of its own, so one fixture page belongs to a chunk other than `aws-cdk-lib` while its

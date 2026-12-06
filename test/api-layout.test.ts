@@ -1560,7 +1560,7 @@ describe('API page layout', () => {
         expect(contrast(hex(layout, '--th-dep-edge'), hex(surface, '--vp-c-bg'))).toBeGreaterThanOrEqual(3);
       });
 
-      test.each(['light', 'dark'] as const)('%s mode: the new Deprecated chips keep 7:1 text on their fill', (scheme) => {
+      test.each(['light', 'dark'] as const)('%s mode: the tooltip and type-list Deprecated chips keep 7:1 text on their fill', (scheme) => {
         expect(css()).toMatch(/\.type-tooltip-deprecated \{[^}]*background-color: var\(--th-dep-bg\);[^}]*color: var\(--th-dep-text\)/);
         expect(css()).toMatch(/\.vp-doc \.type-kind\.type-kind-deprecated \{[^}]*background: var\(--th-dep-bg\);[^}]*color: var\(--th-dep-text\)/);
         const layout = split(css())[scheme];

@@ -29,7 +29,10 @@ export interface OutlineParam {
 export interface OutlineMemberExtras {
   readonly optional?: OptionalKind;
   readonly params?: readonly OutlineParam[];
-  /** Set when the member's docs carry `deprecated`, so the outline strikes the entry as the row strikes the name. */
+  /**
+   * Set when the member's docs carry `deprecated`, so the outline strikes the entry as the row strikes the name
+   * (`docs/adr/2026-12-06-deprecation-marks.md`).
+   */
   readonly deprecated?: true;
 }
 

@@ -22,7 +22,8 @@ export interface OutlineParam {
 
 /**
  * One outline entry, the shape VitePress's outline item component renders, plus a member's display data: the
- * optional kind of a prop, or a method's parameter list (possibly empty, for `name()`). A heading entry has neither.
+ * optional kind of a prop, a method's parameter list (possibly empty, for `name()`), or the deprecated mark. A heading
+ * entry has none.
  */
 export interface OutlineItem {
   title: string;
@@ -34,7 +35,10 @@ export interface OutlineItem {
   deprecated?: true;
 }
 
-/** Display extras an entry may carry (docs/adr/2026-10-23-optional-prop-marker.md, 2026-10-26-outline-method-parameters.md). */
+/**
+ * Display extras an entry may carry (docs/adr/2026-10-23-optional-prop-marker.md,
+ * 2026-10-26-outline-method-parameters.md, 2026-12-06-deprecation-marks.md).
+ */
 export interface OutlineMemberExtras {
   readonly optional?: OptionalKind;
   readonly params?: readonly OutlineParam[];
