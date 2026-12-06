@@ -54,7 +54,13 @@ describe('JumpToCurrent control', () => {
     expect(component).toContain('role="status" aria-live="polite">{{ jumpToCurrentSwitchNote }}</span>');
     // Client-only, so the server render of each API page carries no extra node.
     expect(component).toContain('<span v-if="mounted" class="sidebar-jump-current-live"');
-    expect(component).toMatch(/onMounted\(\(\) => \{\n  mounted\.value = true;\n\}\);/);
+    // Cleared on mount: the control unmounts while the filter is active, and a note left from before must not come
+    // back inside a new live region.
+    expect(component).toMatch(/onMounted\(\(\) => \{\n  jumpToCurrentSwitchNote\.value = "";\n  mounted\.value = true;\n\}\);/);
+    // When the page stays, the words are painted too, while the control has focus, and hidden from assistive tech.
+    expect(component).toContain('<span v-if="stayed && focused" class="sidebar-jump-current-note" aria-hidden="true">{{ jumpToCurrentSwitchNote }}</span>');
+    expect(component).toContain('jumpToCurrentSwitchNote.value !== "Shown in Packages"');
+    expect(component).toContain('swallowEscapeRelease();');
   });
 });
 
@@ -83,7 +89,11 @@ describe('ApiSidebar jump handling', () => {
     // Packages has to have a row before the view switches; without one the view stays and the line says so.
     const before = watcher.slice(0, outside);
     expect(before).toContain('await loadActiveChunk();');
-    expect(before).toMatch(/if \(!treeHasLink\(packagesViewTree\(serviceTree\.value\), path, base\.value\)\) \{\n    jumpToCurrentSwitchNote\.value = NO_PACKAGES_ROW;\n    return;\n  \}/);
+    expect(before).toContain('if (own !== undefined && failedChunks.value.has(own)) return sayLater(path, PACKAGES_LIST_FAILED);');
+    expect(before).toContain('if (!treeHasLink(packagesViewTree(serviceTree.value), path, base.value)) return sayLater(path, NO_PACKAGES_ROW);');
+    // The failed list is checked first, so a missing list is not reported as a missing row.
+    expect(before.indexOf('PACKAGES_LIST_FAILED')).toBeLessThan(before.indexOf('NO_PACKAGES_ROW'));
+    expect(sidebar).toContain('const PACKAGES_LIST_FAILED = "The Packages list did not load";');
     expect(before).not.toContain('setExplorerView');
     expect(sidebar).toContain('const NO_PACKAGES_ROW = "This page has no row in Packages";');
     // The switch is the normal one (stored, and the rail button follows), the note is set, and the row is
@@ -96,10 +106,14 @@ describe('ApiSidebar jump handling', () => {
     expect(sidebar).not.toContain('jumpToCurrentUnavailable');
   });
 
-  test('a press waits only for Framework chunks that have not settled, so a failed one is not fetched again', () => {
+  test('a press waits only for Framework chunks that have not settled', () => {
     const watcher = sidebar.slice(sidebar.indexOf('watch(jumpToCurrentRequest,'));
     expect(watcher).toContain('await Promise.all(names.filter((name) => !chunkSettled(name)).map(loadChunkNoted));');
     expect(sidebar).toContain('const chunkSettled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);');
+  });
+
+  test('a note for a page that stays is written in a later task, so a second press is announced again', () => {
+    expect(sidebar).toMatch(/function sayLater\(path: string, note: string\) \{\n  window\.setTimeout\(\(\) => \{\n    if \(path === activePath\.value\) jumpToCurrentSwitchNote\.value = note;\n  \}, 150\);\n\}/);
   });
 
   test('the switch note is empty at rest: cleared on a navigation, on a view picked on the rail and on a Locate that stays', () => {

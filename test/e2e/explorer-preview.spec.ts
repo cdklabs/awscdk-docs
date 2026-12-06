@@ -2533,22 +2533,26 @@ test.describe('explorer preview Framework view', () => {
     expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(0);
   });
 
-  test('a failed chunk counts as settled: Locate on a page whose row it would hold switches to Packages', async ({ page }) => {
+  test('a failed chunk counts as settled: Locate stays and says the list did not load when the page needs it, and switches when it does not', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
     // A region_info page: its row comes with the `aws-cdk-lib` chunk, which fails.
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
     const lib = library(page, 'aws-cdk-lib');
     await expect(lib.getByRole('status')).toContainText('Could not load this list.');
-    // The page's list is what is missing: the control stays live, with no tooltip, and Locate goes to Packages.
+    // The failed chunk holds the page's Packages row too: the control stays live, with no tooltip, and Locate stays
+    // in Framework and says the list did not load, aloud and under the control.
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
     await locate(page).click();
-    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
-    // A page of a module with a chunk of its own sits under the library heading, whose rows come with the failed
-    // chunk, so the list is still what is missing: it goes to Packages too.
-    await rail(page).getByRole('button', { name: 'Framework' }).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('The Packages list did not load');
+    await expect(page.locator('.sidebar-jump-current-note')).toHaveText('The Packages list did not load');
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+    // Escape hides the note.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.sidebar-jump-current-note')).toHaveCount(0);
+    // A page of a module with a chunk of its own: that chunk loads, but its Framework row sits under the library
+    // heading, whose rows come with the failed chunk. Its Packages row is in its own chunk, so it goes to Packages.
     await page.goto(TRIGGER_PAGE);
     await dismissConsent(page);
     await expect(lib.getByRole('status')).toContainText('Could not load this list.');
@@ -3255,7 +3259,7 @@ test.describe('explorer preview Packages view', () => {
     );
   });
 
-  test('Locate current page opens the module and selects the row; on a page no row lists it stays live and does nothing', async ({
+  test('Locate current page opens the module and selects the row; on a page no row lists it stays live and says Packages has no row for it', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
@@ -3288,6 +3292,15 @@ test.describe('explorer preview Packages view', () => {
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);
     await expect(page.locator('.sidebar-jump-current-live')).toHaveText('This page has no row in Packages');
+    // Nothing else on screen changes, so the words show under the control too, while it has focus.
+    const note = page.locator('.sidebar-jump-current-note');
+    await expect(note).toHaveText('This page has no row in Packages');
+    await expect(note).toHaveAttribute('aria-hidden', 'true');
+    // A second press gives the same answer.
+    await locate(page).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('This page has no row in Packages');
+    await page.mouse.click(5, 5);
+    await expect(note).toHaveCount(0);
     await page.goto(QUEUE_PAGE);
     await dismissConsent(page);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
