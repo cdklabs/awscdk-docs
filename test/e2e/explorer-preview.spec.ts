@@ -1221,6 +1221,8 @@ test.describe('explorer preview on a phone', () => {
     await menuButton(page).click();
     const close = page.locator('.explorer-close');
     await expect(close).toBeFocused();
+    // Measured once the drawer has slid in, so the point probed below is where the button rests.
+    await expect.poll(async () => (await close.boundingBox())!.x).toBe(329);
     const box = (await close.boundingBox())!;
     const views = page.getByRole('button', { name: /^Views/ });
     await views.click();
