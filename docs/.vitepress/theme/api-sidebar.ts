@@ -1278,10 +1278,10 @@ function flaggedOverviewOf(id: string): ApiSidebarNode {
  * package prefix (`aws_s3`). Every heading, module row and count comes from the skeleton (`moduleFacts`); a module
  * whose chunk is not here yet is a closed row naming it, fetched when opened, and a package whose own rows are not
  * here yet names their chunk in `ownChunk`. A module, or a package's own module, that the skeleton completes (a
- * flagged Overview and no type) names no chunk: its Overview row is all it has. The package headings are the roots, so a module row keys as
- * `aws-cdk-lib` › `Modules` › `aws_s3`. With `flat` set (the filter is active) each module row holds one flat list,
- * the `Modules` sub-heading is gone and the module rows follow the package's own rows. Empty before the skeleton
- * is loaded.
+ * flagged Overview and no type) names no chunk: its Overview row is all it has. The package headings are the
+ * roots, so a module row keys as `aws-cdk-lib` › `Modules` › `aws_s3`. With `flat` set (the filter is active) each
+ * module row holds one flat list, the `Modules` sub-heading is gone and the module rows follow the package's own
+ * rows. Empty before the skeleton is loaded.
  */
 export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
   const sections = moduleSections(nodes);

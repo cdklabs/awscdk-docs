@@ -2354,8 +2354,8 @@ describe('overview pages and moduleOverviews', () => {
     const after = sectionsOf(buildServiceSidebar(entries, [], overviewPages));
     const lib = after.find((section) => section.text === 'aws-cdk-lib')!;
     expect(lib.modules).toEqual(['@aws-cdk_metrics-facade-alpha', '@aws-cdk_mixins-preview', 'aws-cdk-lib']);
-    // Every other section lists what it listed, and no section gains or loses a row: Services and Framework show
-    // the same lists as before.
+    // Overview pages change no section's rows, and only the aws-cdk-lib section's `modules`: Services and
+    // Framework show the lists they show without them.
     expect(after.map((section) => section.text)).toEqual(before.map((section) => section.text));
     for (const [index, section] of after.entries()) {
       expect(section.items).toEqual(before[index].items);

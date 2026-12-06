@@ -497,7 +497,7 @@ describe('Overview rows the skeleton flags (moduleOverviews)', () => {
     expect(row.items).toEqual([overviewRow('aws-cdk-lib.interfaces.aws_s3')]);
     expect(isUnloadedChunk(row)).toBe(true);
     expect(unloadedChunkForKey(packagesViewTree(flagged()), 'aws-cdk-lib\u0000Modules\u0000interfaces.aws_s3')).toBe('s3.json');
-    // A module whose page is a row of the chunk gets it from the chunk, as before.
+    // A module whose page is a row of the chunk gets it from the chunk.
     const s3 = moduleRow(packagesViewTree(flagged()), 'aws-cdk-lib', 'aws_s3');
     expect(s3.items).toBeUndefined();
   });
