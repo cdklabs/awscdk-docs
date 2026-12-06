@@ -84,7 +84,7 @@ test.describe('navbar logo: the two-color AWS logo, one cached file', () => {
     await expect(title(page).locator('.nav-site-logo')).toHaveAttribute('aria-hidden', 'true');
     // The link's hidden name says "AWS" once; the hidden logo adds no second one.
     await expect(title(page)).toHaveAccessibleName('AWS CDK Reference');
-    // One file for both color modes, referenced and not inlined: the page's HTML carries no logo path data.
+    // One file for both color modes, which the page references: its own HTML carries no logo path data.
     expect(logoRequests).toEqual(['/aws-logo.svg']);
     await expect(logo(page).locator('use')).toHaveAttribute('href', '/aws-logo.svg#aws-logo');
     await expect(logo(page).locator('path')).toHaveCount(0);

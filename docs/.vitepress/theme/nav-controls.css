@@ -419,8 +419,9 @@
 /* --- Fitting the tabs in one row --- */
 /* The tabs give up side padding first, then the nav links, then (from 960px,
  * where the title lane is fixed) the tab minimum width and the version chip's
- * padding. 768-959px reuses the 1024-1099px values; the logo-only title gives
- * that band its room. */
+ * padding. 768-959px reuses the 1024-1099px tab padding and the 960-1023px
+ * nav-link padding; the logo-only title gives that band its room, and the
+ * narrower links pay for the logo's clear space there. */
 @media (max-width: 1279px) {
   :root {
     --tab-pad: 10px;
@@ -433,6 +434,12 @@
   }
 }
 
+@media (min-width: 768px) and (max-width: 1023px) {
+  .VPNavBar .content-body .VPNavBarMenuLink {
+    padding: 0 6px;
+  }
+}
+
 @media (min-width: 960px) and (max-width: 1023px) {
   :root {
     --tab-pad: 8px;
@@ -440,10 +447,6 @@
 
   .VPNavBar .language-toggle .language-option {
     min-width: 0;
-  }
-
-  .VPNavBar .content-body .VPNavBarMenuLink {
-    padding: 0 6px;
   }
 
   .VPNavBar .content-body > .version-badge {
@@ -558,14 +561,10 @@
   }
 
   /* The tabs start 4px after the title lane, so 12px more keep the logo's
-   * 16px of clear space. The nav links pay for it with 2px of side padding
-   * each, the value the 960-1023px band already uses. */
+   * 16px of clear space. The nav links pay for it: see the 768-1023px
+   * nav-link padding under "Fitting the tabs in one row". */
   .nav-site-logo {
     margin-right: 12px;
-  }
-
-  .VPNavBar .content-body .VPNavBarMenuLink {
-    padding: 0 6px;
   }
 }
 

@@ -92,9 +92,11 @@ draws a visible border.
 - The logo is 17px wider than the gray one. Phones below 390px show the logo
   without the title; browser tests hold the row at 414, 390, 375 and 320px,
   and check at 959 and 768px that the home link does not crop the logo.
-- Each page's HTML carries about 190 bytes for the logo: the `<svg>` and its
-  `<use>`. The 6,352-byte file is one request on a cold load, as the gray
-  logo was, and the logo paints when that file has arrived.
+- Each page's HTML carries 190 bytes for the logo: the whole
+  `span.nav-site-logo` with its `<svg>` and `<use>`, counted in the built home
+  page. That is the gross markup, not the change against the gray logo's
+  `<img>`. The 6,352-byte file is one request on a cold load, as the gray logo
+  was, and the logo paints when that file has arrived.
 - Why the logo is not inline. The first version of this change put the file's
   6,338 bytes into every page's HTML. The `build-docs` workflow builds the
   full site of 30,093 pages and `scripts/package-site.sh` zips it; the sizes
@@ -104,11 +106,14 @@ draws a visible border.
   |---|---|---|---|
   | `main` at `25e5eb9` | 47579313686 | 709,579,009 B | 676 MB of 900 MB |
   | inline logo at `9e69ced` | 47660289358 | 790,425,489 B | 753 MB of 900 MB |
+  | referenced logo at `bcf5450` | 47665938809 | 710,041,527 B | 677 MB of 900 MB |
 
-  That is +80,846,480 B, +11.4 percent, about 2.7 KB a page after deflate,
-  and more than twice the 5 percent line that
+  Inline was +80,846,480 B against `main`, +11.4 percent, about 2.7 KB a page
+  after deflate, and more than twice the 5 percent line that
   [API reference pages](./2026-10-15-api-reference-pages.md) sets for per-page
-  markup. A referenced file removes that growth.
+  markup. The referenced logo is +462,518 B against `main`, +0.07 percent,
+  about 15 bytes a page after deflate. The `bcf5450` build also holds the
+  other changes of this decision, so the figure is their sum.
 - The two wordmark colors are fixed values, not theme tokens. They assume the
   bar's current backgrounds, `#ffffff` and `#161d26`, and need a second look if
   those change.

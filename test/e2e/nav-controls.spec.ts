@@ -240,7 +240,7 @@ test.describe('navbar layout', () => {
         } else {
           await expect(label).toBeHidden();
         }
-        // One painted label: the title has no second, shorter form.
+        // Exactly one painted label sits beside the logo.
         await expect(title.locator('span[aria-hidden="true"]:not(.nav-site-logo)')).toHaveCount(1);
 
         const visibleTextClips = await title.evaluate((element) =>
@@ -318,7 +318,8 @@ test.describe('navbar layout', () => {
   // Every width the one-row layout has to hold at: the desktop tiers, both
   // sides of each tab-padding step (1280/1279 is covered above, 1100/1099 and
   // 1024/960 here), both sides of the 960px title lane, both sides of the
-  // 768px phone switch, and two phone widths.
+  // 768px phone switch, the 390-429px band where the search drops its left
+  // padding (414, 390), and two narrower phone widths (375, 320).
   const ROW_WIDTHS = [1440, 1359, 1280, 1180, 1100, 1099, 1024, 960, 959, 900, 768, 767, 414, 390, 375, 320];
 
   for (const theme of ['light', 'dark'] as const) {

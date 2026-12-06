@@ -2,8 +2,7 @@
 import { withBase } from "vitepress";
 import { SITE_TITLE } from "../../../src/site-routes";
 
-// One cached file serves every page and both color modes. Inlining its 6 KB in each page grew the deploy zip
-// by 11 percent, so a page only references it.
+// One cached file serves every page and both color modes; each page references it.
 const logo = `${withBase("/aws-logo.svg")}#aws-logo`;
 </script>
 
