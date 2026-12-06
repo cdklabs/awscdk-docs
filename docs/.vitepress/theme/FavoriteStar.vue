@@ -20,9 +20,9 @@ const mounted = ref(false);
 const starred = ref(false);
 // The mount point the star teleports into. Re-resolved on every content
 // update: SPA navigation replaces the rendered page and its elements.
-const barTarget = ref<HTMLElement | null>(null);
-// Whether that mount point is the chip row, which styles the star as a pill.
-const inRow = ref(false);
+const rowTarget = ref<HTMLElement | null>(null);
+// Whether the star sits in the chip row, which styles it as a pill.
+const inRow = computed(() => rowTarget.value !== null);
 // Whether THIS page has a chip row at all, known from frontmatter at
 // server-render time. The mount point can only be queried in the browser, so
 // without this the star would paint in its fallback placement and then move.
@@ -39,15 +39,12 @@ function refresh(): void {
 
 function resolveTarget(): void {
   if (typeof document === "undefined") {
-    barTarget.value = null;
-    inRow.value = false;
+    rowTarget.value = null;
     return;
   }
-  const row = document.querySelector<HTMLElement>(
+  rowTarget.value = document.querySelector<HTMLElement>(
     ".vp-doc .type-header-row .type-action-fav"
   );
-  barTarget.value = row;
-  inRow.value = row !== null;
 }
 onContentUpdated(resolveTarget);
 
@@ -81,8 +78,8 @@ function toggle(): void {
 <template>
   <Teleport
     v-if="mounted && isApiPage && (inRow || !hasRow)"
-    :to="barTarget ?? 'body'"
-    :disabled="!barTarget"
+    :to="rowTarget ?? 'body'"
+    :disabled="!rowTarget"
   >
     <span
       class="favorite-star"

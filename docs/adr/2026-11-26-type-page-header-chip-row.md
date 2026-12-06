@@ -174,7 +174,11 @@ would restyle the hand-written pages too.
   had no chip row at the time of this measurement). Extrapolating the per-page figures alone over those 29,154
   gives about +12.9 MiB of HTML, +7.8 MiB of full chunks and -11.2 MiB of lean
   chunks, that last figure an upper bound: no fixture page carries an `Added in`
-  badge, and a page that does still loads `<Badge>`. The
+  badge, and a page that does still loads `<Badge>`. The 738 overviews
+  now carry the block too, which these figures leave out: it is 360 B of
+  built HTML on the `aws_sqs` overview, so about +0.25 MiB of HTML over the
+  corpus. Their page chunks were not measured, and the lean-chunk offset does
+  not apply to them, because an overview never loaded `<Badge>`. The
   zip is deliberately not extrapolated, because a
   repeated block's compression ratio does not scale linearly, so the fixture
   figure is the measurement and the deployed zip is what `package-site.sh`
