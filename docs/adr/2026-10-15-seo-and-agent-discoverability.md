@@ -161,7 +161,8 @@ signal the site consults, so no page can advertise a twin that was not
 produced. A "Copy Markdown" split button and a
 `<link rel="alternate" type="text/markdown">` in `<head>` both render from it.
 The button renders in the `doc-before` slot above the breadcrumb bar; on a type
-page, whose header carries a chip row, it teleports into that row on mount. It
+page or a module or package overview, whose header carries a chip row, it
+teleports into that row on mount. It
 is in the served HTML either way, so the in-page link to the twin is there for
 an agent or crawler that reads the markup without running JavaScript. It is not
 reachable by a browser user in that state: the waiting section is
