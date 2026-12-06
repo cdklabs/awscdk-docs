@@ -82,7 +82,8 @@ for (const theme of ['light', 'dark'] as const) {
         const styleOf = (link: ReturnType<Page['locator']>) =>
           link.evaluate((el) => {
             const style = getComputedStyle(el);
-            return { size: style.fontSize, color: style.color, weight: style.fontWeight, pad: style.paddingLeft, height: el.getBoundingClientRect().height };
+            const { height } = el.getBoundingClientRect();
+            return { size: style.fontSize, color: style.color, weight: style.fontWeight, pad: style.paddingLeft, height };
           });
         expect(await styleOf(overview)).toEqual(await styleOf(reference));
         expect((await overview.boundingBox())!.x).toBeCloseTo((await reference.boundingBox())!.x, 0);
