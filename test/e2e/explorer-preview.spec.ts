@@ -2677,7 +2677,9 @@ test.describe('explorer preview Framework view', () => {
     // in Framework and says nothing.
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    const ended = page.waitForEvent('requestfailed', (request) => /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/.test(request.url()));
     await locate(page).click();
+    await ended;
     await page.waitForTimeout(400);
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();

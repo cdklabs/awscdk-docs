@@ -998,7 +998,8 @@ function pageOutsideView(): boolean {
   );
 }
 // "Locate current page": unfold and reveal an off-screen entry, or flash an entry that is already visible. A page
-// outside the showing Explorer view switches to Packages first and then locates the row there.
+// outside the showing Explorer view switches to Packages first and then locates the row there, when Packages has a
+// row for it; otherwise the press ends in the showing view.
 watch(jumpToCurrentRequest, async () => {
   if (!isApi.value || status.value !== "ready") return;
   jumpToCurrentSwitchNote.value = "";

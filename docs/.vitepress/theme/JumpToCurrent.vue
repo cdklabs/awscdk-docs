@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// "Locate current page" asks the API sidebar to reveal the active entry or flash it when already visible. It is
-// always live: when the page is not in the showing Explorer view the sidebar switches to Packages first, and a
-// visually hidden live line says so.
+// "Locate current page" asks the API sidebar to reveal the active entry or flash it when already visible. When
+// the page is not in the showing Explorer view and Packages has a row for it, the sidebar switches to Packages
+// first, and a visually hidden live line says so.
 import { computed, onMounted, ref } from "vue";
 import { useData, useRoute } from "vitepress";
 import { API_ROOT } from "../../../src/site-routes";
