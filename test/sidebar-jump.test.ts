@@ -52,6 +52,9 @@ describe('JumpToCurrent control', () => {
     expect(component).not.toContain('role="tooltip"');
     expect(component).not.toContain('not-allowed');
     expect(component).toContain('role="status" aria-live="polite">{{ jumpToCurrentSwitchNote }}</span>');
+    // Client-only, so the server render of each API page carries no extra node.
+    expect(component).toContain('<span v-if="mounted" class="sidebar-jump-current-live"');
+    expect(component).toMatch(/onMounted\(\(\) => \{\n  mounted\.value = true;\n\}\);/);
   });
 });
 
@@ -74,9 +77,15 @@ describe('ApiSidebar jump handling', () => {
 
   test('a page outside the showing Explorer view switches to Packages, says so, and then locates the row', () => {
     const watcher = sidebar.slice(sidebar.indexOf('watch(jumpToCurrentRequest,'));
-    const outside = watcher.indexOf('if (!pageOutsideView()) return locateActive();');
+    const outside = watcher.indexOf('if (!outside) return locateActive();');
     expect(outside).toBeGreaterThan(-1);
     const rest = watcher.slice(outside, watcher.indexOf('function locateActive'));
+    // Packages has to have a row before the view switches; without one the view stays and the line says so.
+    const before = watcher.slice(0, outside);
+    expect(before).toContain('await loadActiveChunk();');
+    expect(before).toMatch(/if \(!treeHasLink\(packagesViewTree\(serviceTree\.value\), path, base\.value\)\) \{\n    jumpToCurrentSwitchNote\.value = NO_PACKAGES_ROW;\n    return;\n  \}/);
+    expect(before).not.toContain('setExplorerView');
+    expect(sidebar).toContain('const NO_PACKAGES_ROW = "This page has no row in Packages";');
     // The switch is the normal one (stored, and the rail button follows), the note is set, and the row is
     // located only after the view has rendered.
     expect(rest.indexOf('setExplorerView("packages")')).toBeGreaterThan(-1);
@@ -87,10 +96,16 @@ describe('ApiSidebar jump handling', () => {
     expect(sidebar).not.toContain('jumpToCurrentUnavailable');
   });
 
+  test('a press waits only for Framework chunks that have not settled, so a failed one is not fetched again', () => {
+    const watcher = sidebar.slice(sidebar.indexOf('watch(jumpToCurrentRequest,'));
+    expect(watcher).toContain('await Promise.all(names.filter((name) => !chunkSettled(name)).map(loadChunkNoted));');
+    expect(sidebar).toContain('const chunkSettled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);');
+  });
+
   test('the switch note is empty at rest: cleared on a navigation, on a view picked on the rail and on a Locate that stays', () => {
     expect(sidebar).toMatch(/watch\(activePath, \(next, prev\) => \{\n  jumpToCurrentSwitchNote\.value = "";/);
     expect(sidebar).toMatch(/watch\(explorerView, \(view\) => \{\n  if \(view !== "packages"\) jumpToCurrentSwitchNote\.value = "";/);
-    expect(sidebar).toMatch(/watch\(jumpToCurrentRequest, async \(\) => \{[^]*?jumpToCurrentSwitchNote\.value = "";/);
+    expect(sidebar).toMatch(/watch\(jumpToCurrentRequest, async \(\) => \{\n  if \(!isApi\.value \|\| status\.value !== "ready"\) return;\n  jumpToCurrentSwitchNote\.value = "";/);
   });
 
   test('the reveal is duration-pinned, not delegated to native smooth scroll', () => {

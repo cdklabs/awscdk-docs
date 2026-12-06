@@ -979,6 +979,8 @@ watch(filtering, (active) => {
   // made in the filtered view so the pre-filter tree comes back exactly.
   filterCollapsed.value = new Set();
 });
+// What the live line says when Packages has no row for the page either.
+const NO_PACKAGES_ROW = "This page has no row in Packages";
 // A chunk is settled once it is loaded or its fetch failed.
 const chunkSettled = (name: string) => chunkItems.has(name) || failedChunks.value.has(name);
 // Whether the page is outside the showing list view: a page in no service in Services, a page that is no row of
@@ -1002,15 +1004,26 @@ watch(jumpToCurrentRequest, async () => {
   if (!isApi.value || status.value !== "ready") return;
   jumpToCurrentSwitchNote.value = "";
   const path = activePath.value;
-  // A page a Framework chunk owns waits for the view's chunks (one request each, joined when already in flight), so
-  // a page that will have a row is not sent to Packages for a list still on its way. Any other page goes at once.
+  // A page a Framework chunk owns waits for the view's chunks that have not settled yet (one request each, joined
+  // when already in flight), so a page that will have a row is not sent to Packages for a list still on its way. A
+  // chunk whose fetch failed counts as settled and is not fetched again here. Any other page goes at once.
   const owner = chunkForPath(serviceTree.value, path, DOCS_PREFIX);
   const names = frameworkChunks(serviceTree.value);
   if (frameworkView.value && owner !== undefined && names.includes(owner)) {
-    await Promise.all(names.map(loadChunkNoted));
+    await Promise.all(names.filter((name) => !chunkSettled(name)).map(loadChunkNoted));
   }
   if (path !== activePath.value) return;
-  if (!pageOutsideView()) return locateActive();
+  const outside = pageOutsideView();
+  if (!outside && !packagesView.value) return locateActive();
+  // Packages is the last place to look. A page it has no row for (no chunk owns it, or an overview page no sidebar
+  // lists) stays in the showing view, and the line says so rather than claiming a row was shown.
+  await loadActiveChunk();
+  if (path !== activePath.value) return;
+  if (!treeHasLink(packagesViewTree(serviceTree.value), path, base.value)) {
+    jumpToCurrentSwitchNote.value = NO_PACKAGES_ROW;
+    return;
+  }
+  if (!outside) return locateActive();
   setExplorerView("packages");
   jumpToCurrentSwitchNote.value = "Shown in Packages";
   // The view switch regroups the tree and reveals the page (the watcher above); locate once it has rendered.

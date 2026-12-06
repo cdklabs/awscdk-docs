@@ -18,8 +18,9 @@ export function requestJumpToCurrent(): void {
 }
 
 /**
- * What a screen reader hears after Locate current page leaves the showing view for Packages. Empty at rest: the
- * sidebar sets it when the control switches the view and clears it on the next navigation and on any Locate that
- * stays in the view, so the line never repeats.
+ * What a screen reader hears after Locate current page leaves the showing view for Packages, or finds that Packages
+ * has no row for the page either. Empty at rest: the sidebar sets it on a press and clears it on the next
+ * navigation, on a view picked on the rail and on any Locate that finds the row in the showing view, so the line
+ * never repeats.
  */
 export const jumpToCurrentSwitchNote = ref('');

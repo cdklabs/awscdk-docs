@@ -1338,10 +1338,14 @@ test.describe('explorer preview Services view', () => {
     await expect(located).toBeInViewport();
     // The polite line says where the page went, and a reload stays on Packages.
     await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
-    await page.reload();
-    await dismissConsent(page);
-    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    // `open` stores the view again on every load of this page, so the reload is checked in a second page of the
+    // same context, which shares the storage.
+    const again = await page.context().newPage();
+    await again.goto(CONSTRUCT_PAGE);
+    await dismissConsent(again);
+    await expect(rail(again).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(again.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await again.close();
     // The preview-off tree has no dimmed state on the same page.
     await page.locator('.VPNavBar .settings-trigger').click();
     await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
@@ -1365,6 +1369,14 @@ test.describe('explorer preview Services view', () => {
     await expect(row).toBeFocused();
     await expect(row.locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Filtered out');
     expect(await page.evaluate(() => window.localStorage.getItem('cdk-docs-explorer-filter-settings'))).toBe(settings);
+  });
+
+  test('Locate current page on a page Packages has no row for stays in the view and says so', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_LIBRARY_PAGE);
+    await locate(page).click();
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('This page has no row in Packages');
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
   });
 
   test('Locate current page is offered with one typed character and withheld from two', async ({ page }) => {
@@ -3275,7 +3287,7 @@ test.describe('explorer preview Packages view', () => {
     await locate(page).click();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('This page has no row in Packages');
     await page.goto(QUEUE_PAGE);
     await dismissConsent(page);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');

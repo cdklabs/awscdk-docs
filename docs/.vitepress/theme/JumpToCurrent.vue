@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // "Locate current page" asks the API sidebar to reveal the active entry or flash it when already visible. It is
 // always live: when the page is not in the showing Explorer view the sidebar switches to Packages first, and a
-// visually hidden live line says so.
-import { computed } from "vue";
+// visually hidden live line says so, or says that Packages has no row for the page either.
+import { computed, onMounted, ref } from "vue";
 import { useData, useRoute } from "vitepress";
 import { API_ROOT } from "../../../src/site-routes";
 import { normalizePath } from "./api-sidebar";
@@ -14,6 +14,12 @@ const { site } = useData();
 const base = computed(() => site.value.base || "/");
 const activePath = computed(() => normalizePath(route.path, base.value));
 const show = computed(() => activePath.value.startsWith(API_ROOT.replace(/^\//, "")));
+// The live line is mounted on the client only, empty, well before a press writes to it, so the server render of
+// every API page carries no extra node.
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 </script>
 
 <template>
@@ -22,7 +28,7 @@ const show = computed(() => activePath.value.startsWith(API_ROOT.replace(/^\//, 
       <span class="glyph glyph-locate jump-to-current-glyph" aria-hidden="true" />
       <span class="sidebar-jump-current-text">Locate current page</span>
     </button>
-    <span class="sidebar-jump-current-live" role="status" aria-live="polite">{{ jumpToCurrentSwitchNote }}</span>
+    <span v-if="mounted" class="sidebar-jump-current-live" role="status" aria-live="polite">{{ jumpToCurrentSwitchNote }}</span>
   </span>
 </template>
 
