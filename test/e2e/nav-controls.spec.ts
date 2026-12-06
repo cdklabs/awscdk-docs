@@ -251,6 +251,13 @@ test.describe('navbar layout', () => {
         expect(visibleTextClips, `${path} at ${width}px`).toBe(false);
 
         const titleBox = (await title.boundingBox())!;
+        // The link clips what leaves it, so the logo is whole only while it sits inside the link.
+        const logoBox = (await title.locator('.nav-site-logo svg').boundingBox())!;
+        expect(logoBox.width, `logo width at ${width}px`).toBeCloseTo(57, 0);
+        expect(logoBox.x, `logo left edge at ${width}px`).toBeGreaterThanOrEqual(titleBox.x - 0.5);
+        expect(logoBox.x + logoBox.width, `logo right edge at ${width}px`).toBeLessThanOrEqual(
+          titleBox.x + titleBox.width + 0.5,
+        );
         const content = page.locator('.VPNavBar .content');
         const contentBox = (await content.boundingBox())!;
         const contentPadding = await content.evaluate((el) =>

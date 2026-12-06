@@ -29,28 +29,36 @@ draws a visible border.
   gives, 56.5px, rounded up. The guide's own box is 58px wide; this bar does not
   copy that pixel. The logo's source
   is the inline SVG in the header of aws.amazon.com/cdk, stored as
-  `docs/.vitepress/theme/aws-logo.svg`. The file holds the logo as served; only
-  the `viewBox` attribute name is written in XML case, so the file is also a
-  valid SVG on its own.
+  `docs/public/aws-logo.svg`. The file holds the logo as served, with two
+  additions to its root element and none to its shapes: the `viewBox`
+  attribute name is written in XML case, so the file is a valid SVG on its
+  own, and the root has the id `aws-logo`, so a page can reference it.
 - **Trademark.** The logo is an AWS trademark. It is used and stored here with
   the approval of the project maintainer, recorded because a later contributor
   cannot re-derive it from the repository. Under the AWS Trademark Guidelines
   its shapes, proportions and smile color are not altered: it is never redrawn,
   traced, stretched or recolored.
-- **One source, inline.** `NavSiteTitle.vue` imports the file as text and
-  renders it inline. The wordmark's fill is `currentColor`, and CSS sets the
-  logo's `color` to `#161d26` in light mode and `#ffffff` in dark mode. The
-  smile keeps the file's `#FF6200` in both. There is no second file, no image
-  request and no CSS filter. `themeConfig.logo` is unset and the gray file is
-  removed.
+- **One source, referenced.** `NavSiteTitle.vue` draws a small `<svg>` whose
+  `<use>` element references the file. The wordmark's fill is `currentColor`,
+  which a referenced file inherits from the page, and CSS sets the logo's
+  `color` to `#161d26` in light mode and `#ffffff` in dark mode. The smile
+  keeps the file's `#FF6200` in both. There is no second file and no CSS
+  filter; the browser fetches the one file once and caches it.
+  `themeConfig.logo` is unset and the gray file is removed.
+- **Not inline.** The logo was first rendered inline in every page, which
+  needs no request. That was rejected on measurement; the figures are under
+  Consequences.
 - **Decorative, and named once.** The logo is hidden from assistive technology
   inside the named home link. The link's hidden name is "AWS CDK Reference":
   it says the logo's word once, so the name contains the text a reader sees
   when the logo stands alone, and a voice command that reads the logo finds the
   link (WCAG 2.5.3, Label in Name).
 - **Clear space.** The title starts 16px after the logo, and no other part of
-  the row is nearer than 16px. The 64px bar centers the 35px logo: 14px above
-  and 15px below, because the home link keeps its 1px bottom border.
+  the row is nearer than 16px. At 768-959px the language tabs follow the logo
+  directly, 4px after the title lane, so the logo keeps a 12px margin there
+  and the nav links give up 2px of side padding each to pay for it. The 64px
+  bar centers the 35px logo: 14px above and 15px below, because the home link
+  keeps its 1px bottom border.
 - **The title.** The title is "CDK Reference". `SITE_TITLE` is its one source:
   it is the painted label, the suffix of every document title and the first
   line of `llms.txt`, and the link's accessible name is "AWS" followed by it.
@@ -82,26 +90,29 @@ draws a visible border.
   this decision. Document titles end with "| CDK Reference", and `llms.txt`
   starts with `# CDK Reference`.
 - The logo is 17px wider than the gray one. Phones below 390px show the logo
-  without the title; browser tests hold the row at 414, 390, 375 and 320px.
-- The logo's markup, 6,338 bytes before compression, is part of every page's
-  HTML. It is no longer one image request that the browser caches. Measured in
-  CI on the full site of 30,093 pages, the deploy zip that
-  `scripts/package-site.sh` writes, read as the size of the artifact the
-  build uploads, grew from 709,579,009 B on `main` to
-  790,425,489 B with the inline logo: +80,846,480 B, +11.4 percent, about
-  2.7 KB a page after deflate. The gate's own line reads 676 MB before and
-  753 MB after, against its 900 MB limit. Raw HTML grows by about 6.4 KB a
-  page, about 190 MB in all; that figure is computed from the page count, not
-  measured. The zip growth is above the 5 percent line that
-  [API reference pages](./2026-10-15-api-reference-pages.md) sets for its own
-  per-page rows, so it is a known cost of this decision and the first thing
-  to revisit if the zip nears its limit.
-- Considered and not taken: one cached logo file that each page references
-  through an SVG `<use href>`. It also keeps one file and no filter, and costs
-  about a hundred bytes a page, but it brings back one image request and the
-  logo paints only after that file loads.
+  without the title; browser tests hold the row at 414, 390, 375 and 320px,
+  and check at 959 and 768px that the home link does not crop the logo.
+- Each page's HTML carries about 190 bytes for the logo: the `<svg>` and its
+  `<use>`. The 6,352-byte file is one request on a cold load, as the gray
+  logo was, and the logo paints when that file has arrived.
+- Why the logo is not inline. The first version of this change put the file's
+  6,338 bytes into every page's HTML. The `build-docs` workflow builds the
+  full site of 30,093 pages and `scripts/package-site.sh` zips it; the sizes
+  below are those of the `docs-site` artifact each run uploaded.
+
+  | build | workflow run | deploy zip | gate line |
+  |---|---|---|---|
+  | `main` at `25e5eb9` | 47579313686 | 709,579,009 B | 676 MB of 900 MB |
+  | inline logo at `9e69ced` | 47660289358 | 790,425,489 B | 753 MB of 900 MB |
+
+  That is +80,846,480 B, +11.4 percent, about 2.7 KB a page after deflate,
+  and more than twice the 5 percent line that
+  [API reference pages](./2026-10-15-api-reference-pages.md) sets for per-page
+  markup. A referenced file removes that growth.
 - The two wordmark colors are fixed values, not theme tokens. They assume the
   bar's current backgrounds, `#ffffff` and `#161d26`, and need a second look if
   those change.
-- A newer logo from AWS is one file replaced. Its `currentColor` wordmark and
-  the 57 x 35px box are what the CSS and the tests rely on.
+- A newer logo from AWS is one file replaced. Its `currentColor` wordmark,
+  the id on its root and the 57 x 35px box are what the component, the CSS and
+  the tests rely on. The file name carries no content hash, so a browser may
+  show the earlier file until its cached copy expires.
