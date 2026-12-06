@@ -19,7 +19,7 @@ export function requestJumpToCurrent(): void {
 
 /**
  * What a screen reader hears after Locate current page leaves the showing view for Packages, or finds that Packages
- * has no row for the page either. Empty at rest: every press clears it first, and it is cleared on the next
+ * has no row for the page either, or that the list holding its row did not load. Empty at rest: every press clears it first, and it is cleared on the next
  * navigation and on a view picked on the rail (except the switch note itself, which the switch to Packages sets).
  * A note for a page that stays is written a moment after the press cleared it, so a second press with the same
  * answer is announced again.
