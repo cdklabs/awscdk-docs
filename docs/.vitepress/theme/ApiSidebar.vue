@@ -1019,6 +1019,11 @@ watch(jumpToCurrentRequest, async () => {
     const names = frameworkChunks(serviceTree.value);
     await Promise.all(names.filter((name) => !chunkSettled(name)).map(loadChunkNoted));
   }
+  // In Services the question needs the page's own chunk: after a client-side navigation it may still be on its way.
+  if (servicesView.value) {
+    const own = chunkForPath(serviceTree.value, path, DOCS_PREFIX);
+    if (own !== undefined && !chunkSettled(own)) await loadActiveChunk();
+  }
   // Guards the Framework row's own locate below, which focuses the row: a reader who moved on keeps their place.
   if (stale()) return;
   if (!pageOutsideView() && !packagesView.value) return locateActive();

@@ -791,8 +791,9 @@ export function frameworkChunks(nodes: readonly ApiSidebarNode[]): string[] {
  * page is in no service (a framework or `constructs` page), or its service's chunk has settled (loaded or failed)
  * and no row of the view links to it (an overview page no sidebar lists, under a service's stems). In the
  * Framework view no row of the view links to it (a service page, a scoped package's page, or a page whose
- * Framework list failed to load). A page a Framework chunk owns is never outside while a Framework chunk is still
- * on its way (`settled` is false for it), since a module row renders only once the `aws-cdk-lib` chunk is here.
+ * Framework list failed to load). A page that can have a Framework row (`mayHaveFrameworkRow`) is never outside
+ * while a Framework chunk is still on its way (`settled` is false for it), since a module row renders only once the
+ * `aws-cdk-lib` chunk is here; a scoped `@aws-cdk/` page, which the view never lists, does not wait.
  * `viewTree` is the showing view's tree. The Packages view lists every page that has a row, so there is nowhere
  * further to go.
  */

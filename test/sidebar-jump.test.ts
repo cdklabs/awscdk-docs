@@ -22,8 +22,8 @@ describe('sidebar-jump shared signal', () => {
 describe('the switch note', () => {
   test('the switch note text is defined once, in sidebar-jump.ts', () => {
     expect(SHOWN_IN_PACKAGES).toBe('Shown in Packages');
-    expect(sidebar).not.toContain('"Shown in Packages"');
-    expect(component).not.toContain('"Shown in Packages"');
+    expect(sidebar).not.toMatch(/['"`]Shown in Packages['"`]/);
+    expect(component).not.toMatch(/['"`]Shown in Packages['"`]/);
   });
 });
 
