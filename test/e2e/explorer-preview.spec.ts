@@ -2020,6 +2020,24 @@ test.describe('explorer preview Framework view', () => {
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
   });
 
+  test('Locate waits for the Framework list that holds the row, then focuses the row in Framework', async ({ page }) => {
+    let release: (() => void) | undefined;
+    // The library chunk only, not `aws-cdk-lib.triggers`: the Trigger row sits under the library heading.
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
+    await locate(page).click();
+    expect(release).toBeDefined();
+    release!();
+    await expect(list(page).locator('.api-sidebar-link.active')).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('a view picked while Locate waits for a Framework list still loading is kept', async ({ page }) => {
     let release: (() => void) | undefined;
     await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
