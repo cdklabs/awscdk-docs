@@ -258,8 +258,8 @@
 
 /* The Experimental chip is the only chip that links. It keeps the chip's own
    ink and weight rather than the color and the 500 `.vp-doc a` would give it.
-   No chip carries a text underline: the link reads as one from its border, the
-   pointer cursor, a stronger fill on hover and the focus ring. */
+   No chip carries a text underline; the link shows itself by the pointer
+   cursor, a stronger fill on hover and the focus ring. */
 .vp-doc a.type-chip-stability {
   font-weight: 700;
   text-decoration: none;

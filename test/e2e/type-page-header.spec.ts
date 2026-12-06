@@ -276,8 +276,8 @@ test.describe('type page header', () => {
         scheme === 'light' ? [246, 232, 188] : [77, 43, 10],
       );
 
-      // And focused: still no underline. The focus ring is pinned in
-      // `test/theme.test.ts`.
+      // And focused: still no underline. The focus ring is measured in
+      // 'every control in the row shows a keyboard focus ring' above.
       await page.mouse.move(0, 0);
       await chip.focus();
       const focused = await chip.evaluate((el) => getComputedStyle(el).textDecorationLine);
