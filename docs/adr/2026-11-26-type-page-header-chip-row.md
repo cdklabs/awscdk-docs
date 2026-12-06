@@ -120,7 +120,6 @@ own first heading, or the module name when there is no README, so the page
 title, search title and outline read as before. The package overview's
 `Version` line and separate-install alert follow the divider. The
 `breadcrumb-fav` mount point is gone: no page uses it any more.
-([#391](https://github.com/cdklabs/awscdk-docs/issues/391))
 
 **The breadcrumb becomes plain text with drawn separators.** Body typeface,
 14px, no fill and no box. The real `.` joins stay in the DOM wrapped in a
