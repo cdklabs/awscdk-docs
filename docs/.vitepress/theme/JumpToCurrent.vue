@@ -3,8 +3,9 @@
 // always live: when the page is not in the showing Explorer view the sidebar switches to Packages first, and a
 // visually hidden live line says so. When Packages has no row for the page either, or its list did not load, the
 // page stays where it is, the line says why, and the same words show under the control, since nothing else on
-// screen changes. They show while the control has focus, and Escape hides them.
-import { computed, onMounted, ref } from "vue";
+// screen changes. They show while the control has focus or after a press (a pointer press may not focus it), and
+// Escape, a press elsewhere or leaving the control hides them.
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useData, useRoute } from "vitepress";
 import { API_ROOT } from "../../../src/site-routes";
 import { normalizePath } from "./api-sidebar";
@@ -24,36 +25,64 @@ const mounted = ref(false);
 onMounted(() => {
   jumpToCurrentSwitchNote.value = "";
   mounted.value = true;
+  document.addEventListener("pointerdown", onDocumentPointerDown);
+  document.addEventListener("keydown", onDocumentKeydown);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", onDocumentPointerDown);
+  document.removeEventListener("keydown", onDocumentKeydown);
 });
 // A switch to Packages shows itself (the rail and the Views button change); only a page that stays needs words.
 const stayed = computed(() => jumpToCurrentSwitchNote.value !== "" && jumpToCurrentSwitchNote.value !== SHOWN_IN_PACKAGES);
 const focused = ref(false);
+const pressed = ref(false);
+const rootEl = ref<HTMLElement | null>(null);
+const noteShown = computed(() => stayed.value && (focused.value || pressed.value));
 
-function onKeydown(event: KeyboardEvent): void {
-  // Escape hides the note before anything else hears it; in the drawer the release would also close the drawer.
-  if (event.key !== "Escape" || !stayed.value) return;
+function press(): void {
+  pressed.value = true;
+  requestJumpToCurrent();
+}
+
+function onBlur(): void {
+  focused.value = false;
+  pressed.value = false;
+}
+
+// Escape hides the note wherever focus is, before anything else hears it; in the drawer the release would also
+// close the drawer.
+function onDocumentKeydown(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || !noteShown.value) return;
   jumpToCurrentSwitchNote.value = "";
+  pressed.value = false;
   event.stopPropagation();
   swallowEscapeRelease();
+}
+
+// A press anywhere outside the control hides the note.
+function onDocumentPointerDown(event: PointerEvent): void {
+  if (!pressed.value) return;
+  const target = event.target as Node | null;
+  if (rootEl.value && target && rootEl.value.contains(target)) return;
+  pressed.value = false;
 }
 </script>
 
 <template>
-  <span v-if="show" class="sidebar-jump-current-root">
+  <span v-if="show" ref="rootEl" class="sidebar-jump-current-root">
     <button
       type="button"
       class="sidebar-jump-current"
-      @click="requestJumpToCurrent"
+      @click="press"
       @focus="focused = true"
-      @blur="focused = false"
-      @keydown="onKeydown"
+      @blur="onBlur"
     >
       <span class="glyph glyph-locate jump-to-current-glyph" aria-hidden="true" />
       <span class="sidebar-jump-current-text">Locate current page</span>
     </button>
     <span v-if="mounted" class="sidebar-jump-current-live" role="status" aria-live="polite">{{ jumpToCurrentSwitchNote }}</span>
     <!-- The same words, painted; hidden from assistive tech, which hears the live line. -->
-    <span v-if="stayed && focused" class="sidebar-jump-current-note" aria-hidden="true">{{ jumpToCurrentSwitchNote }}</span>
+    <span v-if="noteShown" class="sidebar-jump-current-note" aria-hidden="true">{{ jumpToCurrentSwitchNote }}</span>
   </span>
 </template>
 

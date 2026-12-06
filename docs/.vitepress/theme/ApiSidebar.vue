@@ -1020,8 +1020,11 @@ watch(jumpToCurrentRequest, async () => {
   clearTimeout(sayTimer);
   const path = activePath.value;
   const view = explorerView.value;
-  // A press that waits stops if the reader moves to another page, picks another view or starts a filter meanwhile.
-  const stale = () => path !== activePath.value || view !== explorerView.value || filtering.value;
+  const from = document.activeElement;
+  // A press that waits stops if the reader moves to another page, picks another view, starts a filter or moves focus
+  // meanwhile, so it never takes focus back from where the reader went.
+  const stale = () =>
+    path !== activePath.value || view !== explorerView.value || filtering.value || document.activeElement !== from;
   // A page a Framework chunk owns waits for the view's chunks that have not settled yet (one request each, joined
   // when already in flight), so a page that will have a row is not sent to Packages for a list still on its way. This
   // wait skips a chunk whose fetch failed; the library's Try again retries it. Any other page goes at once.
@@ -1030,6 +1033,7 @@ watch(jumpToCurrentRequest, async () => {
   if (frameworkView.value && owner !== undefined && names.includes(owner)) {
     await Promise.all(names.filter((name) => !chunkSettled(name)).map(loadChunkNoted));
   }
+  // Guards the Framework row's own locate below, which focuses the row: a reader who moved on keeps their place.
   if (stale()) return;
   if (!pageOutsideView() && !packagesView.value) return locateActive();
   // Packages is the last place to look, so the page's own chunk is fetched first (again, if it failed). A page whose

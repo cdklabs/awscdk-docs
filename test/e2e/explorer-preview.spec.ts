@@ -1377,6 +1377,18 @@ test.describe('explorer preview Services view', () => {
     await expect(page.locator('.sidebar-jump-current-live')).toHaveText('This page has no row in Packages');
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
+    // A press that does not focus the control (some browsers' pointer presses) still paints the note.
+    await page.locator('.vp-doc h1').evaluate((el) => {
+      el.setAttribute('tabindex', '-1');
+      (el as HTMLElement).focus();
+    });
+    await expect(page.locator('.sidebar-jump-current-note')).toHaveCount(0);
+    await locate(page).evaluate((el) => (el as HTMLElement).click());
+    await expect(page.locator('.sidebar-jump-current-note')).toHaveText('This page has no row in Packages');
+    await expect(locate(page)).not.toBeFocused();
+    // Escape from wherever focus is hides it.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.sidebar-jump-current-note')).toHaveCount(0);
   });
 
   test('Locate current page is offered with one typed character and withheld from two', async ({ page }) => {
@@ -2040,7 +2052,7 @@ test.describe('explorer preview Framework view', () => {
     expect(release).toBeDefined();
     release!();
     await page.waitForTimeout(400);
-    // Without the check after the wait, the page (in no service) would be sent on to Packages.
+    // The press stops once it sees the view changed, so the page (in no service) is not sent on to Packages.
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
     await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
@@ -2066,6 +2078,31 @@ test.describe('explorer preview Framework view', () => {
     await page.waitForTimeout(400);
     await expect(filter).toBeFocused();
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('focus moved while Locate waits for a Framework list ends the press, and focus stays where it went', async ({
+    page,
+  }) => {
+    let release: (() => void) | undefined;
+    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    await locate(page).click();
+    // The reader moves on into the page.
+    const heading = page.locator('.vp-doc h1');
+    await heading.evaluate((el) => {
+      el.setAttribute('tabindex', '-1');
+      (el as HTMLElement).focus();
+    });
+    expect(release).toBeDefined();
+    release!();
+    await page.waitForTimeout(400);
+    await expect(heading).toBeFocused();
   });
 
   test('Locate waits only for Framework lists still on their way: a failed one is not fetched again', async ({ page }) => {
