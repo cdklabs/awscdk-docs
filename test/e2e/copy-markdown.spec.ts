@@ -259,6 +259,79 @@ test.describe('Copy Markdown control', () => {
     await expect(page.getByRole('menuitem', { name: 'View as Markdown' })).toBeVisible();
   });
 
+  for (const [mode, stored, width] of [
+    ['light', null, 1280],
+    ['dark', 'dark', 1280],
+    ['light', null, 375],
+    ['dark', 'dark', 375],
+  ] as const) {
+    test(`the split button keeps its width and centers the label in every state, ${mode} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      if (stored) {
+        await page.addInitScript((value) => window.localStorage.setItem('vitepress-theme-appearance', value), stored);
+      }
+      let fail = false;
+      await page.route(`**${twin}`, (route) =>
+        fail ? route.fulfill({ status: 404, body: 'missing' }) : route.continue(),
+      );
+      await open(page);
+      const copy = page.locator('.copy-markdown-main');
+      const label = copy.locator('.copy-markdown-label');
+      const split = page.locator('.copy-markdown-split');
+      const options = page.locator('.copy-markdown-options');
+      const star = page.locator('.type-header-row .favorite-star-button');
+      const measure = async () => {
+        const main = (await copy.boundingBox())!;
+        // The label's own text run, not the span, which is as wide as the longest label.
+        const text = await label.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el.firstChild ?? el);
+          const box = range.getBoundingClientRect();
+          return { left: box.left, right: box.right };
+        });
+        return {
+          split: (await split.boundingBox())!.width,
+          height: main.height,
+          options: (await options.boundingBox())!.x,
+          star: (await star.boundingBox())!.x,
+          left: text.left - main.x,
+          right: main.x + main.width - text.right,
+        };
+      };
+      const idle = await measure();
+      expect(idle.height).toBeCloseTo(32, 0);
+      await copy.click();
+      await expect(copy).toHaveText('Copied');
+      // The accessible name is only the current label.
+      await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+      expect(await copy.textContent()).toBe('Copied');
+      const copied = await measure();
+      await expect(copy).toHaveText('Copy Markdown', { timeout: 5_000 });
+      fail = true;
+      await copy.focus();
+      await page.keyboard.press('Enter');
+      await expect(copy).toHaveText('Copy failed');
+      expect(await copy.textContent()).toBe('Copy failed');
+      const failed = await measure();
+      for (const state of [copied, failed]) {
+        expect(Math.abs(state.split - idle.split)).toBeLessThanOrEqual(0.5);
+        expect(state.height).toBeCloseTo(idle.height, 0);
+        expect(Math.abs(state.options - idle.options)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.star - idle.star)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.left - state.right)).toBeLessThan(1);
+      }
+      // The focus ring after Enter is the one the pill had before.
+      await expect(copy).toHaveCSS('outline-style', 'solid');
+      await expect(copy).toHaveCSS('outline-width', '2px');
+      await expect(copy).toHaveCSS('outline-offset', '2px');
+      // The chip row does not scroll sideways.
+      const row = page.locator('.type-header-row');
+      expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
   test('the options menu follows the keyboard contract', async ({ page }) => {
     await open(page);
     const options = page.getByRole('button', { name: 'More Markdown options' });

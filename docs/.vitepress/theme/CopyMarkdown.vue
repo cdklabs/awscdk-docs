@@ -170,7 +170,7 @@ onUnmounted(() => {
     data-pagefind-ignore
   >
     <div class="copy-markdown-split">
-      <button type="button" class="copy-markdown-main" @click="copy">{{ label }}</button>
+      <button type="button" class="copy-markdown-main" @click="copy"><span class="copy-markdown-label">{{ label }}</span></button>
       <button
         id="copy-markdown-options"
         ref="optionsButton"
@@ -267,6 +267,22 @@ onUnmounted(() => {
 .copy-markdown-options {
   border-left: 0;
   border-radius: 0 6px 6px 0;
+}
+
+/* The label is as wide as the longest one, so the button keeps its width while it reads Copied or Copy failed and
+   the label sits centered. The hidden line reserves the width; it adds no text and is not exposed to assistive
+   technology. */
+.copy-markdown-label {
+  display: inline-block;
+  text-align: center;
+}
+
+.copy-markdown-label::after {
+  content: "Copy Markdown";
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 .copy-markdown-main:hover,
