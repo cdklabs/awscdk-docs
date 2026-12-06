@@ -40,6 +40,9 @@ async function open(page: Page, stored: Record<string, string> = {}, favorites =
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
 
+// The main library's own chunk, not a module chunk such as `aws-cdk-lib.triggers.<hash>.js`.
+const LIB_CHUNK = /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/;
+
 // The site's sans stack (`--vp-font-family-base`) and any code font, as `getComputedStyle` reports them.
 const SANS = /^"?Amazon Ember"?, Helvetica, Arial, sans-serif$/;
 const CODE_FONT = /mono|Menlo|Consolas|Courier/i;
@@ -2040,21 +2043,21 @@ test.describe('explorer preview Framework view', () => {
 
   test('a view picked while Locate waits for a Framework list still loading is kept', async ({ page }) => {
     let release: (() => void) | undefined;
-    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+    await page.route(LIB_CHUNK, async (route) => {
       await new Promise<void>((resolve) => {
         release = resolve;
       });
       return route.continue();
     });
-    // An `aws-cdk-lib` chunk page: Locate waits for the `constructs` chunk still in flight.
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
-    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    // The Trigger row sits under the library heading, so Locate waits for the `aws-cdk-lib` chunk still in flight.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     await locate(page).click();
     // A click that does not move focus, so only the view change can end the press.
     await rail(page).getByRole('button', { name: 'Services' }).dispatchEvent('click');
     expect(release).toBeDefined();
     // Wait for the held request to end, so the fixed wait below only covers what runs after it.
-    const ended = page.waitForEvent('requestfinished', (request) => /\/api-sidebar\/chunks\/constructs\./.test(request.url()));
+    const ended = page.waitForEvent('requestfinished', (request) => LIB_CHUNK.test(request.url()));
     release!();
     await ended;
     await page.waitForTimeout(400);
@@ -2068,22 +2071,22 @@ test.describe('explorer preview Framework view', () => {
     page,
   }) => {
     let release: (() => void) | undefined;
-    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+    await page.route(LIB_CHUNK, async (route) => {
       await new Promise<void>((resolve) => {
         release = resolve;
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
-    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     // The press starts with focus in the filter box and leaves it there, so only the filter can end the press.
     const filter = page.getByPlaceholder('Filter navigation…');
     await filter.focus();
     await locate(page).dispatchEvent('click');
-    await filter.fill('default');
+    await filter.fill('trigger');
     expect(release).toBeDefined();
     // Wait for the held request to end, so the fixed wait below only covers what runs after it.
-    const ended = page.waitForEvent('requestfinished', (request) => /\/api-sidebar\/chunks\/constructs\./.test(request.url()));
+    const ended = page.waitForEvent('requestfinished', (request) => LIB_CHUNK.test(request.url()));
     release!();
     await ended;
     await page.waitForTimeout(400);
@@ -2095,14 +2098,14 @@ test.describe('explorer preview Framework view', () => {
     page,
   }) => {
     let release: (() => void) | undefined;
-    await page.route(/\/api-sidebar\/chunks\/constructs\./, async (route) => {
+    await page.route(LIB_CHUNK, async (route) => {
       await new Promise<void>((resolve) => {
         release = resolve;
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
-    await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     await locate(page).click();
     // The reader moves on into the page.
     const heading = page.locator('.vp-doc h1');
@@ -2112,7 +2115,7 @@ test.describe('explorer preview Framework view', () => {
     });
     expect(release).toBeDefined();
     // Wait for the held request to end, so the fixed wait below only covers what runs after it.
-    const ended = page.waitForEvent('requestfinished', (request) => /\/api-sidebar\/chunks\/constructs\./.test(request.url()));
+    const ended = page.waitForEvent('requestfinished', (request) => LIB_CHUNK.test(request.url()));
     release!();
     await ended;
     await page.waitForTimeout(400);
@@ -2125,12 +2128,23 @@ test.describe('explorer preview Framework view', () => {
       requests += 1;
       return route.abort();
     });
-    // The `constructs` chunk failed on load; the page's own row comes with `aws-cdk-lib`, which loaded.
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    let release: (() => void) | undefined;
+    await page.route(LIB_CHUNK, async (route) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return route.continue();
+    });
+    // The `constructs` chunk failed on load and the `aws-cdk-lib` chunk, which holds the Trigger row, is in flight.
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     await expect(library(page, 'constructs').getByRole('status')).toContainText('Could not load this list.');
+    await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     const before = requests;
+    // The press waits for the library chunk only.
     await locate(page).click();
-    await expect(list(page).getByRole('link', { name: 'Default, deprecated', exact: true })).toBeFocused();
+    expect(release).toBeDefined();
+    release!();
+    await expect(list(page).locator('.api-sidebar-link.active')).toBeFocused();
     await page.waitForTimeout(300);
     expect(requests).toBe(before);
   });

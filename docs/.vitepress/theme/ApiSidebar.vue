@@ -1011,11 +1011,15 @@ watch(jumpToCurrentRequest, async () => {
   // meanwhile, so it never takes focus back from where the reader went.
   const stale = () =>
     path !== activePath.value || view !== explorerView.value || filtering.value || document.activeElement !== from;
-  // A page that can have a Framework row waits for the view's chunks that have not settled yet (one request each,
-  // joined when already in flight), so it is not sent to Packages for a list still on its way. This wait skips a
-  // chunk whose fetch failed; the library's Try again retries it. Any other page, a scoped package's page included,
-  // goes at once.
-  if (frameworkView.value && mayHaveFrameworkRow(serviceTree.value, path, DOCS_PREFIX)) {
+  // A page that can have a Framework row, and has none yet, waits for the view's chunks that have not settled yet
+  // (one request each, joined when already in flight), so it is not sent to Packages for a list still on its way.
+  // This wait skips a chunk whose fetch failed; the library's Try again retries it. Any other page, a scoped
+  // package's page or one whose row is already here included, goes at once.
+  if (
+    frameworkView.value &&
+    mayHaveFrameworkRow(serviceTree.value, path, DOCS_PREFIX) &&
+    !treeHasLink(frameworkTree.value, path, base.value)
+  ) {
     const names = frameworkChunks(serviceTree.value);
     await Promise.all(names.filter((name) => !chunkSettled(name)).map(loadChunkNoted));
   }
