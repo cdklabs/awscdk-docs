@@ -190,6 +190,9 @@ test.describe('favorite pages', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(TOPIC_PAGE);
     await expect(page.locator('.type-header-row .type-action-fav .favorite-star')).toHaveCount(1);
+    await page.evaluate(() => {
+      (window as unknown as { __spa?: boolean }).__spa = true;
+    });
     await page.evaluate((href) => {
       const a = document.createElement('a');
       a.href = href;
@@ -198,6 +201,8 @@ test.describe('favorite pages', () => {
     }, '/v2/');
     await expect(page.locator('.type-header-row')).toHaveCount(0);
     await expect(page.locator('.favorite-star.standalone .favorite-star-button')).toBeVisible();
+    // Still the same document: the navigation stayed client-side.
+    expect(await page.evaluate(() => (window as unknown as { __spa?: boolean }).__spa)).toBe(true);
     await expect(page.locator('.favorite-star-button')).toHaveCount(1);
   });
 

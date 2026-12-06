@@ -104,8 +104,8 @@ describe('type page header below the tablet breakpoint', () => {
 
     test.each(PILLS)('%s stays 32px tall with a thinner edge and a lighter label', (selector) => {
       // The row-scoped rule outranks the unscoped 44px pills above it, which
-      // still apply to the same controls on guide pages and the overview
-      // breadcrumb bar.
+      // still apply to the same controls on guide pages and in the doc-before
+      // slot.
       const body = mobileRules.get(selector);
       expect(body).toContain('height: 32px');
       expect(body).toContain('min-height: 32px');
@@ -219,7 +219,7 @@ describe('responsive mobile layout', () => {
       ['.VPSidebar .api-sidebar-group', 'API sidebar groups', ['min-height']],
       ['.VPSidebar .api-sidebar-link', 'API sidebar links', ['min-height']],
       ['.VPNavBarHamburger', 'navbar hamburger', ['min-height', 'min-width']],
-      ['.favorite-star-button', 'breadcrumb favorite star', ['min-height', 'min-width']],
+      ['.favorite-star-button', 'standalone favorite star', ['min-height', 'min-width']],
       ['.copy-markdown-main', 'Copy Markdown button', ['min-height', 'min-width']],
       ['.copy-markdown-options', 'Markdown options button', ['min-height', 'min-width']],
       ['.copy-markdown-item', 'Markdown menu row', ['min-height']],

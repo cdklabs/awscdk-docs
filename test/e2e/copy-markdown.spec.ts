@@ -88,6 +88,9 @@ test.describe('Copy Markdown control', () => {
     // control falls back to its standalone placement. A full load never runs that.
     await open(page);
     await expect(page.locator('.type-header-row .type-action-copy .copy-markdown')).toHaveCount(1);
+    await page.evaluate(() => {
+      (window as unknown as { __spa?: boolean }).__spa = true;
+    });
     await page.evaluate((href) => {
       const a = document.createElement('a');
       a.href = href;
@@ -99,6 +102,8 @@ test.describe('Copy Markdown control', () => {
     await expect(control).toHaveCount(1);
     await expect(control).toBeVisible();
     await expect(control).toHaveClass(/standalone/);
+    // Still the same document: the navigation stayed client-side.
+    expect(await page.evaluate(() => (window as unknown as { __spa?: boolean }).__spa)).toBe(true);
   });
   test('copies the page Markdown and shows Copied, then restores the label', async ({ page, request }) => {
     await open(page);

@@ -127,7 +127,7 @@ pre.signature {
     min-width: 44px;
   }
 
-  /* Copy Markdown split button and its menu row: doc-before; the type page chip row overrides the pills below */
+  /* Copy Markdown split button and its menu row: doc-before; the chip row overrides the pills below */
   .copy-markdown-main,
   .copy-markdown-options {
     min-height: 44px;
@@ -144,7 +144,8 @@ pre.signature {
     min-width: 44px;
   }
 
-  /* On the type page row the three pills keep their desktop 32px, with a
+  /* On the chip row (type pages and module and package overviews) the three
+     pills keep their desktop 32px, with a
      thinner edge and a lighter label, so the actions line stays quieter than
      the title. They reach 44px tall the way the linking chip does: an overlay
      outside the painted box. The inset is measured from the padding box, 29px
