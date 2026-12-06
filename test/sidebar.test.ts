@@ -2315,3 +2315,109 @@ describe('packages whose submodule overviews are all omitted', () => {
     ]);
   });
 });
+
+describe('overview pages and moduleOverviews', () => {
+  // The overview pages docgen wrote, by page-id stem. A structural module (`interfaces.*`, `*.mixins`) with a README
+  // has a page that no section lists as a row, and so does a package whose types all sit in its submodules or that
+  // has no type at all.
+  const page = (stem: string): [string, string] => [stem, `/v2/docs/${stem}-readme`];
+  const typeOf = (assemblyName: string, submodule: string, name: string, kind = 'Class', index?: string): SidebarEntry => {
+    const stem = assemblyName.replace('/', '_') + (submodule ? `.${submodule}` : '');
+    return entry({ name, kind, assemblyName, submodule, link: `/v2/docs/${stem}.${name}`, indexLink: index ?? `/v2/docs/${stem}-readme` });
+  };
+  const entries = [
+    typeOf('aws-cdk-lib', 'aws_s3', 'Bucket', 'Construct (L2)'),
+    typeOf('aws-cdk-lib', 'interfaces.aws_s3', 'IBucketRef', 'Interface'),
+    // A generated events module has no overview page: its types index the package root.
+    typeOf('aws-cdk-lib', 'aws_s3.events', 'ObjectCreated', 'Class', moduleReadmeLink('aws-cdk-lib')),
+    typeOf('@aws-cdk/mixins-preview', 'aws_s3.mixins', 'EncryptionMixin', 'Class'),
+    typeOf('aws-cdk-lib', '', 'App'),
+    typeOf('constructs', '', 'Construct', 'Construct (L2)'),
+  ];
+  const overviewPages = new Map([
+    page('aws-cdk-lib'),
+    page('aws-cdk-lib.aws_s3'),
+    page('aws-cdk-lib.interfaces.aws_s3'),
+    page('@aws-cdk_mixins-preview'),
+    page('@aws-cdk_mixins-preview.aws_s3.mixins'),
+    page('@aws-cdk_metrics-facade-alpha'),
+    page('constructs'),
+  ]);
+  const sectionsOf = (tree: readonly SidebarItem[]): SidebarItem[] => tree.flatMap((top) => top.items ?? []);
+  const flagsOf = (skeleton: readonly SidebarItem[]): Record<string, string> =>
+    Object.fromEntries(
+      sectionsOf(skeleton).flatMap((section) => (section.modules ?? []).map((id, index) => [id, section.moduleOverviews?.[index]])),
+    );
+
+  test('a module with an overview page and no section of its own is listed by the aws-cdk-lib section', () => {
+    const before = sectionsOf(buildServiceSidebar(entries));
+    const after = sectionsOf(buildServiceSidebar(entries, [], overviewPages));
+    const lib = after.find((section) => section.text === 'aws-cdk-lib')!;
+    expect(lib.modules).toEqual(['@aws-cdk_metrics-facade-alpha', '@aws-cdk_mixins-preview', 'aws-cdk-lib']);
+    // Every other section lists what it listed, and no section gains or loses a row: Services and Framework show
+    // the same lists as before.
+    expect(after.map((section) => section.text)).toEqual(before.map((section) => section.text));
+    for (const [index, section] of after.entries()) {
+      expect(section.items).toEqual(before[index].items);
+      if (section.text !== 'aws-cdk-lib') expect(section.modules).toEqual(before[index].modules);
+    }
+    // A structural module is already listed by the section that owns its types.
+    expect(after.find((section) => section.text === 'S3')!.modules).toEqual([
+      '@aws-cdk_mixins-preview.aws_s3.mixins',
+      'aws-cdk-lib.aws_s3',
+      'aws-cdk-lib.aws_s3.events',
+      'aws-cdk-lib.interfaces.aws_s3',
+    ]);
+  });
+
+  test('the skeleton flags each module whose overview page is not a row of its chunk', () => {
+    const { skeleton } = splitSidebarChunks(buildServiceSidebar(entries, [], overviewPages), [], overviewPages);
+    for (const section of sectionsOf(skeleton)) {
+      expect(section.moduleOverviews).toHaveLength(section.modules!.length);
+      expect(section.moduleOverviews).toMatch(/^[01]*$/);
+    }
+    expect(flagsOf(skeleton)).toEqual({
+      // The page is a row of the chunk already.
+      'aws-cdk-lib': '0',
+      'aws-cdk-lib.aws_s3': '0',
+      'constructs': '0',
+      // The page exists and no section lists it as a row.
+      'aws-cdk-lib.interfaces.aws_s3': '1',
+      '@aws-cdk_mixins-preview.aws_s3.mixins': '1',
+      '@aws-cdk_mixins-preview': '1',
+      '@aws-cdk_metrics-facade-alpha': '1',
+      // No overview page was written for the module.
+      'aws-cdk-lib.aws_s3.events': '0',
+    });
+  });
+
+  test('a module added for its overview page owns no row and no count', () => {
+    const { skeleton, chunks } = splitSidebarChunks(buildServiceSidebar(entries, [], overviewPages), [], overviewPages);
+    const lib = sectionsOf(skeleton).find((section) => section.text === 'aws-cdk-lib')!;
+    const facts = Object.fromEntries(lib.modules!.map((id, index) => [id, lib.moduleFacts![index]]));
+    expect(sumFactCounts(decodeFactCounts(facts['@aws-cdk_metrics-facade-alpha']))).toBe(0);
+    expect(sumFactCounts(decodeFactCounts(facts['@aws-cdk_mixins-preview']))).toBe(0);
+    expect(sumFactCounts(decodeFactCounts(facts['aws-cdk-lib']))).toBe(1);
+    const rows = JSON.stringify(chunks.find((chunk) => chunk.chunk === lib.chunk)!.items);
+    expect(rows).not.toContain('metrics-facade');
+    expect(rows).not.toContain('mixins-preview');
+  });
+
+  test('without the overview pages the skeleton carries no flags', () => {
+    const { skeleton } = splitSidebarChunks(buildServiceSidebar(entries));
+    expect(sectionsOf(skeleton).every((section) => section.moduleOverviews === undefined)).toBe(true);
+  });
+
+  test('the build fails when a flagged module has no page under the id it is listed by', () => {
+    const moved = new Map([...overviewPages, ['aws-cdk-lib.interfaces.aws_s3', '/v2/docs/aws-cdk-lib.elsewhere-readme'] as const]);
+    expect(() => splitSidebarChunks(buildServiceSidebar(entries, [], moved), [], moved)).toThrow(
+      /overview page of aws-cdk-lib\.interfaces\.aws_s3 is not .*aws-cdk-lib\.interfaces\.aws_s3-readme/,
+    );
+  });
+
+  test('the build fails when an overview page is listed by no section', () => {
+    expect(() => splitSidebarChunks(buildServiceSidebar(entries), [], overviewPages)).toThrow(
+      /overview pages no section lists: @aws-cdk_metrics-facade-alpha, @aws-cdk_mixins-preview/,
+    );
+  });
+});

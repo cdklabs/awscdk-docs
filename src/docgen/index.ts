@@ -37,7 +37,7 @@ import {
 } from './history.js';
 import { LANGUAGES, Language, LanguageMeta, sidebarModuleLabels } from './languages.js';
 import { breakableTypeName } from './layout.js';
-import { API_ROOT, moduleReadmeLink, typePageLink } from './links.js';
+import { API_ROOT, assemblyDocId, moduleReadmeLink, typePageLink } from './links.js';
 import { LlmsTxtEntry, renderLlmsTxt, titleOf } from './llms-txt.js';
 import { contentRevised, HISTORY_FRONTMATTER } from '../page-history.js';
 import { SITE_TITLE, STABILITY_ROUTE } from '../site-routes.js';
@@ -443,8 +443,12 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
    * recorded here — one entry per emitted overview, whatever the module's overview kind resolved to.
    */
   const llmsEntries: LlmsTxtEntry[] = [];
+  // Every overview page written, by page-id stem. The sidebar data is built from it, so the Explorer's Packages
+  // view has a row for each of these pages and for no other.
+  const overviewPages = new Map<string, string>();
   const emitOverview = (module: string, link: string, content: string, history: PageHistory = {}): void => {
     emitPage(link, content, history);
+    overviewPages.set(assemblyDocId(module), link);
     if (options.agentOutDir) {
       const twin = `${link}.md`.replace(/^\/+/, '');
       llmsEntries.push({ module, twin, title: titleOf(toAgentMarkdown(content).markdown, module) });
@@ -733,7 +737,7 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
 
   // Sidebar consumed by docs/.vitepress/config.mts: grouped by AWS service, then resource type. With 2+ enabled
   // languages, language-variant items carry per-language display labels.
-  const sidebar: SidebarItem[] = buildServiceSidebar(sidebarEntries, languageIds);
+  const sidebar: SidebarItem[] = buildServiceSidebar(sidebarEntries, languageIds, overviewPages);
   const sidebarFile = path.join(options.outDir, 'sidebar.json');
   fs.writeFileSync(sidebarFile, JSON.stringify(sidebar, null, 2));
   written.push(sidebarFile);
@@ -749,7 +753,7 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
     fs.rmSync(apiSidebarDir, { recursive: true, force: true });
     const chunksDir = path.join(apiSidebarDir, 'chunks');
     fs.mkdirSync(chunksDir, { recursive: true });
-    const { skeleton, chunks } = splitSidebarChunks(sidebar, buildPackageSidebarModules(sidebarEntries));
+    const { skeleton, chunks } = splitSidebarChunks(sidebar, buildPackageSidebarModules(sidebarEntries), overviewPages);
     const chunkFiles = new Map<string, string>();
     for (const chunk of chunks) {
       const body = JSON.stringify(chunk.items);
