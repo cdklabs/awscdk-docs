@@ -188,4 +188,43 @@ test.describe('Packages view overview rows while a chunk loads', () => {
     expect(after.y).toBeCloseTo(before.y, 0);
     await expect(overview).toBeFocused();
   });
+
+  test('when the chunk fails, the Overview row stays and the retry follows it', async ({ page }) => {
+    let failing = true;
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (failing ? route.abort() : route.continue()));
+    const stored = { ...SHOW_EVERY_ROW, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' };
+    await page.addInitScript((entries) => {
+      for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
+    }, stored);
+    await page.goto(QUEUE_PAGE);
+    await dismissConsent(page);
+
+    const item = moduleItem(page, 'interfaces.aws_sns');
+    const row = moduleRow(page, 'interfaces.aws_sns');
+    await row.scrollIntoViewIfNeeded();
+    await row.click();
+    const overview = overviewOf(item);
+    const line = item.locator(':scope > .api-sidebar-status');
+    const retry = line.getByRole('button', { name: 'Try again' });
+    await expect(overview).toBeVisible();
+    await expect(line).toContainText('Could not load this list.');
+    await expect(rowsOf(item)).toHaveCount(1);
+    const before = (await overview.boundingBox())!;
+    expect((await line.boundingBox())!.y).toBeGreaterThanOrEqual(before.y + before.height - 1);
+
+    // The keyboard reaches them in the order they are shown: the row, its Overview, then the retry.
+    await row.focus();
+    await page.keyboard.press('Tab');
+    await expect(overview).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(retry).toBeFocused();
+
+    // The retry leaves with its line, so focus goes to the row's own button; the Overview has not moved.
+    failing = false;
+    await retry.click();
+    await expect(row).toBeFocused();
+    await expect(rowsOf(item).nth(1).locator('.api-sidebar-part-title')).toContainText('Types');
+    await expect(retry).toHaveCount(0);
+    expect((await overview.boundingBox())!.y).toBeCloseTo(before.y, 0);
+  });
 });

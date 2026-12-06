@@ -2420,4 +2420,31 @@ describe('overview pages and moduleOverviews', () => {
       /overview pages no section lists: @aws-cdk_metrics-facade-alpha, @aws-cdk_mixins-preview/,
     );
   });
+
+  test('a build that documents no type still lists its overview page, under one Framework section', () => {
+    const facade = new Map([page('@aws-cdk_metrics-facade-alpha')]);
+    const tree = buildServiceSidebar([], [], facade);
+    expect(tree).toEqual([
+      {
+        text: FRAMEWORK_SECTION,
+        section: true,
+        collapsed: false,
+        items: [{ text: 'aws-cdk-lib', collapsed: true, modules: ['@aws-cdk_metrics-facade-alpha'], items: [] }],
+      },
+    ]);
+    const { skeleton, chunks } = splitSidebarChunks(tree, [], facade);
+    expect(flagsOf(skeleton)).toEqual({ '@aws-cdk_metrics-facade-alpha': '1' });
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0].items).toEqual([]);
+  });
+
+  test('without an aws-cdk-lib section, the first section lists a module that has only an overview page', () => {
+    const pages = new Map([page('constructs'), page('@aws-cdk_metrics-facade-alpha')]);
+    const tree = buildServiceSidebar([typeOf('constructs', '', 'Construct', 'Construct (L2)')], [], pages);
+    const sections = sectionsOf(tree);
+    expect(sections.map((section) => section.text)).toEqual(['constructs']);
+    expect(sections[0].modules).toEqual(['@aws-cdk_metrics-facade-alpha', 'constructs']);
+    const { skeleton } = splitSidebarChunks(tree, [], pages);
+    expect(flagsOf(skeleton)).toEqual({ '@aws-cdk_metrics-facade-alpha': '1', 'constructs': '0' });
+  });
 });
