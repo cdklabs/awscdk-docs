@@ -1570,6 +1570,9 @@ test.describe('explorer preview Services view on a phone', () => {
     await expect(note).toHaveCount(0);
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
     await expect(locate).toBeFocused();
+    // With the note gone, the next Escape is the drawer's.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.VPSidebar')).not.toHaveClass(/\bopen\b/);
   });
 
   test('the Views button reads Services, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
