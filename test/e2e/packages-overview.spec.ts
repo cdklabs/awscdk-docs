@@ -294,6 +294,9 @@ test.describe('Packages view overview rows while a chunk loads', () => {
     const before = (await overview.boundingBox())!;
     expect((await line.boundingBox())!.y).toBeGreaterThanOrEqual(before.y + before.height - 1);
 
+    // The row reads only `aws_sns`, as the row beside the group does: the retry names the group row, then its own.
+    await expect(retry).toHaveAccessibleDescription(/^interfaces, \d+ types aws_sns, \d+ types$/);
+
     // The keyboard reaches them in the order they are shown: the row, its Overview, then the retry.
     await row.focus();
     await page.keyboard.press('Tab');
@@ -313,85 +316,92 @@ test.describe('Packages view overview rows while a chunk loads', () => {
 
 // `aws_lambda` is a module and a group: its own rows come with its chunk, and its mixins module is there from the
 // skeleton. Until the chunk is here it lists only the `Modules` part, so its line comes first.
-test.describe('Packages view group row while its own chunk loads', () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
-  const LAMBDA_CHUNK = /\/api-sidebar\/chunks\/lambda\.[0-9a-f]{8}\.js$/;
+for (const width of [1280, 375]) {
+  test.describe(`Packages view group row while its own chunk loads (${width}px)`, () => {
+    test.use({ viewport: { width, height: 900 } });
+    const LAMBDA_CHUNK = /\/api-sidebar\/chunks\/lambda\.[0-9a-f]{8}\.js$/;
 
-  const openPackages = async (page: Page) => {
-    const stored = { ...SHOW_EVERY_ROW, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' };
-    await page.addInitScript((entries) => {
-      for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
-    }, stored);
-    await page.goto(QUEUE_PAGE);
-    await dismissConsent(page);
-  };
-  const modulesPartOf = (item: ReturnType<Page['locator']>) =>
-    item.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Modules"]');
+    const openPackages = async (page: Page) => {
+      const stored = { ...SHOW_EVERY_ROW, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' };
+      await page.addInitScript((entries) => {
+        for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
+      }, stored);
+      await page.goto(QUEUE_PAGE);
+      await dismissConsent(page);
+      // Below 960px the list is in the drawer.
+      if (width < 960) await page.locator('.VPLocalNav button.menu').click();
+      await expect(list(page)).toBeVisible();
+    };
+    const modulesPartOf = (item: ReturnType<Page['locator']>) =>
+      item.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Modules"]');
 
-  test('the loading line sits above the modules under the group, and a focused module keeps its place', async ({ page }) => {
-    let release: () => void = () => {};
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
+    test('the loading line sits above the modules under the group, and a focused module keeps its place', async ({ page }) => {
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(LAMBDA_CHUNK, async (route) => {
+        await gate;
+        await route.continue();
+      });
+      await openPackages(page);
+
+      const item = moduleItem(page, 'aws_lambda');
+      const row = moduleRow(page, 'aws_lambda');
+      await row.scrollIntoViewIfNeeded();
+      await row.click();
+      const line = item.locator(':scope > .api-sidebar-status');
+      const mixins = moduleRow(page, 'aws_lambda.mixins');
+      await expect(line).toHaveText('Loading…');
+      await expect(mixins).toBeVisible();
+      // The row's own rows will land where the line is, so the line comes before the modules under the row.
+      const lineBox = (await line.boundingBox())!;
+      expect(lineBox.y + lineBox.height).toBeLessThanOrEqual((await modulesPartOf(item).boundingBox())!.y + 1);
+      await mixins.focus();
+      const before = (await mixins.boundingBox())!.y;
+
+      release();
+      await expect(rowsOf(item).first().getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
+      await expect(line).toHaveCount(0);
+      await expect(rowsOf(item).last()).toHaveAttribute('data-part', 'Modules');
+      // The own rows were inserted above the focused module; the sidebar scrolled by their height.
+      await expect(mixins).toBeFocused();
+      await expect.poll(async () => Math.abs((await mixins.boundingBox())!.y - before)).toBeLessThan(1);
     });
-    await page.route(LAMBDA_CHUNK, async (route) => {
-      await gate;
-      await route.continue();
+
+    test('when the chunk fails, the failure line and its retry sit above the modules under the group', async ({ page }) => {
+      let failing = true;
+      await page.route(LAMBDA_CHUNK, (route) => (failing ? route.abort() : route.continue()));
+      await openPackages(page);
+
+      const item = moduleItem(page, 'aws_lambda');
+      const row = moduleRow(page, 'aws_lambda');
+      await row.scrollIntoViewIfNeeded();
+      await row.click();
+      const line = item.locator(':scope > .api-sidebar-status');
+      const retry = line.getByRole('button', { name: 'Try again' });
+      const mixins = moduleRow(page, 'aws_lambda.mixins');
+      await expect(line).toContainText('Could not load this list.');
+      await expect(mixins).toBeVisible();
+      // A row of the list itself: its retry is described by its own row alone.
+      await expect(retry).toHaveAccessibleDescription(/^aws_lambda, \d+ types$/);
+      const lineBox = (await line.boundingBox())!;
+      expect(lineBox.y + lineBox.height).toBeLessThanOrEqual((await modulesPartOf(item).boundingBox())!.y + 1);
+
+      // The keyboard reaches them in the order they are shown: the row, its retry, then the module under it.
+      await row.focus();
+      await page.keyboard.press('Tab');
+      await expect(retry).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(mixins).toBeFocused();
+
+      // The retry leaves with its line, so focus goes to the row's own button, and the own rows come first.
+      failing = false;
+      await retry.click();
+      await expect(row).toBeFocused();
+      await expect(rowsOf(item).first().getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
+      await expect(retry).toHaveCount(0);
+      await expect(rowsOf(item).last()).toHaveAttribute('data-part', 'Modules');
     });
-    await openPackages(page);
-
-    const item = moduleItem(page, 'aws_lambda');
-    const row = moduleRow(page, 'aws_lambda');
-    await row.scrollIntoViewIfNeeded();
-    await row.click();
-    const line = item.locator(':scope > .api-sidebar-status');
-    const mixins = moduleRow(page, 'aws_lambda.mixins');
-    await expect(line).toHaveText('Loading…');
-    await expect(mixins).toBeVisible();
-    // The row's own rows will land where the line is, so the line comes before the modules under the row.
-    const lineBox = (await line.boundingBox())!;
-    expect(lineBox.y + lineBox.height).toBeLessThanOrEqual((await modulesPartOf(item).boundingBox())!.y + 1);
-    await mixins.focus();
-    const before = (await mixins.boundingBox())!.y;
-
-    release();
-    await expect(rowsOf(item).first().getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
-    await expect(line).toHaveCount(0);
-    await expect(rowsOf(item).last()).toHaveAttribute('data-part', 'Modules');
-    // The own rows were inserted above the focused module; the sidebar scrolled by their height.
-    await expect(mixins).toBeFocused();
-    await expect.poll(async () => Math.abs((await mixins.boundingBox())!.y - before)).toBeLessThan(1);
   });
-
-  test('when the chunk fails, the failure line and its retry sit above the modules under the group', async ({ page }) => {
-    let failing = true;
-    await page.route(LAMBDA_CHUNK, (route) => (failing ? route.abort() : route.continue()));
-    await openPackages(page);
-
-    const item = moduleItem(page, 'aws_lambda');
-    const row = moduleRow(page, 'aws_lambda');
-    await row.scrollIntoViewIfNeeded();
-    await row.click();
-    const line = item.locator(':scope > .api-sidebar-status');
-    const retry = line.getByRole('button', { name: 'Try again' });
-    const mixins = moduleRow(page, 'aws_lambda.mixins');
-    await expect(line).toContainText('Could not load this list.');
-    await expect(mixins).toBeVisible();
-    const lineBox = (await line.boundingBox())!;
-    expect(lineBox.y + lineBox.height).toBeLessThanOrEqual((await modulesPartOf(item).boundingBox())!.y + 1);
-
-    // The keyboard reaches them in the order they are shown: the row, its retry, then the module under it.
-    await row.focus();
-    await page.keyboard.press('Tab');
-    await expect(retry).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(mixins).toBeFocused();
-
-    // The retry leaves with its line, so focus goes to the row's own button, and the own rows come first.
-    failing = false;
-    await retry.click();
-    await expect(row).toBeFocused();
-    await expect(rowsOf(item).first().getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
-    await expect(retry).toHaveCount(0);
-    await expect(rowsOf(item).last()).toHaveAttribute('data-part', 'Modules');
-  });
-});
+}

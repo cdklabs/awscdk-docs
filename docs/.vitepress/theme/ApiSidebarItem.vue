@@ -350,15 +350,21 @@ watch(
 // focus moves to the row's own button, and back to the new retry if the
 // fetch fails again.
 const moduleRetryEl = ref<HTMLElement | null>(null);
-// The id the retry is described by: the module row's own button, by package id and module id (the package id is
-// the first segment of the row's key), so each `Try again` says which list it fetches.
+// The id of a module row's own button, by package id and module id (the package id is the first segment of the
+// row's key). The row's `Try again` is described by it, so each retry says which list it fetches.
 // A row under a group shows only the id after the first dot, so its whole module id (`moduleName`) names it: a
 // child `aws_sns` of `interfaces` and the `aws_sns` row beside the group have different ids.
+const moduleIdPrefix = computed(() => `api-sidebar-module-${rootKeyOf(props.parentKey)}-`);
 const moduleRowId = computed(() =>
-  props.node.packageModule
-    ? `api-sidebar-module-${rootKeyOf(props.parentKey)}-${props.node.moduleName ?? props.node.text}`
-    : undefined,
+  props.node.packageModule ? `${moduleIdPrefix.value}${props.node.moduleName ?? props.node.text}` : undefined,
 );
+// What a module row's `Try again` is described by. A row under a group reads only the id after the first dot
+// (`mixins` under `aws_lambda` and under `aws_s3` alike), so its retry names the group row first, then its own.
+const moduleRetryDescribedBy = computed(() => {
+  const name = props.node.moduleName;
+  if (name === undefined) return moduleRowId.value;
+  return `${moduleIdPrefix.value}${name.slice(0, name.indexOf("."))} ${moduleRowId.value}`;
+});
 // A row's button id: a Packages module row's names its package and module, any other row's its key.
 const buttonId = computed(() => moduleRowId.value ?? rowButtonId.value);
 const moduleRetrying = ref(false);
@@ -778,7 +784,7 @@ onBeforeUnmount(() => {
           ref="moduleRetryEl"
           type="button"
           class="api-sidebar-retry"
-          :aria-describedby="moduleRowId"
+          :aria-describedby="moduleRetryDescribedBy"
           @click="retryModule"
         >
           Try again

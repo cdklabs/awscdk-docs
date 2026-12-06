@@ -363,8 +363,9 @@ export function retainedGroupKeys(
 
 /**
  * The chunk owning a normalized page path (`<prefix><stem>.<Type>` or `<prefix><stem>-readme`); longest stem wins.
- * A stem that owns no row of its section's chunk is passed over: the skeleton flags its overview page
- * (`moduleOverviews`) and counts no row for it (`moduleFacts`), so its page waits for no chunk.
+ * A stem the skeleton flags (`moduleOverviews`) and counts no row for (`moduleFacts`) is passed over, so the
+ * overview page of a package with no row names no chunk. Such a page of a submodule still falls to the longest
+ * shorter stem that owns rows (`aws-cdk-lib` for `aws-cdk-lib.<submodule>-readme`).
  */
 export function chunkForPath(
   nodes: readonly ApiSidebarNode[],
