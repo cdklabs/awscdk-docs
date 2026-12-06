@@ -293,9 +293,15 @@ html[data-explorer-preview="on"] .favorites-empty {
 @media (forced-colors: active) {
   .explorer-rail-icon,
   .explorer-views-icon,
+  .explorer-close-glyph,
   .filter-settings-glyph {
     forced-color-adjust: none;
     background-color: ButtonText !important;
+  }
+
+  /* `!important`: the phone rule that sets the button's ink is more specific. */
+  .explorer-close {
+    color: ButtonText !important;
   }
 }
 
@@ -446,6 +452,64 @@ html[data-explorer-preview="on"] .favorites-empty {
 
   .explorer-views-button.open .explorer-views-current {
     color: var(--vp-c-brand-2);
+  }
+}
+
+/* Close button: only in the open drawer below 600px. Elsewhere it has no box and is out of the tab order. */
+.explorer-close {
+  display: none;
+}
+
+/* Below 600px the drawer covers the page and VitePress's backdrop, so no dimmed strip is left to close it by:
+   the close button takes the right end of the Views row. From 600px up the drawer keeps VitePress's width. */
+@media (max-width: 599px) {
+  html[data-explorer-preview="on"] .VPSidebar {
+    width: 100vw;
+    max-width: none;
+  }
+
+  /* 52px: the close button's 10px right offset, its 20px, 12px of touch area left of it and a 10px gap. */
+  html[data-explorer-preview="on"] .explorer-views-button {
+    width: calc(100% - 52px);
+  }
+
+  /* The Favorites header is not sticky, so it is positioned here for the button to anchor to it. */
+  html[data-explorer-preview="on"][data-explorer-view="favorites"] .VPSidebar .sidebar-header {
+    position: relative;
+  }
+
+  html[data-explorer-preview="on"] .VPSidebar.open .explorer-close {
+    position: absolute;
+    top: 12px;
+    right: 10px;
+    z-index: 1;
+    display: block;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--vp-c-text-1);
+  }
+
+  /* A 44px touch area; the visible control stays 20px. */
+  html[data-explorer-preview="on"] .explorer-close::before {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+
+  html[data-explorer-preview="on"] .explorer-close-glyph {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  html[data-explorer-preview="on"] .explorer-close:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
 }
 
