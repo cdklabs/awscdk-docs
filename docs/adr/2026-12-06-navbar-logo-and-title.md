@@ -93,8 +93,10 @@ draws a visible border.
   without the title; browser tests hold the row at 414, 390, 375 and 320px,
   and check at 959 and 768px that the home link does not crop the logo.
 - Each page's HTML carries 190 bytes for the logo: the whole
-  `span.nav-site-logo` with its `<svg>` and `<use>`, counted in the built home
-  page. That is the gross markup, not the change against the gray logo's
+  `span.nav-site-logo` with its `<svg>` and `<use>`, counted in the home page
+  of the browser-test fixture build at `bcf5450`, whose base is `/`. A
+  deployed page carries 8 bytes more, for the `/cdk/api/` base in the
+  reference. That is the gross markup, not the change against the gray logo's
   `<img>`. The 6,352-byte file is one request on a cold load, as the gray logo
   was, and the logo paints when that file has arrived.
 - Why the logo is not inline. The first version of this change put the file's

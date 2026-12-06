@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { withBase } from "vitepress";
 import { SITE_TITLE } from "../../../src/site-routes";
+import { siteLogoHref } from "./site-logo";
 
 // One cached file serves every page and both color modes; each page references it.
-const logo = `${withBase("/aws-logo.svg")}#aws-logo`;
+const logo = siteLogoHref();
 </script>
 
 <template>
