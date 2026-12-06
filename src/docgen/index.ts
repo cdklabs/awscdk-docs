@@ -659,7 +659,11 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
             packages: documentedPackages,
           }),
         breadcrumb,
-        header: renderOverviewHeader({ kind: 'Module', stability: assembly.docs?.stability }),
+        header: renderOverviewHeader({
+          kind: 'Module',
+          stability: assembly.docs?.stability,
+          deprecationReason: assembly.docs?.deprecated,
+        }),
       });
       // `kind:overview` lets the search client pin this page for a query that names the service.
       const filters = searchFilterHtml({ module: searchModule(assembly.name, sub), kind: OVERVIEW_SEARCH_KIND });
@@ -723,7 +727,11 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
         packages: documentedPackages,
         // Anchored at the module itself, with no synthetic root segment above it — same trail scheme as type pages.
         breadcrumb: renderBreadcrumb([{ label: assembly.name }]),
-        header: renderOverviewHeader({ kind: 'Package', stability: assembly.docs?.stability }),
+        header: renderOverviewHeader({
+          kind: 'Package',
+          stability: assembly.docs?.stability,
+          deprecationReason: assembly.docs?.deprecated,
+        }),
         // The documented version is a fact the README cannot carry, so it is emitted here. The assembly description
         // is not: the README's own opening prose says the same thing at length, directly below.
         preamble: [`> Version ${assembly.version}`, '', ...renderSeparateInstallAlert(assembly)],
@@ -1156,7 +1164,11 @@ function renderModuleIndex(
   rootTypes: TypeEntry[],
   submodules: string[],
 ): string {
-  const header = renderOverviewHeader({ kind: 'Package', stability: assembly.docs?.stability });
+  const header = renderOverviewHeader({
+    kind: 'Package',
+    stability: assembly.docs?.stability,
+    deprecationReason: assembly.docs?.deprecated,
+  });
   const lines = overviewPage({
     // The `typeHeader` key follows the row, so the page never promises the theme a row it does not have.
     frontmatter: overviewFrontmatter([OUTLINE_OFF, ...(header.length > 0 ? ['typeHeader: true'] : [])]),

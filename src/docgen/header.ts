@@ -177,6 +177,8 @@ export interface OverviewHeaderOptions {
   readonly kind: 'Module' | 'Package';
   /** The package's jsii stability. A package with none shows the kind chip alone. */
   readonly stability?: spec.Stability;
+  /** The package's `@deprecated` text, shown as a note under the row when the package is deprecated. */
+  readonly deprecationReason?: string;
 }
 
 /**
@@ -184,13 +186,19 @@ export interface OverviewHeaderOptions {
  * {@link renderTypeHeader}, built by the same code, so the two page kinds cannot drift. The kind chip is the
  * neutral one. The H1 is the caller's: the README's own first heading, or the module name when there is none.
  *
- * A submodule passes its package's stability: jsii records none for a submodule.
+ * A submodule passes its package's stability and deprecation text: jsii records neither for a submodule. A
+ * deprecated package gets the chip and the reason note, but its H1 is not struck: the H1 is the README's heading,
+ * which the caller owns.
  */
 export function renderOverviewHeader(options: OverviewHeaderOptions): string[] {
   const stability = options.stability && options.stability in STABILITY_CHIPS
     ? options.stability as NonNullable<TypeHeaderOptions['stability']>
     : undefined;
-  return headerBlock({ kind: { text: options.kind }, ...(stability ? { stability } : {}) });
+  return headerBlock({
+    kind: { text: options.kind },
+    ...(stability ? { stability } : {}),
+    ...(options.deprecationReason ? { deprecationReason: options.deprecationReason } : {}),
+  });
 }
 
 /** The chip row, the deprecation note and the divider under a header's H1. */

@@ -116,7 +116,9 @@ same docgen function as a type page's, so the title, row, chips, pills and
 divider measure the same. The kind chip is
 the neutral **Module** or **Package**; the stability chip is the package's
 jsii stability, which a submodule inherits because jsii records none for it. A
-package with no stability shows the kind chip alone. The H1 stays the README's
+package with no stability shows the kind chip alone. A deprecated package
+carries its jsii deprecation text as the same note under the row; its H1 is
+not struck, because the H1 is the README's own heading. The H1 stays the README's
 own first heading, or the module name when there is no README, so the page
 title, search title and outline read as before. The package overview's
 `Version` line and separate-install alert follow the divider. The

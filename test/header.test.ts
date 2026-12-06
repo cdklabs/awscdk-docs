@@ -375,4 +375,15 @@ describe('overview page header', () => {
     expect(block).toContain('type-chip-kind');
     expect(block).not.toContain('type-chip-stability');
   });
+
+  test('a deprecated package overview carries the chip and the reason note', () => {
+    const block = renderOverviewHeader({
+      kind: 'Package',
+      stability: spec.Stability.Deprecated,
+      deprecationReason: 'Use the `aws-cdk-lib` module instead.',
+    }).join('\n');
+    expect(block).toContain('type-chip-deprecated');
+    expect(block).toContain('<div class="type-deprecated-note" v-pre>');
+    expect(block).toContain('<span class="type-deprecated-label">Deprecated:</span> Use the `aws-cdk-lib` module instead.');
+  });
 });
