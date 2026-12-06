@@ -368,6 +368,45 @@ const moduleWaiting = computed(() => !!props.node.packageModule && open.value &&
 const moduleFailed = computed(
   () => moduleWaiting.value && !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk),
 );
+// Whether the row's list is rendered: an open group's, unless it is a module row with nothing to list yet.
+const listShown = computed(
+  () => isGroup.value && open.value && (!!props.node.items?.length || !moduleWaiting.value),
+);
+// Where the line of an open module row sits. A row that waits for its chunk and lists only parts so far (a group
+// row, with the `Modules` part of the modules under it) has the line first: its own rows land in the line's
+// place, above that part, and a failure reads as the row's own and not as that of the last module listed. Any
+// other row has the line after its list, so an Overview row the skeleton gave the module keeps its place. It is
+// set when the wait starts and kept, so the line is one element from `Loading…` to `List loaded.`.
+const moduleLineFirst = ref(false);
+watch(
+  moduleWaiting,
+  (waiting) => {
+    if (waiting) moduleLineFirst.value = !!props.node.items?.length && props.node.items.every((item) => item.part);
+  },
+  { immediate: true, flush: "pre" },
+);
+// When a group row's own rows land, they take the line's place above its `Modules` part. If keyboard focus is on
+// a row after the line inside this row (a module under the group), the sidebar scrolls by what was inserted, so
+// the focused row stays where it is on screen, as under a package heading whose own rows land.
+const moduleStatusEl = ref<HTMLElement | null>(null);
+watch(
+  moduleWaiting,
+  (waiting, was) => {
+    if (!was || waiting || !moduleLineFirst.value || !itemEl.value) return;
+    // The line is still mounted here (`flush: "pre"`), so it anchors what counts as after it.
+    const focused = document.activeElement;
+    const line = moduleStatusEl.value;
+    if (!(focused instanceof HTMLElement) || !line || !itemEl.value.contains(focused)) return;
+    if (!(line.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+    const before = focused.getBoundingClientRect().top;
+    nextTick(() => {
+      const container = ctx.findScrollContainer();
+      if (!container || !focused.isConnected) return;
+      container.scrollTop += focused.getBoundingClientRect().top - before;
+    });
+  },
+  { flush: "pre" },
+);
 function retryModule() {
   if (!props.node.chunk) return;
   moduleRetrying.value = true;
@@ -710,7 +749,7 @@ onBeforeUnmount(() => {
          `expanded` key set (and, while filtering, its `filterCollapsed` set), and
          `syncActive` derives the active page's ancestors
          from the tree data rather than the DOM. -->
-    <ul v-if="isGroup && open && (node.items?.length || !moduleWaiting)" class="api-sidebar-list">
+    <ul v-if="listShown && !moduleLineFirst" class="api-sidebar-list">
       <ApiSidebarItem
         v-for="child in node.items"
         :key="child.text + (child.link || '')"
@@ -723,9 +762,12 @@ onBeforeUnmount(() => {
          the sidebar's loading line, or once the fetch has failed a failure
          line with a retry. Live, so the change is announced. It follows the
          list, so an Overview row the skeleton already gave the module keeps
-         its place when the other rows land. -->
+         its place when the other rows land. For a group row that lists only
+         the modules under it so far (`moduleLineFirst`), the list follows the
+         line instead: the row's own rows land where the line is. -->
     <p
       v-if="moduleWaiting || moduleLoadedNote"
+      ref="moduleStatusEl"
       class="api-sidebar-status"
       :class="{ 'api-sidebar-status-quiet': !moduleWaiting }"
       role="status"
@@ -745,5 +787,14 @@ onBeforeUnmount(() => {
       <template v-else-if="moduleWaiting">Loading…</template>
       <template v-else>{{ moduleLoadedNote }}</template>
     </p>
+    <ul v-if="listShown && moduleLineFirst" class="api-sidebar-list">
+      <ApiSidebarItem
+        v-for="child in node.items"
+        :key="child.text + (child.link || '')"
+        :node="child"
+        :parent-key="key"
+        :depth="depth + 1"
+      />
+    </ul>
   </li>
 </template>
