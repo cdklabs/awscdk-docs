@@ -43,7 +43,7 @@ describe('type page header bar', () => {
       { label: 'aws-cdk-lib', link: '/api/modules/ts/aws-cdk-lib/' },
       { label: 'Bucket' },
     ]).join('\n');
-    // Every API page carries a chip row now, and the star sits there.
+    // Type pages and overviews carry a chip row, and the star sits there.
     expect(block).not.toContain('breadcrumb-fav');
   });
 

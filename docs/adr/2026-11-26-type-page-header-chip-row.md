@@ -143,8 +143,9 @@ one to a live H1 and compares the shipped alignment with the stock one; a
 stylesheet assertion pins the declarations themselves.
 
 The title treatment itself is keyed on the H1 that the header block follows
-(`.vp-doc h1:has(+ .type-header)`). `api-layout.css` is imported globally, so
-an unscoped rule would restyle module overviews and authored pages too.
+(`.vp-doc h1:has(+ .type-header)`), so it reaches type pages and module and
+package overviews. `api-layout.css` is imported globally, so an unscoped rule
+would restyle the hand-written pages too.
 
 ## Consequences
 

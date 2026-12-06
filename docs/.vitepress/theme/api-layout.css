@@ -155,9 +155,9 @@
    the row below, so the heading is the one thing a reader scanned for.
 
    Keyed on the H1 that the header block follows, so the treatment reaches type
-   pages only: this stylesheet is imported globally, and an unscoped `.vp-doc
-   h1` would restyle module overviews and authored pages too. `margin: 0` in
-   particular belongs to a title with a chip row under it. */
+   pages and module and package overviews only: this stylesheet is imported
+   globally, and an unscoped `.vp-doc h1` would restyle the hand-written pages
+   too. `margin: 0` in particular belongs to a title with a chip row under it. */
 .vp-doc h1:has(+ .type-header) {
   margin: 0;
   font-size: 42px;

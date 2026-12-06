@@ -1108,8 +1108,8 @@ function withHistoryFrontmatter(page: string, history: PageHistory): string {
 
 /**
  * Frontmatter for an overview page, carrying the upstream README URL through to the theme alongside whatever else
- * the page needs. The URL is quoted because a bare `https://…` scalar puts a colon in a YAML value, and `[]` means
- * the page emits no frontmatter block at all — the README-backed default, which keeps its outline.
+ * the page needs. The URL is quoted because a bare `https://…` scalar puts a colon in a YAML value, and `[]` emits
+ * no frontmatter block at all.
  */
 function overviewFrontmatter(keys: readonly string[]): readonly string[] {
   return keys.length > 0 ? ['---', ...keys, '---', ''] : [];
@@ -1121,8 +1121,8 @@ function upstreamKey(url: string | undefined): readonly string[] {
 }
 
 /**
- * Canonical line order for an overview page: `frontmatter → breadcrumb → heading → body`. Routing every overview
- * page through one function keeps the breadcrumb above the H1, matching type pages.
+ * Canonical line order for an overview page: `frontmatter → breadcrumb → heading → header → body`. Routing every
+ * overview page through one function keeps the breadcrumb above the H1, matching type pages.
  *
  * The first two parts are order-critical rather than stylistic:
  *
@@ -1156,13 +1156,15 @@ function renderModuleIndex(
   rootTypes: TypeEntry[],
   submodules: string[],
 ): string {
+  const header = renderOverviewHeader({ kind: 'Package', stability: assembly.docs?.stability });
   const lines = overviewPage({
-    frontmatter: overviewFrontmatter([OUTLINE_OFF, 'typeHeader: true']),
+    // The `typeHeader` key follows the row, so the page never promises the theme a row it does not have.
+    frontmatter: overviewFrontmatter([OUTLINE_OFF, ...(header.length > 0 ? ['typeHeader: true'] : [])]),
     // Breadcrumb bar, rendered above the H1 like the type pages'. The trail is anchored at the module itself, with
     // no synthetic root segment.
     breadcrumb: renderBreadcrumb([{ label: assembly.name }]),
     heading: `# ${assembly.name}`,
-    header: renderOverviewHeader({ kind: 'Package', stability: assembly.docs?.stability }),
+    header,
     body: [`> Version ${assembly.version}`, '', assembly.description ?? '', ''],
   });
   lines.push(...renderSeparateInstallAlert(assembly));

@@ -803,8 +803,8 @@ test.describe('overview page header', () => {
   });
 
   test('the breadcrumb trail starts at the title\'s left edge, on a type page and an overview', async ({ page }) => {
-    // The bar used to end in the star's mount point, pushed to the trailing
-    // edge; with the bar holding the trail alone, nothing may push the trail.
+    // The bar holds the trail alone, so nothing in it may push the trail off
+    // the title's left edge.
     for (const path of [QUEUE_PAGE, SQS_OVERVIEW_PAGE, CODESTAR_OVERVIEW]) {
       await page.goto(path);
       const trail = (await page.locator('.breadcrumb-trail').boundingBox())!;

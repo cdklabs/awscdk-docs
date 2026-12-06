@@ -138,7 +138,7 @@ pre.signature {
     min-height: 44px;
   }
 
-  /* Icon-only favorite star: the overview breadcrumb bar; the type page chip row overrides it below */
+  /* Icon-only favorite star in its standalone doc-before placement; the chip row overrides it below */
   .favorite-star-button {
     min-height: 44px;
     min-width: 44px;
@@ -151,8 +151,7 @@ pre.signature {
      inside a 1.5px edge, so 7.5px above and below reaches 44px; 0 to the sides
      keeps the areas apart across the row's 8px gap, so the options and star
      targets are 32px wide, above the 24px minimum but not a 44x44 box. The
-     same pills on guide pages and the overview breadcrumb bar keep the 44px
-     boxes above. */
+     same pills in the doc-before slot keep the 44px boxes above. */
   .vp-doc .type-actions .copy-markdown-main,
   .vp-doc .type-actions .copy-markdown-options,
   .vp-doc .type-actions .favorite-star-button {
@@ -214,7 +213,7 @@ pre.signature {
  * to the full row width, which is what forces the wrap.
  * ------------------------------------------------------------------ */
 @media (max-width: 767px) {
-  /* Scoped to the type page title, like its desktop rule. */
+  /* Scoped to the title a header block follows, like its desktop rule. */
   .vp-doc h1:has(+ .type-header) {
     font-size: 32px;
     line-height: 1.1;
