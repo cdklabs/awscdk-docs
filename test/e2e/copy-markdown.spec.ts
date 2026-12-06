@@ -332,6 +332,49 @@ test.describe('Copy Markdown control', () => {
     });
   }
 
+  for (const width of [1280, 375]) {
+    test(`the standalone button keeps its height and the label its place in every state at ${width}px`, async ({
+      page,
+    }) => {
+      const overviewTwin = SQS_OVERVIEW_PAGE.replace(/\.html$/, '.md');
+      await page.setViewportSize({ width, height: 900 });
+      let fail = false;
+      await page.route(`**${overviewTwin}`, (route) =>
+        fail ? route.fulfill({ status: 404, body: 'missing' }) : route.continue(),
+      );
+      await open(page, SQS_OVERVIEW_PAGE);
+      await expect(page.locator('.copy-markdown')).toHaveClass(/standalone/);
+      const copy = page.locator('.copy-markdown-main');
+      const label = copy.locator('.copy-markdown-label');
+      const measure = async () => {
+        const main = (await copy.boundingBox())!;
+        const text = await label.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el.firstChild ?? el);
+          const box = range.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom };
+        });
+        return { height: main.height, top: text.top - main.y, bottom: main.y + main.height - text.bottom };
+      };
+      const idle = await measure();
+      // The label is centered top to bottom, as the inline text was before.
+      // (within the font's own ascent and descent difference).
+      expect(Math.abs(idle.top - idle.bottom)).toBeLessThan(3);
+      await copy.click();
+      await expect(copy).toHaveText('Copied');
+      const copied = await measure();
+      await expect(copy).toHaveText('Copy Markdown', { timeout: 5_000 });
+      fail = true;
+      await copy.click();
+      await expect(copy).toHaveText('Copy failed');
+      const failed = await measure();
+      for (const state of [copied, failed]) {
+        expect(Math.abs(state.height - idle.height)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.top - idle.top)).toBeLessThanOrEqual(0.5);
+      }
+    });
+  }
+
   test('the options menu follows the keyboard contract', async ({ page }) => {
     await open(page);
     const options = page.getByRole('button', { name: 'More Markdown options' });
