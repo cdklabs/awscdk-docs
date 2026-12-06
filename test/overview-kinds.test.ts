@@ -7,7 +7,8 @@ import { CONTENT_REVISED_DATE } from '../src/page-history.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 // Docgen ends every page's frontmatter with a stable Pagefind `date`; no ledger here, so the site-wide revision.
-const OUTLINE_OFF = `---\noutline: false\ndate: "${CONTENT_REVISED_DATE}T00:00:00.000Z"\n---\n\n`;
+// List-only and generated overviews hide the outline; every overview has the type page header chip row.
+const OUTLINE_OFF = `---\noutline: false\ntypeHeader: true\ndate: "${CONTENT_REVISED_DATE}T00:00:00.000Z"\n---\n\n`;
 
 // Small assemblies only: the four overview kinds are a rendering decision,
 // and running them over aws-cdk-lib would add minutes for no extra signal

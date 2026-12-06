@@ -21,7 +21,7 @@ import { escapeVueText, removeAll } from './escape.js';
 import { FENCE_LANG, withoutLiteralsAndComments } from './examples.js';
 import { codeFence, mapProse, tokenizeFences } from './fences.js';
 import { injectBadges } from './freshness.js';
-import { BreadcrumbSegment, renderBreadcrumb, renderTypeHeader } from './header.js';
+import { BreadcrumbSegment, renderBreadcrumb, renderOverviewHeader, renderTypeHeader } from './header.js';
 import {
   addedInBadge,
   emptyLedger,
@@ -659,6 +659,7 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
             packages: documentedPackages,
           }),
         breadcrumb,
+        header: renderOverviewHeader({ kind: 'Module', stability: assembly.docs?.stability }),
       });
       // `kind:overview` lets the search client pin this page for a query that names the service.
       const filters = searchFilterHtml({ module: searchModule(assembly.name, sub), kind: OVERVIEW_SEARCH_KIND });
@@ -722,6 +723,7 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
         packages: documentedPackages,
         // Anchored at the module itself, with no synthetic root segment above it — same trail scheme as type pages.
         breadcrumb: renderBreadcrumb([{ label: assembly.name }]),
+        header: renderOverviewHeader({ kind: 'Package', stability: assembly.docs?.stability }),
         // The documented version is a fact the README cannot carry, so it is emitted here. The assembly description
         // is not: the README's own opening prose says the same thing at length, directly below.
         preamble: [`> Version ${assembly.version}`, '', ...renderSeparateInstallAlert(assembly)],
@@ -1065,13 +1067,13 @@ function renderSeparateInstallAlert(assembly: spec.Assembly): string[] {
 }
 
 /**
- * YAML frontmatter that hides VitePress's right-hand "On this page" outline — applied ONLY where the outline merely
+ * `outline: false` hides VitePress's right-hand "On this page" outline — applied ONLY where the outline merely
  * mirrors the navigation the left sidebar already provides: module index pages (`## Submodules` / `## Types`) and
  * list-only submodule pages. README-backed pages keep their outline: their README section headings are quick
- * navigation the sidebar does not cover. `outline: false` is VitePress's per-page toggle; the aside column itself is
- * kept (no `aside: false`) so these pages keep the same content width as every other page.
+ * navigation the sidebar does not cover. It is VitePress's per-page toggle; the aside column itself is kept (no
+ * `aside: false`) so these pages keep the same content width as every other page.
  */
-const OVERVIEW_FRONTMATTER = ['---', 'outline: false', '---', ''];
+const OUTLINE_OFF = 'outline: false';
 
 /**
  * Frontmatter for a type page: the bare type name as an explicit title, then the upstream source file the page's
@@ -1136,6 +1138,7 @@ function overviewPage(parts: {
   frontmatter?: readonly string[];
   breadcrumb?: readonly string[];
   heading: string;
+  header?: readonly string[];
   body?: readonly string[];
 }): string[] {
   return [
@@ -1143,6 +1146,7 @@ function overviewPage(parts: {
     ...(parts.breadcrumb ?? []),
     parts.heading,
     '',
+    ...(parts.header ?? []),
     ...(parts.body ?? []),
   ];
 }
@@ -1153,12 +1157,12 @@ function renderModuleIndex(
   submodules: string[],
 ): string {
   const lines = overviewPage({
-    frontmatter: OVERVIEW_FRONTMATTER,
+    frontmatter: overviewFrontmatter([OUTLINE_OFF, 'typeHeader: true']),
     // Breadcrumb bar, rendered above the H1 like the type pages'. The trail is anchored at the module itself, with
-    // no synthetic root segment. The bar is still emitted for a single-segment trail because it hosts the
-    // `breadcrumb-fav` mount point the favorite star teleports into.
+    // no synthetic root segment.
     breadcrumb: renderBreadcrumb([{ label: assembly.name }]),
     heading: `# ${assembly.name}`,
+    header: renderOverviewHeader({ kind: 'Package', stability: assembly.docs?.stability }),
     body: [`> Version ${assembly.version}`, '', assembly.description ?? '', ''],
   });
   lines.push(...renderSeparateInstallAlert(assembly));
@@ -1215,6 +1219,11 @@ export interface OverviewPageOptions {
   readonly readme?: string;
   /** Pre-rendered breadcrumb, emitted above the H1. */
   readonly breadcrumb?: string[];
+  /**
+   * Pre-rendered chip row ({@link renderOverviewHeader}), emitted directly under the H1. A page that has one says so
+   * with `typeHeader: true` in its frontmatter, so the page actions render in the row from the first paint.
+   */
+  readonly header?: string[];
   readonly examples?: ReadmeExampleOptions;
   /**
    * Markdown emitted directly after the H1, above the README body — for
@@ -1280,13 +1289,15 @@ export function overviewReadme(
  * survives fence-aware escaping and still reaches Vue.
  */
 export function renderOverviewPage(options: OverviewPageOptions): string {
-  const { title, types, breadcrumb = [], examples, preamble = [], sections = [] } = options;
+  const { title, types, breadcrumb = [], header = [], examples, preamble = [], sections = [] } = options;
+  const headerKey = header.length > 0 ? ['typeHeader: true'] : [];
   const body = options.readme ? prepareReadme(options.readme, options.packages) : '';
   if (!body) {
     return overviewPage({
-      frontmatter: overviewFrontmatter(['outline: false', ...upstreamKey(options.upstreamEditUrl)]),
+      frontmatter: overviewFrontmatter([OUTLINE_OFF, ...headerKey, ...upstreamKey(options.upstreamEditUrl)]),
       breadcrumb,
       heading: `# ${title}`,
+      header,
       // No `## Types` section here, so the kind groups are the page's second-level headings.
       body: [...preamble, ...sections, ...renderTypeList(types, 2), ''],
     }).join('\n');
@@ -1301,9 +1312,10 @@ export function renderOverviewPage(options: OverviewPageOptions): string {
   // H1 is still the first heading, so it remains the page title. No outline-off frontmatter here: README-backed
   // pages keep the right-hand quick nav.
   const lines: string[] = overviewPage({
-    frontmatter: overviewFrontmatter([...upstreamKey(options.upstreamEditUrl)]),
+    frontmatter: overviewFrontmatter([...headerKey, ...upstreamKey(options.upstreamEditUrl)]),
     breadcrumb,
     heading,
+    header,
   });
   // Above the README body: a packaging/stability caveat is worthless below
   // a README that opens with its own install instructions.

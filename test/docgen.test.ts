@@ -17,7 +17,8 @@ const OUTLINE_OFF = '---\noutline: false\n---\n\n';
 // Every page docgen writes ends its frontmatter with a stable Pagefind `date`; this suite passes no ledger, so it
 // is the site-wide content revision.
 const DATE_KEY = `date: "${CONTENT_REVISED_DATE}T00:00:00.000Z"\n`;
-const WRITTEN_OUTLINE_OFF = `---\noutline: false\n${DATE_KEY}---\n\n`;
+// A list-only overview hides the outline, and like every overview it says it has a type page header chip row.
+const WRITTEN_OUTLINE_OFF = `---\noutline: false\ntypeHeader: true\n${DATE_KEY}---\n\n`;
 
 /** The `outlineMembers` frontmatter of a generated type page, or undefined when the page has none. */
 function frontmatterMembers(page: string): OutlineMembers | undefined {
@@ -780,6 +781,34 @@ describe('docgen generation', () => {
     expect(page).toContain('<div class="type-list">');
   });
 
+  test('module and package overviews carry the type page chip row directly under their H1', () => {
+    const read = (name: string) => readFileSync(join(outDir, 'docs', name), 'utf-8');
+    // The H1, a blank line, then the header block: the rule that gives a type page its 42px title keys on that.
+    const underH1 = (page: string) => {
+      const lines = page.split('\n');
+      const h1 = lines.findIndex((l) => l.startsWith('# '));
+      return { h1: lines[h1], next: lines[h1 + 2] };
+    };
+    const s3 = read('aws-cdk-lib.aws_s3-readme.md');
+    expect(s3).toMatch(/^---\n(?:.*\n)*?typeHeader: true\n/);
+    expect(underH1(s3).next).toBe('<div class="type-header">');
+    expect(s3).toContain('<span class="type-chip type-chip-kind">Module</span> '
+      + '<span class="type-chip type-chip-stability type-chip-stable">Stable</span>');
+    // The README's own heading stays the title.
+    expect(underH1(s3).h1).not.toBe('# aws-cdk-lib.aws_s3');
+
+    const root = read('aws-cdk-lib-readme.md');
+    expect(underH1(root).next).toBe('<div class="type-header">');
+    expect(root).toContain('<span class="type-chip type-chip-kind">Package</span>');
+    // The version line sits under the divider, after the header block closes.
+    expect(root.indexOf('> Version ')).toBeGreaterThan(root.indexOf('<div class="type-header-row"'));
+
+    // The list-only variant takes the same header under the module name.
+    const listOnly = read('aws-cdk-lib.aws_cloudfront.experimental-readme.md');
+    expect(underH1(listOnly)).toEqual({ h1: '# aws-cdk-lib.aws_cloudfront.experimental', next: '<div class="type-header">' });
+    expect(listOnly).toContain('<span class="type-chip type-chip-kind">Module</span>');
+  });
+
   test('overview breadcrumbs are anchored at the module, not a synthetic root', () => {
     // Module overview: the trail is the package alone, unlinked. An
     // `AWS CDK API` segment would point at the /v2/ modules index, which
@@ -787,11 +816,9 @@ describe('docgen generation', () => {
     const cdkIndex = readFileSync(join(outDir, 'docs', 'aws-cdk-lib-readme.md'), 'utf-8');
     expect(cdkIndex).not.toContain('AWS CDK API');
     expect(cdkIndex).toContain('<strong>aws-cdk-lib</strong>');
-    // The bar itself survives a single-segment trail: it hosts the
-    // `breadcrumb-fav` mount point FavoriteStar teleports into, so
-    // dropping it would silently remove the star from overview pages.
+    // The bar survives a single-segment trail, and holds the trail alone: the star sits in the chip row.
     expect(cdkIndex).toMatch(/<nav class="type-breadcrumb"[^>]*data-pagefind-ignore>/);
-    expect(cdkIndex).toContain('<span class="breadcrumb-fav"></span>');
+    expect(cdkIndex).not.toContain('breadcrumb-fav');
     // README-backed submodule overview: package linked, submodule plain,
     // and the trail sits OUTSIDE the v-pre container so its links render.
     const s3Page = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3-readme.md'), 'utf-8');
@@ -925,7 +952,7 @@ describe('docgen generation', () => {
     // which is not a file a reader can fix a typo in.
     const s3 = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3-readme.md'), 'utf-8');
     expect(s3.startsWith(
-      `---\nupstreamEditUrl: "https://github.com/aws/aws-cdk/blob/HEAD/packages/aws-cdk-lib/aws-s3/README.md"\n${DATE_KEY}---\n`,
+      `---\ntypeHeader: true\nupstreamEditUrl: "https://github.com/aws/aws-cdk/blob/HEAD/packages/aws-cdk-lib/aws-s3/README.md"\n${DATE_KEY}---\n`,
     )).toBe(true);
 
     // The package root's own README, same mechanism.
@@ -999,7 +1026,7 @@ describe('docgen generation', () => {
         expect(end + 5).toBeLessThan(crumb);
         const block = page.slice(4, end);
         for (const key of block.split('\n').filter(Boolean)) {
-          expect(key).toMatch(/^(outline: false|upstreamEditUrl: ".*"|date: ".*")$/);
+          expect(key).toMatch(/^(outline: false|typeHeader: true|upstreamEditUrl: ".*"|date: ".*")$/);
         }
       }
     }

@@ -1,6 +1,6 @@
-<!-- "Copy Markdown" split button (a labeled region, so landmark navigation reaches it). On a type page it
-     teleports into the `type-action-copy` mount point of the docgen-emitted chip row, beside the favorite star;
-     every other API page keeps the doc-before slot at the top of the page. On a page whose frontmatter says it has
+<!-- "Copy Markdown" split button (a labeled region, so landmark navigation reaches it). On a type page or a module
+     or package overview it teleports into the `type-action-copy` mount point of the docgen-emitted chip row, beside
+     the favorite star; every other page keeps the doc-before slot at the top of the page. On a page whose frontmatter says it has
      a chip row, the control waits in `doc-before` taking no space until that mount point resolves, so it never
      paints in the fallback placement and then jumps, while the served HTML still carries the link to the twin for
      an agent or crawler that reads the markup without running JavaScript. The main button copies the page's

@@ -1,10 +1,9 @@
 <!--
   Star/unstar toggle for API pages. An icon-only button with hover text that
   teleports into the `type-action-fav` mount point of the docgen-emitted chip
-  row, so the star sits with the page's other actions. An API page with no chip
-  row of its own — a module or submodule overview — keeps the `breadcrumb-fav`
-  spot in its breadcrumb bar, and a page with neither keeps the standalone
-  doc-before placement. A page whose frontmatter says it has a chip row renders
+  row, so the star sits with the page's other actions. Every type page and
+  every module or package overview has that row; a page without one keeps the
+  standalone doc-before placement. A page whose frontmatter says it has a chip row renders
   nothing until that mount point resolves, so the star never paints in a
   fallback placement and then jumps. State is read in onMounted so the
   SSG-rendered markup never mismatches hydration.
@@ -47,11 +46,7 @@ function resolveTarget(): void {
   const row = document.querySelector<HTMLElement>(
     ".vp-doc .type-header-row .type-action-fav"
   );
-  barTarget.value =
-    row ??
-    document.querySelector<HTMLElement>(
-      ".vp-doc .type-breadcrumb .breadcrumb-fav"
-    );
+  barTarget.value = row;
   inRow.value = row !== null;
 }
 onContentUpdated(resolveTarget);
@@ -91,7 +86,7 @@ function toggle(): void {
   >
     <span
       class="favorite-star"
-      :class="inRow ? 'in-row' : barTarget ? 'in-bar' : 'standalone'"
+      :class="inRow ? 'in-row' : 'standalone'"
     >
       <button
         type="button"

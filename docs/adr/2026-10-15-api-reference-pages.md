@@ -189,12 +189,10 @@ correct under the multi-language URL scheme
 ([multi-language](./2026-10-15-multi-language.md)).
 
 The favorite star is an icon-only button that `<Teleport>`s into whichever
-mount the page offers. A type page carries a chip row, so the star goes to its
-`type-action-fav` spot beside Copy Markdown
-([chip row](./2026-11-26-type-page-header-chip-row.md)); a module or submodule
-overview has no row, so the star goes to the `breadcrumb-fav` spot the
-breadcrumb bar emits and shares that row. The target is re-resolved on
-`onContentUpdated`, and a page offering neither mount leaves the Teleport
+mount the page offers. A type page and a module or package overview carry a
+chip row, so the star goes to its `type-action-fav` spot beside Copy Markdown
+([chip row](./2026-11-26-type-page-header-chip-row.md)). The target is
+re-resolved on `onContentUpdated`, and a page without a row leaves the Teleport
 disabled, which keeps the star in its standalone `doc-before` placement.
 
 ### One type-hierarchy block: every relation as a row

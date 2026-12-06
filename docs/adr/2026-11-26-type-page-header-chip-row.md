@@ -105,10 +105,22 @@ and the label to 600, and each pill reaches 44px tall through a transparent
 overlay outside its painted box, the way the linking stability chip does. The
 overlay adds height only: Copy Markdown keeps its own width floor, and ▾ and the
 star stay 32px wide, above the 24px minimum target size but below a 44×44 box,
-with the 8px row gap keeping the areas apart. An API page with no chip row — a
-module or submodule overview — keeps the placements it had: the star in the
-breadcrumb bar's `breadcrumb-fav`, Copy Markdown in the `doc-before` slot, both
-at the 44px box on phones.
+with the 8px row gap keeping the areas apart. An API page with no chip row,
+such as the `/v2/` landing page, keeps Copy Markdown and the star in the
+`doc-before` slot, both at the 44px box on phones.
+
+**Module and package overviews take the same header.** A submodule overview
+(`aws_sqs`) and a package overview (`aws-cdk-lib`, an alpha package) emit the
+same block under their H1, built by the same docgen function as a type page's,
+so the title, row, chips, pills and divider measure the same. The kind chip is
+the neutral **Module** or **Package**; the stability chip is the package's
+jsii stability, which a submodule inherits because jsii records none for it. A
+package with no stability shows the kind chip alone. The H1 stays the README's
+own first heading, or the module name when there is no README, so the page
+title, search title and outline read as before. The package overview's
+`Version` line and separate-install alert follow the divider. The
+`breadcrumb-fav` mount point is gone: no page uses it any more.
+([#391](https://github.com/cdklabs/awscdk-docs/issues/391))
 
 **The breadcrumb becomes plain text with drawn separators.** Body typeface,
 14px, no fill and no box. The real `.` joins stay in the DOM wrapped in a
@@ -155,8 +167,8 @@ an unscoped rule would restyle module overviews and authored pages too.
   181,970 B (+3,551). On the fixture that nets raw `dist` 45,265,959 to
   45,282,069 B (+0.04%) and the deploy zip 4,645,588 to 4,638,740 B (-0.15%).
   The corpus carries 29,154 type pages: `docs:generate` writes 29,892 pages
-  under `docs/v2/docs`, of which 738 are `-readme.md` module overviews, which
-  have no chip row. Extrapolating the per-page figures alone over those 29,154
+  under `docs/v2/docs`, of which 738 are `-readme.md` module overviews (which
+  had no chip row at the time of this measurement). Extrapolating the per-page figures alone over those 29,154
   gives about +12.9 MiB of HTML, +7.8 MiB of full chunks and -11.2 MiB of lean
   chunks, that last figure an upper bound: no fixture page carries an `Added in`
   badge, and a page that does still loads `<Badge>`. The
@@ -173,10 +185,9 @@ an unscoped rule would restyle module overviews and authored pages too.
   know at server-render time whether a row is coming. The empty actions box
   reserves the pills' height, so the row's height is final from the first
   paint.
-- Module and submodule overviews render the same breadcrumb, so they take its
-  restyle: the collapsed join dots and the CSS chevrons. What they keep is
-  their action placements, Copy Markdown in `doc-before` and the star in
-  `breadcrumb-fav`, because they have no chip row to teleport into.
+- Module and package overviews render the same breadcrumb and the same chip
+  row, so their actions teleport into the row as a type page's do, and their
+  Markdown twin states `Module · Stable` or `Package · Experimental`.
 - The stability chip is a third place stability appears on an alpha type page,
   alongside the banner and the metadata row. That repetition is accepted: the
   chip is what a scanning reader sees, and the banner is what a reader who

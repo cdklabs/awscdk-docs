@@ -55,8 +55,6 @@ const PAGE = [
   '',
   '<span class="breadcrumb-trail">[aws-cdk-lib](/v2/docs/aws-cdk-lib-readme).aws_s3.Bucket</span>',
   '',
-  '<span class="breadcrumb-fav"></span>',
-  '',
   '</nav>',
   '',
   `${BUCKET_H1} <Badge type="tip" class="api-badge" text="Added in v2.200.0" />`,

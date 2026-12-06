@@ -111,23 +111,23 @@ test.describe('favorite pages', () => {
     await page.goto(TOPIC_PAGE);
     const inRow = await starMetrics(page);
 
+    // A module overview has the same row, so its star is the same pill.
     await page.goto(SQS_OVERVIEW_PAGE);
-    const inBar = await starMetrics(page);
+    const overview = await starMetrics(page);
 
     await page.goto('/v2/');
     const standalone = await starMetrics(page);
 
-    for (const metrics of [inRow, inBar]) {
+    for (const metrics of [inRow, overview]) {
       expect(metrics.fontFamily).toBe(standalone.fontFamily);
       expect(metrics.inkHeight).toBeCloseTo(standalone.inkHeight, 1);
     }
-    // The two compact placements render at one size.
-    expect(inBar.width).toBeCloseTo(standalone.width, 1);
-    expect(inBar.height).toBeCloseTo(standalone.height, 1);
-    // ...and the pill is taller, which is the point of the row treatment.
-    expect(inRow.height).toBeGreaterThan(inBar.height);
+    expect(overview.width).toBeCloseTo(inRow.width, 1);
+    expect(overview.height).toBeCloseTo(inRow.height, 1);
+    // ...and the pill is taller than the compact placement, which is the point of the row treatment.
+    expect(inRow.height).toBeGreaterThan(standalone.height);
 
-    for (const metrics of [inRow, inBar, standalone]) {
+    for (const metrics of [inRow, overview, standalone]) {
       expect(metrics.width).toBeGreaterThanOrEqual(24);
       expect(metrics.height).toBeGreaterThanOrEqual(24);
       expect(metrics.width).toBeCloseTo(metrics.height, 1);
@@ -164,9 +164,9 @@ test.describe('favorite pages', () => {
     await expect(page.locator('.favorite-star-button')).toHaveCount(1);
   });
 
-  test('a client-side navigation to an overview hands the star back to the breadcrumb bar', async ({ page }) => {
+  test('a client-side navigation to an overview re-finds the overview\'s own chip row', async ({ page }) => {
     // The row the star was teleported into no longer exists on the new page,
-    // so the mount has to be re-resolved to `breadcrumb-fav`. Until that
+    // so the mount has to be re-resolved to the overview's row. Until that
     // happens the Teleport still points at a removed span, which no assertion
     // on the type page can see.
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -175,14 +175,13 @@ test.describe('favorite pages', () => {
 
     await page.locator('.type-breadcrumb a').last().click();
     await expect(page.locator('.vp-doc h1')).toHaveText(/Construct Library/);
-    await expect(page.locator('.type-header-row')).toHaveCount(0);
+    await expect(page.locator('.type-header-row')).toHaveCount(1);
 
-    const star = page.locator('.type-breadcrumb .breadcrumb-fav .favorite-star-button');
+    const star = page.locator('.type-header-row .type-action-fav .favorite-star-button');
     await expect(star).toBeVisible();
     await expect(page.locator('.favorite-star-button')).toHaveCount(1);
-    // And it is styled for the bar it landed in, not still for the row.
-    await expect(page.locator('.favorite-star')).toHaveClass(/in-bar/);
-    await expect(page.locator('.favorite-star')).not.toHaveClass(/in-row/);
+    await expect(page.locator('.favorite-star')).toHaveClass(/in-row/);
+    await expect(page.locator('.type-breadcrumb .favorite-star')).toHaveCount(0);
   });
 
   test('the star keeps a 44px-tall target on a narrow viewport', async ({
@@ -201,11 +200,9 @@ test.describe('favorite pages', () => {
     });
     expect(overlay).toEqual({ position: 'absolute', top: '-7.5px', bottom: '-7.5px' });
 
-    // In the breadcrumb bar of an overview the box itself is the target.
+    // An overview's star sits in the same row and measures the same.
     await page.goto(SNS_OVERVIEW_PAGE);
-    const bar = await starMetrics(page);
-    expect(bar.width).toBeGreaterThanOrEqual(44);
-    expect(bar.height).toBeGreaterThanOrEqual(44);
+    expect(await starMetrics(page)).toEqual(metrics);
   });
 
   test('more than twenty pages can be favorited, with no cap message', async ({ page }) => {
@@ -350,33 +347,31 @@ test.describe('favorite pages', () => {
     await expect(page.locator('.favorites-section')).toHaveCount(0);
   });
 
-  // Submodule overview pages carry the docgen breadcrumb bar too, so the
+  // Submodule overview pages carry the type page chip row too, so the
   // star must teleport into it there — not fall back to the standalone
   // doc-before placement — and still toggle correctly.
-  test('the star teleports into the breadcrumb bar on a submodule overview page and toggles', async ({ page }) => {
+  test('the star teleports into the chip row on a submodule overview page and toggles', async ({ page }) => {
     await page.goto(SQS_OVERVIEW_PAGE);
 
-    // The overview page emits the shared breadcrumb bar with its
-    // `breadcrumb-fav` mount point, and the star lands inside it.
-    await expect(page.locator('.vp-doc .type-breadcrumb .breadcrumb-fav')).toHaveCount(1);
-    const star = page.locator('.type-breadcrumb .favorite-star-button');
+    await expect(page.locator('.vp-doc .type-header-row .type-action-fav')).toHaveCount(1);
+    const star = page.locator('.type-header-row .favorite-star-button');
     await expect(star).toBeVisible();
     await expect(star).toHaveAttribute('aria-pressed', 'false');
     // Exactly one star on the page: teleported, not duplicated by the
     // doc-before fallback.
     await expect(page.locator('.favorite-star-button')).toHaveCount(1);
 
-    // Starring from the breadcrumb bar works and persists.
+    // Starring from the row works and persists.
     await star.click();
     await expect(star).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.favorites-section .favorites-link')).toHaveCount(1);
 
     await page.reload();
-    await expect(page.locator('.type-breadcrumb .favorite-star-button')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.type-header-row .favorite-star-button')).toHaveAttribute('aria-pressed', 'true');
 
     // Unstarring from the same placement clears it.
-    await page.locator('.type-breadcrumb .favorite-star-button').click();
-    await expect(page.locator('.type-breadcrumb .favorite-star-button')).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('.type-header-row .favorite-star-button').click();
+    await expect(page.locator('.type-header-row .favorite-star-button')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('.favorites-section')).toHaveCount(0);
   });
 });

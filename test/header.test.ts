@@ -1,5 +1,5 @@
 import * as spec from '@jsii/spec';
-import { renderTypeHeader, renderTypeHeaderFor, renderBreadcrumb } from '../src/docgen/header.js';
+import { renderOverviewHeader, renderTypeHeader, renderTypeHeaderFor, renderBreadcrumb } from '../src/docgen/header.js';
 
 describe('type page header bar', () => {
   beforeEach(() => {
@@ -38,15 +38,13 @@ describe('type page header bar', () => {
     expect(block).toMatch(/<\/nav>\n$/);
   });
 
-  test('breadcrumb bar carries the favorite mount point', () => {
+  test('breadcrumb bar holds the trail alone, with no favorite mount point', () => {
     const block = renderBreadcrumb([
       { label: 'aws-cdk-lib', link: '/api/modules/ts/aws-cdk-lib/' },
       { label: 'Bucket' },
     ]).join('\n');
-    // The theme's FavoriteStar teleports its icon-only button in here,
-    // so breadcrumb and favorite share one bar instead of two rows.
-    expect(block).toContain('<span class="breadcrumb-fav"></span>');
-    expect(block.indexOf('breadcrumb-fav')).toBeGreaterThan(block.indexOf('<strong>Bucket</strong>'));
+    // Every API page carries a chip row now, and the star sits there.
+    expect(block).not.toContain('breadcrumb-fav');
   });
 
   test('an unlinked ancestor renders plain, only the current page renders bold', () => {
@@ -343,5 +341,38 @@ describe('type page header', () => {
     const tagged = { name: 'T', fqn: 'pkg.T', docs: { stability: spec.Stability.Stable } } as unknown as spec.Type;
     expect(renderTypeHeaderFor(untagged, assembly, kind).join('\n')).toContain('type-chip-experimental');
     expect(renderTypeHeaderFor(tagged, assembly, kind).join('\n')).toContain('type-chip-stable');
+  });
+});
+
+describe('overview page header', () => {
+  beforeEach(() => {
+    delete process.env.DOCS_BASE;
+  });
+
+  test('is the type page block under the H1, byte for byte, with no H1 of its own', () => {
+    const overview = renderOverviewHeader({ kind: 'Module', stability: spec.Stability.Stable });
+    const type = renderTypeHeader({ name: 'X', kind: { text: 'Module' }, stability: 'stable' });
+    // The type header is its H1, a blank line, then the same block: one builder for both page kinds.
+    expect(type.slice(2)).toEqual(overview);
+    expect(overview.some((l) => l.startsWith('#'))).toBe(false);
+  });
+
+  test('a module states Module with the neutral kind chip and its package stability', () => {
+    const block = renderOverviewHeader({ kind: 'Module', stability: spec.Stability.Stable }).join('\n');
+    expect(block).toContain('<span class="type-chip type-chip-kind">Module</span>');
+    expect(block).toContain('<span class="type-chip type-chip-stability type-chip-stable">Stable</span>');
+    expect(block).toContain('<span class="type-action-copy"></span><span class="type-action-fav"></span>');
+  });
+
+  test('an experimental package links its chip to the stability page', () => {
+    const block = renderOverviewHeader({ kind: 'Package', stability: spec.Stability.Experimental }).join('\n');
+    expect(block).toContain('<span class="type-chip type-chip-kind">Package</span>');
+    expect(block).toMatch(/<a class="type-chip type-chip-stability type-chip-experimental" href="[^"]+">Experimental<\/a>/);
+  });
+
+  test('a package with no stability shows the kind chip alone', () => {
+    const block = renderOverviewHeader({ kind: 'Package' }).join('\n');
+    expect(block).toContain('type-chip-kind');
+    expect(block).not.toContain('type-chip-stability');
   });
 });

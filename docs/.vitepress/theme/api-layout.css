@@ -157,12 +157,6 @@
   font-size: 14px;
 }
 
-.breadcrumb-fav {
-  display: inline-flex;
-  align-items: center;
-  vertical-align: middle;
-}
-
 /* The title carries the type name alone. Its kind and stability are chips of
    the row below, so the heading is the one thing a reader scanned for.
 

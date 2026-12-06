@@ -10,19 +10,20 @@ test.describe('mobile viewport: drawer and tap targets', () => {
 
   const MIN_TAP = 44;
 
-  test('the breadcrumb favorite star is a 44px tap target', async ({ page }) => {
-    // The overview keeps the star in the breadcrumb bar; on a type page it sits
-    // in the chip row at 32px and reaches 44px through an overlay instead.
+  test('the overview favorite star is a 44px tap target', async ({ page }) => {
+    // The overview's star sits in the chip row, like a type page's: a 32px
+    // square that reaches 44px through a transparent overlay above and below.
     await page.goto(SNS_OVERVIEW_PAGE);
 
-    const star = page.locator('.breadcrumb-fav .favorite-star-button').first();
+    const star = page.locator('.type-header-row .favorite-star-button').first();
     await expect(star).toBeVisible();
     const box = await star.boundingBox();
     expect(box).not.toBeNull();
-    // Both dimensions come from the min-* pair: the icon's natural box is
-    // smaller, so this fails if either declaration is removed.
-    expect(box!.width).toBeGreaterThanOrEqual(MIN_TAP);
-    expect(box!.height).toBeGreaterThanOrEqual(MIN_TAP);
+    const overlay = await star.evaluate((el) => {
+      const style = getComputedStyle(el, '::before');
+      return parseFloat(style.top) * -1 + parseFloat(style.bottom) * -1;
+    });
+    expect(box!.height + overlay).toBeGreaterThanOrEqual(MIN_TAP);
   });
 
   test('the sidebar drawer opens, closes, and its rows are 44px tall', async ({ page }) => {
