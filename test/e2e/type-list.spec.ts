@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { SNS_OVERVIEW_PAGE, SQS_OVERVIEW_PAGE } from './fixture.js';
+import { REGION_INFO_OVERVIEW_PAGE, SNS_OVERVIEW_PAGE, SQS_OVERVIEW_PAGE } from './fixture.js';
 
 // The module Types section is a list grouped by kind (ADR 2026-10-15-api-reference-pages, "Module type list").
 // Entries wrap at any width and never run past the page body. Geometry is the only honest gate for that, so every
@@ -38,7 +38,8 @@ async function overflow(page: Page): Promise<{ wide: string[]; scrolls: boolean 
   });
 }
 
-for (const url of [SQS_OVERVIEW_PAGE, SNS_OVERVIEW_PAGE]) {
+// The region_info overview holds a deprecated entry, whose struck name and second chip must wrap too.
+for (const url of [SQS_OVERVIEW_PAGE, SNS_OVERVIEW_PAGE, REGION_INFO_OVERVIEW_PAGE]) {
   test.describe(`type list on ${url}`, () => {
     for (const density of DENSITIES) {
       for (const width of WIDTHS) {

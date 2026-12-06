@@ -54,4 +54,6 @@ markup.
   `region_info.FactName` (a deprecated member, `servicePrincipal`, on a type
   that is not deprecated) and the `region_info` README type list, for
   `test/e2e/deprecation-marks.spec.ts`.
-- The search index is unchanged.
+- Type pages index the same text as before. A module overview's type list now
+  also indexes the word "Deprecated" after each deprecated type's kind chip, as
+  it already indexes the kind chip.

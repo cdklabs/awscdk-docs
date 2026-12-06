@@ -24,9 +24,14 @@ export const NESTED_TYPE_PAGE = '/v2/docs/aws-cdk-lib.aws_sns.CfnTopic.Subscript
 export const QUEUE_GRANTS_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.QueueGrants.html';
 /**
  * A type whose OWN stability is `deprecated`, inside a stable package: its header strikes the title, chips
- * `Deprecated` and carries the reason as a note. The fixture keeps `region-info` for this one page.
+ * `Deprecated` and carries the reason as a note. The fixture keeps `region-info` for this page and the two below,
+ * which the deprecation marks use.
  */
 export const DEPRECATED_TYPE_PAGE = '/v2/docs/aws-cdk-lib.region_info.Default.html';
+/** A type that is not deprecated, with a deprecated member (`servicePrincipal`): its outline entry is struck. */
+export const FACT_NAME_PAGE = '/v2/docs/aws-cdk-lib.region_info.FactName.html';
+/** A module overview whose type list holds a deprecated type (`Default`) beside types that are not. */
+export const REGION_INFO_OVERVIEW_PAGE = '/v2/docs/aws-cdk-lib.region_info-readme.html';
 /**
  * A page of a framework module that has a sidebar chunk of its own (`aws-cdk-lib.triggers`), while its row in the
  * Explorer's Framework view sits under the `aws-cdk-lib` library, whose chunk is another file.

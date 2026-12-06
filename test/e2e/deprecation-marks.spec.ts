@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { DEPRECATED_TYPE_PAGE, FACT_NAME_PAGE, REGION_INFO_OVERVIEW_PAGE } from './fixture.js';
 
 // Deprecated members and types are marked wherever they are listed, not only on their own row or page: the "On
 // this page" outline strikes a deprecated member's name, the hover tooltip and the module type list strike a
 // deprecated type's name and add a Deprecated chip. `region_info.FactName.servicePrincipal` is a deprecated member
 // of a type that is not deprecated; `region_info.Default` is a deprecated type.
-const FACT_NAME_PAGE = '/v2/docs/aws-cdk-lib.region_info.FactName.html';
-const REGION_INFO_OVERVIEW_PAGE = '/v2/docs/aws-cdk-lib.region_info-readme.html';
-const DEFAULT_LINK = 'a[href$="/aws-cdk-lib.region_info.Default.html"]';
+const DEFAULT_LINK = `a[href$="${DEPRECATED_TYPE_PAGE.slice(DEPRECATED_TYPE_PAGE.lastIndexOf('/'))}"]`;
 
 const SCHEMES = ['light', 'dark'] as const;
 
