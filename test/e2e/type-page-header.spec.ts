@@ -265,7 +265,7 @@ test.describe('type page header', () => {
       });
       expect(hovered.color, `${scheme} hover`).toBe(measured.token);
       expect(hovered.decoration, `${scheme} hover`).toBe('none');
-      // The fill darkens 6% toward the ink: #f6e8bc light, #4d2b0a dark.
+      // The fill moves 6% toward the ink: #f6e8bc light (darker), #4d2b0a dark (lighter).
       // Chrome reports a `color-mix()` result as `color(srgb r g b)` in 0..1.
       const channels = (value: string) => {
         const srgb = value.match(/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/);

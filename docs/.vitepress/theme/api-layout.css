@@ -277,8 +277,9 @@
 }
 
 /* The pseudo-class lifts this above VitePress's `.vp-doc a:hover`, which has
-   the same specificity as the resting rule. The fill darkens 6% toward the ink;
-   the label stays above 7:1 in both schemes. */
+   the same specificity as the resting rule. The fill moves 6% toward the ink
+   (darker in light, lighter in dark); the label stays above 7:1 in both
+   schemes. */
 .vp-doc a.type-chip-experimental:hover {
   background-color: color-mix(in srgb, var(--th-exp-bg), var(--th-exp-text) 6%);
   color: var(--th-exp-text);
