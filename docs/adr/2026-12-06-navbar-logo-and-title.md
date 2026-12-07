@@ -91,8 +91,9 @@ draws a visible border.
 - The bar carries the same logo as the guide and the product page, at the
   guide's height, in both color modes.
 - The home link is named "AWS CDK Reference" at every width, as it was before
-  this decision. Document titles end with "| CDK Reference", and `llms.txt`
-  starts with `# CDK Reference`.
+  this decision. Document titles still end with "| AWS CDK Reference", and
+  `llms.txt` still starts with `# AWS CDK Reference`; only the label painted
+  in the bar reads "CDK Reference".
 - The logo is 17px wider than the gray one. Phones below 390px show the logo
   without the title; browser tests hold the row at 414, 390, 375 and 320px,
   and check at 959 and 768px that the home link does not crop the logo.
@@ -115,9 +116,12 @@ draws a visible border.
   | referenced logo at `bcf5450` | 47665938809 | 710,041,527 B | 677 MB of 900 MB |
 
   Inline was +80,846,480 B against `main`, +11.4 percent, about 2.7 KB a page
-  after deflate, and more than twice the 5 percent line that
-  [API reference pages](./2026-10-15-api-reference-pages.md) sets for per-page
-  markup. The referenced logo is +462,518 B against `main`, +0.07 percent,
+  after deflate. For comparison only: that is more than twice the 5 percent
+  growth of the deployed zip at which the
+  [API reference pages](./2026-10-15-api-reference-pages.md) decision
+  reconsiders its relation rows. No decision sets a general budget for
+  per-page markup; the measured growth and the 900 MB limit of the deploy zip
+  are what decided this. The referenced logo is +462,518 B against `main`, +0.07 percent,
   about 15 bytes a page after deflate. The `bcf5450` build also holds the
   other changes of this decision, so the figure is their sum.
 - The two wordmark colors are fixed values, not theme tokens. They assume the
