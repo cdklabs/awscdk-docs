@@ -122,10 +122,10 @@ describe('landing page', () => {
         const shipped = upstream(name);
         expect(shipped.shapes).toMatch(/^<(path|circle|rect|line|polyline|polygon|ellipse) /);
         const resolved = svgParts(resolveLucideIcon(`lucide:${name}`));
-        // Same shapes and presentation as shipped, minus the sizing and class, with a lighter decorative stroke.
+        // lucide's own element, shapes and root attributes as shipped, only hidden from assistive tech.
         expect(resolved.shapes).toBe(shipped.shapes);
-        const kept = Object.entries(shipped.attrs).filter(([key]) => !['class', 'width', 'height'].includes(key));
-        expect(resolved.attrs).toEqual({ ...Object.fromEntries(kept), 'stroke-width': '1.5', 'aria-hidden': 'true' });
+        expect(resolved.attrs).toEqual({ 'aria-hidden': 'true', ...shipped.attrs });
+        expect(resolved.attrs.class).toBe(`lucide lucide-${name}`);
         expect(resolved.attrs.stroke).toBe('currentColor');
       },
     );

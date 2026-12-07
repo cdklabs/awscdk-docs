@@ -18,15 +18,18 @@ test.describe('feature card glyphs', () => {
     }
   });
 
-  test('glyphs paint with the brand color and are 24px', async ({ page }) => {
+  test('glyphs paint with the brand color, are 24px and draw the lighter stroke', async ({ page }) => {
     await page.goto('/');
     const first = page.locator('.VPFeature .icon svg').first();
     const box = await first.evaluate((el) => {
       const s = getComputedStyle(el);
-      return { color: s.color, stroke: s.stroke, width: s.width, height: s.height };
+      const shape = getComputedStyle(el.firstElementChild!);
+      return { color: s.color, stroke: s.stroke, width: s.width, height: s.height, strokeWidth: shape.strokeWidth };
     });
     expect(box.width).toBe('24px');
     expect(box.height).toBe('24px');
+    // The shapes inherit the stylesheet's stroke, not lucide's heavier default.
+    expect(box.strokeWidth).toBe('1.5px');
     // stroke="currentColor" resolves to the computed color, so the two agree
     // only when the tint went through `color`.
     expect(box.stroke).toBe(box.color);

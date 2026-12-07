@@ -7,7 +7,10 @@ import { resolve } from "node:path";
 const LUCIDE_ICON_DIR = resolve(import.meta.dirname, "../../node_modules/lucide-static/icons");
 const cache = new Map<string, string>();
 
-/** Resolves a `lucide:<name>` token to the treated inline SVG string. Throws on an unknown token. */
+/**
+ * Resolves a `lucide:<name>` token to lucide-static's own `<svg>`, hidden from assistive tech.
+ * Throws on an unknown token.
+ */
 export function resolveLucideIcon(token: string): string {
   const cached = cache.get(token);
   if (cached) {
@@ -23,14 +26,13 @@ export function resolveLucideIcon(token: string): string {
   } catch (e) {
     throw new Error(`Unknown home page feature icon "${token}": lucide-static ships no ${name}.svg`);
   }
-  const open = src.indexOf(">", src.indexOf("<svg")) + 1;
-  const geometry = src.slice(open, src.lastIndexOf("</svg>")).replace(/\s+/g, " ").trim();
-  if (!geometry) {
-    throw new Error(`Home page feature icon "${token}" resolved to empty geometry`);
+  // The element as shipped, without the file's license comment; the card text names the feature.
+  const start = src.indexOf("<svg");
+  const end = src.lastIndexOf("</svg>");
+  if (start < 0 || end < start) {
+    throw new Error(`Home page feature icon "${token}" is not an SVG document`);
   }
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
-    ` stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${geometry}</svg>`;
+  const svg = `<svg aria-hidden="true"${src.slice(start + "<svg".length, end + "</svg>".length)}`;
   cache.set(token, svg);
   return svg;
 }
