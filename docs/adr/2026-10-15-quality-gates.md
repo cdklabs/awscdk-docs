@@ -118,7 +118,7 @@ page carries thousands of nodes and far exceeds the suite's 30s default).
 - **Rules axe ships disabled are a category.** Such a rule is invisible to the default
   set regardless of threshold or page list, so reaching for one is the normal way to
   gate a criterion Lighthouse flags and the default audit does not. New rules belong in
-  the main audit (`a11y-audit.spec.ts`) through a guarded `.options()` call that enables
+  the main audit (`a11y-audit.spec.ts`) through an `.options()` call that enables
   by name — e.g. `label-content-name-mismatch` (WCAG 2.5.3). `target-size` (WCAG 2.5.8)
   currently lives in its own tagged spec (`a11y-target-size.spec.ts`); folding it into
   the audit is worth doing so a reader of the audit sees every gated rule.
@@ -126,7 +126,8 @@ page carries thousands of nodes and far exceeds the suite's 30s default).
   narrowing the threshold to critical-only, shrinking the page set, dropping the tag
   split, or using one of `AxeBuilder`'s narrowing verbs would leave the gate passing
   while covering less. An `.options()` call only enables rules: every rule entry inside
-  it is `enabled: true`. Narrowing the gate is a decision of its own, recorded here.
+  it is `enabled: true`. Nothing checks this automatically; a change that narrows the
+  gate is a decision of its own, recorded here.
 
 ### Performance gate (`docs:lighthouse`)
 
