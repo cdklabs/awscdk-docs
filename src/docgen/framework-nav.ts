@@ -12,7 +12,7 @@
  * docs/adr/2026-10-15-sidebar-navigation.md, "Framework / Services split".
  */
 
-export interface FrameworkNavEntry {
+interface FrameworkNavEntry {
   /** Package-qualified module name, exactly as `frameworkSectionName()` produces it. */
   readonly section: string;
   /** Friendly display label; omit to display the module name. */

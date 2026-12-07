@@ -32,7 +32,7 @@ export const EXPANDED_STORE_KEY = 'cdk-docs:sidebar-expanded:v1';
  */
 export const DEFAULT_CAP = 200;
 
-export interface CollapseMemory {
+interface CollapseMemory {
   /** The reader's explicit choice for a key, or undefined if untouched. */
   get(key: string): boolean | undefined;
   /** Record an explicit toggle. Evicts the least recently set key at the cap. */

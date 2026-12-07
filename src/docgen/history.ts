@@ -52,7 +52,7 @@ export function emptyLedger(): Ledger {
   return { fingerprintVersion: FINGERPRINT_VERSION, versions: [], types: {}, readmes: {} };
 }
 
-export interface LoadedLedger {
+interface LoadedLedger {
   readonly ledger: Ledger;
   /** True when the file was a pre-ledger flat FQN baseline, converted in memory — the one update that migrates. */
   readonly migrated: boolean;
@@ -254,7 +254,7 @@ export function readmeFingerprint(markdown: string): string {
 // Update
 // ---------------------------------------------------------------------------------------------------------------
 
-export interface UpdateOptions {
+interface UpdateOptions {
   /**
    * Publish time of an assembly's release, when known (the committed version snapshot has it for tracked
    * packages). Falls back to `now` — the run that observed the change.
@@ -270,7 +270,7 @@ export interface UpdateOptions {
   readonly migrating?: boolean;
 }
 
-export interface UpdateSummary {
+interface UpdateSummary {
   readonly introduced: string[];
   readonly changed: string[];
   /** Keys recorded with unknown history because their package is documented here for the first time. */

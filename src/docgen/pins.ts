@@ -12,7 +12,7 @@ import { assertValidVersion } from './version-format.js';
  * `package.json` remains the build's source of truth and is regenerated
  * from them by `npx projen`.
  */
-export interface CdkPins {
+interface CdkPins {
   /** Exact `aws-cdk-lib` devDependency version. */
   readonly awsCdkLib: string;
   /** Default version for documented `@aws-cdk/*-alpha` modules. */
@@ -25,14 +25,8 @@ export interface CdkPins {
 export const CDK_PINS_FILE = 'projenrc/cdk-versions.json';
 
 /** Scalar pin keys accepted by the `cdk:pin` CLI. */
-export type CdkPinKey = 'awsCdkLib' | 'cdkAlpha';
+type CdkPinKey = 'awsCdkLib' | 'cdkAlpha';
 export const CDK_PIN_KEYS: ReadonlyArray<CdkPinKey> = ['awsCdkLib', 'cdkAlpha'];
-
-/** All keys, in their stable on-disk order. */
-export const CDK_PIN_FILE_KEYS: ReadonlyArray<keyof CdkPins> = [
-  ...CDK_PIN_KEYS,
-  'cdkAlphaOverrides',
-];
 
 const ALPHA_MODULE_PATTERN = /^@aws-cdk\/[a-z0-9]+(?:-[a-z0-9]+)*-alpha$/;
 

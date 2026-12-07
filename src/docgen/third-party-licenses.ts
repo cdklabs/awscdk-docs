@@ -3,15 +3,15 @@ import { join } from 'path';
 import { promisify } from 'util';
 import { init } from 'license-checker-rseidelsohn';
 
-export const THIRD_PARTY_LICENSES_FILE = 'THIRD_PARTY_LICENSES';
+const THIRD_PARTY_LICENSES_FILE = 'THIRD_PARTY_LICENSES';
 
-export interface LicenseCheckerRecord {
+interface LicenseCheckerRecord {
   readonly licenses?: unknown;
   readonly repository?: unknown;
   readonly path?: unknown;
 }
 
-export type LicenseCheckerReport = Readonly<Record<string, LicenseCheckerRecord>>;
+type LicenseCheckerReport = Readonly<Record<string, LicenseCheckerRecord>>;
 
 interface LicenseEntry {
   readonly name: string;
@@ -93,7 +93,7 @@ export function renderThirdPartyLicenses(report: LicenseCheckerReport): string {
   return lines.join('\n');
 }
 
-export async function collectProductionLicenses(packageRoot: string): Promise<LicenseCheckerReport> {
+async function collectProductionLicenses(packageRoot: string): Promise<LicenseCheckerReport> {
   return promisify(init)({ start: packageRoot, production: true, excludePrivatePackages: true });
 }
 

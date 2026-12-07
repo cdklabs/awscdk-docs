@@ -19,7 +19,7 @@ export function alphaVersionFor(coreVersion: string): string {
 }
 
 /** Inputs for resolving each documented alpha module independently. */
-export interface AlphaVersionInput {
+interface AlphaVersionInput {
   readonly modules: readonly string[];
   /** Modules present under packages/@aws-cdk at the target release tag; undefined means the listing failed. */
   readonly upstream?: readonly string[];
@@ -106,9 +106,9 @@ export function releasePartOf(alphaVersion: string): string {
 }
 
 /** Latest version per tracked package, as resolved from the registry. */
-export type LatestVersions = ReadonlyMap<string, string>;
+type LatestVersions = ReadonlyMap<string, string>;
 
-export interface VersionBumpInput {
+interface VersionBumpInput {
   /** Current `awsCdkLib` pin. */
   readonly currentCore: string;
   /** Newest published `aws-cdk-lib` release. */

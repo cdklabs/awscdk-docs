@@ -37,7 +37,7 @@ export type MixinIndex = Map<string, string[]>;
  * Same shape as {@link MixinIndex} but unfiltered: covers every interface in the corpus rather than only
  * mixin-marked ones, which is what interface pages need.
  */
-export type ImplementorsIndex = Map<string, string[]>;
+type ImplementorsIndex = Map<string, string[]>;
 
 /** Short name of the CDK mixin marker interface (e.g. `constructs.IMixin`). */
 const MIXIN_MARKER_NAME = 'IMixin';
@@ -264,7 +264,7 @@ function visitInterfaces(
   }
 }
 
-export interface MixinPageOptions {
+interface MixinPageOptions {
   readonly type: spec.InterfaceType;
   readonly assembly: spec.Assembly;
   readonly index: TypeIndex;

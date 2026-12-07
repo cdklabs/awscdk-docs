@@ -15,7 +15,7 @@ export function alphaModulesOf(modules: readonly string[]): string[] {
 }
 
 /** One entry of the GitHub contents API listing for `packages/@aws-cdk` at a release tag. */
-export interface UpstreamEntry {
+interface UpstreamEntry {
   readonly name: string;
   readonly type: string;
 }
@@ -44,7 +44,7 @@ export function upstreamAlphaModules(listing: unknown): string[] {
   return names;
 }
 
-export interface ModuleSyncInput {
+interface ModuleSyncInput {
   /** Alpha modules docgen.config.json documents today. */
   readonly documented: readonly string[];
   /** Alpha modules the release ships, from {@link upstreamAlphaModules}. */

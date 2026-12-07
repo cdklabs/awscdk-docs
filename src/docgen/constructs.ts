@@ -36,7 +36,7 @@ export const RESOURCE_BASE_FQN = 'aws-cdk-lib.Resource';
 const CFN_ELEMENT_BASE_FQN = 'aws-cdk-lib.CfnElement';
 
 /** A type together with the assembly it was loaded from. */
-export interface IndexedType {
+interface IndexedType {
   readonly type: spec.Type;
   readonly assembly: spec.Assembly;
 }
@@ -285,7 +285,7 @@ export function typeRefToString(ref: spec.TypeReference): string {
   return 'any';
 }
 
-export interface ConstructPageOptions {
+interface ConstructPageOptions {
   readonly type: spec.ClassType;
   readonly assembly: spec.Assembly;
   readonly index: TypeIndex;
@@ -351,7 +351,7 @@ export function renderConstructPage(options: ConstructPageOptions): string {
 }
 
 /** The CloudFormation resource type backing an L2/L3 construct. */
-export interface CfnResourceRef {
+interface CfnResourceRef {
   /** CloudFormation resource type string, e.g. `AWS::S3::Bucket`. */
   readonly resourceType: string;
   /** FQN of the corresponding L1 `Cfn*` type, when one exists in the index. */

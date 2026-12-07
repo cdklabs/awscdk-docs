@@ -16,7 +16,7 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-export interface ScrollMemory {
+interface ScrollMemory {
   /** Remembered scrollTop for a route path, if any. */
   get(path: string): number | undefined;
   /** Remember the scrollTop for a route path. */
@@ -126,7 +126,7 @@ export function centeredScrollTop(
 }
 
 /** Minimal rect shape, so this is testable without a DOM. */
-export interface VerticalBox {
+interface VerticalBox {
   readonly top: number;
   readonly bottom: number;
   readonly height: number;

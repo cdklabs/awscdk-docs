@@ -108,7 +108,7 @@ function crumbParts(segments: readonly BreadcrumbSegment[]): string[] {
 }
 
 /** The kind chip shown first in a type page's header row. */
-export interface TypeKindChip {
+interface TypeKindChip {
   /** Chip text, e.g. `L2 construct`, `Struct`, `Mixin`. */
   readonly text: string;
   /** Per-kind color class, e.g. `api-badge-l2`. Omitted for a plain class, which keeps the neutral chip. */
@@ -116,7 +116,7 @@ export interface TypeKindChip {
 }
 
 /** What a type page's header needs beyond its name. */
-export interface TypeHeaderOptions {
+interface TypeHeaderOptions {
   /** Type name, rendered as the H1. */
   readonly name: string;
   /** Kind chip; always present. */
@@ -173,7 +173,7 @@ export function renderTypeHeader(options: TypeHeaderOptions): string[] {
  * What a module or package overview's header needs. Its H1 is the README's own first heading, or the module name
  * when there is none, and the caller emits it.
  */
-export interface OverviewHeaderOptions {
+interface OverviewHeaderOptions {
   /** `Module` for a submodule overview, `Package` for a package overview. */
   readonly kind: 'Module' | 'Package';
   /** The package's jsii stability. A package with none shows the kind chip alone. */

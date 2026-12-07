@@ -43,7 +43,7 @@ import { languageVariantBlocks, orderedLanguages } from './variants.js';
  */
 export { FENCE_LANG } from './languages.js';
 
-export interface ExampleOptions {
+interface ExampleOptions {
   /**
    * Render the construct instantiation form (`new Queue(this, 'MyQueue')`)
    * instead of parameter-name placeholders. Callers that classified the

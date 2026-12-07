@@ -20,7 +20,7 @@ const DIST_JS_DIR = 'js';
 export const DIST_EXCLUDED_MODULES = ['constructs'];
 
 /** The candidate's identity, as the pipeline records it. */
-export interface DistBuild {
+interface DistBuild {
   /** Version being released, e.g. `2.269.0`. */
   readonly version: string;
   /** Commit the candidate was built from, when recorded. */
@@ -106,12 +106,12 @@ export function listDistTarballs(distDir: string): string[] {
 }
 
 /** One documented module mapped onto the tarball that supplies it. */
-export interface DistInstall {
+interface DistInstall {
   readonly module: string;
   readonly tarball: string;
 }
 
-export interface DistInstallPlan {
+interface DistInstallPlan {
   readonly installs: DistInstall[];
   /** Configured modules deliberately left to npm — see {@link DIST_EXCLUDED_MODULES}. */
   readonly excluded: string[];
