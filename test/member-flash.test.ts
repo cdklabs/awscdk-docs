@@ -391,5 +391,8 @@ describe('installMemberFlash', () => {
     click(null);
     expect(ids.a.classes.has(FLASH_CLASS)).toBe(false);
     expect(ids.b.classes.has(FLASH_CLASS)).toBe(false);
+
+    click(at(link(here)));
+    expect(ids.a.classes.has(FLASH_CLASS)).toBe(true);
   });
 });
