@@ -10,6 +10,7 @@ const SUMMARIES = {
   '/v2/docs/aws-cdk-lib.aws_sqs.QueueProps': { name: 'QueueProps', kind: 'struct', summary: '' },
   '/v2/docs/aws-cdk-lib.aws_sqs.QueueEncryption': { name: 'QueueEncryption', kind: 'Enum', summary: 'Encryption.' },
   '/v2/docs/aws-cdk-lib.Duration': { name: 'Duration', kind: 'class', summary: 'A span of time.' },
+  '/v2/docs/aws-cdk-lib.OldThing': { name: 'OldThing', kind: 'class', summary: 'Old.', deprecated: true },
   // The page the tests are on, so only the current-page rule keeps its links from a preview.
   '/v2/docs/aws-cdk-lib.aws_sns.Topic': { name: 'Topic', kind: 'class', summary: 'A new SNS topic.' },
 };
@@ -105,6 +106,22 @@ describe('API type hover tooltips', () => {
     await hover(link('/cdk/api/v2/docs/aws-cdk-lib.Duration.html'));
     [head] = tooltip()!.children;
     expect(head.children[1].className).toBe('type-tooltip-kind');
+  });
+
+  test('a deprecated type shows its name struck and a Deprecated chip after the kind chip; a stable one does not', async () => {
+    await install();
+
+    await hover(link('/cdk/api/v2/docs/aws-cdk-lib.OldThing.html'));
+    let [head] = tooltip()!.children;
+    expect(head.children.map((child) => [child.className, child.textContent])).toEqual([
+      ['type-tooltip-name type-tooltip-name-deprecated', 'OldThing'],
+      ['type-tooltip-kind', 'class'],
+      ['type-tooltip-deprecated', 'Deprecated'],
+    ]);
+
+    await hover(link('/cdk/api/v2/docs/aws-cdk-lib.Duration.html'));
+    [head] = tooltip()!.children;
+    expect(head.children.map((child) => child.className)).toEqual(['type-tooltip-name', 'type-tooltip-kind']);
   });
 
   test('the tooltip stays inside the viewport near the right edge', async () => {

@@ -29,6 +29,11 @@ export interface OutlineParam {
 export interface OutlineMemberExtras {
   readonly optional?: OptionalKind;
   readonly params?: readonly OutlineParam[];
+  /**
+   * Set when the member's docs carry `deprecated`, so the outline strikes the entry as the row strikes the name
+   * (`docs/adr/2026-12-06-deprecation-marks.md`).
+   */
+  readonly deprecated?: true;
 }
 
 /**
@@ -94,7 +99,8 @@ function isOutlineSection(anchor: string): boolean {
 }
 
 const SECTION_HEADING = /^## .*\{#([^}\s]+)\}\s*$/;
-const MEMBER_ROW = /^<div class="member-row" id="([^"]+)"(?: data-optional="(input|output)")?(?: data-params="([^"]*)")?>/;
+const MEMBER_ROW =
+  /^<div class="member-row" id="([^"]+)"(?: data-optional="(input|output)")?(?: data-params="([^"]*)")?( data-deprecated="true")?>/;
 const PERMALINK_NAME = /class="member-permalink" href="#([^"]+)" aria-label="Permalink to ([^"]+)"/;
 
 function unescapeHtml(text: string): string {
@@ -110,8 +116,8 @@ function unescapeHtml(text: string): string {
  * Collect the member rows of a rendered type page, grouped by the `##` section they sit under: the type's own
  * properties and methods, and the inlined construct props. Fenced code is skipped, so an example that happens to
  * contain a heading or row markup cannot add an entry. A section with no member rows gets no key, so the outline
- * never shows an empty group. A row's `data-optional` and `data-params` attributes become the entry's extras; a row
- * with neither stays a plain `[anchor, name]` pair.
+ * never shows an empty group. A row's `data-optional`, `data-params` and `data-deprecated` attributes become the
+ * entry's extras; a row with none stays a plain `[anchor, name]` pair.
  */
 export function outlineMembers(page: string): OutlineMembers {
   const groups: Record<string, OutlineMember[]> = {};
@@ -132,7 +138,7 @@ export function outlineMembers(page: string): OutlineMembers {
       const row = MEMBER_ROW.exec(line);
       if (row) {
         pendingRow = row[1];
-        pendingExtras = rowExtras(row[2] as OptionalKind | undefined, row[3]);
+        pendingExtras = rowExtras(row[2] as OptionalKind | undefined, row[3], row[4] !== undefined);
         continue;
       }
       if (pendingRow === undefined || section === undefined) {
@@ -150,13 +156,18 @@ export function outlineMembers(page: string): OutlineMembers {
 }
 
 /** The extras a row's data attributes describe, or `undefined` when it carries none. */
-function rowExtras(optional: OptionalKind | undefined, params: string | undefined): OutlineMemberExtras | undefined {
-  if (optional === undefined && params === undefined) {
+function rowExtras(
+  optional: OptionalKind | undefined,
+  params: string | undefined,
+  deprecated: boolean,
+): OutlineMemberExtras | undefined {
+  if (optional === undefined && params === undefined && !deprecated) {
     return undefined;
   }
   return {
     ...(optional ? { optional } : {}),
     ...(params !== undefined ? { params: decodeOutlineParams(params) } : {}),
+    ...(deprecated ? { deprecated: true as const } : {}),
   };
 }
 

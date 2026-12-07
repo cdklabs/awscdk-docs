@@ -152,6 +152,11 @@ export interface TypeEntry {
    * re-deriving it from a name; absent for non-constructs and for constructs that resolve no resource.
    */
   readonly resourceType?: string;
+  /**
+   * Set when the type's stability is `deprecated` ({@link typeStability}, the same value the page header chips), so
+   * the hover tooltip and the README type list mark the type the way its page does.
+   */
+  readonly deprecated?: true;
 }
 
 export function loadConfig(file: string): DocgenConfig {
@@ -537,7 +542,7 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
   // assertion; the file itself is only emitted when `options.publicDir` is set.
   const summaries: Record<
     string,
-    { name: string; kind: string; summary: string; label?: string; level?: string }
+    { name: string; kind: string; summary: string; label?: string; level?: string; deprecated?: true }
   > = {};
   for (const groups of moduleGroups.values()) {
     for (const entries of groups.values()) {
@@ -555,6 +560,8 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
           ...(entry.level
             ? { label: constructLevelLabel(entry.level), level: entry.level }
             : {}),
+          // The tooltip strikes the name and adds a Deprecated chip; emitted only for a deprecated type.
+          ...(entry.deprecated ? { deprecated: true as const } : {}),
         };
       }
     }
@@ -893,6 +900,7 @@ function groupTypes(
       type,
       ...(level ? { level } : {}),
       ...(resourceType ? { resourceType } : {}),
+      ...(typeStability(type, assembly) === 'deprecated' ? { deprecated: true as const } : {}),
     };
     const list = groups.get(submodule) ?? [];
     list.push(entry);
@@ -1666,10 +1674,13 @@ function renderTypeList(types: TypeEntry[], headingLevel = 3): string[] {
     const heading = kindPlural(kind);
     lines.push(anchoredHeading(headingLevel, heading, typeKindAnchor(heading)), '', '<div class="type-list">', '');
     for (const t of entries) {
-      const name = `<code>${breakableTypeName(escapeVueText(t.name))}</code>`;
+      // A deprecated type's name is struck and a Deprecated chip follows the kind chip, as on its page.
+      const nameClass = t.deprecated ? ' class="type-name-deprecated"' : '';
+      const name = `<code${nameClass}>${breakableTypeName(escapeVueText(t.name))}</code>`;
       const linked = t.link ? `[${name}](${t.link})` : name;
       const summary = escapeCell(t.summary);
-      lines.push(`- ${linked} <span class="type-kind">${t.kind}</span>${summary ? `<br>${summary}` : ''}`);
+      const deprecatedChip = t.deprecated ? ' <span class="type-kind type-kind-deprecated">Deprecated</span>' : '';
+      lines.push(`- ${linked} <span class="type-kind">${t.kind}</span>${deprecatedChip}${summary ? `<br>${summary}` : ''}`);
     }
     // markdown-it-attrs puts the attribute on the list above it. An explicit role keeps the list semantics in
     // browsers that drop them from a list whose markers are hidden.

@@ -16,6 +16,8 @@ interface TypeSummary {
   label?: string;
   /** Canonical `L1`/`L2`/`L3` level, matching the sidebar's `data-level`. */
   level?: string;
+  /** Set for a deprecated type: the name is struck and a Deprecated chip follows the kind chip. */
+  deprecated?: true;
 }
 
 type SummaryMap = Record<string, TypeSummary>;
@@ -91,7 +93,7 @@ function show(anchor: HTMLAnchorElement, entry: TypeSummary): void {
   const head = document.createElement("div");
   head.className = "type-tooltip-head";
   const name = document.createElement("strong");
-  name.className = "type-tooltip-name";
+  name.className = entry.deprecated === true ? "type-tooltip-name type-tooltip-name-deprecated" : "type-tooltip-name";
   name.textContent = entry.name;
   const kind = document.createElement("span");
   const kindKey = entry.kind.toLowerCase();
@@ -103,6 +105,12 @@ function show(anchor: HTMLAnchorElement, entry: TypeSummary): void {
   kind.className = ["type-tooltip-kind", paletteClass].filter(Boolean).join(" ");
   kind.textContent = entry.label ?? entry.kind;
   head.append(name, kind);
+  if (entry.deprecated === true) {
+    const deprecated = document.createElement("span");
+    deprecated.className = "type-tooltip-deprecated";
+    deprecated.textContent = "Deprecated";
+    head.append(deprecated);
+  }
   el.append(head);
   if (entry.summary) {
     const summary = document.createElement("p");

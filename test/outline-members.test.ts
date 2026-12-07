@@ -113,6 +113,24 @@ describe('outline member list', () => {
     });
   });
 
+  test('carries a deprecated row\'s mark as extras, beside its other data', () => {
+    const [, ...rest] = row('oldname', 'oldName');
+    const [, ...methodRest] = row('oldgrant', 'oldGrant');
+    const page = [
+      '## Properties {#properties}',
+      '<div class="member-row" id="oldname" data-optional="input" data-deprecated="true">',
+      ...rest,
+      ...row('queuearn', 'queueArn'),
+      '## Methods {#methods}',
+      '<div class="member-row" id="oldgrant" data-params="a" data-deprecated="true">',
+      ...methodRest,
+    ].join('\n');
+    expect(outlineMembers(page)).toEqual({
+      properties: [['oldname', 'oldName', { optional: 'input', deprecated: true }], ['queuearn', 'queueArn']],
+      methods: [['oldgrant', 'oldGrant', { params: [{ name: 'a' }], deprecated: true }]],
+    });
+  });
+
   test('a page with no member rows is left untouched', () => {
     const page = '---\ntitle: "Empty"\n---\n\n# Empty\n\n## Example {#example}\n';
     expect(withOutlineMembers(page)).toBe(page);
@@ -232,6 +250,21 @@ describe('outline nesting', () => {
     expect(out[0].children.map((c) => [c.title, c.optional])).toEqual([
       ['bucketName', 'input'],
       ['encryptionKey', 'output'],
+      ['bucketArn', undefined],
+      ['bogus', undefined],
+    ]);
+  });
+
+  test('passes an entry\'s deprecated mark to its item, and only a true one', () => {
+    const out = nestOutlineMembers([header('properties', 'Properties')], {
+      properties: [
+        ['oldname', 'oldName', { deprecated: true }],
+        ['bucketarn', 'bucketArn'],
+        ['bogus', 'bogus', { deprecated: 'yes' as any }],
+      ],
+    });
+    expect(out[0].children.map((c) => [c.title, c.deprecated])).toEqual([
+      ['oldName', true],
       ['bucketArn', undefined],
       ['bogus', undefined],
     ]);

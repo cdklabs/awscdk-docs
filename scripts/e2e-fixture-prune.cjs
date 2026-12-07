@@ -19,8 +19,10 @@ const fs = require('fs');
 const path = require('path');
 const { unitFor } = require('./shard-prune.cjs');
 
-// `region-info` is in the default set for one page: `region_info.Default` is the only small, stable-package
+// `region-info` is in the default set for its deprecated API: `region_info.Default` is the only small, stable-package
 // submodule carrying a type whose own stability is `deprecated`, which the type-page header renders differently.
+// The deprecation-marks spec also uses `region_info.FactName` (a deprecated member, `servicePrincipal`, of a type
+// that is not deprecated) and the `region_info` README type list.
 // `triggers` is the smallest framework module with a sidebar chunk of its own, so one fixture page is owned by a
 // chunk other than `aws-cdk-lib` while its row sits under that library in the Explorer's Framework view.
 // `interfaces.aws_sns` and `aws_lambda.mixins` are structural modules with an overview page of their own: the

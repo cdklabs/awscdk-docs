@@ -819,6 +819,56 @@ describe('API page layout', () => {
     });
   });
 
+  describe('deprecation marks in the generated output', () => {
+    // Property rows (only they carry data-optional) and method rows (only they carry data-params) are written on
+    // separate paths, so each is checked on its own.
+    test.each([
+      ['property', /<div class="member-row" id="([^"]+)" data-optional="(?:input|output)" data-deprecated="true">/],
+      ['method', /<div class="member-row" id="([^"]+)" data-params="[^"]*" data-deprecated="true">/],
+    ] as const)('a deprecated %s row carries data-deprecated, and its outline entry carries the mark', (_kind, rowPattern) => {
+      const docs = join(outDir, 'docs');
+      const page = readdirSync(docs)
+        .filter((file) => file.endsWith('.md'))
+        .map((file) => readFileSync(join(docs, file), 'utf-8'))
+        .find((text) => rowPattern.test(text))!;
+      expect(page).toBeDefined();
+      const [, anchor] = rowPattern.exec(page)!;
+      // The row's own name is struck, so the data and the visible mark agree.
+      const row = page.slice(page.indexOf(`id="${anchor}"`));
+      expect(row.slice(0, row.indexOf('</div>'))).toMatch(/member-name-deprecated/);
+      const outline = JSON.parse(/^outlineMembers: (.*)$/m.exec(page)![1]) as Record<string, unknown[][]>;
+      const entry = Object.values(outline).flat().find((item) => item[0] === anchor)!;
+      expect(entry[2]).toMatchObject({ deprecated: true });
+    });
+
+    test('a stable member row carries no data-deprecated', () => {
+      const page = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3.BucketProps.md'), 'utf-8');
+      expect(page).toContain('<div class="member-row" id="versioned" data-optional="input">');
+    });
+
+    test('the type summaries mark a deprecated type, and only a deprecated one', () => {
+      const summaries = JSON.parse(
+        readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'type-summaries'), 'utf-8'),
+      ) as Record<string, { deprecated?: unknown }>;
+      const marked = Object.values(summaries).filter((entry) => entry.deprecated !== undefined);
+      expect(marked.length).toBeGreaterThan(0);
+      expect(marked.every((entry) => entry.deprecated === true)).toBe(true);
+      expect(summaries['/v2/docs/aws-cdk-lib.aws_s3.Bucket']).not.toHaveProperty('deprecated');
+    });
+
+    test('a README type list strikes a deprecated type and adds its Deprecated chip', () => {
+      const docs = join(outDir, 'docs');
+      const readme = readdirSync(docs)
+        .filter((file) => file.endsWith('-readme.md'))
+        .map((file) => readFileSync(join(docs, file), 'utf-8'))
+        .find((text) => text.includes('type-kind-deprecated'))!;
+      expect(readme).toBeDefined();
+      expect(readme).toMatch(
+        /<code class="type-name-deprecated">[^\n]*<\/code>\]\([^)]+\) <span class="type-kind">[^<]+<\/span> <span class="type-kind type-kind-deprecated">Deprecated<\/span>/,
+      );
+    });
+  });
+
   describe('member rows', () => {
     test('props render as chrome-less rows inside a v-pre container', () => {
       const page = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3.BucketProps.md'), 'utf-8');
@@ -1510,6 +1560,21 @@ describe('API page layout', () => {
         // A reader who cannot distinguish the tag's hue still has the
         // strikethrough, which is why the mark is not just a color swap.
         expect(css()).toMatch(/\.member-name-deprecated \{[^}]*text-decoration: line-through/);
+      });
+
+      test.each(['light', 'dark'] as const)('%s mode: the member strike is the deprecation edge color and clears 3:1 on the page', (scheme) => {
+        expect(css()).toMatch(/\.member-name-deprecated \{[^}]*text-decoration-color: var\(--th-dep-edge\)/);
+        expect(css()).toMatch(/\.member-signature\.member-name-deprecated \.sig-name \{[^}]*text-decoration-color: var\(--th-dep-edge\)/);
+        const layout = split(css())[scheme];
+        const surface = split(theme())[scheme];
+        expect(contrast(hex(layout, '--th-dep-edge'), hex(surface, '--vp-c-bg'))).toBeGreaterThanOrEqual(3);
+      });
+
+      test.each(['light', 'dark'] as const)('%s mode: the tooltip and type-list Deprecated chips keep 7:1 text on their fill', (scheme) => {
+        expect(css()).toMatch(/\.type-tooltip-deprecated \{[^}]*background-color: var\(--th-dep-bg\);[^}]*color: var\(--th-dep-text\)/);
+        expect(css()).toMatch(/\.vp-doc \.type-kind\.type-kind-deprecated \{[^}]*background: var\(--th-dep-bg\);[^}]*color: var\(--th-dep-text\)/);
+        const layout = split(css())[scheme];
+        expect(contrast(hex(layout, '--th-dep-text'), hex(layout, '--th-dep-bg'))).toBeGreaterThanOrEqual(7);
       });
     });
 

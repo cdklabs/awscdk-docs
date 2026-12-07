@@ -45,6 +45,20 @@ describe('module type list', () => {
     );
   });
 
+  test('a deprecated entry has its name struck and a Deprecated chip after the kind chip', () => {
+    const deprecatedPage = renderOverviewPage({
+      title: 'fake.sub',
+      types: [{ ...entry('OldWidget', 'Class', 'An old widget.'), deprecated: true }, entry('Gadget', 'Class', 'A gadget.')],
+      readme: '# Fake',
+    });
+    expect(deprecatedPage).toContain(
+      '- [<code class="type-name-deprecated">OldWidget</code>](/v2/docs/fake.sub.OldWidget) <span class="type-kind">Class</span>'
+      + ' <span class="type-kind type-kind-deprecated">Deprecated</span><br>An old widget.',
+    );
+    // A stable entry carries neither mark.
+    expect(deprecatedPage).toContain('- [<code>Gadget</code>](/v2/docs/fake.sub.Gadget) <span class="type-kind">Class</span><br>');
+  });
+
   test('an entry with no summary has no empty second line', () => {
     expect(page).toContain('<span class="type-kind">Interface</span>\n');
   });
