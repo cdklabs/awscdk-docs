@@ -211,6 +211,20 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toHaveText('Framework');
   });
 
+  test('a pointer that leaves a button within 400ms opens no tooltip', async ({ page }) => {
+    // The page's clock moves only when the test says, so the pointer leaves inside the hover's 400ms wait.
+    await page.clock.install();
+    await open(page);
+    await expect(rail(page)).toBeVisible();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await view(page, 'Framework').hover();
+    await page.clock.runFor(200);
+    // Off the rail and onto the page, not onto another button or a tooltip.
+    await page.mouse.move(800, 500);
+    await page.clock.runFor(400);
+    await expect(tooltip(page)).toBeHidden();
+  });
+
   test('keyboard focus shows the tooltip at once; Escape closes it, and so does blur', async ({ page }) => {
     await open(page);
     const services = view(page, 'Services');

@@ -551,14 +551,18 @@ test.describe('explorer preview on desktop', () => {
     await expect(page.locator('.VPContent')).toHaveCSS('padding-left', '368px');
   });
 
-  // In forced colors the rail reserves a scrollbar gutter and grows by it, into the gap before the list. Headless
-  // Chromium hides scrollbars, so the gutter has no width here: the test checks the reservation and the 32px gap.
+  // In forced colors the rail reserves a scrollbar gutter and grows by it, into the 32px gap before the list. The
+  // test reads the gutter's width from the rail, so it holds whatever that width is (15px in headless Chromium, which
+  // makes the rail 63px): the rail is 48px plus the gutter, the list starts 32px after those 48px, and the gutter
+  // stops short of the list.
   for (const { width, railLeft, paddingLeft } of [
     { width: 1280, railLeft: 0, paddingLeft: 80 },
     { width: 1600, railLeft: 0, paddingLeft: 80 },
     { width: 2560, railLeft: 0, paddingLeft: 80 },
   ]) {
-    test(`in forced colors at ${width}px the list keeps a 32px gap after the rail`, async ({ page }) => {
+    test(`in forced colors at ${width}px the rail is 48px plus its gutter, and the list starts 32px after the 48px`, async ({
+      page,
+    }) => {
       await page.emulateMedia({ forcedColors: 'active' });
       await page.setViewportSize({ width, height: 900 });
       await open(page, { [PREVIEW_KEY]: 'on' });
@@ -568,8 +572,16 @@ test.describe('explorer preview on desktop', () => {
       await expect(rail(page)).toHaveCSS('scrollbar-gutter', 'stable');
       const railBox = (await rail(page).boundingBox())!;
       expect(railBox.x).toBe(railLeft);
+      // What the border box holds beyond the client box and the borders is the gutter.
+      const gutter = await rail(page).evaluate((el) => {
+        const style = getComputedStyle(el);
+        const borders = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+        return (el as HTMLElement).offsetWidth - el.clientWidth - borders;
+      });
+      expect(railBox.width - gutter).toBe(48);
       const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
-      expect(list.x - (railBox.x + 48)).toBe(32);
+      expect(list.x - (railBox.x + railBox.width - gutter)).toBe(32);
+      expect(railBox.x + railBox.width).toBeLessThanOrEqual(list.x);
       expect(list.width).toBe(272);
     });
   }
