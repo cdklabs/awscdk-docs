@@ -515,8 +515,22 @@ export function importSection(type: spec.Type, assembly: spec.Assembly, language
     // hydrated: the copy-code button on every tab, as on the Example section.
     ...ignoreBlock(languageVariantBlocks(
       languages,
-      (lang) => codeFence(translateImport(type.fqn, assembly, lang), FENCE_LANG[lang]),
+      (lang) => codeFence(importBlockCode(type, assembly, lang), FENCE_LANG[lang]),
       { hydrated: true },
     )),
   ];
+}
+
+/**
+ * The code of one Import block: the import line, and in TypeScript, when the line brings in a namespace rather than
+ * the type, a comment naming the type through it (`// aws_s3.IBucketRef`), since pages without an Example show no
+ * other way to reach it.
+ */
+function importBlockCode(type: spec.Type, assembly: spec.Assembly, lang: Language): string {
+  const line = translateImport(type.fqn, assembly, lang);
+  if (lang !== 'ts') {
+    return line;
+  }
+  const reference = typescriptTypeReference(type.fqn, assembly);
+  return reference === moduleQualifiedTypeName(type.fqn, assembly) ? line : `${line}\n// ${reference}`;
 }

@@ -7,7 +7,7 @@ Accepted.
 ## Context
 
 `translateImport()` in `src/docgen/languages.ts` builds the import line of a type in each language. It fed only the
-generated Example snippets, and three of its outputs did not compile for most `aws-cdk-lib` types:
+generated Example snippets, and its output was wrong in four ways:
 
 - The TypeScript path used the jsii submodule name (`aws-cdk-lib/aws_s3`). The package exports it with hyphens
   (`./aws-s3`), so Node rejects the underscored path with `ERR_PACKAGE_PATH_NOT_EXPORTED`. Some submodules, such as
@@ -54,8 +54,11 @@ The line was also only visible inside an example, and many types (most interface
 - The Import line and the generated Example snippets come from the same function, and the snippets name the type
   the way the import makes it reachable. A TypeScript namespace import instantiates through the namespace
   (`new experimental.EdgeFunction(...)`). A nested class is instantiated through its outer type in TypeScript,
-  Python, Java and C# (`Outer.Inner`). Go instantiation is unchanged and uses the bare type name; no
-  `aws-cdk-lib` nested class has a public initializer, so no generated Go example reaches that case.
+  Python, Java and C# (`Outer.Inner`). Go instantiation is unchanged and uses the bare type name: no nested class
+  in any documented package gets a generated example, and a test over every configured module keeps that true.
+- When the TypeScript line imports a namespace (`import { aws_s3 } from 'aws-cdk-lib/interfaces';`), the TypeScript
+  block adds a comment naming the type through it (`// aws_s3.IBucketRef`). Pages without an Example otherwise show
+  no way to reach the type. The import line itself stays the single statement of the exact-output table.
 - The section adds markup to every type page, and its non-TypeScript tabs stay hydrated so their copy buttons work.
   The `docs-site` deploy zip grew from 677 MB (710,226,291 bytes; docs-build run 47840665337, base `88c526a`) to
   702 MB (736,448,304 bytes; run 47866448272 at `f4eeb9d`, with mixin pages and root-namespace imports

@@ -7,6 +7,7 @@ import {
   exampleSection,
   generatedExample,
   hasJavaBuilder,
+  importSection,
 } from '../src/docgen/examples.js';
 import { generateDocs, loadAssembly } from '../src/docgen/index.js';
 
@@ -328,5 +329,38 @@ describe('generated snippets for a nested class', () => {
     const snippet = generatedExample(inner, nestedAssembly, lang);
     expect(snippet).toContain(importLine);
     expect(snippet).toContain(call);
+  });
+});
+
+describe('nested classes in the documented packages', () => {
+  test('no nested class in any configured module gets a generated example', () => {
+    const modules = (JSON.parse(readFileSync(join(ROOT, 'docgen.config.json'), 'utf-8')) as { modules: string[] }).modules;
+    let nestedCount = 0;
+    const generated: string[] = [];
+    for (const module of modules) {
+      const asm = loadAssembly(join(ROOT, 'node_modules', module));
+      for (const type of Object.values(asm.types ?? {})) {
+        if (asm.types?.[type.fqn.slice(0, type.fqn.lastIndexOf('.'))] === undefined) {
+          continue;
+        }
+        nestedCount++;
+        if (canGenerateExample(type)) {
+          generated.push(type.fqn);
+        }
+      }
+    }
+    expect(nestedCount).toBeGreaterThan(0);
+    expect(generated).toEqual([]);
+  });
+});
+
+describe('Import block for a namespace import', () => {
+  test('the TypeScript block names the type through the namespace; other languages and direct imports do not', () => {
+    const cdk = loadAssembly(join(ROOT, 'node_modules', 'aws-cdk-lib'));
+    const ref = importSection(cdk.types!['aws-cdk-lib.interfaces.aws_s3.IBucketRef'], cdk, ['ts', 'python']).join('\n');
+    expect(ref).toContain("```ts\nimport { aws_s3 } from 'aws-cdk-lib/interfaces';\n// aws_s3.IBucketRef\n```");
+    expect(ref).toContain('```python\nfrom aws_cdk.interfaces.aws_s3 import IBucketRef\n```');
+    const bucket = importSection(cdk.types!['aws-cdk-lib.aws_s3.Bucket'], cdk, ['ts']).join('\n');
+    expect(bucket).toContain("```ts\nimport { Bucket } from 'aws-cdk-lib/aws-s3';\n```");
   });
 });
