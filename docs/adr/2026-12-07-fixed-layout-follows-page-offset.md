@@ -59,8 +59,9 @@ true with no push.
   sidebar moves but keeps that width, so its right edge no longer lines up with the bar's title lane.
 - The top bar compaction rules exist twice, as media queries and as container queries, and must change together. The
   comment above each container block names the block it mirrors. `test/topbar-container.test.ts` checks that every
-  compaction-tier container rule equals a media rule, that every top bar media rule from 768px up has a container
-  copy apart from the documented exclusions, and that `--bar-max` equals both layout max widths.
+  compaction-tier container rule equals a media rule, that every max-width-bounded top bar media rule from 768px up
+  has a container copy apart from the documented exclusions, and that `--bar-max` equals both layout max widths.
+  Min-width-only top bar rules (such as the 960px and 1440px title lane rules) are not checked in that direction.
 - Not covered: the content column and page outline still follow window-width media queries; pushes that leave less
   than 768px beside the panel, where the bar keeps 768px and its left end (the logo) stays under the panel; the search
   disc and 44px touch floors of the 768–959px band under a push; `html { transform: … }` pushes, which turn every fixed

@@ -96,8 +96,9 @@ describe('top bar container queries mirror the media queries', () => {
     }
   }
 
-  // The other direction: every top bar media rule from the 768px band up has a gated container copy, so a rule
-  // added to a media tier, or a new tier, cannot leave the pushed bar without it.
+  // The other direction: every max-width-bounded top bar media rule from the 768px band up has a gated container
+  // copy, so a rule added to such a tier, or a new max-width tier, cannot leave the pushed bar without it.
+  // Min-width-only rules (such as the 960px and 1440px title lane rules) are not checked here.
   const containerRules = tiers.flatMap((b) => rules(b.body).map((r) => ({ ...r, ...bounds(b.condition) })));
   const mirrored = (selector: string) =>
     selector === ':root'
@@ -110,7 +111,8 @@ describe('top bar container queries mirror the media queries', () => {
   // Left out under a push on purpose (see the ADR): the 768-959px search disc and the 959px touch floors.
   // The touch floors are the `(max-width: 959px)` block with no lower bound.
   const notCopied = (r: { selector: string; min?: string; max?: string }) =>
-    r.selector.includes('.nav-search-btn-wait') || (r.max === '959' && r.min === undefined);
+    (r.selector.includes('.nav-search-btn-wait') && r.min === '768' && r.max === '959') ||
+    (r.max === '959' && r.min === undefined);
   for (const m of media.filter((r) => r.max !== undefined && Number(r.max) >= 768 && barRule(r) && !notCopied(r))) {
     test(`max-width ${m.max}px: ${m.selector} has a gated container copy`, () => {
       expect(
