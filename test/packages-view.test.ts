@@ -1,5 +1,8 @@
 import {
+  activeAncestorKeys,
+  chunkForPath,
   filterSidebarTree,
+  isUnloadedChunk,
   namesModule,
   packageDisplayId,
   packagesViewTree,
@@ -202,14 +205,18 @@ describe('packagesViewTree', () => {
     const modules = find(view[0].items, 'Modules');
     expect(modules.part).toBe(true);
     expect(modules.count).toBe(3);
-    // Module rows drop the package prefix and sort in code point order; each is closed, names its chunk and shows
-    // the skeleton's count.
+    // Module rows drop the package prefix and sort in code point order; each is closed and shows the skeleton's
+    // count. A module names its chunk; `interfaces` is the group row of `interfaces.aws_s3` and names none.
     expect(modules.items!.map((row) => [row.text, row.count, row.chunk, row.collapsed])).toEqual([
       ['aws_s3', 6, 's3.json', true],
-      ['interfaces.aws_s3', 1, 's3.json', true],
+      ['interfaces', 1, undefined, true],
       ['pipelines', 1, 'lib.json', true],
     ]);
-    expect(modules.items!.every((row) => row.packageModule && row.typeCount && !row.items)).toBe(true);
+    expect(modules.items!.every((row) => row.packageModule && row.typeCount)).toBe(true);
+    expect(modules.items!.filter((row) => row.items).map((row) => row.text)).toEqual(['interfaces']);
+    const under = find(find(modules.items, 'interfaces').items, 'Modules').items!;
+    expect(under.map((row) => [row.text, row.count, row.chunk, row.collapsed])).toEqual([['aws_s3', 1, 's3.json', true]]);
+    expect(under.every((row) => row.packageModule && row.typeCount && !row.items)).toBe(true);
     // A package of one module has no Modules part.
     expect(view[1].items).toEqual([]);
   });
@@ -249,7 +256,8 @@ describe('packagesViewTree', () => {
     expect(texts(types.items)).toEqual(['Mixins', 'Others']);
     expect(find(types.items, 'Others').items!.map((row) => row.label ?? row.text)).toEqual(['BucketProps', 'PolicyProperty']);
     // A module without an overview page has no Overview row.
-    expect(texts(find(modules.items, 'interfaces.aws_s3').items)).toEqual(['Types']);
+    const interfaces = find(find(modules.items, 'interfaces').items, 'Modules');
+    expect(texts(find(interfaces.items, 'aws_s3').items)).toEqual(['Types']);
     // The alpha package's own rows come from the same chunk.
     const alpha = find(view, '@aws-cdk/aws-s3tables-alpha');
     expect(alpha.ownChunk).toBeUndefined();
@@ -392,4 +400,288 @@ describe('packagesViewTree', () => {
     const s3 = (view: ApiSidebarNode[]) => find(find(view[0].items, 'Modules').items, 'aws_s3').items;
     expect(s3(two)).toBe(s3(one));
   });
+});
+
+describe('Overview rows the skeleton flags (moduleOverviews)', () => {
+  // The skeleton above, with the overview flags docgen writes: `1` for a module whose overview page is not a row of
+  // its section's chunk. The `interfaces` module and a mixins module are structural modules with a page; one scoped
+  // package has no type at all, and one has every type in a submodule.
+  function flagged(): ApiSidebarNode[] {
+    const [framework, services] = skeleton();
+    const [lib, constructs] = framework.items!;
+    const s3 = services.items![0];
+    return [
+      {
+        ...framework,
+        items: [
+          {
+            ...lib,
+            modules: ['@aws-cdk_metrics-facade-alpha', '@aws-cdk_mixins-preview', 'aws-cdk-lib', 'aws-cdk-lib.pipelines'],
+            moduleFacts: ['', '', 'osn5', 'osn1'],
+            moduleOverviews: '1100',
+          },
+          { ...constructs, moduleOverviews: '0' },
+        ],
+      },
+      {
+        ...services,
+        items: [
+          {
+            ...s3,
+            modules: [
+              '@aws-cdk_aws-s3tables-alpha',
+              '@aws-cdk_mixins-preview.aws_s3.mixins',
+              'aws-cdk-lib.aws_s3',
+              'aws-cdk-lib.interfaces.aws_s3',
+            ],
+            moduleFacts: ['osn1', '', 'osn6', 'osn1'],
+            moduleOverviews: '0101',
+          },
+        ],
+      },
+    ];
+  }
+  const loadedFlagged = (...names: string[]): ApiSidebarNode[] =>
+    names.reduce((tree, name) => withChunk(tree, name, CHUNKS[name]), flagged());
+  const page = (id: string): string => `${DOCS}${id}-readme`;
+  const overviewRow = (id: string): ApiSidebarNode => ({ text: 'Overview', link: page(id) });
+  // A module row by its id without the package prefix: a dotted id is a row under the group of its first segment.
+  const moduleRow = (view: ApiSidebarNode[], pkg: string, name: string): ApiSidebarNode => {
+    const rows = find(find(view, pkg).items, 'Modules').items;
+    const dot = name.indexOf('.');
+    if (dot === -1) return find(rows, name);
+    return find(find(find(rows, name.slice(0, dot)).items, 'Modules').items, name.slice(dot + 1));
+  };
+
+  test('a package with an overview page and no type is a heading with a count of 0 and its Overview row', () => {
+    const view = packagesViewTree(flagged());
+    expect(texts(view)).toEqual([
+      'aws-cdk-lib',
+      'constructs',
+      '@aws-cdk/aws-s3tables-alpha',
+      '@aws-cdk/metrics-facade-alpha',
+      '@aws-cdk/mixins-preview',
+    ]);
+    const facade = find(view, '@aws-cdk/metrics-facade-alpha');
+    expect(facade.packageHeading).toBe(true);
+    expect(facade.count).toBe(0);
+    expect(facade.items).toEqual([overviewRow('@aws-cdk_metrics-facade-alpha')]);
+    // Nothing of it sits in a chunk, so it waits for none.
+    expect(facade.ownChunk).toBeUndefined();
+    expect(facade.rowsPending).toBeUndefined();
+  });
+
+  test('a package whose types all sit in its modules has its Overview row above Modules', () => {
+    const preview = find(packagesViewTree(flagged()), '@aws-cdk/mixins-preview');
+    expect(texts(preview.items)).toEqual(['Overview', 'Modules']);
+    expect(preview.items![0]).toEqual(overviewRow('@aws-cdk_mixins-preview'));
+    expect(preview.ownChunk).toBeUndefined();
+    // Its one module owns no row of a chunk either: the row is complete from the skeleton.
+    const mixins = moduleRow(packagesViewTree(flagged()), '@aws-cdk/mixins-preview', 'aws_s3.mixins');
+    expect(mixins.chunk).toBeUndefined();
+    expect(mixins.count).toBe(0);
+    expect(mixins.items).toEqual([overviewRow('@aws-cdk_mixins-preview.aws_s3.mixins')]);
+    expect(preview.rowsPending).toBeUndefined();
+  });
+
+  test('a flagged module shows its Overview before its chunk is loaded, and still waits for the chunk', () => {
+    const row = moduleRow(packagesViewTree(flagged()), 'aws-cdk-lib', 'interfaces.aws_s3');
+    expect(row.chunk).toBe('s3.json');
+    expect(row.count).toBe(1);
+    expect(row.items).toEqual([overviewRow('aws-cdk-lib.interfaces.aws_s3')]);
+    expect(isUnloadedChunk(row)).toBe(true);
+    const key = ['aws-cdk-lib', 'Modules', 'interfaces', 'Modules', 'aws_s3'].join('\u0000');
+    expect(unloadedChunkForKey(packagesViewTree(flagged()), key)).toBe('s3.json');
+    // A module whose page is a row of the chunk gets it from the chunk.
+    const s3 = moduleRow(packagesViewTree(flagged()), 'aws-cdk-lib', 'aws_s3');
+    expect(s3.items).toBeUndefined();
+  });
+
+  test('once loaded, Overview is the first row of the module, before Constructs and Types', () => {
+    const view = packagesViewTree(loadedFlagged(...ALL));
+    const row = moduleRow(view, 'aws-cdk-lib', 'interfaces.aws_s3');
+    expect(row.chunk).toBeUndefined();
+    expect(texts(row.items)).toEqual(['Overview', 'Types']);
+    expect(row.items![0]).toEqual(overviewRow('aws-cdk-lib.interfaces.aws_s3'));
+    // The count is the type rows alone.
+    expect(row.count).toBe(1);
+    expect(typeRowCount(row.items!)).toBe(1);
+    expect(texts(moduleRow(view, 'aws-cdk-lib', 'aws_s3').items)).toEqual(['Overview', 'Constructs', 'Types']);
+  });
+
+  test('every overview page is the link of exactly one Overview row', () => {
+    const overviews = (view: ApiSidebarNode[]) => links(view).filter((link) => link.endsWith('-readme')).sort();
+    const pages = [
+      '@aws-cdk_aws-s3tables-alpha',
+      '@aws-cdk_metrics-facade-alpha',
+      '@aws-cdk_mixins-preview',
+      '@aws-cdk_mixins-preview.aws_s3.mixins',
+      'aws-cdk-lib',
+      'aws-cdk-lib.aws_s3',
+      'aws-cdk-lib.interfaces.aws_s3',
+      'aws-cdk-lib.pipelines',
+      'constructs',
+    ].map(page).sort();
+    expect(overviews(packagesViewTree(loadedFlagged(...ALL)))).toEqual(pages);
+    // Without the flags no row is added: a module with no overview page gets none.
+    expect(overviews(packagesViewTree(loaded(...ALL)))).toEqual(
+      ['@aws-cdk_aws-s3tables-alpha', 'aws-cdk-lib', 'aws-cdk-lib.aws_s3', 'aws-cdk-lib.pipelines', 'constructs'].map(page).sort(),
+    );
+  });
+
+  test('while the filter is active a loaded module lists its Overview first, and an unloaded one lists nothing', () => {
+    const flat = moduleRow2(packagesViewTree(loadedFlagged(...ALL), true), 'aws-cdk-lib', 'interfaces.aws_s3');
+    expect(texts(flat.items)).toEqual(['Overview', 'IBucketRef']);
+    const waiting = moduleRow2(packagesViewTree(flagged(), true), 'aws-cdk-lib', 'interfaces.aws_s3');
+    expect(waiting.chunk).toBe('s3.json');
+    expect(waiting.items).toBeUndefined();
+  });
+
+  test('Locate current page finds a flagged overview page', () => {
+    const tree = flagged();
+    const view = packagesViewTree(tree);
+    expect(treeHasLink(view, 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme')).toBe(true);
+    expect(treeHasLink(view, 'v2/docs/@aws-cdk_metrics-facade-alpha-readme')).toBe(true);
+    // With every chunk here the rows are the same, and a module whose page is a row of its chunk has it too.
+    const loadedView = packagesViewTree(loadedFlagged(...ALL));
+    expect(treeHasLink(loadedView, 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme')).toBe(true);
+    expect(treeHasLink(loadedView, 'v2/docs/@aws-cdk_metrics-facade-alpha-readme')).toBe(true);
+    expect(treeHasLink(loadedView, 'v2/docs/@aws-cdk_mixins-preview.aws_s3.mixins-readme')).toBe(true);
+    // A page no chunk owns has no row, so Locate stays in the showing view for it.
+    expect(treeHasLink(loadedView, 'v2/docs/aws-construct-library')).toBe(false);
+  });
+
+  test('a page of a module that owns no row of a chunk waits for no chunk', () => {
+    const tree = flagged();
+    // The package with no type, and the one whose types all sit in its modules: the skeleton alone has their row.
+    expect(chunkForPath(tree, 'v2/docs/@aws-cdk_metrics-facade-alpha-readme', 'v2/docs/')).toBeUndefined();
+    expect(chunkForPath(tree, 'v2/docs/@aws-cdk_mixins-preview-readme', 'v2/docs/')).toBeUndefined();
+    // A flagged module with types names the chunk that holds them, for its overview page too.
+    expect(chunkForPath(tree, 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme', 'v2/docs/')).toBe('s3.json');
+    expect(chunkForPath(tree, 'v2/docs/aws-cdk-lib.interfaces.aws_s3.IBucketRef', 'v2/docs/')).toBe('s3.json');
+    // A page under a shorter stem of the same package still finds that stem's chunk.
+    expect(chunkForPath(tree, 'v2/docs/aws-cdk-lib.App', 'v2/docs/')).toBe('lib.json');
+  });
+
+  describe('modules grouped under their first segment', () => {
+    const KEY = (...parts: string[]): string => parts.join('\u0000');
+    const modulesOf = (view: ApiSidebarNode[], pkg: string): ApiSidebarNode => find(find(view, pkg).items, 'Modules');
+    const child = (group: ApiSidebarNode, name: string): ApiSidebarNode => find(find(group.items, 'Modules').items, name);
+    // The flagged skeleton with a mixins module of `aws_s3`: two rows of its own, and an overview page the flags name.
+    function withMixins(): ApiSidebarNode[] {
+      const [framework, services] = flagged();
+      const s3 = services.items![0];
+      return [
+        framework,
+        {
+          ...services,
+          items: [
+            {
+              ...s3,
+              modules: [...s3.modules!, 'aws-cdk-lib.aws_s3.mixins'],
+              moduleFacts: [...s3.moduleFacts!, 'osn2'],
+              moduleOverviews: `${s3.moduleOverviews}1`,
+            },
+          ],
+        },
+      ];
+    }
+
+    test('a module id with a dot is a row under its first segment, and the list is the first segments', () => {
+      const lib = modulesOf(packagesViewTree(flagged()), 'aws-cdk-lib');
+      expect(texts(lib.items)).toEqual(['aws_s3', 'interfaces', 'pipelines']);
+      expect(lib.count).toBe(3);
+      // No module is named `interfaces` here: the group has no page, waits for no chunk, and counts its children.
+      const interfaces = find(lib.items, 'interfaces');
+      expect(interfaces.packageModule).toBe(true);
+      expect(interfaces.typeCount).toBe(true);
+      expect(interfaces.collapsed).toBe(true);
+      expect(interfaces.link).toBeUndefined();
+      expect(interfaces.chunk).toBeUndefined();
+      expect(isUnloadedChunk(interfaces)).toBe(false);
+      expect(interfaces.count).toBe(1);
+      expect(texts(interfaces.items)).toEqual(['Modules']);
+      const part = find(interfaces.items, 'Modules');
+      expect(part.part).toBe(true);
+      expect(part.count).toBe(1);
+      // The child shows its id after the first dot, keeps its whole name, and is the module row it was.
+      const s3 = child(interfaces, 'aws_s3');
+      expect(s3.moduleName).toBe('interfaces.aws_s3');
+      expect(s3.packageModule).toBe(true);
+      expect(s3.count).toBe(1);
+      expect(s3.chunk).toBe('s3.json');
+      expect(s3.items).toEqual([overviewRow('aws-cdk-lib.interfaces.aws_s3')]);
+      // A module with no dot and no child is the row it was, with no second name.
+      expect(find(lib.items, 'aws_s3').moduleName).toBeUndefined();
+      expect(find(lib.items, 'aws_s3').count).toBe(6);
+    });
+
+    test('a group that is a module keeps its own rows, then lists its children; its count is the sum', () => {
+      const tree = withMixins();
+      const lib = modulesOf(packagesViewTree(tree), 'aws-cdk-lib');
+      expect(texts(lib.items)).toEqual(['aws_s3', 'interfaces', 'pipelines']);
+      const s3 = find(lib.items, 'aws_s3');
+      expect(s3.count).toBe(8);
+      // Its own rows wait for its chunk; its children are here from the skeleton.
+      expect(s3.chunk).toBe('s3.json');
+      expect(texts(s3.items)).toEqual(['Modules']);
+      const mixins = child(s3, 'mixins');
+      expect(mixins.moduleName).toBe('aws_s3.mixins');
+      expect(mixins.count).toBe(2);
+      expect(mixins.items).toEqual([overviewRow('aws-cdk-lib.aws_s3.mixins')]);
+      const loadedTree = withChunk(tree, 's3.json', CHUNKS['s3.json']);
+      const loadedS3 = find(modulesOf(packagesViewTree(loadedTree), 'aws-cdk-lib').items, 'aws_s3');
+      expect(loadedS3.chunk).toBeUndefined();
+      expect(texts(loadedS3.items)).toEqual(['Overview', 'Constructs', 'Types', 'Modules']);
+      expect(loadedS3.count).toBe(8);
+      // The package counts every module once, grouped or not.
+      expect(find(packagesViewTree(tree), 'aws-cdk-lib').count).toBe(15);
+    });
+
+    test('a group with no module of its own is a row with no page', () => {
+      const preview = modulesOf(packagesViewTree(flagged()), '@aws-cdk/mixins-preview');
+      expect(texts(preview.items)).toEqual(['aws_s3']);
+      const group = preview.items![0];
+      expect(group.link).toBeUndefined();
+      expect(group.chunk).toBeUndefined();
+      expect(group.count).toBe(0);
+      const mixins = child(group, 'mixins');
+      expect(mixins.moduleName).toBe('aws_s3.mixins');
+      expect(mixins.items).toEqual([overviewRow('@aws-cdk_mixins-preview.aws_s3.mixins')]);
+    });
+
+    test('keys run through the group: the chunk a child waits for, and the path to the current page', () => {
+      const view = packagesViewTree(flagged());
+      const group = KEY('aws-cdk-lib', 'Modules', 'interfaces');
+      const row = KEY(group, 'Modules', 'aws_s3');
+      expect(unloadedChunkForKey(view, row)).toBe('s3.json');
+      expect(unloadedChunkForKey(view, group)).toBeUndefined();
+      const open = activeAncestorKeys(view, 'v2/docs/aws-cdk-lib.interfaces.aws_s3-readme');
+      expect(open.has(group)).toBe(true);
+      expect(open.has(KEY(group, 'Modules'))).toBe(true);
+      expect(open.has(row)).toBe(true);
+      // A stored fold under a child whose chunk is not here is kept, as under any module row.
+      const stored = [KEY(row, 'Types', 'Others')];
+      expect([...retainedGroupKeys(view, stored)]).toContain(stored[0]);
+    });
+
+    test('the flat form keeps one row per module under its whole name', () => {
+      const lib = find(packagesViewTree(flagged(), true), 'aws-cdk-lib');
+      expect(texts(lib.items)).toContain('interfaces.aws_s3');
+      expect(texts(lib.items)).not.toContain('interfaces');
+      expect(find(lib.items, 'interfaces.aws_s3').moduleName).toBeUndefined();
+    });
+
+    test('a group row keeps its identity when a chunk of another section lands', () => {
+      const tree = flagged();
+      const before = find(modulesOf(packagesViewTree(tree), 'aws-cdk-lib').items, 'interfaces');
+      const after = find(modulesOf(packagesViewTree(withChunk(tree, 'lib.json', CHUNKS['lib.json'])), 'aws-cdk-lib').items, 'interfaces');
+      expect(after).toBe(before);
+    });
+  });
+
+  // With the filter active the module rows follow the package's own rows, with no Modules part.
+  function moduleRow2(view: ApiSidebarNode[], pkg: string, name: string): ApiSidebarNode {
+    return find(find(view, pkg).items, name);
+  }
 });

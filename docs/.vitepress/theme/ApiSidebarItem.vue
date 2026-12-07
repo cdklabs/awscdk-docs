@@ -4,6 +4,7 @@ import type { Ref } from "vue";
 import {
   displayLabel,
   groupKey,
+  groupModulesPart,
   isActiveLink,
   isUnloadedChunk,
   linkRowCount,
@@ -350,11 +351,21 @@ watch(
 // focus moves to the row's own button, and back to the new retry if the
 // fetch fails again.
 const moduleRetryEl = ref<HTMLElement | null>(null);
-// The id the retry is described by: the module row's own button, by package id and module id (the package id is
-// the first segment of the row's key), so each `Try again` says which list it fetches.
+// The id of a module row's own button, by package id and module id (the package id is the first segment of the
+// row's key). The row's `Try again` is described by it, so each retry says which list it fetches.
+// A row under a group shows only the id after the first dot, so its whole module id (`moduleName`) names it: a
+// child `aws_sns` of `interfaces` and the `aws_sns` row beside the group have different ids.
+const moduleIdPrefix = computed(() => `api-sidebar-module-${rootKeyOf(props.parentKey)}-`);
 const moduleRowId = computed(() =>
-  props.node.packageModule ? `api-sidebar-module-${rootKeyOf(props.parentKey)}-${props.node.text}` : undefined,
+  props.node.packageModule ? `${moduleIdPrefix.value}${props.node.moduleName ?? props.node.text}` : undefined,
 );
+// What a module row's `Try again` is described by. A row under a group reads only the id after the first dot
+// (`mixins` under `aws_lambda` and under `aws_s3` alike), so its retry names the group row first, then its own.
+const moduleRetryDescribedBy = computed(() => {
+  const name = props.node.moduleName;
+  if (name === undefined) return moduleRowId.value;
+  return `${moduleIdPrefix.value}${name.slice(0, name.indexOf("."))} ${moduleRowId.value}`;
+});
 // A row's button id: a Packages module row's names its package and module, any other row's its key.
 const buttonId = computed(() => moduleRowId.value ?? rowButtonId.value);
 const moduleRetrying = ref(false);
@@ -363,6 +374,39 @@ const moduleLoadedNote = ref("");
 const moduleWaiting = computed(() => !!props.node.packageModule && open.value && isUnloadedChunk(props.node));
 const moduleFailed = computed(
   () => moduleWaiting.value && !!props.node.chunk && ctx.failedChunks.value.has(props.node.chunk),
+);
+// Whether the row's list is rendered: an open group's, unless it is a module row with nothing to list yet.
+const listShown = computed(
+  () => isGroup.value && open.value && (!!props.node.items?.length || !moduleWaiting.value),
+);
+// A module row lists its own rows (its Overview, Constructs and Types) and, when it is a group row, the `Modules`
+// part of the modules under it. The two are separate lists with the row's line between them, so the line always
+// follows the row's own rows and precedes the modules under it: an Overview the skeleton gave the row keeps its
+// place, the rows of the chunk land above the line's place, and a failure reads as the row's own and not as that
+// of the last module listed. A row that is no group has one list, with the line after it.
+const underPart = computed(() => groupModulesPart(props.node));
+const ownItems = computed(() => (underPart.value ? props.node.items!.slice(0, -1) : (props.node.items ?? [])));
+// When a group row's own rows land, they are inserted above its `Modules` part. If keyboard focus is on a row
+// after the line inside this row (a module under the group), the sidebar scrolls by what was inserted, so the
+// focused row stays where it is on screen, as under a package heading whose own rows land.
+const moduleStatusEl = ref<HTMLElement | null>(null);
+watch(
+  moduleWaiting,
+  (waiting, was) => {
+    if (!was || waiting || !underPart.value || !itemEl.value) return;
+    // The line is still mounted here (`flush: "pre"`), so it anchors what counts as after it.
+    const focused = document.activeElement;
+    const line = moduleStatusEl.value;
+    if (!(focused instanceof HTMLElement) || !line || !itemEl.value.contains(focused)) return;
+    if (!(line.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+    const before = focused.getBoundingClientRect().top;
+    nextTick(() => {
+      const container = ctx.findScrollContainer();
+      if (!container || !focused.isConnected) return;
+      container.scrollTop += focused.getBoundingClientRect().top - before;
+    });
+  },
+  { flush: "pre" },
 );
 function retryModule() {
   if (!props.node.chunk) return;
@@ -387,10 +431,16 @@ watch(moduleWaiting, (waiting) => {
 // Eligible to pin under the header: a collapsible group that is not a kind
 // group. Only those `<li>`s are handed to the sticky tracker. A closed module
 // row of the Packages view never pins (there are hundreds of them), so it is
-// handed over only while open.
+// handed over only while open. A module row under a group row never pins: the
+// group row above it does, so the pinned band stays the package heading and one row.
 const itemEl = ref<HTMLElement | null>(null);
+const nestedModule = computed(() => !!props.node.packageModule && props.node.moduleName !== undefined);
 const sticky = computed(
-  () => isGroup.value && !props.node.kindGroup && (!props.node.packageModule || open.value),
+  () =>
+    isGroup.value &&
+    !props.node.kindGroup &&
+    !nestedModule.value &&
+    (!props.node.packageModule || open.value),
 );
 watch(
   [itemEl, sticky],
@@ -626,7 +676,7 @@ onBeforeUnmount(() => {
       />
     </ul>
   </li>
-  <li v-else ref="itemEl" class="api-sidebar-item" :style="{ '--api-sidebar-depth': depth }" :data-depth="depth" :data-kind-group="node.kindGroup ? '' : undefined" :data-package-module="node.packageModule ? '' : undefined" :data-active-parent="activeParent ? '' : undefined" @focusout="onRowFocusOut">
+  <li v-else ref="itemEl" class="api-sidebar-item" :style="{ '--api-sidebar-depth': depth }" :data-depth="depth" :data-kind-group="node.kindGroup ? '' : undefined" :data-package-module="node.packageModule ? (nestedModule ? 'nested' : '') : undefined" :data-active-parent="activeParent ? '' : undefined" @focusout="onRowFocusOut">
     <button
       v-if="isGroup"
       ref="headingEl"
@@ -682,31 +732,6 @@ onBeforeUnmount(() => {
       ><span v-if="rowTag" class="api-sidebar-tag" aria-hidden="true" :data-tag="rowTag"></span></a
     >
 
-    <!-- An open module row of the Packages view whose chunk is not here yet:
-         the sidebar's loading line, or once the fetch has failed a failure
-         line with a retry. Live, so the change is announced. -->
-    <p
-      v-if="moduleWaiting || moduleLoadedNote"
-      class="api-sidebar-status"
-      :class="{ 'api-sidebar-status-quiet': !moduleWaiting }"
-      role="status"
-    >
-      <template v-if="moduleFailed"
-        >Could not load this list.
-        <button
-          ref="moduleRetryEl"
-          type="button"
-          class="api-sidebar-retry"
-          :aria-describedby="moduleRowId"
-          @click="retryModule"
-        >
-          Try again
-        </button></template
-      >
-      <template v-else-if="moduleWaiting">Loading…</template>
-      <template v-else>{{ moduleLoadedNote }}</template>
-    </p>
-
     <template v-if="ctx.filtering.value && isGroup && isUnloadedChunk(node)">
       <p :id="rowStatusId" class="api-sidebar-status api-sidebar-row-status" :class="{ 'api-sidebar-status-quiet': !rowLine }">
         <template v-if="rowLine === 'loading'">Loading…</template>
@@ -725,14 +750,45 @@ onBeforeUnmount(() => {
          `expanded` key set (and, while filtering, its `filterCollapsed` set), and
          `syncActive` derives the active page's ancestors
          from the tree data rather than the DOM. -->
-    <ul v-if="isGroup && open" class="api-sidebar-list">
+    <ul v-if="listShown && (ownItems.length > 0 || !underPart)" class="api-sidebar-list">
       <ApiSidebarItem
-        v-for="child in node.items"
+        v-for="child in ownItems"
         :key="child.text + (child.link || '')"
         :node="child"
         :parent-key="key"
         :depth="depth + 1"
       />
+    </ul>
+    <!-- An open module row of the Packages view whose chunk is not here yet:
+         the sidebar's loading line, or once the fetch has failed a failure
+         line with a retry. Live, so the change is announced. It follows the
+         row's own rows, so an Overview row the skeleton already gave the
+         module keeps its place when the other rows land, and it precedes the
+         `Modules` part of a group row, which is a list of its own below. -->
+    <p
+      v-if="moduleWaiting || moduleLoadedNote"
+      ref="moduleStatusEl"
+      class="api-sidebar-status"
+      :class="{ 'api-sidebar-status-quiet': !moduleWaiting }"
+      role="status"
+    >
+      <template v-if="moduleFailed"
+        >Could not load this list.
+        <button
+          ref="moduleRetryEl"
+          type="button"
+          class="api-sidebar-retry"
+          :aria-describedby="moduleRetryDescribedBy"
+          @click="retryModule"
+        >
+          Try again
+        </button></template
+      >
+      <template v-else-if="moduleWaiting">Loading…</template>
+      <template v-else>{{ moduleLoadedNote }}</template>
+    </p>
+    <ul v-if="listShown && underPart" class="api-sidebar-list">
+      <ApiSidebarItem :key="underPart.text" :node="underPart" :parent-key="key" :depth="depth + 1" />
     </ul>
   </li>
 </template>

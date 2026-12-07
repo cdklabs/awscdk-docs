@@ -40,8 +40,9 @@ and `npx projen docs:e2e` never collide. `docs:e2e` is NOT part of the default
 
 **Fixture, not the full site.** `docs:e2e` runs the normal `docs:generate` (cheap),
 then `scripts/e2e-fixture-prune.cjs` prunes to a few representative aws-cdk-lib
-services (default `aws-sns`, `aws-sqs`, `region-info` and `triggers` via `E2E_FIXTURE_SERVICES`;
-the `constructs` and `aws-cdk-aws-codestar-alpha` modules via `E2E_FIXTURE_MODULES`,
+services (default `aws-sns`, `aws-sqs`, `region-info`, `triggers`, `interfaces.aws_sns` and
+`aws_lambda.mixins` via `E2E_FIXTURE_SERVICES`; the `constructs`, `aws-cdk-aws-codestar-alpha`
+and `aws-cdk-metrics-facade-alpha` modules via `E2E_FIXTURE_MODULES`,
 plus the hand-written pages), then a single-shot `vitepress build`
 with Pagefind indexing, then overlays the agent-Markdown twins. The complete
 client-side assets (`sidebar.json`, `symbols.json`, `type-summaries.json`,
@@ -52,9 +53,12 @@ a type whose own stability is `deprecated`, and the alpha package is what render
 experimental banner and the Experimental stability chip, the only link in the chip
 row. Both are small. `triggers` is the smallest framework module with a sidebar chunk
 of its own, so one fixture page belongs to a chunk other than `aws-cdk-lib` while its
-row sits under that library in the Explorer's Framework view.
+row sits under that library in the Explorer's Framework view. `interfaces.aws_sns`
+and `aws_lambda.mixins` are structural modules with an overview page of their own, and
+`aws-cdk-metrics-facade-alpha` is the one package with no type: the Explorer's Packages
+view is the only view that lists those three overview pages, and they add 13 pages.
 `scripts/e2e-fixture-prune.cjs` prints the number of pages it
-keeps on every run, 97 with these defaults, and the build of that many pages
+keeps on every run, 110 with these defaults, and the build of that many pages
 needs no special memory settings.
 
 **The suite owns its server; never reuses one.** Playwright boots

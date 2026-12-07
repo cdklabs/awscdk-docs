@@ -1032,8 +1032,8 @@ watch(jumpToCurrentRequest, async () => {
   if (stale()) return;
   if (!pageOutsideView() && !packagesView.value) return locateActive();
   // Packages is the last place to look, so the page's own chunk is fetched first (again, if it failed). A page that
-  // Packages has no row for (no chunk owns it, an overview page no sidebar lists, or its own list did not load) stays
-  // in the showing view and the line stays empty, rather than claiming a row was shown.
+  // Packages has no row for (no chunk owns it, or its own list did not load) stays in the showing view and the line
+  // stays empty, rather than claiming a row was shown. An overview page the skeleton flags has its row without a chunk.
   await loadActiveChunk();
   if (stale()) return;
   if (!treeHasLink(packagesViewTree(serviceTree.value), path, base.value)) return;

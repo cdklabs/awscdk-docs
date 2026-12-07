@@ -43,7 +43,9 @@ navigation style setting says.
 - The preview-off tree keeps its own expansion store keys (`Services` › `S3`, `Framework` › `aws-cdk-lib`) and its own scroll
   memory, as the list views never shared them. Comments and tests that compared a list view with "the API view" now
   compare it with the preview-off tree, which readers reach from the Settings panel's `Explorer preview` switch.
-- The 345 overview pages no sidebar lists are unchanged: the API view did not list them either.
+- The 345 overview pages no sidebar lists are unchanged: the API view did not list them either. *Superseded — the
+  Packages view now lists each of them as an Overview row; see
+  [the Packages view](./2026-12-03-explorer-packages-view.md).*
 - The [rail ADR](./2026-11-26-explorer-preview-rail.md)'s API view, its `glyph-api` and its "anything else means `api`"
   rule, the "default view is still `api`" and "anything else still means `api`" rules of the Services, Framework and
   Packages view ADRs, and the five-button rail heights of the Packages view ADR, are superseded by this record.

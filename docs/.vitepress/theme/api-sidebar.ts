@@ -33,6 +33,7 @@ import {
   serviceRows,
   sumFactCounts,
 } from '../../../src/sidebar-rows';
+import { API_DOCS_ROOT } from '../../../src/site-routes';
 
 export type ApiSidebarKind =
   | 'construct'
@@ -169,6 +170,11 @@ export interface ApiSidebarNode {
    */
   readonly moduleFacts?: readonly string[];
   /**
+   * On a section of the served skeleton, one character per entry of `modules`: `1` for a module whose overview page
+   * is not a row of the section's chunk. The Packages view adds that module's Overview row itself, from the id.
+   */
+  readonly moduleOverviews?: string;
+  /**
    * The rows a row's count counts, per filter fact (`decodeFactCounts`): on a Services section of the served
    * skeleton its construct rows, on a Packages module row and package heading their construct and type rows. The
    * filter settings sum the facts they keep (`withFilterSettings`), so a closed row needs no chunk.
@@ -189,6 +195,12 @@ export interface ApiSidebarNode {
   readonly ownChunk?: string;
   /** A module row of the Packages view: a fold row named by its module id. Client-derived only. */
   readonly packageModule?: boolean;
+  /**
+   * On a module row that sits under a group row of the Packages view (`interfaces` › `aws_s3`): the module's whole
+   * id without the package prefix (`interfaces.aws_s3`), since `text` is only the part after the first dot. Names
+   * the row's element, and marks the row as one that does not pin. Client-derived only.
+   */
+  readonly moduleName?: string;
   /**
    * On a package heading, set while the package's own rows or any of its modules' rows are not loaded yet, so a
    * filtered heading shows no count until every row it would count is here. Client-derived only.
@@ -260,9 +272,12 @@ function isLeaf(node: ApiSidebarNode): boolean {
   return !node.chunk && (!node.items || node.items.length === 0);
 }
 
-/** Whether a section's items are still in its chunk file rather than in the tree. */
+/**
+ * Whether a section's items are still in its chunk file rather than in the tree. A module row of the Packages view
+ * names its chunk only until that is loaded, so it waits for it even when it already lists its Overview row.
+ */
 export function isUnloadedChunk(node: ApiSidebarNode): boolean {
-  return !!node.chunk && (!node.items || node.items.length === 0);
+  return !!node.chunk && (!!node.packageModule || !node.items || node.items.length === 0);
 }
 
 /**
@@ -346,7 +361,12 @@ export function retainedGroupKeys(
   return keys;
 }
 
-/** The chunk owning a normalized page path (`<prefix><stem>.<Type>` or `<prefix><stem>-readme`); longest stem wins. */
+/**
+ * The chunk owning a normalized page path (`<prefix><stem>.<Type>` or `<prefix><stem>-readme`); longest stem wins.
+ * A stem the skeleton flags (`moduleOverviews`) and counts no row for (`moduleFacts`) is passed over, so the
+ * overview page of a package with no row names no chunk. Such a page of a submodule still falls to the longest
+ * shorter stem that owns rows (`aws-cdk-lib` for `aws-cdk-lib.<submodule>-readme`).
+ */
 export function chunkForPath(
   nodes: readonly ApiSidebarNode[],
   activePath: string,
@@ -356,7 +376,11 @@ export function chunkForPath(
   const visit = (items: readonly ApiSidebarNode[]): void => {
     for (const node of items) {
       if (node.chunk && node.modules) {
-        for (const stem of node.modules) {
+        for (const [index, stem] of node.modules.entries()) {
+          const rowless =
+            node.moduleOverviews?.[index] === '1' &&
+            sumFactCounts(decodeFactCounts(node.moduleFacts?.[index] ?? '')) === 0;
+          if (rowless) continue;
           const owns =
             activePath === `${docsPrefix}${stem}-readme` || activePath.startsWith(`${docsPrefix}${stem}.`);
           if (owns && (!best || stem.length > best.length)) {
@@ -789,7 +813,7 @@ export function frameworkChunks(nodes: readonly ApiSidebarNode[]): string[] {
 /**
  * Whether `Locate current page` has to leave the showing Explorer view to find the page. In the Services view the
  * page is in no service (a framework or `constructs` page), or its service's chunk has settled (loaded or failed)
- * and no row of the view links to it (an overview page no sidebar lists, under a service's stems). In the
+ * and no row of the view links to it (an overview page only Packages lists, under a service's stems). In the
  * Framework view no row of the view links to it (a service page, a scoped package's page, or a page whose
  * Framework list failed to load). A page that can have a Framework row (`mayHaveFrameworkRow`) is never outside
  * while a Framework chunk is still on its way (`settled` is false for it), since a module row renders only once the
@@ -1157,9 +1181,12 @@ function sectionModuleLeaves(items: readonly ApiSidebarNode[], ids: ReadonlySet<
  * (closed kind groups as in the Services view). With `flat` set (the filter is active) the same rows come back as
  * one list: the overview, the constructs, then the types kind by kind.
  */
-function packageModuleItems(rows: ModuleLeaves | undefined, flat: boolean): ApiSidebarNode[] {
-  if (!rows) return [];
-  const overview: ApiSidebarNode[] = rows.overview ? [{ text: 'Overview', link: rows.overview.link }] : [];
+function packageModuleItems(rows: ModuleLeaves | undefined, flat: boolean, flaggedOverview?: ApiSidebarNode): ApiSidebarNode[] {
+  // The chunk's own Overview row, else the one the skeleton flags (`moduleOverviews`): a module has one page.
+  const overview: ApiSidebarNode[] = rows?.overview
+    ? [{ text: 'Overview', link: rows.overview.link }]
+    : flaggedOverview ? [flaggedOverview] : [];
+  if (!rows) return overview;
   const constructs = [...rows.constructs].sort(
     (a, b) => levelRank(a) - levelRank(b) || compareRowText(a.label ?? a.text, b.label ?? b.text),
   );
@@ -1191,24 +1218,39 @@ function sectionCache(section: ApiSidebarNode, ids: ReadonlySet<string>): Packag
   return cached;
 }
 
-function moduleItemsOf(section: ApiSidebarNode, id: string, ids: ReadonlySet<string>, flat: boolean): ApiSidebarNode[] {
-  const cached = sectionCache(section, ids);
-  const key = `${flat ? 'flat' : 'parts'}:${id}`;
+function moduleItemsOf(module: PackageModuleRef, ids: ReadonlySet<string>, flat: boolean): ApiSidebarNode[] {
+  const cached = sectionCache(module.section, ids);
+  const key = `${flat ? 'flat' : 'parts'}:${module.id}`;
   let items = cached.items.get(key);
   if (!items) {
-    cached.leaves ??= sectionModuleLeaves(section.items ?? [], ids);
-    items = packageModuleItems(cached.leaves.get(id), flat);
+    cached.leaves ??= sectionModuleLeaves(module.section.items ?? [], ids);
+    items = packageModuleItems(cached.leaves.get(module.id), flat, module.overview);
     cached.items.set(key, items);
   }
   return items;
 }
 
-/** A module row: closed, named by its id without the package prefix, naming its chunk until that is loaded. */
+/**
+ * Whether a module's rows are all here: its section's chunk is loaded, or the module owns no row of it. A module
+ * with a flagged Overview and no construct or type owns none, so the skeleton alone completes it.
+ */
+function moduleRowsHere(module: PackageModuleRef): boolean {
+  return !isUnloadedChunk(module.section) || (module.overview !== undefined && module.count === 0);
+}
+
+/**
+ * A module row: closed, named by its id without the package prefix, naming its chunk until that is loaded. A module
+ * the skeleton alone completes (`moduleRowsHere`: a flagged Overview and no type) names no chunk and holds its
+ * Overview from the start. A row under a group shows `name`, the id after the first dot, and carries the whole id
+ * without the package prefix as `moduleName`. A module is a row of one shape per form of the tree, so the cached
+ * row is that shape.
+ */
 function moduleRowOf(
   module: PackageModuleRef,
   name: string,
   ids: ReadonlySet<string>,
   flat: boolean,
+  moduleName?: string,
 ): ApiSidebarNode {
   const cached = sectionCache(module.section, ids);
   const key = `${flat ? 'flat' : 'parts'}:${module.id}`;
@@ -1219,15 +1261,91 @@ function moduleRowOf(
       collapsed: true,
       typeCount: true,
       packageModule: true,
+      ...(moduleName !== undefined ? { moduleName } : {}),
       count: module.count,
       facts: module.facts,
     };
-    row = isUnloadedChunk(module.section)
-      ? { ...base, chunk: module.section.chunk }
-      : { ...base, items: moduleItemsOf(module.section, module.id, ids, flat) };
+    if (moduleRowsHere(module)) {
+      row = { ...base, items: isUnloadedChunk(module.section) ? [module.overview!] : moduleItemsOf(module, ids, flat) };
+    } else if (module.overview && !flat) {
+      // The Overview shows while the chunk loads; the row still names the chunk it waits for.
+      row = { ...base, chunk: module.section.chunk, items: [module.overview] };
+    } else {
+      row = { ...base, chunk: module.section.chunk };
+    }
     cached.rows.set(key, row);
   }
   return row;
+}
+
+// A group row by its package and first segment, with the rows it was built from: the row is reused while its own
+// module's row and every child row are the same objects, so a chunk that lands rebuilds only the groups it touches.
+const moduleGroups = new Map<string, { readonly parts: readonly ApiSidebarNode[]; readonly row: ApiSidebarNode }>();
+
+/**
+ * The module rows of a package as its `Modules` part lists them, in code point order of the first segment of
+ * each id without the package prefix. A module id with no dot, and no other module under it, is its row. Ids that
+ * share a first segment are one group row named by that segment (`interfaces`, `aws_s3`): the row of the module
+ * that segment names, with its chunk and its own rows, when there is one, and a row with no page otherwise. The
+ * group ends with a `Modules` part of its own, one row per module under it, named by the id after the first dot
+ * (`aws_sns`, `mixins`) in code point order, as a package heading lists its modules. A group counts its own rows
+ * and those of every module under it.
+ */
+function groupedModuleRows(
+  pkg: string,
+  modules: readonly { readonly module: PackageModuleRef; readonly name: string }[],
+  ids: ReadonlySet<string>,
+): ApiSidebarNode[] {
+  const groups = new Map<string, { own?: PackageModuleRef; under: { module: PackageModuleRef; name: string }[] }>();
+  for (const { module, name } of modules) {
+    const dot = name.indexOf('.');
+    const head = dot === -1 ? name : name.slice(0, dot);
+    let group = groups.get(head);
+    if (!group) {
+      group = { under: [] };
+      groups.set(head, group);
+    }
+    if (dot === -1) group.own = module;
+    else group.under.push({ module, name });
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => compareCodePoints(a, b))
+    .map(([head, { own, under }]) => {
+      const ownRow = own ? moduleRowOf(own, head, ids, false) : undefined;
+      if (under.length === 0) return ownRow!;
+      const children = under
+        .map(({ module, name }) => ({ module, name, rest: name.slice(head.length + 1) }))
+        .sort((a, b) => compareCodePoints(a.rest, b.rest))
+        .map(({ module, name, rest }) => moduleRowOf(module, rest, ids, false, name));
+      const parts = ownRow ? [ownRow, ...children] : children;
+      const key = `${pkg}${KEY_SEP}${head}`;
+      const cached = moduleGroups.get(key);
+      if (cached && cached.parts.length === parts.length && cached.parts.every((part, index) => part === parts[index])) {
+        return cached.row;
+      }
+      const members = own ? [own, ...under.map(({ module }) => module)] : under.map(({ module }) => module);
+      const row: ApiSidebarNode = {
+        ...(ownRow ?? { text: head, collapsed: true, typeCount: true, packageModule: true }),
+        count: members.reduce((sum, module) => sum + module.count, 0),
+        facts: encodeFactCounts(addFactCounts(members.map((module) => decodeFactCounts(module.facts)))),
+        items: [
+          ...(ownRow?.items ?? []),
+          { text: PACKAGE_MODULES_PART, part: true, count: children.length, items: children },
+        ],
+      };
+      moduleGroups.set(key, { parts, row });
+      return row;
+    });
+}
+
+/**
+ * The `Modules` part a group row of the Packages view ends with, which lists the modules under it; undefined for
+ * any other node. The row's own rows (its Overview, Constructs and Types) are the items before it.
+ */
+export function groupModulesPart(node: ApiSidebarNode): ApiSidebarNode | undefined {
+  if (!node.packageModule) return undefined;
+  const last = node.items?.[node.items.length - 1];
+  return last?.part && last.text === PACKAGE_MODULES_PART ? last : undefined;
 }
 
 // The skeleton's module ids. A chunk landing replaces the root nodes but not the ids, so the last set is reused while
@@ -1247,6 +1365,22 @@ interface PackageModuleRef {
   /** The rows of `count` per filter fact, as the skeleton carries them. */
   readonly facts: string;
   readonly section: ApiSidebarNode;
+  /**
+   * The module's Overview row when the skeleton flags it (`moduleOverviews`): its overview page is not a row of
+   * the section's chunk, so the view links the page the module id names.
+   */
+  readonly overview?: ApiSidebarNode;
+}
+
+// One Overview row per flagged module id, so a row keeps its identity across rebuilds of the view.
+const flaggedOverviews = new Map<string, ApiSidebarNode>();
+function flaggedOverviewOf(id: string): ApiSidebarNode {
+  let row = flaggedOverviews.get(id);
+  if (!row) {
+    row = { text: 'Overview', link: `${API_DOCS_ROOT}${id}-readme` };
+    flaggedOverviews.set(id, row);
+  }
+  return row;
 }
 
 /**
@@ -1256,10 +1390,11 @@ interface PackageModuleRef {
  * the `Modules` sub-heading with one closed fold row per other module, in code point order of its id without the
  * package prefix (`aws_s3`). Every heading, module row and count comes from the skeleton (`moduleFacts`); a module
  * whose chunk is not here yet is a closed row naming it, fetched when opened, and a package whose own rows are not
- * here yet names their chunk in `ownChunk`. The package headings are the roots, so a module row keys as
- * `aws-cdk-lib` › `Modules` › `aws_s3`. With `flat` set (the filter is active) each module row holds one flat list,
- * the `Modules` sub-heading is gone and the module rows follow the package's own rows. Empty before the skeleton
- * is loaded.
+ * here yet names their chunk in `ownChunk`. A module, or a package's own module, that the skeleton completes (a
+ * flagged Overview and no type) names no chunk: its Overview row is all it has. The package headings are the
+ * roots, so a module row keys as `aws-cdk-lib` › `Modules` › `aws_s3`. With `flat` set (the filter is active) each
+ * module row holds one flat list, the `Modules` sub-heading is gone and the module rows follow the package's own
+ * rows. Empty before the skeleton is loaded.
  */
 export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
   const sections = moduleSections(nodes);
@@ -1275,7 +1410,14 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
         packages.set(pkg, entry);
       }
       const facts = section.moduleFacts?.[index] ?? '';
-      const ref = { id, count: sumFactCounts(decodeFactCounts(facts)), facts, section };
+      const overview = section.moduleOverviews?.[index] === '1' ? flaggedOverviewOf(id) : undefined;
+      const ref: PackageModuleRef = {
+        id,
+        count: sumFactCounts(decodeFactCounts(facts)),
+        facts,
+        section,
+        ...(overview ? { overview } : {}),
+      };
       if (id === pkg) entry.root = ref;
       else entry.modules.push(ref);
     });
@@ -1285,12 +1427,17 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
     .map(([pkg, entry]) => ({ pkg, shown: packageDisplayId(pkg), ...entry }))
     .sort((a, b) => scoped(a.shown) - scoped(b.shown) || compareCodePoints(a.shown, b.shown))
     .map(({ pkg, shown, root, modules }) => {
-      const rootLoaded = root !== undefined && !isUnloadedChunk(root.section);
-      const own = rootLoaded ? moduleItemsOf(root.section, root.id, ids, flat) : [];
-      const moduleRows = modules
-        .map((module) => ({ module, name: module.id.slice(pkg.length + 1) }))
-        .sort((a, b) => compareCodePoints(a.name, b.name))
-        .map(({ module, name }) => moduleRowOf(module, name, ids, flat));
+      const rootLoaded = root !== undefined && moduleRowsHere(root);
+      // A flagged Overview is the package's first own row from the start; its other own rows come with the chunk.
+      let own: ApiSidebarNode[] = [];
+      if (root !== undefined && !isUnloadedChunk(root.section)) own = moduleItemsOf(root, ids, flat);
+      else if (root?.overview && (rootLoaded || !flat)) own = [root.overview];
+      const named = modules.map((module) => ({ module, name: module.id.slice(pkg.length + 1) }));
+      const moduleRows = flat
+        ? named
+            .sort((a, b) => compareCodePoints(a.name, b.name))
+            .map(({ module, name }) => moduleRowOf(module, name, ids, true))
+        : groupedModuleRows(pkg, named, ids);
       const items = [...own];
       if (flat) items.push(...moduleRows);
       else if (moduleRows.length > 0) {
@@ -1301,7 +1448,7 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
         addFactCounts([root, ...modules].flatMap((module) => (module ? [decodeFactCounts(module.facts)] : []))),
       );
       const ownPending = root !== undefined && !rootLoaded;
-      const pending = ownPending || modules.some((module) => isUnloadedChunk(module.section));
+      const pending = ownPending || modules.some((module) => !moduleRowsHere(module));
       return {
         text: shown,
         packageHeading: true,

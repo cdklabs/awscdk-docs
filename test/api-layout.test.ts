@@ -126,14 +126,16 @@ describe('API page layout', () => {
       expect(new Set(sections.map((s: any) => s.chunk)).size).toBe(sections.length);
       // Putting every chunk back yields exactly the canonical tree. The skeleton's own additions come off first:
       // the package table on the first root, and the construct `facts` on every Services section (the Explorer's
-      // Services view counts them on a closed row); Framework sections carry none; and the module `moduleFacts` on
-      // every section (the Explorer's Packages view counts them before any chunk is loaded).
+      // Services view counts them on a closed row); Framework sections carry none; and the module `moduleFacts` and
+      // `moduleOverviews` on every section (the Explorer's Packages view counts the rows and adds the Overview rows
+      // before any chunk is loaded).
+      const served = ({ chunk, facts: _facts, moduleFacts: _moduleFacts, moduleOverviews: _overviews, ...section }: any) => ({
+        ...section,
+        items: JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', chunk), 'utf-8')),
+      });
       const rebuilt = skeleton.map(({ packageModules: _packageModules, ...root }: any) => ({
         ...root,
-        items: root.items.map(({ chunk, facts: _facts, moduleFacts: _moduleFacts, ...section }: any) => ({
-          ...section,
-          items: JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', chunk), 'utf-8')),
-        })),
+        items: root.items.map(served),
       }));
       expect(rebuilt).toEqual(generated);
       expect(skeleton[0].items.every((s: any) => s.facts === undefined)).toBe(true);
@@ -327,7 +329,15 @@ describe('API page layout', () => {
         const rows = links(view);
         expect(new Set(rows).size).toBe(rows.length);
         const pages = new Set(links(tree));
-        expect([...rows].sort()).toEqual([...pages].sort());
+        // The rows are every page of the tree, plus the overview pages the skeleton flags (`moduleOverviews`):
+        // pages of structural modules, which are no row of a chunk.
+        const flagged = readSkeleton()
+          .flatMap((root) => root.items!)
+          .flatMap((section) => section.modules!.filter((_, index) => section.moduleOverviews?.[index] === '1'))
+          .map((id) => `/v2/docs/${id}-readme`);
+        expect(flagged).toContain('/v2/docs/aws-cdk-lib.interfaces.aws_s3-readme');
+        expect(flagged.filter((link) => pages.has(link))).toEqual([]);
+        expect([...rows].sort()).toEqual([...pages, ...flagged].sort());
         const closed = packagesViewTree(readSkeleton());
         view.forEach((pkg, index) => {
           expect(pkg.count).toBe(typeRowCount(pkg.items!));

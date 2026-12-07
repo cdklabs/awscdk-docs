@@ -3365,10 +3365,12 @@ test.describe('explorer preview Packages view', () => {
     await expect(pkg(page, 'constructs')).toHaveCSS('margin-top', '8px');
 
     // Module rows without the package prefix, A to Z, closed, each with its count; the Modules sub-heading counts them.
+    // A module id with a dot is a row under its first segment's row, so no row here is named with a dot.
     const modules = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-part[data-part="Modules"]');
     const rows = modules.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
     const names = (await rows.locator('.api-sidebar-text').allTextContents()).map((t) => t.replace(/,$/, ''));
-    expect(names.length).toBeGreaterThan(600);
+    expect(names.length).toBeGreaterThan(300);
+    expect(names.filter((name) => name.includes('.'))).toEqual([]);
     expect(await countOf(modules.locator('.api-sidebar-part-title'))).toBe(names.length);
     expect(names).toEqual([...names].sort());
     expect(names).toContain('aws_s3');

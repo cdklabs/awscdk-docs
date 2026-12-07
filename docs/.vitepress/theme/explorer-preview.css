@@ -802,8 +802,10 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   top: calc(var(--api-sidebar-sticky-top, 0px) + var(--api-sidebar-package-heading, 32px));
 }
 
-/* Closed module rows do not pin. */
-.api-sidebar-item[data-package-module] > .api-sidebar-group[aria-expanded="false"] {
+/* Closed module rows do not pin. Neither does a module row under a group row (`interfaces` › `aws_sns`): the group
+   row above it pins, so the band stays the package heading and one row. */
+.api-sidebar-item[data-package-module] > .api-sidebar-group[aria-expanded="false"],
+.api-sidebar-item[data-package-module="nested"] > .api-sidebar-group {
   position: static;
 }
 

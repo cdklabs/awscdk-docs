@@ -90,6 +90,27 @@ async function auditPackagesFailures(
     .filter({ has: page.getByRole('button', { name: /^aws_sns, / }) });
   await expect(snsItem.getByRole('status')).toContainText('Could not load this list.');
   await audit(page, `the Packages view ${where} with a failed module chunk in ${mode} mode`, true);
+  // A module whose Overview row comes from the skeleton lists it at once, so its failure line and the retry
+  // follow that row.
+  // The module is a row under the `interfaces` group row; a row's element id holds its whole module id.
+  const group = lib.locator('[id="api-sidebar-module-aws-cdk-lib-interfaces"]');
+  await group.scrollIntoViewIfNeeded();
+  await group.click();
+  const flagged = lib.locator('[id="api-sidebar-module-aws-cdk-lib-interfaces.aws_sns"]');
+  await flagged.scrollIntoViewIfNeeded();
+  await flagged.click();
+  const flaggedItem = flagged.locator('xpath=..');
+  const overview = flaggedItem
+    .locator(':scope > .api-sidebar-list > .api-sidebar-item')
+    .first()
+    .getByRole('link', { name: 'Overview', exact: true });
+  await expect(overview).toBeVisible();
+  const flaggedLine = flaggedItem.locator(':scope > .api-sidebar-status');
+  await expect(flaggedLine).toContainText('Could not load this list.');
+  await expect(flaggedLine.getByRole('button', { name: 'Try again' })).toBeVisible();
+  const overviewBox = (await overview.boundingBox())!;
+  expect((await flaggedLine.boundingBox())!.y).toBeGreaterThanOrEqual(overviewBox.y + overviewBox.height - 1);
+  await audit(page, `the Packages view ${where} with a failed flagged module chunk in ${mode} mode`, true);
   await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
   await expect(lib.locator(':scope > .api-sidebar-status')).toContainText('Could not load this list.');
   await audit(page, `the Packages view ${where} with a failed package chunk in ${mode} mode`, true);

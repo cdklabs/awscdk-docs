@@ -19,7 +19,9 @@ import {
   moduleFactCounts,
   RowStability,
   rowOwners,
+  rowPageId,
 } from '../sidebar-rows.js';
+import { API_DOCS_ROOT } from '../site-routes.js';
 
 export interface SidebarItem {
   readonly text: string;
@@ -79,6 +81,12 @@ export interface SidebarItem {
    * a chunk. Sections only.
    */
   readonly moduleFacts?: readonly string[];
+  /**
+   * In the served skeleton, one character per entry of `modules`, in the same order: `1` when the module has an
+   * overview page that is not a row of this section's chunk, so the Explorer's Packages view adds the Overview row
+   * itself; `0` when the page is a row of the chunk or the module has no overview page. Sections only.
+   */
+  readonly moduleOverviews?: string;
 
   /** In the served skeleton, the chunk file (`api-sidebar/chunks/<chunk>`) holding this section's `items`. */
   readonly chunk?: string;
@@ -617,6 +625,7 @@ function displayToken(token: string): string {
 export function buildServiceSidebar(
   entries: SidebarEntry[],
   languages: readonly Language[] = [],
+  overviewPages: OverviewPages = new Map(),
 ): SidebarItem[] {
   const framework = new Map<string, SidebarEntry[]>();
   const services = new Map<string, SidebarEntry[]>();
@@ -713,7 +722,44 @@ export function buildServiceSidebar(
       items: sectionItems(services, servicesCompare, noFlatSections, true),
     });
   }
-  return top;
+  return withOverviewModules(top, overviewPages);
+}
+
+/**
+ * The overview pages docgen wrote, by page-id stem (`<docId>[.<submodule>]`), each with its site link. Recorded
+ * where a page is written, so the sidebar data covers every overview page and no other.
+ */
+export type OverviewPages = ReadonlyMap<string, string>;
+
+/**
+ * List every module that has an overview page in the `modules` of one section. A module with types is already
+ * listed by the section that holds them. A module without (a package with no type of its own) joins the `modules` of
+ * the default Framework section, the one standalone packages nest under; with no such section, the first section. It
+ * owns no row there, so no list changes: the Explorer's Packages view reads the ids to show the package and its
+ * Overview row.
+ */
+function withOverviewModules(tree: SidebarItem[], overviewPages: OverviewPages): SidebarItem[] {
+  const listed = new Set(tree.flatMap((root) => root.items ?? []).flatMap((section) => section.modules ?? []));
+  const unlisted = [...overviewPages.keys()].filter((id) => !listed.has(id));
+  if (unlisted.length === 0) {
+    return tree;
+  }
+  const sections = tree.flatMap((root) => root.items ?? []);
+  const home = sections.find((section) => section.text === FRAMEWORK_NAV.defaultParent) ?? sections[0];
+  if (home === undefined) {
+    // A build that documents no type at all still lists its overview pages.
+    const modules = unlisted.sort((a, b) => a.localeCompare(b));
+    const section: SidebarItem = { text: FRAMEWORK_NAV.defaultParent, collapsed: true, modules, items: [] };
+    return [{ text: FRAMEWORK_SECTION, section: true, collapsed: false, items: [section] }];
+  }
+  return tree.map((root) => ({
+    ...root,
+    items: (root.items ?? []).map((section) =>
+      section === home
+        ? { ...section, modules: [...(section.modules ?? []), ...unlisted].sort((a, b) => a.localeCompare(b)) }
+        : section,
+    ),
+  }));
 }
 
 /**
@@ -787,11 +833,15 @@ export interface SidebarChunk {
  * Split the full tree into the served skeleton (every section node minus its `items`, naming its chunk) and one
  * chunk per section. Chunk names derive from the section text, URL-safe and unique in tree order. Fails when a module
  * id is listed by two sections, or a section holds a row of a module it does not list or of no module, since the
- * Packages view reads each module's rows from the one section that lists it.
+ * Packages view reads each module's rows from the one section that lists it. With `overviewPages`, each section
+ * also gets its `moduleOverviews`, and the split fails when an overview page has no section listing its module, or
+ * when a flagged module's page was written under another id: the view would have no row for the page, or a row
+ * linking a page that does not exist.
  */
 export function splitSidebarChunks(
   tree: readonly SidebarItem[],
   packageModules: readonly PackageSidebarModule[] = [],
+  overviewPages: OverviewPages = new Map(),
 ): { skeleton: SidebarItem[]; chunks: SidebarChunk[] } {
   const chunks: SidebarChunk[] = [];
   const used = new Set<string>();
@@ -804,6 +854,12 @@ export function splitSidebarChunks(
     throw new Error(`sidebar module ids listed by more than one section: ${repeated.join(', ')}`);
   }
   const moduleIds = new Set(listedIds);
+  // The Packages view lists every overview page, as a row of a chunk or as the row it adds for a flagged module, so
+  // a page whose module no section lists would have no row. Fail the build instead.
+  const homeless = [...overviewPages.keys()].filter((id) => !moduleIds.has(id)).sort((a, b) => a.localeCompare(b));
+  if (homeless.length > 0) {
+    throw new Error(`sidebar overview pages no section lists: ${homeless.join(', ')}`);
+  }
   let skeleton = tree.map((root) => ({
     ...root,
     items: (root.items ?? []).map((section) => {
@@ -827,7 +883,10 @@ export function splitSidebarChunks(
         throw new Error(`sidebar section ${section.text} holds rows no module owns: ${unowned.slice(0, 5).join(', ')}`);
       }
       const moduleFacts = section.modules
-        ? { moduleFacts: section.modules.map((id) => encodeFactCounts(counts.get(id) ?? {})) }
+        ? {
+          moduleFacts: section.modules.map((id) => encodeFactCounts(counts.get(id) ?? {})),
+          ...(overviewPages.size > 0 ? { moduleOverviews: overviewFlags(section, items ?? [], overviewPages) } : {}),
+        }
         : {};
       // A service row in the Explorer's Services view shows its construct count while closed, before its chunk is
       // fetched, so the skeleton carries the counts under the same rule the client lists the rows by.
@@ -841,6 +900,37 @@ export function splitSidebarChunks(
     skeleton = [{ ...skeleton[0], packageModules: compactModules }, ...skeleton.slice(1)];
   }
   return { skeleton, chunks };
+}
+
+/**
+ * A section's `moduleOverviews`: one character per entry of its `modules`, `1` for a module whose overview page is
+ * not a row of the section's items. The Packages view links such a module to the page its id names
+ * (`<docs>/<id>-readme`), so the build fails when the page was written anywhere else.
+ */
+function overviewFlags(section: SidebarItem, items: readonly SidebarItem[], overviewPages: OverviewPages): string {
+  const rows = new Set(overviewRowIds(items));
+  return (section.modules ?? [])
+    .map((id) => {
+      const link = overviewPages.get(id);
+      if (link === undefined || rows.has(id)) {
+        return '0';
+      }
+      const expected = `${API_DOCS_ROOT}${id}-readme`;
+      if (link !== expected) {
+        throw new Error(`sidebar section ${section.text}: the overview page of ${id} is not ${expected} but ${link}`);
+      }
+      return '1';
+    })
+    .join('');
+}
+
+/** The page ids of the overview rows among a section's items: every linked leaf whose page is a readme. */
+function overviewRowIds(items: readonly SidebarItem[]): string[] {
+  return items.flatMap((item) =>
+    item.items && item.items.length > 0
+      ? overviewRowIds(item.items)
+      : item.link?.endsWith('-readme') ? [rowPageId(item.link)] : [],
+  );
 }
 
 /** Rewrite each section's `chunk` to the filename its chunk was written under, so the skeleton names hashed files. */

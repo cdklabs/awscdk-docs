@@ -9,11 +9,11 @@
 // left intact, so the interactive features under test see the same data as in production.
 //
 // Env: E2E_FIXTURE_SERVICES — comma-separated aws-cdk-lib service dirs to keep (default:
-// aws-sns,aws-sqs,region-info,triggers).
+// aws-sns,aws-sqs,region-info,triggers,interfaces.aws_sns,aws_lambda.mixins).
 // E2E_FIXTURE_MODULES — comma-separated standalone module docIds or their historical directory slugs (e.g.
 // `constructs`, `aws-cdk-aws-glue-alpha`) to keep besides aws-cdk-lib (default:
-// constructs,aws-cdk-aws-codestar-alpha). Every other standalone module tree is dropped to keep the
-// single-process 4 GB e2e VitePress build within its heap.
+// constructs,aws-cdk-aws-codestar-alpha,aws-cdk-metrics-facade-alpha). Every other standalone module tree is
+// dropped to keep the single-process 4 GB e2e VitePress build within its heap.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -23,10 +23,15 @@ const { unitFor } = require('./shard-prune.cjs');
 // submodule carrying a type whose own stability is `deprecated`, which the type-page header renders differently.
 // `triggers` is the smallest framework module with a sidebar chunk of its own, so one fixture page is owned by a
 // chunk other than `aws-cdk-lib` while its row sits under that library in the Explorer's Framework view.
-const DEFAULT_SERVICES = 'aws-sns,aws-sqs,region-info,triggers';
+// `interfaces.aws_sns` and `aws_lambda.mixins` are structural modules with an overview page of their own: the
+// Explorer's Packages view lists such a page as the module's Overview row, and no other view lists it. They are the
+// smallest of each kind (9 and 3 pages), and `interfaces.aws_sns` sits beside the `aws-sns` service already kept.
+const DEFAULT_SERVICES = 'aws-sns,aws-sqs,region-info,triggers,interfaces.aws_sns,aws_lambda.mixins';
 // `aws-codestar-alpha` is the smallest experimental package, kept so one page in the fixture carries the
 // experimental banner and the Experimental stability chip.
-const DEFAULT_MODULES = 'constructs,aws-cdk-aws-codestar-alpha';
+// `metrics-facade-alpha` is the one package with no type: its only page is its overview, which the Packages view
+// lists under a heading with a count of 0.
+const DEFAULT_MODULES = 'constructs,aws-cdk-aws-codestar-alpha,aws-cdk-metrics-facade-alpha';
 
 function main() {
   const keep = new Set(
