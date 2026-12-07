@@ -7,7 +7,10 @@ import { resolve } from "node:path";
 const LUCIDE_ICON_DIR = resolve(import.meta.dirname, "../../node_modules/lucide-static/icons");
 const cache = new Map<string, string>();
 
-/** Resolves a `lucide:<name>` token to lucide-static's own `<svg>`, hidden from assistive tech. Throws on an unknown token. */
+/**
+ * Resolves a `lucide:<name>` token to lucide-static's own `<svg>`, hidden from assistive tech.
+ * Throws on an unknown token.
+ */
 export function resolveLucideIcon(token: string): string {
   const cached = cache.get(token);
   if (cached) {
