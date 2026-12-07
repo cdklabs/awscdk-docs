@@ -39,19 +39,19 @@ filter.
   draft. Up walks to older entries and stops at the oldest. Down walks back, and from the newest returns the draft (or
   an empty box). A recalled text filters like typed text, with the caret at the end. Typing, deleting, clearing or
   leaving the box ends the recall. The draft is never stored.
-- **Hint and accessible text.** With history, where `(any-pointer: fine)` matches, the placeholder is `Filter` and
-  the right end of the box shows a hint: the lucide `arrow-up-down` icon (16px, stroke 2) and the words `for history`
-  (12px, weight 500, 4px after the icon, no wrapping), in `--vp-c-text-3` like the clear button. The hint takes the
-  clear button's slot, so it shows only while the box is empty; it is `aria-hidden` and not a control, and a press
-  on it focuses the input. The icon is an SVG mask rather than a text arrow: the site font has no glyph for an
-  up-down arrow, so each system drew it from a different fallback font. Otherwise, or with no history, the placeholder
-  is `Filter navigation…` and there is no hint. The accessible name stays `Filter navigation in the sidebar`, which
-  still starts with the visible `Filter`; with history the input is described by a hidden `Use Up and Down arrows for filter history`. The
-  description is not gated on pointer type: a screen reader user on a tablet with a hardware keyboard can recall, and
-  `(any-pointer: fine)` may not match there, so the spoken hint errs toward telling. The span renders only with
-  history, so the server-rendered page does not carry it. A hidden polite
-  live region, mounted empty, says `<entry>, <n> of <total>` after each recall and `Back to your text` when the draft
-  returns, since a value that script sets in a focused input is not reliably read.
+- **Hint and accessible text.** With history, where `(any-pointer: fine)` matches, the placeholder is `Filter` and the
+  right end of the box shows a hint: the lucide `arrow-up-down` icon (16px, stroke 2) and the words `for history` (12px,
+  weight 500, 4px after the icon, no wrapping), in `--vp-c-text-2` like the placeholder (the words are text, and
+  `--vp-c-text-3` misses 4.5:1 on the box fill). The hint takes the clear button's slot, so it shows only while the box
+  is empty; it is `aria-hidden` and not a control, and a press on it focuses the input. The icon is an SVG mask rather
+  than a text arrow: the site font has no glyph for an up-down arrow, so each system drew it from a different fallback
+  font. Otherwise, or with no history, the placeholder is `Filter navigation…` and there is no hint. The accessible name
+  stays `Filter navigation in the sidebar`, which still starts with the visible `Filter`; with history the input is
+  described by a hidden `Use Up and Down arrows for filter history`. The description is not gated on pointer type: a
+  screen reader user on a tablet with a hardware keyboard can recall, and `(any-pointer: fine)` may not match there, so
+  the spoken hint errs toward telling. The span renders only with history, so the server-rendered page does not carry
+  it. A hidden polite live region, mounted empty, says `<entry>, <n> of <total>` after each recall and `Back to your
+  text` when the draft returns, since a value that script sets in a focused input is not reliably read.
 - **Code.** The list rules, the parse, the Up and Down steps and the storage wrapper are pure functions in
   `docs/.vitepress/theme/filter-history.ts`; `NavFilter.vue` wires them to the box.
 

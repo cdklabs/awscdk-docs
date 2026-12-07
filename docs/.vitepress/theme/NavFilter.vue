@@ -521,14 +521,14 @@ function onKeydown(e: KeyboardEvent) {
   height: 14px;
 }
 
-/* Same color as the clear button whose slot it takes. */
+/* Text-2, the placeholder's color: the words are text, so they need 4.5:1 on the box fill, which text-3 misses. */
 .nav-filter-history-hint {
   flex: none;
   display: flex;
   align-items: center;
   gap: 4px;
   margin-left: 6px;
-  color: var(--vp-c-text-3);
+  color: var(--vp-c-text-2);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;

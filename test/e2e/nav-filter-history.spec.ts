@@ -200,7 +200,7 @@ for (const scheme of SCHEMES) {
       await expect(historyHint(page).locator('.glyph-history')).toHaveCSS('width', '16px');
       const color = await page.locator('.nav-filter-box').evaluate((box) => {
         const probe = document.createElement('span');
-        probe.style.color = 'var(--vp-c-text-3)';
+        probe.style.color = 'var(--vp-c-text-2)';
         box.append(probe);
         const value = getComputedStyle(probe).color;
         probe.remove();
