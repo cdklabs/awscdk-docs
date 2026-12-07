@@ -146,8 +146,8 @@ of **90** (`minScore: 0.9`) and a **combined 400KB gzipped JS+CSS** budget per p
   almost everything lhci offered. Lighthouse upgrades are now ordinary dependency bumps.
   Lighthouse's Node.js requirement must stay within the repo's Node.js floor, which the
   gate's workflow runs. Scores are not comparable across a Lighthouse major version.
-- **Audit the e2e fixture, not the full site.** The budget under test is the shared theme
-  JS/CSS every page loads identically, so a representative handful measures the same
+- **Audit a few pages of the e2e fixture build, not the full site.** The budget under
+  test is the shared theme JS/CSS every page loads identically, so a representative handful measures the same
   bundles: the homepage, one module overview (`aws-cdk-lib.aws_sqs-readme.html`), and one
   construct detail page (`aws-cdk-lib.aws_sns.Topic.html`), listed in
   `lighthouse.config.json` with `numberOfRuns: 3` and `minScore: 0.9`. This list is the
