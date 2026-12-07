@@ -53,8 +53,8 @@ test.describe('explorer rail from 960px: icons only', () => {
       // The label is the accessible name and is clipped to one pixel, not removed.
       const label = await button.locator('.explorer-rail-label').evaluate((el) => {
         const style = getComputedStyle(el);
-        const box = el.getBoundingClientRect();
-        return { text: el.textContent, display: style.display, width: box.width, height: box.height };
+        const rect = el.getBoundingClientRect();
+        return { text: el.textContent, display: style.display, width: rect.width, height: rect.height };
       });
       expect(label.text).toBe(name);
       expect(label.display).not.toBe('none');
@@ -70,8 +70,8 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(collapse).toHaveAttribute('aria-expanded', 'true');
     await expect(collapse).not.toHaveAttribute('title');
     expect(await boxOf(collapse)).toEqual({ x: 4, y: 752, width: 40, height: 40 });
-    const separator = await rail(page).locator('.explorer-rail-end').evaluate((el) => getComputedStyle(el, '::before').width);
-    expect(separator).toBe('32px');
+    const end = rail(page).locator('.explorer-rail-end');
+    expect(await end.evaluate((el) => getComputedStyle(el, '::before').width)).toBe('32px');
   });
 
   test('the list keeps 288px and starts at x=64, and the page starts 24px further left', async ({ page }) => {
@@ -158,7 +158,7 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toBeHidden();
   });
 
-  test('keyboard focus shows the tooltip at once; Escape hides only the tooltip and blur hides it', async ({ page }) => {
+  test('keyboard focus shows the tooltip at once; Escape hides only the tooltip, and so does blur', async ({ page }) => {
     await open(page);
     const services = view(page, 'Services');
     await tabTo(page, services);

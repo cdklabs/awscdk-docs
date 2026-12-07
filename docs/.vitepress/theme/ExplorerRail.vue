@@ -230,7 +230,13 @@ onBeforeUnmount(() => {
 <template>
   <div v-if="enabled" class="ExplorerRailRoot">
     <div v-if="railOpen" class="explorer-rail-scrim" @click="foldRail" />
-    <nav id="explorer-rail" class="ExplorerRail" :class="{ open: railOpen }" aria-label="Sidebar views">
+    <nav
+      id="explorer-rail"
+      class="ExplorerRail"
+      :class="{ open: railOpen }"
+      aria-label="Sidebar views"
+      @scroll.passive="hideTip"
+    >
       <button
         v-for="view in EXPLORER_VIEWS"
         :key="view.value"

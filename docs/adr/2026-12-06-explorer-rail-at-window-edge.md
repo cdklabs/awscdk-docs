@@ -34,6 +34,8 @@ The rail and the sidebar do not follow the centered layout. Every rule keys on `
 - **Collapsed, 960px and up.** `.VPContent.has-sidebar` pads left by 72px, the rail's right edge, and from 1440px right
   by 0, so the page is centered in the space right of the rail. The footer pads left by 96px. The `.VPLocalNav` rule
   stays.
+  *Superseded for the sizes in the two points above — see [icons-only rail](./2026-12-07-explorer-icons-only-rail.md): the sidebar is 368px and the list starts at x=64
+  (x=80 in forced colors); collapsed, the page pads left by 48px and the footer by 72px.*
 - **Unchanged.** Below 960px, forced colors apart from the removed 1440px rule, the top bar, the list column's 288px
   width and the 16px gutters. The top bar's title lane is 392px up to 1440px and at 1920px; elsewhere above 1440px it
   still follows VitePress's centering offset (536px at 1728px, with the logo at x=176), so there its lane and controls

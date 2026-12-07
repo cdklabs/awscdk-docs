@@ -24,7 +24,7 @@ change itself, and no test asserts them: they need the full site, and the browse
 With the preview on, 16px of each padding moves into the list. Every rule keys on `html[data-explorer-preview="on"]`
 in `explorer-preview.css`.
 
-- **Desktop, 960px and up.** `.VPSidebar` has `padding-left: 88px` (the 72px rail plus 16px) and `padding-right: 16px`.
+- **Desktop, 960px and up.** `.VPSidebar` has `padding-left: 88px` (the 72px rail plus 16px) and `padding-right: 16px`. *Superseded for the left padding — see [icons-only rail](./2026-12-07-explorer-icons-only-rail.md): 64px, the 48px rail plus 16px.*
   The list column is 288px.
 - **1440px and up.** The left padding is `calc(max(16px, calc((100% - (var(--vp-layout-max-width) - 64px)) / 2 - 16px))
   + 72px)`. Both the floor and the term inside it drop by 16px, so the list starts 16px after the rail's right edge at
