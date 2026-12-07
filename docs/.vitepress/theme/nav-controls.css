@@ -203,7 +203,7 @@
  * rules that hide one file per color mode. */
 @media (forced-colors: active) and (prefers-color-scheme: dark) {
   .VPNavBarTitle .title .logo.dark {
-    display: inline !important;
+    display: block !important;
   }
 
   .VPNavBarTitle .title .logo.light {
@@ -213,7 +213,7 @@
 
 @media (forced-colors: active) and (prefers-color-scheme: light) {
   .VPNavBarTitle .title .logo.light {
-    display: inline !important;
+    display: block !important;
   }
 
   .VPNavBarTitle .title .logo.dark {

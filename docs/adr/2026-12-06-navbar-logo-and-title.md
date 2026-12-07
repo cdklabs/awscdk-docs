@@ -120,7 +120,7 @@ draws a visible border.
   and the line 1px.
 - **Not a library icon.** Chrome glyphs come from `lucide-static`, which has
   no AWS logo, and a trademark must be the supplied file. This one SVG is the
-  exception.
+  exception. (Amended 2026-12-07: the two supplied SVGs are the exception.)
 - **Unchanged.** The JSON-LD site name and the landing page hero keep
   "AWS CDK API Reference". The steady title color, the 44px mobile target and
   the focus outline from the earlier title decision still apply.
@@ -136,6 +136,8 @@ draws a visible border.
 - The logo is 17px wider than the gray one. Phones below 390px show the logo
   without the title; browser tests hold the row at 414, 390, 375 and 320px,
   and check at 959 and 768px that the home link does not crop the logo.
+  (Amended 2026-12-07: the logo's shapes are 16px wider than the gray one,
+  56.3px against 40px.)
 - Each page's HTML carries 190 bytes for the logo: the whole
   `span.nav-site-logo` with its `<svg>` and `<use>`, counted in the home page
   of the browser-test fixture build at `bcf5450`, whose base is `/`. A
@@ -144,8 +146,12 @@ draws a visible border.
   `<img>`. The 6,352-byte file is one request on a cold load, as the gray logo
   was, and the logo paints when that file has arrived. (Amended 2026-12-07:
   with `themeConfig.logo` each page carries two `<img>` elements, 154 bytes
-  together in the home page of the browser-test fixture build, 170 with the
-  markers Vue writes between them. The two files are 2,533 and 2,587 bytes,
+  together in the home page of the browser-test fixture build at `aef3673`,
+  whose base is `/`, 170 with the markers Vue writes between them. A deployed
+  page carries 16 bytes more, 8 for the `/cdk/api/` base in each `src`,
+  counted in the same page of a fixture build with that base. So a deployed
+  page carries 170 bytes for the logo where the earlier markup carried 198.
+  The two files are 2,533 and 2,587 bytes,
   5,120 together. A browser requests both on a cold load, also the one the
   color mode hides.)
 - Why the logo is not inline. The first version of this change put the file's

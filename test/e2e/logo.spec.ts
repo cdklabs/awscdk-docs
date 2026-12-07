@@ -81,7 +81,8 @@ test.describe('navbar logo: the two-color AWS logo, one file per color mode', ()
     });
     await page.goto(TOPIC_PAGE, { waitUntil: 'networkidle' });
 
-    // VitePress's own logo images, with the site base it adds: no markup of this theme draws the logo.
+    // VitePress's own logo images: no markup of this theme draws the logo. The fixture's base is '/', so src cannot
+    // show the base VitePress adds.
     const images = title(page).locator('img.logo');
     await expect(images).toHaveCount(2);
     await expect(title(page).locator('img.logo.light')).toHaveAttribute('src', FILES.light);
