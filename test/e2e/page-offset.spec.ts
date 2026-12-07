@@ -114,8 +114,8 @@ test.describe('fixed layout under a page push', () => {
     expect(gear.x + gear.width).toBeLessThanOrEqual(1548);
   });
 
-  // Below 960px the top bar is in flow (it moves with the page, as on main) and the sidebar is a fixed drawer that
-  // keeps the window as its reference: the anchoring rules do not apply there.
+  // Below 960px the top bar is in flow and moves with the page, and the sidebar is a fixed drawer that keeps the
+  // window as its reference: the anchoring rules do not apply there.
   test('below 960px the sidebar drawer stays on the window', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 800 });
     await page.goto(QUEUE_PAGE);
@@ -123,6 +123,7 @@ test.describe('fixed layout under a page push', () => {
       const r = (s: string) => document.querySelector(s)?.getBoundingClientRect().left ?? null;
       return r('.VPSidebar');
     });
+    expect(before).not.toBeNull();
     await page.addStyleTag({ content: 'html { margin-left: 300px; }' });
     const after = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)?.getBoundingClientRect().left ?? null;

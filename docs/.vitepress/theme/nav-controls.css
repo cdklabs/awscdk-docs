@@ -832,9 +832,10 @@
 /* --- Top bar laid out for its own width under a page push --- */
 /* When something pushes the page right (see page-offset.css), the top bar is narrower than the window, but the
  * media queries above still read the window width. These container queries repeat the width-dependent top bar rules
- * against the bar itself. They apply only when the bar is at least 24px narrower than the window: the page scrollbar
- * is at most 17px, so with no push they never match and the media queries above behave exactly as before. Each block
- * names the media-query block it mirrors; change them together.
+ * against the bar itself. They apply once the bar is at least 24px narrower than `100vw`, which includes the page
+ * scrollbar: once push plus scrollbar width reaches 24px. The scrollbar is at most 17px, so with no push they never
+ * match and the media queries above behave exactly as before. Each block names the media-query block it mirrors;
+ * change them together (test/topbar-container.test.ts checks that they match).
  *
  * The container is `.VPNav` from 960px only: containment makes it the containing block of fixed descendants, and
  * below 960px the phone menu is fixed inside it and must keep the window. `--tab-pad` is set on `.VPNavBar` here
@@ -853,7 +854,6 @@
     --bar-max: 1440px;
   }
 
-  .Layout .VPNav .VPNavBar.VPNavBar:not(.has-sidebar) .content,
   .Layout .VPNav .VPNavBar.VPNavBar .content {
     padding-right: calc(max(0px, (100cqw - var(--bar-max)) / 2) + 32px);
     padding-left: calc(max(0px, (100cqw - var(--bar-max)) / 2) + var(--vp-sidebar-width));
