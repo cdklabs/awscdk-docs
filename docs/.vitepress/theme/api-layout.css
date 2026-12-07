@@ -344,6 +344,7 @@
 .vp-doc .type-actions .copy-markdown-options {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 0 18px;
 }

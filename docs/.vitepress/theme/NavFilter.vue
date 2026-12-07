@@ -5,11 +5,12 @@
 // generated symbol index, fetched lazily on first focus. Distinct from
 // Pagefind full-text search.
 import { useData, useRouter, withBase } from "vitepress";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { apiSidebarAsset } from "./api-sidebar";
 import { explorerPreview, explorerView } from "./explorer-preview";
 import FilterSettings from "./FilterSettings.vue";
 import { filterResultStatus, openFilterSettings } from "./explorer-filter-settings";
+import { filterHistory, type HistoryNav, stepHistory } from "./filter-history";
 import { filterSymbols, type SymbolEntry } from "./filterSymbols";
 import { pageHref } from "./page-href";
 import { isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
@@ -22,7 +23,92 @@ const query = ref("");
 const mounted = ref(false);
 onMounted(() => {
   mounted.value = true;
+  finePointer.value = window.matchMedia?.("(any-pointer: fine)").matches ?? true;
+  historyCount.value = filterHistory.read().length;
+  window.addEventListener("pagehide", onPageHide);
 });
+onBeforeUnmount(() => {
+  window.removeEventListener("pagehide", onPageHide);
+});
+
+// Filter history: the filters the reader acted on, recalled with Up and Down. A filter is recorded when the reader
+// acts on it (Enter opens a match, the box loses focus, the page is hidden), never on a key press or a pause. Any move
+// of focus out of the box records, a move to Filter settings included. The count drives the hint and the description;
+// both appear only once there is something to recall, and the visible hint only where a fine pointer suggests a
+// keyboard with arrow keys.
+const historyCount = ref(0);
+const finePointer = ref(false);
+const historyNav = ref<HistoryNav | undefined>(undefined);
+const historyAnnouncement = ref("");
+const hasHistory = computed(() => mounted.value && historyCount.value > 0);
+const showsHistoryHint = computed(() => hasHistory.value && finePointer.value);
+// With the hint at the box's right end, the placeholder shortens to `Filter` so the two share one line.
+const placeholder = computed(() => (showsHistoryHint.value ? "Filter" : "Filter navigation…"));
+
+// The hint and the box padding are not controls: a press there focuses the input, and keeps focus in it when it
+// already has it, so it is not a loss of focus that records the filter.
+function onBoxMousedown(e: MouseEvent) {
+  if (e.target === e.currentTarget) {
+    e.preventDefault();
+    inputEl.value?.focus();
+  }
+}
+
+function record(text: string) {
+  if (isFilterActive(text)) {
+    historyCount.value = filterHistory.record(text).length;
+  }
+}
+
+function onPageHide() {
+  record(query.value);
+}
+
+// Focus moving between the input and its own clear button stays inside the box: a reader who tabs to `×` to clear
+// has not left the filter. Leaving the box from either records the filter.
+function onBlur(e: FocusEvent) {
+  if (e.relatedTarget instanceof Element && e.relatedTarget.closest(".nav-filter-box")) {
+    return;
+  }
+  record(query.value);
+  // The recall snapshot is stale once the filter is recorded: the next Up starts a fresh recall from storage.
+  endRecall();
+}
+
+function onFocus() {
+  void load();
+  // Another tab may have added to the shared history.
+  historyCount.value = filterHistory.read().length;
+}
+
+// Typing, deleting, clearing or leaving the box ends a recall: the next Up starts from the newest entry again.
+function endRecall() {
+  historyNav.value = undefined;
+  historyAnnouncement.value = "";
+}
+
+// True when the key was used: a step changed the text, or a recall is under way (Up at the oldest entry stays put).
+// Otherwise the browser default runs, so Up on text equal to the only entry still moves the caret.
+function recall(direction: "up" | "down"): boolean {
+  const active = historyNav.value !== undefined;
+  // Read again when a recall starts, so another tab's entries are seen.
+  const history = historyNav.value ? [] : filterHistory.read();
+  historyCount.value = historyNav.value ? historyCount.value : history.length;
+  if (!historyNav.value && history.length === 0) {
+    return false;
+  }
+  const step = stepHistory(history, historyNav.value, query.value, direction);
+  if (step) {
+    historyNav.value = step.nav;
+    historyAnnouncement.value = step.announcement;
+    query.value = step.text;
+    void nextTick(() => {
+      const input = inputEl.value;
+      input?.setSelectionRange(input.value.length, input.value.length);
+    });
+  }
+  return step !== undefined || active;
+}
 const resultStatus = computed(() =>
   showsFilterSettings.value && isFilterActive(query.value) ? filterResultStatus.value : undefined,
 );
@@ -74,6 +160,7 @@ const best = computed(() =>
 
 function clear() {
   query.value = "";
+  endRecall();
 }
 
 // The visible "×" affordance: clearing via the button returns focus to the input
@@ -111,6 +198,7 @@ async function onEnter() {
   }
   const target = filterSymbols(symbols.value, pressed, 1)[0];
   if (target) {
+    record(pressed);
     // Activated from the hint button, the focused element unmounts with the hint: hold focus on the input while the
     // page loads, at any width (the drawer is still open here). Only the refocus after navigation is width-guarded.
     inputEl.value?.focus();
@@ -128,6 +216,19 @@ function onKeydown(e: KeyboardEvent) {
   if (e.key === "Enter") {
     e.preventDefault();
     void onEnter();
+    return;
+  }
+  // Plain Up and Down recall the history; with a modifier, or while an IME composes, the browser keeps the key.
+  if (
+    (e.key === "ArrowUp" || e.key === "ArrowDown") &&
+    !e.isComposing &&
+    !e.shiftKey &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.metaKey &&
+    recall(e.key === "ArrowUp" ? "up" : "down")
+  ) {
+    e.preventDefault();
   }
 }
 </script>
@@ -135,26 +236,43 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <div class="nav-filter">
     <div class="nav-filter-row">
-      <div class="nav-filter-box">
+      <div class="nav-filter-box" @mousedown="onBoxMousedown">
         <span class="glyph glyph-search nav-filter-icon" aria-hidden="true" />
         <input
           ref="inputEl"
           v-model="query"
           class="nav-filter-input"
           type="text"
-          placeholder="Filter navigation…"
+          :placeholder="placeholder"
           aria-label="Filter navigation in the sidebar"
-          @focus="load()"
+          :aria-describedby="hasHistory ? 'nav-filter-history-help' : undefined"
+          @focus="onFocus"
+          @blur="onBlur"
+          @input="endRecall"
           @keydown="onKeydown"
         />
+        <!-- The visible hint is hidden from screen readers, so the description says it in words. -->
+        <span v-if="hasHistory" id="nav-filter-history-help" class="nav-filter-visually-hidden">Use Up and Down arrows for filter history</span>
+        <!-- Each recall, as "<entry>, <n> of <total>": a value that script sets in a focused input is not reliably
+             read. Mounted empty, like the result line, so the first announcement is read. -->
+        <span class="nav-filter-visually-hidden" aria-live="polite">{{ historyAnnouncement }}</span>
+        <!-- The history hint takes the clear button's slot while the box is empty. Not a control: clicks pass
+             through to the box, which focuses the input. -->
+        <span v-if="showsHistoryHint && query.length === 0" class="nav-filter-history-hint" aria-hidden="true">
+          <span class="glyph glyph-history nav-filter-history-glyph" />
+          <span>for history</span>
+        </span>
         <!-- Rendered only while the input has a value (v-if), so the hidden
-             control is never announced or tab-reachable when empty. -->
+             control is never announced or tab-reachable when empty. The press keeps focus in the input, so clearing
+             is not a loss of focus and does not record the text the reader gave up. -->
         <button
           v-if="query.length > 0"
           class="nav-filter-clear"
           type="button"
           aria-label="Clear filter"
+          @mousedown.prevent
           @click="onClear"
+          @blur="onBlur"
         >
           <span class="glyph glyph-clear nav-filter-clear-glyph" aria-hidden="true" />
         </button>
@@ -203,10 +321,9 @@ function onKeydown(e: KeyboardEvent) {
 /* Colors come from VitePress theme variables so light and dark mode are handled
    automatically.
 
-   The control mirrors VitePress's own navbar search button (.DocSearch-Button)
-   so it reads as a native affordance: same 40px height, 8px radius, transparent
-   border on a --vp-c-bg-alt fill, brand-colored border on hover/focus, an inset
-   magnifier icon, and the 13px/500 muted placeholder. */
+   A 40px box with an 8px radius on a --vp-c-bg-alt fill, a 1px --tb-input-border
+   edge at rest that turns brand-colored on hover/focus, an inset magnifier icon,
+   and the 13px/500 muted placeholder. */
 .nav-filter {
   display: block;
   /* Mounted at the top of the sidebar (sidebar-nav-before slot), above the
@@ -229,7 +346,10 @@ function onKeydown(e: KeyboardEvent) {
   align-items: center;
   height: 40px;
   padding: 0 10px 0 12px;
-  border: 1px solid transparent;
+  /* A resting edge in the top-bar search button's own token, so the box shows where it is before it is touched
+     (WCAG 1.4.11: 5.16:1 light, 7.48:1 dark on the sidebar fill). Hover and focus recolor this same 1px border,
+     so nothing moves between states. */
+  border: 1px solid var(--tb-input-border);
   border-radius: 8px;
   background-color: var(--vp-c-bg-alt);
   transition: border-color 0.25s;
@@ -259,8 +379,10 @@ function onKeydown(e: KeyboardEvent) {
   outline-offset: -2px;
 }
 
-/* The shared search glyph, tinted with the theme's text colors. */
+/* The shared search glyph, tinted with the theme's text colors. Presses pass through to the box, which focuses the
+   input. */
 .nav-filter-icon {
+  pointer-events: none;
   width: 14px;
   height: 14px;
   margin-right: 8px;
@@ -400,5 +522,35 @@ function onKeydown(e: KeyboardEvent) {
 .nav-filter-clear-glyph {
   width: 14px;
   height: 14px;
+}
+
+/* Text-2, the placeholder's color: the words are text, so they need 4.5:1 on the box fill, which text-3 misses. */
+.nav-filter-history-hint {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.nav-filter-history-glyph {
+  width: 16px;
+  height: 16px;
+}
+
+.nav-filter-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 </style>

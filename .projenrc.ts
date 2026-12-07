@@ -666,10 +666,11 @@ project.addTask('docs:build:ci', {
 // built tree MIRRORS the URL: `DOCS_BASE` drives both the VitePress `base` and its `outDir`
 // (scripts/site-paths.cjs), and the artifact root holds one directory (`cdk/`). Site routes are base-relative
 // (`/v2/…`, `/versions.json`), so this base completes the historical public URLs (`/cdk/api/v2/docs/…`).
-// The literal exists for GitHub Actions fields that take no shell; test/hosting-base.test.ts pins it against
-// the same derivation.
+// The literal exists for GitHub Actions fields that take no shell.
 const SITE_BASE = '/cdk/api/';
 const DIST_ROOT = 'docs/.vitepress/dist';
+// The site zip the build job packages and the publish job uploads.
+const SITE_ZIP = 'cdk-docs-site.zip';
 // Publish jobs also skip a version that is already tagged, as the GitHub release does.
 const NOT_YET_RELEASED = "needs.release.outputs.tag_exists != 'true'";
 // The S3 docs stream; S3DocsPublishing names its job after it.
@@ -679,8 +680,7 @@ const DOCS_STREAM = 'awscdk-docs';
 // merges, indexes with Pagefind and verifies, all inside docs:build:ci. This is the required `build-docs`
 // check; the name keeps it apart from the `build` check of projen's build workflow, which is also required.
 // Required checks match the job's check name, not the workflow, so both workflows report `build-docs`. Defined
-// once and added to both workflows, so the PR build and the release build cannot drift apart
-// (test/publish.test.ts compares the two rendered jobs).
+// once and added to both workflows, so the PR build and the release build cannot drift apart.
 const addDocsBuildJob = (workflow: github.GithubWorkflow) => workflow.addJob('build', {
   name: 'build-docs',
   runsOn: [CODEBUILD_RUNNER],
@@ -714,16 +714,16 @@ const addDocsBuildJob = (workflow: github.GithubWorkflow) => workflow.addJob('bu
       },
     },
     {
-      // Runs on every build. The zip file name must match the S3DocsPublishing artifactPath below.
+      // Runs on every build.
       name: 'Package docs site for S3 publishing',
-      run: `bash scripts/package-site.sh ${DIST_ROOT} cdk-docs-site.zip`,
+      run: `bash scripts/package-site.sh ${DIST_ROOT} ${SITE_ZIP}`,
     },
     {
       name: 'Upload docs site zip',
       uses: github.ActionRefs.ACTIONS_UPLOAD_ARTIFACT,
       with: {
         'name': 'docs-site',
-        'path': 'cdk-docs-site.zip',
+        'path': SITE_ZIP,
         'retention-days': 1,
         // The zip is already compressed.
         'compression-level': 0,
@@ -780,7 +780,7 @@ combined.file!.addOverride(
 // from the api/versions.json inside the site zip, so the manifest can never disagree with the artifact.
 new S3DocsPublishing(project, {
   docsStream: DOCS_STREAM,
-  artifactPath: 'cdk-docs-site.zip',
+  artifactPath: SITE_ZIP,
   bucketName: '${{ vars.DOCS_BUCKET_NAME }}',
   roleToAssume: '${{ vars.PUBLISH_CDK_REF_DOCS_ROLE_ARN }}',
   s3PathPrefix: 'awscdk-docs',
@@ -1040,7 +1040,7 @@ project.jest!.config.collectCoverageFrom = [
 ];
 // The coverage floor sits a little under today's numbers so the full suite fails when coverage drops.
 // It is passed on the test task, not the Jest config, so a bare `npx jest path` run is not held to it.
-const COVERAGE_FLOOR = { global: { lines: 91, statements: 91, branches: 93, functions: 94 } };
+const COVERAGE_FLOOR = { global: { lines: 92, statements: 92, branches: 93, functions: 95 } };
 const jestStep = project.testTask.steps.findIndex((step) => step.execArgs?.[0] === 'jest');
 project.testTask.updateStep(jestStep, {
   ...project.testTask.steps[jestStep],

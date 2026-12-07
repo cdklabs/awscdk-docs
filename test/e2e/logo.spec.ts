@@ -1,19 +1,20 @@
 import { inflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { TOPIC_PAGE } from './fixture.js';
+import { navLogo, navLogoArtBox } from './nav-logo.js';
 
-// The navbar logo is the two-color AWS logo, one cached SVG file that every page references: the file serves both
-// color modes, so a cold load fetches it once and no CSS filter repaints it. Asserted on the network, on the served
-// file and on the painted pixels.
-test.describe('navbar logo: the two-color AWS logo, one cached file', () => {
+// The navbar logo is the two-color AWS logo as VitePress's own logo image: one supplied file per color mode, the
+// one for the mode shown, and no CSS filter repaints it. Asserted on the network, on the served files and on the
+// painted pixels.
+test.describe('navbar logo: the two-color AWS logo, one file per color mode', () => {
   const title = (page: Page) => page.locator('.VPNavBarTitle > a.title');
-  const logo = (page: Page) => title(page).locator('.nav-site-logo svg');
-  const isLogoFile = (url: string) => /\/aws-logo\.svg$/.test(new URL(url).pathname);
+  const logo = navLogo;
+  const FILES = { light: '/aws-logo-light.svg', dark: '/aws-logo-dark.svg' } as const;
 
   const openIn = async (page: Page, theme: 'light' | 'dark', width = 1280) => {
     await page.addInitScript((t) => localStorage.setItem('vitepress-theme-appearance', t), theme);
     await page.setViewportSize({ width, height: 800 });
-    const file = page.waitForResponse((response) => isLogoFile(response.url()));
+    const file = page.waitForResponse((response) => new URL(response.url()).pathname === FILES[theme]);
     await page.goto(TOPIC_PAGE);
     if (theme === 'dark') {
       await expect(page.locator('html')).toHaveClass(/dark/);
@@ -69,7 +70,9 @@ test.describe('navbar logo: the two-color AWS logo, one cached file', () => {
     return pixels;
   };
 
-  test('a cold load draws one decorative logo and fetches one logo file', async ({ page }) => {
+  test('a cold load draws one decorative logo image per color mode and shows the one for the mode', async ({
+    page,
+  }) => {
     const logoRequests: string[] = [];
     page.on('request', (r) => {
       if (/logo/i.test(new URL(r.url()).pathname)) {
@@ -78,62 +81,67 @@ test.describe('navbar logo: the two-color AWS logo, one cached file', () => {
     });
     await page.goto(TOPIC_PAGE, { waitUntil: 'networkidle' });
 
+    // VitePress's own logo images: no markup of this theme draws the logo. The fixture's base is '/', so src cannot
+    // show the base VitePress adds.
+    const images = title(page).locator('img.logo');
+    await expect(images).toHaveCount(2);
+    await expect(title(page).locator('img.logo.light')).toHaveAttribute('src', FILES.light);
+    await expect(title(page).locator('img.logo.dark')).toHaveAttribute('src', FILES.dark);
+    await expect(title(page).locator('svg, use')).toHaveCount(0);
     await expect(logo(page)).toHaveCount(1);
-    await expect(logo(page)).toBeVisible();
-    await expect(title(page).locator('img')).toHaveCount(0);
-    await expect(title(page).locator('.nav-site-logo')).toHaveAttribute('aria-hidden', 'true');
-    // The link's hidden name says "AWS" once; the hidden logo adds no second one.
+    await expect(logo(page)).toHaveClass(/\blight\b/);
+    // Decorative: the link's hidden name says "AWS" once, and neither image adds a second one.
+    for (const image of await images.all()) {
+      await expect(image).toHaveAttribute('alt', '');
+    }
     await expect(title(page)).toHaveAccessibleName('AWS CDK Reference');
-    // One file for both color modes, which the page references: its own HTML carries no logo path data.
-    expect(logoRequests).toEqual(['/aws-logo.svg']);
-    await expect(logo(page).locator('use')).toHaveAttribute('href', '/aws-logo.svg#aws-logo');
-    await expect(logo(page).locator('path')).toHaveCount(0);
+    expect([...new Set(logoRequests)].sort()).toEqual([FILES.dark, FILES.light]);
   });
 
-  test('the served file is the two-part logo: a currentColor wordmark and an orange smile', async ({ page }) => {
+  test('each served file is the logo alone, 400 by 250 with clear space and no background', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
-    const file = await page.evaluate(async () => {
-      const response = await fetch('/aws-logo.svg');
-      const doc = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
-      const root = doc.documentElement;
-      const part = (name: string) => [...root.querySelectorAll(`[data-rg-logo-part="${name}"]`)];
-      return {
-        type: response.headers.get('content-type'),
-        root: root.nodeName,
-        id: root.getAttribute('id'),
-        viewBox: root.getAttribute('viewBox'),
-        groups: [...root.children].map((child) => child.getAttribute('data-rg-logo-part')),
-        wordmark: part('wordmark').map((group) => [group.getAttribute('fill'), group.querySelectorAll('path').length > 0]),
-        smile: part('smile').map((group) => [group.getAttribute('fill'), group.querySelectorAll('path').length > 0]),
-        // Nothing in the file repaints a part: no style, no filter, no fill below the two groups.
-        repaints: root.querySelectorAll('style, filter, [style], [filter], path[fill], path[stroke]').length,
+    const files = await page.evaluate(async (paths) => {
+      const read = async (path: string) => {
+        const response = await fetch(path);
+        const text = await response.text();
+        const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+        return {
+          type: response.headers.get('content-type'),
+          root: root.nodeName,
+          viewBox: root.getAttribute('viewBox'),
+          // The wordmark and the smile, and nothing that paints behind or over them.
+          paths: root.querySelectorAll('path').length,
+          others: root.querySelectorAll('rect, circle, ellipse, polygon, image, use, filter, mask').length,
+          inheritsColor: /currentColor/i.test(text),
+        };
       };
-    });
+      return [await read(paths.light), await read(paths.dark)];
+    }, FILES);
 
-    expect(file.type).toMatch(/^image\/svg\+xml/);
-    expect(file.root).toBe('svg');
-    expect(file.id).toBe('aws-logo');
-    expect(file.viewBox).toBe('0 0 477.88 295.80');
-    expect(file.groups).toEqual(['wordmark', 'smile']);
-    expect(file.wordmark).toEqual([['currentColor', true]]);
-    expect(file.smile).toEqual([['#FF6200', true]]);
-    expect(file.repaints).toBe(0);
+    for (const file of files) {
+      expect(file.type).toMatch(/^image\/svg\+xml/);
+      expect(file.root).toBe('svg');
+      expect(file.viewBox).toBe('0 0 400 250');
+      expect(file.paths).toBe(2);
+      expect(file.others).toBe(0);
+      expect(file.inheritsColor).toBe(false);
+    }
   });
 
   for (const [theme, wordmark, bar] of [
-    ['light', '22,29,38', '255,255,255'],
+    ['light', '0,0,0', '255,255,255'],
     ['dark', '255,255,255', '22,29,38'],
   ] as const) {
     test(`the wordmark paints rgb(${wordmark}) and the smile orange in ${theme} mode, with no filter`, async ({
       page,
     }) => {
       await openIn(page, theme);
-      const styles = await logo(page).evaluate((svg) => ({
-        color: getComputedStyle(svg).color,
-        filters: [svg, svg.parentElement!].map((el) => getComputedStyle(el).filter),
-      }));
-      expect(styles.color).toBe(`rgb(${wordmark.split(',').join(', ')})`);
-      expect(styles.filters).toEqual(['none', 'none']);
+      await expect(logo(page)).toHaveCount(1);
+      await expect(logo(page)).toHaveAttribute('src', FILES[theme]);
+      const filters = await logo(page).evaluate((img) =>
+        [img, img.parentElement!].map((el) => getComputedStyle(el).filter),
+      );
+      expect(filters).toEqual(['none', 'none']);
 
       // The painted logo: whole pixels of the wordmark color and of the smile's orange, on the bar's background.
       const counts = new Map<string, number>();
@@ -149,11 +157,27 @@ test.describe('navbar logo: the two-color AWS logo, one cached file', () => {
     });
   }
 
-  for (const width of [1280, 959, 768, 414, 375, 320]) {
-    test(`the logo is 57 by 35px, whole and with clear space around it at ${width}px`, async ({ page }) => {
+  for (const [site, canvas, shown] of [
+    ['light', 'dark', 'dark'],
+    ['dark', 'light', 'light'],
+  ] as const) {
+    test(`in forced colors a ${canvas} canvas shows the ${shown}-mode file while the site is in ${site} mode`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme: canvas });
+      await page.addInitScript((t) => localStorage.setItem('vitepress-theme-appearance', t), site);
+      await page.goto(TOPIC_PAGE);
+      await expect(logo(page)).toHaveCount(1);
+      await expect(logo(page)).toHaveAttribute('src', FILES[shown]);
+    });
+  }
+
+  for (const width of [1280, 959, 768, 414, 390, 375, 320]) {
+    test(`the logo is 56 by 35px, whole and with clear space around it at ${width}px`, async ({ page }) => {
       await openIn(page, 'light', width);
-      const box = (await logo(page).boundingBox())!;
-      expect(box.width).toBeCloseTo(57, 0);
+      // The logo's shapes, without the clear space the file holds around them.
+      const box = await navLogoArtBox(page);
+      expect(box.width).toBeCloseTo(56, 0);
       expect(box.height).toBeCloseTo(35, 0);
 
       // The home link clips what leaves it, so the logo is whole only while its box sits inside the link.
@@ -197,6 +221,6 @@ test.describe('navbar logo: the two-color AWS logo, one cached file', () => {
     const link = (await title(page).boundingBox())!;
     expect(Math.round(link.height)).toBeGreaterThanOrEqual(44);
     expect(Math.round(link.width)).toBeGreaterThanOrEqual(44);
-    expect((await logo(page).boundingBox())!.height).toBeCloseTo(35, 0);
+    expect((await navLogoArtBox(page)).height).toBeCloseTo(35, 0);
   });
 });

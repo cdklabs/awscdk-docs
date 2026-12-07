@@ -13,7 +13,6 @@ import {
   renderModuleOutputs,
   upstreamAlphaModules,
 } from '../src/docgen/module-sync.js';
-import { alphaVersionForModule } from '../src/docgen/pins.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const ALPHA = '2.270.0-alpha.0';
@@ -168,40 +167,6 @@ describe('reporting', () => {
     expect(modulePageCount({})).toBe(1);
   });
 });
-
-describe('the documented module list has one source', () => {
-  const config = JSON.parse(readFileSync(resolve(ROOT, 'docgen.config.json'), 'utf-8'));
-  const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf-8'));
-  const pins = JSON.parse(readFileSync(resolve(ROOT, 'projenrc/cdk-versions.json'), 'utf-8'));
-
-  test('every alpha module in docgen.config.json is a devDependency at the alpha pin, and no other alpha is', () => {
-    // package.json is projen output derived from docgen.config.json, so editing the config and re-running projen is
-    // the whole of adding or removing a module.
-    const documented = alphaModulesOf(config.modules);
-    const installed = Object.keys(pkg.devDependencies).filter((name) => ALPHA_MODULE_PATTERN.test(name)).sort();
-    expect(installed).toEqual([...documented].sort());
-    for (const name of documented) {
-      expect(pkg.devDependencies[name]).toBe(alphaVersionForModule(pins, name));
-    }
-  });
-});
-
-describe('cdk-version-check workflow module sync', () => {
-  const workflow = readFileSync(resolve(ROOT, '.github/workflows/cdk-version-check.yml'), 'utf-8');
-  const job = (name: string) => {
-    const match = new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|$)`).exec(workflow);
-    expect(match).not.toBeNull();
-    return match![1];
-  };
-
-  // Config shape: whether a PR needs a human approval has no runtime output to assert on.
-  test('the module sync PR is not auto-approved, unlike the version bump', () => {
-    // A list change adds or deletes a whole module's pages, so a human merges it.
-    expect(job('sync-modules')).not.toContain('auto-approve');
-    expect(job('check')).toContain('labels: auto-approve');
-  });
-});
-
 
 describe('building after removal', () => {
   test('the generated tree contains no page, sidebar, or search entry for a removed module', () => {

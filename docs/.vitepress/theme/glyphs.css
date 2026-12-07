@@ -33,6 +33,9 @@
 .glyph-clear {
   --glyph: url("lucide-static/icons/x.svg");
 }
+.glyph-history {
+  --glyph: url("lucide-static/icons/arrow-up-down.svg");
+}
 .glyph-locate {
   --glyph: url("lucide-static/icons/locate.svg");
 }
@@ -119,6 +122,7 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::befo
   }
 
   .nav-filter-icon,
+  .nav-filter-history-glyph,
   .theme-picker-group-glyph {
     forced-color-adjust: none;
     background-color: CanvasText !important;

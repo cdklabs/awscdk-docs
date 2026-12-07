@@ -260,7 +260,7 @@ test.describe('navigation style', () => {
     // The navigation filter prunes the package tree like the service tree: it
     // needs every chunk, fetches them, and keeps only entries whose own or
     // ancestor text matches. The SQS package keeps `Queue`; SNS drops out.
-    await page.getByPlaceholder('Filter navigation…').fill('queue');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('queue');
     const sqs = topLevel(page).filter({ hasText: 'aws-cdk-lib.aws_sqs' });
     await expect(sqs).toHaveCount(1);
     await expect(sqs.locator('a.api-sidebar-link', { hasText: /^Queue$/ })).toBeVisible();

@@ -82,8 +82,8 @@ re-evaluates the config in every worker; reserving per load made workers address
 different ports (`ERR_CONNECTION_REFUSED`). No spec may fall back to a hardcoded
 server URL — a fallback would resolve against some other server instead of failing.
 The load-bearing config fields (port strategy, reuse flag, agreement between
-reserved port and server command, absence of hardcoded spec URLs, determinism
-settings) are pinned by a unit test, each mutation-proved to fail when flipped.
+reserved port and server command, no hardcoded spec URLs, determinism settings)
+are part of this decision; changing one is a decision of its own.
 `e2e-serve.cjs` keeps a `4173` default for bare manual invocation; the suite always
 passes an explicit port.
 
@@ -106,8 +106,9 @@ page carries thousands of nodes and far exceeds the suite's 30s default).
 
 - **Fail on `critical` and `serious`; report `moderate` and `minor`.** Severities are
   exported as `FAILING_IMPACTS` from the playwright-free fixture module, alongside
-  `REPRESENTATIVE_PAGES`, so the Lighthouse gate imports the same page set rather than
-  keeping a copy that could drift.
+  `REPRESENTATIVE_PAGES`, the page set the audit and the other site-wide e2e specs
+  import so they cannot drift from each other. The Lighthouse gate does not import it:
+  it reads its own shorter list from `lighthouse.config.json` (see the performance gate).
 - **`color-contrast` is exempt only inside `pre code`**, node by node — three failing
   colors are the vendored `github-light` Shiki theme's own tokens (`#d73a49`,
   `#e36209`, `#6a737d`), third-party content on its own cadence. The exemption drops
@@ -124,33 +125,34 @@ page carries thousands of nodes and far exceeds the suite's 30s default).
 - **Rules axe ships disabled are a category.** Such a rule is invisible to the default
   set regardless of threshold or page list, so reaching for one is the normal way to
   gate a criterion Lighthouse flags and the default audit does not. New rules belong in
-  the main audit (`a11y-audit.spec.ts`) through a guarded `.options()` call that enables
+  the main audit (`a11y-audit.spec.ts`) through an `.options()` call that enables
   by name — e.g. `label-content-name-mismatch` (WCAG 2.5.3). `target-size` (WCAG 2.5.8)
   currently lives in its own tagged spec (`a11y-target-size.spec.ts`); folding it into
   the audit is worth doing so a reader of the audit sees every gated rule.
-- **The gate's configuration is guarded by unit tests** (`test/a11y-gate.test.ts`),
-  because the failure mode is silent weakening, not a red check: narrowing the threshold
-  to critical-only, shrinking the page set, dropping the tag split, or using one of
-  `AxeBuilder`'s narrowing verbs would leave the gate passing while covering less. The
-  guard admits `.options()` only when every rule entry inside it is `enabled: true` — an
-  enabling call cannot smuggle a rule off.
+- **The gate is never narrowed.** Its failure mode is silent weakening, not a red check:
+  narrowing the threshold to critical-only, shrinking the page set, dropping the tag
+  split, or using one of `AxeBuilder`'s narrowing verbs would leave the gate passing
+  while covering less. An `.options()` call only enables rules: every rule entry inside
+  it is `enabled: true`. Nothing checks this automatically; a change that narrows the
+  gate is a decision of its own, recorded here.
 
 ### Performance gate (`docs:lighthouse`)
 
 Two thresholds, maintainer-confirmed, from a single Lighthouse run: a Performance score
 of **90** (`minScore: 0.9`) and a **combined 400KB gzipped JS+CSS** budget per page.
 
-- **Depend on `lighthouse` directly** (`^13.4.0`), not `@lhci/cli`. lhci pins Lighthouse
-  to an exact stale version (12.x) with no override escape, and the gate already
-  re-implemented almost everything lhci offered. Lighthouse upgrades are now ordinary
-  dependency bumps. Lighthouse's Node.js requirement must stay within the repo's Node.js floor,
-  which the gate's workflow runs.
-  Scores are not comparable across the 12→13 boundary.
-- **Audit the e2e fixture, not the full site.** The budget under test is the shared theme
-  JS/CSS every page loads identically, so a representative handful measures the same
+- **Depend on `lighthouse` directly**, not `@lhci/cli`. lhci pins Lighthouse to an
+  exact stale version with no override escape, and the gate already re-implemented
+  almost everything lhci offered. Lighthouse upgrades are now ordinary dependency bumps.
+  Lighthouse's Node.js requirement must stay within the repo's Node.js floor, which the
+  gate's workflow runs. Scores are not comparable across a Lighthouse major version.
+- **Audit a few pages of the e2e fixture build, not the full site.** The budget under
+  test is the shared theme JS/CSS every page loads identically, so a representative handful measures the same
   bundles: the homepage, one module overview (`aws-cdk-lib.aws_sqs-readme.html`), and one
   construct detail page (`aws-cdk-lib.aws_sns.Topic.html`), listed in
-  `lighthouse.config.json` with `numberOfRuns: 3` and `minScore: 0.9`.
+  `lighthouse.config.json` with `numberOfRuns: 3` and `minScore: 0.9`. This list is the
+  gate's own, separate from the e2e `REPRESENTATIVE_PAGES`: the three pages are also in
+  that set, but nothing ties the two, so adding a page to one does not add it to the other.
 - **Serve gzipped for the audit only.** `scripts/lighthouse-run.cjs` sets
   `E2E_SERVE_GZIP=1`; Lighthouse measures transfer size, so without compression it would
   compare uncompressed bytes to a compressed budget and pass bundles ~3× over. The e2e
@@ -238,8 +240,8 @@ lines floor. Re-derive the floor by the same rule when the `build` workflow's No
 `npx jest path/to/file` stays a quick local run that is not held to a whole-tree floor. Any
 `projen test` run is held to it, including one narrowed with a path. Raise the floor when tests raise the numbers. Scripts that tests run as child processes
 (for example `e2e-serve.cjs`) read as 0%, because Jest's V8 coverage only sees its own
-workers. A unit test pins that every tracked source file is either measured or in one of
-the two groups above, so a new source directory cannot fall outside the scope unnoticed.
+workers. A new source directory outside the measured globs is not measured until it is
+added to them.
 
 ### Workflows
 

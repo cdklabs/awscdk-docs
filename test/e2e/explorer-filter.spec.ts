@@ -36,7 +36,7 @@ async function open(page: Page, stored: Record<string, string> = {}, path = QUEU
 
 const button = (page: Page) => page.getByRole('button', { name: /^Filter settings/ });
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Filter settings' });
-const filter = (page: Page) => page.getByPlaceholder('Filter navigation…');
+const filter = (page: Page) => page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
 
 test.describe('Filter settings on desktop', () => {
   test.use({ viewport: { width: 1280, height: 900 } });

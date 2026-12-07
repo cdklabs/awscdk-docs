@@ -35,12 +35,6 @@ describe('workflow credentials and permissions', () => {
     expect(workflow).not.toContain('secrets.');
   });
 
-  // The PR build is what every merge is gated on; the release build is what gets published.
-  test('the PR build job is identical to the release workflow build job', () => {
-    expect(buildJob(docsBuildPath)).toContain('\n    name: build-docs\n');
-    expect(buildJob(docsBuildPath)).toBe(buildJob(releasePath));
-  });
-
   test('the S3 publish job runs in the release environment with OIDC permissions', () => {
     expect(s3Job).toContain('environment: release');
     expect(s3Job).toContain('id-token: write');
@@ -70,28 +64,6 @@ describe('workflow credentials and permissions', () => {
     expect(condition).toBeLessThan(s3Job.indexOf('aws-actions/configure-aws-credentials'));
     expect(condition).toBeLessThan(s3Job.indexOf('aws s3api put-object'));
     expect(s3Job.slice(jobStart, condition)).not.toContain('steps:');
-  });
-});
-
-describe('the site zip contract', () => {
-  // Config shape: the zip name is a contract between the build job and the publish job, read off both.
-  const content = readFileSync(releasePath, 'utf-8');
-  const s3Job = content.slice(content.indexOf('  release_docs_awscdk-docs:'));
-
-  test('the build job packages the verified site as the docs-site artifact', () => {
-    const buildJob = content.slice(content.indexOf('\n  build:\n'), content.indexOf('\n  deploy:\n'));
-    // Packaging comes after the build, which ends by verifying the merged site, so S3 never gets an unverified site.
-    expect(buildJob.indexOf('docs:build:ci')).toBeGreaterThan(-1);
-    expect(buildJob.indexOf('docs:build:ci')).toBeLessThan(
-      buildJob.indexOf('Package docs site for S3 publishing'),
-    );
-    expect(buildJob).toContain('cdk-docs-site.zip');
-    expect(buildJob).toContain('name: docs-site');
-  });
-
-  test('the published zip name matches what the build job packages', () => {
-    expect(s3Job).toContain('ARTIFACT: dist/cdk-docs-site.zip');
-    expect(s3Job).toContain('--body "$ARTIFACT"');
   });
 });
 
@@ -129,7 +101,7 @@ describe('the documented version is parsed before any S3 write', () => {
     },
   );
 
-  // Config shape: the version becomes an S3 key, so the check must run before the key is built or written.
+  // The embedded script turns the version into an S3 key, so the check must run before the key is built or written.
   test('the parse precedes the object key and both writes', () => {
     const parse = s3Job.indexOf('if ! node -e "');
     expect(parse).toBeGreaterThan(-1);

@@ -42,8 +42,11 @@ let resetTimer: ReturnType<typeof setTimeout> | undefined;
 // Counts clicks and navigations. A copy that finished after either one is stale and must not touch the page.
 let generation = 0;
 
+// The idle label is the longest one; the label span reserves its width (`data-reserve`), so the button keeps one
+// width while it reads Copied or Copy failed.
+const IDLE_LABEL = "Copy Markdown";
 const label = computed(() =>
-  result.value === "copied" ? "Copied" : result.value === "failed" ? "Copy failed" : "Copy Markdown"
+  result.value === "copied" ? "Copied" : result.value === "failed" ? "Copy failed" : IDLE_LABEL
 );
 
 async function copy(): Promise<void> {
@@ -170,7 +173,7 @@ onUnmounted(() => {
     data-pagefind-ignore
   >
     <div class="copy-markdown-split">
-      <button type="button" class="copy-markdown-main" @click="copy">{{ label }}</button>
+      <button type="button" class="copy-markdown-main" @click="copy"><span class="copy-markdown-label" :data-reserve="IDLE_LABEL">{{ label }}</span></button>
       <button
         id="copy-markdown-options"
         ref="optionsButton"
@@ -267,6 +270,24 @@ onUnmounted(() => {
 .copy-markdown-options {
   border-left: 0;
   border-radius: 0 6px 6px 0;
+}
+
+/* The label is as wide as the longest one, so the button keeps its width while it reads Copied or Copy failed and
+   the label sits centered. The hidden line reserves the width of the idle label the script passes in
+   `data-reserve`; it adds no text and is not exposed to assistive technology. Top-aligned, so the zero-height line
+   does not move the span's baseline where the button lays its text out inline (the standalone placement). */
+.copy-markdown-label {
+  display: inline-block;
+  vertical-align: top;
+  text-align: center;
+}
+
+.copy-markdown-label::after {
+  content: attr(data-reserve);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 .copy-markdown-main:hover,

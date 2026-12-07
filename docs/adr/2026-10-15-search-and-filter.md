@@ -260,7 +260,7 @@ floating listbox:
   emptied when the filter ends or the navigation style switches) and are never
   saved. The user's own expansion state is never written, so clearing the input
   restores the exact pre-filter sidebar.
-- **Enter-to-jump** navigates to the best-ranked `filterSymbols` match from the
+- **Enter-to-jump** (*Extended — see [explorer filter history](./2026-12-07-explorer-filter-history.md)*) navigates to the best-ranked `filterSymbols` match from the
   lazily fetched index, with an inline `aria-live` hint naming the target while
   typing; Escape clears. The hint is a `<button>` whose name is its visible
   text, so a click does what Enter does. At 960px and wider focus returns to

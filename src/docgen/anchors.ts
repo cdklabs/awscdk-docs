@@ -10,6 +10,7 @@ import type { TypeIndex } from './constructs.js';
 /** Section anchors of generated pages. The values are part of the public URL contract. */
 export const SECTION_ANCHORS = {
   example: 'example',
+  import: 'import',
   initializer: 'initializer',
   properties: 'properties',
   methods: 'methods',

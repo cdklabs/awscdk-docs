@@ -171,6 +171,53 @@ function goModulePath(assembly: spec.Assembly): string | undefined {
 }
 
 /**
+ * The Go import path of a submodule, laid out as jsii-pacmak publishes it: each submodule is a directory inside its
+ * parent's, named by its `targets.go.packageName` or else its own segment lowercased without underscores
+ * (`aws_s3` -> `.../v2/awss3`, `aws_ecr.mixins` -> `.../v2/awsecr/awsecrmixins`,
+ * `aws_cloudfront.experimental` -> `.../v2/awscloudfront/experimental`). A submodule that declares its own
+ * `moduleName` starts a new root.
+ */
+function goSubmodulePath(subFqn: string, assembly: spec.Assembly, base: string): string {
+  const parts = subFqn.split('.');
+  const subGo = assembly.submodules?.[subFqn]?.targets?.go;
+  const pkgName = (subGo?.packageName as string | undefined)
+    ?? parts[parts.length - 1].replace(/_/g, '').toLowerCase();
+  const moduleName = subGo?.moduleName as string | undefined;
+  if (moduleName) {
+    return `${moduleName}/${pkgName}`;
+  }
+  const parent = parts.length > 2 ? goSubmodulePath(parts.slice(0, -1).join('.'), assembly, base) : base;
+  return `${parent}/${pkgName}`;
+}
+
+/** One jsii submodule segment as a C# namespace part: `aws_s3` -> `Aws.S3`, `experimental` -> `Experimental`. */
+function dotnetNamespacePart(segment: string): string {
+  return segment.split('_').map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join('.');
+}
+
+/**
+ * The package or namespace of a submodule that declares none for this language, taken from its nearest parent
+ * submodule that does, plus its own segments (`aws_cloudfront.experimental` -> the `aws_cloudfront` package +
+ * `.experimental`). Undefined when no parent submodule declares one.
+ */
+function fromTargetedParent(
+  subFqn: string,
+  assembly: spec.Assembly,
+  read: (targets: NonNullable<spec.Submodule['targets']>) => string | undefined,
+  segment: (name: string) => string,
+): string | undefined {
+  const parts = subFqn.split('.');
+  for (let k = parts.length - 1; k >= 2; k--) {
+    const targets = assembly.submodules?.[parts.slice(0, k).join('.')]?.targets;
+    const base = targets ? read(targets) : undefined;
+    if (base) {
+      return [base, ...parts.slice(k).map(segment)].join('.');
+    }
+  }
+  return undefined;
+}
+
+/**
  * Translate a module/package path for a type FQN.
  * Uses assembly.targets and submodule targets overrides.
  */
@@ -212,6 +259,12 @@ export function translateModuleName(
       if (subFqn && assembly.submodules?.[subFqn]?.targets?.java) {
         return assembly.submodules[subFqn].targets!.java!.package;
       }
+      const inherited = subFqn
+        ? fromTargetedParent(subFqn, assembly, (t) => t.java?.package, (name) => name)
+        : undefined;
+      if (inherited) {
+        return inherited;
+      }
       if (targets?.java) {
         const basePackage = targets.java.package;
         if (subFqn) {
@@ -227,15 +280,18 @@ export function translateModuleName(
       if (subFqn && assembly.submodules?.[subFqn]?.targets?.dotnet) {
         return assembly.submodules[subFqn].targets!.dotnet!.namespace;
       }
+      const inherited = subFqn
+        ? fromTargetedParent(subFqn, assembly, (t) => t.dotnet?.namespace, dotnetNamespacePart)
+        : undefined;
+      if (inherited) {
+        return inherited;
+      }
       if (targets?.dotnet) {
         const baseNs = targets.dotnet.namespace;
         if (subFqn) {
           // Convert aws_s3 -> AWS.S3
           const subParts = subFqn.split('.').slice(1);
-          const nsParts = subParts.map(p =>
-            p.split('_').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join('.'),
-          );
-          return `${baseNs}.${nsParts.join('.')}`;
+          return `${baseNs}.${subParts.map(dotnetNamespacePart).join('.')}`;
         }
         return baseNs;
       }
@@ -245,27 +301,7 @@ export function translateModuleName(
     case 'go': {
       const base = goModulePath(assembly);
       if (base) {
-        if (subFqn) {
-          // Resolve the submodule package name. An explicit
-          // `submodules[].targets.go.packageName` wins (jsii commonly
-          // declares only packageName, no moduleName — e.g. aws_ecr.mixins
-          // -> { packageName: 'awsecrmixins' }); otherwise derive it from
-          // the submodule name (aws_s3 -> awss3, lowercase, underscores
-          // removed).
-          const subGo = assembly.submodules?.[subFqn]?.targets?.go;
-          const subName = subFqn.split('.').slice(1).pop() ?? '';
-          const pkgName = (subGo?.packageName as string | undefined)
-            ?? subName.replace(/_/g, '').toLowerCase();
-          // Nest under the versioned parent module path. A submodule only
-          // sits under a *different* root when it declares its own
-          // `moduleName`; the far more common packageName-only override
-          // must stay under the versioned parent path
-          // (github.com/aws/aws-cdk-go/awscdk/v2/awsecrmixins), never a
-          // bare `undefined/` or an unversioned root.
-          const root = (subGo?.moduleName as string | undefined) ?? base;
-          return `${root}/${pkgName}`;
-        }
-        return base;
+        return subFqn ? goSubmodulePath(subFqn, assembly, base) : base;
       }
       return fqn.split('.')[0];
     }
@@ -278,10 +314,10 @@ export function translateModuleName(
 
 /**
  * Per-language display names for a (sub)module, as sidebar `labels` input: what the reader knows the module as in
- * each enabled language (`aws-cdk-lib/aws_sqs` in TypeScript, `aws_cdk.aws_sqs` in Python, the target
- * package/namespace in Java/.NET/Go) — the same {@link translateModuleName} resolution the on-page import blocks
- * use, so nav and page always agree. Returns undefined with fewer than two languages, so a single-language build
- * emits no labels.
+ * each enabled language, from {@link translateModuleName}. TypeScript labels show the jsii submodule name
+ * (`aws-cdk-lib/aws_sqs`), not the import specifier the Import section uses (`aws-cdk-lib/aws-sqs`); Python
+ * (`aws_cdk.aws_sqs`) and the Java/.NET/Go package or namespace match the import lines. Returns undefined with fewer
+ * than two languages, so a single-language build emits no labels.
  */
 export function sidebarModuleLabels(
   assembly: spec.Assembly,
@@ -410,17 +446,18 @@ export function translateImport(
   assembly: spec.Assembly,
   lang: Language,
 ): string {
-  const typeName = typeFqn.split('.').pop()!;
+  const subFqn = resolveSubmoduleFqn(typeFqn, assembly);
+  const typeName = outermostTypeName(typeFqn, subFqn ?? assembly.name);
   const modulePath = translateModuleName(typeFqn, assembly, lang);
 
   switch (lang) {
     case 'ts': {
-      const subFqn = resolveSubmoduleFqn(typeFqn, assembly);
-      if (subFqn) {
-        const subParts = subFqn.split('.').slice(1);
-        return `import { ${typeName} } from '${assembly.name}/${subParts.join('/')}';`;
+      if (!subFqn) {
+        return `import { ${typeName} } from '${assembly.name}';`;
       }
-      return `import { ${typeName} } from '${assembly.name}';`;
+      const { specifier, name } = typescriptImportTarget(subFqn.split('.').slice(1), assembly);
+      const from = specifier ? `${assembly.name}/${specifier}` : assembly.name;
+      return `import { ${name ?? typeName} } from '${from}';`;
     }
 
     case 'python':
@@ -432,16 +469,77 @@ export function translateImport(
     case 'dotnet':
       return `using ${modulePath};`;
 
-    case 'go': {
-      const subFqn = resolveSubmoduleFqn(typeFqn, assembly);
-      if (subFqn) {
-        const subName = subFqn.split('.').slice(1).pop() ?? '';
-        const alias = subName.replace(/_/g, '').toLowerCase();
-        return `import "${modulePath}" // ${alias}`;
-      }
+    case 'go':
       return `import "${modulePath}"`;
+  }
+}
+
+/**
+ * The name a type is imported by: the first name after its (sub)module, so a nested type such as
+ * `aws_s3.CfnBucket.LifecycleConfigurationProperty` is imported through `CfnBucket`. Only the outermost type exists at
+ * module level in TypeScript, Python and Java.
+ */
+function outermostTypeName(typeFqn: string, moduleFqn: string): string {
+  return typeFqn.slice(moduleFqn.length + 1).split('.')[0];
+}
+
+/**
+ * Where a TypeScript import of a submodule comes from. jsii names a submodule with underscores (`aws_s3`) and the
+ * package exports it with hyphens (`./aws-s3`). The longest hyphenated prefix the package exports wins: the whole
+ * path imports the type itself, a parent only (`interfaces`, `aws-cloudfront`) or the root only (a package with no
+ * subpath exports) imports the next segment as the namespace jsii names it (`aws_s3`, `experimental`, `mixins`).
+ * With nothing recorded for the package, the hyphenated path is the best guess.
+ */
+function typescriptImportTarget(
+  segments: readonly string[],
+  assembly: spec.Assembly,
+): { specifier: string; name?: string; namespacePath?: string } {
+  const hyphenated = segments.map((s) => s.replace(/_/g, '-'));
+  const exported = PACKAGE_EXPORTS.get(assembly);
+  if (exported) {
+    // k = 0 is the package root, which re-exports every jsii submodule as a namespace.
+    for (let k = hyphenated.length; k >= 0; k--) {
+      const specifier = hyphenated.slice(0, k).join('/');
+      if (exported.has(k === 0 ? '.' : `./${specifier}`)) {
+        return k === hyphenated.length
+          ? { specifier }
+          : { specifier, name: segments[k], namespacePath: segments.slice(k).join('.') };
+      }
     }
   }
+  return { specifier: hyphenated.join('/') };
+}
+
+/**
+ * A type's name below its (sub)module: `Bucket`, or `CfnBucket.LifecycleConfigurationProperty` for a nested type.
+ * After the import of the outermost type, this is how TypeScript, Python, Java and C# code names the type.
+ */
+export function moduleQualifiedTypeName(typeFqn: string, assembly: spec.Assembly): string {
+  return typeFqn.slice((resolveSubmoduleFqn(typeFqn, assembly) ?? assembly.name).length + 1);
+}
+
+/**
+ * How TypeScript code names a type after its import: through the imported namespace when the import brings in a
+ * namespace from an exported parent (`experimental.EdgeFunction`, `b.c.Type` for `a.b.c` with only `a` exported),
+ * otherwise from the type's outermost name (`CfnBucket.LifecycleConfigurationProperty`).
+ */
+export function typescriptTypeReference(typeFqn: string, assembly: spec.Assembly): string {
+  const subFqn = resolveSubmoduleFqn(typeFqn, assembly);
+  const rest = moduleQualifiedTypeName(typeFqn, assembly);
+  const target = subFqn ? typescriptImportTarget(subFqn.split('.').slice(1), assembly) : undefined;
+  return target?.namespacePath ? `${target.namespacePath}.${rest}` : rest;
+}
+
+/** The `exports` keys of each loaded assembly's npm package, as {@link setPackageExports} recorded them. */
+const PACKAGE_EXPORTS = new WeakMap<spec.Assembly, ReadonlySet<string>>();
+
+/**
+ * Record the `exports` keys of the npm package an assembly was loaded from (`.`, `./aws-s3`, ...), so TypeScript
+ * imports name a path the package really exports. A package without `exports` records `['.']`: only its root is a
+ * supported entry point. With nothing recorded, imports fall back to the hyphenated path.
+ */
+export function setPackageExports(assembly: spec.Assembly, exportKeys: Iterable<string>): void {
+  PACKAGE_EXPORTS.set(assembly, new Set(exportKeys));
 }
 
 // ---------------------------------------------------------------------------

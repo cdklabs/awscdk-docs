@@ -273,8 +273,13 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
   },
 
   themeConfig: {
-    // NavSiteTitle draws the logo, the visible title and the link's accessible name, so the stock logo and
-    // site title are off.
+    // The two-color AWS logo, one supplied file per color mode. VitePress renders both, shows the one for the
+    // mode and adds the site base. It is decorative inside the home link, so it has no alt text.
+    logo: {
+      light: "/aws-logo-light.svg",
+      dark: "/aws-logo-dark.svg",
+    },
+    // NavSiteTitle draws the visible title and the link's accessible name, so the stock site title is off.
     siteTitle: false,
 
     // No native editLink here: "Edit this page" and "Report an issue" render together in the PageFooterLinks

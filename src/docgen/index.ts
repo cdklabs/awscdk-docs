@@ -35,7 +35,7 @@ import {
   updateLedger,
   writeLedger,
 } from './history.js';
-import { LANGUAGES, Language, LanguageMeta, sidebarModuleLabels } from './languages.js';
+import { LANGUAGES, Language, LanguageMeta, setPackageExports, sidebarModuleLabels } from './languages.js';
 import { breakableTypeName } from './layout.js';
 import { API_ROOT, assemblyDocId, moduleReadmeLink, typePageLink } from './links.js';
 import { LlmsTxtEntry, renderLlmsTxt, titleOf } from './llms-txt.js';
@@ -235,12 +235,39 @@ function resolveLanguages(config: DocgenConfig, options: GenerateOptions): Langu
  */
 const assemblyCache = new Map<string, spec.Assembly>();
 
+/**
+ * The entry points of the npm package in a module directory, as `exports` keys (`.`, `./aws-s3`, ...). A package
+ * without object-form subpath `exports` has only its root (`['.']`), which re-exports every jsii submodule as a
+ * namespace. Undefined when there is no readable package.json. TypeScript imports use them to name a path the
+ * package really exports.
+ */
+export function packageExportKeys(moduleDir: string): string[] | undefined {
+  let manifest: { exports?: unknown };
+  try {
+    manifest = JSON.parse(fs.readFileSync(path.join(moduleDir, 'package.json'), 'utf8')) as { exports?: unknown };
+  } catch {
+    return undefined; // No readable manifest: imports fall back to the hyphenated path.
+  }
+  const exportsField = manifest.exports;
+  if (exportsField && typeof exportsField === 'object' && !Array.isArray(exportsField)) {
+    const keys = Object.keys(exportsField).filter((k) => k.startsWith('.'));
+    if (keys.length > 0) {
+      return keys;
+    }
+  }
+  return ['.'];
+}
+
 /** Load (and cache) a single jsii assembly from a directory. */
 export function loadAssembly(assemblyDir: string): spec.Assembly {
   const key = path.resolve(assemblyDir);
   let assembly = assemblyCache.get(key);
   if (assembly === undefined) {
     assembly = spec.loadAssemblyFromPath(key, false, [...spec.ALL_SPEC_FEATURES]);
+    const exportKeys = packageExportKeys(key);
+    if (exportKeys) {
+      setPackageExports(assembly, exportKeys);
+    }
     assemblyCache.set(key, assembly);
   }
   return assembly;

@@ -3,12 +3,12 @@ layout: home
 agentMarkdown: "/index.md"
 
 hero:
-  name: AWS CDK
+  name: AWS Cloud Development Kit
   text: API Reference
-  tagline: The API reference for the AWS Cloud Development Kit
+  tagline: Searchable API documentation for AWS CDK packages
   actions:
     - theme: brand
-      text: API Reference
+      text: Browse the reference
       link: /v2/
 
 features:

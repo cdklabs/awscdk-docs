@@ -102,7 +102,7 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       await scan('with Core open');
 
       // While filtering, the failed `Triggers` row carries a retry of its own.
-      await page.getByPlaceholder('Filter navigation…').fill('TriggerProps');
+      await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('TriggerProps');
       const triggers = list.getByRole('button', { name: /^Triggers, / });
       await expect(triggers).toHaveAttribute('aria-expanded', 'false');
       const rowRetry = list.locator('.api-sidebar-row-status').getByRole('button', { name: 'Try again' });
@@ -153,7 +153,7 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       await scan('with the Filter settings open');
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog', { name: 'Filter settings' })).toBeHidden();
-      const filter = page.getByPlaceholder('Filter navigation…');
+      const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
       await filter.fill('queue');
       await expect(page.getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible({ timeout: 20_000 });
       await scan('with the status line');

@@ -6,8 +6,7 @@ import { FAILING_IMPACTS, REPRESENTATIVE_PAGES, TOPIC_PAGE } from './fixture.js'
 //
 // Audits the REAL rendered page in Chromium, not generated markup: the navbar
 // filter, language toggle, lazy API sidebar and type tooltips mount
-// client-side, so their DOM only exists after hydration. The threshold and page
-// list live in ./fixture so the unit suite can pin them without Playwright.
+// client-side, so their DOM only exists after hydration.
 
 type Impact = (typeof FAILING_IMPACTS)[number];
 

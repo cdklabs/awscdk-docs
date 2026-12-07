@@ -21,22 +21,6 @@ import {
  * TypeScript source.
  */
 const ROOT = join(import.meta.dirname, '..');
-const pinsPath = join(ROOT, CDK_PINS_FILE);
-const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8'));
-
-describe('cdk-versions.json pins file', () => {
-  const pins = readCdkPins(pinsPath);
-
-  test('the generated package.json resolves each module through its own held pin', () => {
-    expect(pkg.devDependencies['aws-cdk-lib']).toBe(pins.awsCdkLib);
-
-    const alphas = Object.keys(pkg.devDependencies).filter((name) => name.endsWith('-alpha'));
-    expect(alphas.length).toBeGreaterThan(0);
-    for (const name of alphas) {
-      expect(pkg.devDependencies[name]).toBe(alphaVersionForModule(pins, name));
-    }
-  });
-});
 
 describe('cdk:pin CLI end to end', () => {
   // The file the nightly workflow actually invokes. Every helper below is

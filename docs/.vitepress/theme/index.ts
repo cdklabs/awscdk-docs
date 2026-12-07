@@ -50,6 +50,7 @@ import "./nav-controls.css";
 import "./explorer-preview.css";
 import "./filter-settings.css";
 import "./outline.css";
+import "./home-hero.css";
 import "./home-features.css";
 import "./callouts.css";
 import "./glyphs.css";
@@ -89,8 +90,8 @@ const theme: Theme = {
       // The generated Service -> Resource -> Kind tree, fetched once. Inert
       // outside the /api/ section.
       "sidebar-nav-after": () => h(ApiSidebar),
-      // NavSiteTitle draws the AWS logo, the visible title and the one
-      // accessible name inside VitePress's home link.
+      // NavSiteTitle draws the visible title and the one accessible name
+      // inside VitePress's home link, after the logo VitePress draws.
       "nav-bar-title-after": () => h(NavSiteTitle),
       // Navbar: language slider (multi-language builds only), centered search,
       // and the two tri-state theme pickers behind the gear Settings dropdown.

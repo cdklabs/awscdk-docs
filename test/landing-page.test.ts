@@ -13,12 +13,17 @@ describe('landing page', () => {
     expect(indexMd).toContain('features:');
   });
 
-  test('primary hero action is the API Reference', () => {
+  test('primary hero action browses the API reference', () => {
     // The first (brand-themed) action must be the reference docs CTA.
     const brandBlock = indexMd.match(/- theme: brand\n\s+text: (.+)\n\s+link: (.+)/);
     expect(brandBlock).not.toBeNull();
-    expect(brandBlock![1]).toBe('API Reference');
+    expect(brandBlock![1]).toBe('Browse the reference');
     expect(brandBlock![2]).toBe('/v2/');
+  });
+
+  test('hero names the AWS Cloud Development Kit API Reference', () => {
+    expect(indexMd).toMatch(/^hero:\n {2}name: AWS Cloud Development Kit\n {2}text: API Reference\n/m);
+    expect(indexMd).toMatch(/^ {2}tagline: Searchable API documentation for AWS CDK packages$/m);
   });
 
   test('hero offers exactly one action, not duplicating card destinations', () => {
