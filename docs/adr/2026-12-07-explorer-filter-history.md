@@ -37,7 +37,10 @@ filter.
   like typed text, with the caret at the end. Typing, deleting or clearing ends the recall. The draft is never stored.
 - **Hint and accessible text.** With history, the placeholder is `Filter (⇅ for history)` where `(any-pointer: fine)`
   matches, and `Filter navigation…` otherwise or with no history. The accessible name stays `Filter navigation in the
-  sidebar`; with history the input is described by a hidden `Use Up and Down arrows for filter history`. A hidden polite
+  sidebar`; with history the input is described by a hidden `Use Up and Down arrows for filter history`. The
+  description is not gated on pointer type: a screen reader user on a tablet with a hardware keyboard can recall, and
+  `(any-pointer: fine)` may not match there, so the spoken hint errs toward telling. The span renders only with
+  history, so the server-rendered page does not carry it. A hidden polite
   live region, mounted empty, says `<entry>, <n> of <total>` after each recall and `Back to your text` when the draft
   returns, since a value that script sets in a focused input is not reliably read.
 - **Code.** The list rules, the parse, the Up and Down steps and the storage wrapper are pure functions in

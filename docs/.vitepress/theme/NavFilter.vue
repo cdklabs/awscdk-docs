@@ -237,7 +237,7 @@ function onKeydown(e: KeyboardEvent) {
           @keydown="onKeydown"
         />
         <!-- The arrow in the placeholder is not read well, so the description says it in words. -->
-        <span id="nav-filter-history-help" class="nav-filter-visually-hidden">Use Up and Down arrows for filter history</span>
+        <span v-if="hasHistory" id="nav-filter-history-help" class="nav-filter-visually-hidden">Use Up and Down arrows for filter history</span>
         <!-- Each recall, as "<entry>, <n> of <total>": a value that script sets in a focused input is not reliably
              read. Mounted empty, like the result line, so the first announcement is read. -->
         <span class="nav-filter-visually-hidden" aria-live="polite">{{ historyAnnouncement }}</span>

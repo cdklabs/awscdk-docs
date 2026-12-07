@@ -40,6 +40,9 @@ async function open(page: Page, { scheme = 'light', history, path = TOPIC_PAGE, 
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
   await expect(page.locator('.nav-filter-input')).toBeAttached();
+  // The input is server-rendered; the Filter settings button renders only after mount, so wait for it before any
+  // assertion that the server-rendered page would already pass.
+  await expect(page.getByRole('button', { name: /^Filter settings/ })).toBeAttached();
 }
 
 const input = (page: Page) => page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
@@ -83,6 +86,37 @@ for (const scheme of SCHEMES) {
       await expect(input(page)).toBeFocused();
       await clickAway(page);
       expect(await stored(page)).toBeNull();
+    });
+
+    test('a modified arrow keeps the browser default', async ({ page }) => {
+      await open(page, { scheme, history: ['Bucket'] });
+      await input(page).fill('Queue');
+      await input(page).press('Shift+ArrowUp');
+      await expect(input(page)).toHaveValue('Queue');
+    });
+
+    test('pagehide records the active filter', async ({ page }) => {
+      await open(page, { scheme });
+      await input(page).fill('Queue');
+      await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      expect(await stored(page)).toBe('["Queue"]');
+    });
+
+    test('a keyboard clear records nothing, and tabbing out of the box records', async ({ page }) => {
+      await open(page, { scheme });
+      await input(page).fill('Queue');
+      await input(page).press('Tab');
+      await expect(page.getByRole('button', { name: 'Clear filter' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(input(page)).toBeFocused();
+      await expect(input(page)).toHaveValue('');
+      await clickAway(page);
+      expect(await stored(page)).toBeNull();
+
+      await input(page).fill('Queue');
+      await input(page).press('Tab');
+      await page.keyboard.press('Tab');
+      await expect.poll(() => stored(page)).toBe('["Queue"]');
     });
 
     test('typing with pauses while the box keeps focus records nothing', async ({ page }) => {
