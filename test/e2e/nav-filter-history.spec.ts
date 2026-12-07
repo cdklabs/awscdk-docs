@@ -1,0 +1,199 @@
+import { expect, test, type Page } from '@playwright/test';
+import { QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
+
+// The filter box keeps a history of the filters the reader acted on and recalls it with Up and Down. A filter is
+// recorded when Enter opens a match, when the box loses focus, or when the page is hidden, never while typing; Escape
+// and the `×` button record nothing.
+const HISTORY_KEY = 'cdk-docs-explorer-filter-history';
+const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+const SCHEMES = ['light', 'dark'] as const;
+const HINT = 'Filter (⇅ for history)';
+const PLAIN = 'Filter navigation…';
+
+interface OpenOptions {
+  scheme?: (typeof SCHEMES)[number];
+  history?: string[];
+  path?: string;
+  noFinePointer?: boolean;
+}
+
+async function open(page: Page, { scheme = 'light', history, path = TOPIC_PAGE, noFinePointer = false }: OpenOptions = {}) {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.addInitScript(
+    (seed) => {
+      // Seed once per test, so a navigation inside the test does not reset what the page stored.
+      if (!window.sessionStorage.getItem('seeded')) {
+        window.sessionStorage.setItem('seeded', '1');
+        window.localStorage.setItem('vitepress-theme-appearance', seed.scheme);
+        window.localStorage.setItem(seed.previewKey, 'on');
+        if (seed.history) window.localStorage.setItem(seed.key, JSON.stringify(seed.history));
+      }
+      if (seed.noFinePointer) {
+        const real = window.matchMedia.bind(window);
+        window.matchMedia = (query: string) =>
+          query === '(any-pointer: fine)' ? ({ ...real(query), matches: false } as MediaQueryList) : real(query);
+      }
+    },
+    { scheme, history, key: HISTORY_KEY, previewKey: PREVIEW_KEY, noFinePointer },
+  );
+  await page.goto(path);
+  const accept = page.getByRole('button', { name: 'Accept' });
+  if (await accept.count()) await accept.first().click();
+  await expect(page.locator('.nav-filter-input')).toBeAttached();
+}
+
+const input = (page: Page) => page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
+const stored = (page: Page) => page.evaluate((key) => window.localStorage.getItem(key), HISTORY_KEY);
+const announcement = (page: Page) => page.locator('.nav-filter-box [aria-live="polite"]');
+
+// Somewhere to click that is not a control: the page title.
+const clickAway = (page: Page) => page.locator('.vp-doc h1').first().click();
+
+for (const scheme of SCHEMES) {
+  test.describe(`filter history (${scheme})`, () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+
+    test('Enter on a match records the filter', async ({ page }) => {
+      await open(page, { scheme });
+      await input(page).fill('Queue');
+      await input(page).press('Enter');
+      await expect(page).toHaveURL(/aws-cdk-lib\.aws_sqs\.Queue/);
+      await expect.poll(() => stored(page)).toBe('["Queue"]');
+    });
+
+    test('losing focus records an active filter, and a below-minimum one is not recorded', async ({ page }) => {
+      await open(page, { scheme });
+      await input(page).fill('Q');
+      await clickAway(page);
+      expect(await stored(page)).toBeNull();
+      await input(page).fill('Queue');
+      await clickAway(page);
+      expect(await stored(page)).toBe('["Queue"]');
+    });
+
+    test('Escape and the clear button record nothing', async ({ page }) => {
+      await open(page, { scheme });
+      await input(page).fill('Queue');
+      await input(page).press('Escape');
+      await clickAway(page);
+      expect(await stored(page)).toBeNull();
+
+      await input(page).fill('Queue');
+      await page.getByRole('button', { name: 'Clear filter' }).click();
+      await expect(input(page)).toBeFocused();
+      await clickAway(page);
+      expect(await stored(page)).toBeNull();
+    });
+
+    test('typing with pauses while the box keeps focus records nothing', async ({ page }) => {
+      await open(page, { scheme });
+      await input(page).pressSequentially('Queue', { delay: 300 });
+      await page.waitForTimeout(1000);
+      await expect(input(page)).toBeFocused();
+      expect(await stored(page)).toBeNull();
+    });
+
+    test('a click on a result row records the query', async ({ page }) => {
+      await open(page, { scheme });
+      await input(page).fill('QueuePolicy');
+      const row = page.locator('.VPSidebar a').filter({ hasText: /^QueuePolicy$/ }).first();
+      await row.click();
+      await expect.poll(() => stored(page)).toBe('["QueuePolicy"]');
+    });
+
+    test('Up and Down walk the history and come back to the empty box', async ({ page }) => {
+      await open(page, { scheme, history: ['Bucket', 'Queue'] });
+      await expect(input(page)).toHaveAttribute('placeholder', HINT);
+      await input(page).focus();
+
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Bucket');
+      await expect(announcement(page)).toHaveText('Bucket, 1 of 2');
+      // The list filters at once, as for typed text.
+      await expect(page.locator('.nav-filter-hint')).toContainText('Enter opens');
+
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Queue');
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Queue');
+
+      await input(page).press('ArrowDown');
+      await expect(input(page)).toHaveValue('Bucket');
+      await input(page).press('ArrowDown');
+      await expect(input(page)).toHaveValue('');
+      await expect(announcement(page)).toHaveText('Back to your text');
+    });
+
+    test('Down after a recall brings back the text the reader typed', async ({ page }) => {
+      await open(page, { scheme, history: ['Bucket', 'Queue'] });
+      await input(page).fill('Que');
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Bucket');
+      await input(page).press('ArrowDown');
+      await expect(input(page)).toHaveValue('Que');
+      // The caret sits at the end of a recalled text.
+      await input(page).press('ArrowUp');
+      expect(await input(page).evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([6, 6]);
+    });
+
+    test('with no history the placeholder is plain and Up leaves the text', async ({ page }) => {
+      await open(page, { scheme });
+      await expect(input(page)).toHaveAttribute('placeholder', PLAIN);
+      await input(page).focus();
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('');
+      await input(page).fill('Queue');
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Queue');
+    });
+
+    test('the description names the keys only while there is history; the name stays', async ({ page }) => {
+      await open(page, { scheme });
+      await expect(input(page)).toHaveAccessibleDescription('');
+      await input(page).fill('Queue');
+      await clickAway(page);
+      await expect(input(page)).toHaveAccessibleDescription('Use Up and Down arrows for filter history');
+      await expect(input(page)).toHaveAccessibleName('Filter navigation in the sidebar');
+    });
+  });
+}
+
+// The placeholder fits: the text is no wider than the input's content box, and the input does not scroll.
+async function placeholderFits(page: Page): Promise<void> {
+  const fit = await input(page).evaluate((el: HTMLInputElement) => {
+    const style = getComputedStyle(el);
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const content = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return { text: ctx.measureText(el.placeholder).width, content, scroll: el.scrollWidth, client: el.clientWidth };
+  });
+  expect(fit.text).toBeLessThanOrEqual(fit.content);
+  expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+}
+
+test.describe('filter history hint at 1280', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('the hint fits the 288px column', async ({ page }) => {
+    await open(page, { history: ['Queue'], path: QUEUE_PAGE });
+    await expect(input(page)).toHaveAttribute('placeholder', HINT);
+    await placeholderFits(page);
+  });
+
+  test('a device with no fine pointer keeps the plain placeholder even with history', async ({ page }) => {
+    await open(page, { history: ['Queue'], noFinePointer: true });
+    await expect(input(page)).toHaveAttribute('placeholder', PLAIN);
+  });
+});
+
+test.describe('filter history hint in the drawer', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('the hint fits the drawer at 375', async ({ page }) => {
+    await open(page, { history: ['Queue'], path: QUEUE_PAGE });
+    await page.locator('.VPLocalNav button.menu').click();
+    await expect(input(page)).toBeVisible();
+    await expect(input(page)).toHaveAttribute('placeholder', HINT);
+    await placeholderFits(page);
+  });
+});
