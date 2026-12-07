@@ -3387,11 +3387,13 @@ test.describe('grouped favorites view', () => {
     });
 
     test('a hold closes an open type preview', async ({ page }) => {
+      // From 600px up the page shows beside the drawer and can take focus; below that it is inert behind the drawer.
+      await page.setViewportSize({ width: 700, height: 760 });
       await openDrawer(page);
       const tooltip = page.locator('#api-type-tooltip');
 
       // In the mode a row title is a span, so the preview open over the list
-      // comes from a link on the page behind it.
+      // comes from a link on the page beside it.
       await view(page).getByRole('button', { name: 'Reorder' }).click();
       await page.locator('.vp-doc a[href*="/v2/docs/aws-cdk-lib.aws_sqs.IQueue"]').first().focus();
       await expect(tooltip).toHaveAttribute('aria-hidden', 'false', { timeout: 15_000 });

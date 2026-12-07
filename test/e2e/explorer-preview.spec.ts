@@ -42,6 +42,17 @@ const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views
 const closeButton = (page: Page) => page.getByRole('button', { name: 'Close sidebar' });
 const menuButton = (page: Page) => page.locator('.VPLocalNav button.menu');
 
+// Whether the layout's children other than the drawer (the skip link, the nav bar, the local nav, the page and the
+// footer) are `inert`: all of them, none of them, or only some. `none` means the layout has no such children, so a
+// check for `reachable` cannot pass on a layout it does not find.
+const behindDrawer = (page: Page) =>
+  page.locator('.Layout > :not(.VPSidebar)').evaluateAll((els) => {
+    if (els.length === 0) return 'none';
+    const inert = els.filter((el) => (el as HTMLElement).inert).length;
+    if (inert === 0) return 'reachable';
+    return inert === els.length ? 'inert' : 'mixed';
+  });
+
 // The touch area a control's `::before` adds around its box, in viewport coordinates.
 const hitArea = async (locator: ReturnType<Page['locator']>) =>
   locator.evaluate((el) => {
@@ -1225,6 +1236,94 @@ test.describe('explorer preview on a phone', () => {
     await expect(filter).toBeFocused();
   });
 
+  test('below 600px the page behind the open drawer is inert, and every way of closing the drawer gives it back', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const menu = menuButton(page);
+    const sidebar = page.locator('.VPSidebar');
+    const close = closeButton(page);
+    expect(await behindDrawer(page)).toBe('reachable');
+
+    // Space clicks on its release, so the close runs inside a real keyup; Enter and a tap do not.
+    for (const how of ['Escape', 'Enter', 'Space', 'a tap']) {
+      await menu.focus();
+      await page.keyboard.press('Enter');
+      await expect(close).toBeFocused();
+      await expect.poll(() => behindDrawer(page), `the page is inert before ${how}`).toBe('inert');
+      expect(await sidebar.evaluate((el) => (el as HTMLElement).inert), 'the drawer is not inert').toBe(false);
+      // Nothing behind the drawer takes focus or is in the accessibility tree, so a screen reader stays in the drawer.
+      const focused = await menu.evaluate((el) => {
+        (el as HTMLElement).focus();
+        return document.activeElement === el;
+      });
+      expect(focused, 'the Menu button cannot take focus').toBe(false);
+      if (how === 'a tap') await close.click();
+      else await page.keyboard.press(how);
+      await expect(sidebar, `${how} closes the drawer`).not.toHaveClass(/\bopen\b/);
+      await expect(menu, `${how} returns focus to the Menu button`).toBeFocused();
+      await expect.poll(() => behindDrawer(page), `the page is back after ${how}`).toBe('reachable');
+    }
+
+    // The search shortcut clicks the search button of the inert nav bar; the dialog itself is outside the layout.
+    await menu.click();
+    await expect.poll(() => behindDrawer(page)).toBe('inert');
+    await page.keyboard.press('/');
+    await expect(page.locator('#search-input')).toBeFocused();
+  });
+
+  test('the page stays inert when Escape folds the rail, and follows the drawer across 600px and a route change', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const sidebar = page.locator('.VPSidebar');
+    await menuButton(page).click();
+    await expect.poll(() => behindDrawer(page)).toBe('inert');
+
+    // Escape folds the rail and its release is stopped, so the drawer stays open over a page that stays inert.
+    await page.getByRole('button', { name: /^Views/ }).click();
+    await expect(rail(page)).toBeVisible();
+    expect(await behindDrawer(page)).toBe('inert');
+    await page.keyboard.press('Escape');
+    await expect(rail(page)).toBeHidden();
+    await expect(sidebar).toHaveClass(/\bopen\b/);
+    await expect.poll(() => behindDrawer(page), 'the page behind the folded rail').toBe('inert');
+
+    // The Filter settings sheet takes the Escape the same way; it is outside the layout and closes alone.
+    await page.getByRole('button', { name: /^Filter settings/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter settings' });
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(sidebar).toHaveClass(/\bopen\b/);
+    await expect.poll(() => behindDrawer(page), 'the page behind the drawer after the sheet closes').toBe('inert');
+
+    await page.setViewportSize({ width: 700, height: 760 });
+    await expect.poll(() => behindDrawer(page), 'from 600px up the page shows beside the drawer').toBe('reachable');
+    await page.setViewportSize({ width: 375, height: 760 });
+    await expect.poll(() => behindDrawer(page), 'narrowed again, the drawer covers the page').toBe('inert');
+
+    // A row opens its page. The drawer closes and focus goes to the top of the new page, as it does with the
+    // preview off: the skip link's focus target is a child of the layout, so it is given back before the move.
+    await page.evaluate((href) => {
+      (document.querySelector(`.VPSidebar a[href$="${href}"]`) as HTMLAnchorElement).click();
+    }, CFN_QUEUE_PAGE);
+    await expect(page).toHaveURL(new RegExp(`${CFN_QUEUE_PAGE}$`));
+    await expect(sidebar).not.toHaveClass(/\bopen\b/);
+    await expect.poll(() => behindDrawer(page), 'the page is back after the route change').toBe('reachable');
+    const onTop = () =>
+      page.evaluate(() => document.activeElement === document.querySelector('.Layout > span[tabindex="-1"]'));
+    expect(await onTop(), 'focus is on the skip link target').toBe(true);
+  });
+
+  test('with the preview off the page behind the open drawer is not inert', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'off' });
+    await menuButton(page).click();
+    const sidebar = page.locator('.VPSidebar');
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
+    expect(await behindDrawer(page)).toBe('reachable');
+  });
+
   test('the unfolded rail covers the close button; Escape folds the rail first, then closes the drawer', async ({
     page,
   }) => {
@@ -1426,6 +1525,8 @@ test.describe('explorer preview on a phone', () => {
   });
 
   test('focus moving out of the unfolded rail folds it and stays where it went', async ({ page }) => {
+    // From 600px up the page shows beside the drawer and can take focus; below that it is inert behind the drawer.
+    await page.setViewportSize({ width: 700, height: 760 });
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
     await page.getByRole('button', { name: /^Views/ }).click();
