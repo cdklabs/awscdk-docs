@@ -47,7 +47,8 @@ in `explorer-preview.css`.
   14px indent per level, the caret, tag and count columns, the row heights and the 44px phone hit areas. *Superseded
   from 960px for the sidebar, the rail and the page column — see
   [icons-only rail](./2026-12-07-explorer-icons-only-rail.md): the sidebar is 368px, the rail is 48px, and the page
-  column starts 24px further left. The drawer keeps its 72px rail.*
+  column starts 24px further left while under its cap and 12px once capped and centered. The drawer keeps its 72px
+  rail.*
 - **Preview off.** The sidebar keeps the stock 32px paddings and its 256px list, in the drawer too.
 
 ## Consequences

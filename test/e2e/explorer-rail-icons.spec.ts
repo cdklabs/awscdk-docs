@@ -479,7 +479,7 @@ test.describe('explorer rail from 960px on a touch screen', () => {
 test.describe('explorer rail below 960px', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the drawer rail keeps labelled 64 by 56px buttons and shows no tooltip', async ({ page }) => {
+  test('the drawer rail keeps labeled 64 by 56px buttons and shows no tooltip', async ({ page }) => {
     await open(page);
     await page.locator('.VPLocalNav button.menu').click();
     await page.getByRole('button', { name: /^Views/ }).click();
