@@ -30,11 +30,10 @@
   }
 }
 
-/* The 368px title lane leaves the top bar row 48px less room than the 320px lane. From 960px to 1135px the
-   version badge drops out of the bar with the preview on, which frees room so the gear's right edge stays
-   at its usual distance from the viewport edge and the language tabs keep at least 8px from the search.
-   The Versions link next to it leads to the same page. */
-@media (min-width: 960px) and (max-width: 1135px) {
+/* The 368px title lane leaves the top bar row 48px less room than the 320px lane. From 960px to 1111px the
+   version badge drops out of the bar with the preview on, which frees room so the language tabs keep at least
+   8px from the search. The Versions link next to it leads to the same page. */
+@media (min-width: 960px) and (max-width: 1111px) {
   html[data-explorer-preview="on"] .VPNavBar .content-body > .version-badge {
     display: none;
   }
@@ -370,6 +369,13 @@ html[data-explorer-preview="on"] .favorites-empty {
     width: 40px;
     height: 40px;
     padding: 0;
+  }
+
+  /* The gaps belong to the buttons: each one's hit area is 44 x 44px. */
+  .explorer-rail-button::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
   }
 
   .explorer-rail-label {

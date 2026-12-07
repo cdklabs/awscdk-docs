@@ -41,6 +41,13 @@ test.describe('explorer rail from 960px: icons only', () => {
       tops.push(box.y);
       await expect(button).toHaveCSS('border-radius', '8px');
       await expect(button).not.toHaveAttribute('title');
+      // The hit area reaches 2px past the button on every side: 44 x 44px, and the gap above belongs to a button.
+      expect(await button.evaluate((el) => getComputedStyle(el, '::after').inset), `${name} hit area`).toBe('-2px');
+      const inGap = await page.evaluate(
+        ([x, y]) => !!document.elementFromPoint(x, y)?.closest('.explorer-rail-button'),
+        [box.x + 20, box.y - 1],
+      );
+      expect(inGap, `the pixel above ${name}`).toBe(true);
       const icon = await boxOf(button.locator('.explorer-rail-icon'));
       expect({ width: icon.width, height: icon.height }, `${name} icon`).toEqual({ width: 20, height: 20 });
       // The label is the accessible name and is clipped to one pixel, not removed.
