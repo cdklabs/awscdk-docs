@@ -511,13 +511,21 @@ function typescriptImportTarget(
 }
 
 /**
+ * A type's name below its (sub)module: `Bucket`, or `CfnBucket.LifecycleConfigurationProperty` for a nested type.
+ * After the import of the outermost type, this is how TypeScript, Python, Java and C# code names the type.
+ */
+export function moduleQualifiedTypeName(typeFqn: string, assembly: spec.Assembly): string {
+  return typeFqn.slice((resolveSubmoduleFqn(typeFqn, assembly) ?? assembly.name).length + 1);
+}
+
+/**
  * How TypeScript code names a type after its import: through the imported namespace when the import brings in a
  * namespace from an exported parent (`experimental.EdgeFunction`, `b.c.Type` for `a.b.c` with only `a` exported),
  * otherwise from the type's outermost name (`CfnBucket.LifecycleConfigurationProperty`).
  */
 export function typescriptTypeReference(typeFqn: string, assembly: spec.Assembly): string {
   const subFqn = resolveSubmoduleFqn(typeFqn, assembly);
-  const rest = typeFqn.slice((subFqn ?? assembly.name).length + 1);
+  const rest = moduleQualifiedTypeName(typeFqn, assembly);
   const target = subFqn ? typescriptImportTarget(subFqn.split('.').slice(1), assembly) : undefined;
   return target?.namespacePath ? `${target.namespacePath}.${rest}` : rest;
 }

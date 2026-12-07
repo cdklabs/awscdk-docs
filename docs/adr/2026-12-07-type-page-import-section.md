@@ -48,10 +48,10 @@ The line was also only visible inside an example, and many types (most interface
 
 ## Consequences
 
-- The Import line and the generated Example snippets come from the same function and always agree.
-- A TypeScript line for a type reached through its parent's namespace imports the namespace, so the generated
-  TypeScript example instantiates the type through it (`new experimental.EdgeFunction(...)`), and a nested class
-  through its outer type.
+- The Import line and the generated Example snippets come from the same function, and the snippets name the type
+  the way the import makes it reachable. A TypeScript namespace import instantiates through the namespace
+  (`new experimental.EdgeFunction(...)`). A nested class is instantiated through its outer type in TypeScript,
+  Python, Java and C# (`Outer.Inner`). Go keeps its own flattened names.
 - The section adds markup to every type page, and its non-TypeScript tabs stay hydrated so their copy buttons work.
   The `docs-site` deploy zip grew from 677 MB (docs-build run 47840665337, base `88c526a`) to 702 MB (run
   47852730165, `55519d0`), +25 MB, 702 MB of the 900 MB cap. That is small enough to keep the copy button on

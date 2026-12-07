@@ -241,7 +241,7 @@ const assemblyCache = new Map<string, spec.Assembly>();
  * namespace. Undefined when there is no readable package.json. TypeScript imports use them to name a path the
  * package really exports.
  */
-function packageExportKeys(moduleDir: string): string[] | undefined {
+export function packageExportKeys(moduleDir: string): string[] | undefined {
   let manifest: { exports?: unknown };
   try {
     manifest = JSON.parse(fs.readFileSync(path.join(moduleDir, 'package.json'), 'utf8')) as { exports?: unknown };

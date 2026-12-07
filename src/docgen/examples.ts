@@ -8,6 +8,7 @@ import {
   goCoordinates,
   Language,
   translateImport,
+  moduleQualifiedTypeName,
   translateModuleName,
   typescriptTypeReference,
 } from './languages.js';
@@ -151,14 +152,15 @@ export function hasJavaBuilder(type: spec.ClassType, assembly: spec.Assembly): b
  * struct — the idiomatic `scope, id` pair for constructs, required
  * parameters by placeholder name otherwise.
  */
-function javaBuilderInstantiation(type: spec.ClassType, construct: boolean): string {
+function javaBuilderInstantiation(type: spec.ClassType, assembly: spec.Assembly, construct: boolean): string {
   const name = type.name;
+  const typeRef = moduleQualifiedTypeName(type.fqn, assembly);
   const varName = variableName(name, 'java');
   const params = type.initializer?.parameters ?? [];
   const createArgs = construct && params.length >= 2
     ? ['this', `"My${name}"`]
     : params.slice(0, -1).filter((p) => !p.optional && !p.variadic).map((p) => p.name);
-  return `${name} ${varName} = ${name}.Builder.create(${createArgs.join(', ')}).build();`;
+  return `${typeRef} ${varName} = ${typeRef}.Builder.create(${createArgs.join(', ')}).build();`;
 }
 
 /**
@@ -221,21 +223,23 @@ function instantiation(
   construct: boolean,
 ): string {
   const name = type.name;
+  // The name as written after the import line: a nested class goes through its outer type (`Outer.Inner`).
+  const typeRef = moduleQualifiedTypeName(type.fqn, assembly);
   const varName = variableName(name, lang);
   const args = callArgs(type, lang, construct).join(', ');
   switch (lang) {
     case 'ts':
       return `const ${varName} = new ${typescriptTypeReference(type.fqn, assembly)}(${args});`;
     case 'python':
-      return `${varName} = ${name}(${args})`;
+      return `${varName} = ${typeRef}(${args})`;
     case 'java':
       // jsii emits a Builder when the last initializer parameter is a struct — the idiomatic Java instantiation.
       // Classes without a lifted struct keep the plain constructor form.
       return hasJavaBuilder(type, assembly)
-        ? javaBuilderInstantiation(type, construct)
-        : `${name} ${varName} = new ${name}(${args});`;
+        ? javaBuilderInstantiation(type, assembly, construct)
+        : `${typeRef} ${varName} = new ${typeRef}(${args});`;
     case 'dotnet':
-      return `var ${varName} = new ${name}(${args});`;
+      return `var ${varName} = new ${typeRef}(${args});`;
     case 'go':
       return `${varName} := ${goPackageAlias(type, assembly)}.New${name}(${args})`;
   }

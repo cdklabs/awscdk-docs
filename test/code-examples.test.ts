@@ -295,3 +295,38 @@ describe('generated snippets for types reached through a parent namespace', () =
     expect(snippet).toContain('new experimental.EdgeFunction(this, ');
   });
 });
+
+describe('generated snippets for a nested class', () => {
+  const nestedAssembly = {
+    ...assembly,
+    types: {
+      ...assembly.types,
+      'aws-cdk-lib.aws_sqs.Outer.Inner': {
+        assembly: 'aws-cdk-lib',
+        fqn: 'aws-cdk-lib.aws_sqs.Outer.Inner',
+        kind: 'class',
+        name: 'Inner',
+        namespace: 'aws_sqs.Outer',
+      },
+    },
+  } as unknown as spec.Assembly;
+  const inner: spec.ClassType = {
+    assembly: 'aws-cdk-lib',
+    fqn: 'aws-cdk-lib.aws_sqs.Outer.Inner',
+    kind: spec.TypeKind.Class,
+    name: 'Inner',
+    namespace: 'aws_sqs.Outer',
+    initializer: { parameters: [{ name: 'value', type: { primitive: spec.PrimitiveType.String } }] },
+  };
+
+  test.each([
+    ['ts', "import { Outer } from 'aws-cdk-lib/aws-sqs';", 'new Outer.Inner('],
+    ['python', 'from aws_cdk.aws_sqs import Outer', '= Outer.Inner('],
+    ['java', 'import software.amazon.awscdk.services.sqs.Outer;', 'Outer.Inner inner = new Outer.Inner('],
+    ['dotnet', 'using Amazon.CDK.AWS.SQS;', 'new Outer.Inner('],
+  ] as const)('%s imports the outer type and instantiates through it', (lang, importLine, call) => {
+    const snippet = generatedExample(inner, nestedAssembly, lang);
+    expect(snippet).toContain(importLine);
+    expect(snippet).toContain(call);
+  });
+});

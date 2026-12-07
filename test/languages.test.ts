@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import * as spec from '@jsii/spec';
-import { generateDocs, loadAssembly, loadConfig } from '../src/docgen/index.js';
+import { generateDocs, loadAssembly, loadConfig, packageExportKeys } from '../src/docgen/index.js';
 import {
   camelToPascal,
   camelToSnake,
@@ -721,6 +721,31 @@ describe('imports through a parent namespace and nested Go packages', () => {
     setPackageExports(fixture, ['.', './a']);
     expect(translateImport('pkg.a.b.c.Type', fixture, 'ts')).toBe("import { b } from 'pkg/a';");
     expect(typescriptTypeReference('pkg.a.b.c.Type', fixture)).toBe('b.c.Type');
+  });
+
+  test.each([
+    ['subpath exports', { exports: { '.': './index.js', './a': './a/index.js' } }, ['.', './a']],
+    ['a string export', { exports: './index.js' }, ['.']],
+    ['an array export', { exports: ['./index.js'] }, ['.']],
+    ['condition-only exports', { exports: { import: './index.mjs', require: './index.js' } }, ['.']],
+    ['no exports field', {}, ['.']],
+  ])('package entry points from %s', (_name, manifest, expected) => {
+    const dir = mkdtempSync(join(tmpdir(), 'pkg-exports-'));
+    try {
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'pkg', ...manifest }));
+      expect(packageExportKeys(dir)).toEqual(expected);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('package entry points are unknown without a package.json', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pkg-exports-'));
+    try {
+      expect(packageExportKeys(dir)).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('a package that exports only its root imports a submodule as a namespace from the root', () => {
