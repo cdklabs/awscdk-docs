@@ -168,8 +168,8 @@ JOINS collapse — a dot inside one segment's own label, as a nested type
 carries (`CfnTopic.SubscriptionProperty` arrives as one segment), is part of
 the name a reader reads and stays visible. Every segment — including unlinked
 structural segments — is wrapped in an element so the chevron can hang off it.
-The copyable region is its own `breadcrumb-trail` element, distinct from the
-paragraph holding the favorite star on pages that have no chip row.
+The copyable region is its own `breadcrumb-trail` element, which is all the
+bar holds: the page actions sit in the chip row.
 
 Each dot is followed by `<wbr>` so a wide trail wraps after a dot rather than
 inside `aws-cdk-lib`; `overflow-wrap: anywhere` on the trail is the fallback
@@ -189,12 +189,10 @@ correct under the multi-language URL scheme
 ([multi-language](./2026-10-15-multi-language.md)).
 
 The favorite star is an icon-only button that `<Teleport>`s into whichever
-mount the page offers. A type page carries a chip row, so the star goes to its
-`type-action-fav` spot beside Copy Markdown
-([chip row](./2026-11-26-type-page-header-chip-row.md)); a module or submodule
-overview has no row, so the star goes to the `breadcrumb-fav` spot the
-breadcrumb bar emits and shares that row. The target is re-resolved on
-`onContentUpdated`, and a page offering neither mount leaves the Teleport
+mount the page offers. A type page and a module or package overview carry a
+chip row, so the star goes to its `type-action-fav` spot beside Copy Markdown
+([chip row](./2026-11-26-type-page-header-chip-row.md)). The target is
+re-resolved on `onContentUpdated`, and a page without a row leaves the Teleport
 disabled, which keeps the star in its standalone `doc-before` placement.
 
 ### One type-hierarchy block: every relation as a row

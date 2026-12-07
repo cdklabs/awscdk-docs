@@ -95,8 +95,9 @@ twin 34.1 KB to 109.1 KB, three times its size, all of it before the first
 `##` heading; `aws_iam.IGrantable` goes 19.8 KB to 67.9 KB and `aws_iam.Grant`
 24.0 KB to 72.1 KB. Tens of kilobytes of URLs, not hundreds, but still several
 times the API surface the twin carries, for a list whose entries a reader of
-the rendered page sees folded away), the type header's chip row becomes one
-`Kind · Stability` line, the kind alone when the type has no stability, and a
+the rendered page sees folded away), the type header's chip row, which module and
+package overviews also carry, becomes one `Kind · Stability` line (an
+overview's stability is its package's), the kind alone when the type has no stability, and a
 deprecated type's note becomes a `Deprecated: <reason>` paragraph, the
 type-metadata table becomes `- Label: value`
 bullets, `:::` containers become titled blockquotes. The type-metadata table is the only
@@ -161,7 +162,8 @@ signal the site consults, so no page can advertise a twin that was not
 produced. A "Copy Markdown" split button and a
 `<link rel="alternate" type="text/markdown">` in `<head>` both render from it.
 The button renders in the `doc-before` slot above the breadcrumb bar; on a type
-page, whose header carries a chip row, it teleports into that row on mount. It
+page or a module or package overview, whose header carries a chip row, it
+teleports into that row on mount. It
 is in the served HTML either way, so the in-page link to the twin is there for
 an agent or crawler that reads the markup without running JavaScript. It is not
 reachable by a browser user in that state: the waiting section is

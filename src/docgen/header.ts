@@ -49,11 +49,10 @@ const JOIN = '<span class="breadcrumb-dot">.</span><wbr>';
  * hyphens inside `aws-cdk-lib`, which are otherwise its only natural break points. `<wbr>` is an empty element:
  * it adds nothing to a selection or to `innerText`, so the copied FQN is unchanged.
  *
- * The bar also carries a trailing `breadcrumb-fav` mount point: on an API page with no chip row of its own, a
- * module or submodule overview, the theme's icon-only FavoriteStar teleports into it so breadcrumb and favorite
- * share a single row. A type page's star goes to the chip row instead. Over-long trails collapse their middle
- * segments: the labels
- * stay in the DOM as text, so a selection still copies the whole FQN, and CSS paints the ellipsis in their place.
+ * The bar holds the trail alone: every page with a breadcrumb, a type page or a module or package overview,
+ * carries a chip row under its H1, and the page actions sit there. Over-long trails collapse their middle
+ * segments: the labels stay in the DOM as text, so a selection still copies the whole FQN, and CSS paints the
+ * ellipsis in their place.
  */
 export function renderBreadcrumb(segments: readonly BreadcrumbSegment[]): string[] {
   if (segments.length === 0) {
@@ -65,8 +64,6 @@ export function renderBreadcrumb(segments: readonly BreadcrumbSegment[]): string
     `<nav class="type-breadcrumb" aria-label="Module hierarchy" ${PAGEFIND_IGNORE}>`,
     '',
     `<span class="breadcrumb-trail">${crumbParts(segments).join(JOIN)}</span>`,
-    '',
-    '<span class="breadcrumb-fav"></span>',
     '',
     '</nav>',
     '',
@@ -165,11 +162,52 @@ const STABILITY_CHIPS: Readonly<Record<string, { label: string; chipClass: strin
 export function renderTypeHeader(options: TypeHeaderOptions): string[] {
   const title = weightedTitle(options.name);
   const deprecated = options.stability === 'deprecated';
-  const chips = [kindChip(options.kind), stabilityChip(options.stability)].filter((c) => c !== undefined);
-  const reason = options.deprecationReason?.trim();
   return [
     `# ${deprecated ? `<span class="type-title-deprecated">${title}</span>` : title}`,
     '',
+    ...headerBlock(options),
+  ];
+}
+
+/**
+ * What a module or package overview's header needs. Its H1 is the README's own first heading, or the module name
+ * when there is none, and the caller emits it.
+ */
+export interface OverviewHeaderOptions {
+  /** `Module` for a submodule overview, `Package` for a package overview. */
+  readonly kind: 'Module' | 'Package';
+  /** The package's jsii stability. A package with none shows the kind chip alone. */
+  readonly stability?: spec.Stability;
+  /** The package's `@deprecated` text, shown as a note under the row when the package is deprecated. */
+  readonly deprecationReason?: string;
+}
+
+/**
+ * The block an overview page emits directly under its H1: the same chip row, mount points and divider as
+ * {@link renderTypeHeader}, built by the same code, so the two page kinds cannot drift. The kind chip is the
+ * neutral one. The H1 is the caller's: the README's own first heading, or the module name when there is none.
+ *
+ * A submodule passes its package's stability and deprecation text: jsii records neither for a submodule. A
+ * deprecated package gets the chip and the reason note, but its H1 is not struck: the H1 is the README's heading,
+ * which the caller owns.
+ */
+export function renderOverviewHeader(options: OverviewHeaderOptions): string[] {
+  const stability = options.stability && options.stability in STABILITY_CHIPS
+    ? options.stability as NonNullable<TypeHeaderOptions['stability']>
+    : undefined;
+  return headerBlock({
+    kind: { text: options.kind },
+    ...(stability ? { stability } : {}),
+    ...(options.deprecationReason ? { deprecationReason: options.deprecationReason } : {}),
+  });
+}
+
+/** The chip row, the deprecation note and the divider under a header's H1. */
+function headerBlock(options: Omit<TypeHeaderOptions, 'name'>): string[] {
+  const deprecated = options.stability === 'deprecated';
+  const chips = [kindChip(options.kind), stabilityChip(options.stability)].filter((c) => c !== undefined);
+  const reason = options.deprecationReason?.trim();
+  return [
     '<div class="type-header">',
     `<div class="type-header-row" ${PAGEFIND_IGNORE}>${chips.join(' ')}<span class="type-header-gap"></span>`
       + '<span class="type-actions"><span class="type-action-copy"></span><span class="type-action-fav"></span>'

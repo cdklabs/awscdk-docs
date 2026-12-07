@@ -7,7 +7,8 @@ import { CONTENT_REVISED_DATE } from '../src/page-history.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 // Docgen ends every page's frontmatter with a stable Pagefind `date`; no ledger here, so the site-wide revision.
-const OUTLINE_OFF = `---\noutline: false\ndate: "${CONTENT_REVISED_DATE}T00:00:00.000Z"\n---\n\n`;
+// List-only and generated overviews hide the outline; every overview has the type page header chip row.
+const OUTLINE_OFF = `---\noutline: false\ntypeHeader: true\ndate: "${CONTENT_REVISED_DATE}T00:00:00.000Z"\n---\n\n`;
 
 // Small assemblies only: the four overview kinds are a rendering decision,
 // and running them over aws-cdk-lib would add minutes for no extra signal
@@ -112,6 +113,10 @@ describe('per-module overview kinds end to end', () => {
     expect(page.startsWith(OUTLINE_OFF)).toBe(true);
     expect(page).toContain('# constructs');
     expect(page).toContain('> Version ');
+    // The generated index carries the chip row its `typeHeader` key promises, with the Version line under it.
+    expect(page).toContain('<div class="type-header">');
+    expect(page).toContain('<span class="type-chip type-chip-kind">Package</span>');
+    expect(page.indexOf('> Version ')).toBeGreaterThan(page.indexOf('<div class="type-header-row"'));
     expect(page).toContain('::: info Separate package');
     expect(page).not.toContain('## What are constructs?');
   });

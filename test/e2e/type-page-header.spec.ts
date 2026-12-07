@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import {
+  API_OVERVIEW,
   CFN_QUEUE_PAGE,
+  CONSTRUCT_LIBRARY_PAGE,
   DEPRECATED_TYPE_PAGE,
   EXPERIMENTAL_TYPE_PAGE,
   QUEUE_GRANTS_PAGE,
@@ -53,11 +55,11 @@ test.describe('type page header', () => {
     expect(stabilityBox.x - (kindBox.x + kindBox.width)).toBeCloseTo(8, 0);
 
     // The larger title is keyed on an H1 the header block follows, so whether
-    // it lands depends on the rendered DOM. A module overview keeps the stock
+    // it lands depends on the rendered DOM. A hand-written page keeps the stock
     // size, which is what says the rule is scoped.
     const titleSize = (el: Element) => getComputedStyle(el).fontSize;
     expect(await title.evaluate(titleSize)).toBe('42px');
-    await page.goto(SQS_OVERVIEW_PAGE);
+    await page.goto(CONSTRUCT_LIBRARY_PAGE);
     expect(await page.locator('h1').evaluate(titleSize)).not.toBe('42px');
   });
 
@@ -713,5 +715,113 @@ test.describe('type page header', () => {
     expect(labels).toEqual(['CloudFormation', 'Source', 'Type last changed']);
     // The CloudFormation value is a real outbound link, not bare text.
     await expect(page.locator('.type-metadata-value a[href*="TemplateReference"]')).toBeVisible();
+  });
+});
+
+// Module and package overviews take the type page header: the same row, chips, pills and divider, from the same
+// docgen function and the same CSS. Measured against `aws_sqs.Queue`, because "the same" is only true if every
+// computed value matches.
+test.describe('overview page header', () => {
+  const CODESTAR_OVERVIEW = '/v2/docs/@aws-cdk_aws-codestar-alpha-readme.html';
+  const CDK_LIB_OVERVIEW = '/v2/docs/aws-cdk-lib-readme.html';
+
+  const chips = (page: import('@playwright/test').Page) =>
+    page.locator('.type-header-row .type-chip').allTextContents();
+
+  /** Every computed value the spec pins on the header, minus the chip and title texts. */
+  const headerMetrics = (page: import('@playwright/test').Page) =>
+    page.evaluate(() => {
+      const pick = (sel: string, props: string[]) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        const style = getComputedStyle(el);
+        const box = el.getBoundingClientRect();
+        return { ...Object.fromEntries(props.map((p) => [p, style.getPropertyValue(p)])), height: Math.round(box.height) };
+      };
+      const h1 = document.querySelector('.vp-doc h1')!;
+      const row = document.querySelector('.type-header-row')!;
+      // The title's own height is left out: it follows the title text, and the README heading wraps where a type
+      // name does not.
+      const { height: _titleHeight, ...title } = pick('.vp-doc h1', ['font-size', 'font-weight', 'line-height', 'letter-spacing', 'margin-bottom'])!;
+      return {
+        title,
+        rowGap: Math.round(row.getBoundingClientRect().top - h1.getBoundingClientRect().bottom),
+        row: pick('.type-header-row', ['gap']),
+        kind: pick('.type-header-row .type-chip-kind', ['font-size', 'font-weight', 'border-top-width', 'border-radius', 'padding-left']),
+        header: pick('.type-header', ['border-bottom-width', 'border-bottom-color', 'padding-bottom', 'margin-bottom']),
+        copy: pick('.type-header-row .copy-markdown-main', ['font-size', 'font-weight', 'border-top-width', 'border-top-color']),
+        star: pick('.type-header-row .favorite-star-button', ['width', 'border-top-width', 'border-top-color']),
+        crumb: pick('.type-breadcrumb', ['font-size', 'font-weight']),
+      };
+    });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const width of [1280, 375]) {
+      test(`aws_sqs measures the same as aws_sqs.Queue (${scheme}, ${width}px)`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(QUEUE_PAGE);
+        await page.locator('.type-header-row .favorite-star-button').waitFor();
+        await page.locator('.type-header-row .copy-markdown[data-ready]').waitFor();
+        const type = await headerMetrics(page);
+        await page.goto(SQS_OVERVIEW_PAGE);
+        await page.locator('.type-header-row .favorite-star-button').waitFor();
+        await page.locator('.type-header-row .copy-markdown[data-ready]').waitFor();
+        expect(await chips(page)).toEqual(['Module', 'Stable']);
+        expect(await headerMetrics(page)).toEqual(type);
+      });
+    }
+  }
+
+  test('a package overview chips Package and keeps its Version line under the divider', async ({ page }) => {
+    await page.goto(CDK_LIB_OVERVIEW);
+    expect(await chips(page)).toEqual(['Package', 'Stable']);
+    const below = await page.evaluate(() => {
+      const divider = document.querySelector('.type-header')!.getBoundingClientRect().bottom;
+      const version = Array.from(document.querySelectorAll('.vp-doc blockquote'))
+        .find((el) => /^Version /.test(el.textContent?.trim() ?? ''))!;
+      return version.getBoundingClientRect().top > divider;
+    });
+    expect(below).toBe(true);
+  });
+
+  test('an experimental package chips Experimental, linked to the stability page', async ({ page }) => {
+    await page.goto(CODESTAR_OVERVIEW);
+    expect(await chips(page)).toEqual(['Package', 'Experimental']);
+    const chip = page.locator('.type-header-row a.type-chip-experimental');
+    await expect(chip).toHaveAttribute('href', /stability/);
+  });
+
+  test('no overview carries a control above the breadcrumb or a star in the breadcrumb row', async ({ page }) => {
+    for (const path of [SQS_OVERVIEW_PAGE, CDK_LIB_OVERVIEW, CODESTAR_OVERVIEW]) {
+      await page.goto(path);
+      await page.locator('.type-header-row .favorite-star-button').waitFor();
+      await expect(page.locator('.type-breadcrumb .favorite-star')).toHaveCount(0);
+      await expect(page.locator('.copy-markdown.standalone')).toHaveCount(0);
+      await expect(page.locator('.copy-markdown')).toHaveCount(1);
+    }
+  });
+
+  test('the breadcrumb trail starts at the title\'s left edge, on a type page and an overview', async ({ page }) => {
+    // The bar holds the trail alone, so nothing in it may push the trail off
+    // the title's left edge.
+    for (const path of [QUEUE_PAGE, SQS_OVERVIEW_PAGE, CODESTAR_OVERVIEW]) {
+      await page.goto(path);
+      const trail = (await page.locator('.breadcrumb-trail').boundingBox())!;
+      const title = (await page.locator('.vp-doc h1').boundingBox())!;
+      expect(Math.abs(trail.x - title.x)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('the title of an overview is still its README heading', async ({ page }) => {
+    await page.goto(SQS_OVERVIEW_PAGE);
+    await expect(page.locator('.vp-doc h1')).toHaveText(/Amazon Simple Queue Service Construct Library/);
+    await expect(page).toHaveTitle(/^Amazon Simple Queue Service Construct Library/);
+  });
+
+  test('the API landing page keeps its own header', async ({ page }) => {
+    await page.goto(API_OVERVIEW);
+    await expect(page.locator('.copy-markdown.standalone')).toHaveCount(1);
+    await expect(page.locator('.type-header-row')).toHaveCount(0);
   });
 });
