@@ -834,8 +834,9 @@
  * media queries above still read the window width. These container queries repeat the width-dependent top bar rules
  * against the bar itself. They apply once the bar is at least 24px narrower than `100vw`, which includes the page
  * scrollbar: once push plus scrollbar width reaches 24px. The scrollbar is at most 17px, so with no push they never
- * match and only the media queries above apply. Each block names the media-query block it mirrors;
- * change them together (test/topbar-container.test.ts checks that they match).
+ * match and only the media queries above apply. Each block names the media-query block it mirrors; change them
+ * together (test/topbar-container.test.ts checks the compaction tiers and `--bar-max`; test/e2e/page-offset.spec.ts
+ * checks the title lane).
  *
  * The container is `.VPNav` from 960px only: containment makes it the containing block of fixed descendants, and
  * below 960px the phone menu is fixed inside it and must keep the window. `--tab-pad` is set on `.VPNavBar` here
