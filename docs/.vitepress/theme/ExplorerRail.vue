@@ -103,10 +103,11 @@ function onRailKeydown(event: KeyboardEvent): void {
 
 // Tooltip: from 960px the buttons show icons only, so each button has a tooltip with its name, the element right
 // after it. It is a `popover="hint"`: the button shows it on hover (after a short wait) and on keyboard focus (at
-// once) and hides it when the pointer leaves and on blur. The browser does the rest: it draws the tooltip in the top
-// layer, where the rail cannot clip it, keeps one hint open at a time, and closes it on Escape and on a press
-// elsewhere. The button's accessible name already says the same, so the tooltip is aria-hidden. A touch screen
-// cannot hover, so a tap shows none, and the drawer below 960px keeps its labels and shows none either.
+// once) and hides it when the pointer leaves and on blur. The browser draws it in the top layer, where the rail
+// cannot clip it; where it supports hint popovers it also keeps one open at a time and closes it on Escape and on a
+// press elsewhere (Safari treats `hint` as manual, see the icons-only rail ADR). The button's accessible name already
+// says the same, so the tooltip is aria-hidden. A touch screen cannot hover, so a tap shows none, and the drawer
+// below 960px keeps its labels and shows none either.
 const TIP_DELAY_MS = 400;
 let tipTimer: ReturnType<typeof setTimeout> | undefined;
 

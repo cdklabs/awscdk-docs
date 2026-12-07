@@ -399,9 +399,9 @@ html[data-explorer-preview="on"] .favorites-empty {
 
 /* A rail tooltip: the name of the hovered or focused button, right of it with an 8px gap and centered on it. It is a
    `popover="hint"`, so the browser draws it in the top layer: the rail does not clip it, and it lies over the list
-   column. The component sets `left` and `top` from the button's box when it shows the tooltip. The first four
-   declarations undo the browser's popover defaults, which center the box in the viewport, draw a border and clip
-   what sticks out of it (here the arrow). */
+   column. The component sets `left` and `top` from the button's box when it shows the tooltip. The `inset`, `margin`,
+   `border` and `overflow` declarations undo the browser's popover defaults, which center the box in the viewport, draw
+   a border and clip what sticks out of it (here the arrow). */
 .explorer-rail-tooltip {
   /* Hidden unless the rule after this one shows it. A browser without the Popover API never matches that rule, so
      there the five tooltips stay out of the rail's column. */

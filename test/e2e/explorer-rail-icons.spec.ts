@@ -327,7 +327,11 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toBeVisible();
     await page.setViewportSize({ width: 900, height: 800 });
     await expect(tooltip(page)).toBeHidden();
-    // The CSS shows a tooltip from 960px only: one that is open at this width paints nothing.
+    // The CSS shows a tooltip from 960px only. With the drawer's rail unfolded nothing else hides one, so a tooltip
+    // that is open at this width paints nothing because of that rule alone.
+    await page.locator('.VPLocalNav button.menu').click();
+    await page.getByRole('button', { name: /^Views/ }).click();
+    await expect(rail(page)).toBeVisible();
     await page.evaluate(() => document.querySelector<HTMLElement>('.explorer-rail-tooltip')!.showPopover());
     await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(1);
     await expect(page.locator('.explorer-rail-tooltip:visible')).toHaveCount(0);
