@@ -336,13 +336,14 @@ test.describe('Copy Markdown control', () => {
     test(`the standalone button keeps its width and height and centers the label in every state at ${width}px`, async ({
       page,
     }) => {
-      const overviewTwin = SQS_OVERVIEW_PAGE.replace(/\.html$/, '.md');
+      // The API overview has no chip row, so the control sits standalone above the content. Overview pages now
+      // carry the type page header, so they no longer show the standalone placement.
       await page.setViewportSize({ width, height: 900 });
       let fail = false;
-      await page.route(`**${overviewTwin}`, (route) =>
+      await page.route('**/*.md', (route) =>
         fail ? route.fulfill({ status: 404, body: 'missing' }) : route.continue(),
       );
-      await open(page, SQS_OVERVIEW_PAGE);
+      await open(page, API_OVERVIEW);
       await expect(page.locator('.copy-markdown')).toHaveClass(/standalone/);
       const copy = page.locator('.copy-markdown-main');
       const label = copy.locator('.copy-markdown-label');
