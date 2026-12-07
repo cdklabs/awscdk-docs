@@ -200,6 +200,32 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(filter).toHaveValue('');
   });
 
+  test('a tooltip does not outlive the rail: on a page without it, Escape goes where it always did', async ({
+    page,
+  }) => {
+    await open(page);
+    await view(page, 'Framework').hover();
+    await expect(tooltip(page)).toBeVisible();
+    // A client-side move to the home page; the pointer stays where the button was.
+    await page.locator('.VPNavBarTitle > a.title').evaluate((el) => (el as HTMLElement).click());
+    await expect(page).toHaveURL(/\/$/);
+    await expect(rail(page)).toHaveCount(0);
+    await expect(tooltip(page)).toHaveCount(0);
+
+    // Escape closes the Settings menu: no tooltip is left to take the key.
+    await page.locator('.VPNavBar .settings-trigger').focus();
+    await page.keyboard.press('Enter');
+    const panel = page.locator('#settings-menu-panel');
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+
+    await page.mouse.move(800, 500);
+    await page.goBack();
+    await expect(rail(page)).toBeVisible();
+    await expect(tooltip(page)).toBeHidden();
+  });
+
   test('narrowing the window below 960px closes an open tooltip', async ({ page }) => {
     await open(page);
     await tabTo(page, view(page, 'Services'));

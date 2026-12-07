@@ -327,14 +327,14 @@ html[data-explorer-preview="on"] .favorites-empty {
   align-items: center;
   gap: 8px;
   margin-top: auto;
-  /* With the rail's 2px gap: 8px between the last view and the separator. */
-  padding-top: 6px;
+  /* With the rail's 4px gap: 8px between the last view and the separator. */
+  padding-top: 4px;
 }
 
 /* A border, not a background, so forced colors keep it. */
 .explorer-rail-end::before {
   content: "";
-  width: 48px;
+  width: 32px;
   height: 0;
   border-top: 1px solid var(--vp-c-divider);
 }
@@ -385,15 +385,6 @@ html[data-explorer-preview="on"] .favorites-empty {
     margin: -1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-
-  /* With the rail's 4px gap: 8px between the last view and the separator. */
-  .explorer-rail-end {
-    padding-top: 4px;
-  }
-
-  .explorer-rail-end::before {
-    width: 32px;
   }
 }
 

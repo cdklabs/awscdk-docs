@@ -173,7 +173,7 @@ function onButtonBlur(): void {
 // Escape hides the tooltip and nothing else: the press stops here, before any menu, dialog or drawer sees it.
 function onTipKeydown(event: KeyboardEvent): void {
   // An Escape that only cancels a text composition is left to the field it belongs to.
-  if (event.key !== "Escape" || event.isComposing || !tipTarget.value) return;
+  if (event.key !== "Escape" || event.isComposing || !enabled.value || !tipTarget.value) return;
   event.stopPropagation();
   swallowEscapeRelease();
   hideTip();
@@ -198,8 +198,11 @@ watch(railOpen, (open) => setCoveredInert(open), { flush: "sync" });
 
 // The rail is a drawer only while it is enabled and the viewport is narrow. Leaving either state folds it, so
 // the sidebar never stays inert behind a rail that no longer acts as a drawer.
+// A tooltip does not outlive the rail: its button is gone, and no pointer or blur event is sure to say so.
 watch(enabled, (on) => {
-  if (!on) railOpen.value = false;
+  if (on) return;
+  railOpen.value = false;
+  hideTip();
 });
 
 const narrow =
@@ -215,6 +218,7 @@ watch(
   () => route.path,
   () => {
     railOpen.value = false;
+    hideTip();
   },
 );
 
