@@ -49,7 +49,10 @@ page width, and a touch screen has no hover to show a name another way.
 - **Hover, dismiss, persist.** The 8px gap belongs to the tooltip, so the pointer can move onto it without
   closing it. Escape closes it without moving the pointer or focus, and it stays until then or until the
   pointer or focus leaves (WCAG 1.4.13). Escape is taken in the capture phase at the window and stopped
-  there, and its release is swallowed, so the press closes nothing else.
+  there, its default is prevented and its release is swallowed, so the press closes nothing else and the
+  browser does not act on it either.
+- **Only a hover tooltip takes the pointer.** A tooltip shown for keyboard focus has `pointer-events: none`,
+  so a click on the list row or the filter under it reaches that control.
 - **Not announced, not on a tap.** The tooltip is `aria-hidden`: the button's accessible name already says
   the same. The hover tooltip needs a device that can hover (`(hover: hover) and (pointer: fine)`), so a tap
   on a touch screen shows none. The focus tooltip needs only 960px of width: `:focus-visible` holds for a key

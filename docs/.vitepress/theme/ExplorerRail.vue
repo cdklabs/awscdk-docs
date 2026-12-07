@@ -177,6 +177,9 @@ function onButtonBlur(): void {
 function onTipKeydown(event: KeyboardEvent): void {
   // An Escape that only cancels a text composition is left to the field it belongs to.
   if (event.key !== "Escape" || event.isComposing || !enabled.value || !tipTarget.value) return;
+  // The tooltip takes the whole press, the browser's own reaction included. The search guard that prevents it while
+  // search is open (search-hotkeys.ts) listens on the document and never sees a press stopped here.
+  event.preventDefault();
   event.stopPropagation();
   swallowEscapeRelease();
   hideTip();
@@ -306,6 +309,7 @@ onBeforeUnmount(() => {
     <div
       v-show="tipTarget"
       class="explorer-rail-tooltip"
+      :class="{ hover: hovered !== null }"
       aria-hidden="true"
       :style="{ left: `${tipBox.left}px`, top: `${tipBox.top}px` }"
       @pointerleave="onPointerLeave"

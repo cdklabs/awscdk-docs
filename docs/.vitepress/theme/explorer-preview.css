@@ -419,6 +419,12 @@ html[data-explorer-preview="on"] .favorites-empty {
   outline-offset: -1px;
 }
 
+/* Only a hover tooltip takes the pointer, so the pointer can rest on it. A tooltip shown for keyboard focus lets a
+   click through to the list row or the filter it lies over. */
+.explorer-rail-tooltip:not(.hover) {
+  pointer-events: none;
+}
+
 /* The gap between the button and the tooltip belongs to the tooltip, so the pointer can cross it. */
 .explorer-rail-tooltip::before {
   content: "";

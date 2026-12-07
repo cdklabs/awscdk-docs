@@ -129,6 +129,32 @@ test.describe('explorer rail from 960px: icons only', () => {
     expect(colors.icon).toBe(colors.highlight.buttonText);
   });
 
+  test('in forced colors the tooltip lies over the list with a 1px outline in the text color', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page);
+    await view(page, 'Services').hover();
+    await expect(tooltip(page)).toBeVisible();
+    await expect(tooltip(page)).toHaveText('Services');
+    const tip = await boxOf(tooltip(page));
+    const onTop = await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x, y)?.closest('.explorer-rail-tooltip'),
+      [tip.x + tip.width / 2, tip.y + tip.height / 2],
+    );
+    expect(onTop).toBe(true);
+    // Forced colors drop the fill and the shadow, so the outline is the box's only edge against the list rows.
+    await expect(tooltip(page)).toHaveCSS('outline-style', 'solid');
+    await expect(tooltip(page)).toHaveCSS('outline-width', '1px');
+    const outline = await tooltip(page).evaluate((el) => {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'forced-color-adjust:none;color:CanvasText';
+      document.body.append(probe);
+      const canvasText = getComputedStyle(probe).color;
+      probe.remove();
+      return { color: getComputedStyle(el).outlineColor, canvasText };
+    });
+    expect(outline.color).toBe(outline.canvasText);
+  });
+
   test('hovering a button shows its name beside it after 400ms, and the pointer can move onto the tooltip', async ({
     page,
   }) => {
@@ -211,6 +237,68 @@ test.describe('explorer rail from 960px: icons only', () => {
     // With no tooltip open the same key reaches the filter, which clears.
     await page.keyboard.press('Escape');
     await expect(filter).toHaveValue('');
+  });
+
+  test('an Escape that hides the tooltip has its default prevented, and the next Escape keeps it', async ({
+    page,
+  }) => {
+    await open(page);
+    // A capture listener on the window added after the theme's, so it runs after it and sees what it decided.
+    await page.evaluate(() => {
+      const seen: boolean[] = [];
+      (window as unknown as { __escapes: boolean[] }).__escapes = seen;
+      window.addEventListener('keydown', (event) => event.key === 'Escape' && seen.push(event.defaultPrevented), true);
+    });
+    await tabTo(page, view(page, 'Services'));
+    await expect(tooltip(page)).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(tooltip(page)).toBeHidden();
+    // With no tooltip open the rail leaves the key alone.
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => (window as unknown as { __escapes: boolean[] }).__escapes)).toEqual([true, false]);
+  });
+
+  test('a click on a list row under a focus tooltip reaches the row', async ({ page }) => {
+    await open(page);
+    await tabTo(page, view(page, 'Services'));
+    await expect(tooltip(page)).toBeVisible();
+    await expect(tooltip(page)).toHaveCSS('pointer-events', 'none');
+    const tip = await boxOf(tooltip(page));
+    const center = [tip.x + tip.width / 2, tip.y + tip.height / 2] as const;
+    // What lies under the tooltip's center is part of the sidebar, and the click lands on exactly that.
+    type Probe = { __under: Element | null; __clicked: EventTarget | null };
+    const under = await page.evaluate(([x, y]) => {
+      const probe = window as unknown as Probe;
+      probe.__under = document.elementFromPoint(x, y);
+      probe.__clicked = null;
+      document.addEventListener(
+        'click',
+        (event) => {
+          probe.__clicked = event.target;
+          // A row under the tooltip is a link; the test stays on this page.
+          event.preventDefault();
+        },
+        true,
+      );
+      return !!probe.__under?.closest('.VPSidebar') && !probe.__under.closest('.ExplorerRailRoot');
+    }, center);
+    expect(under, 'the tooltip lies over the sidebar').toBe(true);
+    await page.mouse.click(center[0], center[1]);
+    expect(
+      await page.evaluate(() => {
+        const probe = window as unknown as Probe;
+        return probe.__clicked !== null && probe.__clicked === probe.__under;
+      }),
+    ).toBe(true);
+    // Focus left the rail button with the click, so the tooltip closed.
+    await expect(view(page, 'Services')).not.toBeFocused();
+    await expect(tooltip(page)).toBeHidden();
+
+    // A hover tooltip takes the pointer, so the pointer can rest on it.
+    await view(page, 'Framework').hover();
+    await expect(tooltip(page)).toBeVisible();
+    await expect(tooltip(page)).toHaveCSS('pointer-events', 'auto');
   });
 
   test('an Escape that only cancels a text composition leaves the tooltip open', async ({ page }) => {
