@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { swallowEscapeRelease } from '../docs/.vitepress/theme/escape-release.js';
 
 /** A key release whose propagation the test can read back. */
@@ -41,6 +42,16 @@ describe('swallowEscapeRelease', () => {
     const escape = keyup('Escape');
     win.dispatchEvent(escape);
     expect(escape.stopped).toBe(true);
+  });
+
+  test('the release is caught at the window in the capture phase, and the same listener is removed', () => {
+    const add = jest.spyOn(win, 'addEventListener');
+    const remove = jest.spyOn(win, 'removeEventListener');
+    swallowEscapeRelease();
+    expect(add).toHaveBeenCalledWith('keyup', expect.any(Function), { capture: true });
+    win.dispatchEvent(keyup('Escape'));
+    const listener = add.mock.calls.find(([type]) => type === 'keyup')![1];
+    expect(remove).toHaveBeenCalledWith('keyup', listener, { capture: true });
   });
 
   test('a window blur before the release stops nothing afterwards', () => {
