@@ -69,10 +69,14 @@ const original = (selector: string) =>
       : selector;
 
 describe('top bar container queries mirror the media queries', () => {
-  const tiers = containers.filter((b) => /\(max-width:|\(min-width: 1280px\)/.test(b.condition));
+  // The 959px tier also has a block that is not a mirror (the title back in the row); it is checked in the e2e spec.
+  const NOT_A_MIRROR = '.Layout .VPNav .VPNavBar.VPNavBar > .wrapper > .container > .title';
+  const tiers = containers.filter(
+    (b) => /\(max-width:|\(min-width: 1280px\)/.test(b.condition) && !b.body.includes(NOT_A_MIRROR),
+  );
 
   test('every compaction tier has a gated container copy', () => {
-    expect(tiers.map((b) => bounds(b.condition).max).sort()).toEqual(['1023', '1099', '1135', '1279', '1295']);
+    expect(tiers.map((b) => bounds(b.condition).max).sort()).toEqual(['1023', '1099', '1135', '1279', '1295', '959']);
   });
 
   for (const block of tiers) {
@@ -89,6 +93,27 @@ describe('top bar container queries mirror the media queries', () => {
         expect(twin).toBeDefined();
       });
     }
+  }
+
+  // The other direction: every top bar media rule from the 960px layout up has a gated container copy, so a rule
+  // added to a media tier, or a new tier, cannot leave the pushed bar without it.
+  const containerRules = tiers.flatMap((b) => rules(b.body).map((r) => ({ ...r, ...bounds(b.condition) })));
+  const mirrored = (selector: string) =>
+    selector === ':root'
+      ? '.VPNavBar'
+      : selector === 'html[data-explorer-preview="on"]'
+        ? 'html[data-explorer-preview="on"] .VPNavBar'
+        : selector;
+  const barRule = (r: { selector: string; decls: string[] }) =>
+    r.selector.includes('.VPNavBar') || r.decls.some((d) => d.startsWith('--tab-pad'));
+  for (const m of media.filter((r) => r.max !== undefined && Number(r.max) >= 960 && barRule(r))) {
+    test(`max-width ${m.max}px: ${m.selector} has a gated container copy`, () => {
+      expect(
+        containerRules.find(
+          (c) => c.selector === mirrored(m.selector) && c.max === m.max && JSON.stringify(c.decls) === JSON.stringify(m.decls),
+        ),
+      ).toBeDefined();
+    });
   }
 
   test('--bar-max matches the layout max width of both tiers', () => {

@@ -158,7 +158,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   color: var(--explorer-sub);
 }
 
-/* The rail sits at the window's left edge at every width; it does not follow the centered layout. */
+/* The rail sits at the page's left edge at every width (the window's edge unless something pushes the page; see
+   page-offset.css); it does not follow the centered layout. */
 .ExplorerRail {
   position: fixed;
   top: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height));

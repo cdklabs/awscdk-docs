@@ -45,15 +45,16 @@ true with no push.
 
 - With no push nothing changes: the three parts start at x=0 and the bar keeps its media-query layout.
 - Under a push, the three parts start at the push. Once push plus scrollbar reaches 24px and the space left is at
-  least 960px, the top bar shows the layout of a window as wide as that space. With a 17px classic scrollbar a push
+  least 768px, the top bar shows the layout of a window as wide as that space. With a 17px classic scrollbar a push
   of about 7px already passes the gate; the browser tests do not cover that case separately.
-- A push that leaves less than 960px still anchors the bar, but no container tier copies the 768–959px layout, so the
-  end of the row, the Settings gear, can run past the window edge there.
+- A push that leaves the bar under 960px gives it the 768–959px row: the title shows the logo only and returns to the
+  row instead of the sidebar lane, so the Settings gear stays inside the window. The sidebar and rail keep their
+  desktop widths there.
 - With the Explorer preview off, VitePress sizes the sidebar from 1440px against the window; under a push the
   sidebar moves but keeps that width, so its right edge no longer lines up with the bar's title lane.
 - The top bar compaction rules exist twice, as media queries and as container queries, and must change together. The
-  comment above each container block names the block it mirrors, and `test/topbar-container.test.ts` checks that
-  every container rule equals its media rule and that `--bar-max` equals both layout max widths.
-- Not covered: the content column and page outline still follow window-width media queries; the 768–959px top bar
-  layout under a push; `html { transform: … }` pushes, which turn every fixed part into a scrolling one; window-centered
-  overlays such as the search modal; and print.
+  comment above each container block names the block it mirrors, and `test/topbar-container.test.ts` checks in both
+  directions that every container rule equals its media rule, and that `--bar-max` equals both layout max widths.
+- Not covered: the content column and page outline still follow window-width media queries; pushes that leave the bar
+  under 768px; the 44px touch floors of the 768–959px band under a push; `html { transform: … }` pushes, which turn
+  every fixed part into a scrolling one; window-centered overlays such as the search modal; and print.

@@ -13,13 +13,13 @@ const rail = (page: Page) => page.locator('nav[aria-label="Sidebar views"]');
 const sidebar = (page: Page) => page.locator('.VPSidebar');
 const nav = (page: Page) => page.locator('.VPNav');
 
-async function open(page: Page, width: number, path = QUEUE_PAGE) {
+async function open(page: Page, width: number, path = QUEUE_PAGE, preview = true) {
   await page.setViewportSize({ width, height: 800 });
-  await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
+  if (preview) await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
   await page.goto(path);
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
-  await expect(rail(page)).toBeVisible();
+  await expect(preview ? rail(page) : sidebar(page)).toBeVisible();
 }
 
 async function lefts(page: Page) {
@@ -55,6 +55,8 @@ test.describe('fixed layout under a page push', () => {
     { width: 1280, push: 300 },
     { width: 1920, push: 550 },
     { width: 1580, push: 550 },
+    // The space left is under 960px: the bar takes the 768-959px row.
+    { width: 1280, push: 400 },
   ];
   for (const { width, push } of CASES) {
     test(`html margin-left ${push}px at ${width}px: the parts follow the page and the bar fits`, async ({ page }) => {
@@ -79,6 +81,15 @@ test.describe('fixed layout under a page push', () => {
       await expectBarFits(page, 1580);
     });
   }
+
+  test('with the Explorer preview off the sidebar and bar follow the push', async ({ page }) => {
+    await open(page, 1580, QUEUE_PAGE, false);
+    await page.addStyleTag({ content: 'html { margin-left: 300px; }' });
+    await expect
+      .poll(async () => [(await sidebar(page).boundingBox())!.x, (await nav(page).boundingBox())!.x])
+      .toEqual([300, 300]);
+    await expectBarFits(page, 1580);
+  });
 
   test('the parts stay pinned and follow the page after scrolling', async ({ page }) => {
     await open(page, 1580);

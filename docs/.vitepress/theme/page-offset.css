@@ -3,7 +3,7 @@
  * against the window, so they would stay under the panel. `.Layout` is their normal-flow parent, so its left edge moves
  * with the push; with no push it is at x=0 and nothing changes. The selectors start with `.Layout` to outweigh
  * VitePress's scoped rules (0,2,0). Below 960px the sidebar and the rail are drawers and stay fixed to the window.
- * Browsers without anchor positioning keep today's layout. Recorded in
+ * Browsers without anchor positioning keep the window-based layout. Recorded in
  * docs/adr/2026-12-07-fixed-layout-follows-page-offset.md. */
 @supports (left: anchor(left)) {
   .Layout {

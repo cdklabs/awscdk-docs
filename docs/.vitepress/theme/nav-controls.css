@@ -834,7 +834,7 @@
  * media queries above still read the window width. These container queries repeat the width-dependent top bar rules
  * against the bar itself. They apply once the bar is at least 24px narrower than `100vw`, which includes the page
  * scrollbar: once push plus scrollbar width reaches 24px. The scrollbar is at most 17px, so with no push they never
- * match and the media queries above behave exactly as before. Each block names the media-query block it mirrors;
+ * match and only the media queries above apply. Each block names the media-query block it mirrors;
  * change them together (test/topbar-container.test.ts checks that they match).
  *
  * The container is `.VPNav` from 960px only: containment makes it the containing block of fixed descendants, and
@@ -958,5 +958,40 @@
 
   .VPNavBar .content-body > .version-badge {
     padding: 0 4px;
+  }
+}
+
+/* A push that leaves the bar under 960px: the bar takes the layout of the 768px to 959px band.
+ * Mirrors this file: the 768px to 959px title block. */
+@container topbar (width <= calc(100vw - 24px)) and (max-width: 959px) {
+  .VPNavBar .container > .title {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .VPNavBarTitle .title {
+    overflow: hidden;
+  }
+
+  .nav-site-title-full {
+    display: none;
+  }
+
+  .VPNavBarTitle .title .logo {
+    margin-right: -3.75px;
+  }
+}
+
+/* Not a mirror: below 960px VitePress keeps the title in the row rather than in the fixed sidebar lane. Under a push
+ * that leaves the bar under 960px the title returns to the row and the content drops the lane's inset. */
+@container topbar (width <= calc(100vw - 24px)) and (max-width: 959px) {
+  .Layout .VPNav .VPNavBar.VPNavBar > .wrapper > .container > .title {
+    position: static;
+    width: auto;
+    padding: 0 0 0 32px;
+  }
+
+  .Layout .VPNav .VPNavBar.VPNavBar .content {
+    padding-left: 0;
   }
 }
