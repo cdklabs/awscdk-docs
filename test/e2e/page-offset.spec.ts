@@ -81,6 +81,33 @@ test.describe('fixed layout under a page push', () => {
     });
   }
 
+  // Bars wider than 1440px: the centering inset past --bar-max, and the 1920px tier for bars at least 1920px wide.
+  for (const { width, push } of [
+    { width: 1900, push: 300 },
+    { width: 2560, push: 300 },
+  ]) {
+    const bar = width - push;
+    test(`html margin-left ${push}px at ${width}px: the ${bar}px bar is laid out as a ${bar}px window`, async ({
+      page,
+    }) => {
+      const offsets = () =>
+        page.evaluate(() => {
+          const left = document.querySelector('.VPNav')!.getBoundingClientRect().left;
+          // Hidden controls have an empty box at x=0 and are left out.
+          return [...document.querySelectorAll('.VPNavBar .content-body > *')]
+            .map((el) => el.getBoundingClientRect())
+            .filter((r) => r.width > 0)
+            .map((r) => r.left - left);
+        });
+      await open(page, bar);
+      const unpushed = await offsets();
+      await open(page, width);
+      await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
+      await expect.poll(() => lefts(page)).toEqual([push, push, push]);
+      expect(await offsets()).toEqual(unpushed);
+    });
+  }
+
   const STYLES = [
     'body { margin-left: 300px; }',
     'body { padding-left: 300px; }',
