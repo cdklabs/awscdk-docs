@@ -333,10 +333,16 @@ test.describe('in-sidebar symbol filter', () => {
     await page.goto(TOPIC_PAGE);
     await waitForSidebar(page);
     const box = page.locator('.nav-filter-box');
-    const rect = () => box.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return [r.x, r.y, r.width, r.height];
-    });
+    const icon = box.locator('.nav-filter-icon');
+    // The border sits inside the box's fixed outer size, so a border change only shows in its contents.
+    const rect = async () => {
+      const [b, i, f] = await Promise.all([
+        box.evaluate((el) => el.getBoundingClientRect().toJSON()),
+        icon.evaluate((el) => el.getBoundingClientRect().toJSON()),
+        filterInput(page).evaluate((el) => el.getBoundingClientRect().toJSON()),
+      ]);
+      return [b.x, b.y, b.width, b.height, i.x, i.y, f.x, f.y, f.width, f.height];
+    };
     const resting = await box.evaluate((el) => getComputedStyle(el).borderTopColor);
     const rest = await rect();
     await box.hover();
