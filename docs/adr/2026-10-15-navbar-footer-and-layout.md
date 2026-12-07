@@ -200,7 +200,10 @@ keeps the labeled button.
 With the Explorer preview off, every control keeps its place in the row — the
 version must stay visible, and a control a click away is not visible. The
 preview's one exception, the version badge between 960px and 1135px, is
-recorded under the geometry rules below and in the preview ADR. *Under a page push the exception follows the bar's width, not the window's, and also covers bars of 768–959px; see [fixed layout follows the page offset](./2026-12-07-fixed-layout-follows-page-offset.md).* E2e assertions pin the row fitting inside
+recorded under the geometry rules below and in the preview ADR. *Under a page
+push the exception follows the bar's width, not the window's, and also covers
+bars of 768–959px; see [fixed layout follows the page
+offset](./2026-12-07-fixed-layout-follows-page-offset.md).* E2e assertions pin the row fitting inside
 768px, 800px, 900px, 960px, 1024px, 1099px, 1100px, and 1279px viewports,
 and the page scroll width equaling the viewport with no two bar controls
 overlapping at 1440, 1359, 1280, 1180, 1100, 1099, 1024, 960, 959, 900, 768,

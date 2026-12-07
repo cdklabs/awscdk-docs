@@ -2,9 +2,9 @@
  * extension that styles <html> or <body> to make room for a side panel. They are fixed boxes, which the browser places
  * against the window, so they would stay under the panel. `.Layout` contains all three: the top bar and sidebar as
  * children, and the rail inside the sidebar, whose transform explorer-preview.css drops from 960px so the rail stays
- * fixed to the window. So `.Layout`'s left edge moves with the push; with no push it is at x=0 and nothing changes. Each selector repeats its class after `.Layout`
- * (0,3,0), so it outweighs VitePress's scoped rules (0,2,0) whatever the load order. Below 960px the sidebar and the
- * rail are drawers and stay fixed to the window.
+ * fixed to the window. So `.Layout`'s left edge moves with the push; with no push it is at x=0 and nothing changes.
+ * Each selector repeats its class after `.Layout` (0,3,0), so it outweighs VitePress's scoped rules (0,2,0) whatever
+ * the load order. Below 960px the sidebar and the rail are drawers and stay fixed to the window.
  * Browsers without anchor positioning keep the window-based layout. Recorded in
  * docs/adr/2026-12-07-fixed-layout-follows-page-offset.md. */
 @supports (left: anchor(left)) {

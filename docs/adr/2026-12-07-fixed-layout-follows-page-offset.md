@@ -73,7 +73,7 @@ true with no push.
   has a container copy apart from the documented exclusions, and that `--bar-max` equals both layout max widths.
   Min-width-only top bar rules (such as the 960px and 1440px title lane rules) are not checked in that direction.
 - Not covered: the content column and page outline still follow window-width media queries; pushes that leave less
-  than 768px beside the panel, where the bar keeps 768px and its left end (the logo, and past about 105px the first language tabs) stays under
-  the panel; the search
-  disc and 44px touch floors of the 768–959px band under a push; `html { transform: … }` pushes, which turn every fixed
-  part into a scrolling one; window-centered overlays such as the search modal; and print.
+  than 768px beside the panel, where the bar keeps 768px and its left end (the logo, and past about 105px the first
+  language tabs) stays under the panel; the search disc and 44px touch floors of the 768–959px band under a push;
+  `html { transform: … }` pushes, which turn every fixed part into a scrolling one; window-centered overlays such as
+  the search modal; and print.
