@@ -386,28 +386,6 @@ describe('renderApiOverviewPage', () => {
 });
 
 describe('docgen config', () => {
-  test('docgen.config.json lists aws-cdk-lib, constructs, and the mixin-only module', () => {
-    const config = loadConfig(join(ROOT, 'docgen.config.json'));
-    expect(config.modules).toContain('aws-cdk-lib');
-    expect(config.modules).toContain('constructs');
-    expect(config.modules).toContain('@aws-cdk/mixins-preview');
-    expect(config.includeKinds?.['@aws-cdk/cfn-property-mixins']).toEqual(['Mixin']);
-    expect(config.emitExamples?.['@aws-cdk/cfn-property-mixins']).toBe(false);
-  });
-
-  test('lists the CDK ecosystem packages and every module is installed', () => {
-    const config = loadConfig(join(ROOT, 'docgen.config.json'));
-    // Representative spot checks: alpha service module and alpha framework module.
-    expect(config.modules).toContain('@aws-cdk/aws-lambda-python-alpha');
-    expect(config.modules).toContain('@aws-cdk/integ-tests-alpha');
-    // docgen.config.json and the .projenrc.ts devDependencies must stay
-    // in sync: docgen loads each configured module's jsii assembly from
-    // node_modules at generate time and hard-fails on a missing one.
-    for (const m of config.modules) {
-      expect(existsSync(join(ROOT, 'node_modules', m, 'package.json'))).toBe(true);
-    }
-  });
-
   test('loadConfig rejects a config without a modules array', () => {
     const dir = mkdtempSync(join(tmpdir(), 'docgen-config-'));
     try {

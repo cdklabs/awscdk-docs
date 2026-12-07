@@ -679,8 +679,7 @@ const DOCS_STREAM = 'awscdk-docs';
 // merges, indexes with Pagefind and verifies, all inside docs:build:ci. This is the required `build-docs`
 // check; the name keeps it apart from the `build` check of projen's build workflow, which is also required.
 // Required checks match the job's check name, not the workflow, so both workflows report `build-docs`. Defined
-// once and added to both workflows, so the PR build and the release build cannot drift apart
-// (test/publish.test.ts compares the two rendered jobs).
+// once and added to both workflows, so the PR build and the release build cannot drift apart.
 const addDocsBuildJob = (workflow: github.GithubWorkflow) => workflow.addJob('build', {
   name: 'build-docs',
   runsOn: [CODEBUILD_RUNNER],

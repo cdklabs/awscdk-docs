@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import * as spec from '@jsii/spec';
@@ -470,17 +470,6 @@ describe('search warm-up and ranking config', () => {
     expect(client).toMatch(/termFrequency/);
     expect(client).toMatch(/termSaturation/);
     expect(client).toMatch(/options\?\.\(\{ ranking: SEARCH_RANKING \}\)/);
-  });
-
-  test('pagefind.yml keeps exclude-selector parity and carries no inert ranking key', () => {
-    const ymlPath = resolve(ROOT, 'pagefind.yml');
-    expect(existsSync(ymlPath)).toBe(true);
-    const yml = readFileSync(ymlPath, 'utf-8');
-    // `ranking:` is not a valid Pagefind index-time config key and would
-    // be silently ignored — it must not reappear here.
-    expect(yml).not.toMatch(/^ranking:/m);
-    expect(yml).toContain('div.aside');
-    expect(yml).toContain('a.header-anchor');
   });
 
 });

@@ -35,9 +35,8 @@ and `docs:dev`. A generated `sidebar.json` populates the API sidebar; see
 
 The documented modules are declared in `docgen.config.json` under `modules`.
 `.projenrc.ts` derives the exact-pinned devDependencies from that file (docgen
-loads each assembly from `node_modules/<moduleName>`), and a test asserts the
-generated `package.json` matches the config, so adding a module is a one-line
-config change plus `npx projen`.
+loads each assembly from `node_modules/<moduleName>`), so adding a module is a
+one-line config change plus `npx projen`.
 
 The set documents `aws-cdk-lib`, `constructs`, `@aws-cdk/cfn-property-mixins`,
 `@aws-cdk/mixins-preview`, and every in-support alpha module published in

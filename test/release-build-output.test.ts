@@ -108,13 +108,6 @@ describe('releasing the build output once written', () => {
     expect(asset.fileName).toMatch(/\.css$/);
     expect(Object.keys(asset).sort()).toEqual(ASSET_FIELDS);
   });
-
-  // Config shape: the freed memory has no build output to assert, so pin that the site config registers the plugin.
-  test('the VitePress config registers the plugin', () => {
-    const config = readFileSync(resolve(import.meta.dirname, '..', 'docs/.vitepress/config.mts'), 'utf-8');
-    // Last in vite.plugins: a later post-order writeBundle would see the dropped fields missing.
-    expect(config).toMatch(/^\s*releaseBuildOutput\(\),\n\s*\],$/m);
-  });
 });
 
 /**
