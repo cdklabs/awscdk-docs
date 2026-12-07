@@ -100,6 +100,85 @@ function onRailKeydown(event: KeyboardEvent): void {
   }
 }
 
+// Tooltip: from 960px the buttons show icons only, so hovering one (after a short wait) or focusing it with the
+// keyboard (at once) names it. It is one element outside the rail's scroll box, so the rail cannot clip it, placed
+// from the button's box. The button's accessible name already says the same, so the tooltip is aria-hidden. A touch
+// screen cannot hover, and the drawer below 960px keeps its labels, so neither shows it.
+type TipTarget = { button: HTMLElement; view?: ExplorerView };
+const TIP_DELAY_MS = 400;
+const hovered = ref<TipTarget | null>(null);
+const focused = ref<TipTarget | null>(null);
+const tipBox = ref({ left: 0, top: 0 });
+let tipTimer: ReturnType<typeof setTimeout> | undefined;
+
+const tipTarget = computed(() => hovered.value ?? focused.value);
+const tipText = computed(() => {
+  const target = tipTarget.value;
+  if (!target) return "";
+  if (!target.view) return explorerCollapsed.value === "on" ? "Expand sidebar" : "Collapse sidebar";
+  return EXPLORER_VIEWS.find((view) => view.value === target.view)?.label ?? "";
+});
+
+const hoverable =
+  typeof window === "undefined" || !window.matchMedia
+    ? undefined
+    : window.matchMedia("(min-width: 960px) and (hover: hover) and (pointer: fine)");
+
+watch(
+  tipTarget,
+  (target) => {
+    if (!target) return;
+    const box = target.button.getBoundingClientRect();
+    tipBox.value = { left: box.right + 8, top: box.top + box.height / 2 };
+  },
+  { flush: "sync" },
+);
+
+function hideTip(): void {
+  clearTimeout(tipTimer);
+  hovered.value = null;
+  focused.value = null;
+}
+
+function onButtonEnter(event: PointerEvent, view?: ExplorerView): void {
+  if (!hoverable?.matches || event.pointerType === "touch") return;
+  const button = event.currentTarget as HTMLElement;
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => {
+    hovered.value = { button, view };
+  }, TIP_DELAY_MS);
+}
+
+// The pointer may cross the gap onto the tooltip, and back, without closing it.
+function onPointerLeave(event: PointerEvent): void {
+  const to = event.relatedTarget as Element | null;
+  if (to?.closest?.(".explorer-rail-tooltip") || (hovered.value && to === hovered.value.button)) return;
+  clearTimeout(tipTimer);
+  hovered.value = null;
+}
+
+function onButtonFocus(event: FocusEvent, view?: ExplorerView): void {
+  const button = event.currentTarget as HTMLElement;
+  if (!hoverable?.matches || !button.matches(":focus-visible")) return;
+  focused.value = { button, view };
+}
+
+function onButtonBlur(): void {
+  focused.value = null;
+}
+
+// Escape hides the tooltip and nothing else: the press stops here, before any menu, dialog or drawer sees it.
+function onTipKeydown(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || !tipTarget.value) return;
+  event.stopPropagation();
+  swallowEscapeRelease();
+  hideTip();
+}
+
+function onHoverableChange(): void {
+  hideTip();
+}
+
 watch(railOpen, (open) => setCoveredInert(open), { flush: "sync" });
 
 // The rail is a drawer only while it is enabled and the viewport is narrow. Leaving either state folds it, so
@@ -130,6 +209,9 @@ onMounted(() => {
   document.addEventListener("focusin", onDocumentFocusin);
   document.addEventListener("keydown", onRailKeydown);
   narrow?.addEventListener("change", onNarrowChange);
+  // Capture phase at the window, so the press is stopped before any other Escape handler runs.
+  window.addEventListener("keydown", onTipKeydown, true);
+  hoverable?.addEventListener("change", onHoverableChange);
 });
 
 onBeforeUnmount(() => {
@@ -137,6 +219,9 @@ onBeforeUnmount(() => {
   document.removeEventListener("focusin", onDocumentFocusin);
   document.removeEventListener("keydown", onRailKeydown);
   narrow?.removeEventListener("change", onNarrowChange);
+  window.removeEventListener("keydown", onTipKeydown, true);
+  hoverable?.removeEventListener("change", onHoverableChange);
+  clearTimeout(tipTimer);
   setCoveredInert(false);
 });
 </script>
@@ -154,6 +239,10 @@ onBeforeUnmount(() => {
         :aria-pressed="explorerView === view.value"
         :data-view="view.value"
         @click="pick(view.value)"
+        @pointerenter="onButtonEnter($event, view.value)"
+        @pointerleave="onPointerLeave"
+        @focus="onButtonFocus($event, view.value)"
+        @blur="onButtonBlur"
       >
         <span class="glyph explorer-rail-icon" :class="view.glyph" aria-hidden="true" />
         <span class="explorer-rail-label">{{ view.label }}</span>
@@ -165,6 +254,10 @@ onBeforeUnmount(() => {
           :aria-expanded="explorerCollapsed === 'off'"
           :aria-label="explorerCollapsed === 'on' ? 'Expand sidebar' : 'Collapse sidebar'"
           @click="setExplorerCollapsed(explorerCollapsed === 'on' ? 'off' : 'on')"
+          @pointerenter="onButtonEnter($event)"
+          @pointerleave="onPointerLeave"
+          @focus="onButtonFocus($event)"
+          @blur="onButtonBlur"
         >
           <span
             class="glyph explorer-rail-icon"
@@ -175,5 +268,14 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </nav>
+    <div
+      v-show="tipTarget"
+      class="explorer-rail-tooltip"
+      aria-hidden="true"
+      :style="{ left: `${tipBox.left}px`, top: `${tipBox.top}px` }"
+      @pointerleave="onPointerLeave"
+    >
+      {{ tipText }}
+    </div>
   </div>
 </template>

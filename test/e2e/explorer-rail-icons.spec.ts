@@ -1,0 +1,230 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { QUEUE_PAGE } from './fixture.js';
+
+const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+const VIEWS = ['Services', 'Framework', 'Packages', 'Favorites'];
+
+async function open(page: Page) {
+  await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
+  await page.goto(QUEUE_PAGE);
+  const accept = page.getByRole('button', { name: 'Accept' });
+  if (await accept.count()) await accept.first().click();
+}
+
+const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
+const view = (page: Page, name: string) => rail(page).getByRole('button', { name, exact: true });
+const toggle = (page: Page) => rail(page).locator('.explorer-rail-toggle');
+const tooltip = (page: Page) => page.locator('.explorer-rail-tooltip');
+const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
+
+// Keyboard focus, so the button matches `:focus-visible`: Tab from the top of the page until it is reached.
+async function tabTo(page: Page, button: Locator) {
+  for (let presses = 0; presses < 60; presses++) {
+    await page.keyboard.press('Tab');
+    if (await button.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error('Tab never reached the rail button');
+}
+
+test.describe('explorer rail from 960px: icons only', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('the rail is 48px wide with 40px icon buttons, and each button keeps its name', async ({ page }) => {
+    await open(page);
+    expect(await boxOf(rail(page))).toEqual({ x: 0, y: 64, width: 48, height: 736 });
+
+    const tops: number[] = [];
+    for (const name of VIEWS) {
+      const button = view(page, name);
+      const box = await boxOf(button);
+      expect({ x: box.x, width: box.width, height: box.height }, name).toEqual({ x: 4, width: 40, height: 40 });
+      tops.push(box.y);
+      await expect(button).toHaveCSS('border-radius', '8px');
+      await expect(button).not.toHaveAttribute('title');
+      const icon = await boxOf(button.locator('.explorer-rail-icon'));
+      expect({ width: icon.width, height: icon.height }, `${name} icon`).toEqual({ width: 20, height: 20 });
+      // The label is the accessible name and is clipped to one pixel, not removed.
+      const label = await button.locator('.explorer-rail-label').evaluate((el) => {
+        const style = getComputedStyle(el);
+        const box = el.getBoundingClientRect();
+        return { text: el.textContent, display: style.display, width: box.width, height: box.height };
+      });
+      expect(label.text).toBe(name);
+      expect(label.display).not.toBe('none');
+      expect(label.width).toBeLessThanOrEqual(1);
+      expect(label.height).toBeLessThanOrEqual(1);
+    }
+    expect(tops).toEqual([72, 116, 160, 204]);
+    await expect(view(page, 'Services')).toHaveAttribute('aria-pressed', 'true');
+    await expect(view(page, 'Framework')).toHaveAttribute('aria-pressed', 'false');
+
+    const collapse = toggle(page);
+    await expect(collapse).toHaveAccessibleName('Collapse sidebar');
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    await expect(collapse).not.toHaveAttribute('title');
+    expect(await boxOf(collapse)).toEqual({ x: 4, y: 752, width: 40, height: 40 });
+    const separator = await rail(page).locator('.explorer-rail-end').evaluate((el) => getComputedStyle(el, '::before').width);
+    expect(separator).toBe('32px');
+  });
+
+  test('the list keeps 288px and starts at x=64, and the page starts 24px further left', async ({ page }) => {
+    await open(page);
+    const sidebar = page.locator('.VPSidebar');
+    expect(await boxOf(sidebar)).toMatchObject({ x: 0, width: 368 });
+    await expect(sidebar).toHaveCSS('padding-left', '64px');
+    await expect(sidebar).toHaveCSS('padding-right', '16px');
+    expect(await boxOf(page.locator('.VPSidebar .api-sidebar'))).toMatchObject({ x: 64, width: 288 });
+    expect(await boxOf(page.locator('.VPDoc .content-container'))).toMatchObject({ x: 432, width: 528 });
+    expect(await boxOf(page.locator('.VPNavBar .container > .title'))).toMatchObject({ width: 368 });
+
+    await toggle(page).click();
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+    expect(await boxOf(rail(page))).toEqual({ x: 0, y: 64, width: 48, height: 736 });
+    expect((await boxOf(page.locator('.VPDoc'))).x).toBe(48);
+    expect((await boxOf(page.locator('.VPDoc .content-container'))).x).toBe(192);
+    expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('72px');
+  });
+
+  test('in forced colors the list starts at x=80 and the selected marker and icons keep system colors', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page);
+    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '80px');
+    expect(await boxOf(page.locator('.VPSidebar .api-sidebar'))).toMatchObject({ x: 80, width: 272 });
+    const colors = await view(page, 'Services').evaluate((el) => ({
+      marker: getComputedStyle(el, '::before').backgroundColor,
+      icon: getComputedStyle(el.querySelector('.explorer-rail-icon')!).backgroundColor,
+      highlight: (() => {
+        const probe = document.createElement('span');
+        probe.style.cssText = 'forced-color-adjust:none;color:Highlight;background-color:ButtonText';
+        document.body.append(probe);
+        const style = getComputedStyle(probe);
+        const out = { highlight: style.color, buttonText: style.backgroundColor };
+        probe.remove();
+        return out;
+      })(),
+    }));
+    expect(colors.marker).toBe(colors.highlight.highlight);
+    expect(colors.icon).toBe(colors.highlight.buttonText);
+  });
+
+  test('hovering a button shows its name beside it after 400ms, and the pointer can move onto the tooltip', async ({
+    page,
+  }) => {
+    await open(page);
+    const button = view(page, 'Framework');
+    await expect(tooltip(page)).toBeHidden();
+    await button.hover();
+    await page.waitForTimeout(200);
+    await expect(tooltip(page), 'not yet, 200ms into the hover').toBeHidden();
+    await expect(tooltip(page)).toBeVisible();
+    await expect(tooltip(page)).toHaveText('Framework');
+    await expect(tooltip(page)).toHaveAttribute('aria-hidden', 'true');
+
+    const tip = await boxOf(tooltip(page));
+    const target = await boxOf(button);
+    // Right of the button with an 8px gap, centered on it, and outside the rail's scroll box, so nothing clips it.
+    expect(tip.x).toBe(target.x + target.width + 8);
+    expect(Math.abs(tip.y + tip.height / 2 - (target.y + target.height / 2))).toBeLessThanOrEqual(0.5);
+    expect(tip.height).toBe(28);
+    expect(await tooltip(page).evaluate((el) => !el.closest('.ExplorerRail'))).toBe(true);
+    await expect(tooltip(page)).toHaveCSS('position', 'fixed');
+    await expect(tooltip(page)).toHaveCSS('font-size', '13px');
+    await expect(tooltip(page)).toHaveCSS('font-weight', '600');
+    await expect(tooltip(page)).toHaveCSS('line-height', '20px');
+    await expect(tooltip(page)).toHaveCSS('padding', '4px 8px');
+    await expect(tooltip(page)).toHaveCSS('border-radius', '6px');
+    // The tooltip is the topmost thing where it is painted: the list column does not cover it.
+    const onTop = await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x, y)?.closest('.explorer-rail-tooltip'),
+      [tip.x + tip.width / 2, tip.y + tip.height / 2],
+    );
+    expect(onTop).toBe(true);
+
+    // Across the gap onto the tooltip: it stays.
+    await page.mouse.move(tip.x + tip.width / 2, tip.y + tip.height / 2, { steps: 8 });
+    await page.waitForTimeout(300);
+    await expect(tooltip(page)).toBeVisible();
+    // Away from both: it goes.
+    await page.mouse.move(800, 500, { steps: 4 });
+    await expect(tooltip(page)).toBeHidden();
+  });
+
+  test('keyboard focus shows the tooltip at once; Escape hides only the tooltip and blur hides it', async ({ page }) => {
+    await open(page);
+    const services = view(page, 'Services');
+    await tabTo(page, services);
+    await expect(tooltip(page)).toBeVisible({ timeout: 300 });
+    await expect(tooltip(page)).toHaveText('Services');
+
+    await page.keyboard.press('Tab');
+    await expect(view(page, 'Framework')).toBeFocused();
+    await expect(tooltip(page)).toHaveText('Framework');
+
+    await page.keyboard.press('Escape');
+    await expect(tooltip(page)).toBeHidden();
+    // Nothing else reacted: focus is where it was, and the rail and the list are still there.
+    await expect(view(page, 'Framework')).toBeFocused();
+    await expect(rail(page)).toBeVisible();
+    await expect(page.locator('.VPSidebar .api-sidebar')).toBeVisible();
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(tooltip(page)).toHaveText('Services');
+    await services.evaluate((el) => (el as HTMLElement).blur());
+    await expect(tooltip(page)).toBeHidden();
+  });
+
+  test('the collapse button has a tooltip too, and it reads Expand sidebar once collapsed', async ({ page }) => {
+    await open(page);
+    await tabTo(page, toggle(page));
+    await expect(tooltip(page)).toHaveText('Collapse sidebar');
+    const tip = await boxOf(tooltip(page));
+    const target = await boxOf(toggle(page));
+    expect(tip.x).toBe(target.x + target.width + 8);
+    expect(tip.y + tip.height).toBeLessThanOrEqual(800);
+
+    await page.keyboard.press('Enter');
+    await expect(toggle(page)).toHaveAccessibleName('Expand sidebar');
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(tooltip(page)).toBeVisible();
+    await expect(tooltip(page)).toHaveText('Expand sidebar');
+  });
+});
+
+test.describe('explorer rail from 960px on a touch screen', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+
+  test('no tooltip shows where the device cannot hover', async ({ page }) => {
+    await open(page);
+    expect(await page.evaluate(() => matchMedia('(hover: none), (pointer: coarse)').matches)).toBe(true);
+    await view(page, 'Packages').tap();
+    await page.waitForTimeout(600);
+    await expect(tooltip(page)).toBeHidden();
+    await view(page, 'Packages').focus();
+    await expect(tooltip(page)).toBeHidden();
+  });
+});
+
+test.describe('explorer rail below 960px', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test('the drawer rail keeps labelled 64 by 56px buttons and shows no tooltip', async ({ page }) => {
+    await open(page);
+    await page.locator('.VPLocalNav button.menu').click();
+    await page.getByRole('button', { name: /^Views/ }).click();
+    await expect(rail(page)).toBeVisible();
+    expect((await boxOf(rail(page))).width).toBe(72);
+    for (const name of VIEWS) {
+      const button = view(page, name);
+      expect(await boxOf(button), name).toMatchObject({ width: 64, height: 56 });
+      await expect(button.locator('.explorer-rail-label')).toBeVisible();
+      await expect(button.locator('.explorer-rail-label')).toHaveCSS('font-size', '11px');
+    }
+    await view(page, 'Framework').hover();
+    await page.waitForTimeout(600);
+    await expect(tooltip(page)).toBeHidden();
+    await page.keyboard.press('Tab');
+    await expect(tooltip(page)).toBeHidden();
+  });
+});
