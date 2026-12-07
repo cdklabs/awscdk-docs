@@ -821,6 +821,7 @@ test.describe('overview page header', () => {
 
   test('the API landing page keeps its own header', async ({ page }) => {
     await page.goto(API_OVERVIEW);
+    await expect(page.locator('.copy-markdown.standalone')).toHaveCount(1);
     await expect(page.locator('.type-header-row')).toHaveCount(0);
   });
 });
