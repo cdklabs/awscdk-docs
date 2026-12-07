@@ -504,7 +504,8 @@ export function exampleSection(
 /**
  * The `## Import` section for a type page: the import line of the type in each enabled language, one code block
  * that follows the language picker like the Example section (with a single language, the bare fence). Type pages
- * emit it right after {@link exampleSection}, so it sits before the first section that is not `Example`.
+ * emit it right after {@link exampleSection} (mixin pages, which have no Example, after the metadata table), so it
+ * sits before the first member section.
  */
 export function importSection(type: spec.Type, assembly: spec.Assembly, languages: readonly Language[]): string[] {
   return [
