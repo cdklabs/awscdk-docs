@@ -98,8 +98,9 @@ describe('top bar container queries mirror the media queries', () => {
     }
   }
 
-  // The other direction: every max-width-bounded top bar media rule from the 768px band up has a gated container
-  // copy, so a rule added to such a tier, or a new max-width tier, cannot leave the pushed bar without it.
+  // The other direction: every max-width-bounded top bar media rule in nav-controls.css and explorer-preview.css,
+  // from the 768px band up, has a gated container copy, so a rule added to such a tier in those files, or a new
+  // max-width tier there, cannot leave the pushed bar without it. Rules in other stylesheets are not collected.
   // Min-width-only rules (such as the 960px and 1440px title lane rules) are not checked here.
   const containerRules = tiers.flatMap((b) => rules(b.body).map((r) => ({ ...r, ...bounds(b.condition) })));
   const mirrored = (selector: string) =>
