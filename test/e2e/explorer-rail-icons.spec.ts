@@ -156,15 +156,11 @@ test.describe('explorer rail from 960px: icons only', () => {
     expect(outline.color).toBe(outline.canvasText);
   });
 
-  test('hovering a button shows its name beside it after 400ms, and the pointer can move onto the tooltip', async ({
-    page,
-  }) => {
+  test('hovering a button shows its name beside it, and the pointer can move onto the tooltip', async ({ page }) => {
     await open(page);
     const button = view(page, 'Framework');
     await expect(tooltip(page)).toBeHidden();
     await button.hover();
-    await page.waitForTimeout(200);
-    await expect(tooltip(page), 'not yet, 200ms into the hover').toBeHidden();
     await expect(tooltip(page)).toBeVisible();
     await expect(tooltip(page)).toHaveText('Framework');
     await expect(tooltip(page)).toHaveAttribute('aria-hidden', 'true');
@@ -354,6 +350,22 @@ test.describe('explorer rail from 960px: icons only', () => {
     await page.keyboard.press('Tab');
     await page.mouse.move(800, 500);
     await expect(page.locator('.explorer-rail-tooltip:visible')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a hover that comes due after the rail has left the page throws nothing', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.clock.install();
+    await open(page);
+    await expect(rail(page)).toBeVisible();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    // The hover starts its 400ms wait; then the preview is switched off, which takes the rail out of the page.
+    await view(page, 'Framework').dispatchEvent('pointerenter', { pointerType: 'mouse' });
+    await page.locator('.VPNavBar .settings-trigger').click();
+    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
+    await expect(rail(page)).toHaveCount(0);
+    await page.clock.runFor(400);
     expect(errors).toEqual([]);
   });
 

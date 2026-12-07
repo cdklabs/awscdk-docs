@@ -6,7 +6,8 @@ Accepted. Supersedes the desktop rail's sizes in
 [Explorer preview rail](./2026-11-26-explorer-preview-rail.md),
 [sidebar gutters](./2026-12-05-explorer-sidebar-gutters.md),
 [collapse the list column](./2026-12-05-explorer-collapse-list-column.md) and
-[rail at the window edge](./2026-12-06-explorer-rail-at-window-edge.md), and the title lane's width and the
+[rail at the window edge](./2026-12-06-explorer-rail-at-window-edge.md), the desktop rail's height in
+[Packages view](./2026-12-03-explorer-packages-view.md), and the title lane's width and the
 version badge's band in [navbar, footer, and layout](./2026-10-15-navbar-footer-and-layout.md). The drawer
 below 960px is unchanged.
 
