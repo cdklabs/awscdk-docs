@@ -666,8 +666,7 @@ project.addTask('docs:build:ci', {
 // built tree MIRRORS the URL: `DOCS_BASE` drives both the VitePress `base` and its `outDir`
 // (scripts/site-paths.cjs), and the artifact root holds one directory (`cdk/`). Site routes are base-relative
 // (`/v2/…`, `/versions.json`), so this base completes the historical public URLs (`/cdk/api/v2/docs/…`).
-// The literal exists for GitHub Actions fields that take no shell; test/hosting-base.test.ts pins it against
-// the same derivation.
+// The literal exists for GitHub Actions fields that take no shell.
 const SITE_BASE = '/cdk/api/';
 const DIST_ROOT = 'docs/.vitepress/dist';
 // Publish jobs also skip a version that is already tagged, as the GitHub release does.
