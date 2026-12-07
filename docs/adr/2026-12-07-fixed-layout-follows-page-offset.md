@@ -55,7 +55,10 @@ true with no push.
 - The top bar never gets narrower than 768px: under a push that leaves less, it starts under the panel by the
   difference (push + 768px − window width) and the gear stays inside the window. Up to about 105px that hides only
   the logo; past it, it reaches the language tabs (at 1024px with a 400px push, 144px hides the TS tab and half of
-  the Python tab). The sidebar and rail still start at the push.
+  the Python tab). In this band the panel covers more of the bar's controls than it did before: on main the bar
+  starts at x=0 behind a 392px title lane (preview on), so at 1024px with a 400px push only about 8px of the first
+  control was covered. With wider pushes the floor covers less than main: at 1280px with a 600px push it covers 88px
+  (the logo), where main covered about 208px of controls past the lane. The sidebar and rail still start at the push.
 - With the Explorer preview off, VitePress sizes the sidebar from 1440px against the window; under a push the
   sidebar moves but keeps that width, so its right edge no longer lines up with the bar's title lane.
 - The top bar compaction rules exist twice, as media queries and as container queries, and must change together. The

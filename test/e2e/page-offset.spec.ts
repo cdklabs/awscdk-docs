@@ -55,6 +55,8 @@ test.describe('fixed layout under a page push', () => {
     { width: 1280, push: 300 },
     { width: 1920, push: 550 },
     { width: 1580, push: 550 },
+    // A window of 1920px or more with a 1440-1919px bar: --bar-max (1440px) differs from the layout max (1920px).
+    { width: 2200, push: 500 },
     // The space left is under 960px: the bar takes the logo-only title row. 768px is the narrowest such bar.
     { width: 1280, push: 400 },
     { width: 1280, push: 512 },
@@ -79,6 +81,11 @@ test.describe('fixed layout under a page push', () => {
             .map((r) => r.left),
         );
         for (const left of controls) expect(left).toBeGreaterThanOrEqual(push);
+      } else {
+        // Pin the cover: the first language tab starts 105px into the bar, so it sits under the panel.
+        const tab = (await page.locator('.VPNavBar .language-toggle button').first().boundingBox())!;
+        expect(Math.round(tab.x - (width - 768))).toBe(105);
+        expect(tab.x).toBeLessThan(push);
       }
     });
   }
@@ -96,7 +103,9 @@ test.describe('fixed layout under a page push', () => {
   const title = '.VPNavBar > .wrapper > .container > .title';
   for (const { width, push } of CASES) {
     const bar = width - push;
-    test(`html margin-left ${push}px at ${width}px: the title sits as in a ${bar}px window`, async ({ page }) => {
+    test(`html margin-left ${push}px at ${width}px: ${
+      bar >= 960 ? `the title sits as in a ${bar}px window` : 'the title ends before the first control'
+    }`, async ({ page }) => {
       if (bar >= 960) {
         const lane = () =>
           page.evaluate((sel) => {
@@ -114,14 +123,23 @@ test.describe('fixed layout under a page push', () => {
         await open(page, width);
         await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
         await expect.poll(() => lefts(page)).toEqual([push, push, push]);
-        const [titleRight, firstLeft] = await page.evaluate((sel) => {
+        const [titleRight, firstLeft, linkWidth, logoWidth] = await page.evaluate((sel) => {
           const starts = [...document.querySelectorAll('.VPNavBar .content-body > *')]
             .map((el) => el.getBoundingClientRect())
             .filter((r) => r.width > 0)
             .map((r) => r.left);
-          return [document.querySelector(sel)!.getBoundingClientRect().right, Math.min(...starts)];
+          const link = document.querySelector('.VPNavBar .VPNavBarTitle .title')!;
+          return [
+            document.querySelector(sel)!.getBoundingClientRect().right,
+            Math.min(...starts),
+            link.getBoundingClientRect().width,
+            link.querySelector('img, svg')!.getBoundingClientRect().width,
+          ];
         }, title);
         expect(titleRight).toBeLessThanOrEqual(firstLeft);
+        // The home link keeps a 24px target and does not clip the logo.
+        expect(linkWidth).toBeGreaterThanOrEqual(24);
+        expect(linkWidth).toBeGreaterThanOrEqual(logoWidth);
       }
     });
   }
@@ -129,6 +147,7 @@ test.describe('fixed layout under a page push', () => {
   // Bars wider than 1440px: the centering inset past --bar-max, and the 1920px tier for bars at least 1920px wide.
   for (const { width, push } of [
     { width: 1900, push: 300 },
+    { width: 2200, push: 500 },
     { width: 2560, push: 300 },
   ]) {
     const bar = width - push;
