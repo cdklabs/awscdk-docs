@@ -170,6 +170,26 @@ function goModulePath(assembly: spec.Assembly): string | undefined {
   return `${go.moduleName}/${pkg}${suffix}`;
 }
 
+/**
+ * The Go import path of a submodule, laid out as jsii-pacmak publishes it: each submodule is a directory inside its
+ * parent's, named by its `targets.go.packageName` or else its own segment lowercased without underscores
+ * (`aws_s3` -> `.../v2/awss3`, `aws_ecr.mixins` -> `.../v2/awsecr/awsecrmixins`,
+ * `aws_cloudfront.experimental` -> `.../v2/awscloudfront/experimental`). A submodule that declares its own
+ * `moduleName` starts a new root.
+ */
+function goSubmodulePath(subFqn: string, assembly: spec.Assembly, base: string): string {
+  const parts = subFqn.split('.');
+  const subGo = assembly.submodules?.[subFqn]?.targets?.go;
+  const pkgName = (subGo?.packageName as string | undefined)
+    ?? parts[parts.length - 1].replace(/_/g, '').toLowerCase();
+  const moduleName = subGo?.moduleName as string | undefined;
+  if (moduleName) {
+    return `${moduleName}/${pkgName}`;
+  }
+  const parent = parts.length > 2 ? goSubmodulePath(parts.slice(0, -1).join('.'), assembly, base) : base;
+  return `${parent}/${pkgName}`;
+}
+
 /** One jsii submodule segment as a C# namespace part: `aws_s3` -> `Aws.S3`, `experimental` -> `Experimental`. */
 function dotnetNamespacePart(segment: string): string {
   return segment.split('_').map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join('.');
@@ -281,28 +301,7 @@ export function translateModuleName(
     case 'go': {
       const base = goModulePath(assembly);
       if (base) {
-        if (subFqn) {
-          // Resolve the submodule package name. An explicit
-          // `submodules[].targets.go.packageName` wins (jsii commonly
-          // declares only packageName, no moduleName — e.g. aws_ecr.mixins
-          // -> { packageName: 'awsecrmixins' }); otherwise derive it from
-          // the submodule name (aws_s3 -> awss3, lowercase, underscores
-          // removed).
-          // A nested submodule without its own name joins every segment
-          // (aws_cloudfront.experimental -> awscloudfrontexperimental).
-          const subGo = assembly.submodules?.[subFqn]?.targets?.go;
-          const pkgName = (subGo?.packageName as string | undefined)
-            ?? subFqn.split('.').slice(1).join('').replace(/_/g, '').toLowerCase();
-          // Nest under the versioned parent module path. A submodule only
-          // sits under a *different* root when it declares its own
-          // `moduleName`; the far more common packageName-only override
-          // must stay under the versioned parent path
-          // (github.com/aws/aws-cdk-go/awscdk/v2/awsecrmixins), never a
-          // bare `undefined/` or an unversioned root.
-          const root = (subGo?.moduleName as string | undefined) ?? base;
-          return `${root}/${pkgName}`;
-        }
-        return base;
+        return subFqn ? goSubmodulePath(subFqn, assembly, base) : base;
       }
       return fqn.split('.')[0];
     }
@@ -315,10 +314,10 @@ export function translateModuleName(
 
 /**
  * Per-language display names for a (sub)module, as sidebar `labels` input: what the reader knows the module as in
- * each enabled language (`aws-cdk-lib/aws_sqs` in TypeScript, `aws_cdk.aws_sqs` in Python, the target
- * package/namespace in Java/.NET/Go) — the same {@link translateModuleName} resolution the on-page import blocks
- * use, so nav and page always agree. Returns undefined with fewer than two languages, so a single-language build
- * emits no labels.
+ * each enabled language, from {@link translateModuleName}. TypeScript labels show the jsii submodule name
+ * (`aws-cdk-lib/aws_sqs`), not the import specifier the Import section uses (`aws-cdk-lib/aws-sqs`); Python
+ * (`aws_cdk.aws_sqs`) and the Java/.NET/Go package or namespace match the import lines. Returns undefined with fewer
+ * than two languages, so a single-language build emits no labels.
  */
 export function sidebarModuleLabels(
   assembly: spec.Assembly,
@@ -493,14 +492,16 @@ function outermostTypeName(typeFqn: string, moduleFqn: string): string {
 function typescriptImportTarget(
   segments: readonly string[],
   assembly: spec.Assembly,
-): { specifier: string; name?: string } {
+): { specifier: string; name?: string; namespacePath?: string } {
   const hyphenated = segments.map((s) => s.replace(/_/g, '-'));
   const exported = PACKAGE_EXPORTS.get(assembly);
   if (exported) {
     for (let k = hyphenated.length; k >= 1; k--) {
       const specifier = hyphenated.slice(0, k).join('/');
       if (exported.has(`./${specifier}`)) {
-        return k === hyphenated.length ? { specifier } : { specifier, name: segments[k] };
+        return k === hyphenated.length
+          ? { specifier }
+          : { specifier, name: segments[k], namespacePath: segments.slice(k).join('.') };
       }
     }
   }
@@ -508,14 +509,15 @@ function typescriptImportTarget(
 }
 
 /**
- * How TypeScript code names a type after its import: `experimental.EdgeFunction` when the import brings in the
- * submodule's namespace from an exported parent, otherwise the type's own name.
+ * How TypeScript code names a type after its import: through the imported namespace when the import brings in a
+ * namespace from an exported parent (`experimental.EdgeFunction`, `b.c.Type` for `a.b.c` with only `a` exported),
+ * otherwise from the type's outermost name (`CfnBucket.LifecycleConfigurationProperty`).
  */
 export function typescriptTypeReference(typeFqn: string, assembly: spec.Assembly): string {
   const subFqn = resolveSubmoduleFqn(typeFqn, assembly);
   const rest = typeFqn.slice((subFqn ?? assembly.name).length + 1);
-  const namespace = subFqn ? typescriptImportTarget(subFqn.split('.').slice(1), assembly).name : undefined;
-  return namespace ? `${namespace}.${rest}` : rest;
+  const target = subFqn ? typescriptImportTarget(subFqn.split('.').slice(1), assembly) : undefined;
+  return target?.namespacePath ? `${target.namespacePath}.${rest}` : rest;
 }
 
 /** The `exports` keys of each loaded assembly's npm package, as {@link setPackageExports} recorded them. */

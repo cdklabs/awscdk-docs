@@ -13,6 +13,7 @@ import {
 } from './languages.js';
 import { pageHref } from './links.js';
 import { RosettaTablet } from './rosetta.js';
+import { ignoreBlock } from './search.js';
 import { languageVariantBlocks, orderedLanguages } from './variants.js';
 
 /**
@@ -505,12 +506,12 @@ export function importSection(type: spec.Type, assembly: spec.Assembly, language
   return [
     anchoredHeading(2, 'Import', SECTION_ANCHORS.import),
     '',
+    // Out of the search index: the line is built from the fqn alone and repeats on every page of a module.
     // hydrated: the copy-code button on every tab, as on the Example section.
-    ...languageVariantBlocks(
+    ...ignoreBlock(languageVariantBlocks(
       languages,
       (lang) => codeFence(translateImport(type.fqn, assembly, lang), FENCE_LANG[lang]),
       { hydrated: true },
-    ),
-    '',
+    )),
   ];
 }

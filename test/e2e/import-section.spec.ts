@@ -8,9 +8,9 @@ function navSlider(page: Page) {
   return page.getByRole('radiogroup', { name: 'Select programming language' });
 }
 
-/** The Import block's language group: the variant group right after the `Import` heading. */
+/** The Import block's language group: the variant group in the search-ignored block after the `Import` heading. */
 function importGroup(page: Page) {
-  return page.locator('h2#import + .lang-tabs');
+  return page.locator('h2#import + [data-pagefind-ignore] .lang-tabs');
 }
 
 /** Document order of the given h2 ids. */

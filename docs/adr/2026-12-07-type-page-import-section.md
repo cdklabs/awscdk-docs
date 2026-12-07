@@ -14,8 +14,10 @@ generated Example snippets, and three of its outputs did not compile for most `a
   `interfaces.aws_s3` and `aws_cloudfront.experimental`, have no export of their own at all.
 - A nested type (every `Cfn*` property type) imported its own name, which does not exist at module level in
   TypeScript, Python or Java.
-- Go lines ended with a comment that repeated the package name, and a nested submodule that declares no Go, Java or
-  C# target (`aws_cloudfront.experimental`) got a package that does not exist.
+- Go lines ended with a comment that repeated the package name, and nested submodules got Go paths directly under
+  the versioned root (`.../v2/awsecrmixins`, `.../v2/experimental`), which `aws-cdk-go` does not publish.
+- A nested submodule that declares no Java or C# target (`aws_cloudfront.experimental`) got a package that does not
+  exist.
 
 The line was also only visible inside an example, and many types (most interfaces) have none.
 
@@ -27,14 +29,20 @@ The line was also only visible inside an example, and many types (most interface
   loads and records them with `setPackageExports()`. The import uses the longest hyphenated prefix of the submodule
   path that the package exports. When only a parent is exported, the line imports the next segment as a namespace
   (`import { aws_s3 } from 'aws-cdk-lib/interfaces';`). With no known export, the hyphenated path is used.
-- **Go lines carry no comment.** A nested submodule without its own Go package name joins all of its segments with
-  the underscores removed (`awscloudfrontexperimental`).
+- **Go lines carry no comment, and Go paths follow the published layout.** A submodule is a directory inside its
+  parent's, named by its `targets.go.packageName` or else its own segment lowercased without underscores:
+  `.../v2/awsecr/awsecrmixins`, `.../v2/interfaces/interfacesawss3`, `.../v2/awscloudfront/experimental`. This is
+  the directory tree of `aws-cdk-go`'s `awscdk` module.
 - **A submodule without its own Java package or C# namespace** takes its nearest parent's and appends its own name
   (`software.amazon.awscdk.services.cloudfront.experimental`, `Amazon.CDK.AWS.CloudFront.Experimental`).
 - **Every type page has an `Import` section**: an `h2` with the anchor `#import` and one code block per language, built
   like the Example block, so it follows the language picker and keeps its copy button on every tab. It comes right
   after the Example section, which puts it before the first other section (`Initializer`, `Properties` or `Members`)
-  whether or not the page has an example. Overview and README pages have none.
+  whether or not the page has an example. Overview and README pages have none. The code blocks are left out of the
+  search index, like the Initializer signatures: the line is built from the type's name alone, and the title already
+  indexes that name.
+- **Sidebar TypeScript labels keep the jsii submodule name** (`aws-cdk-lib/aws_sqs`). They name the module, while
+  the Import line is the specifier a reader types.
 
 ## Consequences
 

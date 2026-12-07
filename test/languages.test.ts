@@ -12,6 +12,7 @@ import {
   Language,
   LANGUAGES,
   mavenCoordinates,
+  setPackageExports,
   translateImport,
   translateInitializer,
   translateMethodName,
@@ -20,6 +21,7 @@ import {
   translatePropertyName,
   translateTypeRef,
   translateTypeRefParts,
+  typescriptTypeReference,
 } from '../src/docgen/languages.js';
 import { translatedTypeRefHtml } from '../src/docgen/signatures.js';
 
@@ -327,14 +329,14 @@ describe('import statement translation', () => {
       python: 'from aws_cdk.interfaces.aws_s3 import IBucketRef',
       java: 'import software.amazon.awscdk.interfaces.s3.IBucketRef;',
       dotnet: 'using Amazon.CDK.Interfaces.S3;',
-      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2/interfacesawss3"',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2/interfaces/interfacesawss3"',
     },
     'aws-cdk-lib.aws_cloudfront.experimental.EdgeFunction': {
       ts: "import { experimental } from 'aws-cdk-lib/aws-cloudfront';",
       python: 'from aws_cdk.aws_cloudfront.experimental import EdgeFunction',
       java: 'import software.amazon.awscdk.services.cloudfront.experimental.EdgeFunction;',
       dotnet: 'using Amazon.CDK.AWS.CloudFront.Experimental;',
-      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2/awscloudfrontexperimental"',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2/awscloudfront/experimental"',
     },
   };
 
@@ -480,12 +482,10 @@ describe('Go coordinate derivation', () => {
     expect(goCoordinates({ name: 'bare' } as unknown as spec.Assembly)).toBeUndefined();
   });
 
-  test('submodule targets.go with packageName only nests under the versioned parent path', () => {
-    // 304 of 642 aws-cdk-lib submodules declare
-    // an explicit submodules[].targets.go with ONLY a packageName (no
-    // moduleName) — e.g. aws_ecr.mixins -> { packageName: 'awsecrmixins' }.
-    // The package must nest under the parent's versioned module path, never
-    // under a bare `undefined/` root and never outside the /v2 suffix.
+  test('submodule targets.go with packageName only nests under its parent submodule\'s path', () => {
+    // Many aws-cdk-lib submodules declare a submodules[].targets.go with ONLY a packageName (no moduleName), e.g.
+    // aws_ecr.mixins -> { packageName: 'awsecrmixins' }. aws-cdk-go publishes it inside its parent's directory
+    // (awscdk/awsecr/awsecrmixins), under the versioned module path.
     const fixture = {
       name: 'aws-cdk-lib',
       version: '2.100.0',
@@ -496,14 +496,14 @@ describe('Go coordinate derivation', () => {
     } as unknown as spec.Assembly;
     expect(
       translateModuleName('aws-cdk-lib.aws_ecr.mixins.RepositoryAutoDeleteImages', fixture, 'go'),
-    ).toBe('github.com/aws/aws-cdk-go/awscdk/v2/awsecrmixins');
+    ).toBe('github.com/aws/aws-cdk-go/awscdk/v2/awsecr/awsecrmixins');
     // And the generated import statement must not contain `undefined`.
     const imp = translateImport(
       'aws-cdk-lib.aws_ecr.mixins.RepositoryAutoDeleteImages',
       fixture,
       'go',
     );
-    expect(imp).toContain('github.com/aws/aws-cdk-go/awscdk/v2/awsecrmixins');
+    expect(imp).toBe('import "github.com/aws/aws-cdk-go/awscdk/v2/awsecr/awsecrmixins"');
     expect(imp).not.toContain('undefined');
   });
 
@@ -694,5 +694,36 @@ describe('multi-language page generation (single canonical tree)', () => {
     } finally {
       rmSync(threeLangDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('imports through a parent namespace and nested Go packages', () => {
+  test('a submodule two levels below its exported parent imports and references the full namespace path', () => {
+    const fixture = {
+      name: 'pkg',
+      version: '1.0.0',
+      submodules: { 'pkg.a': {}, 'pkg.a.b': {}, 'pkg.a.b.c': {} },
+      types: { 'pkg.a.b.c.Type': { assembly: 'pkg', fqn: 'pkg.a.b.c.Type', kind: 'class', name: 'Type' } },
+    } as unknown as spec.Assembly;
+    setPackageExports(fixture, ['.', './a']);
+    expect(translateImport('pkg.a.b.c.Type', fixture, 'ts')).toBe("import { b } from 'pkg/a';");
+    expect(typescriptTypeReference('pkg.a.b.c.Type', fixture)).toBe('b.c.Type');
+  });
+
+  test('without recorded exports the hyphenated path imports the type itself', () => {
+    const fixture = { name: 'pkg', version: '1.0.0', submodules: { 'pkg.a_b': {} } } as unknown as spec.Assembly;
+    expect(translateImport('pkg.a_b.Type', fixture, 'ts')).toBe("import { Type } from 'pkg/a-b';");
+    expect(typescriptTypeReference('pkg.a_b.Type', fixture)).toBe('Type');
+  });
+
+  test('nested aws-cdk-lib submodules sit inside their parent package directory in Go', () => {
+    const assembly = loadAssembly(join(ROOT, 'node_modules', 'aws-cdk-lib'));
+    const go = (fqn: string) => translateModuleName(fqn, assembly, 'go');
+    expect(go('aws-cdk-lib.aws_s3.mixins.X')).toBe('github.com/aws/aws-cdk-go/awscdk/v2/awss3/awss3mixins');
+    expect(go('aws-cdk-lib.aws_ecr.mixins.X')).toBe('github.com/aws/aws-cdk-go/awscdk/v2/awsecr/awsecrmixins');
+    expect(go('aws-cdk-lib.interfaces.aws_s3.X'))
+      .toBe('github.com/aws/aws-cdk-go/awscdk/v2/interfaces/interfacesawss3');
+    expect(go('aws-cdk-lib.aws_cloudfront.experimental.X'))
+      .toBe('github.com/aws/aws-cdk-go/awscdk/v2/awscloudfront/experimental');
   });
 });
