@@ -41,6 +41,10 @@ page width, and a touch screen has no hover to show a name another way.
   It was 960px to 1135px for the 392px lane. Measured on the browser-test build with the badge forced to
   show: below 1105px the last language tab comes closer than 8px to the search, down to 1.3px at 960px; the
   gear keeps its 32px inset either way. The band ends 24px earlier, the width the lane gave back.
+- **Tab padding from 1280px.** The rule that set the language tabs' side padding to 12px from 1280px to
+  1295px with the preview on is gone. It kept the tabs 8px from the search where the search gains its
+  label. With the 368px lane the tabs keep 18.5px there with their full 14px of padding, measured at 1280px,
+  the tightest width of that band.
 - **Tooltip.** Hovering a rail button shows its name after 400ms; keyboard focus (`:focus-visible`) shows
   it at once. It hides when the pointer leaves and on blur. It holds the name only: `Services`,
   `Framework`, `Packages`, `Favorites`, and `Collapse sidebar` or `Expand sidebar`. Each button has its own

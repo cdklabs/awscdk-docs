@@ -39,14 +39,6 @@
   }
 }
 
-/* From 1280px the search shows its label; for the first few pixels the tabs give up 2px of side padding each
-   so they keep at least 8px from the search. */
-@media (min-width: 1280px) and (max-width: 1295px) {
-  html[data-explorer-preview="on"] {
-    --tab-pad: 12px;
-  }
-}
-
 /* The rail and the sidebar do not follow the centered layout: from 1440px VitePress widens the sidebar by the
    centering offset and pads the page by it, so with the preview on the sidebar keeps its 368px at x=0 and the page
    is centered in the space to its right. The `padding-right: 0` also applies while collapsed, so the page is centered

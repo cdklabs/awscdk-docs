@@ -325,6 +325,10 @@ test.describe('explorer preview on desktop', () => {
         const searchButton = await page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait').boundingBox();
         expect(searchButton, 'the search button has a box').not.toBeNull();
         expect(searchButton!.x - (boxes[0].x + boxes[0].width), 'the tabs keep 8px from the search').toBeGreaterThanOrEqual(8);
+        // From 1280px, where the search shows its label, the tabs keep their full 14px of side padding.
+        if (width >= 1280) {
+          await expect(page.locator('.VPNavBar .language-toggle .language-option').first()).toHaveCSS('padding-left', '14px');
+        }
         for (let i = 1; i < boxes.length; i++) {
           expect(boxes[i].x, 'controls do not overlap').toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width - 1);
         }
