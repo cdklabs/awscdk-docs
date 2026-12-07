@@ -160,7 +160,10 @@ describe('navbar layout', () => {
       // Forced colors paints transparent borders in the system text color, so
       // the never-painted top border and the idle bottom borders take the
       // canvas color there (checked in the browser in language-toggle.spec.ts).
-      const forced = css.slice(css.indexOf('@media (forced-colors: active)'));
+      // The bare block: the logo's forced-colors blocks add a color-scheme condition and come earlier in the file.
+      const forcedStart = css.indexOf('@media (forced-colors: active) {');
+      expect(forcedStart).toBeGreaterThan(-1);
+      const forced = css.slice(forcedStart);
       expect(forced).toMatch(
         /\.VPNavBar \.language-toggle \.language-option \{\s*border-top-color: Canvas;/,
       );

@@ -23,13 +23,15 @@ export const navLogoArtBox = (page: Page): Promise<{ x: number; y: number; width
     const top = Math.min(...shapes.map((shape) => shape.y));
     const right = Math.max(...shapes.map((shape) => shape.x + shape.width));
     const bottom = Math.max(...shapes.map((shape) => shape.y + shape.height));
+    // A browser scales the file evenly and centers it in the image's box, whatever the box's shape.
     const box = img.getBoundingClientRect();
-    const scaleX = box.width / view.width;
-    const scaleY = box.height / view.height;
+    const scale = Math.min(box.width / view.width, box.height / view.height);
+    const offsetX = (box.width - view.width * scale) / 2;
+    const offsetY = (box.height - view.height * scale) / 2;
     return {
-      x: box.x + (left - view.x) * scaleX,
-      y: box.y + (top - view.y) * scaleY,
-      width: (right - left) * scaleX,
-      height: (bottom - top) * scaleY,
+      x: box.x + offsetX + (left - view.x) * scale,
+      y: box.y + offsetY + (top - view.y) * scale,
+      width: (right - left) * scale,
+      height: (bottom - top) * scale,
     };
   });
