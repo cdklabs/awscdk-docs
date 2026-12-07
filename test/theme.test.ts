@@ -330,32 +330,7 @@ describe('CDK brand theme', () => {
   });
 });
 
-describe('AWS logo and AWS copyright', () => {
-  const config = readFileSync(
-    resolve(ROOT, 'docs/.vitepress/config.mts'),
-    'utf-8',
-  );
-
-  test('themeConfig.logo is one decorative image beside one accessible title', () => {
-    expect(config).toMatch(/logo:\s*{/);
-    expect(config).toContain('src: "/aws-logo-gray.svg"');
-    expect(config).toContain('alt: ""');
-    expect(config).toContain('siteTitle: false');
-    // A pair would render two <img> elements and fetch both on every cold load; see the ADR.
-    expect(config).not.toMatch(/logo:\s*{[^}]*\b(light|dark):/);
-  });
-
-  test('dark mode turns the single logo img white without masking or hiding it', () => {
-    // Both filter steps are load-bearing: brightness(0) flattens the mark to black, invert(1) makes it white.
-    // Inverting #161d26 directly would give a pale tan, not white.
-    const css = readFileSync(resolve(THEME_DIR, 'nav-controls.css'), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const rule = /\.dark \.VPNavBarTitle \.logo\s*{([^}]*)}/.exec(css);
-    expect(rule).not.toBeNull();
-    expect(rule![1]).toMatch(/filter:\s*brightness\(0\)\s+invert\(1\)/);
-    const lightLogoRules = css.replace(/\.dark \.VPNavBarTitle \.logo\s*{[^}]*}/g, '');
-    expect(lightLogoRules).not.toMatch(/\.logo[^{]*{[^}]*(filter|mask|display:\s*none|visibility:\s*hidden)/);
-  });
-
+describe('AWS copyright', () => {
   test('footer carries the AWS copyright wording with a computed year', () => {
     // The copyright lives in the site-wide SiteFooter.vue rather than
     // themeConfig.footer, so it also renders on /api/** pages.

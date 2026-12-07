@@ -4,10 +4,12 @@
  * rather than `stroke`, because those SVGs paint with
  * `stroke="currentColor"`; and the brand variable rather than a literal,
  * because --vp-c-brand-1 already differs per palette, so one declaration is
- * correct in both.
+ * correct in both. The lighter stroke suits the large decorative card glyph;
+ * a property beats lucide's own `stroke-width` attribute.
  */
 .VPFeature .icon svg {
   width: 24px;
   height: 24px;
   color: var(--vp-c-brand-1);
+  stroke-width: 1.5;
 }

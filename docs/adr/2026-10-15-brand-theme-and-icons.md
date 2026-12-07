@@ -26,6 +26,12 @@ readable, are recorded in [Cloudscape palette](./2026-11-20-cloudscape-palette.m
 
 ### Logo and copyright
 
+*Superseded for the asset and its color — see
+[navbar logo and title](./2026-12-06-navbar-logo-and-title.md): the bar now
+shows the two-color AWS logo from the one file `docs/public/aws-logo.svg`,
+which each page references, with no `themeConfig.logo` and no dark-mode
+filter. The next paragraph records the earlier gray asset.*
+
 The navbar carries the AWS company logo, matching the reference documentation,
 rather than a per-product CDK icon. `themeConfig.logo` uses the single
 `/aws-logo-gray.svg` asset; its current decorative semantics are recorded in
@@ -130,9 +136,12 @@ The four home-page feature cards use `lucide-static` glyphs — `book-open`,
 generic concept icons owned by no brand, distinct from the chrome marks above.
 `docs/index.md` names each as a `lucide:<name>` token in `features[].icon`
 frontmatter, and a `transformPageData` hook in `config.mts`
-(`resolveLucideIcon` in `feature-icons.ts`) resolves the token to an inline SVG
-string at build time, rewriting the stroke to `stroke-width="1.5"`,
-`aria-hidden="true"`, and `currentColor`. The rendered value must be inline
+(`resolveLucideIcon` in `feature-icons.ts`) resolves the token at build time to
+the library's own `<svg>` element from its icon file, root attributes and
+shapes as shipped, adding only `aria-hidden="true"`. The site does not build
+its own wrapper. Site styling (size, brand tint, a lighter decorative stroke)
+lives in CSS, which overrides lucide's presentation attributes, and the
+glyph paints with lucide's `currentColor`. The rendered value must be inline
 markup because VitePress reads `features[].icon` from frontmatter (which cannot
 `import`); the icon must be a plain string, not `{ svg }`, since VitePress
 routes an object icon to `VPImage`, which renders an empty slot. An unknown
@@ -149,7 +158,8 @@ visual review.
 - Rejected: a Vue component importing `?raw` (gives up native `VPFeatures`
   layout); `<img>` from generated `docs/public/` SVGs (cannot inherit
   `currentColor`, needs light/dark pairs and extra requests against the
-  Lighthouse budget).
+  Lighthouse budget); the package's JS string exports (the same markup, but
+  keyed by a PascalCase name the token would have to be mapped to).
 
 ### Monochrome UI glyphs as CSS masks
 
@@ -192,10 +202,15 @@ cannot affect the gate.
   the home-link naming rule is superseded by
   [navbar title lockup](./2026-10-23-navbar-title-lockup.md).
 - One ~4 KB logo SVG is committed under the theme and fetched once per cold
-  load.
+  load. *Superseded for the file — it is now the two-color
+  `docs/public/aws-logo.svg`, about 6 KB, still fetched once per cold load; see
+  [navbar logo and title](./2026-12-06-navbar-logo-and-title.md).*
 - Removing inline chrome `<svg>` cuts a construct page from 16 inline SVG to 1
   and the home page from 19 to 5 (the Lucide icons plus VitePress's search
   glyph); the shared stylesheet grows once and is cached across every page.
+  *The navbar logo adds one inline `<svg>` element to every page. It holds
+  only a reference to the cached logo file; see
+  [navbar logo and title](./2026-12-06-navbar-logo-and-title.md).*
 - The decoupled code-chrome values in `code-theme.css` mirror the surface stacks
   in `custom.css` and VitePress's `vars.css` and must be kept in sync if those
   change; each value is annotated with its source.

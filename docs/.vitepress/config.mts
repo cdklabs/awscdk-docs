@@ -273,12 +273,8 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
   },
 
   themeConfig: {
-    // The logo is decorative inside the home link: NavSiteTitle supplies the
-    // exact accessible name while CSS chooses the visible responsive label.
-    logo: {
-      src: "/aws-logo-gray.svg",
-      alt: "",
-    },
+    // NavSiteTitle draws the logo, the visible title and the link's accessible name, so the stock logo and
+    // site title are off.
     siteTitle: false,
 
     // No native editLink here: "Edit this page" and "Report an issue" render together in the PageFooterLinks
