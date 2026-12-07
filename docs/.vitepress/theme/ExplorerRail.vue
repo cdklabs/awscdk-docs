@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Explorer rail: a 72px column at the sidebar's left edge with the views of `EXPLORER_VIEWS` (Services, Framework,
+// Explorer rail: a column at the sidebar's left edge (48px of icons from 960px, 72px with labels in the drawer below
+// that) with the views of `EXPLORER_VIEWS` (Services, Framework,
 // Packages, Favorites) and, at the bottom, a toggle that collapses the list column to the rail (it is not a view and
 // is not shown below 960px). It renders only while the Explorer preview is on and the page has the
 // API sidebar, and it is a plain disclosure of views, not a tablist: each view is a <button> with aria-pressed.

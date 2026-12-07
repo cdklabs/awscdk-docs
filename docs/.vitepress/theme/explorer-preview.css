@@ -14,23 +14,23 @@
   width: 100%;
 }
 
-/* Sidebar column: the rail takes 72px of the 392px, and 16px gutters on both sides leave the list 288px. */
+/* Sidebar column: the rail takes 48px of the 368px, and 16px gutters on both sides leave the list 288px. */
 @media (min-width: 960px) {
-  /* The title lane follows the preview, not the page: it is 392px on every page with the preview on, so the
+  /* The title lane follows the preview, not the page: it is 368px on every page with the preview on, so the
      top bar's controls stay put when the reader navigates. */
   html[data-explorer-preview="on"] {
-    --vp-sidebar-width: 392px;
+    --vp-sidebar-width: 368px;
   }
 
   html[data-explorer-preview="on"] .VPSidebar {
-    padding-left: 88px;
+    padding-left: 64px;
     padding-right: 16px;
     transform: none;
     transition: none;
   }
 }
 
-/* The 392px title lane leaves the top bar row 72px less room than the 320px lane. From 960px to 1135px the
+/* The 368px title lane leaves the top bar row 48px less room than the 320px lane. From 960px to 1135px the
    version badge drops out of the bar with the preview on, which frees room so the gear's right edge stays
    at its usual distance from the viewport edge and the language tabs keep at least 8px from the search.
    The Versions link next to it leads to the same page. */
@@ -49,7 +49,7 @@
 }
 
 /* The rail and the sidebar do not follow the centered layout: from 1440px VitePress widens the sidebar by the
-   centering offset and pads the page by it, so with the preview on the sidebar keeps its 392px at x=0 and the page
+   centering offset and pads the page by it, so with the preview on the sidebar keeps its 368px at x=0 and the page
    is centered in the space to its right. The `padding-right: 0` also applies while collapsed, so the page is centered
    in the space right of the rail there. */
 @media (min-width: 1440px) {
@@ -70,7 +70,7 @@
 /* In forced colors the rail grows by its scrollbar gutter, so the list keeps a 32px gap to stay clear of it. */
 @media (forced-colors: active) and (min-width: 960px) {
   html[data-explorer-preview="on"] .VPSidebar {
-    padding-left: 104px;
+    padding-left: 80px;
   }
 }
 
@@ -175,11 +175,11 @@ html[data-explorer-preview="on"] .favorites-empty {
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
   /* The phone drawer holds four buttons, which need 246px; below 400px of viewport height they shrink to 46px, so all
-     four fit in 206px (384x216 is a 1920x1080 screen at 500% zoom). The desktop rail also holds the collapse toggle
-     and its separator: it needs 319px from 400px of height up and 269px below that, so it fits down to 333px of
-     viewport height. On a viewport shorter still the rail scrolls, and a focused button scrolls into view.
-     No scrollbar is drawn, since a classic one would eat into the 72px column: a shadow at the clipped edge shows there
-     is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
+     four fit in 206px (384x216 is a 1920x1080 screen at 500% zoom). The desktop rail holds four 40px buttons, the
+     collapse toggle and its separator: it needs 245px, so it fits down to 309px of viewport height. On a viewport
+     shorter still the rail scrolls, and a focused button scrolls into view.
+     No scrollbar is drawn, since a classic one would eat into the narrow column: a shadow at the clipped edge shows
+     there is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
      shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so they are
      not clipped. */
   overflow-x: hidden;
@@ -355,6 +355,94 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
+/* From 960px the rail shows icons only. It is 48px wide with its border: 40px buttons, 4px apart and 4px from the left
+   edge, where the selected marker and the focus ring sit. Each label stays in the button as its accessible name,
+   clipped to one pixel, and a tooltip shows the name (ExplorerRail.vue). Below 960px the drawer keeps the labelled
+   64 x 56px buttons: a touch screen has no hover, and labels cost no page width there. */
+@media (min-width: 960px) {
+  .ExplorerRail {
+    gap: 4px;
+    width: 48px;
+    padding: 8px 3px 8px 4px;
+  }
+
+  .explorer-rail-button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .explorer-rail-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* With the rail's 4px gap: 8px between the last view and the separator. */
+  .explorer-rail-end {
+    padding-top: 4px;
+  }
+
+  .explorer-rail-end::before {
+    width: 32px;
+  }
+}
+
+/* The forced-colors rail grows by its scrollbar gutter from the narrower desktop column too. */
+@media (forced-colors: active) and (min-width: 960px) {
+  .ExplorerRail {
+    width: auto;
+    min-width: 48px;
+  }
+}
+
+/* The rail's tooltip: the name of the hovered or focused button, right of it with an 8px gap and centered on it. It
+   is outside the rail's scroll box, so the rail does not clip it, and it lies over the list column. The component
+   sets `left` and `top` from the button's box. It shows itself while the list column is collapsed and hidden. */
+.explorer-rail-tooltip {
+  position: fixed;
+  z-index: 11;
+  transform: translateY(-50%);
+  visibility: visible;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: var(--vp-c-text-1);
+  color: var(--vp-c-bg);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 7, 22, 0.28);
+  /* Forced colors drop the fill and the shadow; a transparent outline is painted there and gives the box an edge. */
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+
+/* The gap between the button and the tooltip belongs to the tooltip, so the pointer can cross it. */
+.explorer-rail-tooltip::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 8px;
+}
+
+/* The arrow: a square turned 45 degrees, half of it under the tooltip's left edge. */
+.explorer-rail-tooltip::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  background-color: inherit;
+  transform: translateY(-50%) rotate(45deg);
+}
+
 /* Collapsed (desktop only): the sidebar keeps its box, so the list's scroll position survives, and
    `visibility: hidden` takes the list column out of the tab order and the accessibility tree. The rail lives in
    the sidebar and shows itself again. The page starts at the rail's right edge. */
@@ -368,17 +456,17 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPContent.has-sidebar {
-    padding-left: 72px;
+    padding-left: 48px;
   }
 
   /* From 960px to 1279px VitePress's local nav bar (the "On this page" dropdown) keeps the sidebar's width as its left
      padding; the rail is at x=0, so the bar follows the page to the rail's edge. */
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPLocalNav.has-sidebar {
-    padding-left: 72px;
+    padding-left: 48px;
   }
 
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .site-footer.has-sidebar {
-    padding-left: calc(72px + 24px);
+    padding-left: calc(48px + 24px);
   }
 }
 
@@ -817,10 +905,10 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   }
 }
 
-/* Below 400px of viewport height the rail buttons shrink from 56px to 46px (the 20px glyph, 2px gap and 14px label
-   still fit, and the target stays over 44px), so the four views of the phone drawer fit in 206px without scrolling,
-   and the desktop rail, with the collapse toggle, fits in 269px. */
-@media (max-height: 399px) {
+/* Below 400px of viewport height the drawer's rail buttons shrink from 56px to 46px (the 20px glyph, 2px gap and 14px
+   label still fit, and the target stays over 44px), so the four views of the phone drawer fit in 206px without
+   scrolling. The desktop rail's 40px buttons need no such step. */
+@media (max-height: 399px) and (max-width: 959px) {
   .explorer-rail-button {
     height: 46px;
   }
