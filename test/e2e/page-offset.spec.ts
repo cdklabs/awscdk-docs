@@ -55,8 +55,9 @@ test.describe('fixed layout under a page push', () => {
     { width: 1280, push: 300 },
     { width: 1920, push: 550 },
     { width: 1580, push: 550 },
-    // The space left is under 960px: the bar takes the 768-959px row.
+    // The space left is under 960px: the bar takes the logo-only title row. 768px is the narrowest such bar.
     { width: 1280, push: 400 },
+    { width: 1280, push: 512 },
   ];
   for (const { width, push } of CASES) {
     test(`html margin-left ${push}px at ${width}px: the parts follow the page and the bar fits`, async ({ page }) => {
@@ -89,6 +90,13 @@ test.describe('fixed layout under a page push', () => {
       .poll(async () => [(await sidebar(page).boundingBox())!.x, (await nav(page).boundingBox())!.x])
       .toEqual([300, 300]);
     await expectBarFits(page, 1580);
+  });
+
+  test('with the Explorer preview off a bar under 960px still fits', async ({ page }) => {
+    await open(page, 1280, QUEUE_PAGE, false);
+    await page.addStyleTag({ content: 'html { margin-left: 400px; }' });
+    await expect.poll(async () => (await nav(page).boundingBox())!.x).toBe(400);
+    await expectBarFits(page, 1280);
   });
 
   test('the parts stay pinned and follow the page after scrolling', async ({ page }) => {

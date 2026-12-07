@@ -5,8 +5,9 @@ import { resolve } from 'path';
 // nav-controls.css, as container queries on the `topbar` container (bar width, under a page push). The copies must
 // match, or a pushed bar and an unpushed bar of the same width quietly differ. Each container rule is compared with
 // the media rule it mirrors: same selector (`:root` and `html[data-explorer-preview="on"]` become their `.VPNavBar`
-// forms, because a container query styles only the container's descendants), same declarations, and a media
-// condition with the same width bounds.
+// forms, because a container query styles only the container's descendants), same declarations, and the same
+// max-width. A container tier may drop the original's min-width, so that it also applies to a pushed bar under 960px;
+// it may not add one.
 const ROOT = resolve(import.meta.dirname, '..');
 const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
@@ -95,7 +96,7 @@ describe('top bar container queries mirror the media queries', () => {
     }
   }
 
-  // The other direction: every top bar media rule from the 960px layout up has a gated container copy, so a rule
+  // The other direction: every top bar media rule from the 768px band up has a gated container copy, so a rule
   // added to a media tier, or a new tier, cannot leave the pushed bar without it.
   const containerRules = tiers.flatMap((b) => rules(b.body).map((r) => ({ ...r, ...bounds(b.condition) })));
   const mirrored = (selector: string) =>
@@ -106,7 +107,11 @@ describe('top bar container queries mirror the media queries', () => {
         : selector;
   const barRule = (r: { selector: string; decls: string[] }) =>
     r.selector.includes('.VPNavBar') || r.decls.some((d) => d.startsWith('--tab-pad'));
-  for (const m of media.filter((r) => r.max !== undefined && Number(r.max) >= 960 && barRule(r))) {
+  // Left out under a push on purpose (see the ADR): the 768-959px search disc and the 959px touch floors.
+  // The touch floors are the `(max-width: 959px)` block with no lower bound.
+  const notCopied = (r: { selector: string; min?: string; max?: string }) =>
+    r.selector.includes('.nav-search-btn-wait') || (r.max === '959' && r.min === undefined);
+  for (const m of media.filter((r) => r.max !== undefined && Number(r.max) >= 768 && barRule(r) && !notCopied(r))) {
     test(`max-width ${m.max}px: ${m.selector} has a gated container copy`, () => {
       expect(
         containerRules.find(
