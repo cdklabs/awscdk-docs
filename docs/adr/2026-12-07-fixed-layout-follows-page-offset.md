@@ -21,8 +21,11 @@ true with no push.
 
 ## Decision
 
-- **Anchor the three fixed parts to the page.** `.Layout` is their normal-flow parent, so its left edge moves with any
-  push on `<html>` or `<body>`. It becomes the anchor `--page-left`, and from 960px the three parts take `left:
+- **Anchor the three fixed parts to the page.** `.Layout` contains all three: the top bar and the sidebar as children,
+  and the rail inside the sidebar (the `sidebar-nav-before` slot). Its left edge moves with any push on `<html>` or
+  `<body>`. The rail stays fixed to the window, and so can use the anchor, only because `explorer-preview.css` sets
+  `transform: none` on `.VPSidebar` from 960px with the preview on; without it the sidebar's transform would make the
+  sidebar the rail's containing block. It becomes the anchor `--page-left`, and from 960px the three parts take `left:
   anchor(left)` with `position-anchor: --page-left`; the top bar also takes `width: auto; right: 0` and keeps at least
   768px of width. The rules live in their own `page-offset.css` inside `@supports (left: anchor(left))`, so browsers
   without anchor positioning keep the window-based layout. Below 960px the sidebar and the rail are drawers and stay
