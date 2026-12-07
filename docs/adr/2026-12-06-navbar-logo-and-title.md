@@ -17,8 +17,8 @@ the two-color AWS logo (dark wordmark, orange smile) at 58 x 35px, and
 aws.amazon.com/cdk shows the same logo in its header. Our bar looked like a
 different site.
 
-The title repeated "AWS", which the logo already says, and it needed a second,
-shorter label to fit phone widths. The line under the bar used the stock gutter
+The title painted in the bar repeated "AWS", which the logo already says, and
+it needed a second, shorter label to fit phone widths. The line under the bar used the stock gutter
 color, which is faint in light mode and black in dark mode, while the guide
 draws a visible border.
 
@@ -59,10 +59,14 @@ draws a visible border.
   and the nav links give up 2px of side padding each to pay for it. The 64px
   bar centers the 35px logo: 14px above and 15px below, because the home link
   keeps its 1px bottom border.
-- **The title.** The title is "CDK Reference". `SITE_TITLE` is its one source:
-  it is the painted label, the suffix of every document title and the first
-  line of `llms.txt`, and the link's accessible name is "AWS" followed by it.
-  The label is 16px, weight 600, in `--vp-c-text-1`. There is no short form.
+- **The title.** The site's title stays "AWS CDK Reference". `SITE_TITLE` is
+  its one source: the suffix of every document title, the first line of
+  `llms.txt` and the home link's accessible name. Only the label painted in
+  the bar is shorter: "CDK Reference", written in `NavSiteTitle.vue`, because
+  the logo beside it already says "AWS". A browser tab, a bookmark, a search
+  result and an agent reading `llms.txt` show no logo, so there the title
+  keeps the word. The label is 16px, weight 600, in `--vp-c-text-1`. There is
+  no short form.
 - **Widths.** The label shows from 960px upward and from 390px to 767px. The
   logo stands alone at 768-959px, where the desktop controls need the row, and
   below 390px. The accessible name stays in the DOM at every width.

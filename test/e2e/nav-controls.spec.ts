@@ -230,6 +230,8 @@ test.describe('navbar layout', () => {
         await expect(title).toHaveAttribute('href', '/');
         await expect(title.locator('.nav-site-logo svg')).toBeVisible();
         await expect(label).toHaveText('CDK Reference');
+        // Only the painted label drops the word: the tab title, which shows no logo, keeps it.
+        await expect(page).toHaveTitle(/(^|\| )AWS CDK Reference$/);
         if (form === 'logo and label') {
           await expect(label).toBeVisible();
           const type = await label.evaluate((el) => {

@@ -8,7 +8,7 @@ import { TOPIC_PAGE } from './fixture.js';
 test.describe('core navigation smoke', () => {
   test('home page loads', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/(^|\| )CDK Reference$/);
+    await expect(page).toHaveTitle(/AWS CDK Reference/);
     await expect(page.locator('.VPNav')).toBeVisible();
   });
 

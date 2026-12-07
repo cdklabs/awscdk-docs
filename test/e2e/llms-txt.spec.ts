@@ -17,7 +17,7 @@ test.describe('site-scoped llms.txt', () => {
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('text/plain');
     const body = await response.text();
-    expect(body.startsWith('# CDK Reference\n\n> ')).toBe(true);
+    expect(body.startsWith('# AWS CDK Reference\n\n> ')).toBe(true);
     expect(body).toContain('sitemap.xml');
     expect(body).toContain('\n## Modules\n');
     expect(body.match(/^- \[.+\]\(https?:\/\/.+-readme\.md\): \S+$/gm)?.length ?? 0).toBeGreaterThan(0);
