@@ -37,8 +37,17 @@ function views(): HTMLElement | null {
 function pick(view: ExplorerView): void {
   // Pressing a view on the desktop rail while the list column is collapsed expands it and selects that view. Focus
   // stays on the pressed button, which is not re-rendered. In the phone drawer (`railOpen`) the stored collapsed
-  // value has no effect, so a press there must not overwrite the reader's desktop choice.
-  if (explorerCollapsed.value === 'on' && !railOpen.value) setExplorerCollapsed('off');
+  // value has no effect, so a press there must not overwrite the reader's desktop choice. Pressing the selected
+  // view on the desktop rail while the list is shown collapses the list, the same as the toggle. So the selected
+  // view button also carries `aria-expanded` on the desktop rail: a screen reader hears the list close on the
+  // button that closed it, not only on the toggle.
+  if (!railOpen.value) {
+    if (explorerCollapsed.value === 'on') setExplorerCollapsed('off');
+    else if (view === explorerView.value) {
+      setExplorerCollapsed('on');
+      return;
+    }
+  }
   setExplorerView(view);
   if (railOpen.value) {
     railOpen.value = false;
@@ -152,6 +161,7 @@ onBeforeUnmount(() => {
         class="explorer-rail-button"
         :class="{ selected: explorerView === view.value }"
         :aria-pressed="explorerView === view.value"
+        :aria-expanded="explorerView === view.value && !railOpen ? explorerCollapsed === 'off' : undefined"
         :data-view="view.value"
         @click="pick(view.value)"
       >

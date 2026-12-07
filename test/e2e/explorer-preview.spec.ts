@@ -730,7 +730,7 @@ test.describe('explorer preview collapse toggle', () => {
     expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
   });
 
-  test('pressing a view while collapsed expands the list, selects the view and keeps focus on that button', async ({
+  test('pressing a view while collapsed expands the list and selects it; pressing the selected view again collapses it, keeping focus', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
@@ -745,10 +745,54 @@ test.describe('explorer preview collapse toggle', () => {
     await framework.click();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
     await expect(framework).toHaveAttribute('aria-pressed', 'true');
-    // Pressed expanded, it changes nothing.
+    // Pressed expanded, the selected view collapses the list and keeps focus.
+    await framework.click();
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
+    await expect(framework).toHaveAttribute('aria-pressed', 'true');
+    await expect(framework).toBeFocused();
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+    // The selected view button reports the list state itself; the others carry no aria-expanded.
+    await expect(framework).toHaveAttribute('aria-expanded', 'false');
+    await expect(rail(page).getByRole('button', { name: 'Services' })).not.toHaveAttribute('aria-expanded');
+  });
+
+  test('pressing the selected view while the list is shown collapses it, by mouse, Enter and Space', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    for (const name of ['Services', 'Framework', 'Packages', 'Favorites']) {
+      for (const how of ['click', 'Enter', 'Space'] as const) {
+        const button = rail(page).getByRole('button', { name });
+        // Expand on this view: a press while collapsed expands and selects it.
+        if ((await page.locator('html').getAttribute('data-explorer-collapsed')) === 'on') await button.click();
+        else if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+        await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect(button).toHaveAttribute('aria-expanded', 'true');
+        if (how === 'click') {await button.click();} else {
+          await button.focus();
+          await page.keyboard.press(how);
+        }
+        await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect(button).toHaveAttribute('aria-expanded', 'false');
+        await expect(button).toBeFocused();
+      }
+    }
+  });
+
+  test('pressing a view that is not selected while the list is shown only switches the view', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const services = rail(page).getByRole('button', { name: 'Services' });
+    const framework = rail(page).getByRole('button', { name: 'Framework' });
+    // Services is the default view, so it is selected without a press.
+    await expect(services).toHaveAttribute('aria-pressed', 'true');
     await framework.click();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
     await expect(framework).toHaveAttribute('aria-pressed', 'true');
+    await expect(services).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
   });
 
   test('Tab goes through the four views, then the toggle, then the page; collapsed, no list control takes focus', async ({
@@ -890,6 +934,22 @@ test.describe('explorer preview on a phone', () => {
       'Queue · SQS',
       'Topic · SNS',
     ]);
+  });
+
+  test('pressing the selected view in the drawer folds the rail and writes no collapsed value', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const views = page.getByRole('button', { name: /^Views/ });
+    await views.click();
+    const services = rail(page).getByRole('button', { name: 'Services' });
+    await expect(services).toHaveAttribute('aria-pressed', 'true');
+    // In the drawer the view buttons do not control the list column, so none carries aria-expanded.
+    await expect(services).not.toHaveAttribute('aria-expanded');
+    await services.click();
+    await expect(rail(page)).toBeHidden();
+    await expect(views).toBeFocused();
+    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBeNull();
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
   });
 
   test('Escape and a tap on the scrim fold the rail', async ({ page }) => {
