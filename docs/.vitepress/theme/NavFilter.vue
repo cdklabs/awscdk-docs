@@ -32,8 +32,8 @@ onBeforeUnmount(() => {
 });
 
 // Filter history: the filters the reader acted on, recalled with Up and Down. A filter is recorded when the reader
-// acts on it (Enter opens a match, the box loses focus, the page is hidden), never while typing, so half-typed words
-// never enter the list. The count drives the hint and the description; both appear only once there is something to
+// acts on it (Enter opens a match, the box loses focus, the page is hidden), never on a key press or a pause. Any move
+// of focus out of the box records, a move to Filter settings included. The count drives the hint and the description; both appear only once there is something to
 // recall, and the visible hint only where a fine pointer suggests a keyboard with arrow keys.
 const historyCount = ref(0);
 const finePointer = ref(false);
@@ -255,15 +255,15 @@ function onKeydown(e: KeyboardEvent) {
         <!-- Each recall, as "<entry>, <n> of <total>": a value that script sets in a focused input is not reliably
              read. Mounted empty, like the result line, so the first announcement is read. -->
         <span class="nav-filter-visually-hidden" aria-live="polite">{{ historyAnnouncement }}</span>
-        <!-- Rendered only while the input has a value (v-if), so the hidden
-             control is never announced or tab-reachable when empty. The press keeps focus in the input, so clearing
-             is not a loss of focus and does not record the text the reader gave up. -->
         <!-- The history hint takes the clear button's slot while the box is empty. Not a control: clicks pass
              through to the box, which focuses the input. -->
         <span v-if="showsHistoryHint && query.length === 0" class="nav-filter-history-hint" aria-hidden="true">
           <span class="glyph glyph-history nav-filter-history-glyph" />
           <span>for history</span>
         </span>
+        <!-- Rendered only while the input has a value (v-if), so the hidden
+             control is never announced or tab-reachable when empty. The press keeps focus in the input, so clearing
+             is not a loss of focus and does not record the text the reader gave up. -->
         <button
           v-if="query.length > 0"
           class="nav-filter-clear"
@@ -376,8 +376,10 @@ function onKeydown(e: KeyboardEvent) {
   outline-offset: -2px;
 }
 
-/* The shared search glyph, tinted with the theme's text colors. */
+/* The shared search glyph, tinted with the theme's text colors. Presses pass through to the box, which focuses the
+   input. */
 .nav-filter-icon {
+  pointer-events: none;
   width: 14px;
   height: 14px;
   margin-right: 8px;

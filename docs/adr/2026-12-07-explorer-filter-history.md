@@ -22,7 +22,9 @@ filter.
   `Enter opens …` button), when the box loses focus while the filter is active (a click on a result row is one), and on
   `pagehide` while it is active. Nothing is recorded on a key press or after a pause, when Escape or the `×` button
   clears the box, or for text under the 2-character minimum. Focus moving between the input and its own `×` button
-  stays inside the box, so tabbing to `×` to clear records nothing; the `×` press also keeps focus in the input.
+  stays inside the box, so tabbing to `×` to clear records nothing; the `×` press also keeps focus in the input. Any
+  other move of focus out of the box records, a move to the Filter settings button included: a reader who types `Que`,
+  opens the settings and then finishes `Queue` keeps both.
 - **The list.** Trimmed text, newest first, at most 20 entries. A repeat (case ignored) is removed and the new spelling
   goes first. An entry is never edited: recalling `Queue`, adding `Policy` and pressing Enter adds `QueuePolicy` and
   keeps `Queue`.

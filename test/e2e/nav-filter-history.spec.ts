@@ -95,11 +95,26 @@ for (const scheme of SCHEMES) {
       expect(await stored(page)).toBeNull();
     });
 
-    test('a modified arrow keeps the browser default', async ({ page }) => {
+    for (const modifier of ['Shift', 'Control', 'Alt', 'Meta']) {
+      test(`${modifier}+ArrowUp keeps the browser default`, async ({ page }) => {
+        await open(page, { scheme, history: ['Bucket'] });
+        await input(page).fill('Queue');
+        await input(page).press(`${modifier}+ArrowUp`);
+        await expect(input(page)).toHaveValue('Queue');
+      });
+    }
+
+    test('Up while an IME composes keeps the text', async ({ page }) => {
       await open(page, { scheme, history: ['Bucket'] });
       await input(page).fill('Queue');
-      await input(page).press('Shift+ArrowUp');
+      const up = (isComposing: boolean) =>
+        input(page).evaluate((el, composing) => {
+          el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', isComposing: composing, bubbles: true, cancelable: true }));
+        }, isComposing);
+      await up(true);
       await expect(input(page)).toHaveValue('Queue');
+      await up(false);
+      await expect(input(page)).toHaveValue('Bucket');
     });
 
     test('pagehide records the active filter', async ({ page }) => {

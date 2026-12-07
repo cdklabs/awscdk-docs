@@ -122,6 +122,7 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::befo
   }
 
   .nav-filter-icon,
+  .nav-filter-history-glyph,
   .theme-picker-group-glyph {
     forced-color-adjust: none;
     background-color: CanvasText !important;
