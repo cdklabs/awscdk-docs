@@ -33,6 +33,7 @@ for (const scheme of SCHEMES) {
           const name = document.querySelector('.VPHomeHero .name')!;
           const text = document.querySelector('.VPHomeHero .text')!;
           const band = document.querySelector('.VPHomeHero')!;
+          const tagline = document.querySelector('.VPHomeHero .tagline')!;
           const n = getComputedStyle(name);
           const t = getComputedStyle(text);
           return {
@@ -44,6 +45,7 @@ for (const scheme of SCHEMES) {
             textSize: t.fontSize,
             bandImage: getComputedStyle(band).backgroundImage,
             bandColor: getComputedStyle(band).backgroundColor,
+            taglineColor: getComputedStyle(tagline).color,
           };
         });
         expect(styles.nameImage).toBe('none');
@@ -52,6 +54,9 @@ for (const scheme of SCHEMES) {
         expect(styles.textColor).toBe(styles.nameColor);
         expect(styles.textSize).toBe(styles.nameSize);
         expect(styles.nameSize).toBe(width >= 640 ? '40px' : '32px');
+        // The inks the contrast test measures in home-hero.css.
+        expect(styles.nameColor).toBe(scheme === 'light' ? 'rgb(15, 20, 26)' : 'rgb(235, 235, 240)');
+        expect(styles.taglineColor).toBe(scheme === 'light' ? 'rgb(66, 70, 80)' : 'rgb(198, 198, 205)');
         expect(styles.bandColor).toBe(scheme === 'light' ? 'rgb(246, 246, 249)' : 'rgb(15, 20, 26)');
 
         const button = page.locator('.VPHomeHero .actions .VPButton');

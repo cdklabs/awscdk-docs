@@ -122,7 +122,9 @@ draws a visible border.
   no AWS logo, and a trademark must be the supplied file. This one SVG is the
   exception. (Amended 2026-12-07: the two supplied SVGs are the exception.)
 - **Unchanged.** The JSON-LD site name and the landing page hero keep
-  "AWS CDK API Reference". The steady title color, the 44px mobile target and
+  "AWS CDK API Reference". (Amended 2026-12-07: the landing page hero now reads
+  "AWS Cloud Development Kit" over "API Reference"; the JSON-LD site name is
+  unchanged.) The steady title color, the 44px mobile target and
   the focus outline from the earlier title decision still apply.
 
 ## Consequences

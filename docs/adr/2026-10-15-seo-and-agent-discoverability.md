@@ -195,6 +195,10 @@ examples in every enabled language (22,752,643 B), up from about
 `f36e864`. The tree is overlaid
 once, with no per-shard cost.
 
+The home page twin at `/index.md` is the one twin with a fixed heading: it takes
+the site name, `# AWS CDK API Reference`, not the hero title, so the agent copy
+keeps naming the site the way the tab title, `og:title` and `llms.txt` do.
+
 ### llms.txt index
 
 docgen writes `llms.txt` at the root of the agent-markdown tree
