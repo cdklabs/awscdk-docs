@@ -172,7 +172,8 @@ function onButtonBlur(): void {
 
 // Escape hides the tooltip and nothing else: the press stops here, before any menu, dialog or drawer sees it.
 function onTipKeydown(event: KeyboardEvent): void {
-  if (event.key !== "Escape" || !tipTarget.value) return;
+  // An Escape that only cancels a text composition is left to the field it belongs to.
+  if (event.key !== "Escape" || event.isComposing || !tipTarget.value) return;
   event.stopPropagation();
   swallowEscapeRelease();
   hideTip();

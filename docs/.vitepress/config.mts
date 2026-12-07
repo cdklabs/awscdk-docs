@@ -212,7 +212,7 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     // callbacks run before the next paint, so no fold-out is ever painted closed. It stops at
     // DOMContentLoaded; theme/density.ts owns the rule after that (level switch, navigation).
     // The same script first re-applies a stored Explorer preview choice, so a reload with the preview on
-    // already has the rail's 72px of sidebar width (one script, not two, because it is written into every
+    // already has the rail's sidebar width (one script, not two, because it is written into every
     // page). Storage keys are EXPLORER_PREVIEW_KEY, EXPLORER_VIEW_KEY and EXPLORER_COLLAPSED_KEY in
     // theme/explorer-preview.ts; the preview being off is the absence of all three attributes, so only an
     // explicit "on" applies, an unknown view, a stored "api" included, falls back to "services", and the list

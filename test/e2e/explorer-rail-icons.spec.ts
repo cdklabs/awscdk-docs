@@ -269,6 +269,15 @@ test.describe('explorer rail from 960px on a touch screen', () => {
     await expect(tooltip(page)).toBeHidden();
   });
 
+  // The hover query never matches here, so only the width listener can close the tooltip.
+  test('narrowing the window below 960px closes a focus tooltip where the device cannot hover', async ({ page }) => {
+    await open(page);
+    await tabTo(page, view(page, 'Services'));
+    await expect(tooltip(page)).toBeVisible();
+    await page.setViewportSize({ width: 900, height: 800 });
+    await expect(tooltip(page)).toBeHidden();
+  });
+
   test('keyboard focus still shows the tooltip where the device cannot hover', async ({ page }) => {
     await open(page);
     expect(await page.evaluate(() => matchMedia('(hover: none), (pointer: coarse)').matches)).toBe(true);
