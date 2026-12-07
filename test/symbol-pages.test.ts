@@ -1051,6 +1051,8 @@ describe('symbol page generation', () => {
     const usage = buildUsageIndex(index);
     const duration = index.get('aws-cdk-lib.Duration')!.type as spec.ClassType;
     const page = renderClassPage({ type: duration, assembly, index, usage, linkFor, languages: ['ts', 'python', 'go'], emitExamples: false });
+    // A class page carries its Import section even when examples are off.
+    expect(page).toContain('\n## Import {#import}\n');
     const row = page.match(/<div class="chain-row" id="returned-by">(.*?)<\/div>/)![1];
     // An instance method keeps the dot in every language, so the owner and the separator are emitted once and
     // only the member name varies.

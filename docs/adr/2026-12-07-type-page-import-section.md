@@ -40,7 +40,10 @@ The line was also only visible inside an example, and many types (most interface
 - **Every type page has an `Import` section**: an `h2` with the anchor `#import` and one code block per language, built
   like the Example block, so it follows the language picker and keeps its copy button on every tab. It comes right
   after the Example section, which puts it before the first other section (`Initializer`, `Properties` or `Members`)
-  whether or not the page has an example. Overview and README pages have none. The code blocks are left out of the
+  whether or not the page has an example. Construct, class, struct, interface, enum and interface-mixin pages all
+  have it (a mixin page has no Example, so Import comes right after the metadata, before `Methods`). It is not
+  tied to `emitExamples`: a package built without examples still shows its import lines. Overview and README pages
+  have none. The code blocks are left out of the
   search index, like the Initializer signatures: the line is built from the type's name alone, and the title already
   indexes that name.
 - **Sidebar TypeScript labels keep the jsii submodule name** (`aws-cdk-lib/aws_sqs`). They name the module, while
@@ -55,6 +58,7 @@ The line was also only visible inside an example, and many types (most interface
 - The section adds markup to every type page, and its non-TypeScript tabs stay hydrated so their copy buttons work.
   The `docs-site` deploy zip grew from 677 MB (docs-build run 47840665337, base `88c526a`) to 702 MB (run
   47852730165, `55519d0`), +25 MB, 702 MB of the 900 MB cap. That is small enough to keep the copy button on
-  every tab.
+  every tab. This includes packages built with `emitExamples: false`, such as `@aws-cdk/cfn-property-mixins`,
+  whose roughly 2,056 pages now each carry the one-line blocks.
 - The `go get`, NuGet and Maven install lines and the aliased TypeScript form
   (`import { aws_s3 as s3 } from 'aws-cdk-lib'`) are unchanged.

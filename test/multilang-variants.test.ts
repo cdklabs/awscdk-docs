@@ -330,6 +330,8 @@ describe('multi-language page generation', () => {
           inert = inert.replace(match[0], '');
         }
       }
+      // Both pages are classes, which always carry an Import section.
+      expect(hydratedSections.some((s) => s.startsWith('\n## Import {#import}'))).toBe(true);
 
       const inertVariants = inert.match(/<(?:div|span) class="lang-variant"[^>]*>/g) ?? [];
       expect(inertVariants.length).toBeGreaterThan(0);

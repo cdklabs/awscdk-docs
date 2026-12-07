@@ -710,6 +710,8 @@ describe('construct page generation', () => {
     ['aws-cdk-lib.aws_s3.BucketProps', 'Example', 'Properties', "import { BucketProps } from 'aws-cdk-lib/aws-s3';"],
     ['aws-cdk-lib.aws_s3.IBucket', undefined, 'Properties', "import { IBucket } from 'aws-cdk-lib/aws-s3';"],
     ['aws-cdk-lib.aws_s3.BucketEncryption', 'Example', 'Members', "import { BucketEncryption } from 'aws-cdk-lib/aws-s3';"],
+    ['constructs.Node', undefined, 'Initializer', "import { Node } from 'constructs';"],
+    ['constructs.IMixin', undefined, 'Methods', "import { IMixin } from 'constructs';"],
   ])('%s: Import comes after %s and before %s', (fqn, before, after, line) => {
     const page = readFileSync(join(outDir, 'docs', `${fqn}.md`), 'utf-8');
     const importAt = page.indexOf(IMPORT_HEADING);
@@ -728,12 +730,11 @@ describe('construct page generation', () => {
   });
 
   test('submodule overview and README pages have no Import section', () => {
-    for (const name of ['aws-cdk-lib.aws_s3-readme.md', 'aws-cdk-lib.aws_s3.md']) {
+    // Every module overview is its `…-readme` page: a submodule's and a package root's.
+    for (const name of ['aws-cdk-lib.aws_s3-readme.md', 'constructs-readme.md']) {
       const file = join(outDir, 'docs', name);
-      if (existsSync(file)) {
-        expect(readFileSync(file, 'utf-8')).not.toContain(IMPORT_HEADING);
-      }
+      expect(existsSync(file)).toBe(true);
+      expect(readFileSync(file, 'utf-8')).not.toContain(IMPORT_HEADING);
     }
-    expect(existsSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3-readme.md'))).toBe(true);
   });
 });
