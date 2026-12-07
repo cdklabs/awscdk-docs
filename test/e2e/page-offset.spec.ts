@@ -257,6 +257,7 @@ test.describe('fixed layout under a page push', () => {
     });
     expect(before).not.toBeNull();
     await page.addStyleTag({ content: 'html { margin-left: 300px; }' });
+    await expect.poll(async () => (await nav(page).boundingBox())!.x).toBe(300);
     const after = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)?.getBoundingClientRect().left ?? null;
       return r('.VPSidebar');

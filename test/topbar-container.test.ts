@@ -113,11 +113,36 @@ describe('top bar container queries mirror the media queries', () => {
     r.selector.includes('.VPNavBar') ||
     r.selector.includes('.nav-site-title') ||
     r.decls.some((d) => d.startsWith('--tab-pad'));
-  // Left out under a push on purpose (see the ADR): the 768-959px search disc and the 959px touch floors.
-  // The touch floors are the `(max-width: 959px)` block with no lower bound.
+  // Left out under a push on purpose (see the ADR): the 768-959px search disc and the 44px touch floors of the
+  // `(max-width: 959px)` block with no lower bound in nav-controls.css. The floors are named one by one, so a new bar
+  // rule in a no-lower-bound 959px block is still checked.
+  const TOUCH_FLOORS = new Set(
+    [
+      '.VPNavBar .content-body > .search .nav-search-btn-wait',
+      '.VPNavBar .content-body > .version-badge',
+      '.VPNavBar .content-body > .SettingsMenu .settings-trigger',
+      '.VPNavBar .VPNavBarTitle .title',
+      [
+        '.VPNavScreen .ThemePicker .theme-picker-option',
+        '.VPNavScreen .NavStylePicker .nav-style-option',
+        '.VPNavScreen .ExplorerPreviewPicker .explorer-preview-option',
+        '.VPNavBar .SettingsMenu .theme-picker-option',
+        '.VPNavBar .SettingsMenu .nav-style-option',
+        '.VPNavBar .SettingsMenu .explorer-preview-option',
+      ].join(', '),
+      [
+        '.VPNavScreen .ThemePicker .theme-picker-group',
+        '.VPNavScreen .NavStylePicker .nav-style-group',
+        '.VPNavScreen .ExplorerPreviewPicker .explorer-preview-group',
+        '.VPNavBar .SettingsMenu .theme-picker-group',
+        '.VPNavBar .SettingsMenu .nav-style-group',
+        '.VPNavBar .SettingsMenu .explorer-preview-group',
+      ].join(', '),
+    ].map(norm),
+  );
   const notCopied = (r: { selector: string; min?: string; max?: string }) =>
     (r.selector.includes('.nav-search-btn-wait') && r.min === '768' && r.max === '959') ||
-    (r.max === '959' && r.min === undefined);
+    (r.max === '959' && r.min === undefined && TOUCH_FLOORS.has(r.selector));
   const subjects = media.filter((r) => r.max !== undefined && Number(r.max) >= 768 && barRule(r) && !notCopied(r));
   test('both directions have rules to compare', () => {
     for (const block of tiers) expect(rules(block.body).length).toBeGreaterThan(0);
