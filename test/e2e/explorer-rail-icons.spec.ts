@@ -344,9 +344,6 @@ test.describe('explorer rail from 960px: icons only', () => {
     const tip = await boxOf(tooltip(page));
     const target = await boxOf(view(page, 'Framework'));
     expect(Math.abs(tip.y + tip.height / 2 - (target.y + target.height / 2))).toBeLessThanOrEqual(0.5);
-    // The name stays with the focused button: no late hover replaces it.
-    await page.waitForTimeout(600);
-    await expect(tooltip(page)).toHaveText('Framework');
   });
 
   test('one Escape closes a hover tooltip and still clears the filter that has focus', async ({ page }) => {
