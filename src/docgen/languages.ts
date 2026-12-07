@@ -456,7 +456,8 @@ export function translateImport(
         return `import { ${typeName} } from '${assembly.name}';`;
       }
       const { specifier, name } = typescriptImportTarget(subFqn.split('.').slice(1), assembly);
-      return `import { ${name ?? typeName} } from '${assembly.name}/${specifier}';`;
+      const from = specifier ? `${assembly.name}/${specifier}` : assembly.name;
+      return `import { ${name ?? typeName} } from '${from}';`;
     }
 
     case 'python':
@@ -485,9 +486,9 @@ function outermostTypeName(typeFqn: string, moduleFqn: string): string {
 /**
  * Where a TypeScript import of a submodule comes from. jsii names a submodule with underscores (`aws_s3`) and the
  * package exports it with hyphens (`./aws-s3`). The longest hyphenated prefix the package exports wins: the whole
- * path imports the type itself, a parent only (`interfaces`, `aws-cloudfront`) imports the next segment as the
- * namespace jsii names it (`aws_s3`, `experimental`). With no export known for even the first segment, the
- * hyphenated path is the best guess.
+ * path imports the type itself, a parent only (`interfaces`, `aws-cloudfront`) or the root only (a package with no
+ * subpath exports) imports the next segment as the namespace jsii names it (`aws_s3`, `experimental`, `mixins`).
+ * With nothing recorded for the package, the hyphenated path is the best guess.
  */
 function typescriptImportTarget(
   segments: readonly string[],
@@ -496,9 +497,10 @@ function typescriptImportTarget(
   const hyphenated = segments.map((s) => s.replace(/_/g, '-'));
   const exported = PACKAGE_EXPORTS.get(assembly);
   if (exported) {
-    for (let k = hyphenated.length; k >= 1; k--) {
+    // k = 0 is the package root, which re-exports every jsii submodule as a namespace.
+    for (let k = hyphenated.length; k >= 0; k--) {
       const specifier = hyphenated.slice(0, k).join('/');
-      if (exported.has(`./${specifier}`)) {
+      if (exported.has(k === 0 ? '.' : `./${specifier}`)) {
         return k === hyphenated.length
           ? { specifier }
           : { specifier, name: segments[k], namespacePath: segments.slice(k).join('.') };
@@ -525,7 +527,8 @@ const PACKAGE_EXPORTS = new WeakMap<spec.Assembly, ReadonlySet<string>>();
 
 /**
  * Record the `exports` keys of the npm package an assembly was loaded from (`.`, `./aws-s3`, ...), so TypeScript
- * imports name a path the package really exports. Without them, imports fall back to the hyphenated path.
+ * imports name a path the package really exports. A package without `exports` records `['.']`: only its root is a
+ * supported entry point. With nothing recorded, imports fall back to the hyphenated path.
  */
 export function setPackageExports(assembly: spec.Assembly, exportKeys: Iterable<string>): void {
   PACKAGE_EXPORTS.set(assembly, new Set(exportKeys));

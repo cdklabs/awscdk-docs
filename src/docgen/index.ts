@@ -236,23 +236,26 @@ function resolveLanguages(config: DocgenConfig, options: GenerateOptions): Langu
 const assemblyCache = new Map<string, spec.Assembly>();
 
 /**
- * The `exports` keys of the npm package in a module directory (`.`, `./aws-s3`, ...), or undefined when its
- * package.json is missing or declares no object-form `exports`. TypeScript imports use them to name a path the
+ * The entry points of the npm package in a module directory, as `exports` keys (`.`, `./aws-s3`, ...). A package
+ * without object-form subpath `exports` has only its root (`['.']`), which re-exports every jsii submodule as a
+ * namespace. Undefined when there is no readable package.json. TypeScript imports use them to name a path the
  * package really exports.
  */
 function packageExportKeys(moduleDir: string): string[] | undefined {
+  let manifest: { exports?: unknown };
   try {
-    const manifest = JSON.parse(fs.readFileSync(path.join(moduleDir, 'package.json'), 'utf8')) as {
-      exports?: unknown;
-    };
-    const exportsField = manifest.exports;
-    if (exportsField && typeof exportsField === 'object' && !Array.isArray(exportsField)) {
-      return Object.keys(exportsField).filter((k) => k.startsWith('.'));
-    }
+    manifest = JSON.parse(fs.readFileSync(path.join(moduleDir, 'package.json'), 'utf8')) as { exports?: unknown };
   } catch {
-    // No readable manifest: imports fall back to the hyphenated path.
+    return undefined; // No readable manifest: imports fall back to the hyphenated path.
   }
-  return undefined;
+  const exportsField = manifest.exports;
+  if (exportsField && typeof exportsField === 'object' && !Array.isArray(exportsField)) {
+    const keys = Object.keys(exportsField).filter((k) => k.startsWith('.'));
+    if (keys.length > 0) {
+      return keys;
+    }
+  }
+  return ['.'];
 }
 
 /** Load (and cache) a single jsii assembly from a directory. */

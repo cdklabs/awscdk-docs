@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import { createRequire } from 'module';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import * as spec from '@jsii/spec';
@@ -354,12 +355,24 @@ describe('import statement translation', () => {
       }).exports,
     ));
     const unresolved: string[] = [];
+    const loaded = new Map<string, Record<string, unknown>>();
+    const requireFromRoot = createRequire(join(ROOT, 'package.json'));
     for (const sub of Object.keys(assembly.submodules ?? {})) {
       const line = translateImport(`${sub}.__Probe`, assembly, 'ts');
-      const specifier = /from '([^']+)';$/.exec(line)?.[1];
+      const [, name, specifier] = /^import \{ (\w+) \} from '([^']+)';$/.exec(line) ?? [];
       const key = specifier === 'aws-cdk-lib' ? '.' : `./${specifier?.slice('aws-cdk-lib/'.length)}`;
       if (!exportKeys.has(key)) {
         unresolved.push(`${sub}: ${line}`);
+        continue;
+      }
+      // A namespace import: the entry point must export that name.
+      if (name !== '__Probe') {
+        if (!loaded.has(specifier)) {
+          loaded.set(specifier, requireFromRoot(specifier) as Record<string, unknown>);
+        }
+        if (loaded.get(specifier)![name] === undefined) {
+          unresolved.push(`${sub}: ${line} (no export ${name})`);
+        }
       }
     }
     expect(unresolved).toEqual([]);
@@ -708,6 +721,23 @@ describe('imports through a parent namespace and nested Go packages', () => {
     setPackageExports(fixture, ['.', './a']);
     expect(translateImport('pkg.a.b.c.Type', fixture, 'ts')).toBe("import { b } from 'pkg/a';");
     expect(typescriptTypeReference('pkg.a.b.c.Type', fixture)).toBe('b.c.Type');
+  });
+
+  test('a package that exports only its root imports a submodule as a namespace from the root', () => {
+    const fixture = { name: 'pkg', version: '1.0.0', submodules: { 'pkg.a_b': {} } } as unknown as spec.Assembly;
+    setPackageExports(fixture, ['.']);
+    expect(translateImport('pkg.a_b.Type', fixture, 'ts')).toBe("import { a_b } from 'pkg';");
+    expect(typescriptTypeReference('pkg.a_b.Type', fixture)).toBe('a_b.Type');
+  });
+
+  test('a package without exports imports its submodules from the root (aws-bedrock-alpha mixins)', () => {
+    const bedrock = loadAssembly(join(ROOT, 'node_modules', '@aws-cdk', 'aws-bedrock-alpha'));
+    const fqn = '@aws-cdk/aws-bedrock-alpha.mixins.KnowledgeBaseEmbeddingsModel';
+    expect(bedrock.types?.[fqn]).toBeDefined();
+    expect(translateImport(fqn, bedrock, 'ts')).toBe("import { mixins } from '@aws-cdk/aws-bedrock-alpha';");
+    expect(typescriptTypeReference(fqn, bedrock)).toBe('mixins.KnowledgeBaseEmbeddingsModel');
+    const root = createRequire(join(ROOT, 'package.json'))('@aws-cdk/aws-bedrock-alpha') as Record<string, unknown>;
+    expect(root.mixins).toBeDefined();
   });
 
   test('without recorded exports the hyphenated path imports the type itself', () => {

@@ -28,7 +28,9 @@ The line was also only visible inside an example, and many types (most interface
 - **TypeScript paths come from the package's `exports`.** `loadAssembly()` reads the `exports` keys of the package it
   loads and records them with `setPackageExports()`. The import uses the longest hyphenated prefix of the submodule
   path that the package exports. When only a parent is exported, the line imports the next segment as a namespace
-  (`import { aws_s3 } from 'aws-cdk-lib/interfaces';`). With no known export, the hyphenated path is used.
+  (`import { aws_s3 } from 'aws-cdk-lib/interfaces';`). A package with no subpath `exports` (the `@aws-cdk/*-alpha`
+  packages) has only its root, which re-exports every jsii submodule, so the namespace comes from there
+  (`import { mixins } from '@aws-cdk/aws-bedrock-alpha';`). With no package.json read, the hyphenated path is used.
 - **Go lines carry no comment, and Go paths follow the published layout.** A submodule is a directory inside its
   parent's, named by its `targets.go.packageName` or else its own segment lowercased without underscores:
   `.../v2/awsecr/awsecrmixins`, `.../v2/interfaces/interfacesawss3`, `.../v2/awscloudfront/experimental`. This is
