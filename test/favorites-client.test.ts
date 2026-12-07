@@ -57,7 +57,11 @@ describe('withFavoritesSearchBoost', () => {
   });
 
   test('a result whose data fails to load keeps the plain order', async () => {
-    const results = [result('/v2/docs/pkg.A.html'), { data: () => Promise.reject(new Error('offline')) }];
+    const results = [
+      result('/v2/docs/pkg.B.html'),
+      { data: () => Promise.reject(new Error('offline')) },
+      result('/v2/docs/pkg.A.html'),
+    ];
     const store = new FavoritesStore(new FakeStorage());
     store.add({ path: '/v2/docs/pkg.A', title: 'A' });
     const handle = withFavoritesSearchBoost(pagefind(results), store);
