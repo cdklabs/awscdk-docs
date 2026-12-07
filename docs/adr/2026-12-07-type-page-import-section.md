@@ -57,9 +57,9 @@ The line was also only visible inside an example, and many types (most interface
   Python, Java and C# (`Outer.Inner`). Go instantiation is unchanged and uses the bare type name; no
   `aws-cdk-lib` nested class has a public initializer, so no generated Go example reaches that case.
 - The section adds markup to every type page, and its non-TypeScript tabs stay hydrated so their copy buttons work.
-  The `docs-site` deploy zip grew from 677 MB (docs-build run 47840665337, base `88c526a`) to 702 MB (run
-  47852730165, `55519d0`), +25 MB, 702 MB of the 900 MB cap. That is small enough to keep the copy button on
-  every tab. This includes packages built with `emitExamples: false`, such as `@aws-cdk/cfn-property-mixins`,
+  The `docs-site` deploy zip grew from 677 MB (710,226,291 bytes; docs-build run 47840665337, base `88c526a`) to
+  702 MB (736,448,304 bytes; run 47866448272 at `f4eeb9d`, with mixin pages and root-namespace imports
+  included), +25 MB, 702 MB of the 900 MB cap. That is small enough to keep the copy button on every tab. This includes packages built with `emitExamples: false`, such as `@aws-cdk/cfn-property-mixins`,
   whose roughly 2,056 pages now each carry the one-line blocks.
 - The `go get`, NuGet and Maven install lines and the aliased TypeScript form
   (`import { aws_s3 as s3 } from 'aws-cdk-lib'`) are unchanged.
