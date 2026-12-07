@@ -115,7 +115,12 @@ describe('top bar container queries mirror the media queries', () => {
   const notCopied = (r: { selector: string; min?: string; max?: string }) =>
     (r.selector.includes('.nav-search-btn-wait') && r.min === '768' && r.max === '959') ||
     (r.max === '959' && r.min === undefined);
-  for (const m of media.filter((r) => r.max !== undefined && Number(r.max) >= 768 && barRule(r) && !notCopied(r))) {
+  const subjects = media.filter((r) => r.max !== undefined && Number(r.max) >= 768 && barRule(r) && !notCopied(r));
+  test('both directions have rules to compare', () => {
+    for (const block of tiers) expect(rules(block.body).length).toBeGreaterThan(0);
+    expect(new Set(subjects.map((r) => r.max))).toEqual(new Set(['959', '1023', '1099', '1135', '1279', '1295']));
+  });
+  for (const m of subjects) {
     test(`max-width ${m.max}px: ${m.selector} has a gated container copy`, () => {
       expect(
         containerRules.find(

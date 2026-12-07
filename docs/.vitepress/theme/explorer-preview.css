@@ -373,7 +373,7 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 
   /* From 960px to 1279px VitePress's local nav bar (the "On this page" dropdown) keeps the sidebar's width as its left
-     padding; the rail is at x=0, so the bar follows the page to the rail's edge. */
+     padding; the rail is at the page's left edge, so the bar follows the page to the rail's edge. */
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPLocalNav.has-sidebar {
     padding-left: 72px;
   }
