@@ -246,6 +246,37 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toBeHidden();
   });
 
+  test('keyboard focus takes the tooltip over from a pointer resting on another button', async ({ page }) => {
+    await open(page);
+    await view(page, 'Services').hover();
+    await expect(tooltip(page)).toHaveText('Services');
+    await tabTo(page, view(page, 'Framework'));
+    await expect(tooltip(page)).toHaveText('Framework');
+    const tip = await boxOf(tooltip(page));
+    const target = await boxOf(view(page, 'Framework'));
+    expect(Math.abs(tip.y + tip.height / 2 - (target.y + target.height / 2))).toBeLessThanOrEqual(0.5);
+    // The name stays with the focused button: no late hover replaces it.
+    await page.waitForTimeout(600);
+    await expect(tooltip(page)).toHaveText('Framework');
+  });
+
+  test('a focus tooltip stays beside the toggle when the window gets shorter', async ({ page }) => {
+    await open(page);
+    await tabTo(page, toggle(page));
+    await expect(tooltip(page)).toHaveText('Collapse sidebar');
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await expect
+      .poll(async () => {
+        const tip = await boxOf(tooltip(page));
+        const target = await boxOf(toggle(page));
+        return {
+          gap: tip.x - (target.x + target.width),
+          centered: Math.abs(tip.y + tip.height / 2 - (target.y + target.height / 2)) <= 0.5,
+        };
+      })
+      .toEqual({ gap: 8, centered: true });
+  });
+
   test('a focus tooltip follows a button that focus scrolls into view', async ({ page }) => {
     // The rail is 236px high here and needs 245px, so the toggle starts partly below its edge.
     await page.setViewportSize({ width: 1280, height: 300 });

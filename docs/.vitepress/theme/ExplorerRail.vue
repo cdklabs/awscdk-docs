@@ -163,6 +163,9 @@ function onPointerLeave(event: PointerEvent): void {
 function onButtonFocus(event: FocusEvent, view?: ExplorerView): void {
   const button = event.currentTarget as HTMLElement;
   if (narrow?.matches !== false || !button.matches(":focus-visible")) return;
+  // Focus takes over from a pointer that rests on another button, and from a hover still waiting to show.
+  clearTimeout(tipTimer);
+  hovered.value = null;
   focused.value = { button, view };
 }
 
@@ -183,9 +186,10 @@ function onHoverableChange(): void {
   hideTip();
 }
 
-// The tooltip's place comes from its button's box. A scroll of the rail moves the buttons, so a hover tooltip
-// closes, and a focus tooltip follows its button: focusing a button that was scrolled away scrolls it into view.
-function onRailScroll(): void {
+// The tooltip's place comes from its button's box. A scroll of the rail or a resize of the window moves the
+// buttons, so a hover tooltip closes, and a focus tooltip follows its button: focusing a button that was scrolled
+// away scrolls it into view, and the toggle sits at the rail's bottom, which moves with the window's height.
+function onRailMove(): void {
   clearTimeout(tipTimer);
   hovered.value = null;
   const target = focused.value;
@@ -233,6 +237,7 @@ onMounted(() => {
   // Capture phase at the window, so the press is stopped before any other Escape handler runs.
   window.addEventListener("keydown", onTipKeydown, true);
   hoverable?.addEventListener("change", onHoverableChange);
+  window.addEventListener("resize", onRailMove, { passive: true });
 });
 
 onBeforeUnmount(() => {
@@ -242,6 +247,7 @@ onBeforeUnmount(() => {
   narrow?.removeEventListener("change", onNarrowChange);
   window.removeEventListener("keydown", onTipKeydown, true);
   hoverable?.removeEventListener("change", onHoverableChange);
+  window.removeEventListener("resize", onRailMove);
   clearTimeout(tipTimer);
   setCoveredInert(false);
 });
@@ -255,7 +261,7 @@ onBeforeUnmount(() => {
       class="ExplorerRail"
       :class="{ open: railOpen }"
       aria-label="Sidebar views"
-      @scroll.passive="onRailScroll"
+      @scroll.passive="onRailMove"
     >
       <button
         v-for="view in EXPLORER_VIEWS"
