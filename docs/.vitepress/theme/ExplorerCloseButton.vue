@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Close button of the Explorer drawer, first item in the sidebar header. Below 600px the drawer covers the whole
 // page, so the dimmed strip a tap would close it by is gone (CSS shows the button only there, and only while the
-// drawer is open). Opening the drawer moves focus here, and Tab wraps between this button and the drawer's last
-// control, since nothing behind the drawer is visible. Widening past 599px hands its focus to the Views button.
+// drawer is open). Opening the drawer moves focus here. Nothing behind the drawer is visible, so the rest of the
+// layout is `inert` while the drawer covers it, and Tab wraps between this button and the drawer's last control.
+// Widening past 599px hands its focus to the Views button.
 import { useRoute } from "vitepress";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
@@ -24,9 +25,50 @@ function drawer(): HTMLElement | null {
   return document.querySelector<HTMLElement>(".VPSidebar");
 }
 
+// The children of VitePress's layout other than the drawer: the skip link, the nav bar, the local nav, the page and
+// the footer. While the open drawer covers them they are `inert`, so they leave the accessibility tree and the
+// focus order: a screen reader's swipe or virtual cursor stays in the drawer, as Tab does. Only the elements made
+// inert here are given back. Sheets and dialogs teleported to `<body>` are outside the layout and stay live.
+let covered: HTMLElement[] = [];
+
+function setPageInert(inert: boolean): void {
+  for (const element of covered) element.inert = false;
+  covered = [];
+  const root = drawer();
+  if (!inert || !root?.parentElement) return;
+  for (const element of root.parentElement.children) {
+    if (element === root || !(element instanceof HTMLElement) || element.inert) continue;
+    element.inert = true;
+    covered.push(element);
+  }
+}
+
+function syncPageInert(): void {
+  setPageInert(Boolean(enabled.value && fullWidth?.matches && drawer()?.classList.contains("open")));
+}
+
+// VitePress moves focus behind the drawer in the same step in which it closes it: to the control that opened the
+// drawer on the Escape release, to the top of the page on a route change. The drawer still has its `open` class
+// then, so the page is given back first. If the drawer is still open once that step is over (the rail or the
+// Filter settings sheet took the Escape and stopped its release), the page is inert again.
+let pending: ReturnType<typeof setTimeout> | undefined;
+
+function givePageBack(): void {
+  if (covered.length === 0) return;
+  setPageInert(false);
+  clearTimeout(pending);
+  pending = setTimeout(syncPageInert);
+}
+
+// A capture listener at the window runs ahead of VitePress's own.
+function onKeyup(event: KeyboardEvent): void {
+  if (event.key === "Escape") givePageBack();
+}
+
 // VitePress keeps the drawer's open state in a ref of its Layout that nothing exports, and closes the drawer when
 // Escape is released: the same release closes it from here and returns focus to the control that opened it.
 function close(): void {
+  givePageBack();
   window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
 }
 
@@ -53,11 +95,11 @@ function onFocusin(event: FocusEvent): void {
   held = event.target === button.value;
 }
 
-function onWidthChange(event: MediaQueryListEvent): void {
+function moveFocusAcross(narrow: boolean): void {
   const root = drawer();
   if (!root?.classList.contains("open")) return;
   const active = document.activeElement;
-  if (event.matches) {
+  if (narrow) {
     // The drawer now covers the page. Focus left on the page, or on the drawer rather than a control in it, moves
     // to the button, as it does when the drawer opens at this width.
     const onControl = active && root.contains(active) && active !== root && active.id !== "VPSidebarNav";
@@ -66,6 +108,12 @@ function onWidthChange(event: MediaQueryListEvent): void {
   }
   if (active !== button.value && !(held && (!active || active === document.body))) return;
   focusInHeader(document.querySelector<HTMLElement>(".explorer-views-button"));
+}
+
+// Focus leaves the page before the page turns inert.
+function onWidthChange(event: MediaQueryListEvent): void {
+  moveFocusAcross(event.matches);
+  syncPageInert();
 }
 
 // The last control of the drawer that Tab reaches. The list can hold thousands of rows, so it is read from the end.
@@ -112,30 +160,39 @@ function watchDrawer(): void {
   observer?.disconnect();
   observer = undefined;
   const root = drawer();
+  syncPageInert();
   if (!enabled.value || !root) return;
   let wasOpen = root.classList.contains("open");
   observer = new MutationObserver(() => {
     const open = root.classList.contains("open");
     if (open && !wasOpen && fullWidth?.matches) focusButton();
     wasOpen = open;
+    syncPageInert();
   });
   observer.observe(root, { attributes: true, attributeFilter: ["class"] });
 }
 
 watch(enabled, watchDrawer, { flush: "post" });
 
+// Synchronous, so it runs before the watcher with which VitePress's skip link takes focus on a route change.
+watch(() => route.path, givePageBack, { flush: "sync" });
+
 onMounted(() => {
   mounted.value = true;
   document.addEventListener("keydown", onKeydown);
   document.addEventListener("focusin", onFocusin);
+  window.addEventListener("keyup", onKeyup, { capture: true });
   fullWidth?.addEventListener("change", onWidthChange);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("keydown", onKeydown);
   document.removeEventListener("focusin", onFocusin);
+  window.removeEventListener("keyup", onKeyup, { capture: true });
   fullWidth?.removeEventListener("change", onWidthChange);
   observer?.disconnect();
+  clearTimeout(pending);
+  setPageInert(false);
 });
 </script>
 

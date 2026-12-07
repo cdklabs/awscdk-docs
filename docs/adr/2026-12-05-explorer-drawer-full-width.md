@@ -48,6 +48,16 @@ forced-colors ink are unkeyed, since the button renders only with the preview on
   (VitePress focuses the drawer when it opens; a click between rows focuses the nav), so Shift+Tab wraps from
   anything at or before the close button, and Tab from anything at or after the last control. From 600px up Tab
   leaves the drawer as before.
+- **Covered page.** While the drawer is open below 600px, every child of VitePress's `.Layout` but the drawer is
+  `inert`: the skip link, the nav bar, the local nav, the page and the footer. They leave the accessibility tree and
+  the focus order, so a screen reader's swipe or virtual cursor stays in the drawer, as Tab does. The Tab wrap stays
+  as the fallback. The component sets `inert` when the `open` class or the 600px media query changes, and gives back
+  only the elements it made inert. VitePress focuses a control behind the drawer in the step that closes it: the
+  Menu button on the Escape release, the skip link's target on a route change. The drawer still has `open` then, so
+  the page is given back first, from a capture `keyup` listener at the window and a synchronous route watcher. If
+  the Escape release was stopped and the drawer stays open (the rail folded, the Filter settings sheet closed), the
+  page is inert again one task later. The Filter settings sheet and the search dialog are teleported to `<body>`,
+  outside the layout, and stay live.
 - **Focus and scrolling.** The header is pinned in every view but Favorites. A button that is in view is focused with
   `preventScroll`: it sits inside the list's scroll padding, so the browser would otherwise scroll the list to clear
   it and move the current page's row out of view. In the Favorites view the header scrolls with the list; a button
@@ -75,8 +85,12 @@ forced-colors ink are unkeyed, since the button renders only with the preview on
   resizes across the line sees the drawer change width and the close button appear or go.
 - The close relies on VitePress closing the drawer on an Escape `keyup` at the window. If a VitePress upgrade changes
   that listener, the button stops closing the drawer; a browser test covers Enter, Space and a tap.
-- Below 600px the drawer now holds keyboard focus until it is closed. With the preview off, and from 600px up, focus
-  can still leave the open drawer for the page, as in stock VitePress.
+- Below 600px the drawer now holds keyboard focus until it is closed, and the page behind it is inert for assistive
+  technology too. With the preview off, and from 600px up, focus can still leave the open drawer for the page, as in
+  stock VitePress.
+- The inert set is the drawer's siblings in `.Layout`. A VitePress upgrade that moves the drawer, or that changes
+  when it focuses the Menu button or the skip link's target, needs the same check as the close does; a browser test
+  covers each close path and the route change.
 - The Views button is 291px wide at 375px, 52px short of the list column.
 - Swipe gestures and the system back gesture still do not close the drawer.
 - The gutters ADR's 279px list column at 375px, and the drawer width it left unchanged, are superseded by this record
