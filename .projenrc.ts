@@ -669,6 +669,8 @@ project.addTask('docs:build:ci', {
 // The literal exists for GitHub Actions fields that take no shell.
 const SITE_BASE = '/cdk/api/';
 const DIST_ROOT = 'docs/.vitepress/dist';
+// The site zip the build job packages and the publish job uploads.
+const SITE_ZIP = 'cdk-docs-site.zip';
 // Publish jobs also skip a version that is already tagged, as the GitHub release does.
 const NOT_YET_RELEASED = "needs.release.outputs.tag_exists != 'true'";
 // The S3 docs stream; S3DocsPublishing names its job after it.
@@ -714,14 +716,14 @@ const addDocsBuildJob = (workflow: github.GithubWorkflow) => workflow.addJob('bu
     {
       // Runs on every build. The zip file name must match the S3DocsPublishing artifactPath below.
       name: 'Package docs site for S3 publishing',
-      run: `bash scripts/package-site.sh ${DIST_ROOT} cdk-docs-site.zip`,
+      run: `bash scripts/package-site.sh ${DIST_ROOT} ${SITE_ZIP}`,
     },
     {
       name: 'Upload docs site zip',
       uses: github.ActionRefs.ACTIONS_UPLOAD_ARTIFACT,
       with: {
         'name': 'docs-site',
-        'path': 'cdk-docs-site.zip',
+        'path': SITE_ZIP,
         'retention-days': 1,
         // The zip is already compressed.
         'compression-level': 0,
@@ -778,7 +780,7 @@ combined.file!.addOverride(
 // from the api/versions.json inside the site zip, so the manifest can never disagree with the artifact.
 new S3DocsPublishing(project, {
   docsStream: DOCS_STREAM,
-  artifactPath: 'cdk-docs-site.zip',
+  artifactPath: SITE_ZIP,
   bucketName: '${{ vars.DOCS_BUCKET_NAME }}',
   roleToAssume: '${{ vars.PUBLISH_CDK_REF_DOCS_ROLE_ARN }}',
   s3PathPrefix: 'awscdk-docs',

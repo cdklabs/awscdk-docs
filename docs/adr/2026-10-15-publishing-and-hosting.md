@@ -90,7 +90,7 @@ Adding another stream later is one more instantiation.
 - The `build` job packages the verified merged site into `cdk-docs-site.zip`
   (`scripts/package-site.sh`) and uploads it as the `docs-site` artifact. The
   zip name is a contract between the packaging step and the component's
-  `artifactPath`. Packaging after
+  `artifactPath`; both read one constant in `.projenrc.ts`. Packaging after
   verification means S3 never receives an unverified site.
 - **Two-step OIDC role chaining.** GitHub's OIDC token assumes the account role
   (`vars.AWS_ROLE_TO_ASSUME_FOR_ACCOUNT`); the publishing role
