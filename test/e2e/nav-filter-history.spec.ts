@@ -7,7 +7,7 @@ import { QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
 const HISTORY_KEY = 'cdk-docs-explorer-filter-history';
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const SCHEMES = ['light', 'dark'] as const;
-const HINT = 'Filter (⇅ for history)';
+const HINT = 'Filter';
 const PLAIN = 'Filter navigation…';
 
 interface OpenOptions {
@@ -47,6 +47,7 @@ async function open(page: Page, { scheme = 'light', history, path = TOPIC_PAGE, 
 
 const input = (page: Page) => page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
 const stored = (page: Page) => page.evaluate((key) => window.localStorage.getItem(key), HISTORY_KEY);
+const historyHint = (page: Page) => page.locator('.nav-filter-history-hint');
 const announcement = (page: Page) => page.locator('.nav-filter-box [aria-live="polite"]');
 
 // Somewhere to click that is not a control: the page title.
@@ -176,6 +177,51 @@ for (const scheme of SCHEMES) {
       expect(await input(page).evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([6, 6]);
     });
 
+    test('the history hint shows in the empty box, gives way to the clear button, and a press focuses the input', async ({ page }) => {
+      await open(page, { scheme, history: ['Bucket'] });
+      await expect(input(page)).toHaveAttribute('placeholder', HINT);
+      await expect(historyHint(page)).toHaveText('for history');
+      await expect(historyHint(page)).toHaveAttribute('aria-hidden', 'true');
+      await expect(historyHint(page).locator('.glyph-history')).toHaveCSS('width', '16px');
+      const color = await page.locator('.nav-filter-box').evaluate((box) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--vp-c-text-3)';
+        box.append(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      });
+      await expect(historyHint(page)).toHaveCSS('color', color);
+
+      await historyHint(page).click({ force: true });
+      await expect(input(page)).toBeFocused();
+
+      await input(page).press('Q');
+      await expect(historyHint(page)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Clear filter' })).toBeVisible();
+      await page.getByRole('button', { name: 'Clear filter' }).click();
+      await expect(historyHint(page)).toBeVisible();
+    });
+
+    test('typing or Escape during a recall ends it, so the next Up starts from the newest entry', async ({ page }) => {
+      await open(page, { scheme, history: ['Bucket', 'Queue'] });
+      await input(page).focus();
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Bucket');
+      await input(page).press('x');
+      await expect(input(page)).toHaveValue('Bucketx');
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Bucket');
+      await input(page).press('ArrowDown');
+      await expect(input(page)).toHaveValue('Bucketx');
+
+      await input(page).press('ArrowUp');
+      await input(page).press('Escape');
+      await expect(input(page)).toHaveValue('');
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Bucket');
+    });
+
     test('leaving the box ends a recall, so the next Up reads the history again', async ({ page }) => {
       await open(page, { scheme, history: ['Bucket', 'Queue'] });
       await input(page).focus();
@@ -202,6 +248,7 @@ for (const scheme of SCHEMES) {
     test('with no history the placeholder is plain and Up leaves the text', async ({ page }) => {
       await open(page, { scheme });
       await expect(input(page)).toHaveAttribute('placeholder', PLAIN);
+      await expect(historyHint(page)).toHaveCount(0);
       await input(page).focus();
       await input(page).press('ArrowUp');
       await expect(input(page)).toHaveValue('');
@@ -221,17 +268,32 @@ for (const scheme of SCHEMES) {
   });
 }
 
-// The placeholder fits: the text is no wider than the input's content box, and the input does not scroll.
+// The placeholder fits beside the hint: the text is no wider than the input's content box, the input does not
+// scroll, and the hint starts after the input on the same line.
 async function placeholderFits(page: Page): Promise<void> {
   const fit = await input(page).evaluate((el: HTMLInputElement) => {
     const style = getComputedStyle(el);
     const ctx = document.createElement('canvas').getContext('2d')!;
     ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const content = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    return { text: ctx.measureText(el.placeholder).width, content, scroll: el.scrollWidth, client: el.clientWidth };
+    const hint = el.parentElement!.querySelector('.nav-filter-history-hint')!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return {
+      text: ctx.measureText(el.placeholder).width,
+      content,
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+      inputRight: box.right,
+      hintLeft: hint.left,
+      hintLines: el.parentElement!.querySelector('.nav-filter-history-hint span:last-child')!.getClientRects().length,
+      sameLine: Math.abs(hint.top + hint.height / 2 - (box.top + box.height / 2)) < 1,
+    };
   });
   expect(fit.text).toBeLessThanOrEqual(fit.content);
   expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+  expect(fit.hintLeft).toBeGreaterThanOrEqual(fit.inputRight);
+  expect(fit.hintLines).toBe(1);
+  expect(fit.sameLine).toBe(true);
 }
 
 test.describe('filter history hint at 1280', () => {
@@ -246,6 +308,7 @@ test.describe('filter history hint at 1280', () => {
   test('a device with no fine pointer keeps the plain placeholder even with history', async ({ page }) => {
     await open(page, { history: ['Queue'], noFinePointer: true });
     await expect(input(page)).toHaveAttribute('placeholder', PLAIN);
+    await expect(historyHint(page)).toHaveCount(0);
   });
 });
 

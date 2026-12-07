@@ -115,11 +115,10 @@ describe('Up and Down through the filter history', () => {
     expect(stepHistory(['Bucket'], undefined, 'Bucket', 'up')).toBeUndefined();
   });
 
-  test('after a recall ends, the next Up starts from the newest entry again', () => {
+  test('a step with no recall in progress starts from the newest entry and keeps the text as the draft', () => {
     const first = stepHistory(history, undefined, '', 'up')!;
     const second = stepHistory(history, first.nav, first.text, 'up')!;
     expect(second.text).toBe('Queue');
-    // Typing ends the recall: the box is back on live text, with no position kept.
     const again = stepHistory(history, undefined, 'QueueP', 'up')!;
     expect(again.text).toBe('Bucket');
     expect(again.nav?.draft).toBe('QueueP');

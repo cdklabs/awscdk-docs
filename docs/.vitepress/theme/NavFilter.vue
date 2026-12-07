@@ -34,15 +34,24 @@ onBeforeUnmount(() => {
 // Filter history: the filters the reader acted on, recalled with Up and Down. A filter is recorded when the reader
 // acts on it (Enter opens a match, the box loses focus, the page is hidden), never while typing, so half-typed words
 // never enter the list. The count drives the hint and the description; both appear only once there is something to
-// recall, and the arrow hint only where a fine pointer suggests a keyboard with arrow keys.
+// recall, and the visible hint only where a fine pointer suggests a keyboard with arrow keys.
 const historyCount = ref(0);
 const finePointer = ref(false);
 const historyNav = ref<HistoryNav | undefined>(undefined);
 const historyAnnouncement = ref("");
 const hasHistory = computed(() => mounted.value && historyCount.value > 0);
-const placeholder = computed(() =>
-  hasHistory.value && finePointer.value ? "Filter (⇅ for history)" : "Filter navigation…",
-);
+const showsHistoryHint = computed(() => hasHistory.value && finePointer.value);
+// With the hint at the box's right end, the placeholder shortens to `Filter` so the two share one line.
+const placeholder = computed(() => (showsHistoryHint.value ? "Filter" : "Filter navigation…"));
+
+// The hint and the box padding are not controls: a press there focuses the input, and keeps focus in it when it
+// already has it, so it is not a loss of focus that records the filter.
+function onBoxMousedown(e: MouseEvent) {
+  if (e.target === e.currentTarget) {
+    e.preventDefault();
+    inputEl.value?.focus();
+  }
+}
 
 function record(text: string) {
   if (isFilterActive(text)) {
@@ -226,7 +235,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <div class="nav-filter">
     <div class="nav-filter-row">
-      <div class="nav-filter-box">
+      <div class="nav-filter-box" @mousedown="onBoxMousedown">
         <span class="glyph glyph-search nav-filter-icon" aria-hidden="true" />
         <input
           ref="inputEl"
@@ -241,7 +250,7 @@ function onKeydown(e: KeyboardEvent) {
           @input="endRecall"
           @keydown="onKeydown"
         />
-        <!-- The arrow in the placeholder is not read well, so the description says it in words. -->
+        <!-- The visible hint is hidden from screen readers, so the description says it in words. -->
         <span v-if="hasHistory" id="nav-filter-history-help" class="nav-filter-visually-hidden">Use Up and Down arrows for filter history</span>
         <!-- Each recall, as "<entry>, <n> of <total>": a value that script sets in a focused input is not reliably
              read. Mounted empty, like the result line, so the first announcement is read. -->
@@ -249,6 +258,12 @@ function onKeydown(e: KeyboardEvent) {
         <!-- Rendered only while the input has a value (v-if), so the hidden
              control is never announced or tab-reachable when empty. The press keeps focus in the input, so clearing
              is not a loss of focus and does not record the text the reader gave up. -->
+        <!-- The history hint takes the clear button's slot while the box is empty. Not a control: clicks pass
+             through to the box, which focuses the input. -->
+        <span v-if="showsHistoryHint && query.length === 0" class="nav-filter-history-hint" aria-hidden="true">
+          <span class="glyph glyph-history nav-filter-history-glyph" />
+          <span>for history</span>
+        </span>
         <button
           v-if="query.length > 0"
           class="nav-filter-clear"
@@ -502,6 +517,25 @@ function onKeydown(e: KeyboardEvent) {
 .nav-filter-clear-glyph {
   width: 14px;
   height: 14px;
+}
+
+/* Same color as the clear button whose slot it takes. */
+.nav-filter-history-hint {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  color: var(--vp-c-text-3);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.nav-filter-history-glyph {
+  width: 16px;
+  height: 16px;
 }
 
 .nav-filter-visually-hidden {
