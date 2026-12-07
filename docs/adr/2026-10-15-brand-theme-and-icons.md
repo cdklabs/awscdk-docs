@@ -130,9 +130,12 @@ The four home-page feature cards use `lucide-static` glyphs — `book-open`,
 generic concept icons owned by no brand, distinct from the chrome marks above.
 `docs/index.md` names each as a `lucide:<name>` token in `features[].icon`
 frontmatter, and a `transformPageData` hook in `config.mts`
-(`resolveLucideIcon` in `feature-icons.ts`) resolves the token to an inline SVG
-string at build time, rewriting the stroke to `stroke-width="1.5"`,
-`aria-hidden="true"`, and `currentColor`. The rendered value must be inline
+(`resolveLucideIcon` in `feature-icons.ts`) resolves the token at build time to
+the library's own `<svg>` element from its icon file, root attributes and
+shapes as shipped, adding only `aria-hidden="true"`. The site does not build
+its own wrapper. Site styling (size, brand tint, a lighter decorative stroke)
+lives in CSS, which overrides lucide's presentation attributes, and the
+glyph paints with lucide's `currentColor`. The rendered value must be inline
 markup because VitePress reads `features[].icon` from frontmatter (which cannot
 `import`); the icon must be a plain string, not `{ svg }`, since VitePress
 routes an object icon to `VPImage`, which renders an empty slot. An unknown
@@ -149,7 +152,8 @@ visual review.
 - Rejected: a Vue component importing `?raw` (gives up native `VPFeatures`
   layout); `<img>` from generated `docs/public/` SVGs (cannot inherit
   `currentColor`, needs light/dark pairs and extra requests against the
-  Lighthouse budget).
+  Lighthouse budget); the package's JS string exports (the same markup, but
+  keyed by a PascalCase name the token would have to be mapped to).
 
 ### Monochrome UI glyphs as CSS masks
 
