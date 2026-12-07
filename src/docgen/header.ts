@@ -49,9 +49,10 @@ const JOIN = '<span class="breadcrumb-dot">.</span><wbr>';
  * hyphens inside `aws-cdk-lib`, which are otherwise its only natural break points. `<wbr>` is an empty element:
  * it adds nothing to a selection or to `innerText`, so the copied FQN is unchanged.
  *
- * The bar holds the trail alone: every API page, type or overview, carries a chip row under its H1, and the page
- * actions sit there. Over-long trails collapse their middle segments: the labels stay in the DOM as text, so a
- * selection still copies the whole FQN, and CSS paints the ellipsis in their place.
+ * The bar holds the trail alone: every page with a breadcrumb, a type page or a module or package overview,
+ * carries a chip row under its H1, and the page actions sit there. Over-long trails collapse their middle
+ * segments: the labels stay in the DOM as text, so a selection still copies the whole FQN, and CSS paints the
+ * ellipsis in their place.
  */
 export function renderBreadcrumb(segments: readonly BreadcrumbSegment[]): string[] {
   if (segments.length === 0) {

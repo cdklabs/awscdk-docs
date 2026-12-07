@@ -175,10 +175,16 @@ would restyle the hand-written pages too.
   gives about +12.9 MiB of HTML, +7.8 MiB of full chunks and -11.2 MiB of lean
   chunks, that last figure an upper bound: no fixture page carries an `Added in`
   badge, and a page that does still loads `<Badge>`. The 738 overviews
-  now carry the block too, which these figures leave out: it is 360 B of
-  built HTML on the `aws_sqs` overview, so about +0.25 MiB of HTML over the
-  corpus. Their page chunks were not measured, and the lean-chunk offset does
-  not apply to them, because an overview never loaded `<Badge>`. The
+  now carry the block too, which these figures leave out. Measured base
+  `477defb` against `27e91c3` on the baseline fixture with the same chain
+  (`docs:generate`, `scripts/e2e-fixture-prune.cjs`, `vitepress build docs`;
+  98 built HTML pages both times), net of the empty `breadcrumb-fav` span
+  that the same change drops from every breadcrumb: the `aws_sqs` overview
+  goes 185,875 to 186,189 B (+314) and `aws_sqs.Queue` 185,535 to
+  185,492 B (-43). Over the corpus that is about +0.22 MiB for the overviews
+  and -1.20 MiB for the type pages, so about -0.98 MiB of HTML net. Page
+  chunks were not measured for this step, and the lean-chunk offset does not
+  apply to overviews, because an overview never loaded `<Badge>`. The
   zip is deliberately not extrapolated, because a
   repeated block's compression ratio does not scale linearly, so the fixture
   figure is the measurement and the deployed zip is what `package-site.sh`
