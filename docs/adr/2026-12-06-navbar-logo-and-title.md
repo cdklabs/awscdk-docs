@@ -33,6 +33,14 @@ draws a visible border.
   additions to its root element and none to its shapes: the `viewBox`
   attribute name is written in XML case, so the file is a valid SVG on its
   own, and the root has the id `aws-logo`, so a page can reference it.
+  (Amended 2026-12-07: the source is now the two official files the
+  maintainer supplied, `AWS_Logo_Primary_RGB_2c_Black` and
+  `AWS_Logo_Primary_RGB_2c_White`, stored byte for byte as
+  `docs/public/aws-logo-light.svg` and `docs/public/aws-logo-dark.svg`. Each
+  is 400 x 250 and holds the logo with its own clear space and no background.
+  The image is drawn at 88 x 55px, where the logo's shapes are 56.3 x 35px:
+  still the guide's height. See "Two files through `themeConfig.logo`"
+  below.)
 - **Trademark.** The logo is an AWS trademark. It is used and stored here with
   the approval of the project maintainer, recorded because a later contributor
   cannot re-derive it from the repository. Under the AWS Trademark Guidelines
@@ -45,6 +53,35 @@ draws a visible border.
   keeps the file's `#FF6200` in both. There is no second file and no CSS
   filter; the browser fetches the one file once and caches it.
   `themeConfig.logo` is unset and the gray file is removed.
+  (Amended 2026-12-07: superseded by the next point. The referenced file,
+  `site-logo.ts` and the `<svg><use>` markup are removed.)
+- **Two files through `themeConfig.logo`.** (Added 2026-12-07.)
+  `themeConfig.logo` names a light-mode and a dark-mode file. VitePress
+  renders one `<img>` for each, shows the one for the color mode, and adds the
+  site base to both paths. The one-file version needed code of this theme for
+  that: a helper that built the reference and added the base, and a unit test
+  for it, because the browser tests serve the site at the domain root and
+  cannot see a missing base. A review asked for a further check on the
+  deployed build. With the stock option there is no reference of this theme
+  to check. Each file carries its own wordmark color, black and white, so
+  nothing in the page sets a color and there is still no CSS filter. The
+  files are stored as supplied. The cost is two files to replace together
+  when AWS changes the logo, and two requests on a cold load.
+- **Size and place with the files' clear space.** (Added 2026-12-07.) At
+  88 x 55px the files' clear space is 15.8px left of the logo and 15.9px
+  right of it. The image's margins take that back (`-15.75px` left, `0.25px`
+  right), so the logo starts where the home link starts and the label follows
+  16px after it, as before. Where the logo stands alone the right margin is
+  `-15.75px`, and at 768-959px it is `-3.75px`, which leaves the 12px of the
+  clear-space point below. The logo's shapes are 0.2px narrower than the
+  earlier file's at the same height; the official files' ratio decides.
+- **Forced colors.** (Added 2026-12-07.) Forced colors paints the bar in the
+  system canvas color whatever the site's color mode is, and it does not
+  repaint an image. So in forced colors the file follows the canvas, not the
+  site's mode: the dark-mode file on a dark canvas and the light-mode file on
+  a light one (`prefers-color-scheme` reports the canvas there). The earlier
+  wordmark took the system text color through `currentColor`; an image
+  cannot, and this keeps it readable.
 - **Not inline.** The logo was first rendered inline in every page, which
   needs no request. That was rejected on measurement; the figures are under
   Consequences.
@@ -52,7 +89,9 @@ draws a visible border.
   inside the named home link. The link's hidden name is "AWS CDK Reference":
   it says the logo's word once, so the name contains the text a reader sees
   when the logo stands alone, and a voice command that reads the logo finds the
-  link (WCAG 2.5.3, Label in Name).
+  link (WCAG 2.5.3, Label in Name). (Amended 2026-12-07: the logo is now an
+  image with an empty `alt`, which hides it the same way. `themeConfig.logo`
+  sets no `alt`, and VitePress then writes an empty one.)
 - **Clear space.** The title starts 16px after the logo, and no other part of
   the row is nearer than 16px. At 768-959px the language tabs follow the logo
   directly, 4px after the title lane, so the logo keeps a 12px margin there
@@ -103,7 +142,12 @@ draws a visible border.
   deployed page carries 8 bytes more, for the `/cdk/api/` base in the
   reference. That is the gross markup, not the change against the gray logo's
   `<img>`. The 6,352-byte file is one request on a cold load, as the gray logo
-  was, and the logo paints when that file has arrived.
+  was, and the logo paints when that file has arrived. (Amended 2026-12-07:
+  with `themeConfig.logo` each page carries two `<img>` elements, 154 bytes
+  together in the home page of the browser-test fixture build, 170 with the
+  markers Vue writes between them. The two files are 2,533 and 2,587 bytes,
+  5,120 together. A browser requests both on a cold load, also the one the
+  color mode hides.)
 - Why the logo is not inline. The first version of this change put the file's
   6,338 bytes into every page's HTML. The `build-docs` workflow builds the
   full site of 30,093 pages and `scripts/package-site.sh` zips it; the sizes
@@ -126,8 +170,19 @@ draws a visible border.
   other changes of this decision, so the figure is their sum.
 - The two wordmark colors are fixed values, not theme tokens. They assume the
   bar's current backgrounds, `#ffffff` and `#161d26`, and need a second look if
-  those change.
+  those change. (Amended 2026-12-07: the colors are now the files' own, black
+  in the light-mode file and white in the dark-mode file. The light-mode
+  wordmark was `#161d26` before. The same second look applies.)
 - A newer logo from AWS is one file replaced. Its `currentColor` wordmark,
   the id on its root and the 57 x 35px box are what the component, the CSS and
   the tests rely on. The file name carries no content hash, so a browser may
-  show the earlier file until its cached copy expires.
+  show the earlier file until its cached copy expires. (Amended 2026-12-07: a
+  newer logo is two files replaced together. The CSS relies on the 400 x 250
+  box and on where the shapes sit in it: the image size and its margins come
+  from those. A browser test measures the shapes in the served file, so a
+  file with other clear space fails it. The cache note still holds.)
+- The site base on the logo's path is VitePress's to add. This theme has no
+  logo reference of its own, and no test or deploy check for one.
+- In forced colors the logo follows the system canvas, not the site's color
+  mode. On a canvas that is neither clearly light nor dark the browser still
+  reports one of the two, and the file for that one shows.

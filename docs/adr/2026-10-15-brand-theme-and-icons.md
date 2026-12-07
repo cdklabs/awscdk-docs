@@ -28,9 +28,10 @@ readable, are recorded in [Cloudscape palette](./2026-11-20-cloudscape-palette.m
 
 *Superseded for the asset and its color — see
 [navbar logo and title](./2026-12-06-navbar-logo-and-title.md): the bar now
-shows the two-color AWS logo from the one file `docs/public/aws-logo.svg`,
-which each page references, with no `themeConfig.logo` and no dark-mode
-filter. The next paragraph records the earlier gray asset.*
+shows the two-color AWS logo through `themeConfig.logo`, from one supplied
+file per color mode (`docs/public/aws-logo-light.svg` and
+`docs/public/aws-logo-dark.svg`), with no dark-mode filter. The next paragraph
+records the earlier gray asset.*
 
 The navbar carries the AWS company logo, matching the reference documentation,
 rather than a per-product CDK icon. `themeConfig.logo` uses the single
@@ -202,8 +203,8 @@ cannot affect the gate.
   the home-link naming rule is superseded by
   [navbar title lockup](./2026-10-23-navbar-title-lockup.md).
 - One ~4 KB logo SVG is committed under the theme and fetched once per cold
-  load. *Superseded for the file — it is now the two-color
-  `docs/public/aws-logo.svg`, about 6 KB, still fetched once per cold load; see
+  load. *Superseded for the file — it is now two two-color files, one per
+  color mode, about 2.5 KB each, both fetched on a cold load; see
   [navbar logo and title](./2026-12-06-navbar-logo-and-title.md).*
 - Removing inline chrome `<svg>` cuts a construct page from 16 inline SVG to 1
   and the home page from 19 to 5 (the Lucide icons plus VitePress's search

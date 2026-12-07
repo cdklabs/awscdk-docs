@@ -181,24 +181,44 @@
   border-radius: 4px;
 }
 
-/* The two-color AWS logo is one SVG file, referenced in a 57 x 35px box: the
- * developer guide's 35px height, and the width the logo's own ratio gives. The
- * wordmark takes this color through `currentColor`; the smile keeps the fill
- * the file supplies. Sixteen pixels of clear space separate it from the title. */
-.nav-site-logo {
-  display: flex;
+/* The two-color AWS logo is the `themeConfig.logo` image, one supplied file
+ * per color mode. Each file is 400 x 250 and holds the logo with clear space
+ * around it. At 88 x 55px the logo itself is 56.3 x 35px, the developer
+ * guide's height, with 15.8px of the file's clear space on its left and 15.9px
+ * on its right. The margins take that space back, so the logo starts where the
+ * link starts and the title follows 16px after it. The image is wider than
+ * the link where the logo stands alone, so the stock `max-width: 100%` is off.
+ * `.title` in the selector outranks the stock logo rule. */
+.VPNavBarTitle .title .logo {
   flex-shrink: 0;
-  margin-right: 16px;
-  color: #161d26;
+  width: 88px;
+  max-width: none;
+  height: 55px;
+  margin: 0 0.25px 0 -15.75px;
 }
 
-.dark .nav-site-logo {
-  color: #ffffff;
+/* Forced colors paints the bar in the system canvas color whatever the site's
+ * color mode is, so the file follows the canvas: the dark-mode file on a dark
+ * canvas, the light-mode file on a light one. `!important` outranks the stock
+ * rules that hide one file per color mode. */
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  .VPNavBarTitle .title .logo.dark {
+    display: inline !important;
+  }
+
+  .VPNavBarTitle .title .logo.light {
+    display: none !important;
+  }
 }
 
-.nav-site-logo svg {
-  width: 57px;
-  height: 35px;
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  .VPNavBarTitle .title .logo.light {
+    display: inline !important;
+  }
+
+  .VPNavBarTitle .title .logo.dark {
+    display: none !important;
+  }
 }
 
 /* One stable accessible name remains in the link while the painted title
@@ -528,8 +548,9 @@
     display: none;
   }
 
-  .nav-site-logo {
-    margin-right: 0;
+  /* The logo stands alone, so the link ends where the logo does. */
+  .VPNavBarTitle .title .logo {
+    margin-right: -15.75px;
   }
 }
 
@@ -560,11 +581,12 @@
     display: none;
   }
 
-  /* The tabs start 4px after the title lane, so 12px more keep the logo's
-   * 16px of clear space. The nav links pay for it: see the 768-1023px
-   * nav-link padding under "Fitting the tabs in one row". */
-  .nav-site-logo {
-    margin-right: 12px;
+  /* The tabs start 4px after the title lane, so 12px after the logo keep its
+   * 16px of clear space: the file's own 15.9px less this margin. The nav links
+   * pay for it: see the 768-1023px nav-link padding under "Fitting the tabs in
+   * one row". */
+  .VPNavBarTitle .title .logo {
+    margin-right: -3.75px;
   }
 }
 

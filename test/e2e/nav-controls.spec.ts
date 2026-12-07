@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SKILLS_PAGE, TOPIC_PAGE } from './fixture.js';
+import { navLogo, navLogoArtBox } from './nav-logo.js';
 
 // Navbar layout: the language slider takes the leading slot, the search box
 // is centered in the nav row, and the two tri-state theme groups sit behind
@@ -228,7 +229,7 @@ test.describe('navbar layout', () => {
         // The name carries the word the logo shows, so it matches what is painted when the logo stands alone.
         await expect(title).toHaveAccessibleName('AWS CDK Reference');
         await expect(title).toHaveAttribute('href', '/');
-        await expect(title.locator('.nav-site-logo svg')).toBeVisible();
+        await expect(navLogo(page)).toHaveCount(1);
         await expect(label).toHaveText('CDK Reference');
         // Only the painted label drops the word: the tab title, which shows no logo, keeps it.
         await expect(page).toHaveTitle(/(^|\| )AWS CDK Reference$/);
@@ -243,7 +244,7 @@ test.describe('navbar layout', () => {
           await expect(label).toBeHidden();
         }
         // Exactly one painted label sits beside the logo.
-        await expect(title.locator('span[aria-hidden="true"]:not(.nav-site-logo)')).toHaveCount(1);
+        await expect(title.locator('span[aria-hidden="true"]')).toHaveCount(1);
 
         const visibleTextClips = await title.evaluate((element) =>
           [...element.querySelectorAll<HTMLElement>('.nav-site-title-full')]
@@ -254,8 +255,8 @@ test.describe('navbar layout', () => {
 
         const titleBox = (await title.boundingBox())!;
         // The link clips what leaves it, so the logo is whole only while it sits inside the link.
-        const logoBox = (await title.locator('.nav-site-logo svg').boundingBox())!;
-        expect(logoBox.width, `logo width at ${width}px`).toBeCloseTo(57, 0);
+        const logoBox = await navLogoArtBox(page);
+        expect(logoBox.width, `logo width at ${width}px`).toBeCloseTo(56, 0);
         expect(logoBox.x, `logo left edge at ${width}px`).toBeGreaterThanOrEqual(titleBox.x - 0.5);
         expect(logoBox.x + logoBox.width, `logo right edge at ${width}px`).toBeLessThanOrEqual(
           titleBox.x + titleBox.width + 0.5,
@@ -887,7 +888,7 @@ test.describe('navbar geometry is page-independent', () => {
     }
 
     const title = page.locator('.VPNavBarTitle > a.title');
-    const logoBox = (await title.locator('.nav-site-logo svg').boundingBox())!;
+    const logoBox = await navLogoArtBox(page);
     const labelBox = (await title.locator('.nav-site-title-full').boundingBox())!;
     expect(labelBox.x - (logoBox.x + logoBox.width)).toBeCloseTo(16, 0);
 
