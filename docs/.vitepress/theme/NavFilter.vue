@@ -33,8 +33,9 @@ onBeforeUnmount(() => {
 
 // Filter history: the filters the reader acted on, recalled with Up and Down. A filter is recorded when the reader
 // acts on it (Enter opens a match, the box loses focus, the page is hidden), never on a key press or a pause. Any move
-// of focus out of the box records, a move to Filter settings included. The count drives the hint and the description; both appear only once there is something to
-// recall, and the visible hint only where a fine pointer suggests a keyboard with arrow keys.
+// of focus out of the box records, a move to Filter settings included. The count drives the hint and the description;
+// both appear only once there is something to recall, and the visible hint only where a fine pointer suggests a
+// keyboard with arrow keys.
 const historyCount = ref(0);
 const finePointer = ref(false);
 const historyNav = ref<HistoryNav | undefined>(undefined);

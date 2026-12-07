@@ -172,6 +172,8 @@ for (const scheme of SCHEMES) {
       await expect(input(page)).toHaveValue('Queue');
       await input(page).press('ArrowUp');
       await expect(input(page)).toHaveValue('Queue');
+      // During a recall, Up at the oldest entry is swallowed: the caret stays at the end.
+      expect(await input(page).evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(5);
 
       await input(page).press('ArrowDown');
       await expect(input(page)).toHaveValue('Bucket');
@@ -209,6 +211,10 @@ for (const scheme of SCHEMES) {
       await expect(historyHint(page)).toHaveCSS('color', color);
 
       await historyHint(page).click({ force: true });
+      await expect(input(page)).toBeFocused();
+      // A press on the magnifier also falls through to the box.
+      await clickAway(page);
+      await page.locator('.nav-filter-icon').click({ force: true });
       await expect(input(page)).toBeFocused();
 
       await input(page).press('Q');
@@ -331,6 +337,18 @@ test.describe('filter history hint in the drawer', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
   test('the hint fits the drawer at 375', async ({ page }) => {
+    await open(page, { history: ['Queue'], path: QUEUE_PAGE });
+    await page.locator('.VPLocalNav button.menu').click();
+    await expect(input(page)).toBeVisible();
+    await expect(input(page)).toHaveAttribute('placeholder', HINT);
+    await placeholderFits(page);
+  });
+});
+
+test.describe('filter history hint in the drawer at 320', () => {
+  test.use({ viewport: { width: 320, height: 760 } });
+
+  test('the hint fits the drawer at 320', async ({ page }) => {
     await open(page, { history: ['Queue'], path: QUEUE_PAGE });
     await page.locator('.VPLocalNav button.menu').click();
     await expect(input(page)).toBeVisible();
