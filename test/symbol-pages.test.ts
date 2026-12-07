@@ -3,10 +3,19 @@ import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import * as spec from '@jsii/spec';
 import { toAgentMarkdown } from '../src/docgen/agent-markdown.js';
-import { buildTypeIndex, TypeIndex } from '../src/docgen/constructs.js';
+import { buildTypeIndex, renderConstructPage, TypeIndex } from '../src/docgen/constructs.js';
 import { generateDocs, loadAssembly as loadCachedAssembly } from '../src/docgen/index.js';
 import { renderExtendsBar } from '../src/docgen/layout.js';
-import { buildUsageIndex, classMethods, classProperties, renderClassPage, renderInterfacePage, renderStructPage, UsageIndex } from '../src/docgen/symbols.js';
+import {
+  buildUsageIndex,
+  classMethods,
+  classProperties,
+  renderClassPage,
+  renderEnumPage,
+  renderInterfacePage,
+  renderStructPage,
+  UsageIndex,
+} from '../src/docgen/symbols.js';
 
 // Twins carry absolute site links; a fixed site URL keeps these expectations independent of DOCS_SITE_URL.
 const SITE_URL = 'https://docs.example.com/cdk/api/';
@@ -1051,8 +1060,6 @@ describe('symbol page generation', () => {
     const usage = buildUsageIndex(index);
     const duration = index.get('aws-cdk-lib.Duration')!.type as spec.ClassType;
     const page = renderClassPage({ type: duration, assembly, index, usage, linkFor, languages: ['ts', 'python', 'go'], emitExamples: false });
-    // A class page carries its Import section even when examples are off.
-    expect(page).toContain('\n## Import {#import}\n');
     const row = page.match(/<div class="chain-row" id="returned-by">(.*?)<\/div>/)![1];
     // An instance method keeps the dot in every language, so the owner and the separator are emitted once and
     // only the member name varies.
@@ -1095,5 +1102,49 @@ describe('symbol page generation', () => {
     expect(links).toBeLessThan(10);
     expect(entries).toBeGreaterThan(links);
     expect(argumentIn).toContain('Duration.minus');
+  });
+});
+
+describe('Import section with examples off', () => {
+  const linkFor = (fqn: string) => `/v2/docs/${fqn}`;
+  const languages = ['ts', 'python'] as const;
+  let assembly: spec.Assembly;
+  let index: TypeIndex;
+  let usage: UsageIndex;
+
+  beforeAll(() => {
+    assembly = loadAssembly('aws-cdk-lib');
+    index = buildTypeIndex([assembly, loadAssembly('constructs')]);
+    usage = buildUsageIndex(index);
+  });
+
+  const typeOf = <T extends spec.Type>(fqn: string) => index.get(fqn)!.type as T;
+  const pages: Array<[string, () => string]> = [
+    ['construct', () => renderConstructPage({
+      type: typeOf<spec.ClassType>('aws-cdk-lib.aws_s3.Bucket'), assembly, index, linkFor,
+      languages: [...languages], emitExamples: false,
+    })],
+    ['class', () => renderClassPage({
+      type: typeOf<spec.ClassType>('aws-cdk-lib.Duration'), assembly, index, usage, linkFor,
+      languages: [...languages], emitExamples: false,
+    })],
+    ['struct', () => renderStructPage({
+      type: typeOf<spec.InterfaceType>('aws-cdk-lib.aws_s3.BucketProps'), assembly, index, usage, linkFor,
+      languages: [...languages], emitExamples: false,
+    })],
+    ['interface', () => renderInterfacePage({
+      type: typeOf<spec.InterfaceType>('aws-cdk-lib.aws_s3.IBucket'), assembly, index, usage, linkFor,
+      languages: [...languages], emitExamples: false,
+    })],
+    ['enum', () => renderEnumPage({
+      type: typeOf<spec.EnumType>('aws-cdk-lib.aws_s3.BucketEncryption'), assembly, index, usage, linkFor,
+      languages: [...languages], emitExamples: false,
+    })],
+  ];
+
+  test.each(pages)('the %s page carries the Import section when examples are off', (_kind, render) => {
+    const page = render();
+    expect(page).not.toContain('\n## Example {#example}');
+    expect(page).toContain('\n## Import {#import}\n');
   });
 });
