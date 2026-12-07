@@ -35,7 +35,7 @@ import {
   updateLedger,
   writeLedger,
 } from './history.js';
-import { LANGUAGES, Language, LanguageMeta, sidebarModuleLabels } from './languages.js';
+import { LANGUAGES, Language, LanguageMeta, setPackageExports, sidebarModuleLabels } from './languages.js';
 import { breakableTypeName } from './layout.js';
 import { API_ROOT, assemblyDocId, moduleReadmeLink, typePageLink } from './links.js';
 import { LlmsTxtEntry, renderLlmsTxt, titleOf } from './llms-txt.js';
@@ -235,12 +235,36 @@ function resolveLanguages(config: DocgenConfig, options: GenerateOptions): Langu
  */
 const assemblyCache = new Map<string, spec.Assembly>();
 
+/**
+ * The `exports` keys of the npm package in a module directory (`.`, `./aws-s3`, ...), or undefined when its
+ * package.json is missing or declares no object-form `exports`. TypeScript imports use them to name a path the
+ * package really exports.
+ */
+function packageExportKeys(moduleDir: string): string[] | undefined {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(moduleDir, 'package.json'), 'utf8')) as {
+      exports?: unknown;
+    };
+    const exportsField = manifest.exports;
+    if (exportsField && typeof exportsField === 'object' && !Array.isArray(exportsField)) {
+      return Object.keys(exportsField).filter((k) => k.startsWith('.'));
+    }
+  } catch {
+    // No readable manifest: imports fall back to the hyphenated path.
+  }
+  return undefined;
+}
+
 /** Load (and cache) a single jsii assembly from a directory. */
 export function loadAssembly(assemblyDir: string): spec.Assembly {
   const key = path.resolve(assemblyDir);
   let assembly = assemblyCache.get(key);
   if (assembly === undefined) {
     assembly = spec.loadAssemblyFromPath(key, false, [...spec.ALL_SPEC_FEATURES]);
+    const exportKeys = packageExportKeys(key);
+    if (exportKeys) {
+      setPackageExports(assembly, exportKeys);
+    }
     assemblyCache.set(key, assembly);
   }
   return assembly;

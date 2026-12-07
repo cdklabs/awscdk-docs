@@ -9,6 +9,7 @@ import {
   Language,
   translateImport,
   translateModuleName,
+  typescriptTypeReference,
 } from './languages.js';
 import { pageHref } from './links.js';
 import { RosettaTablet } from './rosetta.js';
@@ -223,7 +224,7 @@ function instantiation(
   const args = callArgs(type, lang, construct).join(', ');
   switch (lang) {
     case 'ts':
-      return `const ${varName} = new ${name}(${args});`;
+      return `const ${varName} = new ${typescriptTypeReference(type.fqn, assembly)}(${args});`;
     case 'python':
       return `${varName} = ${name}(${args})`;
     case 'java':
@@ -492,5 +493,24 @@ export function exampleSection(
         : translatedCode(lang) ?? generatedExample(type, assembly, lang, options);
       return fence(code, lang);
     }, { hydrated: true }),
+  ];
+}
+
+/**
+ * The `## Import` section for a type page: the import line of the type in each enabled language, one code block
+ * that follows the language picker like the Example section (with a single language, the bare fence). Type pages
+ * emit it right after {@link exampleSection}, so it sits before the first section that is not `Example`.
+ */
+export function importSection(type: spec.Type, assembly: spec.Assembly, languages: readonly Language[]): string[] {
+  return [
+    anchoredHeading(2, 'Import', SECTION_ANCHORS.import),
+    '',
+    // hydrated: the copy-code button on every tab, as on the Example section.
+    ...languageVariantBlocks(
+      languages,
+      (lang) => codeFence(translateImport(type.fqn, assembly, lang), FENCE_LANG[lang]),
+      { hydrated: true },
+    ),
+    '',
   ];
 }

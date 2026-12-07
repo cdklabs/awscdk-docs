@@ -700,4 +700,40 @@ describe('construct page generation', () => {
     // Non-constructs are linked to their own symbol pages
     expect(s3Page).toContain('(/v2/docs/aws-cdk-lib.aws_s3.BucketProps) <span class="type-kind">Struct</span>');
   });
+
+  // The Import section sits before the first h2 that is not Example, so its place follows the page's shape.
+  const IMPORT_HEADING = '\n## Import {#import}\n';
+  const h2At = (page: string, title: string): number => page.search(new RegExp(`\\n## ${title} \\{#`));
+
+  test.each([
+    ['aws-cdk-lib.aws_s3.Bucket', 'Example', 'Initializer', "import { Bucket } from 'aws-cdk-lib/aws-s3';"],
+    ['aws-cdk-lib.aws_s3.BucketProps', 'Example', 'Properties', "import { BucketProps } from 'aws-cdk-lib/aws-s3';"],
+    ['aws-cdk-lib.aws_s3.IBucket', undefined, 'Properties', "import { IBucket } from 'aws-cdk-lib/aws-s3';"],
+    ['aws-cdk-lib.aws_s3.BucketEncryption', 'Example', 'Members', "import { BucketEncryption } from 'aws-cdk-lib/aws-s3';"],
+  ])('%s: Import comes after %s and before %s', (fqn, before, after, line) => {
+    const page = readFileSync(join(outDir, 'docs', `${fqn}.md`), 'utf-8');
+    const importAt = page.indexOf(IMPORT_HEADING);
+    expect(importAt).toBeGreaterThan(0);
+    expect(page.indexOf(IMPORT_HEADING, importAt + 1)).toBe(-1);
+    if (before) {
+      expect(h2At(page, before)).toBeGreaterThan(0);
+      expect(h2At(page, before)).toBeLessThan(importAt);
+    } else {
+      expect(h2At(page, 'Example')).toBe(-1);
+    }
+    expect(h2At(page, after)).toBeGreaterThan(importAt);
+    // No other h2 between Import and the section after it.
+    expect(page.slice(importAt + 1, h2At(page, after))).not.toMatch(/\n## /);
+    expect(page.slice(importAt, h2At(page, after))).toContain(`\`\`\`ts\n${line}\n\`\`\``);
+  });
+
+  test('submodule overview and README pages have no Import section', () => {
+    for (const name of ['aws-cdk-lib.aws_s3-readme.md', 'aws-cdk-lib.aws_s3.md']) {
+      const file = join(outDir, 'docs', name);
+      if (existsSync(file)) {
+        expect(readFileSync(file, 'utf-8')).not.toContain(IMPORT_HEADING);
+      }
+    }
+    expect(existsSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3-readme.md'))).toBe(true);
+  });
 });

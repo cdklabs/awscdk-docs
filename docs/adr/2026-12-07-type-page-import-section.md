@@ -1,0 +1,46 @@
+# Import Section on Type Pages
+
+## Status
+
+Accepted.
+
+## Context
+
+`translateImport()` in `src/docgen/languages.ts` builds the import line of a type in each language. It fed only the
+generated Example snippets, and three of its outputs did not compile for most `aws-cdk-lib` types:
+
+- The TypeScript path used the jsii submodule name (`aws-cdk-lib/aws_s3`). The package exports it with hyphens
+  (`./aws-s3`), so Node rejects the underscored path with `ERR_PACKAGE_PATH_NOT_EXPORTED`. Some submodules, such as
+  `interfaces.aws_s3` and `aws_cloudfront.experimental`, have no export of their own at all.
+- A nested type (every `Cfn*` property type) imported its own name, which does not exist at module level in
+  TypeScript, Python or Java.
+- Go lines ended with a comment that repeated the package name, and a nested submodule that declares no Go, Java or
+  C# target (`aws_cloudfront.experimental`) got a package that does not exist.
+
+The line was also only visible inside an example, and many types (most interfaces) have none.
+
+## Decision
+
+- **The imported name is the outermost type** after the (sub)module: `CfnBucket` for
+  `aws_s3.CfnBucket.LifecycleConfigurationProperty`. C# and Go import a namespace or package and name no type.
+- **TypeScript paths come from the package's `exports`.** `loadAssembly()` reads the `exports` keys of the package it
+  loads and records them with `setPackageExports()`. The import uses the longest hyphenated prefix of the submodule
+  path that the package exports. When only a parent is exported, the line imports the next segment as a namespace
+  (`import { aws_s3 } from 'aws-cdk-lib/interfaces';`). With no known export, the hyphenated path is used.
+- **Go lines carry no comment.** A nested submodule without its own Go package name joins all of its segments with
+  the underscores removed (`awscloudfrontexperimental`).
+- **A submodule without its own Java package or C# namespace** takes its nearest parent's and appends its own name
+  (`software.amazon.awscdk.services.cloudfront.experimental`, `Amazon.CDK.AWS.CloudFront.Experimental`).
+- **Every type page has an `Import` section**: an `h2` with the anchor `#import` and one code block per language, built
+  like the Example block, so it follows the language picker and keeps its copy button on every tab. It comes right
+  after the Example section, which puts it before the first other section (`Initializer`, `Properties` or `Members`)
+  whether or not the page has an example. Overview and README pages have none.
+
+## Consequences
+
+- The Import line and the generated Example snippets come from the same function and always agree.
+- A TypeScript line for a type reached through its parent's namespace imports the namespace, so the generated
+  TypeScript example instantiates the type through it (`new experimental.EdgeFunction(...)`), and a nested class
+  through its outer type.
+- The `go get`, NuGet and Maven install lines and the aliased TypeScript form
+  (`import { aws_s3 as s3 } from 'aws-cdk-lib'`) are unchanged.

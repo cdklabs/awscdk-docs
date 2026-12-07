@@ -315,14 +315,15 @@ describe('multi-language page generation', () => {
   test('non-canonical variants are v-pre (skip render-function compile); canonical is not', () => {
     for (const name of ['constructs.Node.md', 'constructs.Construct.md']) {
       const page = readFileSync(join(outDir, 'docs', name), 'utf-8');
-      // The `## Example` and `## Initializer` sections are the HYDRATED
-      // regions: their variants are fenced code blocks whose Shiki output
-      // carries the runtime-wired copy-code button, which v-pre would ship
-      // dead on non-canonical tabs — the initializer is on the fence path too.
-      // Carve them out and assert the two regions' opposite invariants.
+      // The `## Example`, `## Import` and `## Initializer` sections are the
+      // HYDRATED regions: their variants are fenced code blocks whose Shiki
+      // output carries the runtime-wired copy-code button, which v-pre would
+      // ship dead on non-canonical tabs — import and initializer are on the
+      // fence path too. Carve them out and assert the two regions' opposite
+      // invariants.
       let inert = page;
       const hydratedSections: string[] = [];
-      for (const section of ['Example', 'Initializer']) {
+      for (const section of ['Example', 'Import', 'Initializer']) {
         const match = new RegExp(`\\n## ${section} \\{#[^}]+\\}\\n[\\s\\S]*?(?=\\n## |$)`).exec(inert);
         if (match) {
           hydratedSections.push(match[0]);

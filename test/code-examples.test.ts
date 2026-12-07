@@ -8,7 +8,7 @@ import {
   generatedExample,
   hasJavaBuilder,
 } from '../src/docgen/examples.js';
-import { generateDocs } from '../src/docgen/index.js';
+import { generateDocs, loadAssembly } from '../src/docgen/index.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -66,7 +66,7 @@ const queue: spec.ClassType = {
 describe('generated minimal instantiation snippets', () => {
   test('construct form per language: import + idiomatic scope/id call', () => {
     expect(generatedExample(queue, assembly, 'ts', { construct: true })).toBe([
-      "import { Queue } from 'aws-cdk-lib/aws_sqs';",
+      "import { Queue } from 'aws-cdk-lib/aws-sqs';",
       '',
       "const queue = new Queue(this, 'MyQueue');",
     ].join('\n'));
@@ -283,5 +283,15 @@ describe('generated pages', () => {
     const page = readFileSync(join(tsOnlyDir, 'docs', 'constructs.Construct.md'), 'utf-8');
     expect(page).not.toContain('## Example');
     expect(page).not.toContain('LanguageTabs');
+  });
+});
+
+describe('generated snippets for types reached through a parent namespace', () => {
+  test('the TypeScript snippet imports the namespace and instantiates through it', () => {
+    const cdk = loadAssembly(join(ROOT, 'node_modules', 'aws-cdk-lib'));
+    const edgeFunction = cdk.types!['aws-cdk-lib.aws_cloudfront.experimental.EdgeFunction'] as spec.ClassType;
+    const snippet = generatedExample(edgeFunction, cdk, 'ts', { construct: true });
+    expect(snippet.split('\n')[0]).toBe("import { experimental } from 'aws-cdk-lib/aws-cloudfront';");
+    expect(snippet).toContain('new experimental.EdgeFunction(this, ');
   });
 });

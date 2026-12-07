@@ -286,9 +286,97 @@ describe('import statement translation', () => {
     assembly = loadAssembly(join(ROOT, 'node_modules', 'aws-cdk-lib'));
   });
 
-  test('TypeScript imports use curly braces', () => {
+  test('TypeScript imports use curly braces and the exported hyphenated path', () => {
     const result = translateImport('aws-cdk-lib.aws_s3.Bucket', assembly, 'ts');
-    expect(result).toContain("import { Bucket } from 'aws-cdk-lib/aws_s3'");
+    expect(result).toBe("import { Bucket } from 'aws-cdk-lib/aws-s3';");
+  });
+
+  // The exact lines every language gets for each kind of type: root, plain submodule, nested type, underscored
+  // submodule name, a submodule reached through its parent's namespace, and a submodule without targets of its own.
+  const EXPECTED: Record<string, Record<Language, string>> = {
+    'aws-cdk-lib.Stack': {
+      ts: "import { Stack } from 'aws-cdk-lib';",
+      python: 'from aws_cdk import Stack',
+      java: 'import software.amazon.awscdk.Stack;',
+      dotnet: 'using Amazon.CDK;',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2"',
+    },
+    'aws-cdk-lib.aws_s3.Bucket': {
+      ts: "import { Bucket } from 'aws-cdk-lib/aws-s3';",
+      python: 'from aws_cdk.aws_s3 import Bucket',
+      java: 'import software.amazon.awscdk.services.s3.Bucket;',
+      dotnet: 'using Amazon.CDK.AWS.S3;',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2/awss3"',
+    },
+    'aws-cdk-lib.aws_s3.CfnBucket.LifecycleConfigurationProperty': {
+      ts: "import { CfnBucket } from 'aws-cdk-lib/aws-s3';",
+      python: 'from aws_cdk.aws_s3 import CfnBucket',
+      java: 'import software.amazon.awscdk.services.s3.CfnBucket;',
+      dotnet: 'using Amazon.CDK.AWS.S3;',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2/awss3"',
+    },
+    'aws-cdk-lib.aws_eks_v2.Cluster': {
+      ts: "import { Cluster } from 'aws-cdk-lib/aws-eks-v2';",
+      python: 'from aws_cdk.aws_eks_v2 import Cluster',
+      java: 'import software.amazon.awscdk.services.eks_v2.Cluster;',
+      dotnet: 'using Amazon.CDK.AWS.EKSv2;',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2/awseksv2"',
+    },
+    'aws-cdk-lib.interfaces.aws_s3.IBucketRef': {
+      ts: "import { aws_s3 } from 'aws-cdk-lib/interfaces';",
+      python: 'from aws_cdk.interfaces.aws_s3 import IBucketRef',
+      java: 'import software.amazon.awscdk.interfaces.s3.IBucketRef;',
+      dotnet: 'using Amazon.CDK.Interfaces.S3;',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2/interfacesawss3"',
+    },
+    'aws-cdk-lib.aws_cloudfront.experimental.EdgeFunction': {
+      ts: "import { experimental } from 'aws-cdk-lib/aws-cloudfront';",
+      python: 'from aws_cdk.aws_cloudfront.experimental import EdgeFunction',
+      java: 'import software.amazon.awscdk.services.cloudfront.experimental.EdgeFunction;',
+      dotnet: 'using Amazon.CDK.AWS.CloudFront.Experimental;',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2/awscloudfrontexperimental"',
+    },
+  };
+
+  test.each(Object.keys(EXPECTED))('%s imports exactly as documented in every language', (fqn) => {
+    expect(assembly.types?.[fqn]).toBeDefined();
+    for (const { id: lang } of LANGUAGES) {
+      expect(translateImport(fqn, assembly, lang)).toBe(EXPECTED[fqn][lang]);
+    }
+  });
+
+  test('every submodule: the TypeScript specifier is one the package exports', () => {
+    const exportKeys = new Set(Object.keys(
+      (JSON.parse(readFileSync(join(ROOT, 'node_modules', 'aws-cdk-lib', 'package.json'), 'utf-8')) as {
+        exports: Record<string, unknown>;
+      }).exports,
+    ));
+    const unresolved: string[] = [];
+    for (const sub of Object.keys(assembly.submodules ?? {})) {
+      const line = translateImport(`${sub}.__Probe`, assembly, 'ts');
+      const specifier = /from '([^']+)';$/.exec(line)?.[1];
+      const key = specifier === 'aws-cdk-lib' ? '.' : `./${specifier?.slice('aws-cdk-lib/'.length)}`;
+      if (!exportKeys.has(key)) {
+        unresolved.push(`${sub}: ${line}`);
+      }
+    }
+    expect(unresolved).toEqual([]);
+  });
+
+  test('every type: no import line names undefined, a nested type, or a trailing comment', () => {
+    const bad: string[] = [];
+    for (const [fqn, type] of Object.entries(assembly.types ?? {})) {
+      // A nested type sits inside another type: its parent fqn is a type too.
+      const nested = assembly.types?.[fqn.slice(0, fqn.lastIndexOf('.'))] !== undefined;
+      for (const { id: lang } of LANGUAGES) {
+        const line = translateImport(fqn, assembly, lang);
+        const importsNested = nested && new RegExp(`[{ .]${type.name}( }|;|$)`).test(line);
+        if (line.includes('undefined') || line.includes('//') || importsNested) {
+          bad.push(`${lang} ${fqn}: ${line}`);
+        }
+      }
+    }
+    expect(bad.slice(0, 10)).toEqual([]);
   });
 
   test('Python imports use from ... import', () => {
