@@ -290,9 +290,11 @@ test.describe('Copy Markdown control', () => {
           const range = document.createRange();
           range.selectNodeContents(el.firstChild ?? el);
           const box = range.getBoundingClientRect();
-          return { left: box.left, right: box.right };
+          // The reserve is an ::after pseudo-element, outside the DOM, so this is only the label showing.
+          return { left: box.left, right: box.right, label: el.textContent?.trim() };
         });
         return {
+          label: text.label,
           split: (await split.boundingBox())!.width,
           height: main.height,
           options: (await options.boundingBox())!.x,
@@ -315,6 +317,9 @@ test.describe('Copy Markdown control', () => {
       await expect(copy).toHaveText('Copy failed');
       await expect(page.getByRole('button', { name: 'Copy failed', exact: true })).toBeVisible();
       const failed = await measure();
+      // Each snapshot was taken before the label went back to idle.
+      expect(copied.label).toBe('Copied');
+      expect(failed.label).toBe('Copy failed');
       for (const state of [copied, failed]) {
         expect(Math.abs(state.split - idle.split)).toBeLessThanOrEqual(0.5);
         expect(state.height).toBeCloseTo(idle.height, 0);
@@ -336,8 +341,7 @@ test.describe('Copy Markdown control', () => {
     test(`the standalone button keeps its width and height and centers the label in every state at ${width}px`, async ({
       page,
     }) => {
-      // The API overview has no chip row, so the control sits standalone above the content. Overview pages now
-      // carry the type page header, so they no longer show the standalone placement.
+      // The API overview has no chip row, so the control sits standalone above the content.
       await page.setViewportSize({ width, height: 900 });
       let fail = false;
       await page.route('**/*.md', (route) =>
@@ -355,9 +359,10 @@ test.describe('Copy Markdown control', () => {
           const range = document.createRange();
           range.selectNodeContents(el.firstChild ?? el);
           const box = range.getBoundingClientRect();
-          return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+          return { top: box.top, bottom: box.bottom, left: box.left, right: box.right, label: el.textContent?.trim() };
         });
         return {
+          label: text.label,
           split: (await split.boundingBox())!.width,
           options: (await options.boundingBox())!.x,
           height: main.height,
@@ -378,6 +383,9 @@ test.describe('Copy Markdown control', () => {
       await copy.click();
       await expect(copy).toHaveText('Copy failed');
       const failed = await measure();
+      // Each snapshot was taken before the label went back to idle.
+      expect(copied.label).toBe('Copied');
+      expect(failed.label).toBe('Copy failed');
       for (const state of [copied, failed]) {
         expect(Math.abs(state.height - idle.height)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(state.top - idle.top)).toBeLessThanOrEqual(0.5);
