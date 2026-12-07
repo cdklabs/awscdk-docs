@@ -290,17 +290,18 @@ test.describe('Copy Markdown control', () => {
           const range = document.createRange();
           range.selectNodeContents(el.firstChild ?? el);
           const box = range.getBoundingClientRect();
-          // The reserve is an ::after pseudo-element, outside the DOM, so this is only the label showing.
-          return { left: box.left, right: box.right, label: el.textContent?.trim() };
+          return { left: box.left, right: box.right };
         });
         return {
-          label: text.label,
           split: (await split.boundingBox())!.width,
           height: main.height,
           options: (await options.boundingBox())!.x,
           star: (await star.boundingBox())!.x,
           left: text.left - main.x,
           right: main.x + main.width - text.right,
+          // Read last, so every value above was measured before the label went back to idle. The reserve is an
+          // ::after pseudo-element, outside the DOM, so this is only the label showing.
+          label: (await label.textContent())?.trim(),
         };
       };
       const idle = await measure();
@@ -359,10 +360,9 @@ test.describe('Copy Markdown control', () => {
           const range = document.createRange();
           range.selectNodeContents(el.firstChild ?? el);
           const box = range.getBoundingClientRect();
-          return { top: box.top, bottom: box.bottom, left: box.left, right: box.right, label: el.textContent?.trim() };
+          return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
         });
         return {
-          label: text.label,
           split: (await split.boundingBox())!.width,
           options: (await options.boundingBox())!.x,
           height: main.height,
@@ -370,6 +370,9 @@ test.describe('Copy Markdown control', () => {
           bottom: main.y + main.height - text.bottom,
           left: text.left - main.x,
           right: main.x + main.width - text.right,
+          // Read last, so every value above was measured before the label went back to idle. The reserve is an
+          // ::after pseudo-element, outside the DOM, so this is only the label showing.
+          label: (await label.textContent())?.trim(),
         };
       };
       const idle = await measure();
