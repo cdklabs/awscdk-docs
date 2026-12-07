@@ -1998,14 +1998,8 @@ test.describe('explorer preview Framework view', () => {
     expect(box.height).toBe(40);
     await expect(framework.locator('.glyph')).toHaveClass(/glyph-framework/);
     expect(await glyphIcon(framework.locator('.glyph'))).toBe('layers');
-    // The label fits on one line inside the button, and the focus ring draws outside the button, so it clears
-    // the label too.
-    const label = framework.locator('.explorer-rail-label');
-    await expect(label).toHaveCSS('white-space', 'nowrap');
-    const labelBox = (await label.boundingBox())!;
-    expect(labelBox.x).toBeGreaterThanOrEqual(box.x);
-    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
-    expect(labelBox.height).toBeLessThan(20);
+    // The focus ring draws outside the button. From 960px the label is the button's clipped accessible name, so
+    // nothing of it is painted for the ring to clear.
     await framework.focus();
     await expect(framework).toBeFocused();
     const ring = await framework.evaluate((el) => {
@@ -2013,26 +2007,17 @@ test.describe('explorer preview Framework view', () => {
       return { width: style.outlineWidth, offset: style.outlineOffset };
     });
     expect(ring).toEqual({ width: '2px', offset: '0px' });
-    // With the ring outside the box, its inner edge is the button's edge: the label clears it on both sides.
-    expect(labelBox.x).toBeGreaterThanOrEqual(box.x);
-    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
 
     await framework.click();
     await expect(framework).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('framework');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'framework');
-    // The selected label is bold, so wider: it still fits inside the button, and the marker sits left of the
-    // button, clear of it.
-    await expect(label).toHaveCSS('font-weight', '700');
-    const selectedLabel = (await label.boundingBox())!;
-    expect(selectedLabel.x).toBeGreaterThanOrEqual(box.x);
-    expect(selectedLabel.x + selectedLabel.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+    // The marker sits left of the button, clear of it.
     const marker = await framework.evaluate((el) => {
       const style = getComputedStyle(el, '::before');
       return { left: style.left, width: style.width };
     });
     expect(marker).toEqual({ left: '-3px', width: '3px' });
-    expect(box.x).toBeLessThanOrEqual(selectedLabel.x);
 
     // The filter and Locate stay; the preview-off tree's section titles are gone; no letter row, no index.
     await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
@@ -3989,10 +3974,10 @@ test.describe('explorer preview Packages view on a phone', () => {
 });
 
 test.describe('explorer rail on a short viewport', () => {
-  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). Four
-  // 56px buttons need 246px, so both fit without the shrink; below 400px of height they are 46px and need 206px,
-  // which is what lets them fit 384x216 (a 1920x1080 screen at 500% zoom). Favorites then ends at 198px, so 160px
-  // of height clips it.
+  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). In the
+  // drawer, four 56px buttons need 246px; below 400px of height they are 46px and need 206px, which is what lets
+  // them fit 384x216 (a 1920x1080 screen at 500% zoom). Favorites then ends at 198px, so 160px of height clips it.
+  // The desktop rail's 40px buttons need 245px with the collapse toggle, at any height.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {

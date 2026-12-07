@@ -40,6 +40,8 @@ The rail and the sidebar do not follow the centered layout. Every rule keys on `
   width and the 16px gutters. The top bar's title lane is 392px up to 1440px and at 1920px; elsewhere above 1440px it
   still follows VitePress's centering offset (536px at 1728px, with the logo at x=176), so there its lane and controls
   do not line up with the sidebar's right edge.
+  *Superseded for the lane's width — see [icons-only rail](./2026-12-07-explorer-icons-only-rail.md): the lane is 24px narrower at every width, 368px where it was
+  392px.*
 
 ## Consequences
 
@@ -47,6 +49,8 @@ The rail and the sidebar do not follow the centered layout. Every rule keys on `
 - Open, the page column at 1536, 1728 and 2560px starts at x=492, 588 and 852; collapsed, at 332, 428 and 692. At
   1536px and wider the page column sits where it did before this change, open and collapsed; only the rail and the
   sidebar move. Collapsing still moves the column 160px left, in one reflow.
+  *Superseded for the positions — see [icons-only rail](./2026-12-07-explorer-icons-only-rail.md): open, the page column starts at x=480, 576 and 840; collapsed, at
+  320, 416 and 680.*
 - At 1440px and below, and at 1920px, nothing moves.
 - The top bar's logo and controls still follow the centered layout. Moving them is out of scope here.
 - This record supersedes the rail-position wording of the

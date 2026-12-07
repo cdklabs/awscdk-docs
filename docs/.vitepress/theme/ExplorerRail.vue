@@ -104,7 +104,7 @@ function onRailKeydown(event: KeyboardEvent): void {
 // Tooltip: from 960px the buttons show icons only, so hovering one (after a short wait) or focusing it with the
 // keyboard (at once) names it. It is one element outside the rail's scroll box, so the rail cannot clip it, placed
 // from the button's box. The button's accessible name already says the same, so the tooltip is aria-hidden. A touch
-// screen cannot hover, and the drawer below 960px keeps its labels, so neither shows it.
+// screen cannot hover, so a tap shows none, and the drawer below 960px keeps its labels and shows none either.
 type TipTarget = { button: HTMLElement; view?: ExplorerView };
 const TIP_DELAY_MS = 400;
 const hovered = ref<TipTarget | null>(null);
@@ -153,14 +153,16 @@ function onButtonEnter(event: PointerEvent, view?: ExplorerView): void {
 // The pointer may cross the gap onto the tooltip, and back, without closing it.
 function onPointerLeave(event: PointerEvent): void {
   const to = event.relatedTarget as Element | null;
-  if (to?.closest?.(".explorer-rail-tooltip") || (hovered.value && to === hovered.value.button)) return;
+  if (to?.closest?.(".explorer-rail-tooltip") || (to && hovered.value?.button.contains(to))) return;
   clearTimeout(tipTimer);
   hovered.value = null;
 }
 
+// Keyboard focus names the button on any device from 960px, one that cannot hover included: `:focus-visible` holds
+// for a key press and not for a tap.
 function onButtonFocus(event: FocusEvent, view?: ExplorerView): void {
   const button = event.currentTarget as HTMLElement;
-  if (!hoverable?.matches || !button.matches(":focus-visible")) return;
+  if (narrow?.matches !== false || !button.matches(":focus-visible")) return;
   focused.value = { button, view };
 }
 
@@ -180,6 +182,17 @@ function onHoverableChange(): void {
   hideTip();
 }
 
+// The tooltip's place comes from its button's box. A scroll of the rail moves the buttons, so a hover tooltip
+// closes, and a focus tooltip follows its button: focusing a button that was scrolled away scrolls it into view.
+function onRailScroll(): void {
+  clearTimeout(tipTimer);
+  hovered.value = null;
+  const target = focused.value;
+  if (!target) return;
+  const box = target.button.getBoundingClientRect();
+  tipBox.value = { left: box.right + 8, top: box.top + box.height / 2 };
+}
+
 watch(railOpen, (open) => setCoveredInert(open), { flush: "sync" });
 
 // The rail is a drawer only while it is enabled and the viewport is narrow. Leaving either state folds it, so
@@ -193,6 +206,8 @@ const narrow =
 
 function onNarrowChange(event: MediaQueryListEvent): void {
   if (!event.matches) railOpen.value = false;
+  // The tooltip belongs to the desktop rail, and a device that cannot hover never reports a hover change.
+  hideTip();
 }
 
 watch(
@@ -235,7 +250,7 @@ onBeforeUnmount(() => {
       class="ExplorerRail"
       :class="{ open: railOpen }"
       aria-label="Sidebar views"
-      @scroll.passive="hideTip"
+      @scroll.passive="onRailScroll"
     >
       <button
         v-for="view in EXPLORER_VIEWS"

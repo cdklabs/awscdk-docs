@@ -182,6 +182,65 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toBeHidden();
   });
 
+  test('Escape on a hover tooltip stops there: a filter that has focus keeps its text', async ({ page }) => {
+    await open(page);
+    await view(page, 'Framework').hover();
+    await expect(tooltip(page)).toBeVisible();
+    // The pointer stays on the rail button while the keyboard works in the filter.
+    const filter = page.locator('.VPSidebar .nav-filter-input');
+    await filter.fill('queue');
+    await expect(filter).toBeFocused();
+    await expect(tooltip(page)).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(tooltip(page)).toBeHidden();
+    await expect(filter).toHaveValue('queue');
+    // With no tooltip open the same key reaches the filter, which clears.
+    await page.keyboard.press('Escape');
+    await expect(filter).toHaveValue('');
+  });
+
+  test('narrowing the window below 960px closes an open tooltip', async ({ page }) => {
+    await open(page);
+    await tabTo(page, view(page, 'Services'));
+    await expect(tooltip(page)).toBeVisible();
+    await page.setViewportSize({ width: 900, height: 800 });
+    await expect(tooltip(page)).toBeHidden();
+  });
+
+  test('scrolling the rail closes a hover tooltip', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 200 });
+    await open(page);
+    expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await view(page, 'Services').hover();
+    await expect(tooltip(page)).toBeVisible();
+    await rail(page).evaluate((el) => {
+      el.scrollTop = 20;
+    });
+    await expect(tooltip(page)).toBeHidden();
+  });
+
+  test('a focus tooltip follows a button that focus scrolls into view', async ({ page }) => {
+    // The rail is 236px high here and needs 245px, so the toggle starts partly below its edge.
+    await page.setViewportSize({ width: 1280, height: 300 });
+    await open(page);
+    expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await tabTo(page, toggle(page));
+    await expect.poll(() => rail(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(tooltip(page)).toBeVisible();
+    await expect(tooltip(page)).toHaveText('Collapse sidebar');
+    await expect
+      .poll(async () => {
+        const tip = await boxOf(tooltip(page));
+        const target = await boxOf(toggle(page));
+        return {
+          gap: tip.x - (target.x + target.width),
+          centered: Math.abs(tip.y + tip.height / 2 - (target.y + target.height / 2)) <= 0.5,
+        };
+      })
+      .toEqual({ gap: 8, centered: true });
+  });
+
   test('the collapse button has a tooltip too, and it reads Expand sidebar once collapsed', async ({ page }) => {
     await open(page);
     await tabTo(page, toggle(page));
@@ -202,14 +261,20 @@ test.describe('explorer rail from 960px: icons only', () => {
 test.describe('explorer rail from 960px on a touch screen', () => {
   test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true });
 
-  test('no tooltip shows where the device cannot hover', async ({ page }) => {
+  test('a tap shows no tooltip where the device cannot hover', async ({ page }) => {
     await open(page);
     expect(await page.evaluate(() => matchMedia('(hover: none), (pointer: coarse)').matches)).toBe(true);
     await view(page, 'Packages').tap();
     await page.waitForTimeout(600);
     await expect(tooltip(page)).toBeHidden();
-    await view(page, 'Packages').focus();
-    await expect(tooltip(page)).toBeHidden();
+  });
+
+  test('keyboard focus still shows the tooltip where the device cannot hover', async ({ page }) => {
+    await open(page);
+    expect(await page.evaluate(() => matchMedia('(hover: none), (pointer: coarse)').matches)).toBe(true);
+    await tabTo(page, view(page, 'Packages'));
+    await expect(tooltip(page)).toBeVisible();
+    await expect(tooltip(page)).toHaveText('Packages');
   });
 });
 

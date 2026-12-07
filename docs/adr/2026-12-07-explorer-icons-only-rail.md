@@ -32,8 +32,10 @@ page width, and a touch screen has no hover to show a name another way.
 - **What moves with it.** `--vp-sidebar-width`, and so the sidebar and the title lane, is 368px. The list
   column keeps 288px between 16px gutters and starts at x=64, or x=80 in forced colors, where the rail
   reserves a scrollbar gutter. Collapsed, the page starts at 48px and the footer pads 72px. At 1280px the
-  content column starts at x=432 and is 528px wide with the list shown, and starts at x=192 collapsed. Every
-  desktop width changes by the same 24px; no value depends on the window width.
+  content column starts at x=432 and is 528px wide with the list shown, and starts at x=192 collapsed. The
+  sidebar, the list's start and the collapsed padding each change by 24px at every width. The content column
+  moves 24px while it is under its cap, and 12px once it is at its cap and centered: from 1536px with the
+  list shown, and at every collapsed width.
 - **The version badge's band.** The badge is hidden in the top bar from 960px to 1111px with the preview on.
   It was 960px to 1135px for the 392px lane. Measured on the browser-test build with the badge forced to
   show: below 1105px the last language tab comes closer than 8px to the search, down to 1.3px at 960px; the
@@ -48,9 +50,14 @@ page width, and a touch screen has no hover to show a name another way.
   closing it. Escape closes it without moving the pointer or focus, and it stays until then or until the
   pointer or focus leaves (WCAG 1.4.13). Escape is taken in the capture phase at the window and stopped
   there, and its release is swallowed, so the press closes nothing else.
-- **Not announced, not on touch.** The tooltip is `aria-hidden`: the button's accessible name already says
-  the same. It needs a device that can hover (`(hover: hover) and (pointer: fine)`) and 960px of width, so
-  a touch screen and the drawer never show it.
+- **Not announced, not on a tap.** The tooltip is `aria-hidden`: the button's accessible name already says
+  the same. The hover tooltip needs a device that can hover (`(hover: hover) and (pointer: fine)`), so a tap
+  on a touch screen shows none. The focus tooltip needs only 960px of width: `:focus-visible` holds for a key
+  press and not for a tap, so a keyboard on a touch-first device still gets the name. The drawer never shows
+  either.
+- **Scrolling the rail.** The tooltip's place is computed from its button's box. On a viewport too short
+  for the rail, a scroll closes a hover tooltip, and a focus tooltip follows its button, because focusing a
+  button that was scrolled away scrolls it into view.
 - **Look.** 13px, weight 600, 20px line height, 4px by 8px padding, 6px radius, the page's text color as
   its background and the page's background as its text, an 8px arrow on its left edge and a soft shadow. In
   forced colors, where the fill and the shadow are dropped, a transparent outline gives it an edge.
@@ -66,9 +73,12 @@ page width, and a touch screen has no hover to show a name another way.
 - With the preview on, every API page gains 24px of width for the page, at every width from 960px.
 - A reader new to the rail sees no words on it until they hover or focus a button. The drawer below 960px
   keeps its labels.
-- On a window 960px wide or more whose device cannot hover, such as a tablet in landscape, the rail shows
-  neither labels nor tooltips. The names reach only assistive technology there.
+- On a window 960px wide or more whose device cannot hover, such as a tablet in landscape, a reader who
+  only taps sees neither labels nor tooltips; the names reach assistive technology, and a keyboard shows
+  them on focus.
+- While a tooltip shows, Escape goes to the tooltip alone, also when the keyboard is at work elsewhere and
+  the pointer only rests on a rail button: a second Escape then does what the first would have.
 - The rail still renders only while the Explorer preview is on.
-- The tooltip's place is computed when it opens, so scrolling the rail on a very short viewport closes it.
 - Browser tests hold the sizes above, the hit area, the names, the tooltip on hover and on keyboard focus,
-  Escape, the collapsed toggle's tooltip, the touch case and the unchanged drawer.
+  Escape stopping at the tooltip, the rail's scroll, the narrowing window, the collapsed toggle's tooltip,
+  the touch cases and the unchanged drawer.
