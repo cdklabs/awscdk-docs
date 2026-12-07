@@ -182,8 +182,10 @@ function onTipKeydown(event: KeyboardEvent): void {
   hideTip();
 }
 
+// Only the hover tooltip depends on a device that can hover; a focus tooltip stays while the width allows it.
 function onHoverableChange(): void {
-  hideTip();
+  clearTimeout(tipTimer);
+  hovered.value = null;
 }
 
 // The tooltip's place comes from its button's box. A scroll of the rail or a resize of the window moves the

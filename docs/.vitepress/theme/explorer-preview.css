@@ -219,7 +219,7 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* In forced colors the scrollbar takes width, so the rail reserves its gutter and grows by it rather than squeezing
-   the 64px buttons (and the selected marker in the left padding) out of the column. The extra width falls in the
+   the buttons (and the selected marker in the left padding) out of the column. The extra width falls in the
    gap between the rail and the sidebar's content, which is 32px in forced colors. */
 @media (forced-colors: active) {
   .ExplorerRail {
@@ -251,8 +251,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   background-color: var(--vp-c-default-soft);
 }
 
-/* The focus ring draws outside the button, in the rail's gutter, so it covers no label as wide as the button
-   (`Framework`); on the selected button it draws over the marker, which sits in the same gutter. */
+/* The focus ring draws outside the button, in the rail's gutter, so in the drawer it covers no label as wide as the
+   button (`Framework`); on the selected button it draws over the marker, which sits in the same gutter. */
 .explorer-rail-button:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 0;
@@ -263,8 +263,9 @@ html[data-explorer-preview="on"] .favorites-empty {
   color: var(--vp-c-brand-2);
 }
 
-/* The selected marker sits outside the button, in the 3.5px gap between the rail's edge and the button, so it
-   never covers the first letter of a label as wide as the button (`Framework`). */
+/* The selected marker sits outside the button, in the gap between the rail's edge and the button (3.5px in the
+   drawer, 4px from 960px), so in the drawer it never covers the first letter of a label as wide as the button
+   (`Framework`). */
 .explorer-rail-button.selected::before {
   content: "";
   position: absolute;

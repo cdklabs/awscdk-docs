@@ -59,9 +59,10 @@ page width, and a touch screen has no hover to show a name another way.
   viewport too short for it, and a resize of the window both move buttons: the toggle sits at the rail's
   bottom. Either closes a hover tooltip, and a focus tooltip follows its button, because focusing a button
   that was scrolled away scrolls it into view.
-- **Focus over hover.** One tooltip shows at a time. Keyboard focus on a button takes it over from a pointer
-  that rests on another button, and from a hover still waiting out its 400ms, so the focused button is the
-  one named.
+- **The latest interaction wins.** One tooltip shows at a time. Keyboard focus on a button takes it over
+  when it arrives, from a pointer that rests on another button and from a hover still waiting out its
+  400ms. A later hover on another button shows that button's name until the pointer leaves, and then the
+  focused button is named again.
 - **Look.** 13px, weight 600, 20px line height, 4px by 8px padding, 6px radius, the page's text color as
   its background and the page's background as its text, an 8px arrow on its left edge and a soft shadow. In
   forced colors, where the fill and the shadow are dropped, a transparent outline gives it an edge.

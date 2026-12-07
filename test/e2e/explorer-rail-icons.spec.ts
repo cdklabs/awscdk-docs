@@ -200,6 +200,25 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(filter).toHaveValue('');
   });
 
+  test('an Escape that only cancels a text composition leaves the tooltip open', async ({ page }) => {
+    await open(page);
+    await view(page, 'Framework').hover();
+    await expect(tooltip(page)).toBeVisible();
+    const filter = page.locator('.VPSidebar .nav-filter-input');
+    await filter.fill('queue');
+    await filter.evaluate((el) =>
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true }),
+      ),
+    );
+    await expect(tooltip(page)).toBeVisible();
+    // The same key outside a composition closes it.
+    await filter.evaluate((el) =>
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
+    );
+    await expect(tooltip(page)).toBeHidden();
+  });
+
   test('a tooltip does not outlive the rail: on a page without it, Escape goes where it always did', async ({
     page,
   }) => {
