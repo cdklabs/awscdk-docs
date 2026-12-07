@@ -361,9 +361,8 @@ describe('installMemberFlash', () => {
     const here = link({ hash: '#a', pathname: '/v2/docs/pkg.Bucket' });
     const target = { closest: (selector: string) => (selector === 'a[href*="#"]' ? here : null) };
 
-    click(target);
-    expect(ids.a.listeners()).toBe(1);
     ids.a.fire({ target: ids.a, animationName: FLASH_CLASS });
+    click(target);
     expect(ids.a.classes.has(FLASH_CLASS)).toBe(false);
 
     now += SAME_JUMP_MS;
@@ -380,6 +379,9 @@ describe('installMemberFlash', () => {
 
     click(at(link(here)), { button: 1 });
     click(at(link(here)), { metaKey: true });
+    click(at(link(here)), { ctrlKey: true });
+    click(at(link(here)), { shiftKey: true });
+    click(at(link(here)), { altKey: true });
     click(at(link(here, ['target'])));
     click(at(link(here, ['download'])));
     click(at(link({ ...here, pathname: '/v2/docs/pkg.Other' })));

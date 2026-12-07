@@ -143,11 +143,17 @@ describe('shared settings state', () => {
     expect(mod.filterSettings.value).toEqual(DEFAULT_FILTER_SETTINGS);
   });
 
-  test('init without a window keeps the defaults', async () => {
+  test('init without a window keeps the defaults and leaves the read for later', async () => {
+    const win = (globalThis as Record<string, unknown>).window;
     delete (globalThis as Record<string, unknown>).window;
     const mod = await load();
     mod.initFilterSettings();
     expect(mod.filterSettings.value).toEqual(DEFAULT_FILTER_SETTINGS);
+
+    (globalThis as Record<string, unknown>).window = win;
+    store[FILTER_SETTINGS_KEY] = '{"constructs":"l2"}';
+    mod.initFilterSettings();
+    expect(mod.filterSettings.value.constructs).toBe('l2');
   });
 
   test('a change applies at once and is stored for the next load', async () => {

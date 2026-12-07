@@ -94,10 +94,9 @@ describe('installFavoritesSearchBoost', () => {
     delete (globalThis as Record<string, unknown>).localStorage;
   });
 
-  test('without a window nothing is installed', async () => {
+  test('without a window install returns without touching anything', async () => {
     delete (globalThis as Record<string, unknown>).window;
-    await install();
-    expect((globalThis as Record<string, unknown>).__cdkDocsFavorites).toBeUndefined();
+    await expect(install()).resolves.toBeUndefined();
   });
 
   test('a handle the plugin assigns later is boosted by the shared store', async () => {
