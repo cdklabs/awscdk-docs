@@ -52,5 +52,9 @@ The line was also only visible inside an example, and many types (most interface
 - A TypeScript line for a type reached through its parent's namespace imports the namespace, so the generated
   TypeScript example instantiates the type through it (`new experimental.EdgeFunction(...)`), and a nested class
   through its outer type.
+- The section adds markup to every type page, and its non-TypeScript tabs stay hydrated so their copy buttons work.
+  The `docs-site` deploy zip grew from 677 MB (docs-build run 47840665337, base `88c526a`) to 702 MB (run
+  47852730165, `55519d0`), +25 MB, 702 MB of the 900 MB cap. That is small enough to keep the copy button on
+  every tab.
 - The `go get`, NuGet and Maven install lines and the aliased TypeScript form
   (`import { aws_s3 as s3 } from 'aws-cdk-lib'`) are unchanged.
