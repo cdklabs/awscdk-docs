@@ -308,9 +308,10 @@ describe('installMemberFlash', () => {
     expect(html.has(READY_CLASS)).toBe(true);
     onRoute('#a');
     expect(ids.a.classes.has(FLASH_CLASS)).toBe(true);
-    expect(ids.a.listeners()).toBe(1);
+    ids.a.fire({ target: ids.a, animationName: FLASH_CLASS });
     onRoute('#a');
-    expect(ids.a.listeners()).toBe(1);
+    expect(ids.a.classes.has(FLASH_CLASS)).toBe(false);
+    expect(ids.a.listeners()).toBe(0);
   });
 
   test('the class drops when the row\'s own fade ends, not a child\'s or another animation', () => {
