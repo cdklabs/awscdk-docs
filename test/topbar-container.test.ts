@@ -107,7 +107,9 @@ describe('top bar container queries mirror the media queries', () => {
         ? 'html[data-explorer-preview="on"] .VPNavBar'
         : selector;
   const barRule = (r: { selector: string; decls: string[] }) =>
-    r.selector.includes('.VPNavBar') || r.decls.some((d) => d.startsWith('--tab-pad'));
+    r.selector.includes('.VPNavBar') ||
+    r.selector.includes('.nav-site-title') ||
+    r.decls.some((d) => d.startsWith('--tab-pad'));
   // Left out under a push on purpose (see the ADR): the 768-959px search disc and the 959px touch floors.
   // The touch floors are the `(max-width: 959px)` block with no lower bound.
   const notCopied = (r: { selector: string; min?: string; max?: string }) =>

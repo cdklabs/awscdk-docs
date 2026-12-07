@@ -51,3 +51,5 @@ The rail and the sidebar do not follow the centered layout. Every rule keys on `
   [collapse ADR](./2026-12-05-explorer-collapse-list-column.md) (the page padded by the rail's left edge plus 72px)
   and the 1440px-and-up left padding of the [sidebar gutters ADR](./2026-12-05-explorer-sidebar-gutters.md), with its
   consequence that the rail starts at 320px at 2560px.
+- From 960px the rail starts at the page's left edge rather than x=0 when something pushes the page; see
+  [fixed layout follows the page offset](./2026-12-07-fixed-layout-follows-page-offset.md).
