@@ -59,6 +59,19 @@ test.describe('fixed layout under a page push', () => {
     { width: 1280, push: 400 },
     { width: 1280, push: 512 },
   ];
+
+  // Less than 768px left: the bar keeps 768px and starts under the panel; the sidebar and rail follow the push.
+  for (const { width, push } of [
+    { width: 1024, push: 400 },
+    { width: 1100, push: 400 },
+  ]) {
+    test(`html margin-left ${push}px at ${width}px: the bar keeps 768px and the gear stays inside`, async ({ page }) => {
+      await open(page, width);
+      await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
+      await expect.poll(() => lefts(page)).toEqual([push, push, width - 768]);
+      await expectBarFits(page, width);
+    });
+  }
   for (const { width, push } of CASES) {
     test(`html margin-left ${push}px at ${width}px: the parts follow the page and the bar fits`, async ({ page }) => {
       await open(page, width);

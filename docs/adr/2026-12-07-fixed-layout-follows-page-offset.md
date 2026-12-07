@@ -23,9 +23,10 @@ true with no push.
 
 - **Anchor the three fixed parts to the page.** `.Layout` is their normal-flow parent, so its left edge moves with any
   push on `<html>` or `<body>`. It becomes the anchor `--page-left`, and from 960px the three parts take `left:
-  anchor(left)` with `position-anchor: --page-left`; the top bar also takes `width: auto; right: 0`. The rules live in
-  their own `page-offset.css` inside `@supports (left: anchor(left))`, so browsers without anchor positioning keep the
-  window-based layout. Below 960px the sidebar and the rail are drawers and stay fixed to the window.
+  anchor(left)` with `position-anchor: --page-left`; the top bar also takes `width: auto; right: 0` and keeps at least
+  768px of width. The rules live in their own `page-offset.css` inside `@supports (left: anchor(left))`, so browsers
+  without anchor positioning keep the window-based layout. Below 960px the sidebar and the rail are drawers and stay
+  fixed to the window.
 - **Lay the top bar out for its own width.** From 960px `.VPNav` is an inline-size container (`topbar`), and
   `nav-controls.css` repeats the width-dependent top bar rules as container queries: the centering inset and title lane
   (with `--bar-max` for `--vp-layout-max-width`, 1440px and 1920px), and each compaction step. Every container query is
@@ -45,16 +46,21 @@ true with no push.
 
 - With no push nothing changes: the three parts start at x=0 and the bar keeps its media-query layout.
 - Under a push, the three parts start at the push. Once push plus scrollbar reaches 24px and the space left is at
-  least 960px, the top bar shows the layout of a window as wide as that space. With a 17px classic scrollbar a push
-  of about 7px already passes the gate; the browser tests do not cover that case separately.
+  least 960px, the top bar shows the layout of a window as wide as the bar. With a classic scrollbar that is the space
+  left minus the scrollbar, so under a push the breakpoints arrive up to 17px early. With a 17px classic scrollbar a
+  push of about 7px already passes the gate; the browser tests do not cover that case separately.
 - A push that leaves the bar between 768px and 959px gives it the logo-only title row of the 768–959px band, on top of
   the 960–1135px compaction (8px tab padding, no tab minimum, and the version badge hidden with the preview on), so
   the Settings gear stays inside the window. The sidebar and rail keep their desktop widths there.
+- The top bar never gets narrower than 768px: under a push that leaves less, it starts under the panel by the
+  difference, so its left end (the logo) is covered and the gear stays inside the window. The sidebar and rail still
+  start at the push.
 - With the Explorer preview off, VitePress sizes the sidebar from 1440px against the window; under a push the
   sidebar moves but keeps that width, so its right edge no longer lines up with the bar's title lane.
 - The top bar compaction rules exist twice, as media queries and as container queries, and must change together. The
-  comment above each container block names the block it mirrors, and `test/topbar-container.test.ts` checks in both
-  directions that every container rule equals its media rule, and that `--bar-max` equals both layout max widths.
+  comment above each container block names the block it mirrors. `test/topbar-container.test.ts` checks that every
+  compaction-tier container rule equals a media rule, that every top bar media rule from 768px up has a container
+  copy apart from the documented exclusions, and that `--bar-max` equals both layout max widths.
 - Not covered: the content column and page outline still follow window-width media queries; pushes that leave the bar
   under 768px; the search disc and 44px touch floors of the 768–959px band under a push; `html { transform: … }` pushes,
   which turn every fixed part into a scrolling one; window-centered overlays such as the search modal; and print.
