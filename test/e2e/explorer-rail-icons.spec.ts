@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { QUEUE_PAGE } from './fixture.js';
+import { QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -197,6 +197,20 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toBeHidden();
   });
 
+  test('the hover tooltip waits 400ms: it is hidden 399ms into the hover and shown at 400ms', async ({ page }) => {
+    // The page's clock stands still and moves only when the test says, so the delay is read to the millisecond.
+    await page.clock.install();
+    await open(page);
+    await expect(rail(page)).toBeVisible();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await view(page, 'Framework').hover();
+    await page.clock.runFor(399);
+    await expect(tooltip(page)).toBeHidden();
+    await page.clock.runFor(1);
+    await expect(tooltip(page)).toBeVisible();
+    await expect(tooltip(page)).toHaveText('Framework');
+  });
+
   test('keyboard focus shows the tooltip at once; Escape hides only the tooltip, and so does blur', async ({ page }) => {
     await open(page);
     const services = view(page, 'Services');
@@ -343,6 +357,26 @@ test.describe('explorer rail from 960px: icons only', () => {
     await page.mouse.move(800, 500);
     await page.goBack();
     await expect(rail(page)).toBeVisible();
+    await expect(tooltip(page)).toBeHidden();
+  });
+
+  test('a move to another API page closes a hover tooltip, though the rail and the pointer stay', async ({ page }) => {
+    await open(page);
+    await view(page, 'Framework').hover();
+    await expect(tooltip(page)).toBeVisible();
+    // A client-side move: the page is not reloaded, the rail stays mounted and the pointer stays on the button.
+    await page.evaluate((href) => {
+      (window as unknown as { __samePage: boolean }).__samePage = true;
+      const link = document.createElement('a');
+      link.href = href;
+      document.body.append(link);
+      link.click();
+      link.remove();
+    }, TOPIC_PAGE);
+    await expect(page).toHaveURL(new RegExp(`${TOPIC_PAGE.replace(/\./g, '\\.')}$`));
+    expect(await page.evaluate(() => (window as unknown as { __samePage?: boolean }).__samePage)).toBe(true);
+    await expect(rail(page)).toBeVisible();
+    await expect(view(page, 'Framework')).toBeVisible();
     await expect(tooltip(page)).toBeHidden();
   });
 
