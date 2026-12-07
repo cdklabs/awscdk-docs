@@ -337,9 +337,10 @@ test.describe('in-sidebar symbol filter', () => {
       const r = el.getBoundingClientRect();
       return [r.x, r.y, r.width, r.height];
     });
+    const resting = await box.evaluate((el) => getComputedStyle(el).borderTopColor);
     const rest = await rect();
     await box.hover();
-    await expect.poll(() => box.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe('rgb(101, 104, 113)');
+    await expect.poll(() => box.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe(resting);
     expect(await rect()).toEqual(rest);
     await filterInput(page).focus();
     await expect.poll(() => box.evaluate((el) => getComputedStyle(el).outlineWidth)).toBe('2px');
