@@ -431,14 +431,15 @@ html[data-explorer-preview="on"] .favorites-empty {
   pointer-events: none;
 }
 
-/* The gap between the button and the tooltip belongs to the tooltip, so the pointer can cross it. */
+/* The gap between the button and the tooltip belongs to the tooltip, so the pointer can cross it. Of its 8px the
+   first 2px are the button's hit area and stay the button's: the tooltip takes the other 6px. */
 .explorer-rail-tooltip::before {
   content: "";
   position: absolute;
   top: 0;
   bottom: 0;
-  left: -8px;
-  width: 8px;
+  left: -6px;
+  width: 6px;
 }
 
 /* The arrow: a square turned 45 degrees, half of it under the tooltip's left edge. */

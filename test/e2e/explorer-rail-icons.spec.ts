@@ -197,6 +197,37 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toBeHidden();
   });
 
+  test('the pointer can move from the tooltip back onto its button without closing it', async ({ page }) => {
+    await page.clock.install();
+    await open(page);
+    await expect(rail(page)).toBeVisible();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    const button = view(page, 'Framework');
+    await button.hover();
+    await page.clock.runFor(400);
+    await expect(tooltip(page)).toBeVisible();
+    const tip = await boxOf(tooltip(page));
+    await page.mouse.move(tip.x + tip.width / 2, tip.y + tip.height / 2, { steps: 8 });
+    const target = await boxOf(button);
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+    // The clock stands still, so a tooltip that closed on the way back could not have opened again.
+    await expect(tooltip(page)).toBeVisible();
+  });
+
+  test('a click in the hit area right of a button reaches the button while its hover tooltip is open', async ({
+    page,
+  }) => {
+    await open(page);
+    const button = view(page, 'Framework');
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await button.hover();
+    await expect(tooltip(page)).toBeVisible();
+    const target = await boxOf(button);
+    // 1px past the button's right edge: inside its 44px hit area, and level with the tooltip.
+    await page.mouse.click(target.x + target.width + 1, target.y + target.height / 2);
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('the hover tooltip waits 400ms: it is hidden 399ms into the hover and shown at 400ms', async ({ page }) => {
     // The page's clock stands still and moves only when the test says, so the delay is read to the millisecond.
     await page.clock.install();

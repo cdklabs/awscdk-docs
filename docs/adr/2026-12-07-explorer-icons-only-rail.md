@@ -56,8 +56,9 @@ page width, and a touch screen has no hover to show a name another way.
   clip it. The browser keeps one hint open at a time, and it closes an open one on Escape and on a press
   elsewhere. The page has no Escape listener for the tooltip: the key also reaches whatever else listens for
   it, such as the filter or an open menu, as it does with no tooltip open.
-- **Hover and persist.** The 8px gap belongs to the tooltip, so the pointer can move onto it, and back,
-  without closing it (WCAG 1.4.13).
+- **Hover and persist.** The gap belongs to the tooltip, so the pointer can move onto it, and back, without
+  closing it (WCAG 1.4.13). Of the 8px, the first 2px are the button's hit area and stay the button's, so a
+  press there reaches the button with its tooltip open; the tooltip takes the other 6px.
 - **Only a hover tooltip takes the pointer.** A tooltip shown for keyboard focus has `pointer-events: none`,
   so a click on the list row or the filter under it reaches that control.
 - **Browser support.** `popover="hint"` is in Chrome and Edge, and in Firefox from 149. Safari treats a
