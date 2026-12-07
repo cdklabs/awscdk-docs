@@ -98,6 +98,15 @@ test.describe('Explorer icons in forced colors', () => {
     await expectSystemInk(page, page.locator('.nav-filter-icon'), 'CanvasText', 'the search icon in dark forced colors');
   });
 
+  test('the filter history icon paints in its text color', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, { [PREVIEW_KEY]: 'on', 'cdk-docs-explorer-filter-history': '["Queue"]' });
+    const glyph = page.locator('.nav-filter-history-glyph');
+    await expect(glyph).toBeVisible();
+    await expectSystemInk(page, glyph, 'CanvasText', 'the filter history icon');
+    await expectInkOf(glyph, page.locator('.nav-filter-history-hint'), 'the filter history icon');
+  });
+
   test('the phone Views button icon follows its label', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
     await page.setViewportSize({ width: 375, height: 800 });

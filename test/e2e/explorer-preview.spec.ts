@@ -155,7 +155,7 @@ test.describe('explorer preview on desktop', () => {
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on' }, true);
     await expect(page.locator('.favorites-section')).toHaveCount(0);
-    await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Filter navigation in the sidebar' })).toBeVisible();
     await expect(page.locator('.api-sidebar')).toBeVisible();
 
     await rail(page).getByRole('button', { name: 'Favorites' }).click();
@@ -1512,7 +1512,7 @@ test.describe('explorer preview Services view', () => {
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'services');
     // The filter and Locate stay; the preview-off tree's section titles and Framework section are gone.
-    await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Filter navigation in the sidebar' })).toBeVisible();
     await expect(locate(page)).toBeVisible();
     await expect(page.locator('.api-sidebar.services-view')).toBeVisible();
     await expect(page.locator('.api-sidebar-section-title')).toHaveCount(0);
@@ -1702,7 +1702,7 @@ test.describe('explorer preview Services view', () => {
     // empty line, so the old note does not come back inside a new live region.
     await locate(page).click();
     await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('construct');
     await expect(locate(page)).toHaveCount(0);
     await filter.fill('');
@@ -1745,7 +1745,7 @@ test.describe('explorer preview Services view', () => {
 
   test('Locate current page is offered with one typed character and withheld from two', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('q');
     await expect(locate(page)).toHaveCount(1);
     await locate(page).click();
@@ -1759,7 +1759,7 @@ test.describe('explorer preview Services view', () => {
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     const names = rootNames(page);
     const all = await names.count();
     // SQS is open for the active page: its full row count is Overview plus its constructs and its types.
@@ -2027,7 +2027,7 @@ test.describe('explorer preview Framework view', () => {
     expect(box.x).toBeLessThanOrEqual(selectedLabel.x);
 
     // The filter and Locate stay; the preview-off tree's section titles are gone; no letter row, no index.
-    await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Filter navigation in the sidebar' })).toBeVisible();
     await expect(locate(page)).toBeVisible();
     await expect(page.locator('.api-sidebar.framework-view')).toBeVisible();
     await expect(page.locator('.api-sidebar-section-title')).toHaveCount(0);
@@ -2240,7 +2240,7 @@ test.describe('explorer preview Framework view', () => {
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('stack');
     const core = foldRow(page, 'Core');
     await expect(core).toHaveAttribute('aria-expanded', 'true');
@@ -2420,7 +2420,7 @@ test.describe('explorer preview Framework view', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     // The press starts with focus in the filter box and leaves it there, so only the filter can end the press.
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.focus();
     await locate(page).dispatchEvent('click');
     await filter.fill('trigger');
@@ -2601,7 +2601,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
     // The reader tabs on to the filter before the list lands: the title no longer holds focus, so the landing
     // writes no `List loaded.` that a later visit to the heading would read as news.
-    await page.getByPlaceholder('Filter navigation…').focus();
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).focus();
     await expect.poll(() => release !== undefined).toBe(true);
     release!();
     await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
@@ -2759,7 +2759,7 @@ test.describe('explorer preview Framework view', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
     const constructs = library(page, 'constructs');
     await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     // A term no loaded row matches: only the failed heading keeps the tree from being empty, so the reader sees the
     // list was not searched instead of a false "No matching entries".
     await filter.fill('zzzz');
@@ -2796,7 +2796,7 @@ test.describe('explorer preview Framework view', () => {
     const triggers = foldRow(page, 'Triggers');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
     await expect(foldRow(page, 'Core')).toBeVisible();
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     // A term only a Triggers row would match: the row's list was never fetched, so the row stays closed under its
     // heading instead of a false "No matching entries", and the other rows are pruned as usual.
     await filter.fill('TriggerProps');
@@ -2867,7 +2867,7 @@ test.describe('explorer preview Framework view', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     // `Stack` matches Core rows and no Triggers row; the unloaded Triggers row is kept all the same.
     await filter.fill('Stack');
     await expect(foldRow(page, 'Core')).toBeVisible();
@@ -2910,7 +2910,7 @@ test.describe('explorer preview Framework view', () => {
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.custom_resources\./, (route) => route.abort());
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('Stack');
     const rowStatus = foldItem(page, 'Triggers').locator('.api-sidebar-row-status');
     await expect(rowStatus).toContainText('Could not load this list.');
@@ -2944,7 +2944,7 @@ test.describe('explorer preview Framework view', () => {
     });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('Stack');
     await expect(triggers).toBeVisible();
     const note = page.locator('.api-sidebar > .api-sidebar-status');
@@ -2972,7 +2972,7 @@ test.describe('explorer preview Framework view', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
-    const filter = page.getByPlaceholder('Filter navigation…');
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('Stack');
     await expect(triggers).toBeVisible();
     await expect(foldItem(page, 'Triggers').locator('.api-sidebar-row-status')).toBeEmpty();
@@ -3017,7 +3017,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(status).toContainText('Could not load this list.');
     expect((await texts()).filter((text) => text.includes('Loading'))).toEqual([]);
     // So does a filter.
-    await page.getByPlaceholder('Filter navigation…').fill('zzzz');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('zzzz');
     await page.waitForTimeout(500);
     await expect(status).toContainText('Could not load this list.');
     expect((await texts()).filter((text) => text.includes('Loading'))).toEqual([]);
@@ -3178,7 +3178,7 @@ test.describe('explorer preview Framework view', () => {
     await page.waitForTimeout(500);
     const beforeFilter = chunkRequests.length;
     // A service type matches nothing here, and the filter asks for no chunk outside the Framework section.
-    await page.getByPlaceholder('Filter navigation…').fill('Topic');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('Topic');
     await expect(page.locator('.api-sidebar').getByRole('status')).toHaveText('No matching entries');
     await page.waitForTimeout(500);
     const outside = chunkRequests.slice(beforeFilter).filter((name) => !isFramework(name));
@@ -3334,7 +3334,7 @@ test.describe('explorer preview Packages view', () => {
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('packages');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'packages');
     await expect(page.locator('.api-sidebar.packages-view')).toBeVisible();
-    await expect(page.getByPlaceholder('Filter navigation…')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Filter navigation in the sidebar' })).toBeVisible();
     await expect(locate(page)).toBeVisible();
 
     // One heading per package: the unscoped ones, then the `@` ones A to Z, with no version number.
@@ -3484,7 +3484,7 @@ test.describe('explorer preview Packages view', () => {
     });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
     // `stack` matches rows of the package's own types (`Stack`) and of many modules (`CfnStack`).
-    await page.getByPlaceholder('Filter navigation…').fill('stack');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('stack');
     const lib = pkg(page, 'aws-cdk-lib');
     await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
     const first = lib.locator('.api-sidebar-item[data-package-module] > .api-sidebar-group').first();
@@ -3565,7 +3565,7 @@ test.describe('explorer preview Packages view', () => {
     let fail = true;
     await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (fail ? route.abort() : route.continue()));
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
-    await page.getByPlaceholder('Filter navigation…').fill('sns');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('sns');
     // Its rows are not here, so the row shows no count yet.
     const item = pkg(page, 'aws-cdk-lib')
       .locator('.api-sidebar-item[data-package-module]')
@@ -3701,7 +3701,7 @@ test.describe('explorer preview Packages view', () => {
       });
       await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
       if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
-      await page.getByPlaceholder('Filter navigation…').fill('sns');
+      await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('sns');
       const item = filteredModule(page, 'aws_sns');
       const line = item.locator(':scope > .api-sidebar-row-status');
       const label = item.getByRole('button', { name: /^aws_sns\b/ }).locator('.api-sidebar-text');
@@ -3757,7 +3757,7 @@ test.describe('explorer preview Packages view', () => {
         await expect(openLine).toHaveCSS('padding-top', '12px');
         await expect(openLine).toHaveCSS('padding-bottom', '12px');
         // A fold row of the filtered list.
-        await page.getByPlaceholder('Filter navigation…').fill('sns');
+        await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('sns');
         const foldItem = filteredModule(page, 'aws_sns');
         const fold = foldItem.locator(':scope > .api-sidebar-row-status');
         await expectFailed(page, fold, foldItem.getByRole('button', { name: /^aws_sns\b/ }).locator('.api-sidebar-text'), mode);
@@ -3868,7 +3868,7 @@ test.describe('explorer preview Packages view', () => {
 
   test('the filter keeps the packages with matches, each module open and flat, counting the matches', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
-    await page.getByPlaceholder('Filter navigation…').fill('queuepolicy');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('queuepolicy');
     const sqs = moduleRow(page, 'aws_sqs');
     await expect(sqs).toHaveAttribute('aria-expanded', 'true');
     const item = moduleItem(page, 'aws_sqs');
@@ -3881,12 +3881,12 @@ test.describe('explorer preview Packages view', () => {
     // The heading counts its matches.
     await expect.poll(async () => countOf(pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title'))).toBeGreaterThanOrEqual(shown);
     // An Overview row never matches, even when its name is the word; the count equals the rows listed.
-    await page.getByPlaceholder('Filter navigation…').fill('sqs overview');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('sqs overview');
     await expect(list(page).getByRole('link', { name: 'Overview', exact: true })).toHaveCount(0);
-    await page.getByPlaceholder('Filter navigation…').fill('sqs');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('sqs');
     await expect(sqs).toHaveAccessibleName(`aws_sqs, ${await links.count()} ${(await links.count()) === 1 ? 'match' : 'matches'}`);
     // A package name keeps every row of the package.
-    await page.getByPlaceholder('Filter navigation…').fill('aws-codestar-alpha');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('aws-codestar-alpha');
     const codestar = pkg(page, '@aws-cdk/aws-codestar-alpha');
     await expect(codestar).toBeVisible();
     await expect(list(page).locator('.api-sidebar-package')).toHaveCount(1);
@@ -3894,7 +3894,7 @@ test.describe('explorer preview Packages view', () => {
     await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct), preview' })).toBeVisible();
     await expect(codestar.getByRole('link', { name: 'IGitHubRepository, preview', exact: true })).toBeVisible();
     // Clearing the filter brings the list back.
-    await page.getByPlaceholder('Filter navigation…').fill('');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('');
     await expect(pkg(page, 'aws-cdk-lib')).toBeVisible();
   });
 
@@ -3909,7 +3909,7 @@ test.describe('explorer preview Packages view', () => {
       await route.continue();
     });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
-    await page.getByPlaceholder('Filter navigation…').fill('aws-codestar-alpha');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('aws-codestar-alpha');
     const codestar = pkg(page, '@aws-cdk/aws-codestar-alpha');
     const title = codestar.locator('.api-sidebar-package-title');
     await expect(title).toBeVisible();
