@@ -6,7 +6,8 @@
  * The primary button keeps its orange colors from custom.css and takes the product page shape: 4px radius,
  * 16px/600 label, 44px high.
  *
- * VitePress scopes its hero rules (`.name[data-v-…]`, two classes' weight), so each selector here carries three.
+ * VitePress scopes its rules, so each selector here carries one class more than the rule it overrides: three
+ * against the hero's two (`.name[data-v-…]`), four against the button's three (`.VPButton.medium[data-v-…]`).
  */
 /* Hand-written copies of palette tokens, checked by test/theme.test.ts: title = light `--vp-c-text-1`, dark
    `--vp-code-color`; tagline = light `--explorer-sub`, dark `--vp-c-text-1`. */

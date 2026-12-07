@@ -58,6 +58,11 @@ for (const scheme of SCHEMES) {
         expect(styles.nameColor).toBe(scheme === 'light' ? 'rgb(15, 20, 26)' : 'rgb(235, 235, 240)');
         expect(styles.taglineColor).toBe(scheme === 'light' ? 'rgb(66, 70, 80)' : 'rgb(198, 198, 205)');
         expect(styles.bandColor).toBe(scheme === 'light' ? 'rgb(246, 246, 249)' : 'rgb(15, 20, 26)');
+        await expect(page.locator('.VPHomeHero')).toHaveCSS('padding-bottom', '56px');
+        await expect(page.locator('.VPHomeFeatures')).toHaveCSS('padding-top', '32px');
+        const tagline = page.locator('.VPHomeHero .tagline');
+        await expect(tagline).toHaveCSS('font-size', width >= 640 ? '18px' : '16px');
+        await expect(tagline).toHaveCSS('font-weight', '400');
 
         const button = page.locator('.VPHomeHero .actions .VPButton');
         await expect(button).toHaveCount(1);
