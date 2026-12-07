@@ -39,6 +39,10 @@ async function open(page: Page, stored: Record<string, string> = {}, favorites =
 }
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
+// Every tooltip on the page, shown or not, apart from the rail's closed ones: each rail button has a tooltip element
+// of its own, which counts only while it is open.
+const tooltips = (page: Page) =>
+  page.locator('[role="tooltip"]:not(.explorer-rail-tooltip), .explorer-rail-tooltip:popover-open');
 const closeButton = (page: Page) => page.getByRole('button', { name: 'Close sidebar' });
 const menuButton = (page: Page) => page.locator('.VPLocalNav button.menu');
 
@@ -1675,7 +1679,7 @@ test.describe('explorer preview Services view', () => {
     await expect(locate(page)).not.toHaveAttribute('aria-describedby', /.*/);
     await expect(locate(page)).toHaveCSS('cursor', 'pointer');
     await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('opacity', '1');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
     await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
     await locate(page).click();
     // The switch is a normal one: the rail button is selected, the choice is stored, and the page's row is selected
@@ -1720,7 +1724,7 @@ test.describe('explorer preview Services view', () => {
     await page.locator('.VPNavBar .settings-trigger').click();
     await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
     await expect(locate(page)).not.toHaveAttribute('aria-disabled', /.*/);
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
   });
 
   test('Locate current page shows a row the Filter settings hide, tagged Filtered out, and changes no setting', async ({
@@ -1748,7 +1752,7 @@ test.describe('explorer preview Services view', () => {
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
     await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
   });
 
   test('Locate current page is offered with one typed character and withheld from two', async ({ page }) => {
@@ -1893,7 +1897,7 @@ test.describe('explorer preview Services view with touch', () => {
     await expect(locate).not.toHaveAttribute('aria-disabled', /.*/);
     await locate.tap();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
   });
 });
 
@@ -1919,7 +1923,7 @@ test.describe('explorer preview Services view on a phone', () => {
     const row = page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active');
     await expect(row).toHaveAttribute('aria-current', 'page');
     await expect(row).toBeFocused();
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
   });
 
   test('the Views button reads Services, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
@@ -2202,7 +2206,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(live).not.toHaveAttribute('aria-disabled');
     await expect(live).not.toHaveAttribute('aria-describedby');
     await expect(live).toHaveCSS('cursor', 'pointer');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
     await live.click();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'false');
@@ -3059,7 +3063,7 @@ test.describe('explorer preview Framework view', () => {
     // The failed chunk holds the page's Packages row too: the control stays live, with no tooltip, and Locate stays
     // in Framework and says nothing.
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
     const ended = page.waitForEvent('requestfailed', (request) => /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/.test(request.url()));
     await locate(page).click();
     await ended;
@@ -3848,7 +3852,7 @@ test.describe('explorer preview Packages view', () => {
     await dismissConsent(page);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
     await expect(locate(page)).not.toHaveAttribute('aria-describedby');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
     await locate(page).click();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);

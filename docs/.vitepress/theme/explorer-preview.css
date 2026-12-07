@@ -397,14 +397,17 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-/* The rail's tooltip: the name of the hovered or focused button, right of it with an 8px gap and centered on it. It
-   is outside the rail's scroll box, so the rail does not clip it, and it lies over the list column. The component
-   sets `left` and `top` from the button's box. It shows itself while the list column is collapsed and hidden. */
+/* A rail tooltip: the name of the hovered or focused button, right of it with an 8px gap and centered on it. It is a
+   `popover="hint"`, so the browser draws it in the top layer: the rail does not clip it, and it lies over the list
+   column. The component sets `left` and `top` from the button's box when it shows the tooltip. The first four
+   declarations undo the browser's popover defaults, which center the box in the viewport, draw a border and clip
+   what sticks out of it (here the arrow). */
 .explorer-rail-tooltip {
-  position: fixed;
-  z-index: 11;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
   transform: translateY(-50%);
-  visibility: visible;
   padding: 4px 8px;
   border-radius: 6px;
   background-color: var(--vp-c-text-1);

@@ -41,31 +41,32 @@ page width, and a touch screen has no hover to show a name another way.
   show: below 1105px the last language tab comes closer than 8px to the search, down to 1.3px at 960px; the
   gear keeps its 32px inset either way. The band ends 24px earlier, the width the lane gave back.
 - **Tooltip.** Hovering a rail button shows its name after 400ms; keyboard focus (`:focus-visible`) shows
-  it at once. It hides when the pointer leaves, on blur and on Escape. It holds the name only: `Services`,
-  `Framework`, `Packages`, `Favorites`, and `Collapse sidebar` or `Expand sidebar`. It is one element,
-  `position: fixed` and outside the rail's scroll box, because the rail clips its overflow. The component
-  places it from the button's box: right of the button with an 8px gap and centered on it, so it never
-  covers the button and lies over the list column.
-- **Hover, dismiss, persist.** The 8px gap belongs to the tooltip, so the pointer can move onto it without
-  closing it. Escape closes it without moving the pointer or focus, and it stays until then or until the
-  pointer or focus leaves (WCAG 1.4.13). Escape is taken in the capture phase at the window and stopped
-  there, its default is prevented and its release is swallowed, so the press closes nothing else and the
-  browser does not act on it either.
+  it at once. It hides when the pointer leaves and on blur. It holds the name only: `Services`,
+  `Framework`, `Packages`, `Favorites`, and `Collapse sidebar` or `Expand sidebar`. Each button has its own
+  tooltip, the element after it, with `popover="hint"` and `role="tooltip"`. The button shows it with
+  `showPopover()` and hides it with `hidePopover()`. When it shows, the component places it from the
+  button's box: right of the button with an 8px gap and centered on it, so it never covers the button and
+  lies over the list column.
+- **The browser does the rest.** A hint popover is drawn in the top layer, so the rail's scroll box does not
+  clip it. The browser keeps one hint open at a time, and it closes an open one on Escape and on a press
+  elsewhere. The page has no Escape listener for the tooltip: the key also reaches whatever else listens for
+  it, such as the filter or an open menu, as it does with no tooltip open.
+- **Hover and persist.** The 8px gap belongs to the tooltip, so the pointer can move onto it, and back,
+  without closing it (WCAG 1.4.13).
 - **Only a hover tooltip takes the pointer.** A tooltip shown for keyboard focus has `pointer-events: none`,
   so a click on the list row or the filter under it reaches that control.
+- **Browser support.** `popover="hint"` is in Chrome and Edge, and in Firefox from 149. Safari treats a
+  `popover` value it does not know as a manual popover, so there the tooltip still shows and hides on hover
+  and focus, and Escape closes it once Safari supports `hint`. No code covers that gap.
 - **Not announced, not on a tap.** The tooltip is `aria-hidden`: the button's accessible name already says
   the same. The hover tooltip needs a device that can hover (`(hover: hover) and (pointer: fine)`), so a tap
   on a touch screen shows none. The focus tooltip needs only 960px of width: `:focus-visible` holds for a key
   press and not for a tap, so a keyboard on a touch-first device still gets the name. The drawer never shows
   either.
-- **When a button moves.** The tooltip's place is computed from its button's box. A scroll of the rail, on a
-  viewport too short for it, and a resize of the window both move buttons: the toggle sits at the rail's
-  bottom. Either closes a hover tooltip, and a focus tooltip follows its button, because focusing a button
-  that was scrolled away scrolls it into view.
-- **The latest interaction wins.** One tooltip shows at a time. Keyboard focus on a button takes it over
-  when it arrives, from a pointer that rests on another button and from a hover still waiting out its
-  400ms. A later hover on another button shows that button's name until the pointer leaves, and then the
-  focused button is named again.
+- **Placed once.** The tooltip's place comes from its button's box at the moment it shows. Focusing a
+  button that was scrolled away scrolls it into view first, so its tooltip sits beside it. A scroll of the
+  rail or a resize of the window while a tooltip shows does not move it; the next hover or focus places it
+  again.
 - **Look.** 13px, weight 600, 20px line height, 4px by 8px padding, 6px radius, the page's text color as
   its background and the page's background as its text, an 8px arrow on its left edge and a soft shadow. In
   forced colors, where the fill and the shadow are dropped, a transparent outline gives it an edge.
@@ -73,8 +74,11 @@ page width, and a touch screen has no hover to show a name another way.
   scrolls below that. The step that shrinks the buttons to 46px below 400px of height now applies to the
   drawer only.
 - **Rejected.** A setting to show the labels: one more control for a choice the tooltip covers. `title`
-  attributes, for the reason above. A tooltip inside the rail, which the rail's scroll box would clip.
-  Showing the tooltip in the drawer, where the labels are there and nothing hovers.
+  attributes, for the reason above. Showing the tooltip in the drawer, where the labels are there and
+  nothing hovers. Dismissal rules of the page's own: an Escape listener at the window that kept the key from
+  everything else, and listeners that closed or moved the tooltip on a rail scroll, a window resize, a route
+  change and a change of what the device can hover. They repeated what a hint popover does, or covered rare
+  cases, with code and tests the rail has to carry.
 
 ## Consequences
 
@@ -84,9 +88,12 @@ page width, and a touch screen has no hover to show a name another way.
 - On a window 960px wide or more whose device cannot hover, such as a tablet in landscape, a reader who
   only taps sees neither labels nor tooltips; the names reach assistive technology, and a keyboard shows
   them on focus.
-- While a tooltip shows, Escape goes to the tooltip alone, also when the keyboard is at work elsewhere and
-  the pointer only rests on a rail button: a second Escape then does what the first would have.
+- Escape closes an open tooltip where the browser supports hint popovers, and the same press still does
+  what it does elsewhere on the page: with the pointer resting on a rail button, one Escape in the filter
+  closes the tooltip and clears the filter.
+- Each rail button has a `role="tooltip"` element in the page, open or not, so a test that counts tooltips
+  has to leave the rail's closed ones out.
 - The rail still renders only while the Explorer preview is on.
 - Browser tests hold the sizes above, the hit area, the names, the tooltip on hover and on keyboard focus,
-  Escape stopping at the tooltip, the rail's scroll, the narrowing window, the collapsed toggle's tooltip,
-  the touch cases and the unchanged drawer.
+  its 400ms wait, its place and look, Escape closing it, the collapsed toggle's tooltip, the touch cases and
+  the unchanged drawer.

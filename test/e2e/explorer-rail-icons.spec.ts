@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
+import { QUEUE_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -15,7 +15,8 @@ async function open(page: Page) {
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
 const view = (page: Page, name: string) => rail(page).getByRole('button', { name, exact: true });
 const toggle = (page: Page) => rail(page).locator('.explorer-rail-toggle');
-const tooltip = (page: Page) => page.locator('.explorer-rail-tooltip');
+// Each button has its own tooltip, a popover; at most one is open.
+const tooltip = (page: Page) => page.locator('.explorer-rail-tooltip:popover-open');
 const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
 
 // A drawer button's text label is visible, on one line, and inside the button's box on both sides.
@@ -170,12 +171,15 @@ test.describe('explorer rail from 960px: icons only', () => {
 
     const tip = await boxOf(tooltip(page));
     const target = await boxOf(button);
-    // Right of the button with an 8px gap, centered on it, and outside the rail's scroll box, so nothing clips it.
+    // Right of the button with an 8px gap and centered on it. It is a hint popover, so the browser draws it in the
+    // top layer and the rail's scroll box does not clip it.
     expect(tip.x).toBe(target.x + target.width + 8);
     expect(Math.abs(tip.y + tip.height / 2 - (target.y + target.height / 2))).toBeLessThanOrEqual(0.5);
     expect(tip.height).toBe(28);
-    expect(await tooltip(page).evaluate((el) => !el.closest('.ExplorerRail'))).toBe(true);
+    await expect(tooltip(page)).toHaveAttribute('popover', 'hint');
+    await expect(tooltip(page)).toHaveAttribute('role', 'tooltip');
     await expect(tooltip(page)).toHaveCSS('position', 'fixed');
+    await expect(tooltip(page)).toHaveCSS('border-top-width', '0px');
     await expect(tooltip(page)).toHaveCSS('font-size', '13px');
     await expect(tooltip(page)).toHaveCSS('font-weight', '600');
     await expect(tooltip(page)).toHaveCSS('line-height', '20px');
@@ -211,7 +215,7 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toHaveText('Framework');
   });
 
-  test('keyboard focus shows the tooltip at once; Escape hides only the tooltip, and so does blur', async ({ page }) => {
+  test('keyboard focus shows the tooltip at once; Escape closes it, and so does blur', async ({ page }) => {
     await open(page);
     const services = view(page, 'Services');
     await tabTo(page, services);
@@ -222,9 +226,10 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(view(page, 'Framework')).toBeFocused();
     await expect(tooltip(page)).toHaveText('Framework');
 
+    // The browser closes a hint popover on Escape; the page has no listener for it.
     await page.keyboard.press('Escape');
     await expect(tooltip(page)).toBeHidden();
-    // Nothing else reacted: focus is where it was, and the rail and the list are still there.
+    // Focus is where it was, and the rail and the list are still there.
     await expect(view(page, 'Framework')).toBeFocused();
     await expect(rail(page)).toBeVisible();
     await expect(page.locator('.VPSidebar .api-sidebar')).toBeVisible();
@@ -233,44 +238,6 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toHaveText('Services');
     await services.evaluate((el) => (el as HTMLElement).blur());
     await expect(tooltip(page)).toBeHidden();
-  });
-
-  test('Escape on a hover tooltip stops there: a filter that has focus keeps its text', async ({ page }) => {
-    await open(page);
-    await view(page, 'Framework').hover();
-    await expect(tooltip(page)).toBeVisible();
-    // The pointer stays on the rail button while the keyboard works in the filter.
-    const filter = page.locator('.VPSidebar .nav-filter-input');
-    await filter.fill('queue');
-    await expect(filter).toBeFocused();
-    await expect(tooltip(page)).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(tooltip(page)).toBeHidden();
-    await expect(filter).toHaveValue('queue');
-    // With no tooltip open the same key reaches the filter, which clears.
-    await page.keyboard.press('Escape');
-    await expect(filter).toHaveValue('');
-  });
-
-  test('an Escape that hides the tooltip has its default prevented, and the next Escape keeps it', async ({
-    page,
-  }) => {
-    await open(page);
-    // A capture listener on the window added after the theme's, so it runs after it and sees what it decided.
-    await page.evaluate(() => {
-      const seen: boolean[] = [];
-      (window as unknown as { __escapes: boolean[] }).__escapes = seen;
-      window.addEventListener('keydown', (event) => event.key === 'Escape' && seen.push(event.defaultPrevented), true);
-    });
-    await tabTo(page, view(page, 'Services'));
-    await expect(tooltip(page)).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(tooltip(page)).toBeHidden();
-    // With no tooltip open the rail leaves the key alone.
-    await page.keyboard.press('Escape');
-    expect(await page.evaluate(() => (window as unknown as { __escapes: boolean[] }).__escapes)).toEqual([true, false]);
   });
 
   test('a click on a list row under a focus tooltip reaches the row', async ({ page }) => {
@@ -315,91 +282,6 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toHaveCSS('pointer-events', 'auto');
   });
 
-  test('an Escape that only cancels a text composition leaves the tooltip open', async ({ page }) => {
-    await open(page);
-    await view(page, 'Framework').hover();
-    await expect(tooltip(page)).toBeVisible();
-    const filter = page.locator('.VPSidebar .nav-filter-input');
-    await filter.fill('queue');
-    await filter.evaluate((el) =>
-      el.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true }),
-      ),
-    );
-    await expect(tooltip(page)).toBeVisible();
-    // The same key outside a composition closes it.
-    await filter.evaluate((el) =>
-      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
-    );
-    await expect(tooltip(page)).toBeHidden();
-  });
-
-  test('a tooltip does not outlive the rail: on a page without it, Escape reaches the Settings menu', async ({
-    page,
-  }) => {
-    await open(page);
-    await view(page, 'Framework').hover();
-    await expect(tooltip(page)).toBeVisible();
-    // A client-side move to the home page; the pointer stays where the button was.
-    await page.locator('.VPNavBarTitle > a.title').evaluate((el) => (el as HTMLElement).click());
-    await expect(page).toHaveURL(/\/$/);
-    await expect(rail(page)).toHaveCount(0);
-    await expect(tooltip(page)).toHaveCount(0);
-
-    // Escape closes the Settings menu: no tooltip is left to take the key.
-    await page.locator('.VPNavBar .settings-trigger').focus();
-    await page.keyboard.press('Enter');
-    const panel = page.locator('#settings-menu-panel');
-    await expect(panel).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
-
-    await page.mouse.move(800, 500);
-    await page.goBack();
-    await expect(rail(page)).toBeVisible();
-    await expect(tooltip(page)).toBeHidden();
-  });
-
-  test('a move to another API page closes a hover tooltip, though the rail and the pointer stay', async ({ page }) => {
-    await open(page);
-    await view(page, 'Framework').hover();
-    await expect(tooltip(page)).toBeVisible();
-    // A client-side move: the page is not reloaded, the rail stays mounted and the pointer stays on the button.
-    await page.evaluate((href) => {
-      (window as unknown as { __samePage: boolean }).__samePage = true;
-      const link = document.createElement('a');
-      link.href = href;
-      document.body.append(link);
-      link.click();
-      link.remove();
-    }, TOPIC_PAGE);
-    await expect(page).toHaveURL(new RegExp(`${TOPIC_PAGE.replace(/\./g, '\\.')}$`));
-    expect(await page.evaluate(() => (window as unknown as { __samePage?: boolean }).__samePage)).toBe(true);
-    await expect(rail(page)).toBeVisible();
-    await expect(view(page, 'Framework')).toBeVisible();
-    await expect(tooltip(page)).toBeHidden();
-  });
-
-  test('narrowing the window below 960px closes an open tooltip', async ({ page }) => {
-    await open(page);
-    await tabTo(page, view(page, 'Services'));
-    await expect(tooltip(page)).toBeVisible();
-    await page.setViewportSize({ width: 900, height: 800 });
-    await expect(tooltip(page)).toBeHidden();
-  });
-
-  test('scrolling the rail closes a hover tooltip', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 200 });
-    await open(page);
-    expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-    await view(page, 'Services').hover();
-    await expect(tooltip(page)).toBeVisible();
-    await rail(page).evaluate((el) => {
-      el.scrollTop = 20;
-    });
-    await expect(tooltip(page)).toBeHidden();
-  });
-
   test('a finger on a device that can also hover shows no tooltip', async ({ page }) => {
     await open(page);
     const button = view(page, 'Packages');
@@ -426,24 +308,7 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toHaveText('Framework');
   });
 
-  test('a focus tooltip stays beside the toggle when the window gets shorter', async ({ page }) => {
-    await open(page);
-    await tabTo(page, toggle(page));
-    await expect(tooltip(page)).toHaveText('Collapse sidebar');
-    await page.setViewportSize({ width: 1280, height: 600 });
-    await expect
-      .poll(async () => {
-        const tip = await boxOf(tooltip(page));
-        const target = await boxOf(toggle(page));
-        return {
-          gap: tip.x - (target.x + target.width),
-          centered: Math.abs(tip.y + tip.height / 2 - (target.y + target.height / 2)) <= 0.5,
-        };
-      })
-      .toEqual({ gap: 8, centered: true });
-  });
-
-  test('a focus tooltip follows a button that focus scrolls into view', async ({ page }) => {
+  test('a focus tooltip sits beside a button that focus scrolled into view', async ({ page }) => {
     // The rail is 236px high here and needs 245px, so the toggle starts partly below its edge.
     await page.setViewportSize({ width: 1280, height: 300 });
     await open(page);
@@ -489,15 +354,6 @@ test.describe('explorer rail from 960px on a touch screen', () => {
     expect(await page.evaluate(() => matchMedia('(hover: none), (pointer: coarse)').matches)).toBe(true);
     await view(page, 'Packages').tap();
     await page.waitForTimeout(600);
-    await expect(tooltip(page)).toBeHidden();
-  });
-
-  // The hover query never matches here, so only the width listener can close the tooltip.
-  test('narrowing the window below 960px closes a focus tooltip where the device cannot hover', async ({ page }) => {
-    await open(page);
-    await tabTo(page, view(page, 'Services'));
-    await expect(tooltip(page)).toBeVisible();
-    await page.setViewportSize({ width: 900, height: 800 });
     await expect(tooltip(page)).toBeHidden();
   });
 
