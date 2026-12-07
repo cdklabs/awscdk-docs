@@ -781,8 +781,7 @@ test.describe('explorer preview collapse toggle', () => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     const services = rail(page).getByRole('button', { name: 'Services' });
     const framework = rail(page).getByRole('button', { name: 'Framework' });
-    await services.click();
-    if ((await page.locator('html').getAttribute('data-explorer-collapsed')) === 'on') await services.click();
+    // Services is the default view, so it is selected without a press.
     await expect(services).toHaveAttribute('aria-pressed', 'true');
     await framework.click();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
