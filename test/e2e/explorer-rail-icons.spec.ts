@@ -464,11 +464,13 @@ test.describe('explorer rail below 960px', () => {
       await expect(button.locator('.explorer-rail-label')).toHaveCSS('font-size', '11px');
       await expectLabelFits(button, name);
     }
+    // No tooltip is opened here, which is more than not shown: below 960px the CSS paints none in any case.
     await view(page, 'Framework').hover();
     await page.waitForTimeout(600);
-    await expect(tooltip(page)).toBeHidden();
+    await expect(tooltip(page)).toHaveCount(0);
     await page.keyboard.press('Tab');
-    await expect(tooltip(page)).toBeHidden();
+    await expect(rail(page).locator('.explorer-rail-button:focus-visible')).toHaveCount(1);
+    await expect(tooltip(page)).toHaveCount(0);
   });
 
   test('the selected Framework label is bold and fits its drawer button on one line', async ({ page }) => {
