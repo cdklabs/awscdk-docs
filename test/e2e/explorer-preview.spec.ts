@@ -931,6 +931,20 @@ test.describe('explorer preview on a phone', () => {
     ]);
   });
 
+  test('pressing the selected view in the drawer folds the rail and writes no collapsed value', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const views = page.getByRole('button', { name: /^Views/ });
+    await views.click();
+    const services = rail(page).getByRole('button', { name: 'Services' });
+    await expect(services).toHaveAttribute('aria-pressed', 'true');
+    await services.click();
+    await expect(rail(page)).toBeHidden();
+    await expect(views).toBeFocused();
+    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBeNull();
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+  });
+
   test('Escape and a tap on the scrim fold the rail', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
