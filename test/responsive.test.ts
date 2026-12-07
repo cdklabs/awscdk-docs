@@ -120,7 +120,7 @@ describe('type page header below the tablet breakpoint', () => {
       expect(mobileRules.get(selector)).toContain('min-width: 32px');
     });
 
-    test('Copy Markdown keeps its own width floor on a phone', () => {
+    test('Copy Markdown sets no phone width floor, since its label reserves the idle width', () => {
       expect(mobileRules.get(PILLS[0])).not.toContain('min-width');
     });
 
