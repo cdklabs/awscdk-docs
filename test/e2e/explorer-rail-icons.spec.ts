@@ -246,6 +246,18 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toBeHidden();
   });
 
+  test('a finger on a device that can also hover shows no tooltip', async ({ page }) => {
+    await open(page);
+    const button = view(page, 'Packages');
+    // A touch laptop: the main pointer can hover, and a finger still enters the button.
+    await button.dispatchEvent('pointerenter', { pointerType: 'touch' });
+    await page.waitForTimeout(600);
+    await expect(tooltip(page)).toBeHidden();
+    // The same event from a mouse shows it, so the result above rests on the pointer's type alone.
+    await button.dispatchEvent('pointerenter', { pointerType: 'mouse' });
+    await expect(tooltip(page)).toHaveText('Packages');
+  });
+
   test('keyboard focus takes the tooltip over from a pointer resting on another button', async ({ page }) => {
     await open(page);
     await view(page, 'Services').hover();
