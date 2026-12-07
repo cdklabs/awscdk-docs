@@ -61,6 +61,7 @@ true with no push.
   comment above each container block names the block it mirrors. `test/topbar-container.test.ts` checks that every
   compaction-tier container rule equals a media rule, that every top bar media rule from 768px up has a container
   copy apart from the documented exclusions, and that `--bar-max` equals both layout max widths.
-- Not covered: the content column and page outline still follow window-width media queries; pushes that leave the bar
-  under 768px; the search disc and 44px touch floors of the 768–959px band under a push; `html { transform: … }` pushes,
-  which turn every fixed part into a scrolling one; window-centered overlays such as the search modal; and print.
+- Not covered: the content column and page outline still follow window-width media queries; pushes that leave less
+  than 768px beside the panel, where the bar keeps 768px and its left end (the logo) stays under the panel; the search
+  disc and 44px touch floors of the 768–959px band under a push; `html { transform: … }` pushes, which turn every fixed
+  part into a scrolling one; window-centered overlays such as the search modal; and print.

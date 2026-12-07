@@ -49,9 +49,9 @@
 }
 
 /* The rail and the sidebar do not follow the centered layout: from 1440px VitePress widens the sidebar by the
-   centering offset and pads the page by it, so with the preview on the sidebar keeps its 392px at x=0 and the page
-   is centered in the space to its right. The `padding-right: 0` also applies while collapsed, so the page is centered
-   in the space right of the rail there. */
+   centering offset and pads the page by it, so with the preview on the sidebar keeps its 392px at the page's left
+   edge and the page is centered in the space to its right. The `padding-right: 0` also applies while collapsed, so the
+   page is centered in the space right of the rail there. */
 @media (min-width: 1440px) {
   html[data-explorer-preview="on"] .VPSidebar {
     width: var(--vp-sidebar-width);
