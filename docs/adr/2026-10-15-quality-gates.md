@@ -76,8 +76,8 @@ re-evaluates the config in every worker; reserving per load made workers address
 different ports (`ERR_CONNECTION_REFUSED`). No spec may fall back to a hardcoded
 server URL — a fallback would resolve against some other server instead of failing.
 The load-bearing config fields (port strategy, reuse flag, agreement between
-reserved port and server command, absence of hardcoded spec URLs, determinism
-settings) are pinned by a unit test, each mutation-proved to fail when flipped.
+reserved port and server command, no hardcoded spec URLs, determinism settings)
+are part of this decision; changing one is a decision of its own.
 `e2e-serve.cjs` keeps a `4173` default for bare manual invocation; the suite always
 passes an explicit port.
 
