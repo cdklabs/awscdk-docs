@@ -43,9 +43,11 @@ const closeButton = (page: Page) => page.getByRole('button', { name: 'Close side
 const menuButton = (page: Page) => page.locator('.VPLocalNav button.menu');
 
 // Whether the layout's children other than the drawer (the skip link, the nav bar, the local nav, the page and the
-// footer) are `inert`: all of them, none of them, or only some.
+// footer) are `inert`: all of them, none of them, or only some. `none` means the layout has no such children, so a
+// check for `reachable` cannot pass on a layout it does not find.
 const behindDrawer = (page: Page) =>
   page.locator('.Layout > :not(.VPSidebar)').evaluateAll((els) => {
+    if (els.length === 0) return 'none';
     const inert = els.filter((el) => (el as HTMLElement).inert).length;
     if (inert === 0) return 'reachable';
     return inert === els.length ? 'inert' : 'mixed';
@@ -1243,7 +1245,8 @@ test.describe('explorer preview on a phone', () => {
     const close = closeButton(page);
     expect(await behindDrawer(page)).toBe('reachable');
 
-    for (const how of ['Escape', 'Enter', 'a tap']) {
+    // Space clicks on its release, so the close runs inside a real keyup; Enter and a tap do not.
+    for (const how of ['Escape', 'Enter', 'Space', 'a tap']) {
       await menu.focus();
       await page.keyboard.press('Enter');
       await expect(close).toBeFocused();
@@ -1285,6 +1288,15 @@ test.describe('explorer preview on a phone', () => {
     await expect(rail(page)).toBeHidden();
     await expect(sidebar).toHaveClass(/\bopen\b/);
     await expect.poll(() => behindDrawer(page), 'the page behind the folded rail').toBe('inert');
+
+    // The Filter settings sheet takes the Escape the same way; it is outside the layout and closes alone.
+    await page.getByRole('button', { name: /^Filter settings/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter settings' });
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(sidebar).toHaveClass(/\bopen\b/);
+    await expect.poll(() => behindDrawer(page), 'the page behind the drawer after the sheet closes').toBe('inert');
 
     await page.setViewportSize({ width: 700, height: 760 });
     await expect.poll(() => behindDrawer(page), 'from 600px up the page shows beside the drawer').toBe('reachable');
