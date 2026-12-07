@@ -1,0 +1,70 @@
+/* Home page hero: a flat tinted band with a plain-ink title, as on the AWS CDK product page.
+ *
+ * The band is the page's alt surface (`--vp-c-bg-alt`): #f6f6f9 light, #0f141a dark. No gradient, image or glow.
+ * The title (`name` and `text`, one `<h1>`) and the tagline are plain ink, left aligned. Every pair clears 4.5:1
+ * on the band, enforced by test/theme.test.ts: title 17.15:1 light and 15.57:1 dark, tagline 8.76:1 and 10.89:1.
+ * The primary button keeps its orange colors from custom.css and takes the product page shape: 4px radius,
+ * 16px/600 label, 44px high.
+ *
+ * VitePress scopes its hero rules (`.name[data-v-…]`, two classes' weight), so each selector here carries three.
+ */
+.VPHome .VPHero.VPHomeHero {
+  --home-hero-title: #0f141a;
+  --home-hero-tagline: #424650;
+  padding-bottom: 56px;
+  background: var(--vp-c-bg-alt);
+}
+
+.dark .VPHome .VPHero.VPHomeHero {
+  --home-hero-title: #ebebf0;
+  --home-hero-tagline: #c6c6cd;
+}
+
+.VPHomeHero .heading .name,
+.VPHomeHero .heading .text {
+  max-width: none;
+  color: var(--home-hero-title);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-align: left;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+.VPHomeHero .main .tagline {
+  max-width: 640px;
+  padding-top: 8px;
+  color: var(--home-hero-tagline);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.VPHomeHero .actions .VPButton.medium {
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0 24px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 42px;
+}
+
+/* The cards start 32px below the band, on the page color. */
+.VPHome .VPFeatures.VPHomeFeatures {
+  padding-top: 32px;
+}
+
+@media (min-width: 640px) {
+  .VPHomeHero .heading .name,
+  .VPHomeHero .heading .text {
+    font-size: 40px;
+  }
+
+  .VPHomeHero .main .tagline {
+    padding-top: 12px;
+    font-size: 18px;
+  }
+}

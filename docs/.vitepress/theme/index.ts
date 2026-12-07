@@ -50,6 +50,7 @@ import "./nav-controls.css";
 import "./explorer-preview.css";
 import "./filter-settings.css";
 import "./outline.css";
+import "./home-hero.css";
 import "./home-features.css";
 import "./callouts.css";
 import "./glyphs.css";
