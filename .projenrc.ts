@@ -714,7 +714,7 @@ const addDocsBuildJob = (workflow: github.GithubWorkflow) => workflow.addJob('bu
       },
     },
     {
-      // Runs on every build. The zip file name must match the S3DocsPublishing artifactPath below.
+      // Runs on every build.
       name: 'Package docs site for S3 publishing',
       run: `bash scripts/package-site.sh ${DIST_ROOT} ${SITE_ZIP}`,
     },
