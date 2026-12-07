@@ -31,7 +31,9 @@ filter.
 - **Storage.** `localStorage` key `cdk-docs-explorer-filter-history`, a JSON array of strings, shared by every page
   and tab of the site. It is written at once when an entry is added and read again when a recall starts, so another
   tab's entries are seen. A missing, malformed or wrongly typed value gives an empty list. When storage cannot be read
-  or written the history lives in memory for the page.
+  or written the history lives in memory for the page. Like the favorites and collapse choices, it is reader state
+  that never leaves the browser, so it falls under the "no consent surface needed" position of the
+  [sidebar navigation ADR](./2026-10-15-sidebar-navigation.md).
 - **Up and Down.** Only the plain keys, and only while they do something: a modifier, IME composition or an empty
   history leaves the browser default, and so does a key that would change nothing when no recall is in progress
   (Down on the reader's own text, or Up when the only entry equals it). During a recall, Up at the oldest entry stays

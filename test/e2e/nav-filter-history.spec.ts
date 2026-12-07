@@ -224,6 +224,16 @@ for (const scheme of SCHEMES) {
       await expect(historyHint(page)).toBeVisible();
     });
 
+    test('entries another tab adds show on the next focus and recall', async ({ page }) => {
+      await open(page, { scheme });
+      await expect(input(page)).toHaveAttribute('placeholder', PLAIN);
+      await page.evaluate((key) => window.localStorage.setItem(key, '["Topic"]'), HISTORY_KEY);
+      await input(page).focus();
+      await expect(input(page)).toHaveAttribute('placeholder', HINT);
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Topic');
+    });
+
     test('typing or Escape during a recall ends it, so the next Up starts from the newest entry', async ({ page }) => {
       await open(page, { scheme, history: ['Bucket', 'Queue'] });
       await input(page).focus();
