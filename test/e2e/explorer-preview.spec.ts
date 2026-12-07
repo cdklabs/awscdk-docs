@@ -745,10 +745,50 @@ test.describe('explorer preview collapse toggle', () => {
     await framework.click();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
     await expect(framework).toHaveAttribute('aria-pressed', 'true');
-    // Pressed expanded, it changes nothing.
+    // Pressed expanded, the selected view collapses the list and keeps focus.
+    await framework.click();
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
+    await expect(framework).toHaveAttribute('aria-pressed', 'true');
+    await expect(framework).toBeFocused();
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('pressing the selected view while the list is shown collapses it, by mouse, Enter and Space', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    for (const name of ['Services', 'Framework', 'Packages', 'Favorites']) {
+      for (const how of ['click', 'Enter', 'Space'] as const) {
+        const button = rail(page).getByRole('button', { name });
+        // Expand on this view: a press while collapsed expands and selects it.
+        if ((await page.locator('html').getAttribute('data-explorer-collapsed')) === 'on') await button.click();
+        else if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+        await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        if (how === 'click') {await button.click();} else {
+          await button.focus();
+          await page.keyboard.press(how);
+        }
+        await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect(button).toBeFocused();
+      }
+    }
+  });
+
+  test('pressing a view that is not selected while the list is shown only switches the view', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const services = rail(page).getByRole('button', { name: 'Services' });
+    const framework = rail(page).getByRole('button', { name: 'Framework' });
+    await services.click();
+    if ((await page.locator('html').getAttribute('data-explorer-collapsed')) === 'on') await services.click();
+    await expect(services).toHaveAttribute('aria-pressed', 'true');
     await framework.click();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
     await expect(framework).toHaveAttribute('aria-pressed', 'true');
+    await expect(services).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
   });
 
   test('Tab goes through the four views, then the toggle, then the page; collapsed, no list control takes focus', async ({
