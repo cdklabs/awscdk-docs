@@ -275,6 +275,16 @@ describe('CDK brand theme', () => {
       ])('%s mode: hero %s on the band clears 4.5:1', (_mode, ink, heroBlock, block) => {
         expect(contrast(cssVar(heroBlock(), ink), cssVar(block(), '--vp-c-bg-alt'))).toBeGreaterThanOrEqual(AA);
       });
+
+      // The hero inks are hand-written copies of palette tokens; each must stay equal to the token it mirrors.
+      test.each([
+        ['light', '--home-hero-title', '--vp-c-text-1', () => heroLight, () => lightBlock],
+        ['light', '--home-hero-tagline', '--explorer-sub', () => heroLight, () => lightBlock],
+        ['dark', '--home-hero-title', '--vp-code-color', () => heroDark, () => darkBlock],
+        ['dark', '--home-hero-tagline', '--vp-c-text-1', () => heroDark, () => darkBlock],
+      ])('%s mode: hero %s copies %s', (_mode, ink, token, heroBlock, block) => {
+        expect(cssVar(heroBlock(), ink).toLowerCase()).toBe(cssVar(block(), token).toLowerCase());
+      });
     });
 
     test('only overrides VitePress theme variables (no element selectors)', () => {

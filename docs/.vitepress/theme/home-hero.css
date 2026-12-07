@@ -8,6 +8,8 @@
  *
  * VitePress scopes its hero rules (`.name[data-v-…]`, two classes' weight), so each selector here carries three.
  */
+/* Hand-written copies of palette tokens, checked by test/theme.test.ts: title = light `--vp-c-text-1`, dark
+   `--vp-code-color`; tagline = light `--explorer-sub`, dark `--vp-c-text-1`. */
 .VPHome .VPHero.VPHomeHero {
   --home-hero-title: #0f141a;
   --home-hero-tagline: #424650;
