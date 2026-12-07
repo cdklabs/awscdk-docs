@@ -33,8 +33,8 @@ without a deploy for every merge. A manual dispatch deploys off schedule. A
 run with no commits since the last tag bumps no version, so the existing tag
 makes it skip publishing and releasing; its build still runs.
 
-Both report the required `build-docs` check, and a unit test pins the two
-rendered jobs as identical. Disabling `deploy-and-release` stops releases and
+Both report the required `build-docs` check, and both render the same build
+job from one projen definition. Disabling `deploy-and-release` stops releases and
 publishing without touching the pull request checks. Release job graph:
 
 ```
@@ -90,7 +90,7 @@ Adding another stream later is one more instantiation.
 - The `build` job packages the verified merged site into `cdk-docs-site.zip`
   (`scripts/package-site.sh`) and uploads it as the `docs-site` artifact. The
   zip name is a contract between the packaging step and the component's
-  `artifactPath`; `test/publish.test.ts` pins both sides. Packaging after
+  `artifactPath`; both read one constant in `.projenrc.ts`. Packaging after
   verification means S3 never receives an unverified site.
 - **Two-step OIDC role chaining.** GitHub's OIDC token assumes the account role
   (`vars.AWS_ROLE_TO_ASSUME_FOR_ACCOUNT`); the publishing role
@@ -160,9 +160,9 @@ in `.projenrc.ts`, passed to the build as `DOCS_BASE`:
 scripts, and Jest — share nothing else). It normalizes a base missing its
 leading or trailing slash. `src/docgen/links.ts` keeps its own `siteBase()`
 copy because it prefixes raw-HTML hrefs as a TypeScript entry point;
-`test/hosting-base.test.ts` pins the two in agreement and recomputes every
-workflow path from `SITE_BASE`, so moving the hosted path is a one-line change
-plus `npx projen`. The deployed build sets `DOCS_BASE`; local and
+`test/hosting-base.test.ts` pins the two in agreement. Every workflow path
+derives from `SITE_BASE` in `.projenrc.ts`, so moving the hosted path is a
+one-line change plus `npx projen`. The deployed build sets `DOCS_BASE`; local and
 e2e/a11y/Lighthouse fixture builds leave it unset, so the nesting is inert and
 those specs stay valid at the root base. The build's completeness checks fail
 if anything sits beside the hosted tree at the artifact root.

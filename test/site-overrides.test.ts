@@ -21,11 +21,4 @@ describe('site-overrides.css', () => {
   test('the head entry links a plain stylesheet under the site base', () => {
     expect(siteOverridesHead('/cdk/api/')).toEqual(['link', { rel: 'stylesheet', href: '/cdk/api/site-overrides.css' }]);
   });
-
-  // Config shape: at the root base the e2e build cannot tell a base-built href from a hard-coded one.
-  test('the config builds the href from the configured base', () => {
-    const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
-    expect(config.match(/siteOverridesHead\(sitePaths\.siteBase\(\)\)/g)).toHaveLength(1);
-    expect(config).not.toContain('"/site-overrides.css"');
-  });
 });

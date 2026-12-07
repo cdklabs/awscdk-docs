@@ -73,8 +73,8 @@ export const ICONSTRUCT_PAGE = '/v2/docs/constructs.IConstruct.html';
  */
 export const CONSTRUCT_ORDER_PAGE = '/v2/docs/constructs.ConstructOrder.html';
 
-// A spec cannot spell out a content hash, so both helpers below read the emitted directory. Lazily, so the unit
-// suite can import the constants above without a built site.
+// A spec cannot spell out a content hash, so both helpers below read the emitted directory. Lazily, so importing
+// the constants above does not need a built site.
 const API_SIDEBAR_DIR = fileURLToPath(new URL('../../docs/public/api-sidebar', import.meta.url));
 
 /** Served path of a content-hashed api-sidebar asset, by its base name. */
@@ -137,11 +137,6 @@ export const REPRESENTATIVE_PAGES = [
 // findings are printed for information but do not fail CI: this codebase is
 // being gated for the first time, and a gate that fires on cosmetic nits on
 // day one gets switched off rather than fixed.
-//
-// Declared here rather than in the audit spec so the unit suite can pin it
-// without importing Playwright — jest deliberately ignores test/e2e/, so a
-// constant that lives in a .spec file is unpinnable, and a threshold nobody
-// pins is one a later edit can quietly narrow to 'critical' alone.
 export const FAILING_IMPACTS = ['critical', 'serious'] as const;
 
 /**

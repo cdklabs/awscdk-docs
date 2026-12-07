@@ -82,8 +82,8 @@ re-evaluates the config in every worker; reserving per load made workers address
 different ports (`ERR_CONNECTION_REFUSED`). No spec may fall back to a hardcoded
 server URL — a fallback would resolve against some other server instead of failing.
 The load-bearing config fields (port strategy, reuse flag, agreement between
-reserved port and server command, absence of hardcoded spec URLs, determinism
-settings) are pinned by a unit test, each mutation-proved to fail when flipped.
+reserved port and server command, no hardcoded spec URLs, determinism settings)
+are part of this decision; changing one is a decision of its own.
 `e2e-serve.cjs` keeps a `4173` default for bare manual invocation; the suite always
 passes an explicit port.
 
@@ -124,16 +124,16 @@ page carries thousands of nodes and far exceeds the suite's 30s default).
 - **Rules axe ships disabled are a category.** Such a rule is invisible to the default
   set regardless of threshold or page list, so reaching for one is the normal way to
   gate a criterion Lighthouse flags and the default audit does not. New rules belong in
-  the main audit (`a11y-audit.spec.ts`) through a guarded `.options()` call that enables
+  the main audit (`a11y-audit.spec.ts`) through an `.options()` call that enables
   by name — e.g. `label-content-name-mismatch` (WCAG 2.5.3). `target-size` (WCAG 2.5.8)
   currently lives in its own tagged spec (`a11y-target-size.spec.ts`); folding it into
   the audit is worth doing so a reader of the audit sees every gated rule.
-- **The gate's configuration is guarded by unit tests** (`test/a11y-gate.test.ts`),
-  because the failure mode is silent weakening, not a red check: narrowing the threshold
-  to critical-only, shrinking the page set, dropping the tag split, or using one of
-  `AxeBuilder`'s narrowing verbs would leave the gate passing while covering less. The
-  guard admits `.options()` only when every rule entry inside it is `enabled: true` — an
-  enabling call cannot smuggle a rule off.
+- **The gate is never narrowed.** Its failure mode is silent weakening, not a red check:
+  narrowing the threshold to critical-only, shrinking the page set, dropping the tag
+  split, or using one of `AxeBuilder`'s narrowing verbs would leave the gate passing
+  while covering less. An `.options()` call only enables rules: every rule entry inside
+  it is `enabled: true`. Nothing checks this automatically; a change that narrows the
+  gate is a decision of its own, recorded here.
 
 ### Performance gate (`docs:lighthouse`)
 
@@ -238,8 +238,8 @@ lines floor. Re-derive the floor by the same rule when the `build` workflow's No
 `npx jest path/to/file` stays a quick local run that is not held to a whole-tree floor. Any
 `projen test` run is held to it, including one narrowed with a path. Raise the floor when tests raise the numbers. Scripts that tests run as child processes
 (for example `e2e-serve.cjs`) read as 0%, because Jest's V8 coverage only sees its own
-workers. A unit test pins that every tracked source file is either measured or in one of
-the two groups above, so a new source directory cannot fall outside the scope unnoticed.
+workers. A new source directory outside the measured globs is not measured until it is
+added to them.
 
 ### Workflows
 
