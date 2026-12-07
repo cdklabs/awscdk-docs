@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { QUEUE_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+const VIEW_KEY = 'cdk-docs-explorer-view';
 const VIEWS = ['Services', 'Framework', 'Packages', 'Favorites'];
 
 async function open(page: Page) {
@@ -16,6 +17,18 @@ const view = (page: Page, name: string) => rail(page).getByRole('button', { name
 const toggle = (page: Page) => rail(page).locator('.explorer-rail-toggle');
 const tooltip = (page: Page) => page.locator('.explorer-rail-tooltip');
 const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
+
+// A drawer button's text label is visible, on one line, and inside the button's box on both sides.
+async function expectLabelFits(button: Locator, name: string) {
+  const box = await boxOf(button);
+  const label = button.locator('.explorer-rail-label');
+  await expect(label, name).toBeVisible();
+  await expect(label, name).toHaveCSS('white-space', 'nowrap');
+  const labelBox = await boxOf(label);
+  expect(labelBox.x, `${name} label start`).toBeGreaterThanOrEqual(box.x);
+  expect(labelBox.x + labelBox.width, `${name} label end`).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  expect(labelBox.height, `${name} label height`).toBeLessThan(20);
+}
 
 // Keyboard focus, so the button matches `:focus-visible`: Tab from the top of the page until it is reached.
 async function tabTo(page: Page, button: Locator) {
@@ -74,7 +87,7 @@ test.describe('explorer rail from 960px: icons only', () => {
     expect(await end.evaluate((el) => getComputedStyle(el, '::before').width)).toBe('32px');
   });
 
-  test('the list keeps 288px and starts at x=64, and the page starts 24px further left', async ({ page }) => {
+  test('the list keeps 288px at x=64 and the content column starts at x=432', async ({ page }) => {
     await open(page);
     const sidebar = page.locator('.VPSidebar');
     expect(await boxOf(sidebar)).toMatchObject({ x: 0, width: 368 });
@@ -219,7 +232,7 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toBeHidden();
   });
 
-  test('a tooltip does not outlive the rail: on a page without it, Escape goes where it always did', async ({
+  test('a tooltip does not outlive the rail: on a page without it, Escape reaches the Settings menu', async ({
     page,
   }) => {
     await open(page);
@@ -387,13 +400,29 @@ test.describe('explorer rail below 960px', () => {
     for (const name of VIEWS) {
       const button = view(page, name);
       expect(await boxOf(button), name).toMatchObject({ width: 64, height: 56 });
-      await expect(button.locator('.explorer-rail-label')).toBeVisible();
       await expect(button.locator('.explorer-rail-label')).toHaveCSS('font-size', '11px');
+      await expectLabelFits(button, name);
     }
     await view(page, 'Framework').hover();
     await page.waitForTimeout(600);
     await expect(tooltip(page)).toBeHidden();
     await page.keyboard.press('Tab');
     await expect(tooltip(page)).toBeHidden();
+  });
+
+  test('the selected Framework label is bold and fits its drawer button on one line', async ({ page }) => {
+    await page.addInitScript((key) => window.localStorage.setItem(key, 'framework'), VIEW_KEY);
+    await open(page);
+    await page.locator('.VPLocalNav button.menu').click();
+    await page.getByRole('button', { name: /^Views/ }).click();
+    const button = view(page, 'Framework');
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(button.locator('.explorer-rail-label')).toHaveCSS('font-weight', '700');
+    await expectLabelFits(button, 'Framework');
+    // The other labels are in the regular weight and fit as well.
+    for (const name of VIEWS.filter((other) => other !== 'Framework')) {
+      await expect(view(page, name).locator('.explorer-rail-label')).toHaveCSS('font-weight', '600');
+      await expectLabelFits(view(page, name), name);
+    }
   });
 });

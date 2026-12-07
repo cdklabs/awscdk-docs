@@ -199,7 +199,9 @@ build, with the pill's edge, fill and hover ring dropped. A single-language buil
 keeps the labeled button.
 With the Explorer preview off, every control keeps its place in the row — the
 version must stay visible, and a control a click away is not visible. The
-preview's one exception, the version badge between 960px and 1135px, is
+preview's one exception, the version badge between 960px and 1135px
+(*superseded — see [icons-only rail](./2026-12-07-explorer-icons-only-rail.md):
+between 960px and 1111px*), is
 recorded under the geometry rules below and in the preview ADR. E2e assertions pin the row fitting inside
 768px, 800px, 900px, 960px, 1024px, 1099px, 1100px, and 1279px viewports,
 and the page scroll width equaling the viewport with no two bar controls
