@@ -33,6 +33,7 @@ async function expectBarFits(page: Page, width: number) {
   const rights = await page.evaluate(() =>
     [...document.querySelectorAll('.VPNavBar .content-body > *')].map((el) => el.getBoundingClientRect().right),
   );
+  expect(rights.length).toBeGreaterThan(0);
   for (const right of rights) expect(right).toBeLessThanOrEqual(width);
   const gear = (await page.locator('.VPNavBar .settings-trigger').boundingBox())!;
   expect(gear.x + gear.width).toBeLessThanOrEqual(width - 32);
@@ -80,6 +81,7 @@ test.describe('fixed layout under a page push', () => {
             .filter((r) => r.width > 0)
             .map((r) => r.left),
         );
+        expect(controls.length).toBeGreaterThan(0);
         for (const left of controls) expect(left).toBeGreaterThanOrEqual(push);
       } else {
         // Pin the cover: the first language tab starts 105px into the bar, so it sits under the panel.
@@ -136,6 +138,7 @@ test.describe('fixed layout under a page push', () => {
             link.querySelector('img, svg')!.getBoundingClientRect().width,
           ];
         }, title);
+        expect(Number.isFinite(firstLeft)).toBe(true);
         expect(titleRight).toBeLessThanOrEqual(firstLeft);
         // The home link keeps a 24px target and does not clip the logo.
         expect(linkWidth).toBeGreaterThanOrEqual(24);
@@ -165,6 +168,7 @@ test.describe('fixed layout under a page push', () => {
         });
       await open(page, bar);
       const unpushed = await offsets();
+      expect(unpushed.length).toBeGreaterThan(0);
       await open(page, width);
       await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
       await expect.poll(() => lefts(page)).toEqual([push, push, push]);
