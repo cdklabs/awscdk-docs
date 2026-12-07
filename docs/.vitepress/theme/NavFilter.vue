@@ -203,10 +203,9 @@ function onKeydown(e: KeyboardEvent) {
 /* Colors come from VitePress theme variables so light and dark mode are handled
    automatically.
 
-   The control mirrors VitePress's own navbar search button (.DocSearch-Button)
-   so it reads as a native affordance: same 40px height, 8px radius, transparent
-   border on a --vp-c-bg-alt fill, brand-colored border on hover/focus, an inset
-   magnifier icon, and the 13px/500 muted placeholder. */
+   A 40px box with an 8px radius on a --vp-c-bg-alt fill, a 1px --tb-input-border
+   edge at rest that turns brand-colored on hover/focus, an inset magnifier icon,
+   and the 13px/500 muted placeholder. */
 .nav-filter {
   display: block;
   /* Mounted at the top of the sidebar (sidebar-nav-before slot), above the
