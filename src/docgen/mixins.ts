@@ -4,6 +4,7 @@ import {
   typeMetadataRows,
   TypeIndex,
 } from './constructs.js';
+import { importSection } from './examples.js';
 import { renderTypeHeaderFor } from './header.js';
 import { PageHistory } from './history.js';
 import { classLineage, interfaceClosures } from './interfaces.js';
@@ -295,6 +296,7 @@ export function renderMixinPage(options: MixinPageOptions): string {
   lines.push(...renderExtendsBar(
     type, linkFor, mixins.get(type.fqn) ?? [], [], usageRowsFor(type.fqn, options.usage), languages));
   lines.push(...renderTypeMetadata(typeMetadataRows(type, assembly, index, linkFor, options.history)));
+  lines.push(...importSection(type, assembly, languages));
 
   lines.push(...renderMethods(type, index, linkFor, languages));
   lines.push(...renderProperties(type, index, linkFor, languages));

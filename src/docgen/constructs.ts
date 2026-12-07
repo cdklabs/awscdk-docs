@@ -1,7 +1,7 @@
 import * as spec from '@jsii/spec';
 import { anchoredHeading, PROPS_ANCHOR_PREFIX, SECTION_ANCHORS } from './anchors.js';
 import { escapeAttr, escapeVueText, EXTERNAL_LINK_ATTRS } from './escape.js';
-import { exampleSection } from './examples.js';
+import { exampleSection, importSection } from './examples.js';
 import { renderTypeHeaderFor } from './header.js';
 import { PageHistory } from './history.js';
 import { DEFAULT_LANGUAGE, Language } from './languages.js';
@@ -337,6 +337,7 @@ export function renderConstructPage(options: ConstructPageOptions): string {
   if (options.emitExamples !== false) {
     lines.push(...exampleSection(type, assembly, languages, { construct: true, linkFor, tablet: options.tablet }));
   }
+  lines.push(...importSection(type, assembly, languages));
 
   lines.push(...renderInitializer(type, index, linkFor, languages));
 

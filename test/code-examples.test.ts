@@ -7,8 +7,9 @@ import {
   exampleSection,
   generatedExample,
   hasJavaBuilder,
+  importSection,
 } from '../src/docgen/examples.js';
-import { generateDocs } from '../src/docgen/index.js';
+import { generateDocs, loadAssembly } from '../src/docgen/index.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -66,7 +67,7 @@ const queue: spec.ClassType = {
 describe('generated minimal instantiation snippets', () => {
   test('construct form per language: import + idiomatic scope/id call', () => {
     expect(generatedExample(queue, assembly, 'ts', { construct: true })).toBe([
-      "import { Queue } from 'aws-cdk-lib/aws_sqs';",
+      "import { Queue } from 'aws-cdk-lib/aws-sqs';",
       '',
       "const queue = new Queue(this, 'MyQueue');",
     ].join('\n'));
@@ -283,5 +284,83 @@ describe('generated pages', () => {
     const page = readFileSync(join(tsOnlyDir, 'docs', 'constructs.Construct.md'), 'utf-8');
     expect(page).not.toContain('## Example');
     expect(page).not.toContain('LanguageTabs');
+  });
+});
+
+describe('generated snippets for types reached through a parent namespace', () => {
+  test('the TypeScript snippet imports the namespace and instantiates through it', () => {
+    const cdk = loadAssembly(join(ROOT, 'node_modules', 'aws-cdk-lib'));
+    const edgeFunction = cdk.types!['aws-cdk-lib.aws_cloudfront.experimental.EdgeFunction'] as spec.ClassType;
+    const snippet = generatedExample(edgeFunction, cdk, 'ts', { construct: true });
+    expect(snippet.split('\n')[0]).toBe("import { experimental } from 'aws-cdk-lib/aws-cloudfront';");
+    expect(snippet).toContain('new experimental.EdgeFunction(this, ');
+  });
+});
+
+describe('generated snippets for a nested class', () => {
+  const nestedAssembly = {
+    ...assembly,
+    types: {
+      ...assembly.types,
+      'aws-cdk-lib.aws_sqs.Outer.Inner': {
+        assembly: 'aws-cdk-lib',
+        fqn: 'aws-cdk-lib.aws_sqs.Outer.Inner',
+        kind: 'class',
+        name: 'Inner',
+        namespace: 'aws_sqs.Outer',
+      },
+    },
+  } as unknown as spec.Assembly;
+  const inner: spec.ClassType = {
+    assembly: 'aws-cdk-lib',
+    fqn: 'aws-cdk-lib.aws_sqs.Outer.Inner',
+    kind: spec.TypeKind.Class,
+    name: 'Inner',
+    namespace: 'aws_sqs.Outer',
+    initializer: { parameters: [{ name: 'value', type: { primitive: spec.PrimitiveType.String } }] },
+  };
+
+  test.each([
+    ['ts', "import { Outer } from 'aws-cdk-lib/aws-sqs';", 'new Outer.Inner('],
+    ['python', 'from aws_cdk.aws_sqs import Outer', '= Outer.Inner('],
+    ['java', 'import software.amazon.awscdk.services.sqs.Outer;', 'Outer.Inner inner = new Outer.Inner('],
+    ['dotnet', 'using Amazon.CDK.AWS.SQS;', 'new Outer.Inner('],
+  ] as const)('%s imports the outer type and instantiates through it', (lang, importLine, call) => {
+    const snippet = generatedExample(inner, nestedAssembly, lang);
+    expect(snippet).toContain(importLine);
+    expect(snippet).toContain(call);
+  });
+});
+
+describe('nested classes in the documented packages', () => {
+  test('no nested class in any configured module gets a generated example', () => {
+    const modules = (JSON.parse(readFileSync(join(ROOT, 'docgen.config.json'), 'utf-8')) as { modules: string[] }).modules;
+    let nestedCount = 0;
+    const generated: string[] = [];
+    for (const module of modules) {
+      const asm = loadAssembly(join(ROOT, 'node_modules', module));
+      for (const type of Object.values(asm.types ?? {})) {
+        if (asm.types?.[type.fqn.slice(0, type.fqn.lastIndexOf('.'))] === undefined) {
+          continue;
+        }
+        nestedCount++;
+        if (canGenerateExample(type)) {
+          generated.push(type.fqn);
+        }
+      }
+    }
+    expect(nestedCount).toBeGreaterThan(0);
+    expect(generated).toEqual([]);
+  });
+});
+
+describe('Import block for a namespace import', () => {
+  test('the TypeScript block names the type through the namespace; other languages and direct imports do not', () => {
+    const cdk = loadAssembly(join(ROOT, 'node_modules', 'aws-cdk-lib'));
+    const ref = importSection(cdk.types!['aws-cdk-lib.interfaces.aws_s3.IBucketRef'], cdk, ['ts', 'python']).join('\n');
+    expect(ref).toContain("```ts\nimport { aws_s3 } from 'aws-cdk-lib/interfaces';\n// aws_s3.IBucketRef\n```");
+    expect(ref).toContain('```python\nfrom aws_cdk.interfaces.aws_s3 import IBucketRef\n```');
+    const bucket = importSection(cdk.types!['aws-cdk-lib.aws_s3.Bucket'], cdk, ['ts']).join('\n');
+    expect(bucket).toContain("```ts\nimport { Bucket } from 'aws-cdk-lib/aws-s3';\n```");
   });
 });
