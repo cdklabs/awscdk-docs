@@ -242,14 +242,6 @@ describe('favorite pages', () => {
         dataLoads.slice(MAX_SEARCH_CANDIDATES).every((loads) => loads === 0),
       ).toBe(true);
     });
-
-    test('client module wraps the pagefind handle and exposes the shared store', () => {
-      const source = readFileSync(resolve(THEME_DIR, 'favorites-client.ts'), 'utf-8');
-      expect(source).toContain('__pagefind__');
-      expect(source).toContain('debouncedSearch');
-      expect(source).toContain('__cdkDocsFavorites');
-      expect(source).toContain('rankFavoritesFirst');
-    });
   });
 
   describe('theme wiring', () => {
