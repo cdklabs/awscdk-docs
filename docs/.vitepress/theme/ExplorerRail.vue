@@ -163,6 +163,8 @@ function onTipLeave(event: PointerEvent): void {
 function onButtonFocus(event: FocusEvent): void {
   const button = event.currentTarget as HTMLElement;
   if (narrow?.matches !== false || !button.matches(":focus-visible")) return;
+  // A hover still waiting on another button would open that button's tooltip over this one a moment later.
+  clearTimeout(tipTimer);
   showTip(button, false);
 }
 

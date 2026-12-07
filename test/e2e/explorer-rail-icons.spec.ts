@@ -308,6 +308,20 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toHaveText('Framework');
   });
 
+  test('a hover still waiting on another button does not replace a focus tooltip', async ({ page }) => {
+    // The page's clock moves only when the test says, so focus arrives inside the hover's 400ms wait.
+    await page.clock.install();
+    await open(page);
+    await expect(rail(page)).toBeVisible();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await view(page, 'Services').hover();
+    await page.clock.runFor(100);
+    await tabTo(page, view(page, 'Framework'));
+    await expect(tooltip(page)).toHaveText('Framework');
+    await page.clock.runFor(600);
+    await expect(tooltip(page)).toHaveText('Framework');
+  });
+
   test('a focus tooltip sits beside a button that focus scrolled into view', async ({ page }) => {
     // The rail is 236px high here and needs 245px, so the toggle starts partly below its edge.
     await page.setViewportSize({ width: 1280, height: 300 });
@@ -353,6 +367,14 @@ test.describe('explorer rail from 960px on a touch screen', () => {
     await open(page);
     expect(await page.evaluate(() => matchMedia('(hover: none), (pointer: coarse)').matches)).toBe(true);
     await view(page, 'Packages').tap();
+    await page.waitForTimeout(600);
+    await expect(tooltip(page)).toBeHidden();
+  });
+
+  test('a pen entering a button shows no tooltip where the device cannot hover', async ({ page }) => {
+    await open(page);
+    expect(await page.evaluate(() => matchMedia('(hover: none), (pointer: coarse)').matches)).toBe(true);
+    await view(page, 'Packages').dispatchEvent('pointerenter', { pointerType: 'pen' });
     await page.waitForTimeout(600);
     await expect(tooltip(page)).toBeHidden();
   });

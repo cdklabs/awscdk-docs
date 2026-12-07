@@ -91,6 +91,9 @@ page width, and a touch screen has no hover to show a name another way.
 - Escape closes an open tooltip where the browser supports hint popovers, and the same press still does
   what it does elsewhere on the page: with the pointer resting on a rail button, one Escape in the filter
   closes the tooltip and clears the filter.
+- In Safari, which treats `hint` as a manual popover, Escape does not close the tooltip, a focus tooltip
+  stays over the list until focus moves, and a hover tooltip and a focus tooltip on different buttons can
+  both be open.
 - Each rail button has a `role="tooltip"` element in the page, open or not, so a test that counts tooltips
   has to leave the rail's closed ones out.
 - The rail still renders only while the Explorer preview is on.
