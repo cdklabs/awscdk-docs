@@ -106,8 +106,9 @@ page carries thousands of nodes and far exceeds the suite's 30s default).
 
 - **Fail on `critical` and `serious`; report `moderate` and `minor`.** Severities are
   exported as `FAILING_IMPACTS` from the playwright-free fixture module, alongside
-  `REPRESENTATIVE_PAGES`, so the Lighthouse gate imports the same page set rather than
-  keeping a copy that could drift.
+  `REPRESENTATIVE_PAGES`, the page set the audit and the other site-wide e2e specs
+  import so they cannot drift from each other. The Lighthouse gate does not import it:
+  it reads its own shorter list from `lighthouse.config.json` (see the performance gate).
 - **`color-contrast` is exempt only inside `pre code`**, node by node — three failing
   colors are the vendored `github-light` Shiki theme's own tokens (`#d73a49`,
   `#e36209`, `#6a737d`), third-party content on its own cadence. The exemption drops
@@ -140,17 +141,18 @@ page carries thousands of nodes and far exceeds the suite's 30s default).
 Two thresholds, maintainer-confirmed, from a single Lighthouse run: a Performance score
 of **90** (`minScore: 0.9`) and a **combined 400KB gzipped JS+CSS** budget per page.
 
-- **Depend on `lighthouse` directly** (`^13.4.0`), not `@lhci/cli`. lhci pins Lighthouse
-  to an exact stale version (12.x) with no override escape, and the gate already
-  re-implemented almost everything lhci offered. Lighthouse upgrades are now ordinary
-  dependency bumps. Lighthouse's Node.js requirement must stay within the repo's Node.js floor,
-  which the gate's workflow runs.
-  Scores are not comparable across the 12→13 boundary.
+- **Depend on `lighthouse` directly**, not `@lhci/cli`. lhci pins Lighthouse to an
+  exact stale version with no override escape, and the gate already re-implemented
+  almost everything lhci offered. Lighthouse upgrades are now ordinary dependency bumps.
+  Lighthouse's Node.js requirement must stay within the repo's Node.js floor, which the
+  gate's workflow runs. Scores are not comparable across a Lighthouse major version.
 - **Audit the e2e fixture, not the full site.** The budget under test is the shared theme
   JS/CSS every page loads identically, so a representative handful measures the same
   bundles: the homepage, one module overview (`aws-cdk-lib.aws_sqs-readme.html`), and one
   construct detail page (`aws-cdk-lib.aws_sns.Topic.html`), listed in
-  `lighthouse.config.json` with `numberOfRuns: 3` and `minScore: 0.9`.
+  `lighthouse.config.json` with `numberOfRuns: 3` and `minScore: 0.9`. This list is the
+  gate's own, separate from the e2e `REPRESENTATIVE_PAGES`: the three pages are also in
+  that set, but nothing ties the two, so adding a page to one does not add it to the other.
 - **Serve gzipped for the audit only.** `scripts/lighthouse-run.cjs` sets
   `E2E_SERVE_GZIP=1`; Lighthouse measures transfer size, so without compression it would
   compare uncompressed bytes to a compressed budget and pass bundles ~3× over. The e2e
