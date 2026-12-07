@@ -45,6 +45,9 @@ true with no push.
 ## Consequences
 
 - With no push nothing changes: the three parts start at x=0 and the bar keeps its media-query layout.
+- From 960px `.VPNav` is an inline-size container at every width, push or not, so it is the containing block of its
+  fixed descendants; a fixed overlay opened from the top bar must render outside it (the search dialog is teleported
+  to `<body>`).
 - Under a push, the three parts start at the push. Once push plus scrollbar reaches 24px and the space left is at
   least 960px, the top bar shows the layout of a window as wide as the bar. With a classic scrollbar that is the space
   left minus the scrollbar, so under a push the breakpoints arrive up to 17px early. With a 17px classic scrollbar a
