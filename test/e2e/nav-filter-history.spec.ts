@@ -82,7 +82,13 @@ for (const scheme of SCHEMES) {
       expect(await stored(page)).toBeNull();
 
       await input(page).fill('Queue');
-      await page.getByRole('button', { name: 'Clear filter' }).click();
+      // Hold the press: focus must stay in the input, so clearing is not a loss of focus.
+      const clear = await page.getByRole('button', { name: 'Clear filter' }).boundingBox();
+      await page.mouse.move(clear!.x + clear!.width / 2, clear!.y + clear!.height / 2);
+      await page.mouse.down();
+      await expect(input(page)).toBeFocused();
+      await page.mouse.up();
+      await expect(input(page)).toHaveValue('');
       await expect(input(page)).toBeFocused();
       await clickAway(page);
       expect(await stored(page)).toBeNull();
@@ -168,6 +174,29 @@ for (const scheme of SCHEMES) {
       // The caret sits at the end of a recalled text.
       await input(page).press('ArrowUp');
       expect(await input(page).evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([6, 6]);
+    });
+
+    test('leaving the box ends a recall, so the next Up reads the history again', async ({ page }) => {
+      await open(page, { scheme, history: ['Bucket', 'Queue'] });
+      await input(page).focus();
+      await input(page).press('ArrowUp');
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Queue');
+      await clickAway(page);
+      expect(await stored(page)).toBe('["Queue","Bucket"]');
+      await input(page).focus();
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Bucket');
+    });
+
+    test('Up and Down that would change nothing keep the browser caret move', async ({ page }) => {
+      await open(page, { scheme, history: ['Queue'] });
+      await input(page).fill('Queue');
+      await input(page).press('ArrowUp');
+      await expect(input(page)).toHaveValue('Queue');
+      expect(await input(page).evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(0);
+      await input(page).press('ArrowDown');
+      expect(await input(page).evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(5);
     });
 
     test('with no history the placeholder is plain and Up leaves the text', async ({ page }) => {

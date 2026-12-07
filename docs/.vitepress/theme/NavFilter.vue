@@ -61,6 +61,8 @@ function onBlur(e: FocusEvent) {
     return;
   }
   record(query.value);
+  // The recall snapshot is stale once the filter is recorded: the next Up starts a fresh recall from storage.
+  endRecall();
 }
 
 function onFocus() {
@@ -69,13 +71,16 @@ function onFocus() {
   historyCount.value = filterHistory.read().length;
 }
 
-// Typing, deleting or clearing ends a recall: the next Up starts from the newest entry again.
+// Typing, deleting, clearing or leaving the box ends a recall: the next Up starts from the newest entry again.
 function endRecall() {
   historyNav.value = undefined;
   historyAnnouncement.value = "";
 }
 
+// True when the key was used: a step changed the text, or a recall is under way (Up at the oldest entry stays put).
+// Otherwise the browser default runs, so Up on text equal to the only entry still moves the caret.
 function recall(direction: "up" | "down"): boolean {
+  const active = historyNav.value !== undefined;
   // Read again when a recall starts, so another tab's entries are seen.
   const history = historyNav.value ? [] : filterHistory.read();
   historyCount.value = historyNav.value ? historyCount.value : history.length;
@@ -92,7 +97,7 @@ function recall(direction: "up" | "down"): boolean {
       input?.setSelectionRange(input.value.length, input.value.length);
     });
   }
-  return true;
+  return step !== undefined || active;
 }
 const resultStatus = computed(() =>
   showsFilterSettings.value && isFilterActive(query.value) ? filterResultStatus.value : undefined,

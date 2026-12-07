@@ -30,11 +30,11 @@ filter.
   and tab of the site. It is written at once when an entry is added and read again when a recall starts, so another
   tab's entries are seen. A missing, malformed or wrongly typed value gives an empty list. When storage cannot be read
   or written the history lives in memory for the page.
-- **Up and Down.** Only the plain keys, and only while there is history; a modifier, IME composition or an empty
-  history leaves the browser default. The first Up keeps the reader's text as a draft in memory and shows the newest
+- **Up and Down.** Only the plain keys, and only while a key does something; a modifier, IME composition, an empty
+  history or a key that would change nothing leaves the browser default. The first Up keeps the reader's text as a draft in memory and shows the newest
   entry, skipping one equal to the draft. Up walks to older entries and stops at the oldest. Down walks back, and from
-  the newest returns the draft (or an empty box). Down on the reader's own text does nothing. A recalled text filters
-  like typed text, with the caret at the end. Typing, deleting or clearing ends the recall. The draft is never stored.
+  the newest returns the draft (or an empty box). Down on the reader's own text, or Up when the only entry equals it, keeps the browser default. A recalled text filters
+  like typed text, with the caret at the end. Typing, deleting, clearing or leaving the box ends the recall. The draft is never stored.
 - **Hint and accessible text.** With history, the placeholder is `Filter (⇅ for history)` where `(any-pointer: fine)`
   matches, and `Filter navigation…` otherwise or with no history. The accessible name stays `Filter navigation in the
   sidebar`; with history the input is described by a hidden `Use Up and Down arrows for filter history`. The
