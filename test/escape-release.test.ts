@@ -44,7 +44,7 @@ describe('swallowEscapeRelease', () => {
     expect(escape.stopped).toBe(true);
   });
 
-  test('the release is caught at the window in the capture phase, and the same listener is removed', () => {
+  test('the release is caught at the window in the capture phase, and both listeners are removed after it', () => {
     const add = jest.spyOn(win, 'addEventListener');
     const remove = jest.spyOn(win, 'removeEventListener');
     swallowEscapeRelease();
@@ -52,6 +52,8 @@ describe('swallowEscapeRelease', () => {
     win.dispatchEvent(keyup('Escape'));
     const listener = add.mock.calls.find(([type]) => type === 'keyup')![1];
     expect(remove).toHaveBeenCalledWith('keyup', listener, { capture: true });
+    const onBlur = add.mock.calls.find(([type]) => type === 'blur')![1];
+    expect(remove).toHaveBeenCalledWith('blur', onBlur);
   });
 
   test('a window blur before the release stops nothing afterwards', () => {
