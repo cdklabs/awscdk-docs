@@ -53,8 +53,9 @@ true with no push.
   the 960–1135px compaction (8px tab padding, no tab minimum, and the version badge hidden with the preview on), so
   the Settings gear stays inside the window. The sidebar and rail keep their desktop widths there.
 - The top bar never gets narrower than 768px: under a push that leaves less, it starts under the panel by the
-  difference, so its left end (the logo) is covered and the gear stays inside the window. The sidebar and rail still
-  start at the push.
+  difference (push + 768px − window width) and the gear stays inside the window. Up to about 105px that hides only
+  the logo; past it, it reaches the language tabs (at 1024px with a 400px push, 144px hides the TS tab and half of
+  the Python tab). The sidebar and rail still start at the push.
 - With the Explorer preview off, VitePress sizes the sidebar from 1440px against the window; under a push the
   sidebar moves but keeps that width, so its right edge no longer lines up with the bar's title lane.
 - The top bar compaction rules exist twice, as media queries and as container queries, and must change together. The
@@ -63,6 +64,7 @@ true with no push.
   has a container copy apart from the documented exclusions, and that `--bar-max` equals both layout max widths.
   Min-width-only top bar rules (such as the 960px and 1440px title lane rules) are not checked in that direction.
 - Not covered: the content column and page outline still follow window-width media queries; pushes that leave less
-  than 768px beside the panel, where the bar keeps 768px and its left end (the logo) stays under the panel; the search
+  than 768px beside the panel, where the bar keeps 768px and its left end (the logo, and past about 105px the first language tabs) stays under
+  the panel; the search
   disc and 44px touch floors of the 768–959px band under a push; `html { transform: … }` pushes, which turn every fixed
   part into a scrolling one; window-centered overlays such as the search modal; and print.

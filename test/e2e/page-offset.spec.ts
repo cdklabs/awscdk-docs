@@ -70,6 +70,16 @@ test.describe('fixed layout under a page push', () => {
       await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
       await expect.poll(() => lefts(page)).toEqual([push, push, width - 768]);
       await expectBarFits(page, width);
+      // The language tabs start about 105px into the bar, so a cover of up to 100px hides only the logo.
+      if (push + 768 - width <= 100) {
+        const controls = await page.evaluate(() =>
+          [...document.querySelectorAll('.VPNavBar .content-body > *')]
+            .map((el) => el.getBoundingClientRect())
+            .filter((r) => r.width > 0)
+            .map((r) => r.left),
+        );
+        for (const left of controls) expect(left).toBeGreaterThanOrEqual(push);
+      }
     });
   }
   for (const { width, push } of CASES) {
@@ -78,6 +88,41 @@ test.describe('fixed layout under a page push', () => {
       await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
       await expect.poll(() => lefts(page)).toEqual([push, push, push]);
       await expectBarFits(page, width);
+    });
+  }
+
+  // The title lane: from 960px the bar gives the title the lane of a window as wide as the bar; under 960px the
+  // title is back in the row and ends before the first control.
+  const title = '.VPNavBar > .wrapper > .container > .title';
+  for (const { width, push } of CASES) {
+    const bar = width - push;
+    test(`html margin-left ${push}px at ${width}px: the title sits as in a ${bar}px window`, async ({ page }) => {
+      if (bar >= 960) {
+        const lane = () =>
+          page.evaluate((sel) => {
+            const left = document.querySelector('.VPNav')!.getBoundingClientRect().left;
+            const r = document.querySelector(sel)!.getBoundingClientRect();
+            return [r.left - left, r.width];
+          }, title);
+        await open(page, bar);
+        const unpushed = await lane();
+        await open(page, width);
+        await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
+        await expect.poll(() => lefts(page)).toEqual([push, push, push]);
+        expect(await lane()).toEqual(unpushed);
+      } else {
+        await open(page, width);
+        await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
+        await expect.poll(() => lefts(page)).toEqual([push, push, push]);
+        const [titleRight, firstLeft] = await page.evaluate((sel) => {
+          const starts = [...document.querySelectorAll('.VPNavBar .content-body > *')]
+            .map((el) => el.getBoundingClientRect())
+            .filter((r) => r.width > 0)
+            .map((r) => r.left);
+          return [document.querySelector(sel)!.getBoundingClientRect().right, Math.min(...starts)];
+        }, title);
+        expect(titleRight).toBeLessThanOrEqual(firstLeft);
+      }
     });
   }
 

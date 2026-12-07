@@ -70,7 +70,8 @@ const original = (selector: string) =>
       : selector;
 
 describe('top bar container queries mirror the media queries', () => {
-  // The 959px tier also has a block that is not a mirror (the title back in the row); it is checked in the e2e spec.
+  // The 959px tier also has a block that is not a mirror (the title back in the row); the e2e spec checks
+  // that the title ends before the first control there, and that from 960px the title lane matches an unpushed window.
   const NOT_A_MIRROR = '.Layout .VPNav .VPNavBar.VPNavBar > .wrapper > .container > .title';
   const tiers = containers.filter(
     (b) => /\(max-width:|\(min-width: 1280px\)/.test(b.condition) && !b.body.includes(NOT_A_MIRROR),
