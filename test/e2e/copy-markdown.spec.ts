@@ -259,6 +259,146 @@ test.describe('Copy Markdown control', () => {
     await expect(page.getByRole('menuitem', { name: 'View as Markdown' })).toBeVisible();
   });
 
+  for (const [mode, stored, width] of [
+    ['light', null, 1280],
+    ['dark', 'dark', 1280],
+    ['light', null, 375],
+    ['dark', 'dark', 375],
+  ] as const) {
+    test(`the split button keeps its width and centers the label in every state, ${mode} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      if (stored) {
+        await page.addInitScript((value) => window.localStorage.setItem('vitepress-theme-appearance', value), stored);
+      }
+      let fail = false;
+      await page.route(`**${twin}`, (route) =>
+        fail ? route.fulfill({ status: 404, body: 'missing' }) : route.continue(),
+      );
+      await open(page);
+      await expect(page.locator('html')).toHaveClass(stored ? /\bdark\b/ : /^(?!.*\bdark\b)/);
+      const copy = page.locator('.copy-markdown-main');
+      const label = copy.locator('.copy-markdown-label');
+      const split = page.locator('.copy-markdown-split');
+      const options = page.locator('.copy-markdown-options');
+      const star = page.locator('.type-header-row .favorite-star-button');
+      const measure = async () => {
+        const main = (await copy.boundingBox())!;
+        // The label's own text run, not the span, which is as wide as the longest label.
+        const text = await label.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el.firstChild ?? el);
+          const box = range.getBoundingClientRect();
+          return { left: box.left, right: box.right };
+        });
+        return {
+          split: (await split.boundingBox())!.width,
+          height: main.height,
+          options: (await options.boundingBox())!.x,
+          star: (await star.boundingBox())!.x,
+          left: text.left - main.x,
+          right: main.x + main.width - text.right,
+          // Read last, so every value above was measured before the label went back to idle. The reserve is an
+          // ::after pseudo-element, outside the DOM, so this is only the label showing.
+          label: (await label.textContent())?.trim(),
+        };
+      };
+      const idle = await measure();
+      expect(idle.height).toBeCloseTo(32, 0);
+      await copy.click();
+      await expect(copy).toHaveText('Copied');
+      // The accessible name is only the current label.
+      await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+      const copied = await measure();
+      await expect(copy).toHaveText('Copy Markdown', { timeout: 5_000 });
+      fail = true;
+      await copy.focus();
+      await page.keyboard.press('Enter');
+      await expect(copy).toHaveText('Copy failed');
+      await expect(page.getByRole('button', { name: 'Copy failed', exact: true })).toBeVisible();
+      const failed = await measure();
+      // Each snapshot was taken before the label went back to idle.
+      expect(copied.label).toBe('Copied');
+      expect(failed.label).toBe('Copy failed');
+      for (const state of [copied, failed]) {
+        expect(Math.abs(state.split - idle.split)).toBeLessThanOrEqual(0.5);
+        expect(state.height).toBeCloseTo(idle.height, 0);
+        expect(Math.abs(state.options - idle.options)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.star - idle.star)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.left - state.right)).toBeLessThan(1);
+      }
+      // The focus ring after Enter is a 2px solid outline at a 2px offset.
+      await expect(copy).toHaveCSS('outline-style', 'solid');
+      await expect(copy).toHaveCSS('outline-width', '2px');
+      await expect(copy).toHaveCSS('outline-offset', '2px');
+      // The chip row does not scroll sideways.
+      const row = page.locator('.type-header-row');
+      expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  for (const width of [1280, 375]) {
+    test(`the standalone button keeps its width and height and centers the label in every state at ${width}px`, async ({
+      page,
+    }) => {
+      // The API overview has no chip row, so the control sits standalone above the content.
+      await page.setViewportSize({ width, height: 900 });
+      let fail = false;
+      await page.route('**/*.md', (route) =>
+        fail ? route.fulfill({ status: 404, body: 'missing' }) : route.continue(),
+      );
+      await open(page, API_OVERVIEW);
+      await expect(page.locator('.copy-markdown')).toHaveClass(/standalone/);
+      const copy = page.locator('.copy-markdown-main');
+      const label = copy.locator('.copy-markdown-label');
+      const split = page.locator('.copy-markdown-split');
+      const options = page.locator('.copy-markdown-options');
+      const measure = async () => {
+        const main = (await copy.boundingBox())!;
+        const text = await label.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el.firstChild ?? el);
+          const box = range.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+        });
+        return {
+          split: (await split.boundingBox())!.width,
+          options: (await options.boundingBox())!.x,
+          height: main.height,
+          top: text.top - main.y,
+          bottom: main.y + main.height - text.bottom,
+          left: text.left - main.x,
+          right: main.x + main.width - text.right,
+          // Read last, so every value above was measured before the label went back to idle. The reserve is an
+          // ::after pseudo-element, outside the DOM, so this is only the label showing.
+          label: (await label.textContent())?.trim(),
+        };
+      };
+      const idle = await measure();
+      // The label is centered top to bottom, within the font's ascent and descent difference.
+      expect(Math.abs(idle.top - idle.bottom)).toBeLessThan(3);
+      await copy.click();
+      await expect(copy).toHaveText('Copied');
+      const copied = await measure();
+      await expect(copy).toHaveText('Copy Markdown', { timeout: 5_000 });
+      fail = true;
+      await copy.click();
+      await expect(copy).toHaveText('Copy failed');
+      const failed = await measure();
+      // Each snapshot was taken before the label went back to idle.
+      expect(copied.label).toBe('Copied');
+      expect(failed.label).toBe('Copy failed');
+      for (const state of [copied, failed]) {
+        expect(Math.abs(state.height - idle.height)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.top - idle.top)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.split - idle.split)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.options - idle.options)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(state.left - state.right)).toBeLessThan(1);
+      }
+    });
+  }
+
   test('the options menu follows the keyboard contract', async ({ page }) => {
     await open(page);
     const options = page.getByRole('button', { name: 'More Markdown options' });
