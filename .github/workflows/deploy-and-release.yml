@@ -163,7 +163,7 @@ jobs:
           path: dist
       - name: Authenticate Via OIDC Role
         id: creds
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           aws-region: us-east-1
           role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME_FOR_ACCOUNT }}
@@ -171,7 +171,7 @@ jobs:
           mask-aws-account-id: true
       - name: Assume the publishing role
         id: publishing-creds
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           aws-region: us-east-1
           role-to-assume: ${{ vars.PUBLISH_CDK_REF_DOCS_ROLE_ARN }}
