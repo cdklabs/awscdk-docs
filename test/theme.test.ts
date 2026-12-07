@@ -263,19 +263,27 @@ describe('CDK brand theme', () => {
         expect(contrast(cssVar(darkBlock, text), cssVar(darkBlock, bg))).toBeGreaterThanOrEqual(AA);
       });
 
-      // The hero wordmark is large text painted only by this gradient, so WCAG's 3:1 large-text
-      // minimum applies to every stop.
+      // The home hero is a flat band on `--vp-c-bg-alt`; its title and tagline inks live in home-hero.css.
+      const hero = readFileSync(resolve(THEME_DIR, 'home-hero.css'), 'utf-8');
+      const heroLight = hero.slice(hero.indexOf('.VPHome .VPHero.VPHomeHero {'), hero.indexOf('.dark .VPHome'));
+      const heroDark = hero.slice(hero.indexOf('.dark .VPHome .VPHero.VPHomeHero {'));
       test.each([
-        ['light', () => lightBlock],
-        ['dark', () => darkBlock],
-      ])('%s mode: every hero wordmark gradient stop clears 3:1 on the page', (_mode, block) => {
-        const gradient = block().match(/--vp-home-hero-name-background:\s*([^;]+);/);
-        expect(gradient).not.toBeNull();
-        const stops = gradient![1].match(/#[0-9a-fA-F]{6}/g) ?? [];
-        expect(stops.length).toBeGreaterThanOrEqual(2);
-        for (const stop of stops) {
-          expect(contrast(stop, cssVar(block(), '--vp-c-bg'))).toBeGreaterThanOrEqual(3);
-        }
+        ['light', '--home-hero-title', () => heroLight, () => lightBlock],
+        ['light', '--home-hero-tagline', () => heroLight, () => lightBlock],
+        ['dark', '--home-hero-title', () => heroDark, () => darkBlock],
+        ['dark', '--home-hero-tagline', () => heroDark, () => darkBlock],
+      ])('%s mode: hero %s on the band clears 4.5:1', (_mode, ink, heroBlock, block) => {
+        expect(contrast(cssVar(heroBlock(), ink), cssVar(block(), '--vp-c-bg-alt'))).toBeGreaterThanOrEqual(AA);
+      });
+
+      // The hero inks are hand-written copies of palette tokens; each must stay equal to the token it mirrors.
+      test.each([
+        ['light', '--home-hero-title', '--vp-c-text-1', () => heroLight, () => lightBlock],
+        ['light', '--home-hero-tagline', '--explorer-sub', () => heroLight, () => lightBlock],
+        ['dark', '--home-hero-title', '--vp-code-color', () => heroDark, () => darkBlock],
+        ['dark', '--home-hero-tagline', '--vp-c-text-1', () => heroDark, () => darkBlock],
+      ])('%s mode: hero %s copies %s', (_mode, ink, token, heroBlock, block) => {
+        expect(cssVar(heroBlock(), ink).toLowerCase()).toBe(cssVar(block(), token).toLowerCase());
       });
     });
 

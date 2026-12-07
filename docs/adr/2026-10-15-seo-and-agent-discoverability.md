@@ -195,6 +195,12 @@ examples in every enabled language (22,752,643 B), up from about
 `f36e864`. The tree is overlaid
 once, with no per-shard cost.
 
+The home page twin at `/index.md` is the one twin with a fixed heading,
+`# AWS CDK API Reference`, written by `scripts/agent-markdown-overlay.cjs`. It
+matches the home page's JSON-LD `WebSite` name (`SITE_NAME` in
+`docs/.vitepress/structured-data.ts`), not the hero title; the document title
+and the `llms.txt` H1 use `SITE_TITLE`, "AWS CDK Reference".
+
 ### llms.txt index
 
 docgen writes `llms.txt` at the root of the agent-markdown tree

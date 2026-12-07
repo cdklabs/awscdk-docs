@@ -3,7 +3,7 @@
  *
  * Palette: the neutral Cloudscape colors of the AWS CDK Developer Guide. White and
  * gray surfaces, near-black text, blue links and active states. AWS orange (#ff9900)
- * is kept only for primary buttons and the home hero. Only VitePress theme variables
+ * is kept only for primary buttons. Only VitePress theme variables
  * are overridden, so every default-theme component keeps working. `:root` carries
  * light mode, `.dark` carries the matching Cloudscape dark palette.
  *
@@ -11,7 +11,7 @@
  * be redefined in `.dark`. This file loads after the default theme, and
  * `:root` and `.dark` match <html> at equal specificity, so an unshadowed
  * `:root` value silently wins in dark mode (a well-known VitePress trap). All text
- * pairs below meet WCAG AA (4.5:1, or 3:1 for the large hero wordmark), enforced by
+ * pairs below meet WCAG AA (4.5:1), enforced by
  * test/theme.test.ts.
  */
 
@@ -55,17 +55,6 @@
   --vp-button-brand-active-bg: #d98a00;
   --vp-button-brand-active-text: #0f141a;
   --vp-button-brand-active-border: transparent;
-
-  /* Hero: orange gradient wordmark and glow. The wordmark is large text, so each stop clears 3:1 on
-     the white page: #d97000 3.35:1, #c45500 4.52:1. #ff9900 is only 2.14:1 there. */
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(120deg, #d97000 30%, #c45500);
-  --vp-home-hero-image-background-image: linear-gradient(
-    -45deg,
-    rgba(255, 153, 0, 0.35) 50%,
-    rgba(15, 20, 26, 0.35) 50%
-  );
-  --vp-home-hero-image-filter: blur(44px);
 
   /* Explorer preview: the quiet sidebar text of the Services view (counts, sub-headings, kind group names, carets
      and row text) and of the grouped Favorites view (counts, service names, carets and helper text). On the
@@ -130,7 +119,6 @@
   --vp-button-brand-active-text: #0f141a;
   --vp-button-brand-active-border: transparent;
 
-  --vp-home-hero-name-background: linear-gradient(120deg, #ffb84d 30%, #ff9900);
 
   /* 7.48:1 on the sidebar surface, where `--vp-c-text-2` is 6.45:1. */
   --explorer-sub: #a4a4ad;

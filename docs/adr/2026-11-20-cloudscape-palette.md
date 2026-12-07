@@ -44,13 +44,9 @@ overridden, so every default-theme component keeps working.
 
 The light page background is pure white again. The warm off-white surface and
 the orange-on-squid-ink identity are gone. Links, active states and focus are
-blue. Orange stays only for primary buttons and the home hero: the hero wordmark
-is an orange gradient (`#d97000` to `#c45500` light, `#ffb84d` to `#ff9900`
-dark), and the hero glow pairs orange with the new ink. The wordmark is real
-large text painted only by that gradient, so every stop clears the 3:1
-large-text minimum on its page: `#d97000` 3.35:1 and `#c45500` 4.52:1 on white.
-AWS orange `#ff9900` is only 2.14:1 on white, so it stays out of the light
-wordmark.
+blue. Orange stays only for primary buttons. The home hero is a flat band
+(`#f6f6f9` light, `#0f141a` dark) with a plain-ink title and tagline, with no
+gradient.
 
 Linked code in light mode uses the hover blue `#001a99`, not brand-1. Brand-1
 `#006ce0` measures only 3.88 to 4.37:1 on the gray code chips and the tip tint,
@@ -62,7 +58,9 @@ color and the API badge pair use the hover blue (`#001a99` / `#75cfff` on
 `#e6f0fc` / `#1d3549`), and the member-row flash starts at `#f2f8fd` light and
 `#1b2a3a` dark. The phone-menu language picker in `nav-controls.css` copies
 its edge, row text, hover fill and selected-row text from the palette; each
-copy notes the token it mirrors, or that it has none.
+copy notes the token it mirrors, or that it has none. The home hero title and tagline inks in
+`home-hero.css` copy `--vp-c-text-1`, `--explorer-sub` and `--vp-code-color`, and
+a test keeps each copy equal to its token.
 
 Every variable in `:root` that sets a text color MUST be re-declared in `.dark`
 with an explicit value, not a `var()` reference. `custom.css` loads after the
@@ -70,8 +68,7 @@ default theme and `:root` matches `<html>` at the same specificity as `.dark`, s
 an unshadowed `:root` value silently wins in dark mode and produces dark-on-dark
 text.
 
-Every text and surface pair meets WCAG AA: 4.5:1 for body text, 3:1 for the
-large hero wordmark. Brand-1 measures 4.97:1 on
+Every text and surface pair meets WCAG AA: 4.5:1. Brand-1 measures 4.97:1 on
 the light page and 7.44:1 on the dark page, and body text 18.5:1 and 9.99:1.
 
 ## Consequences
@@ -81,7 +78,8 @@ the light page and 7.44:1 on the dark page, and body text 18.5:1 and 9.99:1.
   filter, the deprecated marker and the type link colors are not part of this
   palette and keep their own values.
 - Contrast pins in the theme and accessibility tests read both sides of each
-  pair from these tokens. Composited backgrounds, such as code chips and tints,
+  pair from these tokens; the home hero pins read the ink from its copy in
+  `home-hero.css`, which a test keeps equal to the token. Composited backgrounds, such as code chips and tints,
   are computed from the surface tokens and VitePress's gray soft layer, so a
   surface change re-measures every pair. The phone-menu picker's copies in
   `nav-controls.css` are measured as written; a test checks that each copy
