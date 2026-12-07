@@ -57,7 +57,11 @@ page width, and a touch screen has no hover to show a name another way.
   so a click on the list row or the filter under it reaches that control.
 - **Browser support.** `popover="hint"` is in Chrome and Edge, and in Firefox from 149. Safari treats a
   `popover` value it does not know as a manual popover, so there the tooltip still shows and hides on hover
-  and focus, and Escape closes it once Safari supports `hint`. No code covers that gap.
+  and focus, and Escape closes it once Safari supports `hint`. No code covers that gap. A browser with no
+  Popover API at all shows no tooltip: the CSS shows the element only while it matches `:popover-open`,
+  and the component leaves an element without `showPopover` alone. The buttons keep their names.
+- **Not below 960px.** The same CSS rule applies from 960px only, so a tooltip that is open when the window
+  narrows is not shown in the drawer's range.
 - **Not announced, not on a tap.** The tooltip is `aria-hidden`: the button's accessible name already says
   the same. The hover tooltip needs a device that can hover (`(hover: hover) and (pointer: fine)`), so a tap
   on a touch screen shows none. The focus tooltip needs only 960px of width: `:focus-visible` holds for a key
@@ -90,7 +94,8 @@ page width, and a touch screen has no hover to show a name another way.
   them on focus.
 - Escape closes an open tooltip where the browser supports hint popovers, and the same press still does
   what it does elsewhere on the page: with the pointer resting on a rail button, one Escape in the filter
-  closes the tooltip and clears the filter.
+  closes the tooltip and clears the filter. A rule that Escape closes the tooltip and nothing else would
+  need the window listener this record rejects.
 - In Safari, which treats `hint` as a manual popover, Escape does not close the tooltip, a focus tooltip
   stays over the list until focus moves, and a hover tooltip and a focus tooltip on different buttons can
   both be open.

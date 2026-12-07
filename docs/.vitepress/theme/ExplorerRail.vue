@@ -115,8 +115,10 @@ const hoverable =
     ? undefined
     : window.matchMedia("(min-width: 960px) and (hover: hover) and (pointer: fine)");
 
+// A browser without the Popover API has no tooltip to show or hide: the CSS keeps the element hidden there.
 function tipOf(button: HTMLElement): HTMLElement | null {
-  return button.nextElementSibling as HTMLElement | null;
+  const tip = button.nextElementSibling as HTMLElement | null;
+  return tip && "showPopover" in tip ? tip : null;
 }
 
 function showTip(button: HTMLElement, byHover: boolean): void {

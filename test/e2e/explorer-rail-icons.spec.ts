@@ -308,6 +308,51 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toHaveText('Framework');
   });
 
+  test('one Escape closes a hover tooltip and still clears the filter that has focus', async ({ page }) => {
+    await open(page);
+    const filter = page.locator('.VPSidebar .nav-filter-input');
+    await filter.fill('queue');
+    // The pointer rests on a rail button while the keyboard works in the filter.
+    await view(page, 'Services').hover();
+    await expect(tooltip(page)).toBeVisible();
+    await expect(filter).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(tooltip(page)).toBeHidden();
+    await expect(filter).toHaveValue('');
+  });
+
+  test('a focus tooltip is not shown below 960px when the window narrows under it', async ({ page }) => {
+    await open(page);
+    await tabTo(page, view(page, 'Services'));
+    await expect(tooltip(page)).toBeVisible();
+    await page.setViewportSize({ width: 900, height: 800 });
+    await expect(tooltip(page)).toBeHidden();
+    // The CSS shows a tooltip from 960px only: one that is open at this width paints nothing.
+    await page.evaluate(() => document.querySelector<HTMLElement>('.explorer-rail-tooltip')!.showPopover());
+    await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(1);
+    await expect(page.locator('.explorer-rail-tooltip:visible')).toHaveCount(0);
+  });
+
+  test('where the browser has no Popover API, hover and focus show no tooltip and throw nothing', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      for (const name of ['showPopover', 'hidePopover', 'togglePopover']) {
+        Reflect.deleteProperty(HTMLElement.prototype, name);
+      }
+    });
+    await open(page);
+    await view(page, 'Framework').hover();
+    await page.waitForTimeout(600);
+    await expect(page.locator('.explorer-rail-tooltip:visible')).toHaveCount(0);
+    // Focus, then blur, then the pointer leaving: every handler runs once.
+    await tabTo(page, view(page, 'Services'));
+    await page.keyboard.press('Tab');
+    await page.mouse.move(800, 500);
+    await expect(page.locator('.explorer-rail-tooltip:visible')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('a hover still waiting on another button does not replace a focus tooltip', async ({ page }) => {
     // The page's clock moves only when the test says, so focus arrives inside the hover's 400ms wait.
     await page.clock.install();
