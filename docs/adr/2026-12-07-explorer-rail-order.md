@@ -1,0 +1,57 @@
+# Explorer Rail Order: Favorites First, Then A Divider
+
+## Status
+
+Accepted. Supersedes the order of the rail's views in
+[remove the API view](./2026-12-03-explorer-remove-api-view.md), and the heights the rail needs in
+[icons-only rail](./2026-12-07-explorer-icons-only-rail.md). The sizes, icons, names, tooltips and colors of
+the rail are unchanged.
+
+## Context
+
+With the Explorer preview on, the rail listed its views in the order they were built: Services, Framework,
+Packages, Favorites. Favorites is the view a reader returns to most, and it sat last. Nothing on the rail
+told the reader's own list apart from the three views that browse the library.
+
+## Decision
+
+- **Order.** Top to bottom the rail reads Favorites, a divider, Services, Framework, Packages. The collapse
+  toggle keeps its place at the bottom, under its own divider. The drawer below 960px shows the same order
+  and has no toggle. The order comes from `EXPLORER_VIEWS` in `explorer-preview.ts`, the one table the rail
+  and the phone Views button read.
+- **Favorites stays a view.** It keeps `aria-pressed`, the selected look and the 3px marker. Services stays
+  the default view: it holds almost every page, and Favorites is empty for a reader who never starred one.
+- **The divider.** One element after the Favorites button with `border-top: 1px solid var(--vp-c-divider)`,
+  the same line as the one above the toggle. A border, not a background, so forced colors keep it. It is
+  `aria-hidden` and is not a Tab stop.
+- **Its size.** On the 48px rail it is 32px wide and stops 8px short of each edge. In the drawer's 72px rail
+  it is 48px wide and centered on the buttons. The buttons sit half a pixel left of the rail's middle, beside
+  its 1px border, so the line starts 11.5px from the left edge and ends 12.5px from the right. It has 8px
+  above and below on both rails: the rail's gap plus a margin (4px and 4px on the 48px rail, 2px and 6px in
+  the drawer). The line takes 17px between Favorites and Services.
+- **Positions.** At 1280 x 800 the buttons of the 48px rail start at y=72 (Favorites), 129 (Services),
+  173 (Framework) and 217 (Packages); the divider is at y=120, the lower divider at y=743 and the toggle at
+  y=752. In the drawer, measured from the rail's top: 8, 81, 139 and 197, with the divider at 72.
+- **Short viewports.** Below 400px of viewport height the divider keeps 4px above and below instead of 8px,
+  on both rails. In the drawer the four 46px buttons and the divider then need 213px, so they still fit a
+  384 x 216 viewport (a 1920 x 1080 screen at 500% zoom) without scrolling. The desktop rail needs 258px
+  from 400px of height and 250px below it, so it fits down to 314px of viewport height and scrolls below
+  that.
+- **Keyboard.** Tab follows the screen: Favorites, Services, Framework, Packages, then the toggle. In the
+  drawer Tab wraps from Packages to Favorites and Shift+Tab the other way.
+- **No badges.** No rail button shows a badge or a count, in any view and with or without a typed filter.
+  Favorites shows no total. The rail stays a set of icons.
+- **A later view.** A view that browses the library takes the slot after Packages, so the four buttons
+  above it do not move when it arrives.
+- **Rejected.** A divider drawn as a pseudo-element of the Favorites button: the button's hit area and its
+  focus ring would carry the line. Keeping 8px around the divider on short viewports: the drawer's four
+  views would no longer fit at 384 x 216, and a rail that scrolls there hides a view.
+
+## Consequences
+
+- A reader who learned the old order finds Favorites at the top and the other three views one slot lower.
+- The reader's own list and the views that browse the library are told apart by a line, not by words.
+- The desktop rail fits down to 314px of viewport height, where it fit down to 309px.
+- Browser tests hold the order, the positions on both rails, the divider's size, line and place, both
+  dividers in forced colors, the Tab order and the drawer's wrap, the short-viewport spacing, and that no
+  button holds anything but its icon and its name.
