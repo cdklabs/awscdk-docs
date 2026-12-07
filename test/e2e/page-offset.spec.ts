@@ -1,0 +1,133 @@
+import { expect, test, type Page } from '@playwright/test';
+import { QUEUE_PAGE } from './fixture.js';
+
+/**
+ * The fixed top bar, sidebar and Explorer rail follow the page when something pushes it right, as a browser extension
+ * with a side panel does, and the top bar lays itself out for the space left instead of the window.
+ *
+ * The push is a style sheet added after load, the way such an extension adds it.
+ */
+const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+
+const rail = (page: Page) => page.locator('nav[aria-label="Sidebar views"]');
+const sidebar = (page: Page) => page.locator('.VPSidebar');
+const nav = (page: Page) => page.locator('.VPNav');
+
+async function open(page: Page, width: number, path = QUEUE_PAGE) {
+  await page.setViewportSize({ width, height: 800 });
+  await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
+  await page.goto(path);
+  const accept = page.getByRole('button', { name: 'Accept' });
+  if (await accept.count()) await accept.first().click();
+  await expect(rail(page)).toBeVisible();
+}
+
+async function lefts(page: Page) {
+  return Promise.all([rail(page), sidebar(page), nav(page)].map(async (l) => (await l.boundingBox())!.x));
+}
+
+/** The top bar ends at the window edge and nothing in it runs past the window; the gear keeps its 32px inset. */
+async function expectBarFits(page: Page, width: number) {
+  const box = (await nav(page).boundingBox())!;
+  expect(box.x + box.width).toBe(width);
+  const rights = await page.evaluate(() =>
+    [...document.querySelectorAll('.VPNavBar .content-body > *')].map((el) => el.getBoundingClientRect().right),
+  );
+  for (const right of rights) expect(right).toBeLessThanOrEqual(width);
+  const gear = (await page.locator('.VPNavBar .settings-trigger').boundingBox())!;
+  expect(gear.x + gear.width).toBeLessThanOrEqual(width - 32);
+}
+
+test.describe('fixed layout without a push', () => {
+  for (const width of [1280, 1580]) {
+    test(`the top bar, sidebar and rail start at x=0 at ${width}px`, async ({ page }) => {
+      await open(page, width);
+      expect(await lefts(page)).toEqual([0, 0, 0]);
+      const box = (await nav(page).boundingBox())!;
+      expect(box.x + box.width).toBe(width);
+    });
+  }
+});
+
+test.describe('fixed layout under a page push', () => {
+  const CASES = [
+    { width: 1580, push: 300 },
+    { width: 1280, push: 300 },
+    { width: 1920, push: 550 },
+    { width: 1580, push: 550 },
+  ];
+  for (const { width, push } of CASES) {
+    test(`html margin-left ${push}px at ${width}px: the parts follow the page and the bar fits`, async ({ page }) => {
+      await open(page, width);
+      await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
+      await expect.poll(() => lefts(page)).toEqual([push, push, push]);
+      await expectBarFits(page, width);
+    });
+  }
+
+  const STYLES = [
+    'body { margin-left: 300px; }',
+    'body { padding-left: 300px; }',
+    'html { width: calc(100% - 300px); margin-left: auto; }',
+    'html { position: relative; left: 300px; }',
+  ];
+  for (const style of STYLES) {
+    test(`${style} at 1580px`, async ({ page }) => {
+      await open(page, 1580);
+      await page.addStyleTag({ content: style });
+      await expect.poll(() => lefts(page)).toEqual([300, 300, 300]);
+      await expectBarFits(page, 1580);
+    });
+  }
+
+  test('the parts stay pinned and follow the page after scrolling', async ({ page }) => {
+    await open(page, 1580);
+    await page.addStyleTag({ content: 'html { margin-left: 300px; }' });
+    await expect.poll(() => lefts(page)).toEqual([300, 300, 300]);
+    await page.mouse.move(900, 400);
+    await page.mouse.wheel(0, 900);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await lefts(page)).toEqual([300, 300, 300]);
+    expect((await nav(page).boundingBox())!.y).toBe(0);
+    expect((await sidebar(page).boundingBox())!.y).toBe(64);
+    expect((await rail(page).boundingBox())!.y).toBe(64);
+  });
+
+  test('at 1280px with a 300px push every bar control fits in the window', async ({ page }) => {
+    await open(page, 1280);
+    await page.addStyleTag({ content: 'html { margin-left: 300px; }' });
+    await expect.poll(() => lefts(page)).toEqual([300, 300, 300]);
+    for (const selector of ['.language-toggle', '.search', '.VPNavBarMenu', '.SettingsMenu']) {
+      const right = await page.locator(`.VPNavBar ${selector}`).first().evaluate((el) => el.getBoundingClientRect().right);
+      expect(right, selector).toBeLessThanOrEqual(1280);
+    }
+  });
+
+  test('the home page bar follows the push and keeps the gear inside the window', async ({ page }) => {
+    await page.setViewportSize({ width: 1580, height: 800 });
+    await page.goto('/');
+    const accept = page.getByRole('button', { name: 'Accept' });
+    if (await accept.count()) await accept.first().click();
+    await page.addStyleTag({ content: 'html { margin-left: 300px; }' });
+    await expect.poll(async () => (await nav(page).boundingBox())!.x).toBe(300);
+    const gear = (await page.locator('.VPNavBar .settings-trigger').boundingBox())!;
+    expect(gear.x + gear.width).toBeLessThanOrEqual(1548);
+  });
+
+  // Below 960px the top bar is in flow (it moves with the page, as on main) and the sidebar is a fixed drawer that
+  // keeps the window as its reference: the anchoring rules do not apply there.
+  test('below 960px the sidebar drawer stays on the window', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 800 });
+    await page.goto(QUEUE_PAGE);
+    const before = await page.evaluate(() => {
+      const r = (s: string) => document.querySelector(s)?.getBoundingClientRect().left ?? null;
+      return r('.VPSidebar');
+    });
+    await page.addStyleTag({ content: 'html { margin-left: 300px; }' });
+    const after = await page.evaluate(() => {
+      const r = (s: string) => document.querySelector(s)?.getBoundingClientRect().left ?? null;
+      return r('.VPSidebar');
+    });
+    expect(after).toEqual(before);
+  });
+});

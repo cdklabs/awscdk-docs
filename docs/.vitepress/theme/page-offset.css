@@ -1,0 +1,27 @@
+/* The top bar, the sidebar and the Explorer rail follow the page when something pushes it right, such as a browser
+ * extension that styles <html> or <body> to make room for a side panel. They are fixed boxes, which the browser places
+ * against the window, so they would stay under the panel. `.Layout` is their normal-flow parent, so its left edge moves
+ * with the push; with no push it is at x=0 and nothing changes. The selectors start with `.Layout` to outweigh
+ * VitePress's scoped rules (0,2,0). Below 960px the sidebar and the rail are drawers and stay fixed to the window.
+ * Browsers without anchor positioning keep today's layout. Recorded in
+ * docs/adr/2026-12-07-fixed-layout-follows-page-offset.md. */
+@supports (left: anchor(left)) {
+  .Layout {
+    anchor-name: --page-left;
+  }
+
+  @media (min-width: 960px) {
+    .Layout .VPNav,
+    .Layout .VPSidebar,
+    .Layout .ExplorerRail {
+      position-anchor: --page-left;
+      left: anchor(left);
+    }
+
+    /* With `left` set, `width: 100%` is the window width and would push the right edge off screen. */
+    .Layout .VPNav {
+      width: auto;
+      right: 0;
+    }
+  }
+}

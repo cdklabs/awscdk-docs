@@ -1,0 +1,52 @@
+# Fixed Layout Follows The Page Offset
+
+## Status
+
+Accepted
+
+## Context
+
+A browser extension that adds a side panel on the left makes room by styling `<html>` or `<body>`: `margin-left`,
+`padding-left`, `width` with `margin-left`, or `position: relative; left`. The page in normal flow moves right, but the
+top bar (`.VPNav` from 960px), the sidebar (`.VPSidebar`) and the Explorer rail (`.ExplorerRail`) are
+`position: fixed; left: 0`. A fixed box is placed against the window, so all three stayed under the panel.
+
+The top bar is also laid out for the window, not for the space left. VitePress's centering inset and title lane
+(`.VPNavBar.has-sidebar .content` and `.title`) read `100vw` and `--vp-layout-max-width`, and the compaction steps in
+`nav-controls.css` and `explorer-preview.css` are media queries at 1279px, 1135px, 1099px and 1023px. With a 550px push
+in a 1580px window the bar got its 1580px layout in 1030px of space, and its right end ran 275px past the window edge.
+
+The [rail ADR](./2026-12-06-explorer-rail-at-window-edge.md) says the rail sits at the window's left edge. That stays
+true with no push.
+
+## Decision
+
+- **Anchor the three fixed parts to the page.** `.Layout` is their normal-flow parent, so its left edge moves with any
+  push on `<html>` or `<body>`. It becomes the anchor `--page-left`, and from 960px the three parts take `left:
+  anchor(left)` with `position-anchor: --page-left`; the top bar also takes `width: auto; right: 0`. The rules live in
+  their own `page-offset.css` inside `@supports (left: anchor(left))`, so browsers without anchor positioning keep the
+  window-based layout. Below 960px the sidebar and the rail are drawers and stay fixed to the window.
+- **Lay the top bar out for its own width.** From 960px `.VPNav` is an inline-size container (`topbar`), and
+  `nav-controls.css` repeats the width-dependent top bar rules as container queries: the centering inset and title lane
+  (with `--bar-max` for `--vp-layout-max-width`, 1440px and 1920px), and each compaction step. Every container query is
+  gated by `width <= calc(100vw - 24px)`: the page scrollbar is at most 17px, so with no push the gate never matches
+  and the media queries alone apply, exactly as before. A push of 24px or less is treated as no push.
+
+## Alternatives rejected
+
+- A containing block on `<html>` or `#app` (`transform`, `contain`): the fixed parts would scroll away with the page.
+- `position: sticky`: about five new rules and a change to the outline script.
+- A script that measures `<html>`: it misses pushes done by a style sheet and needs a resize hook.
+- Ungated container queries: they shift every breakpoint by the scrollbar width (up to 17px) on pages with a classic
+  scrollbar.
+
+## Consequences
+
+- With no push nothing changes: the three parts start at x=0 and the bar keeps its media-query layout.
+- Under a push of more than 24px that leaves the page at least 960px wide, the three parts start at the push and the
+  top bar shows the layout of a window as wide as the space left.
+- The top bar compaction rules exist twice, as media queries and as container queries, and must change together. The
+  comment above each container block names the block it mirrors.
+- Not covered: the content column and page outline still follow window-width media queries; pushes that leave the
+  page under 960px; `html { transform: … }` pushes, which turn every fixed part into a scrolling one; window-centered
+  overlays such as the search modal; and print.

@@ -828,3 +828,135 @@
   height: 0;
   overflow: hidden;
 }
+
+/* --- Top bar laid out for its own width under a page push --- */
+/* When something pushes the page right (see page-offset.css), the top bar is narrower than the window, but the
+ * media queries above still read the window width. These container queries repeat the width-dependent top bar rules
+ * against the bar itself. They apply only when the bar is at least 24px narrower than the window: the page scrollbar
+ * is at most 17px, so with no push they never match and the media queries above behave exactly as before. Each block
+ * names the media-query block it mirrors; change them together.
+ *
+ * The container is `.VPNav` from 960px only: containment makes it the containing block of fixed descendants, and
+ * below 960px the phone menu is fixed inside it and must keep the window. `--tab-pad` is set on `.VPNavBar` here
+ * because a container query styles only the container's descendants; the bar is its only reader. */
+@media (min-width: 960px) {
+  .VPNav {
+    container: topbar / inline-size;
+  }
+}
+
+/* Centering inset and title lane from the bar width instead of the window width. Mirrors VitePress VPNavBar.vue
+ * (`.VPNavBar.has-sidebar .content` and `.title` from 960px and 1440px) and the 1920px tier in wide-layout.css.
+ * `--bar-max` stands in for `--vp-layout-max-width`. */
+@container topbar (width <= calc(100vw - 24px)) {
+  .VPNavBar {
+    --bar-max: 1440px;
+  }
+
+  .Layout .VPNav .VPNavBar.VPNavBar:not(.has-sidebar) .content,
+  .Layout .VPNav .VPNavBar.VPNavBar .content {
+    padding-right: calc(max(0px, (100cqw - var(--bar-max)) / 2) + 32px);
+    padding-left: calc(max(0px, (100cqw - var(--bar-max)) / 2) + var(--vp-sidebar-width));
+  }
+
+  .Layout .VPNav .VPNavBar.VPNavBar > .wrapper > .container > .title {
+    padding-left: max(32px, calc((100% - (var(--bar-max) - 64px)) / 2));
+    width: calc(max(32px, (100% - (var(--bar-max) - 64px)) / 2) + var(--vp-sidebar-width) - 32px);
+  }
+}
+
+@container topbar (width <= calc(100vw - 24px)) and (min-width: 1920px) {
+  .VPNavBar {
+    --bar-max: 1920px;
+  }
+}
+
+/* Mirrors explorer-preview.css: the 1280px to 1295px tab padding. */
+@container topbar (width <= calc(100vw - 24px)) and (min-width: 1280px) and (max-width: 1295px) {
+  html[data-explorer-preview="on"] .VPNavBar {
+    --tab-pad: 12px;
+  }
+}
+
+/* Mirrors this file: the 768px to 1279px blocks and the 1279px tab padding. */
+@container topbar (width <= calc(100vw - 24px)) and (max-width: 1279px) {
+  .VPNavBar {
+    --tab-pad: 10px;
+  }
+
+  .VPNavBar .content-body > .language-toggle {
+    margin-left: 4px;
+  }
+
+  .VPNavBar .content-body:has(> .language-toggle) > .search .search-tip {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .VPNavBar .content-body:has(> .language-toggle) > .search .metaKey {
+    display: none;
+  }
+
+  .VPNavBar .content-body > .version-badge,
+  .VPNavBar .content-body > .SettingsMenu {
+    margin-left: 0;
+  }
+}
+
+/* Mirrors explorer-preview.css: the version badge drops out from 960px to 1135px. */
+@container topbar (width <= calc(100vw - 24px)) and (max-width: 1135px) {
+  html[data-explorer-preview="on"] .VPNavBar .content-body > .version-badge {
+    display: none;
+  }
+}
+
+/* Mirrors this file: the 1099px blocks (link padding, "TS" tab). */
+@container topbar (width <= calc(100vw - 24px)) and (max-width: 1099px) {
+  .VPNavBar .content-body .VPNavBarMenuLink {
+    padding: 0 8px;
+  }
+
+  .VPNavBar .language-toggle .language-option:has(> .language-abbr[data-lang="ts"]) .language-abbr {
+    display: inline;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    color: inherit;
+  }
+
+  .VPNavBar .language-toggle .language-option:has(> .language-abbr[data-lang="ts"]):not(.active) .visually-hidden,
+  .VPNavBar .language-toggle .language-option:has(> .language-abbr[data-lang="ts"]).active .language-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Mirrors this file: the 960px to 1023px blocks. */
+@container topbar (width <= calc(100vw - 24px)) and (max-width: 1023px) {
+  .VPNavBar {
+    --tab-pad: 8px;
+  }
+
+  .VPNavBar .content-body .VPNavBarMenuLink {
+    padding: 0 6px;
+  }
+
+  .VPNavBar .language-toggle .language-option {
+    min-width: 0;
+  }
+
+  .VPNavBar .content-body > .version-badge {
+    padding: 0 4px;
+  }
+}
