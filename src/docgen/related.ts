@@ -37,7 +37,9 @@ export function relatedFacts(sidebar: readonly SidebarItem[]): Map<string, Relat
   const walk = (items: readonly SidebarItem[], section: string): void => {
     for (const item of items) {
       if (item.items) {
-        walk(item.items, section);
+        // A Framework module nested under a library (`pipelines` under `aws-cdk-lib`) lists its own modules: it is
+        // a section of its own, so its types are not of the library's core.
+        walk(item.items, item.modules ? item.label ?? item.text : section);
       } else if (item.link && item.kind) {
         facts.set(item.link, {
           section,
@@ -71,8 +73,9 @@ function interfaceAt(fqn: string, index: TypeIndex): spec.InterfaceType | undefi
 }
 
 /**
- * The class a page's resource is named after: `Queue` for `Queue`, `CfnQueue`, `IQueue` and `QueueProps`. A class
- * with no such sibling is its own; an interface or struct with none has no resource.
+ * The class a page's resource is named after: `Queue` for `Queue`, `CfnQueue`, `IQueue`, `QueueProps` and
+ * `CfnQueueProps`, whose class `CfnQueue` is the L1 of `Queue`. A class with no such sibling is its own; an
+ * interface or struct with none has no resource.
  */
 function resourceClass(type: spec.Type, index: TypeIndex): spec.ClassType | undefined {
   const sibling = (name: string) => (name ? classAt(`${prefixOf(type)}.${name}`, index) : undefined);
@@ -80,8 +83,12 @@ function resourceClass(type: spec.Type, index: TypeIndex): spec.ClassType | unde
     return (/^Cfn[A-Z]/.test(type.name) ? sibling(type.name.slice(3)) : undefined) ?? type;
   }
   if (spec.isInterfaceType(type)) {
-    return (type.name.endsWith('Props') ? sibling(type.name.slice(0, -'Props'.length)) : undefined)
+    const owner = (type.name.endsWith('Props') ? sibling(type.name.slice(0, -'Props'.length)) : undefined)
       ?? (/^I[A-Z]/.test(type.name) ? sibling(type.name.slice(1)) : undefined);
+    if (!owner) return undefined;
+    // The props of an L1 follow it to its L2. A class that only shares a name with another keeps its own props.
+    const resource = resourceClass(owner, index)!;
+    return cfnResourceRef(resource, index)?.l1Fqn === owner.fqn ? resource : owner;
   }
   return undefined;
 }
