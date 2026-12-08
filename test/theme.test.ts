@@ -232,7 +232,7 @@ describe('API kind badge palette', () => {
   const paletteStart = css.indexOf('--cdk-badge-l1-bg');
   const darkStart = css.indexOf('.dark {', paletteStart);
   const lightBlock = css.slice(paletteStart, darkStart);
-  const darkBlock = ruleAt(css, '.dark {', darkStart);
+  const darkBlock = ruleAt(css, '.dark {', paletteStart);
 
   const KINDS = ['l1', 'l2', 'l3', 'mixin', 'facade', 'struct', 'interface', 'enum'] as const;
 
