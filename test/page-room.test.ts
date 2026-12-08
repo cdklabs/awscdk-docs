@@ -190,13 +190,16 @@ describe('page layout sized by the room (page-room.css)', () => {
   });
 
   test('the mirrored sidebar, content and footer rules leave the Explorer preview alone', () => {
+    let checked = 0;
     for (const block of rooms) {
       for (const [, sel] of block.body.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
         // The `:is(...)` rules only set variables, which the preview's own rules do not read.
         if (!sel.includes(':is(') && /\.VPSidebar\b|\.VPContent\.has-sidebar|\.site-footer\.has-sidebar/.test(sel)) {
+          checked++;
           expect(norm(sel).startsWith('html:not([data-explorer-preview="on"]) ')).toBe(true);
         }
       }
     }
+    expect(checked).toBe(6);
   });
 });
