@@ -425,6 +425,10 @@ test.describe('explorer related view from 960px', () => {
     expect(await list(page).locator('.api-sidebar-link .api-sidebar-name').allTextContents()).toEqual(
       items.map((item) => `SqsDestination ${item.note}`),
     );
+    // Read out, each row is its name and then its namespace, as two words.
+    for (const item of items) {
+      await expect(list(page).getByRole('link', { name: `SqsDestination ${item.note}`, exact: true })).toBeVisible();
+    }
   });
 
   test('a filter text in Related fetches no sidebar chunk, and a view switched to while filtering fetches its own', async ({
