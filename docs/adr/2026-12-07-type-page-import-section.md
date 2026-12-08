@@ -31,6 +31,12 @@ The line was also only visible inside an example, and many types (most interface
   (`import { aws_s3 } from 'aws-cdk-lib/interfaces';`). A package with no subpath `exports` (the `@aws-cdk/*-alpha`
   packages) has only its root, which re-exports every jsii submodule, so the namespace comes from there
   (`import { mixins } from '@aws-cdk/aws-bedrock-alpha';`). With no package.json read, the hyphenated path is used.
+- **Root types of `aws-cdk-lib` import from `aws-cdk-lib/core`** in TypeScript (`import { App } from
+  'aws-cdk-lib/core';`) when the package exports `./core`. That entry point re-exports every root type and names the
+  module they belong to, the same way a service type imports from its own module (`aws-cdk-lib/aws-s3`). A nested
+  type of a root class imports its outer class from there too. Other packages, and an `aws-cdk-lib` without
+  `./core`, import root types from the package root. Python, Java, C# and Go have no core module and keep the
+  package root.
 - **Go lines carry no comment, and Go paths follow the published layout.** A submodule is a directory inside its
   parent's, named by its `targets.go.packageName` or else its own segment lowercased without underscores:
   `.../v2/awsecr/awsecrmixins`, `.../v2/interfaces/interfacesawss3`, `.../v2/awscloudfront/experimental`. This is

@@ -453,7 +453,7 @@ export function translateImport(
   switch (lang) {
     case 'ts': {
       if (!subFqn) {
-        return `import { ${typeName} } from '${assembly.name}';`;
+        return `import { ${typeName} } from '${typescriptRootSpecifier(assembly)}';`;
       }
       const { specifier, name } = typescriptImportTarget(subFqn.split('.').slice(1), assembly);
       const from = specifier ? `${assembly.name}/${specifier}` : assembly.name;
@@ -481,6 +481,17 @@ export function translateImport(
  */
 function outermostTypeName(typeFqn: string, moduleFqn: string): string {
   return typeFqn.slice(moduleFqn.length + 1).split('.')[0];
+}
+
+/**
+ * Where a TypeScript import of a type at the package root comes from. `aws-cdk-lib` re-exports its root types from
+ * `aws-cdk-lib/core`, the module they belong to, so they import from there when the package exports `./core`, the
+ * same way a service type imports from its own module. Every other root type imports from the package itself.
+ */
+function typescriptRootSpecifier(assembly: spec.Assembly): string {
+  return assembly.name === 'aws-cdk-lib' && PACKAGE_EXPORTS.get(assembly)?.has('./core')
+    ? `${assembly.name}/core`
+    : assembly.name;
 }
 
 /**
