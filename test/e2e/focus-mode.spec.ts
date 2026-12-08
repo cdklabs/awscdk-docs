@@ -257,6 +257,22 @@ test.describe('focus mode on a desktop', () => {
     await expect(focusSwitch(page)).toBeVisible();
   });
 
+  test('with the footer in view, turning it on lifts the outline height cap without a scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    const aside = page.locator('.aside-container');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator('footer.site-footer')).toBeInViewport();
+    await expect.poll(() => aside.evaluate((el) => (el as HTMLElement).style.maxHeight)).not.toBe('');
+    await page.waitForTimeout(300);
+    // Hiding the footer shortens the page, and the browser's own scroll to the new end would measure again. Stop
+    // scroll events before they reach the outline, so only the focus mode change can lift the cap.
+    await page.evaluate(() => window.addEventListener('scroll', (event) => event.stopPropagation(), { capture: true }));
+    await focusSwitch(page).click();
+    await expect.poll(() => aside.evaluate((el) => (el as HTMLElement).style.maxHeight)).toBe('');
+    expect((await boxOf(aside)).height).toBe(800);
+  });
+
   test('a page outside the doc layout turns focus mode off and shows the top bar', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);

@@ -22,4 +22,5 @@ On a long type page a reader who only wants to read still sees the top bar, the 
 
 - The collapse ADR's out-of-scope "zen mode that hides the top bar" is now this feature, with the rail and the outline kept.
 - Below 1280px every page with a chip row (type pages and module and package overviews) is 40px taller at the top, with focus mode on or off.
+- In focus mode the search button, the Settings menu (site and code theme, density, navigation style, Explorer preview), the language toggle, the version badge and, below 768px, the menu screen are hidden with the top bar. Search stays available from the keyboard only (Ctrl K, ⌘K, `/`), and the other controls come back when focus mode is turned off.
 - Out of scope: a text size slider, a keyboard shortcut, and any change to the rail, its buttons or its tooltips.
