@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join, resolve, sep } from 'path';
+import { createMarkdownRenderer } from 'vitepress';
 import { PAGE_REWRITES } from '../docs/.vitepress/page-url.js';
 import { AUTHORED_PAGE_REWRITES, authoredPagePath, authoredTwinFor, isAuthoredSource } from '../src/authored-twins.js';
 import { generateDocs } from '../src/docgen/index.js';
@@ -129,7 +130,9 @@ describe('docgen writes the twins of the hand-written pages', () => {
       expect(row).toContain(`[docs](${absoluteDocsUrl(pkg.docsUrl)})`);
       expect(row).toContain(`| ${pkg.current.releaseDate} |`);
     }
-    expect(versions).toContain(`Last updated ${data.generatedAt.slice(0, 10)}.`);
+    // The data's own date, labeled as such: the page's "Last updated" follows the build stamp, which the twin lacks.
+    expect(versions).toContain(`Version data as of ${data.generatedAt.slice(0, 10)}, also as JSON: `);
+    expect(versions).not.toContain('Last updated');
     expect(versions).toContain(`AWS CDK v1 is end-of-support since ${data.v1EndOfSupport};`);
     // The template reads these names and no others from the data.
     const template = readFileSync(join(DOCS, 'versions.md'), 'utf-8');
@@ -155,21 +158,32 @@ describe('docgen writes the twins of the hand-written pages', () => {
     expect(versions).not.toContain('{{');
   });
 
-  test('the pages docgen wrote a twin for are the pages the site config names one for', () => {
-    // Every hand-written source of the real site, by the same walk the page dates test uses.
+  test('the pages docgen wrote a twin for are the pages the site config names one for', async () => {
+    // The site config calls `authoredTwinFor` with the frontmatter VitePress parsed; docgen reads the layout with
+    // a parser of its own. Each real source goes through VitePress's markdown pipeline here, which fills
+    // `env.frontmatter` with the object the config receives, so the two parsers are compared on the real files.
+    const md = await createMarkdownRenderer(DOCS);
     const served = readdirSync(DOCS, { recursive: true, encoding: 'utf-8' })
       .map((file) => file.split(sep).join('/'))
       .filter((file) => isAuthoredSource(file));
-    const expected = served
-      .map((source) => authoredTwinFor(authoredPagePath(source), { layout: source === 'index.md' ? 'home' : undefined }))
+    expect(served).toContain('index.md');
+    const named = served
+      .map((source) => {
+        const env: { frontmatter?: Record<string, unknown> } = {};
+        md.render(readFileSync(join(DOCS, source), 'utf-8'), env);
+        return authoredTwinFor(authoredPagePath(source), env.frontmatter ?? {});
+      })
       .filter((href) => href !== undefined)
       .sort();
-    expect(expected).toEqual(['/skills.md', '/stability.md', '/v2/docs/aws-construct-library.md', '/versions.md']);
-    for (const href of expected) {
-      expect(existsSync(join(agentOutDir, href))).toBe(true);
-    }
-    // The homepage has no frame, so docgen writes it no twin; its own twin comes from the overlay step.
-    expect(existsSync(join(agentOutDir, 'index.md'))).toBe(false);
+    // Every hand-written twin docgen wrote: the tree without the generated reference, plus the rewritten page.
+    const written = readdirSync(agentOutDir, { recursive: true, encoding: 'utf-8' })
+      .map((file) => file.split(sep).join('/'))
+      .filter((file) => file.endsWith('.md'))
+      .filter((file) => !file.startsWith('v2/') || Object.values(AUTHORED_PAGE_REWRITES).includes(file))
+      .map((file) => `/${file}`)
+      .sort();
+    expect(named).toEqual(['/skills.md', '/stability.md', '/v2/docs/aws-construct-library.md', '/versions.md']);
+    expect(written).toEqual(named);
   });
 });
 
