@@ -16,16 +16,19 @@ test.describe('Copy Markdown control', () => {
     await page.locator('.copy-markdown[data-ready]').waitFor();
   };
 
-  test('on a page with no chip row the control sits at the top of the page, above the content', async ({ page }) => {
+  test('on a page whose row has no chips the control sits in the row, right of the title', async ({ page }) => {
     await open(page, API_OVERVIEW);
     await expect(page.locator('.copy-markdown')).toBeInViewport();
-    // The position is a bit field. Test the FOLLOWING bit (4) by arithmetic; lint bans bitwise operators.
-    const aboveHeading = await page.evaluate(() => {
+    // The position is a bit field. Test the PRECEDING bit (2) by arithmetic; lint bans bitwise operators.
+    const belowHeading = await page.evaluate(() => {
       const control = document.querySelector('.copy-markdown')!;
       const h1 = document.querySelector('.vp-doc h1')!;
-      return Math.floor(control.compareDocumentPosition(h1) / Node.DOCUMENT_POSITION_FOLLOWING) % 2 === 1;
+      return Math.floor(control.compareDocumentPosition(h1) / Node.DOCUMENT_POSITION_PRECEDING) % 2 === 1;
     });
-    expect(aboveHeading).toBe(true);
+    expect(belowHeading).toBe(true);
+    const control = (await page.locator('.copy-markdown').boundingBox())!;
+    const heading = (await page.locator('.vp-doc h1').boundingBox())!;
+    expect(control.y).toBeGreaterThanOrEqual(heading.y + heading.height);
   });
 
   test('on a type page the control is the first action of the chip row', async ({ page }) => {
@@ -34,7 +37,7 @@ test.describe('Copy Markdown control', () => {
     await open(page);
     await expect(page.locator('.type-header-row .type-action-copy .copy-markdown')).toHaveCount(1);
     await expect(page.locator('.copy-markdown')).toHaveCount(1);
-    await expect(page.locator('.copy-markdown')).not.toHaveClass(/standalone/);
+    await expect(page.locator('.copy-markdown')).toHaveClass(/in-row/);
     // The split button keeps its two parts adjacent, main part first.
     const main = (await page.locator('.copy-markdown-main').boundingBox())!;
     const options = (await page.locator('.copy-markdown-options').boundingBox())!;
@@ -42,17 +45,19 @@ test.describe('Copy Markdown control', () => {
     expect(Math.abs(options.y - main.y)).toBeLessThanOrEqual(1);
   });
 
-  test('an API page with no chip row keeps the control above the content', async ({ page }) => {
+  test('an API page with a row of no chips has the control in that row', async ({ page }) => {
     await open(page, API_OVERVIEW);
-    await expect(page.locator('.type-header-row')).toHaveCount(0);
-    await expect(page.locator('.copy-markdown')).toHaveClass(/standalone/);
+    await expect(page.locator('.type-header-row')).toHaveCount(1);
+    await expect(page.locator('.type-header-row .type-chip')).toHaveCount(0);
+    await expect(page.locator('.type-header-row .type-action-copy .copy-markdown')).toHaveCount(1);
+    await expect(page.locator('.copy-markdown')).toHaveClass(/in-row/);
   });
 
   test('on a module overview the control is the first action of the chip row', async ({ page }) => {
     await open(page, SQS_OVERVIEW_PAGE);
     await expect(page.locator('.type-header-row .type-action-copy .copy-markdown')).toHaveCount(1);
     await expect(page.locator('.copy-markdown')).toHaveCount(1);
-    await expect(page.locator('.copy-markdown')).not.toHaveClass(/standalone/);
+    await expect(page.locator('.copy-markdown')).toHaveClass(/in-row/);
   });
 
   test('a client-side navigation between type pages re-finds the row', async ({ page }) => {
@@ -79,13 +84,13 @@ test.describe('Copy Markdown control', () => {
     await expect(control).toHaveCount(1);
     await expect(control).toBeVisible();
     await expect(page.locator('.copy-markdown')).toHaveCount(1);
-    await expect(control).not.toHaveClass(/standalone/);
+    await expect(control).toHaveClass(/in-row/);
   });
 
 
-  test('a client-side navigation to a page with no chip row hands the control back out of the row', async ({ page }) => {
-    // The row mount is re-resolved to nothing, so the Teleport turns off and the
-    // control falls back to its standalone placement. A full load never runs that.
+  test('a client-side navigation to a page whose row has no chips moves the control into that row', async ({ page }) => {
+    // The row the control sat in is gone, so the mount is re-resolved to the new page's row. A full load never
+    // runs that.
     await open(page);
     await expect(page.locator('.type-header-row .type-action-copy .copy-markdown')).toHaveCount(1);
     await page.evaluate(() => {
@@ -97,11 +102,12 @@ test.describe('Copy Markdown control', () => {
       document.body.appendChild(a);
       a.click();
     }, API_OVERVIEW);
-    await expect(page.locator('.type-header-row')).toHaveCount(0);
-    const control = page.locator('.copy-markdown');
+    await expect(page.locator('.type-header-row .type-chip')).toHaveCount(0);
+    const control = page.locator('.type-header-row .type-action-copy .copy-markdown');
     await expect(control).toHaveCount(1);
+    await expect(page.locator('.copy-markdown')).toHaveCount(1);
     await expect(control).toBeVisible();
-    await expect(control).toHaveClass(/standalone/);
+    await expect(control).toHaveClass(/in-row/);
     // Still the same document: the navigation stayed client-side.
     expect(await page.evaluate(() => (window as unknown as { __spa?: boolean }).__spa)).toBe(true);
   });
@@ -339,17 +345,17 @@ test.describe('Copy Markdown control', () => {
   }
 
   for (const width of [1280, 375]) {
-    test(`the standalone button keeps its width and height and centers the label in every state at ${width}px`, async ({
+    test(`the button in a row of no chips keeps its width and height and centers the label in every state at ${width}px`, async ({
       page,
     }) => {
-      // The API overview has no chip row, so the control sits standalone above the content.
+      // The API overview has a row with no chips, so the control is the only thing in it.
       await page.setViewportSize({ width, height: 900 });
       let fail = false;
       await page.route('**/*.md', (route) =>
         fail ? route.fulfill({ status: 404, body: 'missing' }) : route.continue(),
       );
       await open(page, API_OVERVIEW);
-      await expect(page.locator('.copy-markdown')).toHaveClass(/standalone/);
+      await expect(page.locator('.copy-markdown')).toHaveClass(/in-row/);
       const copy = page.locator('.copy-markdown-main');
       const label = copy.locator('.copy-markdown-label');
       const split = page.locator('.copy-markdown-split');

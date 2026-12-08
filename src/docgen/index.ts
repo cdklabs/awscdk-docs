@@ -1069,10 +1069,8 @@ function renderTypePage(
     return renderEnumPage({ type, assembly, index, usage, linkFor, languages, tablet, emitExamples, history });
   }
   // Exhaustiveness fallback, unreachable today: `@jsii/spec` declares `Type` as class | interface | enum, and the
-  // three guards above cover all three. It still emits the chip row, because `typePageFrontmatter` writes
-  // `typeHeader: true` on EVERY type page and the theme reads that as a promise: `CopyMarkdown.vue` waits for the
-  // row to teleport into and `FavoriteStar.vue` renders the star only inside it. A row-less page would hide both
-  // for good. The chip states the entry's own kind, which is the classification the module list and sidebar use.
+  // three guards above cover all three. It still emits the chip row, so the page states its kind like every other
+  // type page. The chip states the entry's own kind, which is the classification the module list and sidebar use.
   return [...renderTypeHeader({ name: entry.name, kind: { text: entry.kind } }), entry.summary, ''].join('\n');
 }
 
@@ -1149,12 +1147,11 @@ const OUTLINE_OFF = 'outline: false';
  * - The type name is stated explicitly because the H1 source is markup (the weighted-title span, the deprecated
  *   wrapper and, on a newly added type, the `Added in` badge), and the frontmatter title keeps it the bare name.
  *
- * `typeHeader` tells the theme, at server-render time, that this page has a chip row for the page actions to
- * teleport into. Without it the actions would have to render in their fallback placement first and move on mount,
- * which shifts the whole header on every type-page load.
+ * No key says that the page has a header row: every page with the page frame has one, and the theme decides that
+ * from the page's layout alone.
  */
 function typePageFrontmatter(name: string, upstreamEditUrl: string | undefined): readonly string[] {
-  return ['---', `title: ${JSON.stringify(name)}`, 'typeHeader: true', ...upstreamKey(upstreamEditUrl), '---', ''];
+  return ['---', `title: ${JSON.stringify(name)}`, ...upstreamKey(upstreamEditUrl), '---', ''];
 }
 
 /** The recorded history as frontmatter keys, one per known value; a page with no history is returned untouched. */
@@ -1225,8 +1222,7 @@ function renderModuleIndex(
     deprecationReason: assembly.docs?.deprecated,
   });
   const lines = overviewPage({
-    // The `typeHeader` key follows the row, so the page never promises the theme a row it does not have.
-    frontmatter: overviewFrontmatter([OUTLINE_OFF, ...(header.length > 0 ? ['typeHeader: true'] : [])]),
+    frontmatter: overviewFrontmatter([OUTLINE_OFF]),
     // Breadcrumb bar, rendered above the H1 like the type pages'. The trail is anchored at the module itself, with
     // no synthetic root segment.
     breadcrumb: renderBreadcrumb([{ label: assembly.name }]),
@@ -1289,8 +1285,8 @@ interface OverviewPageOptions {
   /** Pre-rendered breadcrumb, emitted above the H1. */
   readonly breadcrumb?: string[];
   /**
-   * Pre-rendered chip row ({@link renderOverviewHeader}), emitted directly under the H1. A page that has one says so
-   * with `typeHeader: true` in its frontmatter, so the page actions render in the row from the first paint.
+   * Pre-rendered chip row ({@link renderOverviewHeader}), emitted directly under the H1. A page without one gets a
+   * row with no chips from the site's markdown pipeline, so the page actions always have their place.
    */
   readonly header?: string[];
   readonly examples?: ReadmeExampleOptions;
@@ -1359,11 +1355,10 @@ export function overviewReadme(
  */
 export function renderOverviewPage(options: OverviewPageOptions): string {
   const { title, types, breadcrumb = [], header = [], examples, preamble = [], sections = [] } = options;
-  const headerKey = header.length > 0 ? ['typeHeader: true'] : [];
   const body = options.readme ? prepareReadme(options.readme, options.packages) : '';
   if (!body) {
     return overviewPage({
-      frontmatter: overviewFrontmatter([OUTLINE_OFF, ...headerKey, ...upstreamKey(options.upstreamEditUrl)]),
+      frontmatter: overviewFrontmatter([OUTLINE_OFF, ...upstreamKey(options.upstreamEditUrl)]),
       breadcrumb,
       heading: `# ${title}`,
       header,
@@ -1381,7 +1376,7 @@ export function renderOverviewPage(options: OverviewPageOptions): string {
   // H1 is still the first heading, so it remains the page title. No outline-off frontmatter here: README-backed
   // pages keep the right-hand quick nav.
   const lines: string[] = overviewPage({
-    frontmatter: overviewFrontmatter([...headerKey, ...upstreamKey(options.upstreamEditUrl)]),
+    frontmatter: overviewFrontmatter(upstreamKey(options.upstreamEditUrl)),
     breadcrumb,
     heading,
     header,

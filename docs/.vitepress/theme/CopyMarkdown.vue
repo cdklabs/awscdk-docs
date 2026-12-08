@@ -1,11 +1,10 @@
-<!-- "Copy Markdown" split button (a labeled region, so landmark navigation reaches it). On a type page or a module or
-     package overview it teleports into the `type-action-copy` mount point of the docgen-emitted chip row, beside the
-     favorite star; every other page keeps the doc-before slot at the top of the page. On a page whose frontmatter
-     says it has a chip row, the control waits in `doc-before` taking no space until that mount point resolves, so it
-     never paints in the fallback placement and then jumps, while the served HTML still carries the link to the twin
-     for an agent or crawler that reads the markup without running JavaScript. The main button copies the page's
-     Markdown twin; the options button opens a one-item menu that links the file in a new tab. A page without a twin
-     (no `agentMarkdown` frontmatter) renders nothing. -->
+<!-- "Copy Markdown" split button (a labeled region, so landmark navigation reaches it). It teleports into the
+     `type-action-copy` mount point of the header row under the page's title, beside the favorite star. Every page
+     with the page frame has that row in its served HTML. The control waits in `doc-before` taking no space until
+     the mount point resolves, so it never paints above the title and then jumps, while the served HTML still
+     carries the link to the twin for an agent or crawler that reads the markup without running JavaScript. The
+     main button copies the page's Markdown twin; the options button opens a one-item menu that links the file in a
+     new tab. A page without a twin (no `agentMarkdown` frontmatter) renders nothing. -->
 <script setup lang="ts">
 import { onContentUpdated, useData } from "vitepress";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
@@ -28,14 +27,9 @@ const menuOpen = ref(false);
 // Set once hydration has run, so a test (or any script) can tell a live button from the server-rendered shell.
 const ready = ref(false);
 const root = ref<HTMLElement | null>(null);
-// The chip row's copy mount point, re-resolved on every content update: SPA
+// The header row's copy mount point, re-resolved on every content update: SPA
 // navigation replaces the rendered page and its row element.
 const rowTarget = ref<HTMLElement | null>(null);
-// Whether THIS page has a chip row, known from frontmatter at server-render
-// time. The mount point itself can only be queried in the browser, so without
-// this the control would paint in `doc-before` first and move on mount,
-// shifting the whole header on every type-page load.
-const hasRow = computed(() => page.value.frontmatter?.typeHeader === true);
 const optionsButton = ref<HTMLButtonElement | null>(null);
 const viewLink = ref<HTMLAnchorElement | null>(null);
 let resetTimer: ReturnType<typeof setTimeout> | undefined;
@@ -166,7 +160,7 @@ onUnmounted(() => {
     v-if="markdownUrl"
     ref="root"
     class="copy-markdown"
-    :class="hasRow ? (rowTarget ? 'in-row' : 'pending') : 'standalone'"
+    :class="rowTarget ? 'in-row' : 'pending'"
     @focusout="onFocusOut"
     aria-label="Page Markdown"
     :data-ready="ready ? '' : undefined"
@@ -224,11 +218,7 @@ onUnmounted(() => {
   display: inline-block;
 }
 
-.copy-markdown.standalone {
-  margin-bottom: 8px;
-}
-
-/* A type page renders the control in `doc-before` until the chip row's mount
+/* The control renders in `doc-before` until the header row's mount
    point resolves, then teleports it. While it waits it must take no space:
    the row reserves its own room for the pills, and painting them above the
    breadcrumb first would shift the whole page. Hidden this way rather than
@@ -275,7 +265,7 @@ onUnmounted(() => {
 /* The label is as wide as the longest one, so the button keeps its width while it reads Copied or Copy failed and
    the label sits centered. The hidden line reserves the width of the idle label the script passes in
    `data-reserve`; it adds no text and is not exposed to assistive technology. Top-aligned, so the zero-height line
-   does not move the span's baseline where the button lays its text out inline (the standalone placement). */
+   does not move the span's baseline where the button lays its text out inline. */
 .copy-markdown-label {
   display: inline-block;
   vertical-align: top;

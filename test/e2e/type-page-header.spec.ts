@@ -55,12 +55,15 @@ test.describe('type page header', () => {
     expect(stabilityBox.x - (kindBox.x + kindBox.width)).toBeCloseTo(8, 0);
 
     // The larger title is keyed on an H1 the header block follows, so whether
-    // it lands depends on the rendered DOM. A hand-written page keeps the stock
-    // size, which is what says the rule is scoped.
+    // it lands depends on the rendered DOM. A hand-written page has the block
+    // too, so it has the larger title; the homepage has neither.
     const titleSize = (el: Element) => getComputedStyle(el).fontSize;
     expect(await title.evaluate(titleSize)).toBe('42px');
     await page.goto(CONSTRUCT_LIBRARY_PAGE);
-    expect(await page.locator('h1').evaluate(titleSize)).not.toBe('42px');
+    expect(await page.locator('h1').evaluate(titleSize)).toBe('42px');
+    await page.goto('/');
+    await expect(page.locator('.type-header')).toHaveCount(0);
+    expect(await page.locator('h1').first().evaluate(titleSize)).not.toBe('42px');
   });
 
   test('the Added in badge sits on the H1 text baseline row', async ({ page }) => {
@@ -390,10 +393,10 @@ test.describe('type page header', () => {
   });
 
   test('the server-rendered header already holds its final height', async ({ browser, request }) => {
-    // The action pills teleport in after hydration. Docgen writes a
-    // `typeHeader` frontmatter flag so neither component paints in its
-    // fallback placement first, and the empty actions box carries their
-    // height, so nothing below the header moves on load.
+    // The action pills teleport in after hydration. The row is in the served
+    // HTML and neither component paints before its mount point resolves, and
+    // the empty actions box carries the pills' height, so nothing below the
+    // header moves on load.
     const html = await (await request.get(QUEUE_PAGE)).text();
     expect(html).toContain('type-action-copy');
     expect(html).toContain('type-action-fav');
@@ -797,8 +800,8 @@ test.describe('overview page header', () => {
       await page.goto(path);
       await page.locator('.type-header-row .favorite-star-button').waitFor();
       await expect(page.locator('.type-breadcrumb .favorite-star')).toHaveCount(0);
-      await expect(page.locator('.copy-markdown.standalone')).toHaveCount(0);
       await expect(page.locator('.copy-markdown')).toHaveCount(1);
+      await expect(page.locator('.copy-markdown')).toHaveClass(/in-row/);
     }
   });
 
@@ -819,9 +822,11 @@ test.describe('overview page header', () => {
     await expect(page).toHaveTitle(/^Amazon Simple Queue Service Construct Library/);
   });
 
-  test('the API landing page keeps its own header', async ({ page }) => {
+  test('the API landing page has a row with no chips and the two controls in it', async ({ page }) => {
     await page.goto(API_OVERVIEW);
-    await expect(page.locator('.copy-markdown.standalone')).toHaveCount(1);
-    await expect(page.locator('.type-header-row')).toHaveCount(0);
+    await expect(page.locator('.type-header-row')).toHaveCount(1);
+    await expect(page.locator('.type-header-row .type-chip')).toHaveCount(0);
+    await expect(page.locator('.type-header-row .type-action-copy .copy-markdown')).toHaveCount(1);
+    await expect(page.locator('.type-header-row .type-action-fav .favorite-star')).toHaveCount(1);
   });
 });

@@ -154,10 +154,11 @@
 /* The title carries the type name alone. Its kind and stability are chips of
    the row below, so the heading is the one thing a reader scanned for.
 
-   Keyed on the H1 that the header block follows, so the treatment reaches type
-   pages and module and package overviews only: this stylesheet is imported
-   globally, and an unscoped `.vp-doc h1` would restyle the hand-written pages
-   too. `margin: 0` in particular belongs to a title with a chip row under it. */
+   Keyed on the H1 that the header block follows, not on `.vp-doc h1`: the
+   body of a page can hold its own H1 (a README), and `margin: 0` belongs to
+   a title with a header row under it. Every page with the page frame has
+   that row, so the treatment reaches all of them; the homepage and the
+   not-found page do not. */
 .vp-doc h1:has(+ .type-header) {
   margin: 0;
   font-size: 42px;

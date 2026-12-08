@@ -1,4 +1,5 @@
 import * as spec from '@jsii/spec';
+import { PAGE_HEADER_OPEN, pageHeaderRow } from '../page-frame.js';
 import { STABILITY_ROUTE } from '../site-routes.js';
 import { escapeAttr, escapeVueText } from './escape.js';
 import { escapeProse } from './layout.js';
@@ -208,10 +209,8 @@ function headerBlock(options: Omit<TypeHeaderOptions, 'name'>): string[] {
   const chips = [kindChip(options.kind), stabilityChip(options.stability)].filter((c) => c !== undefined);
   const reason = options.deprecationReason?.trim();
   return [
-    '<div class="type-header">',
-    `<div class="type-header-row" ${PAGEFIND_IGNORE}>${chips.join(' ')}<span class="type-header-gap"></span>`
-      + '<span class="type-actions"><span class="type-action-copy"></span><span class="type-action-fav"></span>'
-      + '</span></div>',
+    PAGE_HEADER_OPEN,
+    pageHeaderRow(chips),
     ...(deprecated && reason
       ? [
         '<div class="type-deprecated-note" v-pre>',

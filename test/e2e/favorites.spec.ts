@@ -55,16 +55,17 @@ test.describe('favorite pages', () => {
     await expect(inRowIcon).toHaveText('★');
     await expect(inRowIcon).toHaveCSS('font-size', '20px');
 
+    // The API overview has a row of no chips, and its star is the same pill in it.
     await page.goto('/v2/');
-    const standaloneButton = page.locator('.favorite-star.standalone .favorite-star-button');
-    const standaloneIcon = standaloneButton.locator('.favorite-star-icon');
-    await expect(standaloneIcon).toBeVisible();
-    await expect(standaloneIcon).toHaveCSS('font-size', '20px');
-    await expect(standaloneIcon).toHaveText('☆');
+    const overviewButton = page.locator('.type-header-row .favorite-star-button');
+    const overviewIcon = overviewButton.locator('.favorite-star-icon');
+    await expect(overviewIcon).toBeVisible();
+    await expect(overviewIcon).toHaveCSS('font-size', '20px');
+    await expect(overviewIcon).toHaveText('☆');
 
-    await standaloneButton.click();
-    await expect(standaloneIcon).toHaveText('★');
-    await expect(standaloneIcon).toHaveCSS('font-size', '20px');
+    await overviewButton.click();
+    await expect(overviewIcon).toHaveText('★');
+    await expect(overviewIcon).toHaveCSS('font-size', '20px');
   });
 
   // Measured rather than declared: font-size alone does not determine the
@@ -102,12 +103,11 @@ test.describe('favorite pages', () => {
       };
     });
 
-  test('the star renders the same glyph, square and centered, in every placement', async ({ page }) => {
+  test('the star renders the same glyph, square and centered, on every page', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
 
-    // The chip row styles the star as a pill, so its BOX is deliberately
-    // larger there than in the compact placements. The glyph is not: one
-    // typeface, one ink height, centered in whatever box it gets.
+    // Every page has the row, so the star is the same pill everywhere: one typeface, one ink height, one box,
+    // centered in it.
     await page.goto(TOPIC_PAGE);
     const inRow = await starMetrics(page);
 
@@ -115,19 +115,18 @@ test.describe('favorite pages', () => {
     await page.goto(SQS_OVERVIEW_PAGE);
     const overview = await starMetrics(page);
 
+    // So has the API overview, whose row holds no chips.
     await page.goto('/v2/');
-    const standalone = await starMetrics(page);
+    const apiOverview = await starMetrics(page);
 
-    for (const metrics of [inRow, overview]) {
-      expect(metrics.fontFamily).toBe(standalone.fontFamily);
-      expect(metrics.inkHeight).toBeCloseTo(standalone.inkHeight, 1);
+    for (const metrics of [overview, apiOverview]) {
+      expect(metrics.fontFamily).toBe(inRow.fontFamily);
+      expect(metrics.inkHeight).toBeCloseTo(inRow.inkHeight, 1);
+      expect(metrics.width).toBeCloseTo(inRow.width, 1);
+      expect(metrics.height).toBeCloseTo(inRow.height, 1);
     }
-    expect(overview.width).toBeCloseTo(inRow.width, 1);
-    expect(overview.height).toBeCloseTo(inRow.height, 1);
-    // ...and the pill is taller than the compact placement, which is the point of the row treatment.
-    expect(inRow.height).toBeGreaterThan(standalone.height);
 
-    for (const metrics of [inRow, overview, standalone]) {
+    for (const metrics of [inRow, overview, apiOverview]) {
       expect(metrics.width).toBeGreaterThanOrEqual(24);
       expect(metrics.height).toBeGreaterThanOrEqual(24);
       expect(metrics.width).toBeCloseTo(metrics.height, 1);
@@ -142,7 +141,6 @@ test.describe('favorite pages', () => {
     await page.goto(TOPIC_PAGE);
     await expect(page.locator('.type-header-row .type-action-fav .favorite-star')).toHaveCount(1);
     await expect(page.locator('.favorite-star-button')).toHaveCount(1);
-    await expect(page.locator('.favorite-star.standalone')).toHaveCount(0);
     // And it still toggles from there, across a reload.
     const star = page.locator('.type-header-row .favorite-star-button');
     await star.click();
@@ -184,9 +182,9 @@ test.describe('favorite pages', () => {
     await expect(page.locator('.type-breadcrumb .favorite-star')).toHaveCount(0);
   });
 
-  test('a client-side navigation to a page with no chip row hands the star back to doc-before', async ({ page }) => {
-    // The row mount is re-resolved to nothing, so the Teleport turns off and the
-    // star falls back to its standalone placement. A full load never runs that.
+  test('a client-side navigation to a page whose row has no chips moves the star into that row', async ({ page }) => {
+    // The row the star sat in is gone, so the mount is re-resolved to the new page's row. A full load never
+    // runs that.
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(TOPIC_PAGE);
     await expect(page.locator('.type-header-row .type-action-fav .favorite-star')).toHaveCount(1);
@@ -199,8 +197,8 @@ test.describe('favorite pages', () => {
       document.body.appendChild(a);
       a.click();
     }, '/v2/');
-    await expect(page.locator('.type-header-row')).toHaveCount(0);
-    await expect(page.locator('.favorite-star.standalone .favorite-star-button')).toBeVisible();
+    await expect(page.locator('.type-header-row .type-chip')).toHaveCount(0);
+    await expect(page.locator('.type-header-row .favorite-star-button')).toBeVisible();
     // Still the same document: the navigation stayed client-side.
     expect(await page.evaluate(() => (window as unknown as { __spa?: boolean }).__spa)).toBe(true);
     await expect(page.locator('.favorite-star-button')).toHaveCount(1);
@@ -341,8 +339,7 @@ test.describe('favorite pages', () => {
   });
 
   // Submodule overview pages carry the type page chip row too, so the
-  // star must teleport into it there — not fall back to the standalone
-  // doc-before placement — and still toggle correctly.
+  // star must teleport into it there and still toggle correctly.
   test('the star teleports into the chip row on a submodule overview page and toggles', async ({ page }) => {
     await page.goto(SQS_OVERVIEW_PAGE);
 

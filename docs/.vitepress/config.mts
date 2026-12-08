@@ -21,6 +21,8 @@ import { makeHighlight } from "./highlight";
 // Accessible permalink labels for docgen headings. Its own module, like `highlight`, so a unit test can
 // feed it each heading shape directly.
 import { cleanHeadingLabel } from "./heading-label";
+// The header row under the title of every page docgen does not write.
+import { pageFrameRule } from "./page-frame-rule";
 
 // The generated Service -> Resource -> Kind API tree is emitted once by docgen as cached static assets under
 // docs/public/api-sidebar/ (a skeleton plus one chunk per section) and rendered by the ApiSidebar theme
@@ -161,6 +163,7 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     // instead of title or variant-span markup (see `heading-label`). `ruler.before("anchor", …)`
     // positions the rule ahead of anchor's regardless of registration order.
     config: (md) => {
+      pageFrameRule(md);
       md.core.ruler.before("anchor", "clean_heading_label", (state) => {
         for (let i = 0; i < state.tokens.length; i++) {
           const token = state.tokens[i];

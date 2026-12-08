@@ -101,7 +101,7 @@ describe('agent-oriented Markdown twins', () => {
 
   test('an overview page keeps its own frontmatter beside the key', () => {
     const readme = readFileSync(join(outDir, 'docs', 'constructs-readme.md'), 'utf-8');
-    expect(readme.startsWith('---\nagentMarkdown: "/v2/docs/constructs-readme.md"\ntypeHeader: true\nupstreamEditUrl: ')).toBe(true);
+    expect(readme.startsWith('---\nagentMarkdown: "/v2/docs/constructs-readme.md"\nupstreamEditUrl: ')).toBe(true);
     const twin = readFileSync(join(agentOutDir, 'v2', 'docs', 'constructs-readme.md'), 'utf-8');
     expect(twin.startsWith('# Constructs\n')).toBe(true);
     // The chip row becomes one classification line, as on a type page's twin.

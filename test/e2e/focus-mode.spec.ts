@@ -15,8 +15,8 @@ async function open(page: Page, path = QUEUE_PAGE, preview = true) {
   if (await accept.count()) await accept.first().click();
 }
 
-// Follow an in-site link to a doc page with no type header (no chip row), as a client-side navigation.
-async function goToPageWithoutTypeHeader(page: Page) {
+// Follow an in-site link to a doc page whose header row has no chips, as a client-side navigation.
+async function goToPageWithoutChips(page: Page) {
   const file = CONSTRUCT_LIBRARY_PAGE.split('/').pop()!;
   await page.evaluate((name) => {
     const link = document.createElement('a');
@@ -28,7 +28,8 @@ async function goToPageWithoutTypeHeader(page: Page) {
   await page.locator('#to-plain-doc').click();
   await expect(page).toHaveURL(new RegExp(`${CONSTRUCT_LIBRARY_PAGE.replace(/\./g, '\\.')}$`));
   await expect(page.locator('.vp-doc h1').first()).toBeVisible();
-  await expect(page.locator('.type-header-row')).toHaveCount(0);
+  await expect(page.locator('.type-header-row')).toHaveCount(1);
+  await expect(page.locator('.type-header-row .type-chip')).toHaveCount(0);
 }
 
 const focusSwitch = (page: Page) => page.getByRole('switch', { name: 'Focus mode' }).locator('visible=true');
@@ -360,11 +361,11 @@ test.describe('focus mode on a desktop', () => {
     await expect(page.locator('.VPNav')).toBeVisible();
   });
 
-  test('on a page with no chip row the switch keeps focus when it turns focus mode off', async ({ page }) => {
+  test('on a page whose row has no chips the switch keeps focus when it turns focus mode off', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);
     await focusSwitch(page).click();
-    await goToPageWithoutTypeHeader(page);
+    await goToPageWithoutChips(page);
     await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
     const control = focusSwitch(page);
     await control.focus();
@@ -377,7 +378,7 @@ test.describe('focus mode on a desktop', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);
     await focusSwitch(page).click();
-    await goToPageWithoutTypeHeader(page);
+    await goToPageWithoutChips(page);
     await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
     await expect(page.locator('.VPNav')).toBeHidden();
     await expect(focusSwitch(page)).toHaveAttribute('aria-checked', 'true');

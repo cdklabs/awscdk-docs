@@ -17,8 +17,8 @@ const OUTLINE_OFF = '---\noutline: false\n---\n\n';
 // Every page docgen writes ends its frontmatter with a stable Pagefind `date`; this suite passes no ledger, so it
 // is the site-wide content revision.
 const DATE_KEY = `date: "${CONTENT_REVISED_DATE}T00:00:00.000Z"\n`;
-// A list-only overview hides the outline, and like every overview it says it has a type page header chip row.
-const WRITTEN_OUTLINE_OFF = `---\noutline: false\ntypeHeader: true\n${DATE_KEY}---\n\n`;
+// A list-only overview hides the outline and carries no other key: the header row needs none.
+const WRITTEN_OUTLINE_OFF = `---\noutline: false\n${DATE_KEY}---\n\n`;
 
 /** The `outlineMembers` frontmatter of a generated type page, or undefined when the page has none. */
 function frontmatterMembers(page: string): OutlineMembers | undefined {
@@ -768,7 +768,7 @@ describe('docgen generation', () => {
       return { h1: lines[h1], next: lines[h1 + 2] };
     };
     const s3 = read('aws-cdk-lib.aws_s3-readme.md');
-    expect(s3).toMatch(/^---\n(?:.*\n)*?typeHeader: true\n/);
+    expect(s3).not.toContain('typeHeader');
     expect(underH1(s3).next).toBe('<div class="type-header">');
     expect(s3).toContain('<span class="type-chip type-chip-kind">Module</span> '
       + '<span class="type-chip type-chip-stability type-chip-stable">Stable</span>');
@@ -930,7 +930,7 @@ describe('docgen generation', () => {
     // which is not a file a reader can fix a typo in.
     const s3 = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3-readme.md'), 'utf-8');
     expect(s3.startsWith(
-      `---\ntypeHeader: true\nupstreamEditUrl: "https://github.com/aws/aws-cdk/blob/HEAD/packages/aws-cdk-lib/aws-s3/README.md"\n${DATE_KEY}---\n`,
+      `---\nupstreamEditUrl: "https://github.com/aws/aws-cdk/blob/HEAD/packages/aws-cdk-lib/aws-s3/README.md"\n${DATE_KEY}---\n`,
     )).toBe(true);
 
     // The package root's own README, same mechanism.
@@ -947,7 +947,7 @@ describe('docgen generation', () => {
     // stays the first frontmatter key.
     const bucket = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3.Bucket.md'), 'utf-8');
     expect(bucket.startsWith(
-      '---\ntitle: "Bucket"\ntypeHeader: true\n'
+      '---\ntitle: "Bucket"\n'
         + 'upstreamEditUrl: "https://github.com/aws/aws-cdk/blob/HEAD/packages/aws-cdk-lib/aws-s3/lib/bucket.ts"\n',
     )).toBe(true);
     const props = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3.BucketProps.md'), 'utf-8');
@@ -1004,7 +1004,7 @@ describe('docgen generation', () => {
         expect(end + 5).toBeLessThan(crumb);
         const block = page.slice(4, end);
         for (const key of block.split('\n').filter(Boolean)) {
-          expect(key).toMatch(/^(outline: false|typeHeader: true|upstreamEditUrl: ".*"|date: ".*")$/);
+          expect(key).toMatch(/^(outline: false|upstreamEditUrl: ".*"|date: ".*")$/);
         }
       }
     }

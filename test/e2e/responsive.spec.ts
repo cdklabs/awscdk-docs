@@ -25,15 +25,16 @@ test.describe('mobile viewport: drawer and tap targets', () => {
     expect(tap).toBeGreaterThanOrEqual(MIN_TAP);
   });
 
-  test('the standalone favorite star is a 44px tap target', async ({ page }) => {
-    // A page with no chip row keeps the star in doc-before, where the box
-    // itself is the target.
+  test('the favorite star of the API landing page is a 44px tap target', async ({ page }) => {
+    // The row's star is a 32px box with an overlay that reaches 44px from the pill's edge, as on a type page.
     await page.goto('/v2/');
-    const star = page.locator('.favorite-star.standalone .favorite-star-button');
+    const star = page.locator('.type-header-row .favorite-star-button');
     await expect(star).toBeVisible();
-    const box = (await star.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(MIN_TAP);
-    expect(box.height).toBeGreaterThanOrEqual(MIN_TAP);
+    const tap = await star.evaluate((el) => {
+      const after = getComputedStyle(el, '::before');
+      return el.getBoundingClientRect().height + Math.abs(parseFloat(after.top)) * 2;
+    });
+    expect(tap).toBeGreaterThanOrEqual(MIN_TAP);
   });
 
   test('the sidebar drawer opens, closes, and its rows are 44px tall', async ({ page }) => {
