@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { TOPIC_PAGE, VERSIONS_PAGE } from './fixture.js';
 
 /**
  * When a browser extension pushes the page right, the text column, the outline, the "On this page" bar, the sidebar
@@ -7,8 +8,6 @@ import { expect, test, type Page } from '@playwright/test';
  * Each case opens a page at the room's width with no push, then the same page in the wider window with the push, and
  * compares the boxes relative to the page's left edge.
  */
-const TYPE_PAGE = '/v2/docs/aws-cdk-lib.aws_sns.Topic.html';
-const VERSIONS_PAGE = '/versions.html';
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
 
@@ -45,14 +44,14 @@ async function open(page: Page, width: number, path: string, storage: Record<str
   if (await accept.count()) await accept.first().click();
   // The server-rendered local nav is `.empty` until VitePress hydrates and fills its headers; wait for that, so the
   // two runs compare the hydrated bar.
-  if (path === TYPE_PAGE) await page.locator('.VPLocalNav:not(.empty)').waitFor({ state: 'attached' });
+  if (path === TOPIC_PAGE) await page.locator('.VPLocalNav:not(.empty)').waitFor({ state: 'attached' });
 }
 
 async function expectRoomLayout(
   page: Page,
   width: number,
   push: number,
-  { path = TYPE_PAGE, storage = {}, style = `html { margin-left: ${push}px; }` } = {},
+  { path = TOPIC_PAGE, storage = {}, style = `html { margin-left: ${push}px; }` } = {},
 ) {
   await open(page, width - push, path, storage);
   const real = await boxes(page);
@@ -123,9 +122,9 @@ test.describe('page layout under a page push', () => {
         return [Math.round(r.left - left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
       });
     };
-    await open(page, 1030, TYPE_PAGE, {});
+    await open(page, 1030, TOPIC_PAGE, {});
     const real = await panel();
-    await open(page, 1580, TYPE_PAGE, {});
+    await open(page, 1580, TOPIC_PAGE, {});
     await page.addStyleTag({ content: 'html { margin-left: 550px; }' });
     await expect(page.locator('.VPLocalNav')).toBeVisible();
     expect(await panel()).toEqual(real);
@@ -141,7 +140,7 @@ test.describe('page layout under a page push', () => {
   });
 
   test('after scrolling 900px with a 550px push, the top bar, sidebar and outline stay in place', async ({ page }) => {
-    await open(page, 1920, TYPE_PAGE, {});
+    await open(page, 1920, TOPIC_PAGE, {});
     await page.addStyleTag({ content: 'html { margin-left: 550px; }' });
     await expectPinnedAfterScroll(page);
   });
@@ -168,7 +167,7 @@ test.describe('page layout without a push', () => {
   // `.Layout` is a container from 960px only. At 375px the sidebar drawer and the nav screen are fixed with no size
   // container above them, so after a scroll they must still open on the window.
   test('at 375px the drawer and the nav screen open on the window after scrolling', async ({ page }) => {
-    await open(page, 375, TYPE_PAGE, {});
+    await open(page, 375, TOPIC_PAGE, {});
     await page.mouse.wheel(0, 900);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(900);
     await page.locator('.VPLocalNav .menu').click();
@@ -183,13 +182,13 @@ test.describe('page layout without a push', () => {
 
   // From 960px `.Layout` is a container for every visitor, pushed or not; the fixed parts inside it stay on the window.
   test('at 1280px with no push the top bar, sidebar and outline stay at the top after scrolling', async ({ page }) => {
-    await open(page, 1280, TYPE_PAGE, {});
+    await open(page, 1280, TOPIC_PAGE, {});
     await expectPinnedAfterScroll(page);
   });
 
   for (const width of [375, 1000, 1280, 1500, 2200]) {
     test(`at ${width}px the type page keeps the window's layout`, async ({ page }) => {
-      await open(page, width, TYPE_PAGE, {});
+      await open(page, width, TOPIC_PAGE, {});
       const withRules = await boxes(page);
       await page.addStyleTag({ content: '.Layout { container: none !important; } body { width: 100% !important; }' });
       await expect.poll(() => boxes(page)).toEqual(withRules);
