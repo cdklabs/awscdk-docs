@@ -31,6 +31,19 @@ test.describe('navbar version badge', () => {
     await expect(page).toHaveURL(/\/versions/);
   });
 
+  // From 960px up the badge matches the search trigger's 40px height. Layout can round to a fraction of a pixel.
+  for (const width of [960, 1280, 1440]) {
+    test(`is 40px tall, level with the search trigger, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(TOPIC_PAGE);
+      const badge = (await page.locator('.VPNavBar .content-body > .version-badge').boundingBox())!;
+      const search = (await page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait').boundingBox())!;
+      expect(Math.abs(badge.height - 40)).toBeLessThan(0.5);
+      expect(Math.abs(badge.height - search.height)).toBeLessThan(0.5);
+      expect(Math.abs(badge.y + badge.height / 2 - (search.y + search.height / 2))).toBeLessThan(1);
+    });
+  }
+
   test('visible in the mobile navbar without overflowing the row', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(TOPIC_PAGE);
