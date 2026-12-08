@@ -26,9 +26,9 @@ window instead of narrower, so the room cannot be read from the page at all.
   normal block, so its width is the page's width: the window with no push, the space right of the push otherwise. In
   Chromium the container is not the containing block of the fixed top bar, sidebar, rail and outline; they stay
   pinned to the window after scrolling, and the `--page-left` anchor on `.Layout` keeps working. Firefox and Safari
-  were not checked, and the browser tests run in Chromium only. Measured in Chromium: with a 300px push and a 900px scroll, a
-  `position: fixed; left: 10px; top: 200px` box placed inside `.Layout`, inside `.VPNav` and inside `<body>` sits at
-  (10, 200) on the window in all three. This supersedes the [fixed layout
+  were not checked, and the browser tests run in Chromium only. Measured in Chromium: with a 300px push and a 900px
+  scroll, a `position: fixed; left: 10px; top: 200px` box placed inside `.Layout`, inside `.VPNav` and inside
+  `<body>` sits at (10, 200) on the window in all three. This supersedes the [fixed layout
   ADR](./2026-12-07-fixed-layout-follows-page-offset.md)'s statement that `.VPNav`, as an inline-size container, is
   the containing block of its fixed descendants, and the matching comment in `nav-controls.css`.
 - **Restate each width band for the room.** `page-room.css`, imported after `wide-layout.css` and `page-offset.css`,
