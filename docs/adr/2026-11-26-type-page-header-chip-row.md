@@ -105,9 +105,10 @@ and the label to 600, and each pill reaches 44px tall through a transparent
 overlay outside its painted box, the way the linking stability chip does. The
 overlay adds height only: Copy Markdown keeps its own width floor, and ▾ and the
 star stay 32px wide, above the 24px minimum target size but below a 44×44 box,
-with the 8px row gap keeping the areas apart. An API page with no chip row,
-such as the `/v2/` landing page, keeps Copy Markdown and the star in the
-`doc-before` slot, both at the 44px box on phones.
+with the 8px row gap keeping the areas apart. *Later: every page with the page
+frame has this row, a page with no chips such as the `/v2/` landing page
+included, so the standalone placement in the `doc-before` slot and its 44px boxes
+are gone; see [shared page frame](./2026-12-08-shared-page-frame.md).*
 
 **Module and package overviews take the same header.** A submodule overview
 (`aws_sqs`) and a package overview (`aws-cdk-lib`, or an alpha package such as
@@ -148,7 +149,9 @@ stylesheet assertion pins the declarations themselves.
 The title treatment itself is keyed on the H1 that the header block follows
 (`.vp-doc h1:has(+ .type-header)`), so it reaches type pages and module and
 package overviews. `api-layout.css` is imported globally, so an unscoped rule
-would restyle the hand-written pages too.
+would restyle the homepage and the not-found page too. *Later: the hand-written
+pages have the block as well, written by the site's markdown pipeline, so they
+have the title treatment; see [shared page frame](./2026-12-08-shared-page-frame.md).*
 
 ## Consequences
 
@@ -194,10 +197,11 @@ would restyle the hand-written pages too.
   `injectBadges` appends. So the explicit `title` frontmatter is still what
   holds the inferred page title to the bare type name.
 - Two components teleport into the same row, so both resolve their mount point
-  on every content update, and both read a `typeHeader` frontmatter flag to
-  know at server-render time whether a row is coming. The empty actions box
-  reserves the pills' height, so the row's height is final from the first
-  paint.
+  on every content update. The empty actions box reserves the pills' height, so
+  the row's height is final from the first paint. *Later: the `typeHeader`
+  frontmatter flag that told them a row was coming is removed. Every page with
+  the page frame has the row in its served HTML, so the components wait for the
+  mount point alone; see [shared page frame](./2026-12-08-shared-page-frame.md).*
 - Module and package overviews render the same breadcrumb and the same chip
   row, so their actions teleport into the row as a type page's do, and their
   Markdown twin states `Module · Stable`, or `Package · [Experimental](…)` with
