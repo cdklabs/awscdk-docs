@@ -36,11 +36,15 @@ page width, and a touch screen has no hover to show a name another way.
   content column starts at x=432 and is 528px wide with the list shown, and starts at x=192 collapsed. The
   sidebar, the list's start and the collapsed padding each change by 24px at every width. The content column
   moves 24px while it is under its cap, and 12px once it is at its cap and centered: from 1536px with the
-  list shown, and at every collapsed width.
+  list shown, and at every collapsed width. These x positions hold with no push; under a page push they are
+  measured from the page's left edge instead (see [fixed layout follows the page
+  offset](./2026-12-07-fixed-layout-follows-page-offset.md)).
 - **The version badge's band.** The badge is hidden in the top bar from 960px to 1111px with the preview on.
   It was 960px to 1135px for the 392px lane. Measured on the browser-test build with the badge forced to
   show: below 1105px the last language tab comes closer than 8px to the search, down to 1.3px at 960px; the
-  gear keeps its 32px inset either way. The band ends 24px earlier, the width the lane gave back.
+  gear keeps its 32px inset either way. The band ends 24px earlier, the width the lane gave back. *Under a page
+  push the band follows the bar's width, not the window's, and also covers bars of 768–959px; see [fixed layout
+  follows the page offset](./2026-12-07-fixed-layout-follows-page-offset.md).*
 - **Tab padding from 1280px.** The rule that set the language tabs' side padding to 12px from 1280px to
   1295px with the preview on is gone. It kept the tabs 8px from the search where the search gains its
   label. With the 368px lane the tabs keep 18.5px there with their full 14px of padding, measured at 1280px,
