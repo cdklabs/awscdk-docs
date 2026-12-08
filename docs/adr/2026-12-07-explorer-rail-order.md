@@ -3,7 +3,12 @@
 ## Status
 
 Accepted. Supersedes the order of the rail's views in
-[remove the API view](./2026-12-03-explorer-remove-api-view.md), and the heights the rail needs in
+[Explorer preview rail](./2026-11-26-explorer-preview-rail.md),
+[Services view](./2026-11-28-explorer-services-view.md), [Packages view](./2026-12-03-explorer-packages-view.md)
+and [remove the API view](./2026-12-03-explorer-remove-api-view.md), and the heights and positions the rail needs
+in [Packages view](./2026-12-03-explorer-packages-view.md),
+[remove the API view](./2026-12-03-explorer-remove-api-view.md),
+[collapse the list column](./2026-12-05-explorer-collapse-list-column.md) and
 [icons-only rail](./2026-12-07-explorer-icons-only-rail.md). The sizes, icons, names, tooltips and colors of
 the rail are unchanged.
 
