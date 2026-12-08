@@ -861,17 +861,20 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
         continue;
       }
       const isVersions = source === `${VERSIONS_ROUTE.slice(1)}.md`;
-      // A page's script and style blocks are its own code, not its text; a fenced sample of one is text.
+      // A page's script and style blocks are its own code, not its text; a fenced sample of one is text. A block
+      // opens at the start of a line, indented by at most three spaces, which is where Markdown reads a tag as a
+      // block. A tag named inside a sentence, in inline code, is text.
       const spans = tokenizeFences(text);
       // A page whose content comes from a script setup block would publish its template, not its data, so such a
       // page needs a twin renderer of its own, as the versions page has.
-      if (!isVersions && spans.some((span) => span.kind === 'prose' && /<script\b[^>]*\bsetup\b/i.test(span.text))) {
+      const setupBlock = /^ {0,3}<script\b[^>]*\bsetup\b/im;
+      if (!isVersions && spans.some((span) => span.kind === 'prose' && setupBlock.test(span.text))) {
         throw new Error(
           `${source} has a <script setup> block, so its twin would show template text instead of its data. ` +
             'Give the page a twin renderer of its own in docgen, as the versions page has.',
         );
       }
-      const pageCode = /<(script|style)\b[\s\S]*?<\/\1\s*>/gi;
+      const pageCode = /^ {0,3}<(script|style)\b[\s\S]*?<\/\1\s*>/gim;
       const withoutPageCode = spans
         .map((span) => (span.kind === 'code' ? span.text : removeAll(span.text, pageCode)))
         .join('\n');
@@ -881,7 +884,7 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
       // The versions page is a table drawn from data by a Vue template, which is not text a twin can carry. The
       // text above its script block is the part the twin shares; the table comes from the same data. Without the
       // snapshot the twin is that opening text alone, so the page's link to its twin still resolves.
-      const scriptAt = text.search(/<script\b/i);
+      const scriptAt = text.search(/^ {0,3}<script\b/im);
       if (isVersions && scriptAt !== -1) {
         // Below the script block the page has only its two template blocks and its styles, which the twin writes
         // from the data. Text added there would be on the page and not in the twin.

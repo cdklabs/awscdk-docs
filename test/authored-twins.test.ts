@@ -361,6 +361,24 @@ describe('docgen and a docs directory of its own', () => {
     });
   });
 
+  test('a script or style tag named in a sentence is text: the twin keeps what stands between two of them', () => {
+    const page = '# About Styles\n\nOpen the block with `<style>` on a line of its own.\n\nThe rules go here.\n\n'
+      + 'Close it with `</style>`, and mention `<script setup>` freely.\n';
+    withDocs({ 'about-styles.md': page }, (agent) => {
+      const twin = readFileSync(join(agent, 'about-styles.md'), 'utf-8');
+      expect(twin).toContain('Open the block with `<style>` on a line of its own.');
+      expect(twin).toContain('The rules go here.');
+      expect(twin).toContain('Close it with `</style>`, and mention `<script setup>` freely.');
+    });
+  });
+
+  test('a script or style block indented by up to three spaces is still left out of the twin', () => {
+    const page = '# Indented\n\nBefore.\n\n   <style>\n.a { color: red; }\n   </style>\n\nAfter.\n';
+    withDocs({ 'indented.md': page }, (agent) => {
+      expect(readFileSync(join(agent, 'indented.md'), 'utf-8')).toBe('# Indented\n\nBefore.\n\nAfter.\n');
+    });
+  });
+
   test('docgen and the site config agree on the twin of a page for each spelling of the layout key', async () => {
     // The site config reads the frontmatter VitePress parsed, so its renderer is the reference here.
     const spellings: Record<string, string> = {
