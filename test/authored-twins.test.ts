@@ -187,6 +187,63 @@ describe('docgen writes the twins of the hand-written pages', () => {
     expect(twin('versions.md')).toContain(line!.replace('{{ data.v1EndOfSupport }}', data.v1EndOfSupport));
   });
 
+  test('the words the versions page spells out in its table and closing lines are in its twin', () => {
+    // The twin writes its own table header and closing lines. The words the page's template spells out are compared
+    // here, so a column label, a fixed cell or a sentence added to the template fails until the twin has it too.
+    const page = readFileSync(join(DOCS, 'versions.md'), 'utf-8');
+    const versions = twin('versions.md');
+    const block = (source: string, pattern: RegExp): string => {
+      const found = pattern.exec(source)?.[1];
+      expect(found).toBeDefined();
+      return found!;
+    };
+    /** The text of a template block: tags off, whitespace collapsed, interpolations kept. */
+    const text = (html: string): string => html
+      .replace(/<br\s*\/?>/g, ' ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const INTERPOLATION = /\{\{.*?\}\}/g;
+
+    const table = block(page, /<table class="versions-table">([\s\S]*?)<\/table>/);
+    const labels = [...table.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((match) => match[1].trim());
+    expect(labels.length).toBeGreaterThan(0);
+    expect(versions).toContain(`| ${labels.join(' | ')} |`);
+
+    // The fixed words of a table row, such as the `v` before a version and the `docs` link text.
+    const words = text(block(table, /<tbody>([\s\S]*?)<\/tbody>/))
+      .replace(INTERPOLATION, ' ')
+      .split(/\s+/)
+      .filter((word) => /[A-Za-z]/.test(word));
+    expect(words.length).toBeGreaterThan(0);
+    const rows = versions.split('\n').filter((line) => /^\| .*\(`.*`\) \|/.test(line));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      for (const word of words) {
+        expect(row).toContain(word);
+      }
+    }
+
+    // The sentences the twin words differently on purpose, each with the words it uses.
+    const reworded: Record<string, string> = {
+      // The twin has no build stamp to follow, so it states the date of its data.
+      'Last updated {{ lastUpdated }}.': 'Version data as of ',
+      // The twin has no link text to click, so it names the address.
+      'Download version information as JSON.': 'also as JSON: ',
+    };
+    const sentences = text(block(page, /<p class="versions-generated-at">([\s\S]*?)<\/p>/)).split(/(?<=\.)\s+/);
+    expect(sentences).toEqual(expect.arrayContaining(Object.keys(reworded)));
+    for (const sentence of sentences) {
+      const expected = sentence in reworded
+        ? [reworded[sentence]]
+        : sentence.split(INTERPOLATION).map((part) => part.trim()).filter((part) => /[A-Za-z]/.test(part));
+      expect(expected.length).toBeGreaterThan(0);
+      for (const part of expected) {
+        expect(versions).toContain(part);
+      }
+    }
+  });
+
   test('the pages docgen wrote a twin for are the pages the site config names one for', async () => {
     // The site config calls `authoredTwinFor` with the frontmatter VitePress parsed; docgen reads the layout with
     // a parser of its own. Each real source goes through VitePress's markdown pipeline here, which fills

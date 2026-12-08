@@ -610,8 +610,9 @@ export function readVersionsData(snapshotFile: string): VersionsData {
  * The Markdown twin of the /versions page. `intro` is the page's own opening text, which the page and the twin
  * share. The table and the lines under it are written here from the page's data: the page draws them with a Vue
  * template, so this is a second renderer of the same data, and a field the page starts to show has to be added
- * here too. `test/authored-twins.test.ts` checks that every value the template reads is in the twin. Every link is
- * absolute, since an agent reading the twin has no site to resolve a relative one against.
+ * here too. `test/authored-twins.test.ts` checks that every value the template reads and every word it spells out
+ * is in the twin. Every link is absolute, since an agent reading the twin has no site to resolve a relative one
+ * against.
  *
  * The date is labeled as the date of the data, not as when the page was last updated. The page takes its "Last
  * updated" date from the build stamp in `<head>` when there is one, which a republisher may rewrite; the twin has

@@ -220,8 +220,8 @@ writes, but no longer the one hand-written page with a twin. And the twin of
 `/versions` is a deliberate second renderer: the page draws its table from data
 with a Vue template, so the twin writes that table from the same data
 (`renderVersionsTwin()` in `src/docgen/versions.ts`) under the page's own
-opening text, and a test checks that every value the template reads reaches the
-twin. Docgen stops when the page has text below its script block other than the
+opening text, and a test checks that every value the template reads and every
+word it spells out reaches the twin. Docgen stops when the page has text below its script block other than the
 two template blocks, since the twin would leave that text out. Its date line is the data's own date, not the page's last change. Every
 other twin is still a transform of its page.*
 
