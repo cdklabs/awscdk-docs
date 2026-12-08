@@ -571,11 +571,24 @@ test.describe('Copy Markdown control', () => {
     await expect(options).toBeFocused();
   });
 
-  test('a page without a Markdown twin shows no control', async ({ page }) => {
-    await page.goto(SKILLS_PAGE);
-    await expect(page.locator('.VPNav')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Copy Markdown' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'More Markdown options' })).toHaveCount(0);
+  test('a hand-written page copies its own Markdown twin', async ({ page, request }) => {
+    await open(page, SKILLS_PAGE);
+    const expected = await (await request.get(SKILLS_PAGE.replace(/\.html$/, '.md'))).text();
+    expect(expected.startsWith('# Agent Skills\n')).toBe(true);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const copy = page.getByRole('button', { name: 'Copy Markdown' });
+    await copy.click();
+    await expect(copy).toHaveText('Copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+  });
+
+  test('a page outside the page frame shows no control', async ({ page }) => {
+    for (const path of ['/', '/no-such-page.html']) {
+      await page.goto(path);
+      await expect(page.locator('.VPNav')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Copy Markdown' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'More Markdown options' })).toHaveCount(0);
+    }
   });
 
   test('the control is kept out of the search index', async ({ page }) => {

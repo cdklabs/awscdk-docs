@@ -90,13 +90,14 @@ for (const width of [375, 800]) {
   });
 }
 
-test('the Copy Markdown buttons outside a chip row are 44px at 375px', async ({ page }) => {
+test('the Copy Markdown pills in a row of no chips are 44px tall at 375px', async ({ page }) => {
+  // The API overview has the header row with no chips, so its pills are the row's: 32px boxes with a 44px tap area.
   await openPage(page, API_OVERVIEW, 375);
-  const control = page.locator('.copy-markdown[data-ready]');
+  const control = page.locator('.type-actions .copy-markdown[data-ready]');
   await control.waitFor();
-  await expect(page.locator('.type-actions .copy-markdown')).toHaveCount(0);
-  await expectTapArea(control.locator('.copy-markdown-main'), 'Copy Markdown', { width: 44, height: 44 });
-  await expectTapArea(control.locator('.copy-markdown-options'), 'More Markdown options', { width: 44, height: 44 });
+  await expect(page.locator('.copy-markdown')).toHaveCount(1);
+  await expectTapArea(control.locator('.copy-markdown-main'), 'Copy Markdown', { height: 44 });
+  await expectTapArea(control.locator('.copy-markdown-options'), 'More Markdown options', { height: 44 });
 });
 
 test('the Explorer preview options in the phone menu are 44px at 375px', async ({ page }) => {
