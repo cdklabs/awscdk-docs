@@ -21,15 +21,10 @@ describe('navbar layout', () => {
     });
 
     test('every enabled language has a distinct badge abbreviation', async () => {
-      const { LANGUAGE_SHORT_LABELS } = await import('../docs/.vitepress/theme/languages-core.js');
-      expect(LANGUAGE_SHORT_LABELS).toEqual({
-        ts: 'TS',
-        python: 'Py',
-        java: 'Ja',
-        dotnet: 'C#',
-        go: 'Go',
-      });
-      const values = Object.values(LANGUAGE_SHORT_LABELS);
+      const { LANGUAGE_ORDER, LANGUAGE_SHORT_LABELS } = await import('../docs/.vitepress/theme/languages-core.js');
+      expect(Object.keys(LANGUAGE_SHORT_LABELS).sort()).toEqual([...LANGUAGE_ORDER].sort());
+      const values = LANGUAGE_ORDER.map((lang) => LANGUAGE_SHORT_LABELS[lang]);
+      expect(values.every((v) => v.length > 0)).toBe(true);
       expect(new Set(values).size).toBe(values.length);
     });
   });

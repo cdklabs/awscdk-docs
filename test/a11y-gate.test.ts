@@ -142,9 +142,10 @@ describe('theme color contrast', () => {
   test('the accented nesting guide clears 3:1 on the sidebar in light and dark', () => {
     // The accent guide is the only sighted cue for which group holds the
     // current page, so it is a graphical object under WCAG 1.4.11. Its
-    // color is read from the rule that draws it, and both the color and the
+    // color is read from the token declaration, and both the color and the
     // sidebar surface (`--vp-sidebar-bg-color` defaults to `--vp-c-bg-alt`)
     // are read from the theme, so a later change to either fails here.
+    // test/e2e/sidebar-guides.spec.ts checks the guide as drawn.
     const luminance = (hex: string) => {
       const channel = (v: number) => {
         const c = v / 255;
