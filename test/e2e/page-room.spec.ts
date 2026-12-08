@@ -43,6 +43,9 @@ async function open(page: Page, width: number, path: string, storage: Record<str
   await page.goto(path);
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
+  // The server-rendered local nav is `.empty` until VitePress hydrates and fills its headers; wait for that, so the
+  // two runs compare the hydrated bar.
+  if (path === TYPE_PAGE) await page.locator('.VPLocalNav:not(.empty)').waitFor({ state: 'attached' });
 }
 
 async function expectRoomLayout(

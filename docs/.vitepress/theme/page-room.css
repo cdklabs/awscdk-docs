@@ -10,8 +10,12 @@
  * scoped rules and the 1920px tier in wide-layout.css. The Explorer preview's sidebar, content and footer rules do
  * not depend on the window width, so they are not mirrored; the mirrored sidebar, content and footer rules apply
  * with the preview off only. Recorded in docs/adr/2026-12-08-page-layout-follows-the-room.md. */
-.Layout {
-  container: room / inline-size;
+/* Every room block needs at least 960px, so the container starts there too: below it the phone drawers and nav
+ * screen do not sit inside a size container at all. */
+@media (min-width: 960px) {
+  .Layout {
+    container: room / inline-size;
+  }
 }
 
 /* VitePress gives <body> `width: 100%`, so a margin or padding push on it makes the page wider than the window

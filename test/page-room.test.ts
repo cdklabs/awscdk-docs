@@ -55,7 +55,10 @@ describe('page layout sized by the room (page-room.css)', () => {
   });
 
   test('.Layout is the room container and the body fills the space a push leaves', () => {
-    expect(decls(css, '.Layout')).toEqual(['container: room / inline-size']);
+    // From 960px only, the smallest room any block needs.
+    const from960 = atBlocks(css, 'media').find((b) => b.condition === '(min-width: 960px)')!;
+    expect(decls(from960.body, '.Layout')).toEqual(['container: room / inline-size']);
+    for (const block of rooms) expect(block.condition).toMatch(/\(min-width: (960|1280|1440|1920)px\)/);
     expect(decls(css, 'body')).toEqual(['width: auto']);
   });
 
@@ -93,6 +96,11 @@ describe('page layout sized by the room (page-room.css)', () => {
     expect(decls(below, '.Layout .VPDoc.has-aside .content-container')).toEqual(['max-width: 688px !important']);
     const wide = room('(min-width: 1440px) and (max-width: 1919px)');
     expect(decls(wide, '.Layout .VPDoc:not(.has-sidebar) .container')).toEqual(['max-width: 1104px !important']);
+    // The 1920px tier caps running prose; below 1920px the room lifts that cap again.
+    const prose = '.vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote)';
+    expect(decls(below, `.Layout ${prose}`)).toEqual(['max-width: none']);
+    const tier = atBlocks(wideLayout, 'media').find((b) => b.condition === '(min-width: 1920px)')!;
+    expect(decls(tier.body, prose)).toEqual(['max-width: 784px']);
   });
 
   test('below 1440px the room restates the stock 960px offsets and the versions page 1280px lane', () => {

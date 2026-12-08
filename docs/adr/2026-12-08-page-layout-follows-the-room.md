@@ -21,11 +21,12 @@ window instead of narrower, so the room cannot be read from the page at all.
 
 ## Decision
 
-- **Read the room from `.Layout`.** `.Layout` becomes an inline-size container named `room`. It is a normal block, so
-  its width is the page's width: the window with no push, the space right of the push otherwise. In Chromium
-  the container is not the containing block of the fixed top bar, sidebar, rail and outline; they stay pinned to the
-  window after scrolling, and the `--page-left` anchor on `.Layout` keeps working. Firefox and Safari were not
-  checked, and the browser tests run in Chromium only. Measured in Chromium: with a 300px push and a 900px scroll, a
+- **Read the room from `.Layout`.** From 960px, the smallest room any block needs, `.Layout` becomes an inline-size
+  container named `room`; below 960px the phone drawers and nav screen do not sit inside a size container. It is a
+  normal block, so its width is the page's width: the window with no push, the space right of the push otherwise. In
+  Chromium the container is not the containing block of the fixed top bar, sidebar, rail and outline; they stay
+  pinned to the window after scrolling, and the `--page-left` anchor on `.Layout` keeps working. Firefox and Safari
+  were not checked, and the browser tests run in Chromium only. Measured in Chromium: with a 300px push and a 900px scroll, a
   `position: fixed; left: 10px; top: 200px` box placed inside `.Layout`, inside `.VPNav` and inside `<body>` sits at
   (10, 200) on the window in all three. This supersedes the [fixed layout
   ADR](./2026-12-07-fixed-layout-follows-page-offset.md)'s statement that `.VPNav`, as an inline-size container, is
@@ -59,8 +60,9 @@ window instead of narrower, so the room cannot be read from the page at all.
 
 ## Consequences
 
-- With no push the page keeps its media-query layout; `test/e2e/page-room.spec.ts` checks at 1000, 1280, 1500 and
-  2200px that turning the container off changes no box.
+- With no push the page keeps its media-query layout; `test/e2e/page-room.spec.ts` checks at 375, 1000, 1280, 1500
+  and 2200px that turning the container off and restoring `body { width: 100% }` changes no box, and at 375px that
+  the sidebar drawer and nav screen open on the window after a 900px scroll.
 - Under a push of `html` margin, `body` margin, `body` padding, or `html` width with margin, the type page and the
   versions page lay out as a real window as wide as the room, with the Explorer preview off, on, and on and collapsed:
   the sidebar, content, text column, outline, "On this page" bar and footer boxes are equal relative to the page's left
