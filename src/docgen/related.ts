@@ -78,22 +78,29 @@ function isL1Of(l1: spec.ClassType, resource: spec.ClassType, index: TypeIndex):
   return resourceType !== undefined && cfnResourceRef(resource, index)?.resourceType === resourceType;
 }
 
+/** The class a page's resource is named after, and the L1 the page reached it through, when it did. */
+interface PageResource {
+  readonly resource: spec.ClassType;
+  readonly l1?: string;
+}
+
 /**
  * The class a page's resource is named after: `Queue` for `Queue`, `CfnQueue`, `IQueue`, `QueueProps` and
  * `CfnQueueProps`. `Cfn<Name>` names `<Name>` only as an L1 of it: `CfnResource` is no L1 of `Resource`, so it is
  * its own, as is any class with no such sibling. An interface or struct follows the class it is named after, and
- * has no resource without one.
+ * has no resource without one. A page that reaches its resource through an L1 keeps that L1: a namespace can
+ * have its own L1 of a resource type whose first L1 lives in another one.
  */
-function resourceClass(type: spec.Type, index: TypeIndex): spec.ClassType | undefined {
+function resourceOf(type: spec.Type, index: TypeIndex): PageResource | undefined {
   const sibling = (name: string) => (name ? classAt(`${prefixOf(type)}.${name}`, index) : undefined);
   if (spec.isClassType(type)) {
     const named = /^Cfn[A-Z]/.test(type.name) ? sibling(type.name.slice(3)) : undefined;
-    return named && isL1Of(type, named, index) ? named : type;
+    return named && isL1Of(type, named, index) ? { resource: named, l1: type.fqn } : { resource: type };
   }
   if (spec.isInterfaceType(type)) {
     const owner = (type.name.endsWith('Props') ? sibling(type.name.slice(0, -'Props'.length)) : undefined)
       ?? (/^I[A-Z]/.test(type.name) ? sibling(type.name.slice(1)) : undefined);
-    return owner ? resourceClass(owner, index) : undefined;
+    return owner ? resourceOf(owner, index) : undefined;
   }
   return undefined;
 }
@@ -157,13 +164,13 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
     return out;
   };
 
-  const resource = resourceClass(type, index);
-  const same = resource
+  const found = resourceOf(type, index);
+  const same = found
     ? rows([
-      resource.fqn,
-      cfnResourceRef(resource, index)?.l1Fqn,
-      propsStruct(resource, index),
-      interfaceAt(`${prefixOf(resource)}.I${resource.name}`, index)?.fqn,
+      found.resource.fqn,
+      found.l1 ?? cfnResourceRef(found.resource, index)?.l1Fqn,
+      propsStruct(found.resource, index),
+      interfaceAt(`${prefixOf(found.resource)}.I${found.resource.name}`, index)?.fqn,
     ])
     : [];
 

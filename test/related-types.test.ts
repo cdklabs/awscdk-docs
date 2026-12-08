@@ -97,16 +97,24 @@ describe('related types of a page', () => {
     expect(page('aws-cdk-lib.CfnResourceProps', 'aws-cdk-lib').same!.map((row) => row.text)).toEqual(['CfnResource']);
   });
 
-  test('an L1 and its props name the L2 beside them when the L1 the L2 links is in another namespace', () => {
-    // `aws_eks_v2` has its own L1s of the resource types whose L1s `aws_eks` also has, and its L2s link those.
+  test('an L1 whose resource type has an L1 in another namespace too names the L2 beside it, and stays its L1', () => {
+    // `aws_eks_v2` has its own L1s of the resource types `aws_eks` has L1s of, and its L2 pages link the latter.
     const EKS = 'aws-cdk-lib.aws_eks_v2';
-    for (const id of [`${EKS}.CfnCluster`, `${EKS}.CfnClusterProps`]) {
-      const same = page(id, EKS).same!;
-      expect(names(same)).toEqual(['L2 Cluster', 'L1 CfnCluster', 'ClusterProps', 'ICluster']);
-      expect(same.map((row) => row.link)).toEqual([
-        link(`${EKS}.Cluster`), link('aws-cdk-lib.aws_eks.CfnCluster'), link(`${EKS}.ClusterProps`), link(`${EKS}.ICluster`),
-      ]);
-    }
+    const links = (id: string) => page(id, EKS).same!.map((row) => row.link);
+    // The L1's own page leaves it out, as every page does its own type.
+    expect(names(page(`${EKS}.CfnCluster`, EKS).same)).toEqual(['L2 Cluster', 'ClusterProps', 'ICluster']);
+    expect(links(`${EKS}.CfnCluster`)).toEqual([
+      link(`${EKS}.Cluster`), link(`${EKS}.ClusterProps`), link(`${EKS}.ICluster`),
+    ]);
+    // Its props list the L1 they belong to, not the other namespace's.
+    expect(names(page(`${EKS}.CfnClusterProps`, EKS).same)).toEqual([
+      'L2 Cluster', 'L1 CfnCluster', 'ClusterProps', 'ICluster',
+    ]);
+    expect(links(`${EKS}.CfnClusterProps`)).toEqual([
+      link(`${EKS}.Cluster`), link(`${EKS}.CfnCluster`), link(`${EKS}.ClusterProps`), link(`${EKS}.ICluster`),
+    ]);
+    // The L2's page keeps the L1 its facts box links.
+    expect(links(`${EKS}.Cluster`)[0]).toBe(link('aws-cdk-lib.aws_eks.CfnCluster'));
   });
 
   test('IBucket has 14 sub-headings A to Z and 35 rows, one of them deprecated', () => {

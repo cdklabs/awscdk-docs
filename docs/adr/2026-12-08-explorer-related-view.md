@@ -30,7 +30,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   of it, when both name one CloudFormation resource type: `CfnResource` is no L1 of `Resource`, so it is its
   own, and `CfnResourceProps` names `CfnResource`. A class with no such sibling is its own, and its props and
   interface name it; an interface or struct with no class has no group. The L1
-  comes from the same lookup as the page's facts box, the props struct is the first initializer parameter
+  comes from the same lookup as the page's facts box, except on an L1's own page and its props page, which keep
+  that L1: `aws_eks_v2` has its own L1s of resource types whose first L1 is in `aws_eks`, and the lookup finds
+  only the first. The props struct is the first initializer parameter
   whose type is a struct, and the interface is `I<Name>` in the same namespace.
 - **Works with other services.** Every type that has a member which takes the page's type as a parameter,
   returns it or hands it out as a static: the data behind the `used as argument in`, `returned by` and

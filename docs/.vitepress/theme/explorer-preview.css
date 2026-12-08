@@ -848,7 +848,7 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 /* A Related row whose name another row beside it shares: its namespace after the name, in the secondary color. A
-   space sits between the two, so the row wraps there first and copied text keeps the words apart. */
+   space sits between the two, so the row can wrap there and copied text keeps the words apart. */
 .api-sidebar-note {
   margin-left: 4px;
   font-size: 13px;
