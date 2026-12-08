@@ -734,7 +734,8 @@ onBeforeUnmount(() => {
         ><template v-for="(piece, index) in marked" :key="index"
           ><mark v-if="piece.mark" class="api-sidebar-mark">{{ piece.text }}</mark
           ><template v-else>{{ piece.text }}</template></template
-        ><span v-if="node.note" class="api-sidebar-note">{{ node.note }}</span
+        ><template v-if="node.note"
+          >{{ " " }}<span class="api-sidebar-note">{{ node.note }}</span></template
         ><span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
       ><span v-if="countNoun !== undefined" class="api-sidebar-count"
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span

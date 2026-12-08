@@ -6,7 +6,23 @@ const VIEW_KEY = 'cdk-docs-explorer-view';
 const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
 const EXPANDED_KEY = 'cdk-docs:sidebar-expanded:v1';
 const DEAD_LETTER_QUEUE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.DeadLetterQueue.html';
-const CFN_QUEUE_PROPS_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.CfnQueueProps.html';
+// The props of an L1 with no L2: its two related rows are that L1, so Show only L2s hides every row.
+const L1_ONLY_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.CfnQueueInlinePolicyProps.html';
+// Two rows that share a name under one sub-heading, as a module's file would list them.
+const SHARED_NAME_ROWS = ['aws-cdk-lib.aws_lambda_destinations', 'aws-cdk-lib.aws_s3_notifications'].map((note) => ({
+  text: 'SqsDestination', link: `/v2/docs/${note}.SqsDestination`, note,
+}));
+async function routeSharedName(page: Page) {
+  await page.route('**/api-sidebar/related/**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      'aws-cdk-lib.aws_sqs.Queue': {
+        name: 'Queue', namespace: 'aws-cdk-lib.aws_sqs', works: [{ text: 'Lambda', items: SHARED_NAME_ROWS }],
+      },
+    }),
+  }));
+}
 
 // Opens a page with the preview on and the Related view selected, as a reader who picked it earlier.
 async function open(page: Page, path = QUEUE_PAGE, settings?: Record<string, unknown>) {
@@ -260,8 +276,8 @@ test.describe('explorer related view from 960px', () => {
   test('when the settings hide every related row the view shows the heading and the hidden-rows button', async ({
     page,
   }) => {
-    await open(page, CFN_QUEUE_PROPS_PAGE, { constructs: 'l2' });
-    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to CfnQueueProps');
+    await open(page, L1_ONLY_PAGE, { constructs: 'l2' });
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to CfnQueueInlinePolicyProps');
     await expect(list(page).locator('.api-sidebar-group')).toHaveCount(0);
     const hidden = line(page).getByRole('button', { name: '2 hidden by filter settings' });
     await expect(hidden).toBeVisible();
@@ -388,16 +404,8 @@ test.describe('explorer related view from 960px', () => {
   });
 
   test('two rows that share a name under one sub-heading show their namespace after the name', async ({ page }) => {
-    const items = ['aws-cdk-lib.aws_lambda_destinations', 'aws-cdk-lib.aws_s3_notifications'].map((note) => ({
-      text: 'SqsDestination', link: `/v2/docs/${note}.SqsDestination`, note,
-    }));
-    await page.route('**/api-sidebar/related/**', (route) => route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        'aws-cdk-lib.aws_sqs.Queue': { name: 'Queue', namespace: 'aws-cdk-lib.aws_sqs', works: [{ text: 'Lambda', items }] },
-      }),
-    }));
+    const items = SHARED_NAME_ROWS;
+    await routeSharedName(page);
     await open(page);
     await expect(fold(page, 'Lambda, 2 types')).toHaveAttribute('aria-expanded', 'true');
     expect(await list(page).locator('.api-sidebar-link .api-sidebar-note').allInnerTexts()).toEqual(
@@ -413,6 +421,33 @@ test.describe('explorer related view from 960px', () => {
         ),
       ),
     ).toEqual([['name', 'note'], ['name', 'note']]);
+    // A space sits between the two, so the row can wrap there and copied text keeps the words apart.
+    expect(await list(page).locator('.api-sidebar-link .api-sidebar-name').allTextContents()).toEqual(
+      items.map((item) => `SqsDestination ${item.note}`),
+    );
+    // Read out, each row is its name and then its namespace, as two words.
+    for (const item of items) {
+      await expect(list(page).getByRole('link', { name: `SqsDestination ${item.note}`, exact: true })).toBeVisible();
+    }
+  });
+
+  test('a filter text in Related fetches no sidebar chunk, and a view switched to while filtering fetches its own', async ({
+    page,
+  }) => {
+    const chunks: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api-sidebar/chunks/')) chunks.push(request.url());
+    });
+    await open(page);
+    await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const before = chunks.length;
+    await filter(page).fill('sqs');
+    await expect(page.locator('.filter-status-line')).toHaveText('11 matches');
+    await page.waitForLoadState('networkidle');
+    expect(chunks).toHaveLength(before);
+    await rail(page).getByRole('button', { name: 'Services', exact: true }).click();
+    await expect.poll(() => chunks.length).toBeGreaterThan(before);
   });
 
   test('a changed Show helper types is not counted on the settings button in Related, and is in Services', async ({
@@ -478,6 +513,24 @@ test.describe('explorer related view below 960px', () => {
     await expect(rail(page).getByRole('button', { name: 'Related', exact: true })).toHaveAttribute('aria-pressed', 'true');
     for (const box of await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) {
       expect(box).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('in the drawer a shared name and its namespace stay two words inside the row', async ({ page }) => {
+    await routeSharedName(page);
+    await openDrawer(page);
+    const links = list(page).locator('.api-sidebar-link').filter({ has: page.locator('.api-sidebar-note') });
+    await expect(links).toHaveCount(2);
+    expect(await links.locator('.api-sidebar-name').allTextContents()).toEqual(
+      SHARED_NAME_ROWS.map((item) => `SqsDestination ${item.note}`),
+    );
+    // Neither row is wider than the list, and nothing in a row runs past it.
+    const edge = (await list(page).boundingBox())!;
+    for (const box of await links.evaluateAll((els) =>
+      els.map((el) => ({ right: el.getBoundingClientRect().right, scroll: el.scrollWidth, client: el.clientWidth })),
+    )) {
+      expect(box.right).toBeLessThanOrEqual(edge.x + edge.width);
+      expect(box.scroll).toBeLessThanOrEqual(box.client);
     }
   });
 

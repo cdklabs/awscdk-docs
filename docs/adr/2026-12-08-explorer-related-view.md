@@ -26,15 +26,23 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   namespace (`aws-cdk-lib.aws_sqs`), drawn like a library heading of the Framework view.
 - **Same resource.** The class the page's resource is named after, its L1, its props struct and its
   interface, in that order, without the page's own type. `Queue`, `CfnQueue`, `IQueue` and `QueueProps` all
-  name `Queue`; a class with no such sibling is its own; an interface or struct with none has no group. The L1
-  comes from the same lookup as the page's facts box, the props struct is the first initializer parameter
+  name `Queue`, and so does `CfnQueueProps`, which follows its class. `Cfn<Name>` names `<Name>` only as an L1
+  of it, when both name one CloudFormation resource type, `<Name>` through the resource it wraps or by
+  carrying the type itself: `CfnResource` is no L1 of `Resource`, so it is its
+  own, and `CfnResourceProps` names `CfnResource`. A class with no such sibling is its own, and its props and
+  interface name it; an interface or struct with no class has no group. The L1
+  comes from the same lookup as the page's facts box, except on an L1's own page and its props page, which keep
+  that L1: `aws_eks_v2` has its own L1s of resource types whose first L1 is in `aws_eks`, and the lookup finds
+  only the first. The props struct is the first initializer parameter
   whose type is a struct, and the interface is `I<Name>` in the same namespace.
 - **Works with other services.** Every type that has a member which takes the page's type as a parameter,
   returns it or hands it out as a static: the data behind the `used as argument in`, `returned by` and
   `obtainable from` rows. A class also counts the uses of its `I<Name>` interface. Owners in the page's own
   service are left out. The rest are grouped by the label of the sidebar section that holds them, a service
-  name or a Framework section's name, A to Z, with the types A to Z under each. Two types with one name under
-  one sub-heading carry their namespace after the name.
+  name or a Framework section's name, A to Z, with the types A to Z under each. A Framework module the sidebar
+  nests under a library (`aws-cdk-lib.pipelines` under `aws-cdk-lib`) is a section of its own, so its types are
+  not counted as the library's core. Two types with one name under one sub-heading carry their namespace after
+  the name, with a space between the two.
 - **Type hierarchy**, always last: `Extends` (a class's base classes, nearest first; the interfaces an
   interface or struct extends), `Implements` (every interface a class implements, as the hierarchy box lists
   them) and `Used as props by` (the classes whose initializer takes a struct). The downward lists
@@ -51,8 +59,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
 - **Filter.** The shared filter box filters the view in place. A row matches when its name holds every word
   of the text; a service sub-heading whose name holds every word keeps all its rows; the fixed names are not
   searched. Counts become match counts, groups with a match show open, and a fold made while filtering is not
-  stored. The view is not ranked: Enter opens the first match in view order. Locate current page is not
-  shown, since the page is not a row of its own list.
+  stored. The filter reads the view's own file and fetches no sidebar chunk. The view is not ranked: Enter
+  opens the first match in view order. Locate current page is not shown, since the page is not a row of its
+  own list.
 - **Filter settings.** Constructs, Show deprecated and Show experimental apply as in the other views. Show
   helper types does not: these rows carry no helper mark, and its row is not in the menu while the view is
   open. A changed Show helper types is not counted on the settings button or in the menu there, so the count
@@ -90,12 +99,13 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
 ## Consequences
 
 - **Size.** For `aws-cdk-lib` 2.278.0 and `constructs` with the alpha packages docgen writes 1,115 files:
-  8.7 MB of JSON, 0.76 MB gzipped, taking 12 MB on disk. The largest is `aws_quicksight` at 367 KB, 21 KB
-  gzipped; `aws_ec2` follows at 316 KB, 18 KB gzipped. Measured on the output of `npx projen docs:generate`
-  in `docs/public/api-sidebar/related`: `ls | wc -l` for the count, `cat *.json | wc -c` for the bytes,
-  `du -sh .` for the disk, `ls -S | head` for the largest and `gzip -c <file> | wc -c` per file for the
-  gzipped sizes. The build copies these files as they are. A reader who never opens the view fetches none of
-  them, and no page, sidebar chunk or skeleton grows.
+  8.8 MB of JSON, 0.76 MB gzipped, taking 12 MB on disk. The largest is `aws_quicksight` at 367 KB, 21 KB
+  gzipped; `aws_ec2` follows at 319 KB, 19 KB gzipped. Measured with the rules above (the L1 rule, the
+  nested Framework sections) applied to `main` at `563a213`, on the output of
+  `npx projen docs:generate` in `docs/public/api-sidebar/related`: `ls | wc -l` for the count,
+  `cat *.json | wc -c` for the bytes, `du -sh .` for the disk, `ls -S | head` for the largest and
+  `gzip -c <file> | wc -c` per file for the gzipped sizes. The build copies these files as they are. A
+  reader who never opens the view fetches none of them, and no page, sidebar chunk or skeleton grows.
 - **Freshness.** A deploy changes the query, so a copy cached before it is never used, and builds of one
   commit share an address. A reader fetches a module's file again after each deploy, also when its content
   did not change: 21 KB gzipped at most. A page left open across a deploy keeps asking with the old query.

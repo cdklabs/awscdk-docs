@@ -5,8 +5,8 @@ import { CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, FAILING_IMPACTS, QUEUE_PAGE } f
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FILTER_SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
-// A type whose two related rows are both L1s, so the Show only L2s setting hides every row.
-const RELATED_HIDDEN_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.CfnQueueProps.html';
+// The props of an L1 with no L2: its two related rows are that L1, so the Show only L2s setting hides every row.
+const RELATED_HIDDEN_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.CfnQueueInlinePolicyProps.html';
 const FAVORITES = [
   { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
   { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
