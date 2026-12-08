@@ -89,8 +89,7 @@ test.describe('Copy Markdown control', () => {
 
 
   test('a client-side navigation to a page whose row has no chips moves the control into that row', async ({ page }) => {
-    // The row the control sat in is gone, so the mount is re-resolved to the new page's row. A full load never
-    // runs that.
+    // On a client-side navigation the mount is re-resolved to the new page's row. A full load never runs that.
     await open(page);
     await expect(page.locator('.type-header-row .type-action-copy .copy-markdown')).toHaveCount(1);
     await page.evaluate(() => {

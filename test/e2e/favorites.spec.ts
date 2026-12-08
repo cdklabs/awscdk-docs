@@ -183,8 +183,7 @@ test.describe('favorite pages', () => {
   });
 
   test('a client-side navigation to a page whose row has no chips moves the star into that row', async ({ page }) => {
-    // The row the star sat in is gone, so the mount is re-resolved to the new page's row. A full load never
-    // runs that.
+    // On a client-side navigation the mount is re-resolved to the new page's row. A full load never runs that.
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(TOPIC_PAGE);
     await expect(page.locator('.type-header-row .type-action-fav .favorite-star')).toHaveCount(1);

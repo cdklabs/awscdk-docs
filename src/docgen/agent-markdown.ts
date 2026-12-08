@@ -300,7 +300,7 @@ function publishedPageHref(href: string): string {
     return href;
   }
 
-  // A `.md` target names a page by its source file; link the rendered page, since authored routes have no twin.
+  // A `.md` target names a page by its source file; link the rendered page, which every target has.
   if (sitePath.endsWith('.md')) {
     sitePath = sitePath.slice(0, -3);
   }

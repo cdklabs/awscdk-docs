@@ -73,7 +73,7 @@ describe('wide-screen layout tier (wide-layout.css)', () => {
     expect(
       declarations(stripped, frame, '.VPDoc:not(.has-sidebar) .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote)'),
     ).toEqual(['max-width: 784px']);
-    // The versions page used to be offset into the lane right of the sidebar; it has no sidebar and no hook now.
+    // No page is placed in a sidebar lane.
     expect(stripped).not.toContain('versions-page');
     expect(readFileSync(resolve(ROOT, 'docs/versions.md'), 'utf-8')).not.toContain('pageClass');
   });

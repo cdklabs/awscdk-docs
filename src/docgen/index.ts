@@ -1214,8 +1214,8 @@ const OUTLINE_OFF = 'outline: false';
  * - The type name is stated explicitly because the H1 source is markup (the weighted-title span, the deprecated
  *   wrapper and, on a newly added type, the `Added in` badge), and the frontmatter title keeps it the bare name.
  *
- * No key says that the page has a header row: every page with the page frame has one, and the theme decides that
- * from the page's layout alone.
+ * The theme decides from the page's layout alone that the page has a header row, so the frontmatter carries no key
+ * for it.
  */
 function typePageFrontmatter(name: string, upstreamEditUrl: string | undefined): readonly string[] {
   return ['---', `title: ${JSON.stringify(name)}`, ...upstreamKey(upstreamEditUrl), '---', ''];
