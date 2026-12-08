@@ -10,7 +10,8 @@ import { useAside } from "vitepress/dist/client/theme-default/composables/aside.
 import { throttleAndDebounce } from "vitepress/dist/client/theme-default/support/utils.js";
 // The default theme's outline item plus the optional-member mark (docs/adr/2026-10-23-optional-prop-marker.md).
 import ApiDocOutlineItem from "./ApiDocOutlineItem.vue";
-import { onMounted, onUnmounted, onUpdated, ref, shallowRef } from "vue";
+import { nextTick, onMounted, onUnmounted, onUpdated, ref, shallowRef, watch } from "vue";
+import { focusMode } from "./focus-mode";
 import { nestOutlineMembers, type OutlineItem, type OutlineMembers } from "./outline-members";
 
 const { frontmatter, theme } = useData();
@@ -126,7 +127,9 @@ function boundAgainstFooter(): void {
   // container, so it must be bounded against the footer alongside it.
   const curtain = asideContainer.parentElement?.querySelector<HTMLElement>(".aside-curtain");
   const footer = document.querySelector<HTMLElement>("footer.site-footer");
-  const footerTop = footer ? footer.getBoundingClientRect().top : Number.POSITIVE_INFINITY;
+  // A footer with no box (hidden in focus mode) is treated as off-screen.
+  const footerTop =
+    footer && footer.getClientRects().length > 0 ? footer.getBoundingClientRect().top : Number.POSITIVE_INFINITY;
   // .aside-container is fixed at top: 0 (its content is pushed down by padding-top),
   // so its own rect top is where the cap starts.
   const asideTop = asideContainer.getBoundingClientRect().top;
@@ -147,6 +150,8 @@ function boundAgainstFooter(): void {
 }
 
 const onScrollBound = throttleAndDebounce(boundAgainstFooter, 100);
+// Focus mode hides and shows the footer, so the cap is measured again after each change.
+watch(focusMode, () => nextTick(boundAgainstFooter));
 let outlineResizeObserver: ResizeObserver | undefined;
 
 onMounted(() => {

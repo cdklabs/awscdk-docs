@@ -3,6 +3,7 @@ import { TOPIC_PAGE, QUEUE_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
+const VIEW_KEY = 'cdk-docs-explorer-view';
 
 async function open(page: Page, path = QUEUE_PAGE, preview = true) {
   if (preview) await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
@@ -160,32 +161,87 @@ test.describe('focus mode on a desktop', () => {
     expect((await boxOf(column(page))).x).toBe(112);
   });
 
-  test('turning it off restores the layout, and the list choices made in focus mode are not stored', async ({
+  test('turning it off restores the layout; collapse, expand and a picked view are not stored in focus mode', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);
+    const stored = (key: string) => page.evaluate((k) => window.localStorage.getItem(k), key);
     expect(await collapsed(page)).toBeNull();
     await page.mouse.wheel(0, 1200);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     const scrolled = await page.evaluate(() => window.scrollY);
     await focusSwitch(page).click();
+    await rail(page).getByRole('button', { name: 'Framework', exact: true }).click();
+    await rail(page).getByRole('button', { name: 'Collapse sidebar' }).click();
     await rail(page).getByRole('button', { name: 'Expand sidebar' }).click();
     await rail(page).getByRole('button', { name: 'Collapse sidebar' }).click();
+    expect(await stored(COLLAPSED_KEY)).toBeNull();
+    expect(await stored(VIEW_KEY)).toBeNull();
     await focusSwitch(page).click();
     await expect(page.locator('.VPNav')).toBeVisible();
     await expect(page.locator('.site-footer')).toBeVisible();
     expect(await collapsed(page)).toBeNull();
-    expect(await page.evaluate((key) => window.localStorage.getItem(key), COLLAPSED_KEY)).not.toBe('on');
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'services');
+    expect(await stored(COLLAPSED_KEY)).toBeNull();
+    expect(await stored(VIEW_KEY)).toBeNull();
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
   });
 
-  test('Ctrl K opens search in focus mode', async ({ page }) => {
+  test('Ctrl K, Meta K and / open search in focus mode', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);
     await focusSwitch(page).click();
-    await page.keyboard.press('Control+K');
-    await expect(page.locator('#search-input')).toBeVisible();
+    for (const key of ['Control+K', 'Meta+K', '/']) {
+      await page.keyboard.press(key);
+      await expect(page.locator('#search-input'), key).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#search-input'), key).toHaveCount(0);
+    }
+  });
+
+  test('scrolling in focus mode keeps the outline and its switch row visible', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    await focusSwitch(page).click();
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(0, 1500);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.waitForTimeout(300);
+    expect((await boxOf(page.locator('.aside-container'))).height).toBe(800);
+    await expect(page.locator('.VPDocAsideOutline .outline-title')).toBeVisible();
+    await expect(focusSwitch(page)).toBeVisible();
+  });
+
+  test('a page outside the doc layout turns focus mode off and shows the top bar', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    await focusSwitch(page).click();
+    await page.evaluate(() => {
+      const link = document.createElement('a');
+      link.href = document.querySelector('.VPNavBar .title a, .VPNavBarTitle a')!.getAttribute('href')!;
+      link.id = 'to-home';
+      link.textContent = 'Home';
+      document.querySelector('.vp-doc')!.prepend(link);
+    });
+    await page.locator('#to-home').click();
+    // A client-side navigation: a full load would turn focus mode off for another reason.
+    await expect(page.locator('#to-home')).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode', 'on');
+    await expect(page.locator('.VPNav')).toBeVisible();
+  });
+
+  test('on a page that is not a type page the switch keeps focus when it turns focus mode off', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    await focusSwitch(page).click();
+    await page.locator('.type-breadcrumb a').last().click();
+    await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+    const control = focusSwitch(page);
+    await control.focus();
+    await page.keyboard.press('Space');
+    await expect(control).toHaveAttribute('aria-checked', 'false');
+    await expect(control).toBeFocused();
   });
 
   test('an in-site link keeps it on and a reload turns it off', async ({ page }) => {
