@@ -85,14 +85,18 @@ describe('explorer preview state', () => {
     expect(attributes['data-explorer-view']).toBe('framework');
   });
 
-  test('the rail reads Favorites, Services, Framework, Packages, each with a label and a glyph', async () => {
+  test('the rail reads Favorites, Services, Framework, Packages, Related, each with a label and a glyph', async () => {
     const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
     expect(mod.EXPLORER_VIEWS.map((view) => view.value)).toEqual([
       'favorites',
       'services',
       'framework',
       'packages',
+      'related',
     ]);
+    const related = mod.EXPLORER_VIEWS.find((view) => view.value === 'related')!;
+    expect(related.label).toBe('Related');
+    expect(related.glyph).toBe('glyph-related');
     const framework = mod.EXPLORER_VIEWS.find((view) => view.value === 'framework')!;
     expect(framework.label).toBe('Framework');
     expect(framework.glyph).toBe('glyph-framework');
@@ -102,9 +106,11 @@ describe('explorer preview state', () => {
     expect(mod.DEFAULT_EXPLORER_VIEW).toBe('services');
   });
 
-  test('the view set is exactly the four rail views: a stored api or an unknown value is refused', async () => {
+  test('the view set is exactly the five rail views: a stored api or an unknown value is refused', async () => {
     const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
-    for (const view of ['services', 'framework', 'packages', 'favorites']) expect(mod.isExplorerView(view)).toBe(true);
+    for (const view of ['services', 'framework', 'packages', 'related', 'favorites']) {
+      expect(mod.isExplorerView(view)).toBe(true);
+    }
     expect(mod.isExplorerView('api')).toBe(false);
     expect(mod.isExplorerView('tree')).toBe(false);
     expect(mod.isExplorerView(null)).toBe(false);
@@ -123,8 +129,8 @@ describe('explorer preview state', () => {
     expect(store['cdk-docs-explorer-view']).toBe('favorites');
   });
 
-  test('each of the four stored views is restored on init', async () => {
-    for (const view of ['services', 'framework', 'packages', 'favorites']) {
+  test('each of the five stored views is restored on init', async () => {
+    for (const view of ['services', 'framework', 'packages', 'related', 'favorites']) {
       jest.resetModules();
       store['cdk-docs-explorer-preview'] = 'on';
       store['cdk-docs-explorer-view'] = view;
