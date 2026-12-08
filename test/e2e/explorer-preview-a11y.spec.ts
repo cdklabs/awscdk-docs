@@ -5,6 +5,8 @@ import { CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, FAILING_IMPACTS, QUEUE_PAGE } f
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FILTER_SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
+// A type whose two related rows are both L1s, so the Show only L2s setting hides every row.
+const RELATED_HIDDEN_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.CfnQueueProps.html';
 const FAVORITES = [
   { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
   { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
@@ -352,6 +354,44 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       });
     }
 
+    // The Related view: its heading, groups and rows, a service row open, the filter active, the hidden-rows
+    // button and the failure line with its retry (docs/adr/2026-12-08-explorer-related-view.md).
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Related view in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await open(page, { ...stored, [VIEW_KEY]: 'related' });
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        const list = page.getByRole('navigation', { name: 'Related', exact: true });
+        await expect(list.getByRole('button', { name: /^Same resource, / })).toBeVisible();
+        await audit(page, `the Related view in ${mode} mode`, true);
+        await list.getByRole('button', { name: /^Lambda, / }).click();
+        await expect(list.getByRole('link', { name: /^SqsEventSource/ })).toBeVisible();
+        await audit(page, `the Related view with a service open in ${mode} mode`, true);
+        await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('sqs');
+        await expect(list.getByRole('button', { name: /^Works with other services, \d+ match/ })).toBeVisible();
+        await audit(page, `the filtered Related view in ${mode} mode`, true);
+      });
+
+      test(`the Related view's hidden-rows button and failure line in ${mode} mode have no critical or serious violations`, async ({
+        page,
+      }) => {
+        await open(
+          page,
+          { ...stored, [VIEW_KEY]: 'related', [FILTER_SETTINGS_KEY]: JSON.stringify({ constructs: 'l2' }) },
+          RELATED_HIDDEN_PAGE,
+        );
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        await expect(page.locator('.related-line').getByRole('button', { name: /hidden by filter settings$/ })).toBeVisible();
+        await audit(page, `the Related view with every row hidden in ${mode} mode`, true);
+        await page.route('**/api-sidebar/related/**', (route) => route.fulfill({ status: 500 }));
+        await page.goto(QUEUE_PAGE);
+        await expect(page.locator('.related-line').getByRole('button', { name: 'Try again' })).toBeVisible();
+        await audit(page, `the Related view with its failure line in ${mode} mode`, true);
+      });
+    }
+
     // The Packages view's failure lines: an open module row whose chunk failed, and a package heading whose own rows
     // failed, each with its Try again, in both modes.
     for (const [mode, stored] of [
@@ -536,6 +576,29 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
     ] as const) {
       test(`the Packages view in the drawer in ${mode} mode has no critical or serious violations`, async ({ page }) => {
         await auditPackagesFailures(page, stored, mode, true);
+      });
+    }
+
+    // The Related view in the drawer: its rows as drawer rows, then the failure line with the Try again overlay
+    // that exists only below 960px, in both modes.
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the Related view in the drawer in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await open(page, { ...stored, [VIEW_KEY]: 'related' });
+        await page.locator('.VPLocalNav button.menu').click();
+        const list = page.getByRole('navigation', { name: 'Related', exact: true });
+        await expect(list.getByRole('button', { name: /^Same resource, / })).toBeVisible();
+        // The drawer fades in; an audit during it reads blended colors.
+        await settle(page);
+        await audit(page, `the Related view in the drawer in ${mode} mode`, true);
+        await page.route('**/api-sidebar/related/**', (route) => route.fulfill({ status: 500 }));
+        await page.goto(QUEUE_PAGE);
+        await page.locator('.VPLocalNav button.menu').click();
+        await expect(page.locator('.related-line').getByRole('button', { name: 'Try again' })).toBeVisible();
+        await settle(page);
+        await audit(page, `the Related view in the drawer with its failure line in ${mode} mode`, true);
       });
     }
 

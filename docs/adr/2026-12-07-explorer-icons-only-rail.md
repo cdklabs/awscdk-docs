@@ -88,7 +88,7 @@ page width, and a touch screen has no hover to show a name another way.
   scrolls below that. The step that shrinks the buttons to 46px below 400px of height now applies to the
   drawer only. *Superseded for the heights — see [rail order](./2026-12-07-explorer-rail-order.md): with
   the divider under Favorites the desktop rail needs 258px, or 250px below 400px of height, and fits down
-  to 314px.*
+  to 314px.* *Superseded again — see [Related view](./2026-12-08-explorer-related-view.md): with five views the desktop rail needs 302px, or 294px below 400px of height, and fits down to 358px.*
 - **Rejected.** A setting to show the labels: one more control for a choice the tooltip covers. `title`
   attributes, for the reason above. Showing the tooltip in the drawer, where the labels are there and
   nothing hovers. Dismissal rules of the page's own: an Escape listener at the window that kept the key from

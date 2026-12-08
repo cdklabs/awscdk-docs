@@ -16,6 +16,7 @@ import {
   setFilterSettings,
 } from "./explorer-filter-settings";
 import { swallowEscapeRelease } from "./escape-release";
+import { explorerView } from "./explorer-preview";
 
 const CONSTRUCTS: readonly { value: ConstructsSetting; label: string; sub: string }[] = [
   { value: "all", label: "Show all", sub: "Every L1 and L2 construct" },
@@ -28,6 +29,9 @@ const ROWS: readonly { key: "deprecated" | "experimental" | "helperTypes"; label
   { key: "helperTypes", label: "Show helper types", sub: "Structs, interfaces, enums, property types" },
 ];
 
+// Show helper types hides no row of the Related view, so its row is not in the menu while that view is open.
+const rows = computed(() => ROWS.filter((row) => row.key !== "helperTypes" || explorerView.value !== "related"));
+
 initFilterSettings();
 
 const buttonEl = ref<HTMLButtonElement | null>(null);
@@ -35,7 +39,13 @@ const menuEl = ref<HTMLElement | null>(null);
 const rootEl = ref<HTMLElement | null>(null);
 const phone = ref(false);
 const open = computed(() => filterSettingsMenu.value.open);
-const changed = computed(() => changedSettings(filterSettings.value).length);
+// Counts the settings the menu shows: a changed Show helper types has no row in the Related view, so it is not
+// counted there.
+const changed = computed(
+  () =>
+    changedSettings(filterSettings.value).filter((key) => key !== "helperTypes" || explorerView.value !== "related")
+      .length,
+);
 const buttonName = computed(() => (changed.value > 0 ? `Filter settings, ${changed.value} changed` : "Filter settings"));
 const menuId = "filter-settings-menu";
 const titleId = "filter-settings-title";
@@ -212,7 +222,7 @@ onBeforeUnmount(() => {
         <hr class="filter-settings-separator" />
         <fieldset class="filter-settings-group">
           <legend class="filter-settings-legend">Rows</legend>
-          <label v-for="option in ROWS" :key="option.key" class="filter-settings-option">
+          <label v-for="option in rows" :key="option.key" class="filter-settings-option">
             <input
               class="filter-settings-checkbox"
               type="checkbox"

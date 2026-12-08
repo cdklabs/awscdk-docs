@@ -1,0 +1,116 @@
+# Explorer Preview: The Related View
+
+## Status
+
+Accepted. Extends the order of the rail's views in [rail order](./2026-12-07-explorer-rail-order.md) with a
+fifth view, and supersedes the heights and positions the rail needs there and in the records that one names.
+
+## Context
+
+A type page does not tell a reader which other types go with it. On `Queue` the L1 is linked in the facts box
+and the props struct sits in its own section, but nothing leads to `IQueue`, and nothing leads from the L1,
+the props or the interface back to `Queue`. The types of other services that work with a queue
+(`SqsEventSource`, `SqsSubscription`) take an `IQueue`, so they appear only on the `IQueue` page, in a row that
+shows two names and folds the rest. The parents and interfaces are in the hierarchy box, which is a good place
+to read them and a poor list to keep beside the page.
+
+## Decision
+
+The Explorer rail gets a **Related** view after Packages. It lists the types related to the page a reader is
+on, in three groups, with the rows, fold rows, counts, level badges, tags, filter and filter settings the
+Services, Framework and Packages views use. Only the grouping is new. The hierarchy box does not change.
+
+- **The button.** `EXPLORER_VIEWS` gets `related`, with the label `Related` and the Lucide `waypoints` glyph.
+  It is always enabled and shows no badge. The head script in `config.mts` accepts the stored value.
+- **Heading.** On a class, interface or struct page the view starts with `Related to <Name>` over the
+  namespace (`aws-cdk-lib.aws_sqs`), drawn like a library heading of the Framework view.
+- **Same resource.** The class the page's resource is named after, its L1, its props struct and its
+  interface, in that order, without the page's own type. `Queue`, `CfnQueue`, `IQueue` and `QueueProps` all
+  name `Queue`; a class with no such sibling is its own; an interface or struct with none has no group. The L1
+  comes from the same lookup as the page's facts box, the props struct is the first initializer parameter
+  whose type is a struct, and the interface is `I<Name>` in the same namespace.
+- **Works with other services.** Every type that has a member which takes the page's type as a parameter,
+  returns it or hands it out as a static: the data behind the `used as argument in`, `returned by` and
+  `obtainable from` rows. A class also counts the uses of its `I<Name>` interface. Owners in the page's own
+  service are left out. The rest are grouped by the label of the sidebar section that holds them, a service
+  name or a Framework section's name, A to Z, with the types A to Z under each. Two types with one name under
+  one sub-heading carry their namespace after the name.
+- **Type hierarchy**, always last: `Extends` (a class's base classes, nearest first; the interfaces an
+  interface or struct extends), `Implements` (every interface a class implements, as the hierarchy box lists
+  them) and `Used as props by` (the classes whose initializer takes a struct). The downward lists
+  (`implemented by`, `superclass of`) stay in the hierarchy box: they reach thousands of names.
+- **Rows.** A row carries what the generated sidebar says about the type: its level badge, its Preview or
+  Deprecated tag, and whether an L2 covers an L1. Docgen reads these off the sidebar tree it has just built,
+  so the view and the Services view cannot disagree. No list is cut.
+- **Fold rows.** Each group and sub-heading is a fold row with its count of type rows. Groups start open. A
+  group's sub-headings start open while the group holds at most 12 rows and closed above that, counted on
+  the rows the filter settings keep. A reader's own toggles are stored in the store the other list views use
+  (`cdk-docs:sidebar-expanded:v1`), under keys that name the group and not the page: `related:same`,
+  `related:works`, `related:hier` and `related:<group>:<sub-heading>` (`related:works:Lambda`). A folded
+  Lambda stays folded on every page. The store's pruning keeps these keys, since no tree lists them.
+- **Filter.** The shared filter box filters the view in place. A row matches when its name holds every word
+  of the text; a service sub-heading whose name holds every word keeps all its rows; the fixed names are not
+  searched. Counts become match counts, groups with a match show open, and a fold made while filtering is not
+  stored. The view is not ranked: Enter opens the first match in view order. Locate current page is not
+  shown, since the page is not a row of its own list.
+- **Filter settings.** Constructs, Show deprecated and Show experimental apply as in the other views. Show
+  helper types does not: these rows carry no helper mark, and its row is not in the menu while the view is
+  open. A changed Show helper types is not counted on the settings button or in the menu there, so the count
+  matches the rows the menu marks. Hidden rows are not counted.
+- **Nothing to show.** A type with no related row shows the heading and `Nothing related to <Name>.`. A page
+  that is not a class, interface or struct shows `Open a type to see what's related.` and no heading. When
+  the filter settings hide every row the view shows the heading and the `N hidden by filter settings` button.
+  Each is a status line, styled like `No matching entries`.
+- **Following a row.** From 960px the view stays open and shows the new page's relations. Below 960px the
+  drawer closes, as for the other views.
+- **Data.** Docgen writes one file per module under `api-sidebar/related`, named by the module id
+  (`aws-cdk-lib.aws_sqs.json`) and keyed by page id. The view finds the file from the page it is on, with the
+  module ids the sidebar skeleton already lists, and fetches it only while the view is open, once per module:
+  a page change or a view switch while the file is on its way waits for that fetch, and a failed one is asked
+  for again.
+  A module with no class, interface or struct page has no file, and a missing file means no entries. The
+  files are not content-hashed: a hashed name would need a list of names in something every reader loads.
+- **Versioned per build.** The hosting serves `.json` with a one-day `max-age`, so a fixed address would keep
+  answering with the copy cached before a deploy. The view asks for `<module id>.json?v=<build id>`, with the
+  id that versions `hashmap.json` in the [hashmap cache buster](./2026-10-19-hashmap-cache-buster.md):
+  `DOCS_BUILD_ID` when set, otherwise the checked-out commit. The config resolves it once and hands it to the
+  theme as `themeConfig.buildId`. A query needs no list of names, so the files keep their fixed names. A build
+  with no id asks for the bare name.
+- **While the file loads, or does not.** The view shows `Loading…`, and after a failed fetch `Could not load
+  this list.` with a `Try again` button. These, the lines under Nothing to show and the hidden-rows button are
+  one status line that stays in the page and changes its words, so each change is announced. Try again puts
+  focus on that line; when the fetch settles and focus is still there, it moves to the new Try again after a
+  second failure and to the view's heading once the rows are here. A filter text typed before the file is
+  here does not say `No matching entries`: the view's own line speaks until there are rows to filter.
+- **Rejected.** Related rows inside each page or in the sidebar chunks: every reader would pay for them. One
+  file per page: tens of thousands of small files. A hashed file per module named in the skeleton: the
+  skeleton would grow for readers who never open the view. A view of its own component: the rows, folds,
+  filter and settings would be copied instead of shared.
+
+## Consequences
+
+- **Size.** For `aws-cdk-lib` 2.278.0 and `constructs` with the alpha packages docgen writes 1,115 files:
+  8.7 MB of JSON, 0.76 MB gzipped, taking 12 MB on disk. The largest is `aws_quicksight` at 367 KB, 21 KB
+  gzipped; `aws_ec2` follows at 316 KB, 18 KB gzipped. Measured on the output of `npx projen docs:generate`
+  in `docs/public/api-sidebar/related`: `ls | wc -l` for the count, `cat *.json | wc -c` for the bytes,
+  `du -sh .` for the disk, `ls -S | head` for the largest and `gzip -c <file> | wc -c` per file for the
+  gzipped sizes. The build copies these files as they are. A reader who never opens the view fetches none of
+  them, and no page, sidebar chunk or skeleton grows.
+- **Freshness.** A deploy changes the query, so a copy cached before it is never used, and builds of one
+  commit share an address. A reader fetches a module's file again after each deploy, also when its content
+  did not change: 21 KB gzipped at most. A page left open across a deploy keeps asking with the old query.
+- **Alpha packages count.** The site documents the alpha packages, so `Queue` lists 13 types in nine
+  services, not the nine in seven that `aws-cdk-lib` alone gives. With 13 rows its service sub-headings start
+  closed, by the 12-row rule. With Show experimental off it lists nine, and they start open.
+- **The rail is one button taller.** At 1280 x 800 Related starts at y=261 on the 48px rail, and 255px down
+  the drawer's rail. The desktop rail needs 302px from 400px of viewport height and 294px below it, so it
+  fits down to 358px and scrolls below that; in a browser without range media queries it needs 306px. The
+  drawer's rail needs 319px, and 261px below 400px of viewport height.
+- **Two short viewports scroll.** The drawer's rail no longer fits 320 x 256 (a 1280 x 1024 screen at 400%
+  zoom) or 384 x 216 (a 1920 x 1080 screen at 500% zoom): it needs 261px there and scrolls by wheel, touch
+  and focus, with the edge shadow as the cue. Five 46px buttons alone are 230px, so 384 x 216 cannot fit
+  them at any spacing. Buttons of 45px would fit 320 x 256 again; the rail's layout was left as it is.
+- **Keyboard.** Tab goes Favorites, Services, Framework, Packages, Related, then the toggle. In the drawer
+  Tab wraps from Related to Favorites.
+- The row component reads two new fields: a fold row's whole key, and a row's namespace note. The other
+  views set neither.

@@ -206,6 +206,14 @@ export interface ApiSidebarNode {
    * filtered heading shows no count until every row it would count is here. Client-derived only.
    */
   readonly rowsPending?: boolean;
+  /**
+   * A fold row of the Related view: its whole key, in place of the path of its ancestors' texts, so the fold is
+   * the same on every page (`related:works`, `related:works:Lambda`). The view sets the row's `count` itself, also
+   * while filtering, when it is the number of matches under the row. Client-derived only.
+   */
+  readonly key?: string;
+  /** A type row of the Related view whose name another row beside it shares: its namespace, shown after the name. */
+  readonly note?: string;
   readonly items?: ApiSidebarNode[];
 }
 

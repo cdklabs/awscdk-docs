@@ -1,0 +1,496 @@
+import { expect, test, type Page } from '@playwright/test';
+import { CFN_QUEUE_PAGE, IQUEUE_PAGE, QUEUE_PAGE, SQS_OVERVIEW_PAGE } from './fixture.js';
+
+const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+const VIEW_KEY = 'cdk-docs-explorer-view';
+const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
+const EXPANDED_KEY = 'cdk-docs:sidebar-expanded:v1';
+const DEAD_LETTER_QUEUE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.DeadLetterQueue.html';
+const CFN_QUEUE_PROPS_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.CfnQueueProps.html';
+
+// Opens a page with the preview on and the Related view selected, as a reader who picked it earlier.
+async function open(page: Page, path = QUEUE_PAGE, settings?: Record<string, unknown>) {
+  await page.addInitScript(
+    ([previewKey, viewKey, settingsKey, stored]) => {
+      window.localStorage.setItem(previewKey!, 'on');
+      if (!window.localStorage.getItem(viewKey!)) window.localStorage.setItem(viewKey!, 'related');
+      if (stored && !window.localStorage.getItem(settingsKey!)) window.localStorage.setItem(settingsKey!, stored);
+    },
+    [PREVIEW_KEY, VIEW_KEY, SETTINGS_KEY, settings ? JSON.stringify(settings) : ''],
+  );
+  await page.goto(path);
+  const accept = page.getByRole('button', { name: 'Accept' });
+  if (await accept.count()) await accept.first().click();
+}
+
+const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
+const list = (page: Page) => page.locator('.api-sidebar');
+const fold = (page: Page, name: string | RegExp) => list(page).getByRole('button', { name });
+const row = (page: Page, name: string) => list(page).getByRole('link', { name, exact: true });
+const filter = (page: Page) => page.locator('.VPSidebar .nav-filter-input');
+const line = (page: Page) => list(page).locator('.related-line');
+// The fold rows in view order, each as its accessible name.
+const folds = (page: Page) =>
+  list(page)
+    .locator('.api-sidebar-group')
+    .evaluateAll((els) =>
+      els.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').replace(/^› ?/, '').replace(/,(?=\d)/, ', ').trim()),
+    );
+const rowsUnder = (page: Page, name: string | RegExp) =>
+  fold(page, name).locator('xpath=..').locator('.api-sidebar-link .api-sidebar-name').allInnerTexts();
+
+test.describe('explorer related view from 960px', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('the rail has a Related button after Packages, with its glyph, its name as a tooltip and a pressed state', async ({
+    page,
+  }) => {
+    await open(page);
+    const names = await rail(page).locator('.explorer-rail-button .explorer-rail-label').allInnerTexts();
+    expect(names.map((name) => name.trim()).slice(0, 5)).toEqual([
+      'Favorites', 'Services', 'Framework', 'Packages', 'Related',
+    ]);
+    const related = rail(page).getByRole('button', { name: 'Related', exact: true });
+    await expect(related).toBeEnabled();
+    await expect(related).toHaveAttribute('aria-pressed', 'true');
+    await expect(related).toHaveClass(/\bselected\b/);
+    const icon = related.locator('.explorer-rail-icon');
+    await expect(icon).toHaveClass(/\bglyph-related\b/);
+    expect(await icon.evaluate((el) => getComputedStyle(el).getPropertyValue('--glyph'))).toContain('waypoints');
+    expect(await icon.evaluate((el) => el.getBoundingClientRect().width)).toBe(20);
+    // Same size and place in the column as the view above it.
+    const box = (await related.boundingBox())!;
+    const above = (await rail(page).getByRole('button', { name: 'Packages', exact: true }).boundingBox())!;
+    expect({ width: box.width, height: box.height, x: box.x }).toEqual({ width: 40, height: 40, x: above.x });
+    expect(box.y - (above.y + above.height)).toBe(4);
+    await related.hover();
+    await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveText('Related');
+  });
+
+  test('on Queue the view shows the name over the namespace and three groups with their counts', async ({ page }) => {
+    await open(page);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
+    await expect(list(page).locator('.api-sidebar-library-id')).toHaveText('aws-cdk-lib.aws_sqs');
+    await expect(page.getByRole('navigation', { name: 'Related', exact: true })).toBeVisible();
+    await expect(fold(page, 'Same resource, 3 types')).toHaveAttribute('aria-expanded', 'true');
+    await expect(fold(page, 'Works with other services, 13 types')).toHaveAttribute('aria-expanded', 'true');
+    await expect(fold(page, 'Type hierarchy, 10 types')).toHaveAttribute('aria-expanded', 'true');
+    expect(await rowsUnder(page, 'Same resource, 3 types')).toEqual(['CfnQueue', 'QueueProps', 'IQueue']);
+    expect(await rowsUnder(page, 'Extends, 3 types')).toEqual(['QueueBase', 'Resource', 'Construct']);
+    expect(await rowsUnder(page, 'Implements, 7 types')).toEqual([
+      'IResource', 'IEncryptedResource', 'IQueue', 'IEnvironmentAware', 'IQueueRef', 'IConstruct', 'IDependable',
+    ]);
+    // Type hierarchy is the last group, and the page's own type is not listed.
+    const groups = (await folds(page)).filter((name) => /^(Same resource|Works with|Type hierarchy)/.test(name));
+    expect(groups.map((name) => name.split(',')[0])).toEqual([
+      'Same resource', 'Works with other services', 'Type hierarchy',
+    ]);
+    await expect(row(page, 'Queue')).toHaveCount(0);
+    await expect(list(page).getByText(/\bmore\b/)).toHaveCount(0);
+  });
+
+  test('construct rows carry the level badge before the name, Preview rows their tag, and no row a kind tag', async ({
+    page,
+  }) => {
+    await open(page);
+    const cfn = row(page, 'CfnQueue (L1 construct)');
+    await expect(cfn.locator('.api-sidebar-level')).toHaveAttribute('data-level', 'L1');
+    const badge = (await cfn.locator('.api-sidebar-level').boundingBox())!;
+    const name = (await cfn.locator('.api-sidebar-name').boundingBox())!;
+    expect(badge.x + badge.width).toBeLessThanOrEqual(name.x);
+    await expect(row(page, 'QueueBase (L2 construct)').locator('.api-sidebar-level')).toHaveAttribute('data-level', 'L2');
+    await expect(row(page, 'IQueueRef, preview').locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Preview');
+    // Rows with no level and no stability mark show their name alone.
+    const plain = list(page).locator('.api-sidebar-link', { hasText: 'QueueProps' });
+    await expect(plain.locator('.api-sidebar-level, .api-sidebar-tag')).toHaveCount(0);
+    expect(await list(page).locator('.api-sidebar-tag').evaluateAll((els) => els.map((el) => el.getAttribute('data-tag'))))
+      .toEqual(['Preview']);
+  });
+
+  test('service rows start closed while their group holds more than 12 rows, and open at 12 or fewer', async ({
+    page,
+  }) => {
+    await open(page);
+    // 13 rows in nine services: each service row is closed and shows its count.
+    await expect(fold(page, 'Lambda, 3 types')).toHaveAttribute('aria-expanded', 'false');
+    await expect(fold(page, 'SNS, 1 type')).toHaveAttribute('aria-expanded', 'false');
+    await expect(row(page, 'SqsEventSource')).toHaveCount(0);
+    // The hierarchy holds 10 rows, so its sub-headings are open.
+    await expect(fold(page, 'Extends, 3 types')).toHaveAttribute('aria-expanded', 'true');
+    await expect(fold(page, 'Implements, 7 types')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('with Show experimental off the group holds 9 rows and its service rows start open', async ({ page }) => {
+    await open(page, QUEUE_PAGE, { experimental: false });
+    await expect(fold(page, 'Works with other services, 9 types')).toBeVisible();
+    await expect(fold(page, 'Lambda, 3 types')).toHaveAttribute('aria-expanded', 'true');
+    expect(await rowsUnder(page, 'Lambda, 3 types')).toEqual(['SqsDestination', 'SqsDlq', 'SqsEventSource']);
+    await expect(fold(page, /^IoT/)).toHaveCount(0);
+    await expect(row(page, 'IQueueRef, preview')).toHaveCount(0);
+    await expect(fold(page, 'Implements, 6 types')).toBeVisible();
+  });
+
+  test('Enter and Space toggle a fold row, and the fold is stored under a key that names the group', async ({
+    page,
+  }) => {
+    await open(page);
+    const lambda = fold(page, 'Lambda, 3 types');
+    await lambda.focus();
+    await page.keyboard.press('Enter');
+    await expect(lambda).toHaveAttribute('aria-expanded', 'true');
+    await expect(row(page, 'SqsEventSource')).toBeVisible();
+    const same = fold(page, 'Same resource, 3 types');
+    await same.focus();
+    await page.keyboard.press('Space');
+    await expect(same).toHaveAttribute('aria-expanded', 'false');
+    const stored = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? '[]'), EXPANDED_KEY);
+    expect(stored).toEqual(expect.arrayContaining([['related:works:Lambda', true], ['related:same', false]]));
+    // The same folds on another page: IQueue lists the same services and the same resource.
+    await page.goto(IQUEUE_PAGE);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to IQueue');
+    await expect(fold(page, 'Lambda, 3 types')).toHaveAttribute('aria-expanded', 'true');
+    await expect(fold(page, 'SNS, 1 type')).toHaveAttribute('aria-expanded', 'false');
+    await expect(fold(page, 'Same resource, 3 types')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('a filter text keeps the rows that hold it, marks it, counts matches and stores no fold', async ({ page }) => {
+    await open(page);
+    await filter(page).fill('sqs');
+    await expect(page.locator('.filter-status-line')).toHaveText('11 matches');
+    expect(await folds(page)).toEqual([
+      'Works with other services, 11 matches',
+      'AppConfig, 1 match', 'Events, 1 match', 'IoT, 1 match', 'Lambda, 3 matches', 'Pipes, 2 matches',
+      'S3, 1 match', 'Scheduler, 1 match', 'SNS, 1 match',
+    ]);
+    // Every group with a match shows open, also one that starts closed without a filter.
+    await expect(fold(page, 'Lambda, 3 matches')).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).locator('.api-sidebar-link .api-sidebar-mark').first()).toHaveText('Sqs');
+    // A fold made while filtering lasts until the filter ends and is not stored.
+    await fold(page, 'Lambda, 3 matches').click();
+    await expect(fold(page, 'Lambda, 3 matches')).toHaveAttribute('aria-expanded', 'false');
+    expect(await page.evaluate((key) => window.localStorage.getItem(key) ?? '', EXPANDED_KEY)).not.toContain('related:');
+    await filter(page).fill('');
+    await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
+    await expect(fold(page, 'Lambda, 3 types')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('a service name keeps all its rows, the fixed names are not searched, and one letter does not filter', async ({
+    page,
+  }) => {
+    await open(page);
+    await filter(page).fill('lambda');
+    expect(await folds(page)).toEqual(['Works with other services, 3 matches', 'Lambda, 3 matches']);
+    expect(await rowsUnder(page, 'Lambda, 3 matches')).toEqual(['SqsDestination', 'SqsDlq', 'SqsEventSource']);
+    for (const text of ['hierarchy', 'implements', 'zzz']) {
+      await filter(page).fill(text);
+      await expect(list(page).locator('.api-sidebar-status').first()).toHaveText('No matching entries');
+      await expect(list(page).locator('.api-sidebar-group')).toHaveCount(0);
+    }
+    await filter(page).fill('q');
+    await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
+  });
+
+  test('Enter opens the first match in view order and the view stays open on the new page', async ({ page }) => {
+    await open(page);
+    await filter(page).fill('queue');
+    // Same resource comes first in the view, so its first match is the target, not the best-ranked symbol.
+    await expect(page.locator('.nav-filter-hint-button')).toContainText('CfnQueue');
+    await filter(page).press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${CFN_QUEUE_PAGE.replace(/\./g, '\\.')}$`));
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to CfnQueue');
+    await expect(rail(page).getByRole('button', { name: 'Related', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('following a row keeps the Related view open and shows the new page\'s relations', async ({ page }) => {
+    await open(page);
+    await row(page, 'QueueProps').click();
+    await expect(page).toHaveURL(/aws-cdk-lib\.aws_sqs\.QueueProps\.html$/);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueProps');
+    expect(await rowsUnder(page, 'Same resource, 3 types')).toEqual(['Queue', 'CfnQueue', 'IQueue']);
+    expect(await folds(page)).toEqual(['Same resource, 3 types', 'Type hierarchy, 1 type', 'Used as props by, 1 type']);
+    await expect(row(page, 'Queue (L2 construct)')).toHaveCount(2);
+  });
+
+  test('the settings menu has no Show helper types row in Related, and has it in Services', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: /^Filter settings/ }).click();
+    const menu = page.locator('#filter-settings-menu');
+    await expect(menu.getByText('Show deprecated')).toBeVisible();
+    await expect(menu.getByText('Show experimental')).toBeVisible();
+    await expect(menu.getByText('Show only L2s')).toBeVisible();
+    await expect(menu.getByText('Show helper types')).toHaveCount(0);
+    // Show only L2s hides the L1 of the resource, and the row is not counted.
+    await menu.getByRole('radio', { name: /^Show only L2s/ }).check();
+    await expect(fold(page, 'Same resource, 2 types')).toBeVisible();
+    await expect(row(page, 'CfnQueue (L1 construct)')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await rail(page).getByRole('button', { name: 'Services', exact: true }).click();
+    await page.getByRole('button', { name: /^Filter settings/ }).click();
+    await expect(menu.getByText('Show helper types')).toBeVisible();
+  });
+
+  test('a type with nothing related shows the heading and one line, and the button stays enabled', async ({ page }) => {
+    await open(page, DEAD_LETTER_QUEUE_PAGE);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to DeadLetterQueue');
+    await expect(line(page)).toHaveText('Nothing related to DeadLetterQueue.');
+    await expect(list(page).locator('.api-sidebar-group')).toHaveCount(0);
+    await expect(rail(page).getByRole('button', { name: 'Related', exact: true })).toBeEnabled();
+  });
+
+  test('a page that is not a type shows one line and no heading, in the style of No matching entries', async ({
+    page,
+  }) => {
+    await open(page, SQS_OVERVIEW_PAGE);
+    await expect(line(page)).toHaveText("Open a type to see what's related.");
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveCount(0);
+    await expect(rail(page).getByRole('button', { name: 'Related', exact: true })).toBeEnabled();
+    const style = (locator: ReturnType<typeof line>) =>
+      locator.evaluate((el) => {
+        const computed = getComputedStyle(el);
+        return { color: computed.color, size: computed.fontSize, family: computed.fontFamily, left: computed.paddingLeft };
+      });
+    const empty = await style(line(page));
+    await page.goto(QUEUE_PAGE);
+    await filter(page).fill('zzz');
+    const none = list(page).locator('.api-sidebar-status').first();
+    await expect(none).toHaveText('No matching entries');
+    expect(empty).toEqual(await style(none));
+  });
+
+  test('when the settings hide every related row the view shows the heading and the hidden-rows button', async ({
+    page,
+  }) => {
+    await open(page, CFN_QUEUE_PROPS_PAGE, { constructs: 'l2' });
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to CfnQueueProps');
+    await expect(list(page).locator('.api-sidebar-group')).toHaveCount(0);
+    const hidden = line(page).getByRole('button', { name: '2 hidden by filter settings' });
+    await expect(hidden).toBeVisible();
+    await expect(line(page)).not.toContainText('Nothing related');
+    await hidden.click();
+    await expect(page.locator('#filter-settings-menu')).toBeVisible();
+  });
+
+  test('Locate current page is not shown in Related, and is shown in Services', async ({ page }) => {
+    await open(page);
+    await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
+    await expect(page.locator('.VPSidebar .sidebar-jump-current')).toHaveCount(0);
+    await rail(page).getByRole('button', { name: 'Services', exact: true }).click();
+    await expect(page.locator('.VPSidebar .sidebar-jump-current')).toBeVisible();
+  });
+
+  test('a reader who never opens Related fetches no related file', async ({ page }) => {
+    const fetched: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api-sidebar/related/')) fetched.push(request.url());
+    });
+    await page.addInitScript(([key, view]) => {
+      window.localStorage.setItem(key!, 'on');
+      window.localStorage.setItem(view!, 'services');
+    }, [PREVIEW_KEY, VIEW_KEY]);
+    await page.goto(QUEUE_PAGE);
+    await expect(page.getByRole('navigation', { name: 'Services', exact: true })).toBeVisible();
+    await page.goto(IQUEUE_PAGE);
+    await expect(page.getByRole('navigation', { name: 'Services', exact: true })).toBeVisible();
+    expect(fetched).toEqual([]);
+    // Opening the view fetches the page's module, once for both of its pages.
+    await rail(page).getByRole('button', { name: 'Related', exact: true }).click();
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to IQueue');
+    await row(page, 'QueueProps').click();
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueProps');
+    // The address carries the build's id, so a copy cached before a deploy is not used.
+    expect(fetched).toHaveLength(1);
+    expect(fetched[0]!.split('/').pop()).toMatch(/^aws-cdk-lib\.aws_sqs\.json\?v=[A-Za-z0-9._-]+$/);
+  });
+
+  test('a failed fetch shows a failure line, and Try again loads the list and puts focus on its heading', async ({
+    page,
+  }) => {
+    let fail = true;
+    await page.route('**/api-sidebar/related/**', (route) => (fail ? route.fulfill({ status: 500 }) : route.fallback()));
+    await open(page);
+    await expect(line(page)).toHaveText(/^\s*Could not load this list\.\s+Try again\s*$/);
+    await expect(line(page)).toHaveAttribute('role', 'status');
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveCount(0);
+    fail = false;
+    await line(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
+    await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
+    await expect(line(page)).toHaveText('');
+    await expect(list(page).locator('.api-sidebar-library-title')).toBeFocused();
+  });
+
+  test('Try again keeps focus on the line while it loads, and moves it to the new Try again when it fails again', async ({
+    page,
+  }) => {
+    // The first fetch fails at once; the retry is held until the test lets it fail.
+    let release = () => {};
+    let arrived = () => {};
+    const waiting = new Promise<void>((resolve) => (arrived = resolve));
+    let held = false;
+    await page.route('**/api-sidebar/related/**', async (route) => {
+      if (held) {
+        const letGo = new Promise<void>((resolve) => (release = resolve));
+        arrived();
+        await letGo;
+      }
+      await route.fulfill({ status: 500 });
+    });
+    await open(page);
+    const retry = line(page).getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    held = true;
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    await expect(line(page)).toHaveText('Loading…');
+    await expect(line(page)).toBeFocused();
+    await waiting;
+    release();
+    await expect(line(page)).toContainText('Could not load this list.');
+    await expect(retry).toBeFocused();
+  });
+
+  test('a module with no related file shows the line of a page that is not a type, and no failure line', async ({
+    page,
+  }) => {
+    await page.route('**/api-sidebar/related/**', (route) => route.fulfill({ status: 404 }));
+    await open(page);
+    await expect(line(page)).toHaveText("Open a type to see what's related.");
+    await expect(line(page).getByRole('button')).toHaveCount(0);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveCount(0);
+  });
+
+  test('a filter text typed while the file loads or after it failed does not say No matching entries', async ({
+    page,
+  }) => {
+    // The fetch is held until the test lets it fail.
+    let release = () => {};
+    let arrived = () => {};
+    const waiting = new Promise<void>((resolve) => (arrived = resolve));
+    await page.route('**/api-sidebar/related/**', async (route) => {
+      const letGo = new Promise<void>((resolve) => (release = resolve));
+      arrived();
+      await letGo;
+      await route.fulfill({ status: 500 });
+    });
+    await open(page);
+    await expect(line(page)).toHaveText('Loading…');
+    await filter(page).fill('zzz');
+    await expect(list(page)).toHaveClass(/\bfiltering\b/);
+    await expect(line(page)).toHaveText('Loading…');
+    const root = list(page).locator('.api-sidebar-status').first();
+    await expect(root).toHaveText('');
+    await expect(root).toHaveClass(/\bapi-sidebar-status-quiet\b/);
+    await waiting;
+    release();
+    await expect(line(page)).toContainText('Could not load this list.');
+    await expect(root).toHaveText('');
+    await expect(list(page)).not.toContainText('No matching entries');
+  });
+
+  test('two rows that share a name under one sub-heading show their namespace after the name', async ({ page }) => {
+    const items = ['aws-cdk-lib.aws_lambda_destinations', 'aws-cdk-lib.aws_s3_notifications'].map((note) => ({
+      text: 'SqsDestination', link: `/v2/docs/${note}.SqsDestination`, note,
+    }));
+    await page.route('**/api-sidebar/related/**', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        'aws-cdk-lib.aws_sqs.Queue': { name: 'Queue', namespace: 'aws-cdk-lib.aws_sqs', works: [{ text: 'Lambda', items }] },
+      }),
+    }));
+    await open(page);
+    await expect(fold(page, 'Lambda, 2 types')).toHaveAttribute('aria-expanded', 'true');
+    expect(await list(page).locator('.api-sidebar-link .api-sidebar-note').allInnerTexts()).toEqual(
+      items.map((item) => item.note),
+    );
+    // The namespace follows the name inside the row's link: the two in document order.
+    expect(
+      await list(page).locator('.api-sidebar-link').evaluateAll((links) =>
+        links.map((link) =>
+          [...link.querySelectorAll('.api-sidebar-name, .api-sidebar-note')].map((el) =>
+            el.classList.contains('api-sidebar-note') ? 'note' : 'name',
+          ),
+        ),
+      ),
+    ).toEqual([['name', 'note'], ['name', 'note']]);
+  });
+
+  test('a changed Show helper types is not counted on the settings button in Related, and is in Services', async ({
+    page,
+  }) => {
+    await open(page, QUEUE_PAGE, { helperTypes: true });
+    await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
+    const button = page.locator('.VPSidebar').getByRole('button', { name: /^Filter settings/ });
+    await expect(button).toHaveAccessibleName('Filter settings');
+    await button.click();
+    await expect(page.locator('#filter-settings-menu .filter-settings-summary')).toHaveText('All defaults');
+    await page.keyboard.press('Escape');
+    await rail(page).getByRole('button', { name: 'Services', exact: true }).click();
+    await expect(button).toHaveAccessibleName('Filter settings, 1 changed');
+  });
+
+  test('a view switch while a module\'s file is on its way does not download it again', async ({ page }) => {
+    const requested: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api-sidebar/related/')) requested.push(request.url());
+    });
+    const held: (() => void)[] = [];
+    await page.route('**/api-sidebar/related/**', async (route) => {
+      await new Promise<void>((resolve) => held.push(resolve));
+      await route.fallback();
+    });
+    await open(page);
+    await expect(line(page)).toHaveText('Loading…');
+    await rail(page).getByRole('button', { name: 'Services', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: 'Services', exact: true })).toBeVisible();
+    await rail(page).getByRole('button', { name: 'Related', exact: true }).click();
+    await expect(line(page)).toHaveText('Loading…');
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    await page.unroute('**/api-sidebar/related/**');
+    for (const release of held) release();
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
+    expect(requested).toHaveLength(1);
+  });
+});
+
+test.describe('explorer related view below 960px', () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  async function openDrawer(page: Page, path = QUEUE_PAGE) {
+    await open(page, path);
+    await page.locator('.VPLocalNav button.menu').click();
+    await expect(page.getByRole('button', { name: /^Views/ })).toBeVisible();
+  }
+
+  test('the Views button reads Related, and the flyout lists Related after Packages with 44px buttons', async ({
+    page,
+  }) => {
+    await openDrawer(page);
+    const views = page.getByRole('button', { name: /^Views/ });
+    await expect(views).toContainText('Related');
+    await expect(views.locator('.glyph-related')).toHaveCount(1);
+    await views.click();
+    await expect(rail(page)).toBeVisible();
+    const buttons = rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)');
+    expect((await buttons.locator('.explorer-rail-label').allInnerTexts()).map((name) => name.trim())).toEqual([
+      'Favorites', 'Services', 'Framework', 'Packages', 'Related',
+    ]);
+    await expect(rail(page).getByRole('button', { name: 'Related', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    for (const box of await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) {
+      expect(box).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('rows and fold rows are at least 44px tall, and selecting a type closes the drawer', async ({ page }) => {
+    await openDrawer(page);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
+    const heights = await list(page)
+      .locator('.api-sidebar-group, .api-sidebar-link')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    expect(heights.length).toBeGreaterThan(10);
+    for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
+    await row(page, 'QueueProps').click();
+    await expect(page).toHaveURL(/aws-cdk-lib\.aws_sqs\.QueueProps\.html$/);
+    await expect(page.locator('.VPSidebar')).not.toHaveClass(/\bopen\b/);
+  });
+});

@@ -133,7 +133,9 @@ test.describe('explorer preview on desktop', () => {
 
     await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
     await expect(rail(page)).toBeVisible();
-    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Collapse']);
+    await expect(rail(page).getByRole('button')).toHaveText([
+      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Collapse',
+    ]);
     await expect(rail(page).getByRole('button', { name: 'Settings' })).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'API' })).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
@@ -627,6 +629,8 @@ test.describe('explorer preview on desktop', () => {
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(rail(page).getByRole('button', { name: 'Related' })).toBeFocused();
   });
 });
 
@@ -823,12 +827,12 @@ test.describe('explorer preview collapse toggle', () => {
     await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
   });
 
-  test('Tab goes through the four views, then the toggle, then the page; collapsed, no list control takes focus', async ({
+  test('Tab goes through the five views, then the toggle, then the page; collapsed, no list control takes focus', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
     await rail(page).getByRole('button', { name: 'Favorites' }).focus();
-    for (const name of ['Services', 'Framework', 'Packages']) {
+    for (const name of ['Services', 'Framework', 'Packages', 'Related']) {
       await page.keyboard.press('Tab');
       await expect(rail(page).getByRole('button', { name })).toBeFocused();
     }
@@ -890,7 +894,7 @@ test.describe('explorer preview collapse toggle', () => {
     const railBox = await boxOf(rail(page));
     const toggleBox = await boxOf(toggle(page));
     expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(railBox.y + railBox.height);
-    const lastView = await boxOf(rail(page).getByRole('button', { name: 'Packages' }));
+    const lastView = await boxOf(rail(page).getByRole('button', { name: 'Related' }));
     expect(lastView.y + lastView.height).toBeLessThanOrEqual(toggleBox.y);
   });
 
@@ -903,7 +907,7 @@ test.describe('explorer preview collapse toggle', () => {
     await expect(rail(page)).toBeVisible();
     await expect(toggle(page)).toBeHidden();
     // The drawer's tab wrap ends at the last view, not at the hidden toggle.
-    await rail(page).getByRole('button', { name: 'Packages' }).focus();
+    await rail(page).getByRole('button', { name: 'Related' }).focus();
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
     // Picking a view in the drawer must not overwrite the reader's desktop choice.
@@ -1688,7 +1692,9 @@ test.describe('explorer preview Services view', () => {
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' });
     const services = rail(page).getByRole('button', { name: 'Services' });
-    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Collapse']);
+    await expect(rail(page).getByRole('button')).toHaveText([
+      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Collapse',
+    ]);
     await expect(services).toHaveAttribute('aria-pressed', 'false');
     const box = await services.boundingBox();
     expect(box!.width).toBe(40);
@@ -2111,7 +2117,7 @@ test.describe('explorer preview Services view on a phone', () => {
     const views = page.getByRole('button', { name: /^Views/ });
     await expect(views).toContainText('Services');
     await views.click();
-    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related']);
     await rail(page).getByRole('button', { name: 'Services' }).click();
     await expect(rail(page)).toBeHidden();
     await expect(views).toBeFocused();
@@ -3491,12 +3497,14 @@ test.describe('explorer preview Packages view', () => {
     return names;
   };
 
-  test('the rail lists Packages last of the views with its glyph; the list starts from the skeleton alone', async ({
+  test('the rail lists Packages after Framework with its glyph; the list starts from the skeleton alone', async ({
     page,
   }) => {
     const chunks = recordChunks(page);
     await open(page, { [PREVIEW_KEY]: 'on' });
-    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Collapse']);
+    await expect(rail(page).getByRole('button')).toHaveText([
+      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Collapse',
+    ]);
     const button = rail(page).getByRole('button', { name: 'Packages' });
     await expect(button).toHaveAttribute('aria-pressed', 'false');
     const box = (await button.boundingBox())!;
@@ -4117,7 +4125,7 @@ test.describe('explorer preview Packages view on a phone', () => {
     await page.locator('.VPLocalNav button.menu').click();
     const views = page.getByRole('button', { name: /^Views/ });
     await views.click();
-    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related']);
     await rail(page).getByRole('button', { name: 'Packages' }).click();
     await expect(rail(page)).toBeHidden();
     await expect(views).toBeFocused();
@@ -4157,11 +4165,11 @@ test.describe('explorer preview Packages view on a phone', () => {
 });
 
 test.describe('explorer rail on a short viewport', () => {
-  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). In the
-  // drawer, four 56px buttons and the divider under Favorites need 261px; below 400px of height the buttons are 46px
-  // and the divider keeps 4px above and below, so they need 213px, which is what lets them fit 384x216 (a 1920x1080
-  // screen at 500% zoom). Packages then ends at 205px, so 160px of height clips it. With the collapse toggle the
-  // desktop rail's 40px buttons need 258px, and 250px below 400px of height.
+  // In the drawer, five 56px buttons and the divider under Favorites need 319px; below 400px of height the buttons
+  // are 46px and the divider keeps 4px above and below, so they need 261px. That is more than 320x256 (a 1280x1024
+  // screen at 400% zoom) and 384x216 (a 1920x1080 screen at 500% zoom) have, so the rail scrolls there. Related then
+  // ends at 253px, so 160px of height clips it. With the collapse toggle the desktop rail's 40px buttons need 302px,
+  // and 294px below 400px of height: it fits down to 358px of viewport height.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {
@@ -4172,16 +4180,16 @@ test.describe('explorer rail on a short viewport', () => {
   };
 
   for (const viewport of [
-    { width: 320, height: 256 },
-    { width: 1280, height: 320 },
-    { width: 384, height: 216 },
+    { width: 320, height: 261 },
+    { width: 1280, height: 358 },
+    { width: 384, height: 261 },
   ]) {
-    test(`at ${viewport.width}x${viewport.height} all four view buttons fit without scrolling`, async ({ page }) => {
+    test(`at ${viewport.width}x${viewport.height} all five view buttons fit without scrolling`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await showRail(page, viewport.width);
-      // The collapse toggle is the rail's fifth button on desktop; below 960px it is not shown.
+      // The collapse toggle is the rail's sixth button on desktop; below 960px it is not shown.
       const buttons = rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)');
-      await expect(buttons).toHaveCount(4);
+      await expect(buttons).toHaveCount(5);
       for (const button of await buttons.all()) {
         const box = (await button.boundingBox())!;
         // From 960px a button is 40px with a 44px hit area; in the drawer the button itself is the target.
@@ -4189,22 +4197,46 @@ test.describe('explorer rail on a short viewport', () => {
         expect(box.height + (viewport.width < 960 ? 0 : reach)).toBeGreaterThanOrEqual(44);
         expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       }
-      // The desktop rail's 40px buttons leave room for the toggle too; on a phone it is not shown and the four views
+      // The desktop rail's 40px buttons leave room for the toggle too; on a phone it is not shown and the five views
       // are all the rail holds.
       const fit = await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight);
       expect(fit).toBe(true);
     });
   }
 
-  test('at 1280x314 the desktop rail with the collapse toggle fits without scrolling', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 314 });
+  for (const viewport of [
+    { width: 320, height: 256 },
+    { width: 384, height: 216 },
+  ]) {
+    test(`at ${viewport.width}x${viewport.height} the drawer rail needs 261px and scrolls to its last view`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await showRail(page, viewport.width);
+      expect(await rail(page).evaluate((el) => ({ needs: el.scrollHeight, has: el.clientHeight }))).toEqual({
+        needs: 261,
+        has: viewport.height,
+      });
+      const last = rail(page).getByRole('button', { name: 'Related' });
+      await last.focus();
+      await expect
+        .poll(async () => {
+          const box = (await last.boundingBox())!;
+          return box.y >= 0 && box.y + box.height <= viewport.height;
+        })
+        .toBe(true);
+    });
+  }
+
+  test('at 1280x358 the desktop rail with the collapse toggle fits without scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 358 });
     await showRail(page, 1280);
     await expect(toggle(page)).toHaveCSS('height', '40px');
     expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
   });
 
-  test('at 1280x313 the desktop rail with the collapse toggle scrolls', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 313 });
+  test('at 1280x357 the desktop rail with the collapse toggle scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 357 });
     await showRail(page, 1280);
     expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   });
@@ -4214,7 +4246,7 @@ test.describe('explorer rail on a short viewport', () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 160 });
     await showRail(page, 320);
-    const last = rail(page).getByRole('button', { name: 'Packages' });
+    const last = rail(page).getByRole('button', { name: 'Related' });
     const inView = async () => {
       const box = (await last.boundingBox())!;
       return box.y >= 0 && box.y + box.height <= 160;
@@ -4254,7 +4286,7 @@ test.describe('explorer rail on a short viewport', () => {
         return marker >= inner.left - 0.5 && b.right <= inner.right + 0.5 && b.width === 64;
       });
     });
-    expect(fit).toEqual([true, true, true, true]);
+    expect(fit).toEqual([true, true, true, true, true]);
   });
 
   // With no scrollbar, the edge shadow is the cue that more buttons sit off-screen; its strongest edge, blended over

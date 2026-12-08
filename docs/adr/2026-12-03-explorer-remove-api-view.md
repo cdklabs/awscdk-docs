@@ -19,7 +19,7 @@ reach, and a reader picked between one tree that held everything and three lists
 
 The `API` button leaves the rail, which now reads Services, Framework, Packages, Favorites. *Superseded for the
 order — see [rail order](./2026-12-07-explorer-rail-order.md): Favorites, a divider, Services, Framework,
-Packages.* The sidebar with the preview
+Packages.* *Extended — see [Related view](./2026-12-08-explorer-related-view.md): Related follows Packages.* The sidebar with the preview
 off does not change: it is the same tree, filter, folds and Favorites section, grouped by service or by package as the
 navigation style setting says.
 
@@ -40,7 +40,7 @@ navigation style setting says.
   viewport height they are 46px and need 206px, and a viewport shorter still scrolls the rail as the Packages view ADR
   describes. *Superseded for the order and the heights — see [rail order](./2026-12-07-explorer-rail-order.md):
   Favorites is first and Packages last for the Tab wrap, and with the divider under Favorites the drawer's rail needs
-  261px, or 213px below 400px of viewport height.*
+  261px, or 213px below 400px of viewport height.* *Superseded again — see [Related view](./2026-12-08-explorer-related-view.md): Related is last for the Tab wrap, and with five views the drawer's rail needs 319px, or 261px below 400px of viewport height.*
 
 ## Consequences
 

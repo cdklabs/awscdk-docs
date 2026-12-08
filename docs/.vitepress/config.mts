@@ -64,6 +64,10 @@ function apiSidebarAssets(): { apiSidebarAsset: string; symbolsAsset: string; ty
   };
 }
 
+// What names this build in the addresses of the fixed-name files the client fetches: `hashmap.json` and the
+// Related view's files.
+const buildId = resolveBuildId();
+
 // Typed as UserConfigFn rather than wrapped in `defineConfig`: the helper only accepts a plain
 // UserConfig, so it cannot type the async factory this config has to be (the highlighter is awaited).
 const config: UserConfigFn<DefaultTheme.Config> = async () => ({
@@ -220,7 +224,7 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     [
       "script",
       {},
-      `;(function () { try { if (localStorage.getItem("cdk-docs-explorer-preview") === "on") { var r = document.documentElement; r.setAttribute("data-explorer-preview", "on"); var v = localStorage.getItem("cdk-docs-explorer-view"); r.setAttribute("data-explorer-view", v === "services" || v === "framework" || v === "packages" || v === "favorites" ? v : "services"); if (localStorage.getItem("cdk-docs-explorer-collapsed") === "on") r.setAttribute("data-explorer-collapsed", "on"); } var d = localStorage.getItem("cdk-docs-density"); if (d === "compact" || d === "spacious") document.documentElement.setAttribute("data-density", d); if (d === "spacious" && window.MutationObserver) { var s = "details.member-disclosure, details.chain-more"; var open = function (n) { if (n.nodeType !== 1) return; if (n.matches(s)) n.open = true; var all = n.querySelectorAll(s); for (var i = 0; i < all.length; i++) all[i].open = true; }; var o = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var a = ms[i].addedNodes; for (var j = 0; j < a.length; j++) open(a[j]); } }); o.observe(document.documentElement, { childList: true, subtree: true }); document.addEventListener("DOMContentLoaded", function () { o.disconnect(); open(document.documentElement); }); } } catch (e) {} })();`,
+      `;(function () { try { if (localStorage.getItem("cdk-docs-explorer-preview") === "on") { var r = document.documentElement; r.setAttribute("data-explorer-preview", "on"); var v = localStorage.getItem("cdk-docs-explorer-view"); r.setAttribute("data-explorer-view", v === "services" || v === "framework" || v === "packages" || v === "related" || v === "favorites" ? v : "services"); if (localStorage.getItem("cdk-docs-explorer-collapsed") === "on") r.setAttribute("data-explorer-collapsed", "on"); } var d = localStorage.getItem("cdk-docs-density"); if (d === "compact" || d === "spacious") document.documentElement.setAttribute("data-density", d); if (d === "spacious" && window.MutationObserver) { var s = "details.member-disclosure, details.chain-more"; var open = function (n) { if (n.nodeType !== 1) return; if (n.matches(s)) n.open = true; var all = n.querySelectorAll(s); for (var i = 0; i < all.length; i++) all[i].open = true; }; var o = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var a = ms[i].addedNodes; for (var j = 0; j < a.length; j++) open(a[j]); } }); o.observe(document.documentElement, { childList: true, subtree: true }); document.addEventListener("DOMContentLoaded", function () { o.disconnect(); open(document.documentElement); }); } } catch (e) {} })();`,
     ],
     // The standard AWS docs boot script: cookie-consent banner, footer "Cookie preferences" hook, and
     // consent-gated analytics, which reports the page under the two meta tags.
@@ -261,7 +265,7 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
           ? { indexingCommand: 'echo "[shard build] pagefind indexing deferred to post-merge step"' }
           : {}),
       }),
-      hashmapCacheBuster(resolveBuildId()),
+      hashmapCacheBuster(buildId),
       // Frees each build's code and module sources once written; VitePress holds the results until rendering ends.
       releaseBuildOutput(),
     ],
@@ -292,6 +296,10 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     // Consumed by ApiSidebar, NavFilter and the type tooltips. Chunk filenames are absent by design: the skeleton
     // names its own.
     ...apiSidebarAssets(),
+
+    // Consumed by ApiSidebar: the query on the Related view's files, which have fixed names
+    // (docs/adr/2026-12-08-explorer-related-view.md). The same value versions `hashmap.json`.
+    buildId,
 
     nav: [
       { text: "API Reference", link: API_ROOT },

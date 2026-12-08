@@ -415,7 +415,7 @@ and locates the page there when Packages has a row for the page; see the
 
 *With the Explorer preview on, the Favorites view replaces this section: its list is always open and shows a two-line empty state with zero favorites; see [Explorer preview](./2026-11-26-explorer-preview-rail.md).*
 
-*The Favorites view is the first button of the Explorer rail, above a divider that sets it apart from the views that browse the library (Services, Framework, Packages); see [rail order](./2026-12-07-explorer-rail-order.md).*
+*The Favorites view is the first button of the Explorer rail, above a divider that sets it apart from the views that browse the library (Services, Framework, Packages); see [rail order](./2026-12-07-explorer-rail-order.md).* *A fifth view, Related, follows Packages — see [Related view](./2026-12-08-explorer-related-view.md).*
 
 Starred pages persist in `localStorage` under `cdk-docs:favourites` as a
 JSON array of `{ path, title }`, paths stored base-stripped and without
