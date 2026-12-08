@@ -21,6 +21,10 @@ generated Example snippets, and its output was wrong in four ways:
 
 The line was also only visible inside an example, and many types (most interfaces) have none.
 
+Root types of `aws-cdk-lib` (`App`, `Stack`, `Duration`) imported from the package root. That import works: the
+root runs `export * from './core'`. It was not a bug. But it names no module, while every service type names its
+own (`aws-cdk-lib/aws-s3`). The package also exports `./core`, which re-exports every root type.
+
 ## Decision
 
 - **The imported name is the outermost type** after the (sub)module: `CfnBucket` for
@@ -70,5 +74,10 @@ The line was also only visible inside an example, and many types (most interface
   702 MB (736,448,304 bytes; run 47866448272 at `f4eeb9d`, with mixin pages and root-namespace imports
   included), +25 MB, 702 MB of the 900 MB cap. That is small enough to keep the copy button on every tab. This includes packages built with `emitExamples: false`, such as `@aws-cdk/cfn-property-mixins`,
   whose roughly 2,056 pages now each carry the one-line blocks.
+- Root types import from `aws-cdk-lib/core` by choice, so every type's import names the module it belongs to. The
+  CDK v2 Developer Guide and the `aws-cdk-lib` README import core types from the package root
+  (`import { App, Stack } from 'aws-cdk-lib';`), and so do authored examples shown verbatim on type pages. A core
+  type page can therefore show `aws-cdk-lib/core` in its Import section and `'aws-cdk-lib'` in an authored Example.
+  Both forms load the same objects. The generated Example snippets and the Markdown twin follow the Import line.
 - The `go get`, NuGet and Maven install lines and the aliased TypeScript form
   (`import { aws_s3 as s3 } from 'aws-cdk-lib'`) are unchanged.
