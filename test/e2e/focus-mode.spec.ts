@@ -265,6 +265,11 @@ test.describe('focus mode on a desktop', () => {
     expect(await collapsed(page)).toBe('on');
     expect(await stored(VIEW_KEY)).toBe('packages');
     expect(await stored(COLLAPSED_KEY)).toBe('on');
+    // Outside focus mode the rail stores again: Expand and a picked view are saved.
+    await rail(page).getByRole('button', { name: 'Expand sidebar' }).click();
+    expect(await stored(COLLAPSED_KEY)).toBe('off');
+    await rail(page).getByRole('button', { name: 'Services', exact: true }).click();
+    expect(await stored(VIEW_KEY)).toBe('services');
   });
 
   test('Ctrl K, Meta K and / open search in focus mode', async ({ page }) => {
