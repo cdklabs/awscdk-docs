@@ -109,7 +109,7 @@ the Markdown is fetched, saved or pasted without a site origin. They target the
 rendered page, which every link target has, rather than a twin, which only
 generated pages have: authored routes such as `/stability`, `/versions` and
 `/skills` ship no twin. *Later: the hand-written pages with the page frame have
-twins too, and four statements of this section changed with that; see the note
+twins too, and five statements of this section changed with that; see the note
 at the end of the section.* Each rendered page advertises its own twin through
 `<link rel="alternate" type="text/markdown">`. Other root-relative Markdown
 targets, such as `/llms.txt` and `![…](…)` image sources, are joined onto
@@ -165,7 +165,8 @@ produced. A "Copy Markdown" split button and a
 `<link rel="alternate" type="text/markdown">` in `<head>` both render from it.
 The button renders in the `doc-before` slot above the breadcrumb bar; on a type
 page or a module or package overview, whose header carries a chip row, it
-teleports into that row on mount. It
+teleports into that row on mount (*later: on every page with the page frame;
+see the note at the end of the section*). It
 is in the served HTML either way, so the in-page link to the twin is there for
 an agent or crawler that reads the markup without running JavaScript. It is not
 reachable by a browser user in that state: the waiting section is
@@ -206,7 +207,7 @@ and the `llms.txt` H1 use `SITE_TITLE`, "AWS CDK Reference".
 *Later: every hand-written page with the page frame has a twin, at its route
 with `.md` for `.html` (`/skills.md`, `/stability.md`, `/versions.md` and
 `/v2/docs/aws-construct-library.md` for the page served through a rewrite); see
-[shared page frame](./2026-12-08-shared-page-frame.md). Four statements above
+[shared page frame](./2026-12-08-shared-page-frame.md). Five statements above
 changed with that. Those routes now ship a twin. Docgen-written frontmatter is no
 longer the only existence signal: one rule, `authoredTwinFor()` in
 `src/authored-twins.ts`, decides which hand-written pages have a twin, the site
@@ -223,7 +224,10 @@ with a Vue template, so the twin writes that table from the same data
 opening text, and a test checks that every value the template reads and every
 word it spells out reaches the twin. Docgen stops when the page has text below its script block other than the
 two template blocks, since the twin would leave that text out. Its date line is the data's own date, not the page's last change. Every
-other twin is still a transform of its page.*
+other twin is still a transform of its page. Last, the button no longer has a
+place above the breadcrumb bar: it renders in the `doc-before` slot, taking no
+room, and on mount teleports into the header row that every page with the page
+frame carries in its served HTML, chip row or not.*
 
 ### llms.txt index
 
