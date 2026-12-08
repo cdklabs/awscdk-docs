@@ -1,9 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_OVERVIEW, EXPERIMENTAL_TYPE_PAGE, TOPIC_PAGE } from './fixture.js';
 
-// Below 960px the page's tap controls reach 44px (WCAG 2.5.5). Some grow their painted box; others keep it and
-// take a transparent overlay outside it. So this measures the area a tap actually lands on: how far from the
-// control's center the browser's hit test still returns the control, in each direction.
+// Below 960px each tap control checked here must reach 44px (WCAG 2.5.5); at 375px the Experimental chip still falls
+// short (see its test). Some controls grow their painted box; others keep it and take a transparent overlay outside
+// it. So this measures the area a tap actually lands on: how far from the control's center the browser's hit test
+// still returns the control, in each direction.
 const STEP = 0.25;
 // Hit testing and layout land on fractions of a pixel.
 const TOLERANCE = 0.5;
