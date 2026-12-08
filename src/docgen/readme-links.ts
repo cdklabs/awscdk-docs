@@ -92,7 +92,7 @@ function localDeclarations(code: string): Set<string> {
 }
 
 /** Options for {@link readmeTypeLinksAttr}. */
-export interface ReadmeTypeLinkOptions {
+interface ReadmeTypeLinkOptions {
   /** Import statements to resolve against: the visible example's, or rosetta's fixtured ones. */
   readonly imports: string;
   readonly modules: ImportModules;

@@ -60,7 +60,7 @@ export interface HistoryNav {
 }
 
 /** What a step shows: the box text, the new position, and what to announce. */
-export interface HistoryStep {
+interface HistoryStep {
   readonly text: string;
   readonly nav: HistoryNav | undefined;
   readonly announcement: string;
@@ -107,7 +107,7 @@ export interface HistoryStorage {
 }
 
 /** A history kept in storage, or in memory once storage cannot be read or written. */
-export interface FilterHistoryStore {
+interface FilterHistoryStore {
   /** The current entries, read again from storage so another tab's additions are seen. */
   read(): string[];
   /** Add an acted-on filter and save at once. Returns the new list. */

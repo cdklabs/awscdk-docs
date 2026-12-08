@@ -34,13 +34,12 @@ import { LinkResolver } from './signatures.js';
 import { initializerSignatureVariants, languageVariantSpans, wrapLanguageTabs } from './variants.js';
 
 export { classMethods, classProperties } from './layout.js';
-export type { LinkResolver } from './signatures.js';
 
 /**
  * A reference from a property to an enum type.
  * Stores the owner FQN so we can render cross-reference links.
  */
-export interface EnumRef {
+interface EnumRef {
   readonly ownerFqn: string;
   readonly propertyName: string;
 }
@@ -502,7 +501,7 @@ function renderStructProps(
 // ─── Navbar Type-Ahead Filter Index ───────────────────────────────────────────
 
 /** One entry in the client-side symbol index (`api-sidebar/symbols.<hash>.js`). */
-export interface SymbolIndexEntry {
+interface SymbolIndexEntry {
   readonly name: string;
   readonly kind: string;
   /** Site-absolute link: dedicated page, or the (sub)module type list. */

@@ -84,7 +84,7 @@ interface SearchOptions {
 /** Filter keys docgen emits on API pages. Unknown keys stay in the text. */
 const FILTER_KEYS = new Set(["module", "kind"]);
 
-export interface ParsedSearchQuery {
+interface ParsedSearchQuery {
   /** Query text with recognized filter tokens removed. */
   text: string;
   /** Recognized filters, e.g. { module: ["aws-s3"], kind: ["construct"] }. */

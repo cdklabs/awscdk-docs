@@ -342,7 +342,7 @@ export function sidebarModuleLabels(
 // ---------------------------------------------------------------------------
 
 /** NuGet coordinates for a jsii assembly, derived from `targets.dotnet`. */
-export interface DotnetCoordinates {
+interface DotnetCoordinates {
   /** NuGet package id (e.g. `Amazon.CDK.Lib`) — install unit. */
   readonly packageId: string;
   /**
@@ -376,7 +376,7 @@ export function dotnetCoordinates(
 // ---------------------------------------------------------------------------
 
 /** Maven coordinates of an assembly's published Java artifact. */
-export interface MavenCoordinates {
+interface MavenCoordinates {
   readonly groupId: string;
   readonly artifactId: string;
 }
@@ -399,7 +399,7 @@ export function mavenCoordinates(assembly: spec.Assembly): MavenCoordinates | un
 // ---------------------------------------------------------------------------
 
 /** Go coordinates of an assembly's published Go bindings. */
-export interface GoCoordinates {
+interface GoCoordinates {
   /**
    * Go module path (e.g. `github.com/aws/aws-cdk-go/awscdk/v2`) — the
    * `go get` install unit. Go modules are per-assembly; submodule
@@ -600,7 +600,7 @@ const PRIMITIVE_MAP: Record<Language, Record<string, string>> = {
  * lets a consumer link it — the surrounding syntax is language-specific punctuation and must never be treated as a
  * type name.
  */
-export interface TypeRefPart {
+interface TypeRefPart {
   readonly text: string;
   readonly fqn?: string;
 }

@@ -122,7 +122,7 @@ export function rankFavoritesFirst<T>(
 }
 
 /** Every category name the map can produce, in display order. */
-export const CATEGORY_NAMES: readonly string[] = categories.categories;
+const CATEGORY_NAMES: readonly string[] = categories.categories;
 
 const CATEGORY_MAP: Readonly<Record<string, string>> = categories.map;
 
@@ -170,7 +170,7 @@ export function categoryFor(path: string): string | undefined {
 }
 
 /** One entry of the Explorer's Framework or Services list, as the sidebar skeleton carries it. */
-export interface ServiceListEntry {
+interface ServiceListEntry {
   readonly text: string;
   readonly label?: string;
   readonly modules?: readonly string[];
@@ -215,7 +215,7 @@ export interface FavoriteGroup {
 }
 
 /** Why a group name was refused. `ok` means it can be used. */
-export type GroupNameCheck = "ok" | "empty" | "reserved" | "too-long" | "duplicate";
+type GroupNameCheck = "ok" | "empty" | "reserved" | "too-long" | "duplicate";
 
 /**
  * The favorites, reader groups, aliases and group order an action changed,
@@ -229,7 +229,7 @@ export interface FavoritesUndo {
 }
 
 /** What a move changed, which the view reads out: `Queue (SQS), 2 of 5 in Storage.` */
-export interface FavoriteMove {
+interface FavoriteMove {
   /** The row's title, or the group's name for a group move. */
   title: string;
   group: string;
@@ -248,7 +248,7 @@ function byName(a: string, b: string): number {
   return a.toLowerCase().localeCompare(b.toLowerCase());
 }
 
-export type FavoritesListener = (entries: readonly FavoriteEntry[]) => void;
+type FavoritesListener = (entries: readonly FavoriteEntry[]) => void;
 
 export class FavoritesStore {
   private entries: FavoriteEntry[];

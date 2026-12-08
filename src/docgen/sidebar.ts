@@ -99,7 +99,7 @@ export interface SidebarItem {
   readonly items?: SidebarItem[];
 }
 
-export type PackageSidebarKind =
+type PackageSidebarKind =
   | 'construct'
   | 'mixin'
   | 'class'
@@ -109,14 +109,14 @@ export type PackageSidebarKind =
   | 'cfn-resource'
   | 'cfn-property';
 
-export type PackageSidebarModuleData = readonly [
+type PackageSidebarModuleData = readonly [
   flags: string,
   scopedAssemblies: readonly string[],
   extras?: readonly (readonly [fqn: string, flags: number])[],
 ];
 
 /** One documented jsii module, expanded from the compact served skeleton row. */
-export interface PackageSidebarModule {
+interface PackageSidebarModule {
   readonly fqn: string;
   readonly assembly: string;
   readonly service: boolean;
@@ -729,7 +729,7 @@ export function buildServiceSidebar(
  * The overview pages docgen wrote, by page-id stem (`<docId>[.<submodule>]`), each with its site link. Recorded
  * where a page is written, so the sidebar data covers every overview page and no other.
  */
-export type OverviewPages = ReadonlyMap<string, string>;
+type OverviewPages = ReadonlyMap<string, string>;
 
 /**
  * List every module that has an overview page in the `modules` of one section. A module with types is already
@@ -824,7 +824,7 @@ function sectionModules(entries: readonly SidebarEntry[]): string[] {
 }
 
 /** A section's items, served as one file per section. */
-export interface SidebarChunk {
+interface SidebarChunk {
   readonly chunk: string;
   readonly items: SidebarItem[];
 }

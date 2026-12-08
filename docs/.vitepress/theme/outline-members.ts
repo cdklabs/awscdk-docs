@@ -14,7 +14,7 @@ export const OPTIONAL_LABELS: Readonly<Record<OptionalKind, string>> = {
 };
 
 /** One method parameter as the outline shows it: the canonical name and its optional / variadic marks. */
-export interface OutlineParam {
+interface OutlineParam {
   readonly name: string;
   readonly optional?: true;
   readonly variadic?: true;
@@ -39,7 +39,7 @@ export interface OutlineItem {
  * Display extras an entry may carry (docs/adr/2026-10-23-optional-prop-marker.md,
  * 2026-10-26-outline-method-parameters.md, 2026-12-06-deprecation-marks.md).
  */
-export interface OutlineMemberExtras {
+interface OutlineMemberExtras {
   readonly optional?: OptionalKind;
   readonly params?: readonly OutlineParam[];
   readonly deprecated?: true;

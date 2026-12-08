@@ -47,7 +47,7 @@ let restoreProtected: (s: string) => string = (s) => s;
 let publishedSiteUrl = '';
 
 /** Result of transforming one page. */
-export interface AgentMarkdown {
+interface AgentMarkdown {
   readonly markdown: string;
 }
 

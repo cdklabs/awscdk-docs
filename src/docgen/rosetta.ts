@@ -67,7 +67,7 @@ export interface RosettaTablet {
 }
 
 /** A README example as rosetta compiled it. */
-export interface CompiledExample {
+interface CompiledExample {
   /**
    * The import statements of the fixtured, compilable source: the visible example's own imports plus the ones its
    * fixture supplies. Only the imports are kept, since the rest of a fixture is scaffolding nothing reads.

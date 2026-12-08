@@ -253,7 +253,7 @@ export interface MemberRef {
 }
 
 /** The member relation rows of one page's hierarchy block, in the order they render. */
-export interface UsageRelations {
+interface UsageRelations {
   readonly obtainableFrom?: readonly MemberRef[];
   readonly argumentIn?: readonly MemberRef[];
   readonly returnedBy?: readonly MemberRef[];
@@ -615,7 +615,7 @@ function relationBar(
   );
 }
 
-export interface PropsRenderOptions {
+interface PropsRenderOptions {
   /**
    * Enabled documentation languages. With 2+ languages each row's name/type cell embeds a variant per language; the
    * summary and expanded details stay single-copy.

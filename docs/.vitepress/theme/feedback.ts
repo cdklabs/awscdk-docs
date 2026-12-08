@@ -49,7 +49,7 @@ export function editLinkFor(
   return `${REPO_URL}/edit/main/docs/${filePath}`;
 }
 
-export interface ReportIssueParams {
+interface ReportIssueParams {
   readonly pageTitle: string;
   readonly pageUrl: string;
   readonly cdkVersion?: string;

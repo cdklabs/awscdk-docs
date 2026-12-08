@@ -5,7 +5,7 @@ import type { TypeIndex } from './constructs.js';
 const resolvers = new WeakMap<TypeIndex, (fqn: string) => Set<string>>();
 
 /** A class's ancestor chain and the full set of interfaces it implements. */
-export interface ClassLineage {
+interface ClassLineage {
   /** Ancestors root-first, excluding the class itself. */
   readonly ancestors: string[];
   /** Every interface the class implements, transitively, FQN-sorted. */
