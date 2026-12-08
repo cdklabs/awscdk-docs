@@ -4,7 +4,8 @@ import { join, resolve } from 'path';
 import { hashedAssetPath } from './hashed-assets.js';
 import type { TypeIndex } from '../src/docgen/constructs.js';
 import { generateDocs } from '../src/docgen/index.js';
-import { relatedTypes, type RelatedFacts, type RelatedPage, type RelatedRow } from '../src/docgen/related.js';
+import { relatedTypes, type RelatedFacts } from '../src/docgen/related.js';
+import type { RelatedPage, RelatedRow } from '../src/related-rows.js';
 import { moduleOf } from '../src/sidebar-rows.js';
 
 const ROOT = resolve(import.meta.dirname, '..');

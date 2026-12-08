@@ -8,7 +8,7 @@ import type { SidebarItem } from './sidebar.js';
 import type { LinkResolver } from './signatures.js';
 
 /** The usage indexes the Related view reads: who takes a type, returns it, hands it out, or takes it as props. */
-export interface RelatedUsage {
+interface RelatedUsage {
   readonly propsUsers: ReadonlyMap<string, readonly string[]>;
   readonly obtainableFrom: ReadonlyMap<string, readonly MemberRef[]>;
   readonly argumentIn: ReadonlyMap<string, readonly MemberRef[]>;
@@ -24,9 +24,7 @@ export interface RelatedFacts {
   readonly covered?: boolean;
 }
 
-export type { RelatedPage, RelatedRow, RelatedService } from '../related-rows.js';
-
-export interface RelatedContext {
+interface RelatedContext {
   readonly index: TypeIndex;
   readonly usage: RelatedUsage;
   readonly linkFor: LinkResolver;

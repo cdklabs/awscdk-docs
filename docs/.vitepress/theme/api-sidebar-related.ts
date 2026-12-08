@@ -7,7 +7,7 @@ import { isFilterActive } from './sidebar-filter';
 import type { RelatedPage, RelatedRow } from '../../../src/related-rows';
 
 /** A group's sub-headings start open while the group holds at most this many rows. */
-export const RELATED_OPEN_LIMIT = 12;
+const RELATED_OPEN_LIMIT = 12;
 
 /** The prefix of every fold key of the view. The keys name a group, not a page, so a fold holds on every page. */
 export const RELATED_KEY_PREFIX = 'related:';
@@ -17,7 +17,7 @@ const WORKS = { key: 'related:works', label: 'Works with other services' };
 const HIERARCHY = { key: 'related:hier', label: 'Type hierarchy' };
 
 /** What the Related view shows for one page under the filter settings and the filter text. */
-export interface RelatedView {
+interface RelatedView {
   /** The heading over the groups that have a row left; no group when nothing is left. */
   readonly nodes: ApiSidebarNode[];
   /** The type rows shown. */
@@ -38,7 +38,7 @@ interface SubHeading {
 }
 
 /** The heading of the view on a type page: the name over the namespace. */
-export function relatedHeading(page: RelatedPage): string {
+function relatedHeading(page: RelatedPage): string {
   return `Related to ${page.name}`;
 }
 
