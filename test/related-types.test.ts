@@ -256,6 +256,31 @@ describe('related types on a small corpus', () => {
     expect(related!.works).toEqual([{ text: 'lib.pipelines', items: [{ text: 'Pipe', link: '/docs/lib.pipelines.Pipe' }] }]);
   });
 
+  // The related types of an L1 `CfnThing` of `AWS::X::Thing` beside a class `Thing` with the given jsii tags.
+  const besideNamesake = (tags: Record<string, string>) => {
+    const tagged = (fqn: string, custom: Record<string, string>) => ({ ...type('class', fqn), docs: { custom } });
+    const l1 = tagged('lib.aws_x.CfnThing', { cloudformationResource: 'AWS::X::Thing' });
+    const pair = [l1, tagged('lib.aws_x.Thing', tags)];
+    const none = { propsUsers: new Map(), obtainableFrom: new Map(), returnedBy: new Map(), argumentIn: new Map() };
+    return relatedTypes(l1.fqn, {
+      index: new Map(pair.map((entry) => [entry.fqn, { type: entry }])) as unknown as TypeIndex,
+      usage: none,
+      facts: new Map<string, RelatedFacts>(pair.map((entry) => [`/docs/${entry.fqn}`, { section: 'X' }])),
+      linkFor: (fqn) => `/docs/${fqn}`,
+    });
+  };
+
+  test('a Cfn class whose namesake wraps another resource type is its own resource', () => {
+    const related = besideNamesake({ resource: 'AWS::X::Other' });
+    expect(related).toEqual({ name: 'CfnThing', namespace: 'lib.aws_x' });
+  });
+
+  test('a Cfn class names a namesake that wraps its resource type, or carries that type itself', () => {
+    const thing = [{ text: 'Thing', link: '/docs/lib.aws_x.Thing' }];
+    expect(besideNamesake({ resource: 'AWS::X::Thing' })!.same).toEqual(thing);
+    expect(besideNamesake({ cloudformationResource: 'AWS::X::Thing' })!.same).toEqual(thing);
+  });
+
   test('a name that repeats under one sub-heading carries its namespace, and no other row does', () => {
     const related = relatedTypes(THING, { index, usage, facts, linkFor: (fqn) => `/docs/${fqn}` });
     expect(related!.works).toEqual([{

@@ -1,7 +1,7 @@
 import * as spec from '@jsii/spec';
 import type { RelatedPage, RelatedRow, RelatedService } from '../related-rows.js';
 import { moduleOf, rowPageId, type RowStability } from '../sidebar-rows.js';
-import { cfnResourceRef, type ConstructLevel, type TypeIndex } from './constructs.js';
+import { cfnMetadata, cfnResourceRef, type ConstructLevel, type TypeIndex } from './constructs.js';
 import { classLineage } from './interfaces.js';
 import type { MemberRef } from './layout.js';
 import type { SidebarItem } from './sidebar.js';
@@ -72,10 +72,13 @@ function interfaceAt(fqn: string, index: TypeIndex): spec.InterfaceType | undefi
   return type && spec.isInterfaceType(type) ? type : undefined;
 }
 
-/** Whether a class is an L1 of the resource another class is for: both name one CloudFormation resource type. */
+/**
+ * Whether a class is an L1 of the resource another class is for: both name one CloudFormation resource type. The
+ * other class names it through the resource it wraps, or carries the type itself, as a hand-written L2 can.
+ */
 function isL1Of(l1: spec.ClassType, resource: spec.ClassType, index: TypeIndex): boolean {
   const resourceType = l1.docs?.custom?.cloudformationResource;
-  return resourceType !== undefined && cfnResourceRef(resource, index)?.resourceType === resourceType;
+  return resourceType !== undefined && cfnMetadata(resource, index)?.resourceType === resourceType;
 }
 
 /** The class a page's resource is named after, and the L1 the page reached it through, when it did. */

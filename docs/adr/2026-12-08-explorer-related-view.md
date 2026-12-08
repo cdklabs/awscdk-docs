@@ -27,7 +27,8 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
 - **Same resource.** The class the page's resource is named after, its L1, its props struct and its
   interface, in that order, without the page's own type. `Queue`, `CfnQueue`, `IQueue` and `QueueProps` all
   name `Queue`, and so does `CfnQueueProps`, which follows its class. `Cfn<Name>` names `<Name>` only as an L1
-  of it, when both name one CloudFormation resource type: `CfnResource` is no L1 of `Resource`, so it is its
+  of it, when both name one CloudFormation resource type, `<Name>` through the resource it wraps or by
+  carrying the type itself: `CfnResource` is no L1 of `Resource`, so it is its
   own, and `CfnResourceProps` names `CfnResource`. A class with no such sibling is its own, and its props and
   interface name it; an interface or struct with no class has no group. The L1
   comes from the same lookup as the page's facts box, except on an L1's own page and its props page, which keep
