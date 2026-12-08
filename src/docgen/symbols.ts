@@ -8,7 +8,7 @@ import {
   TypeIndex,
 } from './constructs.js';
 import { escapeVueText } from './escape.js';
-import { exampleSection } from './examples.js';
+import { exampleSection, importSection } from './examples.js';
 import { renderTypeHeaderFor } from './header.js';
 import { PageHistory } from './history.js';
 import { DEFAULT_LANGUAGE, Language, translatePropertyName } from './languages.js';
@@ -358,6 +358,7 @@ export function renderClassPage(options: SymbolPageOptions<spec.ClassType>): str
   if (options.emitExamples !== false) {
     lines.push(...exampleSection(type, assembly, languages, { linkFor, tablet: options.tablet }));
   }
+  lines.push(...importSection(type, assembly, languages));
   lines.push(...renderClassInitializer(type, linkFor, languages));
   lines.push(...renderPropertiesSection(classProperties(type, index), linkFor, languages));
   lines.push(...renderMethodsSection(classMethods(type, index), linkFor, type.fqn, languages));
@@ -376,6 +377,7 @@ export function renderStructPage(options: SymbolPageOptions<spec.InterfaceType>)
   if (options.emitExamples !== false) {
     lines.push(...exampleSection(type, assembly, languages, { linkFor, tablet: options.tablet }));
   }
+  lines.push(...importSection(type, assembly, languages));
   lines.push(...renderStructProps(type, index, linkFor, languages));
   return lines.join('\n');
 }
@@ -394,6 +396,7 @@ export function renderInterfacePage(options: SymbolPageOptions<spec.InterfaceTyp
   if (options.emitExamples !== false) {
     lines.push(...exampleSection(type, assembly, languages, { linkFor, tablet: options.tablet }));
   }
+  lines.push(...importSection(type, assembly, languages));
   lines.push(...renderPropertiesSection(collectProperties(type, index), linkFor, languages));
   lines.push(...renderMethodsSection(collectMethods(type, index), linkFor, type.fqn, languages));
   return lines.join('\n');
@@ -412,6 +415,7 @@ export function renderEnumPage(options: SymbolPageOptions<spec.EnumType>): strin
   if (options.emitExamples !== false) {
     lines.push(...exampleSection(type, assembly, languages, { linkFor, tablet: options.tablet }));
   }
+  lines.push(...importSection(type, assembly, languages));
 
   lines.push(
     anchoredHeading(2, 'Members', SECTION_ANCHORS.members),

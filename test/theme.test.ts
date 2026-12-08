@@ -964,6 +964,8 @@ describe('selected language label contrast', () => {
     expect(contrast(hex(nav(), '--seg-edge'), hex(palette(), '--vp-c-bg'))).toBeGreaterThanOrEqual(3);
     // The search box edge and the shortcut chip edge sit on the bar's fill.
     expect(contrast(hex(nav(), '--tb-input-border'), hex(palette(), '--vp-c-bg'))).toBeGreaterThanOrEqual(AA);
+    // The Explorer filter box edge sits on the sidebar fill (WCAG 1.4.11).
+    expect(contrast(hex(nav(), '--tb-input-border'), hex(palette(), '--vp-c-bg-alt'))).toBeGreaterThanOrEqual(3);
     expect(navLight).toContain('--tb-chip-border: var(--tb-input-border)');
   });
 

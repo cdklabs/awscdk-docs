@@ -872,13 +872,6 @@
   }
 }
 
-/* Mirrors explorer-preview.css: the 1280px to 1295px tab padding. */
-@container topbar (width <= calc(100vw - 24px)) and (min-width: 1280px) and (max-width: 1295px) {
-  html[data-explorer-preview="on"] .VPNavBar {
-    --tab-pad: 12px;
-  }
-}
-
 /* Mirrors this file: the 768px to 1279px blocks and the 1279px tab padding. */
 @container topbar (width <= calc(100vw - 24px)) and (max-width: 1279px) {
   .VPNavBar {
@@ -910,9 +903,9 @@
   }
 }
 
-/* Mirrors explorer-preview.css: the version badge drops out from 960px to 1135px. With no lower bound, it also
+/* Mirrors explorer-preview.css: the version badge drops out from 960px to 1111px. With no lower bound, it also
  * applies to a pushed bar under 960px. */
-@container topbar (width <= calc(100vw - 24px)) and (max-width: 1135px) {
+@container topbar (width <= calc(100vw - 24px)) and (max-width: 1111px) {
   html[data-explorer-preview="on"] .VPNavBar .content-body > .version-badge {
     display: none;
   }
@@ -964,7 +957,7 @@
 }
 
 /* A push that leaves the bar under 960px: the bar takes the logo-only title row of the 768px to 959px band, on top of
- * the 960px to 1135px compaction above. Mirrors this file: the 768px to 959px title block. The band's search disc and
+ * the 960px to 1111px compaction above. Mirrors this file: the 768px to 959px title block. The band's search disc and
  * 44px touch floors are not copied. */
 @container topbar (width <= calc(100vw - 24px)) and (max-width: 959px) {
   .VPNavBar .container > .title {

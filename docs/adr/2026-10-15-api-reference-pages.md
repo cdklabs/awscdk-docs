@@ -109,7 +109,8 @@ see [docgen sources](./2026-10-15-docgen-sources-and-modules.md). Implementor
 discovery walks each class's base chain and takes the transitive closure of
 every `implements` clause, so `Bucket` counts as an implementor of `IResource`
 even when the clause lives on an ancestor. `renderMixinPage` emits name with a
-`Mixin` kind chip, summary, methods, properties, and the implementing classes as
+`Mixin` kind chip, summary, an `Import` section
+([Import section](./2026-12-07-type-page-import-section.md)), methods, properties, and the implementing classes as
 the hierarchy block's `implemented by` row. The heuristic is intentionally
 inclusive: any implemented behavioral interface gets a useful page. Marker
 interfaces get no mixin page but still appear in module type lists as `Interface`.
@@ -690,7 +691,8 @@ HTML VitePress renders.
   itself and `App` are plain classes. `-mixin` marks a Mixin-classified class.
   The previous reference also appended its experimental/deprecated badge markup
   to the title id; that tail is not reproduced.
-- **Sections:** fixed ids `example`, `initializer`, `properties`, `methods`,
+- **Sections:** fixed ids `example`, `import`
+  ([Import section](./2026-12-07-type-page-import-section.md)), `initializer`, `properties`, `methods`,
   `members`, `referenced-by`, `used-as-props-by`, `obtainable-from`,
   `used-as-argument-in` and `returned-by`. Module
   overview sections are `module-submodules` and `module-types`, because README
@@ -821,7 +823,8 @@ outline, only overview pages suppress it.
   time scales linearly, the practical ceiling.
 - Type pages open with breadcrumb, H1, a kind + stability chip row carrying the
   page actions, a divider, one prose description, one hierarchy block, an
-  optional provenance table, then members — no legacy Module/FQN table and no
+  optional provenance table, an optional Example, an Import section
+  ([Import section](./2026-12-07-type-page-import-section.md)), then members — no legacy Module/FQN table and no
   empty shells.
 - Markup consumers must use
   `member-row`/`type-breadcrumb`/`type-header-row`/`type-metadata`

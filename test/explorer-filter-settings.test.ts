@@ -1,6 +1,8 @@
+import { jest } from '@jest/globals';
 import {
   changedSettings,
   DEFAULT_FILTER_SETTINGS,
+  FILTER_SETTINGS_KEY,
   FilterSettings,
   keepsFact,
   keepsRow,
@@ -77,5 +79,102 @@ describe('which rows the settings keep', () => {
     expect(sumFactCounts(counts, (key) => keepsFact(key, { ...all, constructs: 'l2' }))).toBe(1);
     expect(sumFactCounts(counts, (key) => keepsFact(key, { ...all, constructs: 'l2-or-uncovered-l1' }))).toBe(13);
     expect(decodeFactCounts('')).toEqual({});
+  });
+});
+
+describe('shared settings state', () => {
+  type Module = typeof import('../docs/.vitepress/theme/explorer-filter-settings.js');
+  let store: Record<string, string>;
+  let failRead: boolean;
+  let failWrite: boolean;
+
+  const load = async (): Promise<Module> => import('../docs/.vitepress/theme/explorer-filter-settings.js');
+
+  beforeEach(() => {
+    jest.resetModules();
+    store = {};
+    failRead = false;
+    failWrite = false;
+    (globalThis as Record<string, unknown>).window = {
+      localStorage: {
+        getItem: (key: string) => {
+          if (failRead) throw new Error('denied');
+          return key in store ? store[key] : null;
+        },
+        setItem: (key: string, value: string) => {
+          if (failWrite) throw new Error('denied');
+          store[key] = value;
+        },
+      },
+    };
+  });
+
+  afterEach(() => {
+    delete (globalThis as Record<string, unknown>).window;
+  });
+
+  test('the menu opens with or without moving focus inside, and closes', async () => {
+    const mod = await load();
+    expect(mod.filterSettingsMenu.value).toEqual({ open: false, focusInside: false });
+    mod.openFilterSettings(true);
+    expect(mod.filterSettingsMenu.value).toEqual({ open: true, focusInside: true });
+    mod.openFilterSettings(false);
+    expect(mod.filterSettingsMenu.value).toEqual({ open: true, focusInside: false });
+    mod.closeFilterSettings();
+    expect(mod.filterSettingsMenu.value).toEqual({ open: false, focusInside: false });
+  });
+
+  test('init reads the stored settings once', async () => {
+    store[FILTER_SETTINGS_KEY] = '{"constructs":"l2","deprecated":true}';
+    const mod = await load();
+    expect(mod.filterSettings.value).toEqual(DEFAULT_FILTER_SETTINGS);
+    mod.initFilterSettings();
+    expect(mod.filterSettings.value).toEqual({ ...DEFAULT_FILTER_SETTINGS, constructs: 'l2', deprecated: true });
+
+    store[FILTER_SETTINGS_KEY] = '{"constructs":"all"}';
+    mod.initFilterSettings();
+    expect(mod.filterSettings.value.constructs).toBe('l2');
+  });
+
+  test('storage that cannot be read keeps the defaults', async () => {
+    failRead = true;
+    const mod = await load();
+    mod.initFilterSettings();
+    expect(mod.filterSettings.value).toEqual(DEFAULT_FILTER_SETTINGS);
+  });
+
+  test('init without a window keeps the defaults and leaves the read for later', async () => {
+    const win = (globalThis as Record<string, unknown>).window;
+    delete (globalThis as Record<string, unknown>).window;
+    const mod = await load();
+    mod.initFilterSettings();
+    expect(mod.filterSettings.value).toEqual(DEFAULT_FILTER_SETTINGS);
+
+    (globalThis as Record<string, unknown>).window = win;
+    store[FILTER_SETTINGS_KEY] = '{"constructs":"l2"}';
+    mod.initFilterSettings();
+    expect(mod.filterSettings.value.constructs).toBe('l2');
+  });
+
+  test('a change applies at once and is stored for the next load', async () => {
+    const next: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, helperTypes: true };
+    const mod = await load();
+    mod.setFilterSettings(next);
+    expect(mod.filterSettings.value).toEqual(next);
+    expect(parseFilterSettings(store[FILTER_SETTINGS_KEY])).toEqual(next);
+  });
+
+  test('a change still applies when storage cannot be written or there is no window', async () => {
+    failWrite = true;
+    const mod = await load();
+    const l2: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, constructs: 'l2' };
+    mod.setFilterSettings(l2);
+    expect(mod.filterSettings.value).toEqual(l2);
+    expect(store).toEqual({});
+
+    delete (globalThis as Record<string, unknown>).window;
+    const deprecated: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, deprecated: true };
+    mod.setFilterSettings(deprecated);
+    expect(mod.filterSettings.value).toEqual(deprecated);
   });
 });

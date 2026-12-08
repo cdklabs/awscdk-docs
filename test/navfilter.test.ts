@@ -316,6 +316,12 @@ describe('NavFilter component', () => {
     expect(styleBlock).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 
+  test('the filter box has a visible resting edge in the search button token', () => {
+    const component = readFileSync(componentPath, 'utf-8');
+    expect(component).toMatch(/\.nav-filter-box \{[^}]*border: 1px solid var\(--tb-input-border\);/);
+    expect(component).not.toMatch(/\.nav-filter-box \{[^}]*border: 1px solid transparent;/);
+  });
+
   test('navigates with the site base path', () => {
     const component = readFileSync(componentPath, 'utf-8');
     expect(component).toContain('withBase');

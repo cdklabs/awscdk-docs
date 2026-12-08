@@ -270,11 +270,8 @@ test.describe('in-sidebar symbol filter', () => {
     await expect(icon).toHaveAttribute('aria-hidden', 'true');
     expect(await glyphIcon(icon)).toBe('search');
 
-    // Resting state: the box border is transparent — the control reads
-    // as a filled affordance, not an outlined bare input.
-    await expect
-      .poll(() => box.evaluate((el) => getComputedStyle(el).borderTopColor))
-      .toBe('rgba(0, 0, 0, 0)');
+    // Resting state: the box shows its gray edge (see the resting-edge test).
+    const resting = await box.evaluate((el) => getComputedStyle(el).borderTopColor);
 
     // Focusing the INPUT highlights the WHOLE box (:focus-within brand
     // border); what this rejects is the input carrying its own
@@ -282,7 +279,7 @@ test.describe('in-sidebar symbol filter', () => {
     await input.focus();
     await expect
       .poll(() => box.evaluate((el) => getComputedStyle(el).borderTopColor))
-      .not.toBe('rgba(0, 0, 0, 0)');
+      .not.toBe(resting);
     await expect
       .poll(() => input.evaluate((el) => getComputedStyle(el).outlineStyle))
       .toBe('none');
@@ -296,6 +293,64 @@ test.describe('in-sidebar symbol filter', () => {
     expect(await glyphIcon(clearButton.locator('.glyph'))).toBe('x');
     await clearButton.click();
     await expect(input).toHaveValue('');
+  });
+
+  // WCAG 1.4.11: a control shows where it is before it is touched. At rest the box carries a 1px edge in
+  // --tb-input-border, the top-bar search button's token (light #656871, dark #a4a4ad), and the box keeps its
+  // 40px height and 8px radius.
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const width of [1280, 375]) {
+      test(`at rest the box has a visible gray edge (${scheme}, ${width}px)`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.addInitScript((s) => window.localStorage.setItem('vitepress-theme-appearance', s), scheme);
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(TOPIC_PAGE);
+        if (width < 960) {
+          await page.locator('.VPLocalNav button.menu').click();
+          await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+        }
+        await waitForSidebar(page);
+        if (scheme === 'dark') {
+          await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+        } else {
+          await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
+        }
+
+        const box = page.locator('.nav-filter-box');
+        await expect(box).toBeVisible();
+        const expected = scheme === 'dark' ? 'rgb(164, 164, 173)' : 'rgb(101, 104, 113)';
+        const style = await box.evaluate((el) => {
+          const s = getComputedStyle(el);
+          return { color: s.borderTopColor, width: s.borderTopWidth, radius: s.borderTopLeftRadius };
+        });
+        expect(style).toEqual({ color: expected, width: '1px', radius: '8px' });
+        expect((await box.boundingBox())!.height).toBeCloseTo(40, 0);
+      });
+    }
+  }
+
+  test('the box does not move between rest, hover and focus', async ({ page }) => {
+    await page.goto(TOPIC_PAGE);
+    await waitForSidebar(page);
+    const box = page.locator('.nav-filter-box');
+    const icon = box.locator('.nav-filter-icon');
+    // The border sits inside the box's fixed outer size, so a border change only shows in its contents.
+    const rect = async () => {
+      const [b, i, f] = await Promise.all([
+        box.evaluate((el) => el.getBoundingClientRect().toJSON()),
+        icon.evaluate((el) => el.getBoundingClientRect().toJSON()),
+        filterInput(page).evaluate((el) => el.getBoundingClientRect().toJSON()),
+      ]);
+      return [b.x, b.y, b.width, b.height, i.x, i.y, f.x, f.y, f.width, f.height];
+    };
+    const resting = await box.evaluate((el) => getComputedStyle(el).borderTopColor);
+    const rest = await rect();
+    await box.hover();
+    await expect.poll(() => box.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe(resting);
+    expect(await rect()).toEqual(rest);
+    await filterInput(page).focus();
+    await expect.poll(() => box.evaluate((el) => getComputedStyle(el).outlineWidth)).toBe('2px');
+    expect(await rect()).toEqual(rest);
   });
 
   test('focus is visually distinct from hover, not just the same border', async ({ page }) => {
@@ -316,8 +371,9 @@ test.describe('in-sidebar symbol filter', () => {
       });
 
     // Hovering brings up the brand border but NO outline.
+    const resting = await box.evaluate((el) => getComputedStyle(el).borderTopColor);
     await box.hover();
-    await expect.poll(() => box.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe('rgba(0, 0, 0, 0)');
+    await expect.poll(() => box.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe(resting);
     const hovered = await outlineOf();
     expect(hovered).toMatch(/^(none|solid 0px)/);
 

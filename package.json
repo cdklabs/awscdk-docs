@@ -96,7 +96,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@jest/globals": "^30.5.2",
     "@jsii/spec": "^1.143.0",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@stylistic/eslint-plugin": "^6.0.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.11",
@@ -108,13 +108,13 @@
     "commit-and-tag-version": "^13",
     "constructs": "^10.0.0",
     "eslint": "^9",
-    "eslint-import-resolver-typescript": "^4.4.5",
+    "eslint-import-resolver-typescript": "^4.4.6",
     "eslint-plugin-import": "^2.32.0",
     "htmlparser2": "^12.0.0",
     "jest": "^30.5.2",
     "jest-junit": "^17",
     "license-checker-rseidelsohn": "^5.0.1",
-    "lighthouse": "^13.6.0",
+    "lighthouse": "^13.7.0",
     "projen": "^0.105.24",
     "ts-jest": "^29.4.15",
     "tsx": "^4.23.15",
@@ -123,13 +123,13 @@
   "dependencies": {
     "@shikijs/engine-javascript": "^2.1.0",
     "@vueuse/core": "^15.1.0",
-    "lucide-static": "^1.82.0",
+    "lucide-static": "^1.87.0",
     "markdown-it-mathjax3": "^4",
     "pagefind": "^1.6.0",
     "shiki": "^2.1.0",
     "vitepress": "^1.6.4",
     "vitepress-plugin-pagefind": "^0.4.27",
-    "vue": "^3.5.46"
+    "vue": "^3.5.47"
   },
   "overrides": {
     "@sentry/node": "file:projenrc/stubs/sentry-node"

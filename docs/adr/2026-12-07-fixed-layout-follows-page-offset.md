@@ -13,7 +13,7 @@ top bar (`.VPNav` from 960px), the sidebar (`.VPSidebar`) and the Explorer rail 
 
 The top bar is also laid out for the window, not for the space left. VitePress's centering inset and title lane
 (`.VPNavBar.has-sidebar .content` and `.title`) read `100vw` and `--vp-layout-max-width`, and the compaction steps in
-`nav-controls.css` and `explorer-preview.css` are media queries at 1279px, 1135px, 1099px and 1023px. With a 550px push
+`nav-controls.css` and `explorer-preview.css` are media queries at 1279px, 1111px, 1099px and 1023px. With a 550px push
 in a 1580px window the bar got its 1580px layout in 1030px of space, and its right end ran 275px past the window edge.
 
 The [rail ADR](./2026-12-06-explorer-rail-at-window-edge.md) says the rail sits at the window's left edge. That stays
@@ -56,15 +56,16 @@ true with no push.
   left minus the scrollbar, so under a push the breakpoints arrive up to 17px early. With a 17px classic scrollbar a
   push of about 7px already passes the gate; the browser tests do not cover that case separately.
 - A push that leaves the bar between 768px and 959px gives it the logo-only title row of the 768–959px band, on top of
-  the 960–1135px compaction (8px tab padding, no tab minimum, and the version badge hidden with the preview on), so
+  the 960–1111px compaction (8px tab padding, no tab minimum, and the version badge hidden with the preview on), so
   the Settings gear stays inside the window. The sidebar and rail keep their desktop widths there.
 - The top bar never gets narrower than 768px: under a push that leaves less, it starts under the panel by the
   difference (push + 768px − window width) and the gear stays inside the window. Up to about 105px that hides only
   the logo; past it, it reaches the language tabs (at 1024px with a 400px push, 144px hides the TS tab and half of
   the Python tab). In this band the panel covers more of the bar's controls than it did before anchoring: the
-  window-anchored bar started at x=0 behind a 392px title lane (preview on), so at 1024px with a 400px push only about
-  8px of the first control was covered. With wider pushes the floor covers less: at 1280px with a 600px push it covers
-  88px (the logo), where the window-anchored bar had about 208px of controls past the lane under the panel. The sidebar and rail still start at the push.
+  window-anchored bar started at x=0 behind a 368px title lane (preview on), so at 1024px with a 400px push only about
+  32px of the first control was covered. With wider pushes the floor covers less: at 1280px with a 600px push it
+  covers 88px (the logo), where the window-anchored bar had about 232px of controls past the lane under the panel. The
+  sidebar and rail still start at the push.
 - With the Explorer preview off, VitePress sizes the sidebar from 1440px against the window; under a push the
   sidebar moves but keeps that width, so its right edge no longer lines up with the bar's title lane.
 - The top bar compaction rules exist twice, as media queries and as container queries, and must change together. The

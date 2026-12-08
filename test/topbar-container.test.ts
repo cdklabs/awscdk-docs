@@ -79,7 +79,7 @@ describe('top bar container queries mirror the media queries', () => {
   );
 
   test('every compaction tier has a gated container copy', () => {
-    expect(tiers.map((b) => bounds(b.condition).max).sort()).toEqual(['1023', '1099', '1135', '1279', '1295', '959']);
+    expect(tiers.map((b) => bounds(b.condition).max).sort()).toEqual(['1023', '1099', '1111', '1279', '959']);
   });
 
   for (const block of tiers) {
@@ -146,7 +146,7 @@ describe('top bar container queries mirror the media queries', () => {
   const subjects = media.filter((r) => r.max !== undefined && Number(r.max) >= 768 && barRule(r) && !notCopied(r));
   test('both directions have rules to compare', () => {
     for (const block of tiers) expect(rules(block.body).length).toBeGreaterThan(0);
-    expect(new Set(subjects.map((r) => r.max))).toEqual(new Set(['959', '1023', '1099', '1135', '1279', '1295']));
+    expect(new Set(subjects.map((r) => r.max))).toEqual(new Set(['959', '1023', '1099', '1111', '1279']));
   });
   for (const m of subjects) {
     test(`max-width ${m.max}px: ${m.selector} has a gated container copy`, () => {

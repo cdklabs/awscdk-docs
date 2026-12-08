@@ -39,6 +39,10 @@ async function open(page: Page, stored: Record<string, string> = {}, favorites =
 }
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
+// Every tooltip on the page, shown or not, apart from the rail's closed ones: each rail button has a tooltip element
+// of its own, which counts only while it is open.
+const tooltips = (page: Page) =>
+  page.locator('[role="tooltip"]:not(.explorer-rail-tooltip), .explorer-rail-tooltip:popover-open');
 const closeButton = (page: Page) => page.getByRole('button', { name: 'Close sidebar' });
 const menuButton = (page: Page) => page.locator('.VPLocalNav button.menu');
 
@@ -135,10 +139,10 @@ test.describe('explorer preview on desktop', () => {
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toHaveAttribute('aria-pressed', 'false');
     const box = await rail(page).boundingBox();
-    expect(box!.width).toBe(72);
+    expect(box!.width).toBe(48);
     expect(box!.x).toBe(0);
-    await expect(page.locator('.VPSidebar')).toHaveCSS('width', '392px');
-    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '88px');
+    await expect(page.locator('.VPSidebar')).toHaveCSS('width', '368px');
+    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '64px');
 
     // The panel stays open under the gear, and focus sits on the same segment.
     const on = page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true });
@@ -291,7 +295,7 @@ test.describe('explorer preview on desktop', () => {
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('favorites');
   });
 
-  // The 392px sidebar variable moves where the top bar's controls start, so the row, gear included,
+  // The 368px sidebar variable moves where the top bar's controls start, so the row, gear included,
   // is measured at the tightest one-row widths on a page with the sidebar and on ones without.
   for (const [pagePath, label] of [
     [QUEUE_PAGE, 'an API page'],
@@ -299,20 +303,20 @@ test.describe('explorer preview on desktop', () => {
     [SKILLS_PAGE, 'the skills page'],
     [VERSIONS_PAGE, 'the versions page'],
   ] as const) {
-    for (const width of [960, 1000, 1024, 1100, 1119, 1120, 1135, 1136, 1280, 1282, 1295, 1296]) {
+    for (const width of [960, 1000, 1024, 1100, 1111, 1112, 1119, 1120, 1280, 1282, 1295, 1296]) {
       test(`the top bar row fits at ${width}px on ${label} with the preview on`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
         await open(page, { [PREVIEW_KEY]: 'on' }, false, pagePath);
-        // The version badge leaves the bar from 960px to 1135px with the preview on; the Versions link covers it.
+        // The version badge leaves the bar from 960px to 1111px with the preview on; the Versions link covers it.
         const badge = '.VPNavBar .content-body > .version-badge';
-        if (width < 1136) {
-          await expect(page.locator(badge), 'the version badge is hidden below 1136px').toBeHidden();
+        if (width < 1112) {
+          await expect(page.locator(badge), 'the version badge is hidden below 1112px').toBeHidden();
         }
         const controls = [
           '.VPNavBar .language-toggle',
           '.VPNavBar .content-body > .search',
           '.VPNavBar .content-body > .VPNavBarMenu',
-          ...(width < 1136 ? [] : [badge]),
+          ...(width < 1112 ? [] : [badge]),
           '.VPNavBar .settings-trigger',
         ];
         const boxes = [];
@@ -332,6 +336,10 @@ test.describe('explorer preview on desktop', () => {
         const searchButton = await page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait').boundingBox();
         expect(searchButton, 'the search button has a box').not.toBeNull();
         expect(searchButton!.x - (boxes[0].x + boxes[0].width), 'the tabs keep 8px from the search').toBeGreaterThanOrEqual(8);
+        // From 1280px, where the search shows its label, the tabs keep their full 14px of side padding.
+        if (width >= 1280) {
+          await expect(page.locator('.VPNavBar .language-toggle .language-option').first()).toHaveCSS('padding-left', '14px');
+        }
         for (let i = 1; i < boxes.length; i++) {
           expect(boxes[i].x, 'controls do not overlap').toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width - 1);
         }
@@ -341,8 +349,8 @@ test.describe('explorer preview on desktop', () => {
         expect(width - (last.x + last.width), 'the gear sits 32px from the viewport edge').toBeCloseTo(32, 0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
-        // The title lane follows the preview, not the page: 392px on every page, so the controls do not move.
-        expect(title!.width).toBe(392);
+        // The title lane follows the preview, not the page: 368px on every page, so the controls do not move.
+        expect(title!.width).toBe(368);
       });
     }
   }
@@ -413,29 +421,37 @@ test.describe('explorer preview on desktop', () => {
     ['/', 'the home page'],
     [SKILLS_PAGE, 'the skills page'],
   ] as const) {
-    test(`hiding the version badge keeps the gear at its 32px inset at 960px on ${label}`, async ({ page }) => {
+    test(`hiding the version badge keeps the language tabs 8px from the search at 960px on ${label}`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 960, height: 800 });
       await open(page, { [PREVIEW_KEY]: 'on' }, false, pagePath);
       const gearEnd = async () => {
         const box = (await page.locator('.VPNavBar .settings-trigger').boundingBox())!;
         return box.x + box.width;
       };
-      const withRule = await gearEnd();
-      expect(960 - withRule, 'the gear sits 32px from the viewport edge').toBeCloseTo(32, 0);
-      // Positive control: show the badge again and the row needs more room, so the gear moves right.
+      const tabsToSearch = async () => {
+        const tabs = (await page.locator('.VPNavBar .content-body > .language-toggle').boundingBox())!;
+        const search = (await page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait').boundingBox())!;
+        return search.x - (tabs.x + tabs.width);
+      };
+      expect(960 - (await gearEnd()), 'the gear sits 32px from the viewport edge').toBeCloseTo(32, 0);
+      const withRule = await tabsToSearch();
+      expect(withRule, 'the tabs keep 8px from the search').toBeGreaterThanOrEqual(8);
+      // Positive control: show the badge again and the row needs more room, which the gap before the search pays.
       await page.addStyleTag({ content: '.VPNavBar .content-body > .version-badge { display: flex !important; }' });
-      const withoutRule = await gearEnd();
-      expect(withoutRule - withRule, 'hiding the badge gives the row room back').toBeGreaterThanOrEqual(16);
-      expect(960 - withoutRule, 'with the badge shown the gear loses its 32px inset').toBeLessThan(31);
+      const withoutRule = await tabsToSearch();
+      expect(withRule - withoutRule, 'hiding the badge gives the row room back').toBeGreaterThanOrEqual(16);
+      expect(withoutRule, 'with the badge shown the tabs come closer than 8px to the search').toBeLessThan(8);
     });
   }
 
-  test('the title lane is 392px on every page with the preview on and 320px with it off', async ({ page }) => {
+  test('the title lane is 368px on every page with the preview on and 320px with it off', async ({ page }) => {
     const lane = async () => (await page.locator('.VPNavBar .container > .title').boundingBox())!.width;
     await open(page, { [PREVIEW_KEY]: 'on' });
     for (const path of [QUEUE_PAGE, '/', SKILLS_PAGE, VERSIONS_PAGE]) {
       await page.goto(path);
-      expect(await lane(), `${path} with the preview on`).toBe(392);
+      expect(await lane(), `${path} with the preview on`).toBe(368);
     }
     const off = await page.context().newPage();
     await open(off, { [PREVIEW_KEY]: 'off' });
@@ -494,16 +510,16 @@ test.describe('explorer preview on desktop', () => {
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
   });
   // The rail and the sidebar do not follow the centered layout: at every desktop width the rail is at x=0, the sidebar
-  // is 392px wide at x=0 and the list column sits between 16px gutters. The page is centered in the space to the right.
+  // is 368px wide at x=0 and the list column sits between 16px gutters. The page is centered in the space to the right.
   for (const { width, column } of [
     { width: 960, column: null },
     { width: 1280, column: null },
-    { width: 1440, column: { x: 456, width: 664 } },
-    { width: 1536, column: { x: 492, width: 688 } },
-    { width: 1728, column: { x: 588, width: 688 } },
-    { width: 1920, column: { x: 532, width: 992 } },
+    { width: 1440, column: { x: 432, width: 688 } },
+    { width: 1536, column: { x: 480, width: 688 } },
+    { width: 1728, column: { x: 576, width: 688 } },
+    { width: 1920, column: { x: 520, width: 992 } },
     { width: 2048, column: null },
-    { width: 2560, column: { x: 852, width: 992 } },
+    { width: 2560, column: { x: 840, width: 992 } },
   ]) {
     test(`at ${width}px the rail is at the window edge and the list column is 288px wide between 16px gutters`, async ({
       page,
@@ -511,49 +527,53 @@ test.describe('explorer preview on desktop', () => {
       await page.setViewportSize({ width, height: 800 });
       await open(page, { [PREVIEW_KEY]: 'on' });
       const sidebar = page.locator('.VPSidebar');
-      await expect(sidebar).toHaveCSS('padding-left', '88px');
+      await expect(sidebar).toHaveCSS('padding-left', '64px');
       await expect(sidebar).toHaveCSS('padding-right', '16px');
       const railBox = (await rail(page).boundingBox())!;
       expect(railBox.x).toBe(0);
-      expect(railBox.width).toBe(72);
+      expect(railBox.width).toBe(48);
       const sidebarBox = (await sidebar.boundingBox())!;
       expect(sidebarBox.x).toBe(0);
-      expect(sidebarBox.width).toBe(392);
+      expect(sidebarBox.width).toBe(368);
       const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
-      expect(list.x).toBe(88);
+      expect(list.x).toBe(64);
       expect(list.width).toBe(288);
       expect(sidebarBox.x + sidebarBox.width - (list.x + list.width)).toBe(16);
       // The pixel at the window's left edge below the top bar is the rail, not a band of sidebar background.
       expect(await page.evaluate(() => !!document.elementFromPoint(2, 400)?.closest('.ExplorerRail'))).toBe(true);
       if (column) expect(await boxOf(page.locator('.VPDoc .content-container'))).toMatchObject(column);
       // The footer starts 24px after the sidebar at every width, not after VitePress's centering offset.
-      expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('416px');
+      expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('392px');
     });
   }
 
-  test('at 1280px the sidebar stays 392px wide, the filter input is 194px and Filter settings ends 16px from the edge', async ({
+  test('at 1280px the sidebar stays 368px wide, the filter input is 194px and Filter settings ends 16px from the edge', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     const sidebar = (await page.locator('.VPSidebar').boundingBox())!;
     expect(sidebar.x).toBe(0);
-    expect(sidebar.width).toBe(392);
+    expect(sidebar.width).toBe(368);
     expect((await page.locator('.VPSidebar .nav-filter-input').boundingBox())!.width).toBe(194);
     const settings = (await page.locator('.VPSidebar .filter-settings-button').boundingBox())!;
     expect(settings.width).toBe(40);
     expect(sidebar.width - (settings.x + settings.width)).toBe(16);
     // The page column starts where the sidebar ends.
-    await expect(page.locator('.VPContent')).toHaveCSS('padding-left', '392px');
+    await expect(page.locator('.VPContent')).toHaveCSS('padding-left', '368px');
   });
 
-  // In forced colors the rail reserves a scrollbar gutter and grows by it, into the gap before the list. Headless
-  // Chromium hides scrollbars, so the gutter has no width here: the test checks the reservation and the 32px gap.
+  // In forced colors the rail reserves a scrollbar gutter and grows by it, into the 32px gap before the list. The
+  // test reads the gutter's width from the rail, so it holds whatever that width is (15px in headless Chromium, which
+  // makes the rail 63px): the rail is 48px plus the gutter, the list starts 32px after those 48px, and the gutter
+  // stops short of the list.
   for (const { width, railLeft, paddingLeft } of [
-    { width: 1280, railLeft: 0, paddingLeft: 104 },
-    { width: 1600, railLeft: 0, paddingLeft: 104 },
-    { width: 2560, railLeft: 0, paddingLeft: 104 },
+    { width: 1280, railLeft: 0, paddingLeft: 80 },
+    { width: 1600, railLeft: 0, paddingLeft: 80 },
+    { width: 2560, railLeft: 0, paddingLeft: 80 },
   ]) {
-    test(`in forced colors at ${width}px the list keeps a 32px gap after the rail`, async ({ page }) => {
+    test(`in forced colors at ${width}px the rail is 48px plus its gutter, and the list starts 32px after the 48px`, async ({
+      page,
+    }) => {
       await page.emulateMedia({ forcedColors: 'active' });
       await page.setViewportSize({ width, height: 900 });
       await open(page, { [PREVIEW_KEY]: 'on' });
@@ -563,8 +583,16 @@ test.describe('explorer preview on desktop', () => {
       await expect(rail(page)).toHaveCSS('scrollbar-gutter', 'stable');
       const railBox = (await rail(page).boundingBox())!;
       expect(railBox.x).toBe(railLeft);
+      // What the border box holds beyond the client box and the borders is the gutter.
+      const gutter = await rail(page).evaluate((el) => {
+        const style = getComputedStyle(el);
+        const borders = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+        return (el as HTMLElement).offsetWidth - el.clientWidth - borders;
+      });
+      expect(railBox.width - gutter).toBe(48);
       const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
-      expect(list.x - (railBox.x + 72)).toBe(32);
+      expect(list.x - (railBox.x + railBox.width - gutter)).toBe(32);
+      expect(railBox.x + railBox.width).toBeLessThanOrEqual(list.x);
       expect(list.width).toBe(272);
     });
   }
@@ -620,17 +648,17 @@ test.describe('explorer preview collapse toggle', () => {
     await expect(button).not.toHaveAttribute('title');
     await expect(button.locator('.explorer-rail-label')).toHaveText('Collapse');
     await expect(button.locator('.explorer-rail-icon')).toHaveClass(/glyph-panel-left-close/);
-    expect(await boxOf(button)).toEqual({ x: 3.5, y: 736, width: 64, height: 56 });
+    expect(await boxOf(button)).toEqual({ x: 4, y: 752, width: 40, height: 40 });
     const tops = [];
     for (const name of ['Services', 'Framework', 'Packages', 'Favorites']) {
       tops.push((await boxOf(rail(page).getByRole('button', { name })))!.y);
     }
-    expect(tops).toEqual([72, 130, 188, 246]);
+    expect(tops).toEqual([72, 116, 160, 204]);
     const separator = await rail(page).locator('.explorer-rail-end').evaluate((el) => {
       const style = getComputedStyle(el, '::before');
       return { width: style.width, height: style.height, border: style.borderTopWidth };
     });
-    expect(separator).toEqual({ width: '48px', height: '1px', border: '1px' });
+    expect(separator).toEqual({ width: '32px', height: '1px', border: '1px' });
     // It is not a view: no pressed state.
     await expect(button).not.toHaveAttribute('aria-pressed');
   });
@@ -647,15 +675,15 @@ test.describe('explorer preview collapse toggle', () => {
     await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
     await expect(page.locator('.VPSidebar .nav-filter')).toBeHidden();
     await expect(page.locator('.VPSidebar .api-sidebar')).toBeHidden();
-    expect(await boxOf(rail(page))).toEqual({ x: 0, y: 64, width: 72, height: 736 });
-    expect(await boxOf(toggle(page))).toEqual({ x: 3.5, y: 736, width: 64, height: 56 });
-    expect((await boxOf(page.locator('.VPDoc')))!.x).toBe(72);
-    expect((await boxOf(page.locator('.VPDoc .content-container')))).toMatchObject({ x: 204, width: 688 });
-    expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('96px');
+    expect(await boxOf(rail(page))).toEqual({ x: 0, y: 64, width: 48, height: 736 });
+    expect(await boxOf(toggle(page))).toEqual({ x: 4, y: 752, width: 40, height: 40 });
+    expect((await boxOf(page.locator('.VPDoc')))!.x).toBe(48);
+    expect((await boxOf(page.locator('.VPDoc .content-container')))).toMatchObject({ x: 192, width: 688 });
+    expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('72px');
     await toggle(page).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
     await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
-    expect((await boxOf(page.locator('.VPDoc .content-container')))).toMatchObject({ x: 456, width: 504 });
+    expect((await boxOf(page.locator('.VPDoc .content-container')))).toMatchObject({ x: 432, width: 528 });
   });
 
   // Collapsed, the rail stays at x=0 and the page area starts at its right edge, with the content column centered in
@@ -663,13 +691,13 @@ test.describe('explorer preview collapse toggle', () => {
   for (const [width, x, columnWidth] of [
     [960, null, null],
     [1280, null, null],
-    [1440, 284, 688],
-    [1536, 332, 688],
-    [1600, 364, 688],
-    [1728, 428, 688],
-    [1920, 372, 992],
+    [1440, 272, 688],
+    [1536, 320, 688],
+    [1600, 352, 688],
+    [1728, 416, 688],
+    [1920, 360, 992],
     [2048, null, null],
-    [2560, 692, 992],
+    [2560, 680, 992],
   ] as const) {
     test(`collapsed at ${width}px the rail is at the window edge and the page starts after it`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -678,7 +706,7 @@ test.describe('explorer preview collapse toggle', () => {
       expect(railBox.x).toBe(0);
       expect((await boxOf(page.locator('.VPDoc'))).x).toBe(railBox.x + railBox.width);
       if (x !== null) expect(await boxOf(page.locator('.VPDoc .content-container'))).toMatchObject({ x, width: columnWidth });
-      expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('96px');
+      expect(await page.locator('footer.site-footer').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('72px');
       expect(await page.evaluate(() => !!document.elementFromPoint(2, 400)?.closest('.ExplorerRail'))).toBe(true);
     });
   }
@@ -690,8 +718,8 @@ test.describe('explorer preview collapse toggle', () => {
     const lane = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vp-sidebar-width').trim());
     await toggle(page).click();
     expect(await boxOf(bar)).toEqual(before);
-    expect(lane).toBe('392px');
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vp-sidebar-width').trim())).toBe('392px');
+    expect(lane).toBe('368px');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vp-sidebar-width').trim())).toBe('368px');
   });
 
   test('the collapsed state survives a reload and the head script sets the attribute before hydration', async ({ page }) => {
@@ -730,7 +758,7 @@ test.describe('explorer preview collapse toggle', () => {
     expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
   });
 
-  test('pressing a view while collapsed expands the list, selects the view and keeps focus on that button', async ({
+  test('pressing a view while collapsed expands the list and selects it; pressing the selected view again collapses it, keeping focus', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
@@ -745,10 +773,54 @@ test.describe('explorer preview collapse toggle', () => {
     await framework.click();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
     await expect(framework).toHaveAttribute('aria-pressed', 'true');
-    // Pressed expanded, it changes nothing.
+    // Pressed expanded, the selected view collapses the list and keeps focus.
+    await framework.click();
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
+    await expect(framework).toHaveAttribute('aria-pressed', 'true');
+    await expect(framework).toBeFocused();
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+    // The selected view button reports the list state itself; the others carry no aria-expanded.
+    await expect(framework).toHaveAttribute('aria-expanded', 'false');
+    await expect(rail(page).getByRole('button', { name: 'Services' })).not.toHaveAttribute('aria-expanded');
+  });
+
+  test('pressing the selected view while the list is shown collapses it, by mouse, Enter and Space', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    for (const name of ['Services', 'Framework', 'Packages', 'Favorites']) {
+      for (const how of ['click', 'Enter', 'Space'] as const) {
+        const button = rail(page).getByRole('button', { name });
+        // Expand on this view: a press while collapsed expands and selects it.
+        if ((await page.locator('html').getAttribute('data-explorer-collapsed')) === 'on') await button.click();
+        else if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+        await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect(button).toHaveAttribute('aria-expanded', 'true');
+        if (how === 'click') {await button.click();} else {
+          await button.focus();
+          await page.keyboard.press(how);
+        }
+        await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect(button).toHaveAttribute('aria-expanded', 'false');
+        await expect(button).toBeFocused();
+      }
+    }
+  });
+
+  test('pressing a view that is not selected while the list is shown only switches the view', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const services = rail(page).getByRole('button', { name: 'Services' });
+    const framework = rail(page).getByRole('button', { name: 'Framework' });
+    // Services is the default view, so it is selected without a press.
+    await expect(services).toHaveAttribute('aria-pressed', 'true');
     await framework.click();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
     await expect(framework).toHaveAttribute('aria-pressed', 'true');
+    await expect(services).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
   });
 
   test('Tab goes through the four views, then the toggle, then the page; collapsed, no list control takes focus', async ({
@@ -851,8 +923,8 @@ test.describe('explorer preview collapse toggle', () => {
       const offset = (await boxOf(outline)).x - (await boxOf(doc)).x;
       await toggle(page).click();
       await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
-      expect((await boxOf(doc)).x).toBe(72);
-      expect((await boxOf(outline)).x - 72).toBe(offset);
+      expect((await boxOf(doc)).x).toBe(48);
+      expect((await boxOf(outline)).x - 48).toBe(offset);
     });
   }
 });
@@ -890,6 +962,22 @@ test.describe('explorer preview on a phone', () => {
       'Queue · SQS',
       'Topic · SNS',
     ]);
+  });
+
+  test('pressing the selected view in the drawer folds the rail and writes no collapsed value', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const views = page.getByRole('button', { name: /^Views/ });
+    await views.click();
+    const services = rail(page).getByRole('button', { name: 'Services' });
+    await expect(services).toHaveAttribute('aria-pressed', 'true');
+    // In the drawer the view buttons do not control the list column, so none carries aria-expanded.
+    await expect(services).not.toHaveAttribute('aria-expanded');
+    await services.click();
+    await expect(rail(page)).toBeHidden();
+    await expect(views).toBeFocused();
+    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBeNull();
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
   });
 
   test('Escape and a tap on the scrim fold the rail', async ({ page }) => {
@@ -1601,8 +1689,8 @@ test.describe('explorer preview Services view', () => {
     await expect(rail(page).getByRole('button')).toHaveText(['Services', 'Framework', 'Packages', 'Favorites', 'Collapse']);
     await expect(services).toHaveAttribute('aria-pressed', 'false');
     const box = await services.boundingBox();
-    expect(box!.width).toBe(64);
-    expect(box!.height).toBe(56);
+    expect(box!.width).toBe(40);
+    expect(box!.height).toBe(40);
     // Each rail glyph is a lucide icon, inlined as a mask like the other glyphs.
     await expect(services.locator('.glyph')).toHaveClass(/glyph-services/);
     expect(await glyphIcon(services.locator('.glyph'))).toBe('layout-grid');
@@ -1768,7 +1856,7 @@ test.describe('explorer preview Services view', () => {
     await expect(locate(page)).not.toHaveAttribute('aria-describedby', /.*/);
     await expect(locate(page)).toHaveCSS('cursor', 'pointer');
     await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('opacity', '1');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
     await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
     await locate(page).click();
     // The switch is a normal one: the rail button is selected, the choice is stored, and the page's row is selected
@@ -1813,7 +1901,7 @@ test.describe('explorer preview Services view', () => {
     await page.locator('.VPNavBar .settings-trigger').click();
     await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
     await expect(locate(page)).not.toHaveAttribute('aria-disabled', /.*/);
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
   });
 
   test('Locate current page shows a row the Filter settings hide, tagged Filtered out, and changes no setting', async ({
@@ -1841,7 +1929,7 @@ test.describe('explorer preview Services view', () => {
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
     await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
   });
 
   test('Locate current page is offered with one typed character and withheld from two', async ({ page }) => {
@@ -1986,7 +2074,7 @@ test.describe('explorer preview Services view with touch', () => {
     await expect(locate).not.toHaveAttribute('aria-disabled', /.*/);
     await locate.tap();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
   });
 });
 
@@ -2012,7 +2100,7 @@ test.describe('explorer preview Services view on a phone', () => {
     const row = page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active');
     await expect(row).toHaveAttribute('aria-current', 'page');
     await expect(row).toBeFocused();
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
   });
 
   test('the Views button reads Services, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
@@ -2087,18 +2175,12 @@ test.describe('explorer preview Framework view', () => {
     const framework = rail(page).getByRole('button', { name: 'Framework' });
     await expect(framework).toHaveAttribute('aria-pressed', 'false');
     const box = (await framework.boundingBox())!;
-    expect(box.width).toBe(64);
-    expect(box.height).toBe(56);
+    expect(box.width).toBe(40);
+    expect(box.height).toBe(40);
     await expect(framework.locator('.glyph')).toHaveClass(/glyph-framework/);
     expect(await glyphIcon(framework.locator('.glyph'))).toBe('layers');
-    // The label fits on one line inside the button, and the focus ring draws outside the button, so it clears
-    // the label too.
-    const label = framework.locator('.explorer-rail-label');
-    await expect(label).toHaveCSS('white-space', 'nowrap');
-    const labelBox = (await label.boundingBox())!;
-    expect(labelBox.x).toBeGreaterThanOrEqual(box.x);
-    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
-    expect(labelBox.height).toBeLessThan(20);
+    // The focus ring draws outside the button. From 960px the label is the button's clipped accessible name, so
+    // nothing of it is painted for the ring to clear.
     await framework.focus();
     await expect(framework).toBeFocused();
     const ring = await framework.evaluate((el) => {
@@ -2106,26 +2188,17 @@ test.describe('explorer preview Framework view', () => {
       return { width: style.outlineWidth, offset: style.outlineOffset };
     });
     expect(ring).toEqual({ width: '2px', offset: '0px' });
-    // With the ring outside the box, its inner edge is the button's edge: the label clears it on both sides.
-    expect(labelBox.x).toBeGreaterThanOrEqual(box.x);
-    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
 
     await framework.click();
     await expect(framework).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('framework');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'framework');
-    // The selected label is bold, so wider: it still fits inside the button, and the marker sits left of the
-    // button, clear of it.
-    await expect(label).toHaveCSS('font-weight', '700');
-    const selectedLabel = (await label.boundingBox())!;
-    expect(selectedLabel.x).toBeGreaterThanOrEqual(box.x);
-    expect(selectedLabel.x + selectedLabel.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+    // The marker sits left of the button, clear of it.
     const marker = await framework.evaluate((el) => {
       const style = getComputedStyle(el, '::before');
       return { left: style.left, width: style.width };
     });
     expect(marker).toEqual({ left: '-3px', width: '3px' });
-    expect(box.x).toBeLessThanOrEqual(selectedLabel.x);
 
     // The filter and Locate stay; the preview-off tree's section titles are gone; no letter row, no index.
     await expect(page.getByRole('textbox', { name: 'Filter navigation in the sidebar' })).toBeVisible();
@@ -2310,7 +2383,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(live).not.toHaveAttribute('aria-disabled');
     await expect(live).not.toHaveAttribute('aria-describedby');
     await expect(live).toHaveCSS('cursor', 'pointer');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
     await live.click();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'false');
@@ -3167,7 +3240,7 @@ test.describe('explorer preview Framework view', () => {
     // The failed chunk holds the page's Packages row too: the control stays live, with no tooltip, and Locate stays
     // in Framework and says nothing.
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
     const ended = page.waitForEvent('requestfailed', (request) => /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/.test(request.url()));
     await locate(page).click();
     await ended;
@@ -3425,8 +3498,8 @@ test.describe('explorer preview Packages view', () => {
     const button = rail(page).getByRole('button', { name: 'Packages' });
     await expect(button).toHaveAttribute('aria-pressed', 'false');
     const box = (await button.boundingBox())!;
-    expect(box.width).toBe(64);
-    expect(box.height).toBe(56);
+    expect(box.width).toBe(40);
+    expect(box.height).toBe(40);
     await expect(button.locator('.glyph')).toHaveClass(/glyph-packages/);
     expect(await glyphIcon(button.locator('.glyph'))).toBe('box');
 
@@ -3956,7 +4029,7 @@ test.describe('explorer preview Packages view', () => {
     await dismissConsent(page);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
     await expect(locate(page)).not.toHaveAttribute('aria-describedby');
-    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
+    await expect(tooltips(page)).toHaveCount(0);
     await locate(page).click();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);
@@ -4082,10 +4155,10 @@ test.describe('explorer preview Packages view on a phone', () => {
 });
 
 test.describe('explorer rail on a short viewport', () => {
-  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). Four
-  // 56px buttons need 246px, so both fit without the shrink; below 400px of height they are 46px and need 206px,
-  // which is what lets them fit 384x216 (a 1920x1080 screen at 500% zoom). Favorites then ends at 198px, so 160px
-  // of height clips it.
+  // 320x256 is a 1280x1024 screen at 400% zoom; 1280x320 a short desktop window (256px under the navbar). In the
+  // drawer, four 56px buttons need 246px; below 400px of height they are 46px and need 206px, which is what lets
+  // them fit 384x216 (a 1920x1080 screen at 500% zoom). Favorites then ends at 198px, so 160px of height clips it.
+  // The desktop rail's 40px buttons need 245px with the collapse toggle, at any height.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {
@@ -4108,27 +4181,27 @@ test.describe('explorer rail on a short viewport', () => {
       await expect(buttons).toHaveCount(4);
       for (const button of await buttons.all()) {
         const box = (await button.boundingBox())!;
-        expect(box.height).toBeGreaterThanOrEqual(44);
+        // From 960px a button is 40px with a 44px hit area; in the drawer the button itself is the target.
+        const reach = await button.evaluate((el) => -2 * Number.parseFloat(getComputedStyle(el, '::after').top) || 0);
+        expect(box.height + (viewport.width < 960 ? 0 : reach)).toBeGreaterThanOrEqual(44);
         expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       }
-      // The toggle needs 63px more, so on a desktop viewport this short the rail scrolls to reach it; on a phone it
-      // is not shown and the four views are all the rail holds.
-      if (viewport.width < 960) {
-        const fit = await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight);
-        expect(fit).toBe(true);
-      }
+      // The desktop rail's 40px buttons leave room for the toggle too; on a phone it is not shown and the four views
+      // are all the rail holds.
+      const fit = await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight);
+      expect(fit).toBe(true);
     });
   }
 
-  test('at 1280x333 the desktop rail with the collapse toggle fits without scrolling', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 333 });
+  test('at 1280x309 the desktop rail with the collapse toggle fits without scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 309 });
     await showRail(page, 1280);
-    await expect(toggle(page)).toHaveCSS('height', '46px');
+    await expect(toggle(page)).toHaveCSS('height', '40px');
     expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
   });
 
-  test('at 1280x332 the desktop rail with the collapse toggle scrolls', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 332 });
+  test('at 1280x308 the desktop rail with the collapse toggle scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 308 });
     await showRail(page, 1280);
     expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   });

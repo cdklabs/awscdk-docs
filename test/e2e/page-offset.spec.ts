@@ -152,8 +152,8 @@ test.describe('fixed layout under a page push', () => {
   for (const { width, push } of [
     { width: 1280, push: 300 }, // 980px bar: 960-1023px tier
     { width: 1580, push: 550 }, // 1030px bar: 1024-1099px tier
-    { width: 1500, push: 380 }, // 1120px bar: badge drop with the preview on
-    { width: 1580, push: 290 }, // 1290px bar: 1280-1295px tab padding
+    { width: 1500, push: 395 }, // 1105px bar: badge drop with the preview on (1100-1111px)
+    { width: 1580, push: 290 }, // 1290px bar: 1280-1439px tier
     { width: 1900, push: 300 },
     { width: 2200, push: 500 },
     { width: 2560, push: 300 },
