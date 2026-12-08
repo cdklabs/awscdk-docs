@@ -32,8 +32,8 @@ interface Kind {
 
 const KINDS: readonly Kind[] = [
   { name: 'a type page', path: QUEUE_PAGE, chips: true, outline: true, explorer: true },
-  { name: 'a module overview', path: SQS_OVERVIEW_PAGE, chips: true, outline: false, explorer: true },
-  { name: 'a package overview', path: CORE_OVERVIEW_PAGE, chips: true, outline: false, explorer: true },
+  { name: 'a module overview', path: SQS_OVERVIEW_PAGE, chips: true, outline: true, explorer: true },
+  { name: 'a package overview', path: CORE_OVERVIEW_PAGE, chips: true, outline: true, explorer: true },
   { name: 'the API reference overview', path: API_OVERVIEW, chips: false, outline: true, explorer: true },
   { name: 'the historical construct library address', path: CONSTRUCT_LIBRARY_PAGE, chips: false, outline: true, explorer: true },
   { name: 'Agent Skills', path: SKILLS_PAGE, chips: false, outline: true, explorer: false },
@@ -127,6 +127,7 @@ test.describe('the page frame at 1280px', () => {
           expect(await entries.count()).toBeGreaterThan(0);
         } else {
           await expect(page.locator('.focus-mode-aside')).toBeVisible();
+          await expect(entries).toHaveCount(0);
         }
       });
 
@@ -201,6 +202,50 @@ test.describe('a page without the Explorer', () => {
     await expect(page.locator('.focus-mode-strip')).toBeVisible();
     expect((await edges(page, '.focus-mode-strip')).height).toBe(40);
     await expect(page.locator('.focus-mode-aside')).toBeHidden();
+  });
+
+  for (const [name, path] of [
+    ['Agent Skills', SKILLS_PAGE],
+    ['API Stability', STABILITY_PAGE],
+    ['AWS CDK Versions', VERSIONS_PAGE],
+  ] as const) {
+    test(`${name} on a phone has no sideways scroll, keeps the row controls in the window and the strip pinned`, async ({
+      page,
+    }) => {
+      await open(page, path, 375);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+      await expect(page.locator('.focus-mode-strip')).toBeVisible();
+      for (const selector of ['.type-header-row .favorite-star-button', '.type-header-row .copy-markdown']) {
+        const box = await edges(page, selector);
+        expect(box.left, selector).toBeGreaterThanOrEqual(0);
+        expect(box.right, selector).toBeLessThanOrEqual(375);
+      }
+      await page.getByRole('switch', { name: 'Focus mode' }).locator('visible=true').click();
+      await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+      await page.mouse.wheel(0, 1500);
+      await expect(page.locator('.focus-mode-strip')).toBeInViewport();
+    });
+  }
+});
+
+test.describe('search and a starred page outside the API reference', () => {
+  test('a starred Agent Skills page is the first result of a search that also matches other pages', async ({ page }) => {
+    const first = async () => {
+      await page.goto(QUEUE_PAGE);
+      await page.locator('.blog-search button').click();
+      // `aws` matches Agent Skills and many pages that rank above it.
+      await page.locator('#search-input').fill('aws');
+      // Result items carry their page route in data-value, with the matched section's anchor.
+      const result = page.locator('.search-dialog [data-value^="/"]').first();
+      await expect(result).toBeVisible({ timeout: 15_000 });
+      return (await result.getAttribute('data-value'))?.split('#')[0];
+    };
+    // Without the star another page ranks first, so the order below is the star's doing.
+    expect(await first()).not.toBe(SKILLS_PAGE);
+    await page.evaluate(() => {
+      window.localStorage.setItem('cdk-docs:favourites', JSON.stringify([{ path: '/skills', title: 'Agent Skills' }]));
+    });
+    expect(await first()).toBe(SKILLS_PAGE);
   });
 });
 

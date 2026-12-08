@@ -135,6 +135,9 @@ export const REPRESENTATIVE_PAGES = [
   // its own.
   DEPRECATED_TYPE_PAGE,
   EXPERIMENTAL_TYPE_PAGE,
+  // A page with the page frame and no Explorer: the header row and the Focus mode switch without a sidebar, and
+  // the emptiest outline, since this page lists no headings.
+  VERSIONS_PAGE,
 ] as const;
 
 // Severities that FAIL the accessibility gate. Moderate and minor
