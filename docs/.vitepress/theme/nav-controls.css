@@ -833,8 +833,9 @@
 /* When something pushes the page right (see page-offset.css), the top bar is narrower than the window, but the
  * media queries above still read the window width. These container queries repeat the width-dependent top bar rules
  * against the bar itself. They apply once the bar is at least 24px narrower than `100vw`, which includes the page
- * scrollbar: once push plus scrollbar width reaches 24px. The scrollbar is at most 17px, so with no push they never
- * match and only the media queries above apply. Each block names the media-query block it mirrors; change them
+ * scrollbar: once push plus scrollbar width reaches 24px. This assumes a classic scrollbar under 24px (17px is the
+ * usual width of a classic scrollbar on Windows at 100% zoom; it is not measured or tested here). With such a
+ * scrollbar and no push they never match and only the media queries above apply. Each block names the media-query block it mirrors; change them
  * together (test/topbar-container.test.ts checks the compaction tiers and `--bar-max`; test/e2e/page-offset.spec.ts
  * checks the title lane).
  *

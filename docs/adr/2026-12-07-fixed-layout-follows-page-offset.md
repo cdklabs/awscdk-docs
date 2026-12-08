@@ -34,8 +34,10 @@ true with no push.
   `nav-controls.css` repeats the width-dependent top bar rules as container queries: the centering inset and title lane
   (with `--bar-max` for `--vp-layout-max-width`, 1440px and 1920px), and each compaction step. Every container query is
   gated by `width <= calc(100vw - 24px)`. `100vw` includes the page scrollbar, so the container rules apply once the
-  push plus the scrollbar width reaches 24px. The scrollbar is at most 17px, so with no push the gate never matches and
-  the media queries alone apply, exactly as before. The anchoring applies at any push.
+  push plus the scrollbar width reaches 24px. This rests on an untested assumption: that a classic scrollbar is under
+  24px. 17px is the usual width on Windows at 100% zoom; other platforms, zoom levels and custom scrollbars were not
+  measured, and the headless browser tests run with no scrollbar width. On platforms whose classic scrollbar is under 24px the
+  gate never matches with no push and the media queries alone apply, as before. The anchoring applies at any push.
 
 ## Alternatives rejected
 
