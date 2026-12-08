@@ -17,7 +17,9 @@ reach, and a reader picked between one tree that held everything and three lists
 
 ## Decision
 
-The `API` button leaves the rail, which now reads Services, Framework, Packages, Favorites. The sidebar with the preview
+The `API` button leaves the rail, which now reads Services, Framework, Packages, Favorites. *Superseded for the
+order — see [rail order](./2026-12-07-explorer-rail-order.md): Favorites, a divider, Services, Framework,
+Packages.* The sidebar with the preview
 off does not change: it is the same tree, filter, folds and Favorites section, grouped by service or by package as the
 navigation style setting says.
 
@@ -26,7 +28,9 @@ navigation style setting says.
   `API`. The `glyph-api` class is gone with it; nothing else used it.
 - **Default.** `DEFAULT_EXPLORER_VIEW` is `services`. Services is first in the rail and holds 29,140 of the 29,741
   pages, so Locate current page works on almost every page a reader arrives on, and it is the view built for the way
-  most readers look for a construct: by AWS service. Turning the preview on starts in Services and stores `services`.
+  most readers look for a construct: by AWS service. *Superseded for the order — see
+  [rail order](./2026-12-07-explorer-rail-order.md): Favorites is first in the rail; Services stays the default, as
+  the first of the views that browse the library.* Turning the preview on starts in Services and stores `services`.
 - **Stored values.** A stored `cdk-docs-explorer-view` of `api`, or any value not in the list, shows Services. The
   stored value is not rewritten on load; the next view the reader picks replaces it. The head script in `config.mts`
   lists the four values by hand and falls back to `services`, so a reload with a stored `api` paints the Services view
@@ -34,7 +38,9 @@ navigation style setting says.
 - **Phones.** Below 960px the Views button shows the selected view's glyph and label as before; the unfolded rail lists
   the four views, with Services first and Favorites last for the Tab wrap. Four 56px buttons need 246px; below 400px of
   viewport height they are 46px and need 206px, and a viewport shorter still scrolls the rail as the Packages view ADR
-  describes.
+  describes. *Superseded for the order and the heights — see [rail order](./2026-12-07-explorer-rail-order.md):
+  Favorites is first and Packages last for the Tab wrap, and with the divider under Favorites the drawer's rail needs
+  261px, or 213px below 400px of viewport height.*
 
 ## Consequences
 

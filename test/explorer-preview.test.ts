@@ -85,13 +85,13 @@ describe('explorer preview state', () => {
     expect(attributes['data-explorer-view']).toBe('framework');
   });
 
-  test('the rail reads Services, Framework, Packages, Favorites, each with a label and a glyph', async () => {
+  test('the rail reads Favorites, Services, Framework, Packages, each with a label and a glyph', async () => {
     const mod = await import('../docs/.vitepress/theme/explorer-preview.js');
     expect(mod.EXPLORER_VIEWS.map((view) => view.value)).toEqual([
+      'favorites',
       'services',
       'framework',
       'packages',
-      'favorites',
     ]);
     const framework = mod.EXPLORER_VIEWS.find((view) => view.value === 'framework')!;
     expect(framework.label).toBe('Framework');

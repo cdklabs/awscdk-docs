@@ -3,7 +3,7 @@ import { QUEUE_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
-const VIEWS = ['Services', 'Framework', 'Packages', 'Favorites'];
+const VIEWS = ['Favorites', 'Services', 'Framework', 'Packages'];
 
 async function open(page: Page) {
   await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
@@ -75,7 +75,8 @@ test.describe('explorer rail from 960px: icons only', () => {
       expect(label.width).toBeLessThanOrEqual(1);
       expect(label.height).toBeLessThanOrEqual(1);
     }
-    expect(tops).toEqual([72, 116, 160, 204]);
+    // Favorites, then the divider's 17px, then the other three 44px apart.
+    expect(tops).toEqual([72, 129, 173, 217]);
     await expect(view(page, 'Services')).toHaveAttribute('aria-pressed', 'true');
     await expect(view(page, 'Framework')).toHaveAttribute('aria-pressed', 'false');
 
@@ -426,7 +427,7 @@ test.describe('explorer rail from 960px: icons only', () => {
   });
 
   test('a focus tooltip sits beside a button that focus scrolled into view', async ({ page }) => {
-    // The rail is 236px high here and needs 245px, so the toggle starts partly below its edge.
+    // The rail is 236px high here and needs 250px, so the toggle starts partly below its edge.
     await page.setViewportSize({ width: 1280, height: 300 });
     await open(page);
     expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);

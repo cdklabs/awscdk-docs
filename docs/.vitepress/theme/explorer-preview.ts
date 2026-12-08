@@ -22,13 +22,14 @@ export type ExplorerView = 'services' | 'framework' | 'packages' | 'favorites';
 
 /**
  * The views in rail order, each with the text and the glyph class the rail and the phone Views button show. The
- * one table both components read, so a new or renamed view changes in one place.
+ * one table both components read, so a new or renamed view changes in one place. Favorites, the reader's own
+ * list, comes first; the rail draws a divider between it and the views that browse the library.
  */
 export const EXPLORER_VIEWS: readonly { readonly value: ExplorerView; readonly label: string; readonly glyph: string }[] = [
+  { value: 'favorites', label: 'Favorites', glyph: 'glyph-star' },
   { value: 'services', label: 'Services', glyph: 'glyph-services' },
   { value: 'framework', label: 'Framework', glyph: 'glyph-framework' },
   { value: 'packages', label: 'Packages', glyph: 'glyph-packages' },
-  { value: 'favorites', label: 'Favorites', glyph: 'glyph-star' },
 ];
 
 /** localStorage key holding the switch; also hard-coded in config.mts's bootstrap script. */
@@ -44,8 +45,9 @@ const EXPLORER_COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
 const DEFAULT_EXPLORER_PREVIEW: ExplorerPreview = 'off';
 
 /**
- * The view shown first, and after a stored value is missing or unknown. Services is first in the rail and holds
- * almost every page, so Locate current page works on almost every page a reader arrives on.
+ * The view shown first, and after a stored value is missing or unknown. Services is the first of the views that
+ * browse the library and holds almost every page, so Locate current page works on almost every page a reader
+ * arrives on. Favorites is first in the rail, and it is empty for a reader who never starred a page.
  */
 export const DEFAULT_EXPLORER_VIEW: ExplorerView = 'services';
 
