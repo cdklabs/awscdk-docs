@@ -89,8 +89,8 @@ const theme: Theme = {
         ]),
       ],
       "doc-before": () => [h(FavoriteStar), h(CopyMarkdown)],
-      // The Focus mode switch of a type page: a strip under the "On this page" bar below 1280px, and a row above
-      // the outline from 1280px.
+      // The Focus mode switch of a page with a chip row: a strip under the "On this page" bar below 1280px, and a
+      // row above the outline from 1280px.
       "doc-top": () => h(FocusModeSwitch, { placement: "strip" }),
       "aside-outline-before": () => h(FocusModeSwitch, { placement: "aside" }),
       "doc-after": () => h(PageFooterLinks),

@@ -279,6 +279,26 @@ test.describe('focus mode on a desktop', () => {
     await expect(page.locator('.VPNav')).toBeVisible();
   });
 
+  test('a missing page turns focus mode off and shows the top bar', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    await focusSwitch(page).click();
+    await page.evaluate(() => {
+      const link = document.createElement('a');
+      link.href = new URL('no-such-page.html', window.location.href).pathname;
+      link.id = 'to-missing';
+      link.textContent = 'Missing';
+      document.querySelector('.vp-doc')!.prepend(link);
+      (window as unknown as { samePage: boolean }).samePage = true;
+    });
+    await page.locator('#to-missing').click();
+    await expect(page.locator('#to-missing')).toHaveCount(0);
+    // The router swapped in its not-found page; a full load would have turned focus mode off by itself.
+    expect(await page.evaluate(() => (window as unknown as { samePage?: boolean }).samePage)).toBe(true);
+    await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode', 'on');
+    await expect(page.locator('.VPNav')).toBeVisible();
+  });
+
   test('on a page with no chip row the switch keeps focus when it turns focus mode off', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);
@@ -355,6 +375,30 @@ test.describe('focus mode below 1280px', () => {
       else expect(strip.y + strip.height).toBeLessThanOrEqual(0);
     });
   }
+
+  test('at 600px in focus mode a link reached with Tab is not hidden under the strip', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 800 });
+    await open(page);
+    await focusSwitch(page).click();
+    // Two links in a row in the middle of the content: focus the first, put the second just under the bar.
+    await page.evaluate(() => {
+      const box = document.createElement('p');
+      box.innerHTML = '<a href="#a" id="tab-from">From</a> <a href="#b" id="tab-to">To</a>';
+      document.querySelectorAll('.vp-doc h2')[1]!.after(box);
+    });
+    await page.locator('#tab-from').evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+    const bar = await boxOf(page.locator('.VPLocalNav'));
+    await page.evaluate((y) => {
+      const to = document.getElementById('tab-to')!;
+      window.scrollBy(0, to.getBoundingClientRect().top - y);
+    }, bar.y + bar.height + 8);
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#tab-to')).toBeFocused();
+    await page.waitForTimeout(300);
+    const strip = await boxOf(page.locator('.focus-mode-strip'));
+    const to = await boxOf(page.locator('#tab-to'));
+    expect(to.y).toBeGreaterThanOrEqual(strip.y + strip.height);
+  });
 
   test('in focus mode the "On this page" bar and the strip move to the top of the window', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 800 });

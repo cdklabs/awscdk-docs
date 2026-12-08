@@ -123,6 +123,11 @@
     top: 68px;
     z-index: 19;
   }
+
+  /* Keep a control that gets keyboard focus out from under the bar and the strip (WCAG 2.4.11). */
+  html[data-focus-mode="on"] {
+    scroll-padding-top: calc(68px + 40px);
+  }
 }
 
 @media (min-width: 1280px) {

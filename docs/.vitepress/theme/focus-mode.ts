@@ -1,4 +1,4 @@
-// Focus mode: a reading layout for type pages that hides the top bar and the footer and collapses the Explorer list
+// Focus mode: a reading layout for doc pages that hides the top bar and the footer and collapses the Explorer list
 // to its rail. `html[data-focus-mode="on"]` carries it, and every CSS rule for it keys on that attribute.
 //
 // The state lives in memory only. It survives client-side navigation, and a reload turns it off. While it is on, the
