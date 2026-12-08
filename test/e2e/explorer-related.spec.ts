@@ -386,6 +386,71 @@ test.describe('explorer related view from 960px', () => {
     await expect(root).toHaveText('');
     await expect(list(page)).not.toContainText('No matching entries');
   });
+
+  test('two rows that share a name under one sub-heading show their namespace after the name', async ({ page }) => {
+    const items = ['aws-cdk-lib.aws_lambda_destinations', 'aws-cdk-lib.aws_s3_notifications'].map((note) => ({
+      text: 'SqsDestination', link: `/v2/docs/${note}.SqsDestination`, note,
+    }));
+    await page.route('**/api-sidebar/related/**', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        'aws-cdk-lib.aws_sqs.Queue': { name: 'Queue', namespace: 'aws-cdk-lib.aws_sqs', works: [{ text: 'Lambda', items }] },
+      }),
+    }));
+    await open(page);
+    await expect(fold(page, 'Lambda, 2 types')).toHaveAttribute('aria-expanded', 'true');
+    expect(await list(page).locator('.api-sidebar-link .api-sidebar-note').allInnerTexts()).toEqual(
+      items.map((item) => item.note),
+    );
+    // The namespace follows the name inside the row's link: the two in document order.
+    expect(
+      await list(page).locator('.api-sidebar-link').evaluateAll((links) =>
+        links.map((link) =>
+          [...link.querySelectorAll('.api-sidebar-name, .api-sidebar-note')].map((el) =>
+            el.classList.contains('api-sidebar-note') ? 'note' : 'name',
+          ),
+        ),
+      ),
+    ).toEqual([['name', 'note'], ['name', 'note']]);
+  });
+
+  test('a changed Show helper types is not counted on the settings button in Related, and is in Services', async ({
+    page,
+  }) => {
+    await open(page, QUEUE_PAGE, { helperTypes: true });
+    await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
+    const button = page.locator('.VPSidebar').getByRole('button', { name: /^Filter settings/ });
+    await expect(button).toHaveAccessibleName('Filter settings');
+    await button.click();
+    await expect(page.locator('#filter-settings-menu .filter-settings-summary')).toHaveText('All defaults');
+    await page.keyboard.press('Escape');
+    await rail(page).getByRole('button', { name: 'Services', exact: true }).click();
+    await expect(button).toHaveAccessibleName('Filter settings, 1 changed');
+  });
+
+  test('a view switch while a module\'s file is on its way does not download it again', async ({ page }) => {
+    const requested: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api-sidebar/related/')) requested.push(request.url());
+    });
+    const held: (() => void)[] = [];
+    await page.route('**/api-sidebar/related/**', async (route) => {
+      await new Promise<void>((resolve) => held.push(resolve));
+      await route.fallback();
+    });
+    await open(page);
+    await expect(line(page)).toHaveText('Loading…');
+    await rail(page).getByRole('button', { name: 'Services', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: 'Services', exact: true })).toBeVisible();
+    await rail(page).getByRole('button', { name: 'Related', exact: true }).click();
+    await expect(line(page)).toHaveText('Loading…');
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    await page.unroute('**/api-sidebar/related/**');
+    for (const release of held) release();
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
+    expect(requested).toHaveLength(1);
+  });
 });
 
 test.describe('explorer related view below 960px', () => {

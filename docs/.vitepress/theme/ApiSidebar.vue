@@ -139,7 +139,7 @@ const mounted = ref(false);
 const servicesView = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "services",
 );
-// The three list views show what the Filter settings keep (explorer-filter-settings.ts); read before the first
+// The four list views show what the Filter settings keep (explorer-filter-settings.ts); read before the first
 // list renders, so a reload shows no row the settings hide.
 initFilterSettings();
 function listUnderSettings(nodes: ApiSidebarNode[]): ApiSidebarNode[] {
@@ -183,6 +183,23 @@ const relatedView = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "related",
 );
 const relatedFiles = new Map<string, Record<string, RelatedPage>>();
+// The fetch of a module's file while it is on its way, so a page change or a view switch during it does not
+// download the file again. A failed fetch is dropped, so Try again and the next page ask anew.
+const relatedFetches = new Map<string, Promise<Record<string, RelatedPage>>>();
+function relatedFile(module: string): Promise<Record<string, RelatedPage>> {
+  let pending = relatedFetches.get(module);
+  if (!pending) {
+    pending = fetch(withBase(relatedAsset(module, theme.value.buildId ?? ""))).then((response) => {
+      // A module with no class, interface or struct page has no file.
+      if (response.status === 404) return {};
+      if (!response.ok) throw new Error(`related types: ${response.status}`);
+      return response.json() as Promise<Record<string, RelatedPage>>;
+    });
+    pending.catch(() => relatedFetches.delete(module));
+    relatedFetches.set(module, pending);
+  }
+  return pending;
+}
 // The page the view is on: its id, whether its module's file is here, and its entry (absent for a page that is
 // not a class, interface or struct).
 const relatedState = shallowRef<{ id: string; status: "loading" | "failed" | "ready"; page?: RelatedPage }>({
@@ -207,22 +224,15 @@ function loadRelated() {
   }
   relatedState.value = { id, status: "loading" };
   const current = () => relatedView.value && rowPageId(activePath.value) === id;
-  fetch(withBase(relatedAsset(module!, theme.value.buildId ?? "")))
-    .then((response) => {
-      // A module with no class, interface or struct page has no file.
-      if (response.status === 404) return {};
-      if (!response.ok) throw new Error(`related types: ${response.status}`);
-      return response.json() as Promise<Record<string, RelatedPage>>;
-    })
-    .then(
-      (pages) => {
-        relatedFiles.set(module!, pages);
-        if (current()) relatedState.value = { id, status: "ready", page: pages[id] };
-      },
-      () => {
-        if (current()) relatedState.value = { id, status: "failed" };
-      },
-    );
+  relatedFile(module!).then(
+    (pages) => {
+      relatedFiles.set(module!, pages);
+      if (current()) relatedState.value = { id, status: "ready", page: pages[id] };
+    },
+    () => {
+      if (current()) relatedState.value = { id, status: "failed" };
+    },
+  );
 }
 // A retry from the view's failure line. The line goes back to `Loading…` at once, which takes the retry button
 // away, so focus moves to the line itself, which stays mounted. When the fetch settles and focus is still there,
@@ -264,9 +274,10 @@ const tree = computed(() => {
 // The style whose open set and stores the showing tree uses. The Services
 // view keys its services at the root (`S3`), the Framework view its libraries
 // (`AWS CDK Library` › `Core`), the Packages view its packages (`aws-cdk-lib` ›
-// `Modules` › `aws_s3`) and the preview-off tree keys them under `Framework` and
-// `Services`, so all four live in the service style's store without a clash,
-// and the package style never applies to the list views.
+// `Modules` › `aws_s3`), the Related view its groups (`related:works`,
+// `related:works:Lambda`) and the preview-off tree keys them under `Framework`
+// and `Services`, so all five live in the service style's store without a
+// clash, and the package style never applies to the list views.
 const styleKey = computed<NavStyle>(() => (listView.value ? "service" : navStyle.value));
 const status = ref<"idle" | "loading" | "ready" | "error">("idle");
 // One open set per style: the two trees share no group keys, and a reader

@@ -39,7 +39,13 @@ const menuEl = ref<HTMLElement | null>(null);
 const rootEl = ref<HTMLElement | null>(null);
 const phone = ref(false);
 const open = computed(() => filterSettingsMenu.value.open);
-const changed = computed(() => changedSettings(filterSettings.value).length);
+// Counts the settings the menu shows: a changed Show helper types has no row in the Related view, so it is not
+// counted there.
+const changed = computed(
+  () =>
+    changedSettings(filterSettings.value).filter((key) => key !== "helperTypes" || explorerView.value !== "related")
+      .length,
+);
 const buttonName = computed(() => (changed.value > 0 ? `Filter settings, ${changed.value} changed` : "Filter settings"));
 const menuId = "filter-settings-menu";
 const titleId = "filter-settings-title";

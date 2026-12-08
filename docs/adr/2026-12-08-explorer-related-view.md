@@ -55,7 +55,8 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   shown, since the page is not a row of its own list.
 - **Filter settings.** Constructs, Show deprecated and Show experimental apply as in the other views. Show
   helper types does not: these rows carry no helper mark, and its row is not in the menu while the view is
-  open. Hidden rows are not counted.
+  open. A changed Show helper types is not counted on the settings button or in the menu there, so the count
+  matches the rows the menu marks. Hidden rows are not counted.
 - **Nothing to show.** A type with no related row shows the heading and `Nothing related to <Name>.`. A page
   that is not a class, interface or struct shows `Open a type to see what's related.` and no heading. When
   the filter settings hide every row the view shows the heading and the `N hidden by filter settings` button.
@@ -64,7 +65,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   drawer closes, as for the other views.
 - **Data.** Docgen writes one file per module under `api-sidebar/related`, named by the module id
   (`aws-cdk-lib.aws_sqs.json`) and keyed by page id. The view finds the file from the page it is on, with the
-  module ids the sidebar skeleton already lists, and fetches it only while the view is open, once per module.
+  module ids the sidebar skeleton already lists, and fetches it only while the view is open, once per module:
+  a page change or a view switch while the file is on its way waits for that fetch, and a failed one is asked
+  for again.
   A module with no class, interface or struct page has no file, and a missing file means no entries. The
   files are not content-hashed: a hashed name would need a list of names in something every reader loads.
 - **Versioned per build.** The hosting serves `.json` with a one-day `max-age`, so a fixed address would keep

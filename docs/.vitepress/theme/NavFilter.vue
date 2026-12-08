@@ -17,7 +17,7 @@ import { pageHref } from "./page-href";
 import { isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
 
 const query = ref("");
-// The Filter settings decide what the three list views show; the Favorites and API views and the preview-off
+// The Filter settings decide what the four list views show; the Favorites and API views and the preview-off
 // sidebar have none.
 // The stored preview and view are read on the client only, so the button waits for mount: the server-rendered
 // markup never has it, and hydration matches.

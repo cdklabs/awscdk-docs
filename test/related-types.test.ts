@@ -135,13 +135,14 @@ describe('related types of a page', () => {
     }
   });
 
-  test('no generated row carries a namespace: no name repeats under one sub-heading', () => {
+  test('a generated row carries a namespace exactly when its name repeats under its sub-heading', () => {
     for (const file of readdirSync(relatedDir)) {
       const pages: Record<string, RelatedPage> = JSON.parse(readFileSync(join(relatedDir, file), 'utf-8'));
       for (const related of Object.values(pages)) {
         for (const service of related.works ?? []) {
-          expect(new Set(service.items.map((row) => row.text)).size).toBe(service.items.length);
-          expect(service.items.every((row) => row.note === undefined)).toBe(true);
+          const counts = new Map<string, number>();
+          for (const row of service.items) counts.set(row.text, (counts.get(row.text) ?? 0) + 1);
+          for (const row of service.items) expect(row.note !== undefined).toBe(counts.get(row.text)! > 1);
         }
       }
     }
