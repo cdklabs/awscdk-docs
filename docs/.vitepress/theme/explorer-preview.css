@@ -166,11 +166,12 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
-  /* The phone drawer holds four buttons and the divider under Favorites, which need 261px; below 400px of viewport
-     height the buttons shrink to 46px and the divider's space to 4px, so they fit in 213px (384x216 is a 1920x1080
-     screen at 500% zoom). The desktop rail holds four 40px buttons, that divider, the collapse toggle and its
-     separator: it needs 258px, and 250px below 400px of viewport height, so it fits down to 314px. On a viewport
-     shorter still the rail scrolls, and a focused button scrolls into view.
+  /* The phone drawer holds five buttons and the divider under Favorites, which need 319px; below 400px of viewport
+     height the buttons shrink to 46px and the divider's space to 4px, so they need 261px. That is more than 320x256
+     (a 1280x1024 screen at 400% zoom) and 384x216 (a 1920x1080 screen at 500%) have: the rail scrolls there. The
+     desktop rail holds five 40px buttons, that divider, the collapse toggle and its separator: it needs 302px, and
+     294px below 400px of viewport height, so it fits down to 358px. On a viewport shorter still the rail scrolls,
+     and a focused button scrolls into view.
      No scrollbar is drawn, since a classic one would eat into the narrow column: a shadow at the clipped edge shows
      there is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
      shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so they are
@@ -944,10 +945,10 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 
 /* Below 400px of viewport height the drawer's rail buttons shrink from 56px to 46px (the 20px glyph, 2px gap and 14px
    label still fit, and the target stays over 44px), and the divider under Favorites keeps 4px above and below it
-   instead of 8px, so the four views of the phone drawer fit in 213px without scrolling. The desktop rail's 40px
-   buttons need no such step; its divider takes the same 4px, so the rail fits down to 314px of viewport height.
-   The drawer's step keeps `max-height: 399px` on purpose: every browser reads it, and between 399px and 400px the
-   drawer stays in its tall state, whose 261px fit there. */
+   instead of 8px, so the five views of the phone drawer need 261px. The desktop rail's 40px buttons need no such
+   step; its divider takes the same 4px, so the rail fits down to 358px of viewport height. The drawer's step
+   keeps `max-height: 399px` on purpose: every browser reads it, and between 399px and 400px the drawer stays in
+   its tall state, whose 319px fit there. */
 @media (max-height: 399px) and (max-width: 959px) {
   .explorer-rail-button {
     height: 46px;
@@ -962,7 +963,7 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
    and 4px under it. The two conditions exclude each other and meet at 400px with no height between them, so
    neither rule depends on its place in this file and a fractional height (browser zoom) matches one of them. A
    browser without range queries reads neither and keeps the drawer's 6px margin: the divider then has 10px above
-   and below at every height, and the rail needs 262px. */
+   and below at every height, and the rail needs 306px. */
 @media (height >= 400px) and (min-width: 960px) {
   .explorer-rail-divider {
     margin: 4px 0;

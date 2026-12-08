@@ -3497,7 +3497,7 @@ test.describe('explorer preview Packages view', () => {
     return names;
   };
 
-  test('the rail lists Packages last of the views with its glyph; the list starts from the skeleton alone', async ({
+  test('the rail lists Packages after Framework with its glyph; the list starts from the skeleton alone', async ({
     page,
   }) => {
     const chunks = recordChunks(page);
