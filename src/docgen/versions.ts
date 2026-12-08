@@ -17,7 +17,7 @@ import { assertValidVersion, VERSION_PARSE_PATTERN } from './version-format.js';
 
 const NPM_REGISTRY = 'https://registry.npmjs.org';
 
-export interface TrackedPackage {
+interface TrackedPackage {
   /** npm package name. */
   readonly name: string;
   /** Human-facing label for the versions table. */
@@ -120,7 +120,7 @@ export interface Packument {
   readonly 'time': Record<string, string>;
 }
 
-export interface Release {
+interface Release {
   readonly version: string;
   /** Link to the GitHub release for this version. A candidate has no release yet, so its link is dead. */
   readonly releaseUrl: string;
@@ -128,7 +128,7 @@ export interface Release {
   readonly releaseDate: string;
 }
 
-export interface PackageVersions {
+interface PackageVersions {
   readonly name: string;
   readonly label: string;
   /**
@@ -188,7 +188,7 @@ function toRelease(pkg: TrackedPackage, version: string, time: Record<string, st
 }
 
 /** The major component of a stable `X.Y.Z` version. */
-export function majorOf(version: string): number {
+function majorOf(version: string): number {
   return Number(version.split('.')[0]);
 }
 
@@ -285,7 +285,7 @@ export function buildVersionsData(
  * parts — including for major-only display packages like the Cloud Assembly Schema — so consumers get the exact
  * latest release. A candidate build additionally carries that candidate's pre-release suffix.
  */
-export interface VersionsJsonEntry {
+interface VersionsJsonEntry {
   /** npm package name. */
   readonly package: string;
   /**
@@ -309,7 +309,7 @@ export interface VersionsJsonEntry {
   readonly docsUrl: string;
 }
 
-export interface VersionsJson {
+interface VersionsJson {
   /** ISO-8601 timestamp of when the data was generated (site build time). */
   readonly generatedAt: string;
   readonly packages: VersionsJsonEntry[];

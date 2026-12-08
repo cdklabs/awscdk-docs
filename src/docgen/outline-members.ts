@@ -14,7 +14,7 @@ import { tokenizeFences } from './fences.js';
 import type { OptionalKind } from './layout.js';
 
 /** One method parameter as the outline shows it: the canonical (TypeScript) name and its optional / variadic marks. */
-export interface OutlineParam {
+interface OutlineParam {
   readonly name: string;
   readonly optional?: true;
   readonly variadic?: true;
@@ -26,7 +26,7 @@ export interface OutlineParam {
  * on every method entry (empty for a method without parameters, so the theme renders `()`) and absent on property
  * and prop entries (`docs/adr/2026-10-26-outline-method-parameters.md`).
  */
-export interface OutlineMemberExtras {
+interface OutlineMemberExtras {
   readonly optional?: OptionalKind;
   readonly params?: readonly OutlineParam[];
   /**

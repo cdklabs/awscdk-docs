@@ -83,7 +83,7 @@ import { docsSiteUrl } from './versions.js';
  * `docgen.config.json` at the repository root, so adding a module
  * is a one-line config change.
  */
-export interface DocgenConfig {
+interface DocgenConfig {
   /** npm package names of jsii modules to document. */
   readonly modules: string[];
   /** Per-module classifications to emit; absent modules emit every classified type. */
@@ -100,7 +100,7 @@ export interface DocgenConfig {
   readonly overviews?: OverviewMap;
 }
 
-export interface GenerateOptions {
+interface GenerateOptions {
   /** Directory where markdown pages are written. */
   readonly outDir: string;
   /** Directory containing node_modules (defaults to cwd). */
@@ -1263,7 +1263,7 @@ export function renderApiOverviewPage(
 }
 
 /** Inputs to {@link renderOverviewPage}. */
-export interface OverviewPageOptions {
+interface OverviewPageOptions {
   /** Fallback page title, used when the README has no leading H1. */
   readonly title: string;
   /** Types listed on this page (root types for a package root). */

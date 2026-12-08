@@ -15,7 +15,7 @@ export interface LlmsTxtEntry {
   readonly title: string;
 }
 
-export interface LlmsTxtInput {
+interface LlmsTxtInput {
   /** Site title for the H1. */
   readonly siteTitle: string;
   /** Documented library version, named in the summary so a reader knows which release the index describes. */

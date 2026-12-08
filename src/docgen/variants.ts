@@ -72,7 +72,7 @@ export function languageTabsOpen(langs: readonly Language[]): string {
 }
 
 /** Options for {@link languageVariantBlocks}. */
-export interface VariantBlockOptions {
+interface VariantBlockOptions {
   /**
    * Keep non-canonical variants hydrated — no `v-pre`. Required whenever the variant markup is wired up by the theme
    * at runtime rather than being inert: the code-example fences (examples.ts) compile into Shiki `language-<lang>`

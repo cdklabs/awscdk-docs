@@ -2,7 +2,7 @@ import * as spec from '@jsii/spec';
 import type { TypeIndex } from './constructs.js';
 
 /** Base class FQN -> FQNs of every class that extends it, FQN-sorted. */
-export type SubclassIndex = Map<string, string[]>;
+type SubclassIndex = Map<string, string[]>;
 
 
 const indexes = new WeakMap<TypeIndex, SubclassIndex>();

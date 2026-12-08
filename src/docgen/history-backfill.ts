@@ -23,7 +23,7 @@ export interface Packument {
   readonly time?: Record<string, string>;
 }
 
-export interface BackfillCoverage {
+interface BackfillCoverage {
   readonly currentTypes: number;
   readonly introducedTypes: number;
   readonly changedTypes: number;
@@ -34,7 +34,7 @@ export interface BackfillCoverage {
   readonly changedReadmes: number;
 }
 
-export interface BackfillResult {
+interface BackfillResult {
   readonly ledger: Ledger;
   readonly coverage: BackfillCoverage;
 }
