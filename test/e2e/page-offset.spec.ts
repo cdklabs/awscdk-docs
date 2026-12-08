@@ -48,6 +48,22 @@ test.describe('fixed layout without a push', () => {
       expect(box.x + box.width).toBe(width);
     });
   }
+
+  // The container gate (bar at most 100vw - 24px) stays off for anything narrower than 24px, such as a classic
+  // scrollbar. Headless Chromium has no scrollbar width, so a small push stands in for one on each side of the gate:
+  // in an 1100px window a 1083px bar keeps the window's layout (no "TS" tab) and a 1075px bar takes its own 1099px tier.
+  for (const { push, ts } of [
+    { push: 17, ts: false },
+    { push: 25, ts: true },
+  ]) {
+    test(`a ${push}px push at 1100px ${ts ? 'takes' : 'keeps off'} the bar's own tiers`, async ({ page }) => {
+      await open(page, 1100);
+      await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
+      await expect.poll(() => lefts(page)).toEqual([push, push, push]);
+      const abbr = page.locator('.VPNavBar .language-abbr[data-lang="ts"]');
+      await (ts ? expect(abbr).toBeVisible() : expect(abbr).toBeHidden());
+    });
+  }
 });
 
 test.describe('fixed layout under a page push', () => {
@@ -83,12 +99,9 @@ test.describe('fixed layout under a page push', () => {
         );
         expect(controls.length).toBeGreaterThan(0);
         for (const left of controls) expect(left).toBeGreaterThanOrEqual(push);
-      } else {
-        // Pin the cover: the first language tab starts 105px into the bar, so it sits under the panel.
-        const tab = (await page.locator('.VPNavBar .language-toggle button').first().boundingBox())!;
-        expect(Math.round(tab.x - (width - 768))).toBe(105);
-        expect(tab.x).toBeLessThan(push);
       }
+      // A larger cover reaching the language tabs is a known limitation (see the ADR); it is not asserted, so a later
+      // narrower bar tier can bring the tabs out from under the panel.
     });
   }
   for (const { width, push } of CASES) {

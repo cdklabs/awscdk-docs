@@ -938,7 +938,8 @@
   }
 }
 
-/* Mirrors this file: the 960px to 1023px blocks. With no lower bound, they also apply to a pushed bar under 960px. */
+/* Mirrors this file: the 768px to 1023px nav-link padding and the 960px to 1023px block. With no lower bound, they
+ * also apply to a pushed bar under 960px. */
 @container topbar (width <= calc(100vw - 24px)) and (max-width: 1023px) {
   .VPNavBar {
     --tab-pad: 8px;
