@@ -13,11 +13,14 @@ export interface PageFrameInput {
 }
 
 /**
- * Whether a page has the frame. Every page has it except the homepage (layout `home`) and the not-found page, so a
- * page added later has the frame without saying so in its frontmatter.
+ * Whether a page has the frame. Every page in the doc layout has it, and that is the layout of a page that names
+ * none, so a page added later has the frame without saying so in its frontmatter. The homepage (layout `home`) and
+ * the not-found page are outside it. So is a page that opts into another layout (`page`, `false`): the frame's
+ * controls render in slots only the doc layout has, so such a page could show the row but nothing in it, and a
+ * reader arriving there in focus mode would have no switch to leave it.
  */
 export function hasPageFrame(page: PageFrameInput): boolean {
-  return page.isNotFound !== true && page.layout !== 'home';
+  return page.isNotFound !== true && (page.layout ?? 'doc') === 'doc';
 }
 
 /** Opening tag of the block under the title: the header row, an optional note, and the divider as its bottom edge. */

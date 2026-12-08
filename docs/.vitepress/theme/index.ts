@@ -166,8 +166,9 @@ const theme: Theme = {
     warmSearchIndex();
   },
   setup() {
-    // Only a page with the page frame draws the Focus mode switch, so the homepage and the not-found page turn
-    // focus mode off: there the reader would have no way back to the top bar.
+    // Only a page with the page frame draws the Focus mode switch, so a page outside it (the homepage, the not-found
+    // page, a page in a layout other than doc) turns focus mode off: there the reader would have no way back to the
+    // top bar.
     const { page, frontmatter } = useData();
     watch(
       () => !hasPageFrame({ layout: frontmatter.value.layout, isNotFound: page.value.isNotFound }),

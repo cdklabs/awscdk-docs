@@ -16,7 +16,10 @@ describe('which pages have the page frame', () => {
   test.each([
     ['a page with no layout key', {}, true],
     ['a page with the doc layout', { layout: 'doc' }, true],
-    ['a page with a layout of its own', { layout: 'page' }, true],
+    ['a page whose layout key is empty', { layout: null }, true],
+    // The doc layout alone has the slots the controls render in.
+    ['a page in the bare page layout', { layout: 'page' }, false],
+    ['a page with no layout at all', { layout: false }, false],
     ['the homepage', { layout: 'home' }, false],
     ['the not-found page', { isNotFound: true }, false],
     ['a not-found page with the doc layout', { layout: 'doc', isNotFound: true }, false],
@@ -83,6 +86,16 @@ describe('the header row of a rendered page', () => {
     expect(html).toContain('</h1>');
     expect(blocks(html)).toBe(0);
     expect(html).not.toContain('type-action-copy');
+  });
+
+  test('a page in a layout other than doc gets no row, since nothing there would fill it', () => {
+    for (const layout of ['page', 'false']) {
+      const html = render(`---\nlayout: ${layout}\n---\n\n# A Bare Page\n\nText.\n`);
+      expect(html).toContain('</h1>');
+      expect(blocks(html)).toBe(0);
+    }
+    // The doc layout named outright is the default.
+    expect(blocks(render('---\nlayout: doc\n---\n\n# A Doc Page\n\nText.\n'))).toBe(1);
   });
 
   test('a type page keeps the row docgen wrote, with its chips, and gets no second one', () => {
