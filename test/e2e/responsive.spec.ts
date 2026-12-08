@@ -25,14 +25,14 @@ test.describe('mobile viewport: drawer and tap targets', () => {
     expect(tap).toBeGreaterThanOrEqual(MIN_TAP);
   });
 
-  test('the favorite star of the API landing page is a 44px tap target', async ({ page }) => {
-    // The row's star is a 32px box with an overlay that reaches 44px from the pill's edge, as on a type page.
+  test('the favorite star of the API landing page has a 44px-tall tap area', async ({ page }) => {
+    // The row's star is a 32px box whose overlay reaches 44px tall from its padding box, as on a type page.
     await page.goto('/v2/');
     const star = page.locator('.type-header-row .favorite-star-button');
     await expect(star).toBeVisible();
     const tap = await star.evaluate((el) => {
-      const after = getComputedStyle(el, '::before');
-      return el.getBoundingClientRect().height + Math.abs(parseFloat(after.top)) * 2;
+      const before = getComputedStyle(el, '::before');
+      return el.clientHeight - parseFloat(before.top) - parseFloat(before.bottom);
     });
     expect(tap).toBeGreaterThanOrEqual(MIN_TAP);
   });
