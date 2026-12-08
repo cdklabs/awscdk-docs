@@ -715,7 +715,8 @@ of the table below. All eighteen contrast pairs, nine rows in two schemes,
 clear WCAG AA, and every dark pair clears 7:1 (narrowest 8.02:1). In light mode
 every pair clears 7:1 except L3 (6.49:1) and Facade (6.73:1): darkening Struct,
 Enum and L1 is what closed the last three, leaving L1 the narrowest of those at
-7.79:1. `test/theme.test.ts` measures every pair.
+7.79:1. `test/theme.test.ts` measures all eighteen pairs against 4.5:1, and the
+neutral pair and the light Struct, Enum and L1 pairs against 7:1.
 
 | Kind | Light text / bg | Dark text / bg |
 |---|---|---|

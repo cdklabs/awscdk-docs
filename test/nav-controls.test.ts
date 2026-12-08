@@ -20,7 +20,7 @@ describe('navbar layout', () => {
       expect(existsSync(resolve(THEME_DIR, 'language-icons.ts'))).toBe(false);
     });
 
-    test('every enabled language has a distinct badge abbreviation', async () => {
+    test('every language has a distinct badge abbreviation', async () => {
       const { LANGUAGE_ORDER, LANGUAGE_SHORT_LABELS } = await import('../docs/.vitepress/theme/languages-core.js');
       expect(Object.keys(LANGUAGE_SHORT_LABELS).sort()).toEqual([...LANGUAGE_ORDER].sort());
       const values = LANGUAGE_ORDER.map((lang) => LANGUAGE_SHORT_LABELS[lang]);

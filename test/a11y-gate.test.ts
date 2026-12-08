@@ -62,6 +62,7 @@ describe('theme color contrast', () => {
     const chip = composite(graySoft[0], page);
     const brandTint = (over: string) => composite(rgbaOf(lightBlock, '--vp-c-brand-soft'), over);
     // VitePress draws a hovered callout link at opacity 0.75, so tip-2 is measured blended into its tint.
+    // This test restates VitePress's 0.75, so an upstream change needs an update here.
     const hovered = (fg: string, over: string) =>
       composite([...[1, 3, 5].map((i) => parseInt(fg.slice(i, i + 2), 16)), 0.75], over);
     // Code chips on the page, on shaded cells, on another gray layer, and on a tip's tint.
