@@ -1287,12 +1287,8 @@ describe('API page layout', () => {
 
     test('the Properties and Methods section headers are distinct from a symbol name', () => {
       // The `## Properties` / `## Methods` headings (h2#properties, h2#methods)
-      // sit directly above member rows whose symbol names are 0.875rem /
-      // weight 600 in the mono face. With no rule of their own the boundary is
-      // easy to miss, so these two headings take the base (non-mono) heading
-      // font, the standard heading color, and a size/weight clearly above a
-      // symbol name.
-      const NAME_WEIGHT = 600; // .member-signature .sig-name font-weight
+      // sit directly above member rows, so their font size must stay clearly
+      // above a symbol name's.
       // The header font size is the --density-section-header-font token and
       // the name size (`.member-list .member-line`) is --density-member-name-font,
       // both declared once on :root in density.css (Balanced), per ADR

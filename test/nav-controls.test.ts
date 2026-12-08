@@ -33,4 +33,38 @@ describe('navbar layout', () => {
       expect(new Set(values).size).toBe(values.length);
     });
   });
+
+  test('the nav geometry on pages without a sidebar mirrors the installed VitePress has-sidebar rules', () => {
+    // nav-controls.css copies VitePress's has-sidebar geometry onto the other pages, so the bar keeps one
+    // shape everywhere. Compare each copy with the installed rule, declarations and breakpoint tier both.
+    const stripped = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = stripped(readFileSync(resolve(THEME_DIR, 'nav-controls.css'), 'utf-8'));
+    const stockRules = stripped(
+      readFileSync(resolve(ROOT, 'node_modules/vitepress/dist/client/theme-default/components/VPNavBar.vue'), 'utf-8'),
+    );
+    const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Declarations of every block whose selector list ends with this selector, in source order.
+    const blocks = (src: string, selector: string) =>
+      [...src.matchAll(new RegExp(`${escape(selector)}\\s*\\{([^}]*)\\}`, 'g'))].map((m) =>
+        m[1].split(';').map((d) => d.trim().replace(/\s+/g, ' ')).filter(Boolean),
+      );
+    // The nearest enclosing @media condition of each of those blocks.
+    const tiers = (src: string, selector: string) =>
+      [...src.matchAll(new RegExp(`${escape(selector)}\\s*\\{`, 'g'))].map((m) => {
+        const preceding = [...src.slice(0, m.index).matchAll(/@media ([^{]+)\{/g)].pop();
+        return preceding ? preceding[1].trim() : '';
+      });
+    const PAIRS: Array<[string, string]> = [
+      ['.VPNavBar:not(.has-sidebar) .wrapper', '.VPNavBar.has-sidebar .wrapper'],
+      ['.VPNavBar:not(.has-sidebar) .container', '.VPNavBar.has-sidebar .container'],
+      ['.VPNavBar:not(.has-sidebar) > .wrapper > .container > .title', '.VPNavBar.has-sidebar .title'],
+      ['.VPNavBar:not(.has-sidebar) .content', '.VPNavBar.has-sidebar .content'],
+    ];
+    for (const [ours, theirs] of PAIRS) {
+      const stockDecls = blocks(stockRules, theirs);
+      expect(stockDecls.length).toBeGreaterThan(0);
+      expect(blocks(rules, ours)).toEqual(stockDecls);
+      expect(tiers(rules, ours)).toEqual(tiers(stockRules, theirs));
+    }
+  });
 });

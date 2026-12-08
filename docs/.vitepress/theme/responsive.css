@@ -114,7 +114,7 @@ pre.signature {
   /* Sidebar drawer links: comfortable tap rows. Height only: these are
      block-level rows whose width is the drawer's (measured 247px inside a
      311px drawer at a 375px viewport), so a 44px min-width would never
-     bind — see test/responsive.test.ts. */
+     bind. */
   .VPSidebar .VPSidebarItem .item,
   .VPSidebar .api-sidebar-group,
   .VPSidebar .api-sidebar-link {

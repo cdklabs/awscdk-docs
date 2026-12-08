@@ -43,7 +43,8 @@ describe('highlight hook output does not depend on fence order', () => {
   test('code differing only in trailing whitespace is not served from the same cache entry', async () => {
     const highlight = await makeHighlight();
     const alone = (await makeHighlight())(`${CODE}\n`, 'ts');
-    highlight(CODE, 'ts');
+    const first = highlight(CODE, 'ts');
+    expect(alone).not.toBe(first);
     expect(highlight(`${CODE}\n`, 'ts')).toBe(alone);
   });
 

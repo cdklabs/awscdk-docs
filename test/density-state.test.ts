@@ -1,4 +1,9 @@
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { jest } from '@jest/globals';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
 // Layout-density state module, modeled on code-theme.ts. A tri-state choice
 // (compact / balanced / spacious) stored in localStorage drives a
@@ -133,5 +138,17 @@ describe('layout density state', () => {
       expect(reloaded.density.value).toBe('compact');
       expect(attrs['data-density']).toBe('compact');
     });
+  });
+
+  test('the pre-paint bootstrap uses the storage key and fold-out selector of density.ts', () => {
+    // The inline script in config.mts must stay self-contained, so it carries its own copies of both.
+    const state = readFileSync(resolve(THEME_DIR, 'density.ts'), 'utf-8');
+    const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
+    const key = state.match(/const DENSITY_KEY = '([^']+)'/);
+    const selector = state.match(/export const FOLDOUT_SELECTOR = '([^']+)'/);
+    expect(key).not.toBeNull();
+    expect(selector).not.toBeNull();
+    expect(config).toContain(`localStorage.getItem("${key![1]}")`);
+    expect(config).toContain(`var s = "${selector![1]}";`);
   });
 });

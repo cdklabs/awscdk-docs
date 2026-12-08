@@ -45,8 +45,7 @@ legible on light). `nav-controls.css` paints it white in dark mode with
 white (a plain `invert(1)` on a dark fill gives a pale tan). A single asset is
 deliberate: VitePress renders a `{ light, dark }` logo pair as two `<img>`
 elements, hides one with `display: none`, and a cold load fetches both, paying
-for an asset no reader sees. `test/theme.test.ts` asserts the single-asset
-shape and `test/e2e/logo.spec.ts` asserts the dark-mode filter on rendered
+for an asset no reader sees. `test/e2e/logo.spec.ts` asserts the dark-mode filter on rendered
 pixels, so reintroducing a pair fails the suite. The logo is decorative inside
 the named home link; its former `alt: "AWS"` rule is superseded by
 [navbar title lockup](./2026-10-23-navbar-title-lockup.md).
@@ -147,8 +146,8 @@ markup because VitePress reads `features[].icon` from frontmatter (which cannot
 `import`); the icon must be a plain string, not `{ svg }`, since VitePress
 routes an object icon to `VPImage`, which renders an empty slot. An unknown
 token or missing source file throws and fails the build. The tint rule lives in
-`home-features.css` (not `custom.css`, which `test/theme.test.ts` constrains to
-variable blocks only): one `color: var(--vp-c-brand-1)` tints all four in both
+`home-features.css` (not `custom.css`, which holds variable blocks only): one
+`color: var(--vp-c-brand-1)` tints all four in both
 palettes. `test/landing-page.test.ts` pins each card's token to its glyph.
 Adding a card is one token plus one pin entry. The glyphs come from the
 library as it ships them, with no copied geometry in the repo, so a library

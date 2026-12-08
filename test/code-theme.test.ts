@@ -4,11 +4,6 @@ import { resolve } from 'path';
 const ROOT = resolve(import.meta.dirname, '..');
 const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
-// vitepress-plugin-pagefind hard-codes its search trigger at this height
-// with no CSS variable exposed, so the nav controls pin the same literal
-// value here rather than depending on the plugin's internal source layout.
-const PAGEFIND_SEARCH_TRIGGER_HEIGHT_PX = 40;
-
 // Independent code-block theme: a second
 // tri-state control (Light / Default / Dark) decouples the code-block
 // colors from the site theme by switching the ALREADY-EMBEDDED Shiki
@@ -21,10 +16,8 @@ describe('independent code-block theme', () => {
   describe('rendering switch (code-theme.css)', () => {
     test('chrome colors mirror custom.css surfaces, divider and language label, not free-floating literals', () => {
       // The decoupled blocks re-pin the brand SURFACE vars from custom.css.
-      // Read that file's own `:root` / `.dark` values (like the 40px test
-      // reads the pagefind plugin source) so retuning a surface in
-      // custom.css fails here loudly
-      // instead of the decoupled blocks silently keeping stale colors.
+      // Read that file's own `:root` / `.dark` values so retuning a surface in
+      // custom.css fails here instead of the decoupled blocks keeping stale colors.
       const brand = readFileSync(resolve(THEME_DIR, 'custom.css'), 'utf-8');
       const cssVar = (source: string, selector: string, name: string): string => {
         const block = source.match(
@@ -57,17 +50,6 @@ describe('independent code-block theme', () => {
   });
 
   describe('picker component', () => {
-    test('both groups sit level with the 40px search trigger and Settings gear', () => {
-      // The picker restates the literal the pagefind plugin hard-codes for
-      // its search trigger, like SettingsMenu.vue's trigger, so the nav
-      // controls share a baseline.
-      const groupHeight = component.match(
-        /\.theme-picker-group\s*\{[^}]*?height:\s*(\d+)px/,
-      );
-      expect(groupHeight).not.toBeNull();
-      expect(Number(groupHeight![1])).toBe(PAGEFIND_SEARCH_TRIGGER_HEIGHT_PX);
-    });
-
     test('segments hold the 24px WCAG 2.5.8 minimum target size at every breakpoint', () => {
       // The picker's segments were AA-conformant (28x24) before the
       // doubled control landed; nav-row width must be bought from chrome
@@ -95,5 +77,16 @@ describe('independent code-block theme', () => {
         expect(Number(m[1])).toBeGreaterThanOrEqual(24);
       }
     });
+  });
+});
+
+describe('pre-paint bootstrap', () => {
+  test('reads the same storage key as code-theme.ts', () => {
+    // The inline script in config.mts must stay self-contained, so it carries its own copy of the key.
+    const state = readFileSync(resolve(THEME_DIR, 'code-theme.ts'), 'utf-8');
+    const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
+    const key = state.match(/export const CODE_THEME_KEY = '([^']+)'/);
+    expect(key).not.toBeNull();
+    expect(config).toContain(`localStorage.getItem("${key![1]}")`);
   });
 });

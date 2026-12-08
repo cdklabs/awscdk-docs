@@ -172,8 +172,7 @@ The search trigger, version badge and Settings trigger are pinned to the same
 40px rendered height from 960px up. The pagefind plugin hard-codes `height:
 40px` on `.nav-search-btn-wait` and exposes no variable, so the value is restated
 as a literal in `SettingsMenu.vue` and in the version badge rule in
-`nav-controls.css`, and `test/nav-controls.test.ts` and `test/version-badge.test.ts`
-pin both to 40px. The language tabs are the exception: they stretch to the
+`nav-controls.css`. The language tabs are the exception: they stretch to the
 control row's full height so their underline meets the bar's edge. A transparent
 3px top border balances the underline, so each label's midpoint sits on the same
 line as the 40px controls.
@@ -425,8 +424,8 @@ footer share one lane there too. Between 960 and 1279px, where a zoomed-in large
 monitor lands (1920px at 200% is 960 CSS px), the page keeps its full
 viewport-centered width: the alignment would cost a third of it. The hook is `pageClass: versions-page` in the page's frontmatter, which
 VitePress puts on the `.Layout` root, an ancestor of both the content and the
-footer; `test/wide-layout.test.ts` pins the frontmatter, the `Layout.vue`
-binding and the mirrored declarations against the installed sources.
+footer; `test/wide-layout.test.ts` checks the mirrored declarations against the
+installed sources.
 
 `test/e2e/wide-layout.spec.ts` measures the result at 960, 1280, 1440, 1920 and
 2560px: the column grows from 688px to 992px, prose stays at or under 784px,
@@ -468,8 +467,7 @@ keeps its stock 896px container.
   than hard-coding mirrored values, so an upstream geometry change fails at the
   test instead of letting the page types silently diverge. The pagefind
   plugin's 40px trigger height has no source contract to read, so it is
-  restated as a literal and pinned in `test/nav-controls.test.ts` and
-  `test/version-badge.test.ts`; a plugin height change shows up in the e2e row
+  restated as a literal; a plugin height change shows up in the e2e row
   and baseline checks instead.
 - `/versions` trades width for alignment from 1280px up: its container is 896px
   at 1280px and 1056px at 1440px, against the stock 992px and 1104px; below

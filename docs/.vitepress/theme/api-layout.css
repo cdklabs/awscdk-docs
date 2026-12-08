@@ -13,7 +13,7 @@
   --api-c-flash: #f2f8fd;
   /* Type page header. Secondary text clears 7:1 against the page it sits on,
      a chip label 7:1 against its own fill, and the chevron the 3:1 a non-text
-     graphic owes; each is pinned by hex in tests. A chip's edge is its own
+     graphic owes; tests measure each. A chip's edge is its own
      ink, so it needs no token and no separate check. */
   --th-text-2: #424650;
   --th-chevron: #656871;
@@ -226,7 +226,7 @@
 }
 
 /* The edge is the ink, so whatever clears a chip's ink against its fill clears
-   its edge against that fill too. Every chip's pair is pinned by hex. */
+   its edge against that fill too. Tests measure every chip's pair. */
 .type-chip-kind {
   border-color: currentColor;
 }
@@ -395,8 +395,7 @@
    this override is what holds it on the title's baseline: stock alignment
    lifts it off the line the name sits on. No fixture page carries that badge,
    so `test/e2e/type-page-header.spec.ts` appends one to a live H1 and compares
-   the shipped alignment with VitePress's stock alignment; `test/theme.test.ts`
-   pins these declarations. The synthetic badge goes at the end of the H1, where
+   the shipped alignment with VitePress's stock alignment. The synthetic badge goes at the end of the H1, where
    `injectBadges` puts the real one.
 
    The selector carries `.api-badge` for two reasons: it outranks
@@ -827,9 +826,7 @@ html:not(.member-flash-ready) .member-list .member-row:target {
    every other token recedes, so the least important pieces of a long signature
    — a parameter default, the `// chainable` annotation — cannot outshout the
    name. `.sig-keyword` is deliberately absent: the inline emitter never emits
-   one. `api-layout.test.ts` pins this set, because a token silently falling
-   through to the container's own weight and color is exactly how three of them
-   were missed. */
+   one. */
 .member-signature .sig-name {
   font-weight: 600;
 }

@@ -101,8 +101,7 @@ onBeforeUnmount(() => {
   /* Same rendered height as the search trigger and the version badge so the
    * nav controls share one baseline. The pagefind plugin hard-codes
    * `height: 40px` on `.nav-search-btn-wait` and exposes no variable, so the
-   * value is pinned here and guarded by a regression test
-   * (test/nav-controls.test.ts). */
+   * value is restated here. */
   box-sizing: border-box;
   height: 40px;
 }

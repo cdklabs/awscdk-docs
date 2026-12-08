@@ -401,9 +401,9 @@ Rendering is gated on `activePath.startsWith("v2/")`, excluding the `/v2/`
 overview root (which has no entry to reveal). The control carries a 24px box
 inside a status row reserved at 24px, so that neither it nor the filter hint
 button overhangs the header, meeting WCAG 2.5.8's 24px minimum; the 44px floor
-`test/responsive.test.ts` sets for drawer/nav controls cannot be honored
+`responsive.css` sets for drawer/nav controls cannot be honored
 here without reinstating the route-dependent height difference, and the
-control is outside that test's enumerated selectors.
+control is outside that rule's selectors.
 
 *With the Explorer preview's Services or Framework view showing, the control
 stays live on a page the view does not list: it switches to the Packages view
