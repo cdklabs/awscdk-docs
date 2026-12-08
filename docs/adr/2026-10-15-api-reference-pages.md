@@ -730,7 +730,7 @@ Enum and L1 is what closed the last three, leaving L1 the narrowest of those at
 | Class | `#424650` / `#f2f3f3` (neutral) | `#d5dbdb` / `#232f3e` |
 
 L1 keeps the amber construct pages already wore. Rules live in `api-layout.css`
-(not `custom.css`, which is constrained to pure variable declarations).
+(not `custom.css`, which holds only the `:root` / `.dark` variable blocks).
 
 The chip's EDGE is `currentColor`, not a palette tint. The former
 `--cdk-badge-*-border` tints measured 1.69:1 light and 1.71:1 dark against the

@@ -42,8 +42,8 @@
  *    home page and a reference page. The non-sidebar pages are brought
  *    onto the full-width geometry below.
  *
- * These rules live here (not custom.css) because custom.css is
- * constrained by tests to pure :root / .dark variable overrides.
+ * These rules live here (not custom.css) because custom.css holds only
+ * the :root / .dark variable blocks.
  */
 
 /* --- One nav geometry on every page --- */

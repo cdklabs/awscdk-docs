@@ -168,8 +168,8 @@ arrangement. Browsers without `:has()` degrade gracefully: the tabs still
 render and keep their leading position (their rule is not gated), only the
 search's centering falls back to the theme's default position.
 
-The search trigger, version badge and Settings trigger are pinned to the same
-40px rendered height from 960px up. The pagefind plugin hard-codes `height:
+The search trigger, version badge and Settings trigger share the same 40px
+rendered height from 960px up. The pagefind plugin hard-codes `height:
 40px` on `.nav-search-btn-wait` and exposes no variable, so the value is restated
 as a literal in `SettingsMenu.vue` and in the version badge rule in
 `nav-controls.css`. The language tabs are the exception: they stretch to the
@@ -467,8 +467,8 @@ keeps its stock 896px container.
   than hard-coding mirrored values, so an upstream geometry change fails at the
   test instead of letting the page types silently diverge. The pagefind
   plugin's 40px trigger height has no source contract to read, so it is
-  restated as a literal; a plugin height change shows up in the e2e row
-  and baseline checks instead.
+  restated as a literal in the badge and Settings trigger. Only the search
+  trigger's rendered height is measured, in `test/e2e/nav-controls.spec.ts`.
 - `/versions` trades width for alignment from 1280px up: its container is 896px
   at 1280px and 1056px at 1440px, against the stock 992px and 1104px; below
   1280px it keeps the stock width and the nav-lane misalignment.

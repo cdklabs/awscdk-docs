@@ -78,6 +78,8 @@ describe('theme color contrast', () => {
       // The `tip` ramp: the kind badge every API page carries, and tip
       // callouts, both on the soft brand tint composited over the page.
       [valueOf(custom, '--vp-c-tip-1'), [brandTint(page)]],
+      // A hovered link in a tip callout takes tip-2, on the same tint.
+      [valueOf(custom, '--vp-c-tip-2'), [brandTint(page)]],
       // Callout links/code and the active sidebar entry both land on brand-2.
       [
         valueOf(custom, '--vp-c-brand-2'),
@@ -111,6 +113,7 @@ describe('theme color contrast', () => {
       [valueOf(darkBlock, '--vp-code-link-color'), DARK_SURFACES],
       [valueOf(darkBlock, '--vp-code-lang-color'), DARK_SURFACES],
       [valueOf(darkBlock, '--vp-c-tip-1'), [...DARK_SURFACES, darkTint(valueOf(darkBlock, '--vp-c-bg'))]],
+      [valueOf(darkBlock, '--vp-c-tip-2'), [darkTint(valueOf(darkBlock, '--vp-c-bg'))]],
       // The H1 source chip is a link at rest, so brand-2 has to clear AA on
       // the chip's own tint as well as the page; its light sibling is the first code chip above.
       [

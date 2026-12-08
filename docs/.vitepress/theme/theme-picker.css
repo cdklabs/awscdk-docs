@@ -5,8 +5,8 @@
  * independent Light/Default/Dark code-block theme — replaces VitePress's
  * built-in two-state appearance switch, so the stock switch is hidden in
  * both the desktop navbar and the mobile nav screen. These rules live here
- * (not custom.css) because custom.css is constrained by tests to pure
- * :root / .dark variable overrides.
+ * (not custom.css) because custom.css holds only the :root / .dark
+ * variable blocks.
  */
 
 /* Stock two-state switch: desktop navbar */
