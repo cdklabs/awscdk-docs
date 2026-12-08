@@ -1364,13 +1364,13 @@ describe('API page layout', () => {
         }
       });
 
-      test.each(['light', 'dark'] as const)('%s mode: the member strike is the deprecation edge color and clears 3:1 on the page', (scheme) => {
+      test.each(['light', 'dark'] as const)('%s mode: --th-dep-edge clears 3:1 on the page', (scheme) => {
         const layout = split(css())[scheme];
         const surface = split(theme())[scheme];
         expect(contrast(hex(layout, '--th-dep-edge'), hex(surface, '--vp-c-bg'))).toBeGreaterThanOrEqual(3);
       });
 
-      test.each(['light', 'dark'] as const)('%s mode: the tooltip and type-list Deprecated chips keep 7:1 text on their fill', (scheme) => {
+      test.each(['light', 'dark'] as const)('%s mode: --th-dep-text clears 7:1 on --th-dep-bg', (scheme) => {
         const layout = split(css())[scheme];
         expect(contrast(hex(layout, '--th-dep-text'), hex(layout, '--th-dep-bg'))).toBeGreaterThanOrEqual(7);
       });
