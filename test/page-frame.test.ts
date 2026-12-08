@@ -107,6 +107,14 @@ describe('the header row of a rendered page', () => {
     expect(html.indexOf(EMPTY_BLOCK)).toBeLessThan(html.indexOf('Second'));
   });
 
+  test('an inline parse gets no row, so a frontmatter title is still read back as its text', () => {
+    // VitePress infers the page title from `parseInline(frontmatter.title)[0]`.
+    const tokens = md.parseInline('Queue', {});
+    expect(tokens.map((token) => token.type)).toEqual(['inline']);
+    expect(tokens[0].content).toBe('Queue');
+    expect(md.renderInline('A `Queue` title', {})).not.toContain('type-header');
+  });
+
   test('a page without a title gets the row at its top', () => {
     const html = render('Just a paragraph.\n\n## A section\n');
     expect(html.startsWith(EMPTY_BLOCK)).toBe(true);

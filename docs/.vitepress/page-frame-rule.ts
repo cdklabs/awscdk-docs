@@ -13,6 +13,11 @@ const HEADING_TOKENS = 3;
 /** Register the rule. It reads the page's frontmatter from the render environment, as VitePress fills it. */
 export function pageFrameRule(md: MarkdownRenderer): void {
   md.core.ruler.push("page_frame_header", (state) => {
+    // An inline parse is a fragment, not a page: VitePress parses a frontmatter `title` this way and reads the
+    // first token back, so a block put in front of it would empty the page's title.
+    if (state.inlineMode) {
+      return;
+    }
     const frontmatter: Record<string, unknown> = state.env?.frontmatter ?? {};
     if (!hasPageFrame({ layout: frontmatter.layout })) {
       return;
