@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { PAGE_REWRITES } from '../docs/.vitepress/page-url.js';
@@ -117,6 +117,34 @@ describe('docgen writes the twins of the hand-written pages', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
       rmSync(agent, { recursive: true, force: true });
+    }
+  });
+
+  test('a package root without the pages or the snapshot gets no twin for them and docgen still succeeds', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'authored-twins-bare-'));
+    const agent = mkdtempSync(join(tmpdir(), 'authored-twins-bare-agent-'));
+    const docs = mkdtempSync(join(tmpdir(), 'authored-twins-bare-docs-'));
+    try {
+      // Only one of the four pages exists, and the snapshot file named does not.
+      writeFileSync(join(docs, 'skills.md'), '# Agent Skills\n\nText.\n');
+      generateDocs(
+        { modules: ['constructs'] },
+        {
+          outDir: dir,
+          agentOutDir: agent,
+          packageRoot: ROOT,
+          languages: ['ts'],
+          overviewFile: join(dir, 'index.md'),
+          authoredDocsDir: docs,
+          versionsSnapshotFile: join(docs, VERSION_SNAPSHOT_FILE),
+        },
+      );
+      expect(readFileSync(join(agent, 'skills.md'), 'utf-8')).toBe('# Agent Skills\n\nText.\n');
+      for (const route of ['stability.md', 'versions.md', 'v2/docs/aws-construct-library.md']) {
+        expect(existsSync(join(agent, route))).toBe(false);
+      }
+    } finally {
+      for (const path of [dir, agent, docs]) rmSync(path, { recursive: true, force: true });
     }
   });
 

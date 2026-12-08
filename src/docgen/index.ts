@@ -851,11 +851,16 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
   // run writes the identical files, like `llms.txt` below.
   if (options.agentOutDir && options.authoredDocsDir) {
     for (const entry of AUTHORED_TWINS) {
-      const source = fs.readFileSync(path.join(options.authoredDocsDir, entry.source), 'utf-8');
+      const sourceFile = path.join(options.authoredDocsDir, entry.source);
+      // A package root that does not ship this page has no twin for it.
+      if (!fs.existsSync(sourceFile)) {
+        continue;
+      }
+      const source = fs.readFileSync(sourceFile, 'utf-8');
       const twin = path.join(options.agentOutDir, entry.twin);
       fs.mkdirSync(path.dirname(twin), { recursive: true });
       if (entry.page === 'versions.md') {
-        if (!options.versionsSnapshotFile) {
+        if (!options.versionsSnapshotFile || !fs.existsSync(options.versionsSnapshotFile)) {
           continue;
         }
         // The page is a table drawn from data. The text above its script block is the part the twin shares.
