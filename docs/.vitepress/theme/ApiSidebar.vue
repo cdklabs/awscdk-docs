@@ -808,8 +808,9 @@ function loadFrameworkChunks(retry = false) {
 
 // The chunks the filter needs: the whole corpus for the API and Services
 // views, only the Framework section's for the Framework view, which reads
-// nothing else.
+// nothing else, and none for the Related view, which filters its own file.
 function loadFilterChunks() {
+  if (relatedView.value) return;
   if (frameworkView.value) loadFrameworkChunks();
   else loadAllChunks();
 }

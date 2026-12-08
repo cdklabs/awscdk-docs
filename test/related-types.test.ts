@@ -4,7 +4,8 @@ import { join, resolve } from 'path';
 import { hashedAssetPath } from './hashed-assets.js';
 import type { TypeIndex } from '../src/docgen/constructs.js';
 import { generateDocs } from '../src/docgen/index.js';
-import { relatedTypes, type RelatedFacts } from '../src/docgen/related.js';
+import { relatedFacts, relatedTypes, type RelatedFacts } from '../src/docgen/related.js';
+import type { SidebarItem } from '../src/docgen/sidebar.js';
 import type { RelatedPage, RelatedRow } from '../src/related-rows.js';
 import { moduleOf } from '../src/sidebar-rows.js';
 
@@ -86,6 +87,16 @@ describe('related types of a page', () => {
     expect(names(page(`${SQS}.CfnQueue`, SQS).same)).toEqual(['L2 Queue', 'QueueProps', 'IQueue']);
   });
 
+  test('the props of an L1 name the L2 of that L1, and list both', () => {
+    expect(names(page(`${SQS}.CfnQueueProps`, SQS).same)).toEqual(['L2 Queue', 'L1 CfnQueue', 'QueueProps', 'IQueue']);
+  });
+
+  test('the props of a class that only shares a name with another class name their own class', () => {
+    // `CfnResource` is not the L1 of `Resource`.
+    const same = page('aws-cdk-lib.CfnResourceProps', 'aws-cdk-lib').same!;
+    expect(same.map((row) => row.text)).toEqual(['CfnResource']);
+  });
+
   test('IBucket has 14 sub-headings A to Z and 35 rows, one of them deprecated', () => {
     const works = page('aws-cdk-lib.aws_s3.IBucket', 'aws-cdk-lib.aws_s3').works!;
     const headings = works.map((service) => service.text);
@@ -111,6 +122,9 @@ describe('related types of a page', () => {
     expect(grantable.propsUsers).toBeUndefined();
     expect(grantable.works).toHaveLength(43);
     expect(grantable.works!.map((service) => service.text)).not.toContain('IAM');
+    // A Framework module nested under the library is a sub-heading of its own, not the library's.
+    expect(grantable.works!.map((service) => service.text)).toContain('aws-cdk-lib.pipelines');
+    expect(grantable.works!.map((service) => service.text)).not.toContain('aws-cdk-lib');
   });
 
   test('a type with nothing related has its name and namespace and no group', () => {
@@ -189,6 +203,38 @@ describe('related types on a small corpus', () => {
       [THING, OWNERS.map((ownerFqn) => ({ ownerFqn, memberName: 'add', kind: 'method' as const }))],
     ]),
   };
+
+  test('a module nested under a Framework library is a section of its own', () => {
+    const row = (name: string): SidebarItem => ({ text: name, link: `/docs/${name}`, kind: 'class' });
+    const sidebar: SidebarItem[] = [{
+      text: 'Framework',
+      section: true,
+      items: [{
+        text: 'lib',
+        label: 'Library',
+        modules: ['lib', 'lib.pipelines'],
+        items: [
+          { text: 'Constructs', kindGroup: true, items: [row('lib.Stack')] },
+          { text: 'lib.pipelines', modules: ['lib.pipelines'], items: [{ text: 'Constructs', items: [row('lib.pipelines.Pipe')] }] },
+        ],
+      }],
+    }];
+    const sections = relatedFacts(sidebar);
+    expect(sections.get('/docs/lib.Stack')!.section).toBe('Library');
+    expect(sections.get('/docs/lib.pipelines.Pipe')!.section).toBe('lib.pipelines');
+    // So a core type lists the nested module's owner, under that module's name.
+    const nested = new Map(
+      [type('class', 'lib.Stack'), type('class', 'lib.pipelines.Pipe')].map((entry) => [entry.fqn, { type: entry }]),
+    ) as unknown as TypeIndex;
+    const uses = {
+      propsUsers: new Map(),
+      obtainableFrom: new Map(),
+      returnedBy: new Map(),
+      argumentIn: new Map([['lib.Stack', [{ ownerFqn: 'lib.pipelines.Pipe', memberName: 'add', kind: 'method' as const }]]]),
+    };
+    const related = relatedTypes('lib.Stack', { index: nested, usage: uses, facts: sections, linkFor: (fqn) => `/docs/${fqn}` });
+    expect(related!.works).toEqual([{ text: 'lib.pipelines', items: [{ text: 'Pipe', link: '/docs/lib.pipelines.Pipe' }] }]);
+  });
 
   test('a name that repeats under one sub-heading carries its namespace, and no other row does', () => {
     const related = relatedTypes(THING, { index, usage, facts, linkFor: (fqn) => `/docs/${fqn}` });
