@@ -98,6 +98,24 @@ test.describe('accessibility audit (axe-core) @a11y', () => {
     });
   }
 
+  // The same scan in dark mode, where every color pair is a different one.
+  test.describe('in dark mode', () => {
+    for (const pagePath of REPRESENTATIVE_PAGES) {
+      test(`no critical or serious violations on ${pagePath} (dark)`, async ({ page }) => {
+        await page.addInitScript(() => localStorage.setItem('vitepress-theme-appearance', 'dark'));
+        await page.goto(pagePath);
+        await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+        await expect(page.locator('.VPNav')).toBeVisible();
+        const apiSidebar = page.locator('.api-sidebar');
+        if (await apiSidebar.count()) {
+          await expect(apiSidebar.locator('.api-sidebar-nav')).toBeVisible();
+        }
+
+        await audit(page, `${pagePath} (dark)`);
+      });
+    }
+  });
+
   test('the Copy Markdown control passes with its menu open', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
     await expect(page.locator('.VPNav')).toBeVisible();
