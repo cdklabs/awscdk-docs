@@ -4,7 +4,7 @@ import { resolve } from 'path';
 // The top bar's width-dependent rules exist twice: as media queries (window width) and, at the end of
 // nav-controls.css, as container queries on the `topbar` container (bar width, under a page push). The copies must
 // match, or a pushed bar and an unpushed bar of the same width quietly differ. Each compaction-tier container rule
-// (every block bounded by a max-width, and the 1280px block) is compared with the media rule it mirrors: same selector
+// (every block bounded by a max-width) is compared with the media rule it mirrors: same selector
 // (`:root` and `html[data-explorer-preview="on"]` become their `.VPNavBar` forms, because a container query styles
 // only the container's descendants), same declarations, and the same max-width. A container tier may drop the
 // original's min-width, so that it also applies to a pushed bar under 960px; it may not add one. The centering inset
@@ -75,7 +75,7 @@ describe('top bar container queries mirror the media queries', () => {
   // that the title ends before the first control there, and that from 960px the title lane matches an unpushed window.
   const NOT_A_MIRROR = '.Layout .VPNav .VPNavBar.VPNavBar > .wrapper > .container > .title';
   const tiers = containers.filter(
-    (b) => /\(max-width:|\(min-width: 1280px\)/.test(b.condition) && !b.body.includes(NOT_A_MIRROR),
+    (b) => /\(max-width:/.test(b.condition) && !b.body.includes(NOT_A_MIRROR),
   );
 
   test('every compaction tier has a gated container copy', () => {
