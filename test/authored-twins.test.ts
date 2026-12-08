@@ -257,12 +257,27 @@ describe('docgen and a docs directory of its own', () => {
     });
   });
 
-  test('a page\'s script and style blocks are left out of its twin', () => {
-    const page = '# With Code\n\nBefore.\n\n<script setup lang="ts">\nconst x = 1\n</script>\n\nAfter.\n\n<style scoped>\n.a { color: red; }\n</style>\n';
+  test('a page\'s script and style blocks are left out of its twin, in any case and with a space before >', () => {
+    const page = '# With Code\n\nBefore.\n\n<script lang="ts">\nconst x = 1\n</script>\n\nMiddle.\n\n<SCRIPT>\nconst y = 2\n</script >\n\n'
+      + 'After.\n\n<style scoped>\n.a { color: red; }\n</style>\n';
     withDocs({ 'with-code.md': page }, (agent) => {
       const twin = readFileSync(join(agent, 'with-code.md'), 'utf-8');
-      expect(twin).toBe('# With Code\n\nBefore.\n\nAfter.\n');
+      expect(twin).toBe('# With Code\n\nBefore.\n\nMiddle.\n\nAfter.\n');
     });
+  });
+
+  test('a fenced sample of a script or style block stays in the twin', () => {
+    const page = '# With A Sample\n\nA component:\n\n```vue\n<script setup>\nconst x = 1\n</script>\n\n<style>\n.a { color: red; }\n</style>\n```\n';
+    withDocs({ 'with-sample.md': page }, (agent) => {
+      const twin = readFileSync(join(agent, 'with-sample.md'), 'utf-8');
+      expect(twin).toContain('<script setup>\nconst x = 1\n</script>');
+      expect(twin).toContain('<style>\n.a { color: red; }\n</style>');
+    });
+  });
+
+  test('a page other than the versions page with a script setup block stops docgen, naming the page', () => {
+    const page = '# Data\n\n<script setup>\nconst data = 1\n</script>\n\n{{ data }}\n';
+    expect(() => withDocs({ 'data-page.md': page }, () => undefined)).toThrow(/data-page\.md has a <script setup> block/);
   });
 
   test('without the snapshot the versions twin is the opening text alone, so the page\'s link to it still resolves', () => {

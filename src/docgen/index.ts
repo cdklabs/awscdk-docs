@@ -860,14 +860,27 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
       if (href === undefined) {
         continue;
       }
-      // A page's script and style blocks are its own code, not its text.
-      const prose = toAgentMarkdown(text.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')).markdown;
+      const isVersions = source === `${VERSIONS_ROUTE.slice(1)}.md`;
+      // A page's script and style blocks are its own code, not its text; a fenced sample of one is text.
+      const spans = tokenizeFences(text);
+      // A page whose content comes from a script setup block would publish its template, not its data, so such a
+      // page needs a twin renderer of its own, as the versions page has.
+      if (!isVersions && spans.some((span) => span.kind === 'prose' && /<script\b[^>]*\bsetup\b/i.test(span.text))) {
+        throw new Error(
+          `${source} has a <script setup> block, so its twin would show template text instead of its data. ` +
+            'Give the page a twin renderer of its own in docgen, as the versions page has.',
+        );
+      }
+      const pageCode = /<(script|style)\b[\s\S]*?<\/\1\s*>/gi;
+      const withoutPageCode = spans
+        .map((span) => (span.kind === 'code' ? span.text : removeAll(span.text, pageCode)))
+        .join('\n');
+      const prose = toAgentMarkdown(withoutPageCode).markdown;
       const twin = path.join(options.agentOutDir, href);
       fs.mkdirSync(path.dirname(twin), { recursive: true });
       // The versions page is a table drawn from data by a Vue template, which is not text a twin can carry. The
       // text above its script block is the part the twin shares; the table comes from the same data. Without the
       // snapshot the twin is that opening text alone, so the page's link to its twin still resolves.
-      const isVersions = source === `${VERSIONS_ROUTE.slice(1)}.md`;
       const scriptAt = text.indexOf('<script');
       const intro = isVersions ? toAgentMarkdown(scriptAt === -1 ? text : text.slice(0, scriptAt)).markdown : '';
       const hasSnapshot = snapshotFile !== undefined && fs.existsSync(snapshotFile);
