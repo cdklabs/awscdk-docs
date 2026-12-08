@@ -43,6 +43,7 @@ import "./density.css";
 import "./responsive.css";
 import "./wide-layout.css";
 import "./page-offset.css";
+import "./page-room.css";
 import "./favorites.css";
 import "./api-sidebar.css";
 import "./theme-picker.css";
