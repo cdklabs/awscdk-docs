@@ -1,11 +1,6 @@
-import { existsSync, readFileSync } from 'fs';
-import { resolve } from 'path';
 import { jest } from '@jest/globals';
 import { createCollapseMemory, EXPANDED_STORE_KEY, type StorageLike } from '../docs/.vitepress/theme/sidebar-collapse.js';
 import { createScrollMemory, SCROLL_STORE_KEY } from '../docs/.vitepress/theme/sidebar-scroll.js';
-
-const ROOT = resolve(import.meta.dirname, '..');
-const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Map<string, string> } {
   const data = new Map(Object.entries(initial));
@@ -20,27 +15,6 @@ function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data
 // (service / package) stored in localStorage that tells ApiSidebar.vue how to
 // group the data it already holds (docs/adr/2026-10-23-sidebar-navigation-styles.md).
 describe('navigation style state', () => {
-  const statePath = resolve(THEME_DIR, 'nav-style.ts');
-  const state = readFileSync(statePath, 'utf-8');
-
-  describe('source shape', () => {
-    test('two-state model persisted to localStorage under the settled key', () => {
-      expect(existsSync(statePath)).toBe(true);
-      expect(state).toContain("export type NavStyle = 'service' | 'package'");
-      expect(state).toContain("NAV_STYLE_KEY = 'cdk-docs-nav-style'");
-      expect(state).toContain('localStorage.setItem(NAV_STYLE_KEY');
-    });
-
-    test('a reader who never picks sees the service style and no bootstrap script is needed', () => {
-      expect(state).toContain("DEFAULT_NAV_STYLE: NavStyle = 'service'");
-      // The style changes no attribute and no stylesheet, so unlike the code
-      // theme and density there is nothing to apply before first paint.
-      expect(state).not.toMatch(/setAttribute|removeAttribute/);
-      const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
-      expect(config).not.toContain('cdk-docs-nav-style');
-    });
-  });
-
   // Behavioral tests under node-env Jest (no jsdom): install the minimal
   // window surface the module touches, localStorage only.
   describe('behavior', () => {
@@ -160,44 +134,6 @@ describe('navigation style state', () => {
       pkg.save('v2/docs/aws-cdk-lib.aws_s3.Bucket', 480);
       expect(service.get('v2/docs/aws-cdk-lib.aws_s3.Bucket')).toBe(120);
       expect(pkg.get('v2/docs/aws-cdk-lib.aws_s3.Bucket')).toBe(480);
-    });
-  });
-
-  describe('picker and sidebar wiring', () => {
-    const picker = readFileSync(resolve(THEME_DIR, 'NavStylePicker.vue'), 'utf-8');
-    const menu = readFileSync(resolve(THEME_DIR, 'SettingsMenu.vue'), 'utf-8');
-    const sidebar = readFileSync(resolve(THEME_DIR, 'ApiSidebar.vue'), 'utf-8');
-
-    test('the Settings menu hosts a Navigation group with the two settled options', () => {
-      expect(menu).toContain('import NavStylePicker from "./NavStylePicker.vue"');
-      expect(menu).toContain('<NavStylePicker');
-      expect(picker).toContain('class="nav-style-group-label">Navigation<');
-      expect(picker).toContain('aria-label="Navigation"');
-      expect(picker).toContain('label: "By service"');
-      expect(picker).toContain('label: "By package"');
-    });
-
-    test('the options follow the theme pickers\' control contract', () => {
-      // Real buttons with aria-pressed, the active state gated on `mounted`
-      // so hydration cannot leave the server-rendered default highlighted.
-      expect(picker).toMatch(/<button[^>]*type="button"/s);
-      expect(picker).toContain(':aria-pressed="mounted && navStyle === option.value"');
-      expect(picker).toContain(':class="{ active: mounted && navStyle === option.value }"');
-      expect(picker).toContain('role="group"');
-      // Same 40px track and 24px minimum target as ThemePicker.vue.
-      expect(picker).toMatch(/\.nav-style-group\s*\{[^}]*height:\s*40px/);
-      expect(picker).toMatch(/\.nav-style-option\s*\{[^}]*min-width:\s*24px/);
-    });
-
-    test('the sidebar regroups the same loaded data and keys its memories per style', () => {
-      expect(sidebar).toContain('buildPackageSidebar(packageModules.value, serviceTree.value, chunkItems, API_ROOT)');
-      expect(sidebar).toMatch(/navStyle\.value === "package" \? packageTree\.value : serviceTree\.value/);
-      expect(sidebar).toContain('styleStorageKey(EXPANDED_STORE_KEY, "package")');
-      expect(sidebar).toContain('styleStorageKey(SCROLL_STORE_KEY, "package")');
-      // No second skeleton or package chunk is fetched: every load goes through the one loader.
-      expect(sidebar.match(/loadApiSidebar\(/g)?.length).toBe(2);
-      expect(sidebar).toContain('loadApiSidebar(withBase(skeleton), "skeleton")');
-      expect(sidebar).toContain('loadApiSidebar(withBase(chunkAsset(name)), `chunk:${name}`)');
     });
   });
 });

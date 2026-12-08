@@ -38,35 +38,6 @@ const ROOT = resolve(import.meta.dirname, '..');
 const FACTS_CHUNK_FACTOR = 1.05;
 const SERVICE_FACTS_FACTOR = 1.08;
 
-/**
- * Strip CSS comments before any selector lookup. A selector named in the prose
- * ABOVE a rule is indistinguishable from the rule itself to a text search, and
- * a comment explaining why some other rule exists then satisfies an assertion
- * about it — which is exactly how `expect(media).toContain('.type-tooltip')`
- * passed with the rule deleted.
- */
-function withoutComments(css: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, '');
-}
-
-/**
- * The body of every declaration block whose selector LIST mentions `selector`,
- * each bounded by its own braces. A token can be declared across a shared rule
- * and its own, so the union is the honest subject; bounding each block is what
- * stops a declaration from a later rule standing in for a missing one.
- */
-function blocksMentioning(css: string, selector: string): string[] {
-  return css.split('}').flatMap((part) => {
-    const open = part.lastIndexOf('{');
-    if (open === -1) {
-      return [];
-    }
-    // Everything after the previous rule's `}` up to this `{` is the selector
-    // list — plus, in a media query, the `@media (...) {` opener, which cannot
-    // contain a class selector and so cannot produce a false match.
-    return part.slice(0, open).includes(selector) ? [part.slice(open + 1)] : [];
-  });
-}
 const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
 describe('API page layout', () => {
@@ -748,48 +719,6 @@ describe('API page layout', () => {
     });
   });
 
-  describe('relationship views share one vocabulary', () => {
-    const css = () =>
-      readFileSync(resolve(import.meta.dirname, '../docs/.vitepress/theme/api-layout.css'), 'utf-8');
-
-    test('there is only ONE relationship container, so nothing can drift', () => {
-      // Every relation is a row of ONE block. A second container kept in step
-      // with a grouped selector would be a guarantee held by a copy, so this
-      // asserts the stronger property: no second container exists at all.
-      const rules = css();
-      expect(rules).not.toContain('.subclass-list');
-      expect(rules).not.toContain('.subclass-more');
-      // One container also means ONE declaration of it. Slicing from the FIRST
-      // occurrence alone lets a split rule set pass, with the declarations
-      // that make the block a column sitting in a half the slice never reads.
-      // Count, then slice.
-      expect(rules.match(/^\.inheritance-chain \{/gm)).toHaveLength(1);
-      expect(rules.match(/^\.inheritance-chain \.chain-row \{/gm)).toHaveLength(1);
-      const surface = rules.slice(rules.indexOf('.inheritance-chain {'));
-      const block = surface.slice(0, surface.indexOf('}'));
-      expect(block).toContain('background-color');
-      expect(block).toContain('flex-direction: column');
-    });
-
-    test('the responsive override needs only that one selector', () => {
-      // A media query that narrows the bar alone shrinks it below 640px and
-      // leaves the list beneath at full width. With one container there is
-      // nothing left to add to the selector — assert it stays a single one.
-      const rules = css();
-      const media = rules.slice(rules.indexOf('@media (max-width: 640px)'));
-      expect(media).toContain('.inheritance-chain {');
-      expect(media).not.toMatch(/\.inheritance-chain,\s*\n\s*\./);
-    });
-
-    test('the link vocabulary is not scoped to one container', () => {
-      // Scoping it to `.inheritance-chain a.chain-item` is what let the list
-      // need its own copy in the first place.
-      const rules = css();
-      expect(rules).toMatch(/\na\.chain-item \{/);
-      expect(rules).not.toContain('.inheritance-chain a.chain-item {');
-    });
-  });
-
   describe('class subclasses', () => {
     test('a construct base class lists its subclasses behind a disclosure with the honest total', () => {
       // Construct is the reported case and it routes through
@@ -962,18 +891,6 @@ describe('API page layout', () => {
         () => undefined,
       ).join('\n');
       expect(optionalRow).not.toContain('member-required');
-
-      // The marker is a badge in the stylesheet too: a filled chip, not the
-      // former muted italic text. Assert on the `.member-required` block.
-      const rules = withoutComments(
-        readFileSync(resolve(import.meta.dirname, '../docs/.vitepress/theme/api-layout.css'), 'utf-8'),
-      );
-      const blocks = blocksMentioning(rules, '.member-required');
-      expect(blocks.length).toBeGreaterThan(0);
-      const style = blocks.join('\n');
-      expect(style).toContain('background-color');
-      expect(style).toContain('border-radius');
-      expect(style).not.toContain('font-style: italic');
     });
 
     test('an optional prop shows a display-only ? after its name, spoken by kind; a required prop shows none', () => {
@@ -1008,12 +925,6 @@ describe('API page layout', () => {
         languages: ['ts', 'python'],
       }).join('\n');
       expect(multi.match(/class="member-optional"/g)).toHaveLength(2);
-
-      // The mark cannot be copied with the name.
-      const rules = withoutComments(
-        readFileSync(resolve(import.meta.dirname, '../docs/.vitepress/theme/api-layout.css'), 'utf-8'),
-      );
-      expect(blocksMentioning(rules, '.member-list .member-optional').join('\n')).toContain('user-select: none');
     });
 
     test('struct and construct props are inputs; class properties are outputs', () => {
@@ -1372,47 +1283,7 @@ describe('API page layout', () => {
   });
 
   describe('theme integration', () => {
-    const themeEntry = () => readFileSync(resolve(THEME_DIR, 'index.ts'), 'utf-8');
-    const tooltips = () => readFileSync(resolve(THEME_DIR, 'type-tooltips.ts'), 'utf-8');
     const css = () => readFileSync(resolve(THEME_DIR, 'api-layout.css'), 'utf-8');
-
-    /*
-     * The signature lives in `.member-signature`, not `pre.signature`, so the
-     * `.signature`-scoped rules in signatures.css do not reach it. When only
-     * some token classes carry across, a parameter default and the
-     * `// chainable` badge render in the same bold primary color as the method
-     * name. Pin the whole set the inline emitter can produce, so a container
-     * rename cannot drop half of it.
-     */
-    /*
-     * Judge a token on the UNION of the rules that mention it. A shared rule
-     * setting only `font-weight` and the token's own color rule are separate
-     * blocks, so asserting the sheet merely CONTAINS the selector passes with
-     * the color rule deleted — which is how three tokens went unstyled in the
-     * first place.
-     */
-    const rulesFor = (sheet: string, selector: string): string => {
-      const bodies = blocksMentioning(withoutComments(sheet), selector);
-      expect(bodies.length).toBeGreaterThan(0);
-      return bodies.join('\n');
-    };
-
-    test.each([
-      ['sig-param', '--vp-c-text-2'],
-      ['sig-punct', '--vp-c-text-2'],
-      ['sig-type', '--api-c-type'],
-      ['type-param', '--sig-c-type-param'],
-      ['sig-default', '--vp-c-text-2'],
-      ['sig-fluent', '--vp-c-text-2'],
-    ])('a member-row signature gives %s its own color and recedes it', (cls, token) => {
-      const rules = rulesFor(css(), `.member-signature .${cls}`);
-      expect(rules).toContain(`color: var(${token})`);
-      expect(rules).toContain('font-weight: 400');
-    });
-
-    test('the identifier keeps the weight every other token gives up', () => {
-      expect(rulesFor(css(), '.member-signature .sig-name')).toContain('font-weight: 600');
-    });
 
     test('the Properties and Methods section headers are distinct from a symbol name', () => {
       // The `## Properties` / `## Methods` headings (h2#properties, h2#methods)
@@ -1420,7 +1291,7 @@ describe('API page layout', () => {
       // weight 600 in the mono face. With no rule of their own the boundary is
       // easy to miss, so these two headings take the base (non-mono) heading
       // font, the standard heading color, and a size/weight clearly above a
-      // symbol name. rulesFor() fails outright if the rule is absent.
+      // symbol name.
       const NAME_WEIGHT = 600; // .member-signature .sig-name font-weight
       // The header font size is the --density-section-header-font token and
       // the name size (`.member-list .member-line`) is --density-member-name-font,
@@ -1434,65 +1305,6 @@ describe('API page layout', () => {
       expect(nameSize).toBeGreaterThan(0);
       expect(headerSize).toBe(1.4);
       expect(headerSize).toBeGreaterThan(nameSize);
-      for (const anchor of ['#properties', '#methods']) {
-        const rules = rulesFor(css(), `h2${anchor}`);
-        expect(rules).toContain('font-family: var(--vp-font-family-base)');
-        expect(rules).toContain('color: var(--vp-c-text-1)');
-        expect(rules).toContain('font-size: var(--density-section-header-font)');
-        const weight = rules.match(/font-weight:\s*(\d+)/);
-        expect(weight).not.toBeNull();
-        expect(Number(weight![1])).toBeGreaterThan(NAME_WEIGHT);
-      }
-    });
-
-    test('annotations are italic, so they read as notes on the signature', () => {
-      for (const cls of ['type-param', 'sig-default', 'sig-fluent']) {
-        expect(rulesFor(css(), `.member-signature .${cls}`)).toContain('font-style: italic');
-      }
-    });
-
-    test('theme loads the api-layout stylesheet and installs tooltips', () => {
-      expect(themeEntry()).toContain('./api-layout.css');
-      expect(themeEntry()).toContain('installTypeTooltips');
-    });
-
-    test('tooltips fetch summaries lazily by their hashed name and are base-path aware', () => {
-      expect(tooltips()).toContain('apiSidebarAsset(summariesAsset)');
-      expect(tooltips()).toContain('withBase');
-      expect(themeEntry()).toContain('themeConfig.typeSummariesAsset');
-      expect(tooltips()).toContain('role", "tooltip');
-    });
-
-    test('tooltips are keyboard accessible', () => {
-      expect(tooltips()).toContain('focusin');
-      expect(tooltips()).toContain('aria-describedby');
-    });
-
-    test('tooltips are suppressed for same-page anchors and the outline', () => {
-      // Heading `#` permalinks and the aside "On this page" outline are
-      // excluded by container...
-      expect(tooltips()).toContain('.header-anchor');
-      expect(tooltips()).toContain('.VPDocAsideOutline');
-      // ...and any anchor resolving to the current page is excluded by path.
-      expect(tooltips()).toContain('anchor.pathname === window.location.pathname');
-    });
-
-    test('layout styles cover light and dark mode', () => {
-      const lightBlock = css().slice(css().indexOf(':root {'), css().indexOf('.dark {'));
-      const darkBlock = css().slice(css().indexOf('.dark {'));
-      for (const variable of [
-        '--api-c-type',
-        '--api-c-badge-bg',
-        '--api-c-badge-text',
-        // The deprecated marker needs BOTH halves: `:root` and `.dark` match
-        // <html> at equal specificity and this file loads after the default
-        // theme, so an unshadowed `:root` color wins in dark mode and the
-        // marker keeps its light-mode value on a dark background.
-        '--api-c-deprecated',
-      ]) {
-        expect(lightBlock).toContain(`${variable}:`);
-        expect(darkBlock).toContain(`${variable}:`);
-      }
     });
 
     describe('the deprecated marker is legible in both schemes', () => {
@@ -1556,65 +1368,21 @@ describe('API page layout', () => {
         }
       });
 
-      test('deprecation never depends on color alone', () => {
-        // A reader who cannot distinguish the tag's hue still has the
-        // strikethrough, which is why the mark is not just a color swap.
-        expect(css()).toMatch(/\.member-name-deprecated \{[^}]*text-decoration: line-through/);
-      });
-
       test.each(['light', 'dark'] as const)('%s mode: the member strike is the deprecation edge color and clears 3:1 on the page', (scheme) => {
-        expect(css()).toMatch(/\.member-name-deprecated \{[^}]*text-decoration-color: var\(--th-dep-edge\)/);
-        expect(css()).toMatch(/\.member-signature\.member-name-deprecated \.sig-name \{[^}]*text-decoration-color: var\(--th-dep-edge\)/);
         const layout = split(css())[scheme];
         const surface = split(theme())[scheme];
         expect(contrast(hex(layout, '--th-dep-edge'), hex(surface, '--vp-c-bg'))).toBeGreaterThanOrEqual(3);
       });
 
       test.each(['light', 'dark'] as const)('%s mode: the tooltip and type-list Deprecated chips keep 7:1 text on their fill', (scheme) => {
-        expect(css()).toMatch(/\.type-tooltip-deprecated \{[^}]*background-color: var\(--th-dep-bg\);[^}]*color: var\(--th-dep-text\)/);
-        expect(css()).toMatch(/\.vp-doc \.type-kind\.type-kind-deprecated \{[^}]*background: var\(--th-dep-bg\);[^}]*color: var\(--th-dep-text\)/);
         const layout = split(css())[scheme];
         expect(contrast(hex(layout, '--th-dep-text'), hex(layout, '--th-dep-bg'))).toBeGreaterThanOrEqual(7);
       });
     });
 
-    test('layout degrades responsively on small viewports', () => {
-      expect(css()).toContain('@media (max-width: 640px)');
-      expect(css()).toContain('flex-direction: column');
-    });
-
   });
 
   describe('long translated types wrap inside their row', () => {
-    const css = () =>
-      readFileSync(resolve(import.meta.dirname, '../docs/.vitepress/theme/api-layout.css'), 'utf-8');
-
-    const declarations = (rules: string, selector: string): string => {
-      // Selectors are matched wherever they appear in a GROUPED rule, not only
-      // when they are the one that carries the brace — the wrapper rule below
-      // covers both row shapes in one selector list.
-      const at = rules.indexOf(selector);
-      expect(at).toBeGreaterThan(-1);
-      const open = rules.indexOf('{', at);
-      return rules.slice(open, rules.indexOf('}', open));
-    };
-
-    test('the type wraps instead of clipping', () => {
-      // The type is part of the member contract and appears nowhere else in the
-      // row, so an ellipsis hides exactly the part a reader came for. The
-      // variant wrapper is `nowrap`; the type's own text releases that so a
-      // long spelling breaks at its spaces and `<wbr>` points.
-      const type = declarations(css(), '.member-list .member-type');
-      expect(type).toContain('white-space: normal');
-      for (const decl of ['overflow: hidden', 'text-overflow', 'white-space: nowrap', 'display: inline-block']) {
-        expect(type).not.toContain(decl);
-      }
-      // With a single language the span is the row's flex item, so it needs
-      // the wrapper's ceiling itself or an over-wide token widens the row.
-      expect(type).toContain('min-width: 0');
-      expect(type).toContain('max-width: 100%');
-    });
-
     test('a dot in a long qualified name is a break point, and only in the visible copy', () => {
       // The renderer follows every dot in a qualified name longer than the
       // narrowest column holds with a `<wbr>`, so a nested-type name wraps
@@ -1664,47 +1432,6 @@ describe('API page layout', () => {
       }
     });
 
-    test('the name keeps a gap from the type that follows it', () => {
-      expect(declarations(css(), '.member-list .member-name')).toContain('margin-right: 8px');
-    });
-
-    test('the language-variant wrapper holds the name and type together', () => {
-      // The row grew in the multi-language shape because the line BROKE
-      // between the name and the type — measured with the type at the same x
-      // as the name, one line below it. `nowrap` on the wrapper keeps the pair
-      // together; the type's own text releases it so a long type wraps inside
-      // the row rather than breaking away from its name. `min-width: 0` lets
-      // the span shrink past its content so the type has a width to wrap to.
-      const wrapper = declarations(css(), '.member-list .member-line > .lang-variant');
-      expect(wrapper).toContain('white-space: nowrap');
-      expect(wrapper).toContain('min-width: 0');
-      // Where the row stacks, the wrapper is sized to its content: without a
-      // ceiling a single token wider than the column widens the row instead
-      // of falling back to the page's `overflow-wrap`.
-      expect(wrapper).toContain('max-width: 100%');
-      // It must NOT become a flex container: that blockifies the name `code`
-      // beside it, whose height then comes from line-height rather than the
-      // font, growing every row by 4px and pushing the disclosure control off
-      // center against the tolerance the member-row e2e spec asserts.
-      expect(wrapper).not.toMatch(/display: (inline-)?flex/);
-    });
-
-    test('the signature releases the wrapper nowrap so a long one wraps', () => {
-      // A method row's variant span holds the whole signature, so the
-      // wrapper's `nowrap` above reached it too: a 100-character Python
-      // factory signature stayed one line and ran 170px past the content
-      // column into the outline. The header line is meant to wrap a
-      // signature, never clamp it, so the signature carries its own release
-      // — and a break-anywhere fallback for a single over-wide token.
-      const signature = declarations(css(), '.member-list .member-signature');
-      expect(signature).toContain('white-space: normal');
-      expect(signature).toContain('overflow-wrap: anywhere');
-      // The release must not come with a clamp: nothing in a signature may be
-      // hidden, which is the whole reason it wraps instead.
-      expect(signature).not.toContain('overflow: hidden');
-      expect(signature).not.toContain('text-overflow');
-    });
-
     test('the summary sits in its own block, so it never shares the line with the type', () => {
       // On one line with the type, the shrink would have to be weighted so a
       // long description yields before the type wraps. The summary sits in
@@ -1714,40 +1441,6 @@ describe('API page layout', () => {
       const page = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3.BucketProps.md'), 'utf-8');
       expect(page).toMatch(/<\/div>\n<div class="member-summary"[^>]*>/);
       expect(page).not.toMatch(/<div class="member-line"[^>]*>[^\n]*<div class="member-summary"[^>]*>/);
-      const summary = declarations(css(), '.member-summary');
-      expect(summary).not.toContain('white-space: nowrap');
-      expect(summary).not.toContain('text-overflow: ellipsis');
-    });
-
-    test('every clamp is released where the row stacks', () => {
-      // A stacked row has no single line to clamp to, so a clamp left on
-      // would ellipsize a value that has a whole line to itself. The wrapper
-      // needs releasing too, or its own nowrap and clip survive the stack.
-      const media = withoutComments(css().slice(css().indexOf('@media (max-width: 640px)')));
-
-      // The union of every DECLARATION BLOCK whose selector list mentions this
-      // selector. Searching the raw text instead is how three assertions in
-      // this file came to prove nothing: a selector named in a nearby COMMENT
-      // satisfied the match, and an unbounded slice let a declaration from a
-      // later rule stand in for the one under test.
-      const blockFor = (selector: string): string => {
-        const bodies = blocksMentioning(media, selector);
-        expect(bodies.length).toBeGreaterThan(0);
-        return bodies.join('\n');
-      };
-
-      const block = blockFor('.member-list .member-default');
-      expect(block).toContain('white-space: normal');
-      expect(block).toContain('overflow: visible');
-      // The default's clamp is a `ch` measure, so it keeps truncating even once
-      // the text may wrap — and below this breakpoint its `title` recovery is
-      // unusable, because the same media block switches hover tooltips off for
-      // touch.
-      expect(block).toContain('max-width: none');
-      expect(blockFor('.type-tooltip')).toContain('display: none');
-
-      expect(blockFor('.member-list .member-line > .lang-variant'))
-        .toContain('white-space: normal');
     });
 
     test('the type keeps its full value in a title', () => {

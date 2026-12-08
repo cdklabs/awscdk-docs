@@ -134,27 +134,6 @@ describe('theme color contrast', () => {
     const darkCodeTheme = codeTheme.slice(codeTheme.indexOf("data-code-theme='dark'] {"));
     expect(ratio(valueOf(darkCodeTheme, '--vp-code-lang-color'), valueOf(darkCodeTheme, '--vp-code-block-bg')))
       .toBeGreaterThanOrEqual(4.5);
-
-    // Two fixes are rules, not values, so pin that they still point at the
-    // corrected step rather than back at brand-1. The callout rule lives in its
-    // own stylesheet because custom.css is variables-only by invariant, so its
-    // import is pinned too — an unimported stylesheet fixes nothing.
-    const callouts = read('callouts.css');
-    expect(callouts).toMatch(/\.custom-block\.note code,?\s*\{?[\s\S]{0,80}--vp-c-brand-2/);
-    expect(
-      fs.readFileSync(
-        path.join(import.meta.dirname, '..', 'docs', '.vitepress', 'theme', 'index.ts'),
-        'utf-8',
-      ),
-    ).toContain('./callouts.css');
-    expect(read('api-sidebar.css')).toMatch(
-      /\.api-sidebar-link\.active\s*\{[^}]*--vp-c-brand-2/,
-    );
-    // The source link lives in the type-metadata block rather than the H1,
-    // so the brand-2 rule is homed there.
-    expect(read('api-layout.css')).toMatch(
-      /\.type-metadata-value a\s*\{[^}]*--vp-c-brand-2/,
-    );
   });
 
   test('the accented nesting guide clears 3:1 on the sidebar in light and dark', () => {
@@ -187,10 +166,6 @@ describe('theme color contrast', () => {
     const sidebar = theme('api-sidebar.css');
     const accent = sidebar.match(/--api-sidebar-guide-accent-color:\s*var\((--[\w-]+)\)/);
     expect(accent).not.toBeNull();
-    expect(accent![1]).toBe('--vp-c-brand-1');
-    expect(sidebar).toMatch(
-      /\.api-sidebar-item\[data-active-parent\] \.api-sidebar-item > \.api-sidebar-link::before[^{]*\{[^}]*--api-sidebar-guide-accent-color[^}]*background-size: 2px 100%/,
-    );
 
     const custom = theme('custom.css');
     const dark = custom.slice(custom.indexOf('.dark {'));

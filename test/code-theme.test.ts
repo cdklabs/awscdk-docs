@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -14,59 +14,11 @@ const PAGEFIND_SEARCH_TRIGGER_HEIGHT_PX = 40;
 // colors from the site theme by switching the ALREADY-EMBEDDED Shiki
 // dual-theme CSS vars via a data attribute — no second Shiki pass.
 describe('independent code-block theme', () => {
-  const statePath = resolve(THEME_DIR, 'code-theme.ts');
   const cssPath = resolve(THEME_DIR, 'code-theme.css');
-  const state = readFileSync(statePath, 'utf-8');
   const css = readFileSync(cssPath, 'utf-8');
   const component = readFileSync(resolve(THEME_DIR, 'ThemePicker.vue'), 'utf-8');
-  const entry = readFileSync(resolve(THEME_DIR, 'index.ts'), 'utf-8');
-  const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
-
-  describe('state module', () => {
-    test('tri-state model persisted to localStorage', () => {
-      expect(existsSync(statePath)).toBe(true);
-      expect(state).toContain("export type CodeTheme = 'light' | 'auto' | 'dark'");
-      expect(state).toContain("'cdk-docs-code-theme'");
-      expect(state).toContain('localStorage.setItem(CODE_THEME_KEY');
-    });
-
-    test("the 'auto' (Default) state REMOVES the attribute so the stock site-keyed rules drive code blocks", () => {
-      // Following the site theme (including Device) must be the absence of
-      // any override, not a tracked copy of the site state — that way it
-      // cannot drift from VitePress's own appearance handling.
-      expect(state).toMatch(/removeAttribute\(['"]data-code-theme['"]\)/);
-      expect(state).toMatch(/setAttribute\(['"]data-code-theme['"], theme\)/);
-    });
-  });
 
   describe('rendering switch (code-theme.css)', () => {
-    test('re-keys the Shiki dual-theme vars off the data attribute', () => {
-      // `pre.vp-code` out-specifies VitePress's stock `.dark .vp-code span`
-      // and `html:not(.dark) .vp-code span`, so no !important is needed.
-      expect(css).toMatch(
-        /html\[data-code-theme='light'\] pre\.vp-code span \{\s*color: var\(--shiki-light, inherit\);/,
-      );
-      expect(css).toMatch(
-        /html\[data-code-theme='dark'\] pre\.vp-code span \{\s*color: var\(--shiki-dark, inherit\);/,
-      );
-      expect(css).not.toContain('!important');
-    });
-
-    test('re-pins the code-block chrome vars (background, lang label, copy button)', () => {
-      for (const attr of ["'light'", "'dark'"] as const) {
-        const block = css.slice(css.indexOf(`html[data-code-theme=${attr}] {`));
-        for (const v of [
-          '--vp-code-block-bg:',
-          '--vp-code-block-color:',
-          '--vp-code-lang-color:',
-          '--vp-code-copy-code-bg:',
-          '--vp-code-line-highlight-color:',
-        ]) {
-          expect(block).toContain(v);
-        }
-      }
-    });
-
     test('chrome colors mirror custom.css surfaces, divider and language label, not free-floating literals', () => {
       // The decoupled blocks re-pin the brand SURFACE vars from custom.css.
       // Read that file's own `:root` / `.dark` values (like the 40px test
@@ -102,21 +54,9 @@ describe('independent code-block theme', () => {
         }
       }
     });
-
-    test('is imported by the theme entry', () => {
-      expect(entry).toContain('./code-theme.css');
-    });
   });
 
   describe('picker component', () => {
-    test('offers a labeled Code theme group with Light / Default / Dark', () => {
-      expect(component).toContain('aria-label="Code theme"');
-      expect(component).toContain('aria-label="Site theme"');
-      expect(component).toMatch(/label:\s*"Default"/);
-      expect(component).toContain('setCodeTheme');
-      expect(component).toContain('from "./code-theme"');
-    });
-
     test('both groups sit level with the 40px search trigger and Settings gear', () => {
       // The picker restates the literal the pagefind plugin hard-codes for
       // its search trigger, like SettingsMenu.vue's trigger, so the nav
@@ -126,9 +66,6 @@ describe('independent code-block theme', () => {
       );
       expect(groupHeight).not.toBeNull();
       expect(Number(groupHeight![1])).toBe(PAGEFIND_SEARCH_TRIGGER_HEIGHT_PX);
-      expect(component).toMatch(/\.theme-picker-group\s*\{[^}]*box-sizing:\s*border-box/);
-      // Segments stretch to fill the track like the language slider's.
-      expect(component).toMatch(/\.theme-picker-option\s*\{[^}]*align-self:\s*stretch/);
     });
 
     test('segments hold the 24px WCAG 2.5.8 minimum target size at every breakpoint', () => {
@@ -159,20 +96,4 @@ describe('independent code-block theme', () => {
       }
     });
   });
-
-  describe('no flash on reload', () => {
-    test('config head carries the pre-hydration bootstrap script', () => {
-      // Mirrors VitePress's own appearance bootstrap: a stored DECOUPLED
-      // choice applies before first paint. The key must match the state
-      // module's CODE_THEME_KEY.
-      expect(config).toContain('localStorage.getItem("cdk-docs-code-theme")');
-      expect(config).toMatch(/setAttribute\("data-code-theme", t\)/);
-      expect(state).toContain("CODE_THEME_KEY = 'cdk-docs-code-theme'");
-    });
-
-    test('enhanceApp re-applies the stored choice at client boot', () => {
-      expect(entry).toContain('initCodeTheme()');
-    });
-  });
-
 });

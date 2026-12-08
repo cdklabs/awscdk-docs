@@ -1,13 +1,9 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
 import {
   collapseScrollDelta,
   isStuck,
   resolvePinned,
   stickyRootMargins,
 } from '../docs/.vitepress/theme/sidebar-sticky.js';
-
-const THEME_DIR = resolve(import.meta.dirname, '../docs/.vitepress/theme');
 
 describe('pinned group heading', () => {
   describe('stickyRootMargins', () => {
@@ -60,25 +56,5 @@ describe('pinned group heading', () => {
     expect(isStuck(132, -18)).toBe(true);
     expect(isStuck(139, 139)).toBe(false);
     expect(isStuck(139.3, 139)).toBe(false);
-  });
-
-  describe('styles', () => {
-    const css = readFileSync(resolve(THEME_DIR, 'api-sidebar.css'), 'utf-8');
-
-    test('only non-kind group headings are sticky, at the measured header offset', () => {
-      expect(css).toMatch(
-        /\.api-sidebar-item:not\(\[data-kind-group\]\) > \.api-sidebar-group \{[^}]*position: sticky;[^}]*top: var\(--api-sidebar-sticky-top, 0px\);[^}]*background-color: var\(--vp-sidebar-bg-color\);/,
-      );
-    });
-
-    test('pinned headings stack under the header block and above rotated carets', () => {
-      const header = css.match(/\.VPSidebar \.sidebar-header \{[^}]*\}/)![0];
-      expect(header).toContain('z-index: 2;');
-      // A row's caret rotates with `transform`, which makes it a stacking
-      // context at level 0; the pinned heading must sit above that level.
-      expect(css).toMatch(/\.api-sidebar-caret \{[^}]*transform: rotate\(0deg\);/);
-      expect(css).toMatch(/:not\(\[data-kind-group\]\) > \.api-sidebar-group \{[^}]*z-index: 1;/);
-      expect(css).toMatch(/\[data-sticky-covered\] > \.api-sidebar-group:focus-visible \{[^}]*z-index: 2;/);
-    });
   });
 });

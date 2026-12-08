@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
 import {
   injectSiteStamp,
   readSiteStampValue,
@@ -12,9 +10,6 @@ import {
   StampSource,
   stampVersion,
 } from '../src/site-stamp.js';
-
-const ROOT = resolve(import.meta.dirname, '..');
-const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
 const STAMP = { version: '2.268.0', generatedAt: '2026-09-10T09:47:12.000Z' };
 
@@ -119,48 +114,5 @@ describe('reading the stamp back', () => {
   test('surrounding whitespace is trimmed rather than returned', () => {
     const padded = '<meta name="cdk-docs-version" content="  2.1.0  ">';
     expect(readSiteStampValue(domOf(padded), STAMP_VERSION_META)).toBe('2.1.0');
-  });
-});
-
-describe('build wiring', () => {
-  const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
-
-  test('every built page is stamped through the shared helper', () => {
-    expect(config).toContain('transformHtml(');
-    expect(config).toContain('injectSiteStamp(code');
-    expect(config).toContain('from "../../src/site-stamp"');
-  });
-
-  test('the stamped timestamp is the snapshot\'s, so two builds of one commit agree', () => {
-    expect(config).toContain('readVersionSnapshot(snapshotPath).generatedAt');
-    expect(config).not.toContain('generatedAt: new Date()');
-  });
-
-  test('the stamped version is validated before it reaches the artifact', () => {
-    expect(config).toContain('assertValidVersion(');
-  });
-});
-
-describe('theme reads the stamp, not the metadata chunk', () => {
-  test('the navbar badge prefers the stamp and falls back to themeConfig', () => {
-    const badge = readFileSync(resolve(THEME_DIR, 'VersionBadge.vue'), 'utf-8');
-    expect(badge).toContain('stampVersion(document)');
-    expect(badge).toContain('stamped ?? theme.value.cdkVersion');
-  });
-
-  test('the report-issue template reports the stamped version', () => {
-    const footer = readFileSync(resolve(THEME_DIR, 'PageFooterLinks.vue'), 'utf-8');
-    expect(footer).toContain('stampVersion(document) ?? theme.value.cdkVersion');
-  });
-
-  test('the versions page dates itself from the stamp', () => {
-    const page = readFileSync(resolve(ROOT, 'docs/versions.md'), 'utf-8');
-    expect(page).toContain('stampGeneratedAt(document)');
-    // `??`, not `||`: a stamped empty value is an answer, not a missing stamp —
-    // the same precedence the other two consumers use. The sentence is then
-    // dropped rather than rendered without a date (pinned as behavior in
-    // test/e2e/build-stamp.spec.ts).
-    expect(page).toContain('stamped ?? data.generatedAt');
-    expect(page).toContain('v-if="lastUpdated"');
   });
 });

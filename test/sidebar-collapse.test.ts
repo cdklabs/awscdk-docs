@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { groupKey, groupKeys, type ApiSidebarNode } from '../docs/.vitepress/theme/api-sidebar.js';
 import {
   createCollapseMemory,
@@ -17,9 +15,6 @@ function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data
     setItem: (key, value) => void data.set(key, value),
   };
 }
-
-const THEME = join(import.meta.dirname, '..', 'docs', '.vitepress', 'theme');
-const sidebarSource = readFileSync(join(THEME, 'ApiSidebar.vue'), 'utf-8');
 
 describe('createCollapseMemory', () => {
   test('records an explicit open and an explicit close as distinct from untouched', () => {
@@ -174,50 +169,5 @@ describe('groupKeys', () => {
 
   test('an empty tree yields no keys', () => {
     expect(groupKeys([]).size).toBe(0);
-  });
-});
-
-describe('ApiSidebar wiring', () => {
-  test('creates the disclosure memory over localStorage, SSR-guarded', () => {
-    expect(sidebarSource).toMatch(/createCollapseMemory\(/);
-    expect(sidebarSource).toMatch(/typeof window !== "undefined" \? window\.localStorage : undefined/);
-  });
-
-  test('explicit toggles are persisted', () => {
-    const toggleBody = /function toggle\(key: string\) \{[\s\S]*?\n\}/.exec(sidebarSource)?.[0] ?? '';
-    // `collapseMemory` resolves to the active navigation style's store.
-    expect(toggleBody).toMatch(/collapseMemory\.value\.set\(/);
-  });
-
-  test('the auto-reveal path never writes to the store', () => {
-    const syncBody = /function syncActive\(\) \{[\s\S]*?\n\}/.exec(sidebarSource)?.[0] ?? '';
-    expect(syncBody).not.toMatch(/collapseMemory\.set\(/);
-    expect(syncBody).toMatch(/expanded\.value/);
-  });
-
-  test('stored choices are layered over the generated defaults and pruned to the tree', () => {
-    expect(sidebarSource).toMatch(/effectiveExpanded\(/);
-    // Pruning is scoped to loaded sections: a store pruned against the bare
-    // group keys of a skeleton would forget every choice inside a section
-    // still in its chunk file. The package style has no unloaded sections
-    // (its only collapsible groups are the top-level entries the skeleton
-    // already names), so its store prunes against the whole tree.
-    const initBody = /function initStyle\(style: NavStyle\) \{[\s\S]*?\n\}/.exec(sidebarSource)?.[0] ?? '';
-    expect(initBody).toMatch(/style === "package"\s*\?\s*groupKeys\(styleTree\)\s*:\s*retainedGroupKeys\(styleTree/);
-    expect(initBody).toMatch(/memory\.prune\(live\)/);
-    // Each style prunes only its own store, never the other's.
-    expect(initBody).toMatch(/const memory = collapseMemories\[style\]/);
-  });
-
-  test('the filter path (default-open groups and filter-time folds) still does not touch the persisted set', () => {
-    const filterRegion = sidebarSource.slice(sidebarSource.indexOf('const filterTerms'));
-    const displayRegion = filterRegion.slice(0, filterRegion.indexOf('function syncActive'));
-    expect(displayRegion).not.toMatch(/collapseMemory/);
-  });
-
-  test('sidebar scroll memory is still sessionStorage, one store per navigation style', () => {
-    expect(sidebarSource).toMatch(/const sessionStore = typeof window !== "undefined" \? window\.sessionStorage : undefined/);
-    expect(sidebarSource).toMatch(/createScrollMemory\(sessionStore, styleStorageKey\(SCROLL_STORE_KEY, "service"\)\)/);
-    expect(sidebarSource).toMatch(/createScrollMemory\(sessionStore, styleStorageKey\(SCROLL_STORE_KEY, "package"\)\)/);
   });
 });

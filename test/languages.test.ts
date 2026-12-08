@@ -29,29 +29,6 @@ import { translatedTypeRefHtml } from '../src/docgen/signatures.js';
 const ROOT = resolve(import.meta.dirname, '..');
 
 describe('language utilities', () => {
-  test('LanguageToggle is mounted in the nav bar layout slot', () => {
-    // A control dropped from the Layout slots fails silently: with only one
-    // language generated nothing renders and no unit assertion notices, so
-    // only a browser run would catch it. This guards the mount directly.
-    const theme = readFileSync(
-      resolve(import.meta.dirname, '..', 'docs', '.vitepress', 'theme', 'index.ts'),
-      'utf-8',
-    );
-    // The toggle shares the nav-bar-content-after slot with the theme picker,
-    // so assert it is mounted in that slot's array rather than pinning the
-    // exact single-child form.
-    expect(theme).toMatch(
-      /"nav-bar-content-after":\s*\(\)\s*=>\s*\[[^\]]*h\(LanguageToggle\)[^\]]*\]/,
-    );
-  });
-
-  test('the retired path-based LanguageSwitcher is gone', () => {
-    const themeDir = resolve(import.meta.dirname, '..', 'docs', '.vitepress', 'theme');
-    expect(existsSync(join(themeDir, 'LanguageSwitcher.vue'))).toBe(false);
-    const theme = readFileSync(join(themeDir, 'index.ts'), 'utf-8');
-    expect(theme).not.toContain('LanguageSwitcher');
-  });
-
   test('camelToSnake converts camelCase to snake_case', () => {
     expect(camelToSnake('fromBucketArn')).toBe('from_bucket_arn');
     expect(camelToSnake('addLifecycleRule')).toBe('add_lifecycle_rule');

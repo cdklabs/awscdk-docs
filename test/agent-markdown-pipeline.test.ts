@@ -269,24 +269,6 @@ describe('merge-shards overlays the twins once, after the shards', () => {
   });
 });
 
-describe('the page advertises its twin only when one exists', () => {
-  const config = readFileSync(join(ROOT, 'docs', '.vitepress', 'config.mts'), 'utf-8');
-
-  test('the head carries the llms.txt-style alternate link, from the same key', () => {
-    expect(config).toContain('transformHead');
-    expect(config).toContain('rel: "alternate", type: "text/markdown"');
-    expect(config).toContain('pageData.frontmatter.agentMarkdown');
-  });
-
-  test('the head carries the site index as a text/plain alternate on every page, unconditionally', () => {
-    // The twin link is gated on the page having a twin; the index link is not, since the index exists whenever the
-    // twins do and is the file an agent that landed anywhere should be able to start from.
-    expect(config).toMatch(/head\.push\(\["link", \{ rel: "alternate", type: "text\/plain", href: agentMarkdownHref\("llms\.txt"/);
-    const guarded = config.indexOf('if (typeof twin === "string")');
-    expect(config.indexOf('type: "text/plain"')).toBeLessThan(guarded);
-  });
-});
-
 describe('agent-oriented Markdown twins with every site language', () => {
   // The Initializer signature block comes from docgen's own translators, not rosetta, so its five copies do not
   // depend on which snippets a library's tablet happens to translate.

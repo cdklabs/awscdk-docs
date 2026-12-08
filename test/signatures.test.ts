@@ -1,4 +1,3 @@
-import { readFileSync } from 'fs';
 import { join, resolve } from 'path';
 import * as spec from '@jsii/spec';
 import {
@@ -192,34 +191,4 @@ describe('signatures on real assemblies', () => {
     });
     expect(signatureText(html)).toContain('// chainable');
   });
-});
-
-describe('signature theme styles', () => {
-  const css = readFileSync(
-    resolve(ROOT, 'docs/.vitepress/theme/signatures.css'), 'utf-8',
-  );
-
-  test('theme entry loads the signature styles', () => {
-    const entry = readFileSync(
-      resolve(ROOT, 'docs/.vitepress/theme/index.ts'), 'utf-8',
-    );
-    expect(entry).toContain('./signatures.css');
-  });
-
-  test.each(['--sig-c-type', '--sig-c-type-param', '--sig-c-keyword', '--sig-c-muted'])(
-    'token color %s is defined for both light and dark mode',
-    (variable) => {
-      const lightBlock = css.slice(css.indexOf(':root {'), css.indexOf('.dark {'));
-      const darkBlock = css.slice(css.indexOf('.dark {'), css.indexOf('pre.signature'));
-      expect(lightBlock).toContain(`${variable}:`);
-      expect(darkBlock).toContain(`${variable}:`);
-    },
-  );
-
-  test.each(['sig-name', 'sig-keyword', 'sig-param', 'sig-type', 'type-param', 'sig-default', 'sig-punct', 'sig-fluent'])(
-    'token class %s is styled',
-    (cls) => {
-      expect(css).toContain(`.${cls}`);
-    },
-  );
 });

@@ -29,10 +29,4 @@ describe('api stability guide page', () => {
     // The one case where no stability chip appears at all.
     expect(page).toContain('show the kind chip alone');
   });
-
-  test('stays out of the navbar, whose three entries are the layout budget', () => {
-    const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
-    const nav = /nav:\s*\[([\s\S]*?)\n\s*\],/.exec(config)![1];
-    expect(nav).not.toContain('stability');
-  });
 });

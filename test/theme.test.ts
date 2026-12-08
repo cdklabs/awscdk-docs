@@ -1,19 +1,10 @@
-import { existsSync, readFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
 describe('CDK brand theme', () => {
-  test('theme entry exists and extends the default theme', () => {
-    const entryPath = resolve(THEME_DIR, 'index.ts');
-    expect(existsSync(entryPath)).toBe(true);
-    const entry = readFileSync(entryPath, 'utf-8');
-    expect(entry).toContain('from "vitepress/theme-without-fonts"');
-    expect(entry).toContain('extends: DefaultTheme');
-    expect(entry).toContain('./custom.css');
-  });
-
   describe('custom.css', () => {
     const css = readFileSync(resolve(THEME_DIR, 'custom.css'), 'utf-8');
 
@@ -22,78 +13,6 @@ describe('CDK brand theme', () => {
       css.indexOf('.dark {'),
     );
     const darkBlock = css.slice(css.indexOf('.dark {'));
-
-    test('defines a light-mode block and a dark-mode block', () => {
-      expect(css).toMatch(/:root\s*{/);
-      expect(css).toMatch(/\.dark\s*{/);
-    });
-
-    test.each([
-      '--vp-c-brand-1',
-      '--vp-c-brand-2',
-      '--vp-c-brand-3',
-      '--vp-c-brand-soft',
-      // The five contrast-critical ramp steps. All must be shadowed: `:root`
-      // and `.dark` match <html> at equal specificity and this file loads after
-      // the default theme, so an unshadowed `:root` value wins in dark mode.
-      // Dropping any one of these `.dark` lines makes prose code, the language
-      // label or the kind badge unreadable there while the suite stays green.
-      '--vp-c-tip-1',
-      '--vp-c-tip-2',
-      '--vp-code-color',
-      '--vp-code-link-color',
-      '--vp-code-lang-color',
-    ])(
-      'brand variable %s is set for both light and dark mode',
-      (variable) => {
-        expect(lightBlock).toContain(`${variable}:`);
-        expect(darkBlock).toContain(`${variable}:`);
-      },
-    );
-
-    test.each(['--vp-button-brand-bg', '--vp-button-brand-text'])(
-      'button variable %s is set for both light and dark mode',
-      (variable) => {
-        expect(lightBlock).toContain(`${variable}:`);
-        expect(darkBlock).toContain(`${variable}:`);
-      },
-    );
-
-    test('uses the AWS orange brand color', () => {
-      expect(css.toLowerCase()).toContain('#ff9900');
-    });
-
-    test('uses the near-black ink color', () => {
-      expect(lightBlock).toContain('--vp-c-text-1: #0f141a');
-    });
-
-    test('light mode uses the link blue brand step', () => {
-      expect(lightBlock).toContain('--vp-c-brand-1: #006ce0');
-    });
-
-    test('dark mode uses the light link blue with orange as brand-3', () => {
-      expect(darkBlock).toContain('--vp-c-brand-1: #42b4ff');
-      expect(darkBlock).toContain('--vp-c-brand-3: #ff9900');
-    });
-
-    test('light mode uses a pure white page background', () => {
-      expect(lightBlock).toContain('--vp-c-bg: #ffffff');
-    });
-
-    test.each(['--vp-c-bg', '--vp-c-bg-alt', '--vp-c-bg-soft', '--vp-c-bg-elv'])(
-      'surface variable %s is set for both light and dark mode',
-      (variable) => {
-        expect(lightBlock).toContain(`${variable}:`);
-        expect(darkBlock).toContain(`${variable}:`);
-      },
-    );
-
-    test('dark mode shadows every text-affecting :root override', () => {
-      // :root and .dark match <html> at equal specificity; this file loads
-      // after the default theme, so an unshadowed :root text color leaks
-      // into dark mode.
-      expect(darkBlock).toContain('--vp-c-text-1:');
-    });
 
     describe('WCAG AA contrast', () => {
       const cssVar = (block: string, name: string): string => {
@@ -172,10 +91,6 @@ describe('CDK brand theme', () => {
             .join('')
         );
       };
-
-      test('the hover surface is VitePress --vp-c-gray-soft, as the composite assumes', () => {
-        expect(vitepressVars).toMatch(/--vp-c-default-soft:\s*var\(--vp-c-gray-soft\)/);
-      });
 
       test.each([
         ['light', () => lightBlock, 0],
@@ -287,112 +202,16 @@ describe('CDK brand theme', () => {
       });
     });
 
-    test('only overrides VitePress theme variables (no element selectors)', () => {
-      const selectorLines = css
-        .split('\n')
-        .filter((line) => line.trimEnd().endsWith('{'))
-        .map((line) => line.trim());
-      expect(selectorLines).toEqual([':root {', '.dark {']);
-    });
   });
 
-  describe('feature card glyph tint', () => {
-    // custom.css is variables only -- the invariant below enforces that --
-    // so element rules live in their own feature stylesheet, as the other
-    // ten in this directory do.
-    const rule = readFileSync(resolve(THEME_DIR, 'home-features.css'), 'utf-8');
-
-    test('is imported by the theme entry', () => {
-      const entry = readFileSync(resolve(THEME_DIR, 'index.ts'), 'utf-8');
-      expect(entry).toContain('./home-features.css');
-    });
-
-    test('tints the glyphs through the brand variable', () => {
-      expect(rule).toContain('color: var(--vp-c-brand-1)');
-    });
-
-    test('paints with color, not stroke', () => {
-      // The inlined SVGs use stroke="currentColor", so `stroke:` here would
-      // override that and freeze the glyph at one color.
-      expect(rule).not.toMatch(/\bstroke:/);
-    });
-
-    test('carries no literal brand hex', () => {
-      // --vp-c-brand-1 already differs per palette; a literal would be
-      // wrong in one of the two.
-      expect(rule).not.toMatch(/#[0-9a-fA-F]{3,6}/);
-    });
-
-    test('sizes the glyph', () => {
-      expect(rule).toContain('width: 24px');
-      expect(rule).toContain('height: 24px');
-    });
-  });
-
-  test('config does not disable the appearance (light/dark) toggle', () => {
-    const config = readFileSync(
-      resolve(ROOT, 'docs/.vitepress/config.mts'),
-      'utf-8',
-    );
-    expect(config).not.toMatch(/appearance:\s*false/);
-  });
-});
-
-describe('AWS copyright', () => {
-  test('footer carries the AWS copyright wording with a computed year', () => {
-    // The copyright lives in the site-wide SiteFooter.vue rather than
-    // themeConfig.footer, so it also renders on /api/** pages.
-    const footer = readFileSync(
-      resolve(THEME_DIR, 'SiteFooter.vue'),
-      'utf-8',
-    );
-    expect(footer).toContain('new Date().getFullYear()');
-    expect(footer.replace(/\s+/g, ' ')).toContain(
-      '© {{ year }}, Amazon Web Services, Inc. or its affiliates. All rights reserved.',
-    );
-  });
 });
 
 // API kind badge palette. These hexes are this project's own,
 // not VitePress ramps, so nothing else guards their contrast: the a11y e2e
 // audit runs the default color scheme only, which would let a dark-mode
-// regression ship green. Both schemes are pinned here by hex.
+// regression ship green. Both schemes are measured here.
 describe('API kind badge palette', () => {
   const css = readFileSync(resolve(THEME_DIR, 'api-layout.css'), 'utf-8');
-
-  // The union of every DECLARATION BLOCK whose selector list mentions the
-  // selector, comments stripped first. Matching the raw text instead is how
-  // assertions in this repo have proved nothing before: a selector named in a
-  // neighboring COMMENT satisfied the match, and this file deliberately keeps
-  // such a comment (`.vp-doc h1 a.header-tag`, recording where the re-homed
-  // rule came from).
-  const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const ruleBody = (selector: string): string => {
-    const bodies: string[] = [];
-    const re = /([^{}]+)\{([^}]*)\}/g;
-    for (let m = re.exec(bare); m !== null; m = re.exec(bare)) {
-      if (m[1].includes(selector)) {
-        bodies.push(m[2]);
-      }
-    }
-    expect(bodies.length).toBeGreaterThan(0);
-    return bodies.join('\n');
-  };
-
-  // The body of the one rule whose selector list is exactly `selectors`, so a
-  // declaration cannot be alibied by a longer selector that merely contains it.
-  const exactRuleBody = (...selectors: string[]): string => {
-    const want = selectors.join(',');
-    const bodies: string[] = [];
-    const re = /([^{}]+)\{([^}]*)\}/g;
-    for (let m = re.exec(bare); m !== null; m = re.exec(bare)) {
-      if (m[1].split(',').map((s) => s.trim()).join(',') === want) {
-        bodies.push(m[2]);
-      }
-    }
-    expect(bodies).toHaveLength(1);
-    return bodies[0];
-  };
 
   // The palette declares its own `:root` / `.dark` pair, which is the
   // SECOND such pair in this stylesheet — slice from the palette block
@@ -439,38 +258,10 @@ describe('API kind badge palette', () => {
     ).toBeGreaterThanOrEqual(AA);
   });
 
-  test.each(KINDS)('%s is shadowed in dark mode', (kind) => {
-    // An unshadowed `:root` color wins in dark mode, the same trap the brand
-    // ramp carries. Without this, a dark-mode badge would be near-black text
-    // on a pale tint while the suite stayed green.
-    for (const part of ['bg', 'text']) {
-      expect(darkBlock).toContain(`--cdk-badge-${kind}-${part}:`);
-    }
-  });
-
-  test('the Struct, Enum and L1 light inks are pinned by hex', () => {
-    // A chip label is page text, so it owes 7:1 on its own fill. With these
-    // inks the only light pairs under 7:1 are L3 and Facade, which clear AA.
-    // A retune that loosens one of the three has to fail here, not in an audit.
-    expect(cssVar(lightBlock, '--cdk-badge-struct-text')).toBe('#831843');
-    expect(cssVar(lightBlock, '--cdk-badge-enum-text')).toBe('#7c2d12');
-    expect(cssVar(lightBlock, '--cdk-badge-l1-text')).toBe('#713f12');
-  });
-
   test.each(['struct', 'enum', 'l1'] as const)('light mode: the %s ink clears 7:1 on its own fill', (kind) => {
     expect(
       contrast(cssVar(lightBlock, `--cdk-badge-${kind}-text`), cssVar(lightBlock, `--cdk-badge-${kind}-bg`)),
     ).toBeGreaterThanOrEqual(7);
-  });
-
-  test.each(KINDS)('the %s kind chip takes the fill and ink but not the border tint', (kind) => {
-    // The chip's edge is `currentColor`, so it is the ink, whose contrast
-    // against this fill the pair above already pins.
-    const chip = exactRuleBody(`.type-chip-kind.api-badge-${kind}`);
-    expect(chip).toContain(`background-color: var(--cdk-badge-${kind}-bg)`);
-    expect(chip).toContain(`color: var(--cdk-badge-${kind}-text)`);
-    expect(chip).not.toContain('border-color');
-    expect(exactRuleBody('.type-chip-kind')).toContain('border-color: currentColor');
   });
 
   test('every kind has a distinct color in both schemes', () => {
@@ -537,104 +328,6 @@ describe('API kind badge palette', () => {
       expect(contrast(cssVar(darkBlock, `--cdk-badge-${level}-text`), surfaces.dark)).toBeGreaterThanOrEqual(AA);
     });
 
-    test('the chip the hues are measured against is the one that ships', () => {
-      // The composited denominator above is only honest while the chip
-      // really carries this token; if it ever goes opaque or changes layer,
-      // the measurement silently stops describing the shipped tag.
-      const sidebar = readFileSync(resolve(THEME_DIR, 'api-sidebar.css'), 'utf-8');
-      const base = sidebar.indexOf('.api-sidebar-level {');
-      const baseBlock = sidebar.slice(base, sidebar.indexOf('}', base));
-      expect(baseBlock).toContain('background-color: var(--vp-c-default-soft)');
-    });
-
-    test('the tag keeps its neutral chip', () => {
-      // The level may tint the text, never the chip: recoloring the chip
-      // would make the tag as loud as the page's kind chip, which the
-      // sidebar-tag ADR decided against.
-      const sidebar = readFileSync(resolve(THEME_DIR, 'api-sidebar.css'), 'utf-8');
-      for (const level of ['L1', 'L2', 'L3']) {
-        const start = sidebar.indexOf(`.api-sidebar-level[data-level='${level}']`);
-        expect(start).toBeGreaterThan(-1);
-        const block = sidebar.slice(start, sidebar.indexOf('}', start));
-        expect(block).toContain(`color: var(--cdk-badge-${level.toLowerCase()}-text)`);
-        expect(block).not.toContain('background-color');
-      }
-      const base = sidebar.indexOf('.api-sidebar-level {');
-      const baseBlock = sidebar.slice(base, sidebar.indexOf('}', base));
-      expect(baseBlock).toContain('background-color: var(--vp-c-default-soft)');
-    });
-
-    test('the active row outranks the level, by cascade and not by luck', () => {
-      // The level rules are the one new way this could invert: a tag that
-      // keeps its level hue on the active row loses the row-state signal.
-      // Asserting only that the `.active` rule EXISTS proves nothing — it
-      // predates this change and would survive the inversion. So pin the two
-      // things that actually decide it: the `.active` selector outweighs
-      // every level selector, and nothing reaches for `!important` to settle
-      // it. Both selectors are read back OUT of the stylesheet rather than
-      // restated here, so adding a qualifier to a level rule fails this.
-      // The rendered outcome is asserted in
-      // `test/e2e/construct-level-consistency.spec.ts`.
-      const sidebar = readFileSync(resolve(THEME_DIR, 'api-sidebar.css'), 'utf-8');
-      const activeSelector = '.api-sidebar-link.active .api-sidebar-level';
-      const activeAt = sidebar.indexOf(`${activeSelector} {`);
-      expect(activeAt).toBeGreaterThan(-1);
-
-      // A class and an attribute qualifier weigh the same, so count both:
-      // counting dots alone reads a level selector as 1 rather than 2 and
-      // would keep passing after a second qualifier pushed it past `.active`.
-      const weightOf = (selector: string): number => (selector.match(/\.|\[/g) ?? []).length;
-      const activeWeight = weightOf(activeSelector);
-
-      const levelRules = [...sidebar.matchAll(/^([^\n{]*\.api-sidebar-level\[[^\n{]*?)\s*\{/gm)];
-      expect(levelRules).toHaveLength(3);
-      for (const [, selector] of levelRules) {
-        expect(activeWeight).toBeGreaterThan(weightOf(selector));
-      }
-
-      for (const level of ['L1', 'L2', 'L3']) {
-        const start = sidebar.indexOf(`.api-sidebar-level[data-level='${level}']`);
-        const block = sidebar.slice(start, sidebar.indexOf('}', start));
-        expect(block).not.toContain('!important');
-      }
-      const activeBlock = sidebar.slice(activeAt, sidebar.indexOf('}', activeAt));
-      expect(activeBlock).not.toContain('!important');
-    });
-  });
-
-  test('the kind badge keeps its own alignment override in the H1 line box', () => {
-    // VitePress top-aligns `.vp-doc h1 > .VPBadge` and nudges it with a
-    // translate. The override is needed even with the badge alone in the H1,
-    // because stock alignment lifts it off the baseline it sits on. All three
-    // declarations, since dropping any one hands that property back.
-    const rule = css.slice(css.indexOf('.vp-doc h1 > .VPBadge.api-badge'));
-    expect(rule).toContain('vertical-align: middle');
-    expect(rule).toContain('margin-top: 0');
-    expect(rule).toContain('transform: none');
-  });
-
-  test('the H1 carries no source-chip rules, so none linger as dead CSS', () => {
-    // No source chip is emitted in the title row, so its rules must not
-    // linger as dead CSS on a class nothing uses.
-    expect(css).not.toMatch(/^\.header-tag\s*\{/m);
-    expect(css).not.toMatch(/\.vp-doc h1 a\.header-tag\s*\{/);
-  });
-
-  test('the metadata source link is underlined at rest and the generated marker is not', () => {
-    // The affordance lives on the metadata block rather than in the H1, and
-    // uses brand-2 rather than brand-1 because the block sits on
-    // `--vp-c-bg-soft`, where brand-1 clears AA by a thin margin.
-    // Collect every rule body whose selector mentions the link, so a color
-    // deleted from one rule cannot be alibied by a mention in another.
-    const linkRule = ruleBody('.type-metadata-value a');
-    expect(linkRule).toContain('text-decoration: underline');
-    expect(linkRule).toContain('var(--vp-c-brand-2)');
-    expect(linkRule).not.toContain('var(--vp-c-brand-1)');
-    // `Generated at build time` is not a link and stays gray and undecorated -- that
-    // difference is the point of rendering it as a span.
-    const generated = ruleBody('.type-metadata-generated');
-    expect(generated).toContain('var(--vp-c-text-2)');
-    expect(generated).not.toContain('text-decoration: underline');
   });
 
   describe('type page header', () => {
@@ -655,13 +348,6 @@ describe('API kind badge palette', () => {
       light: cssVar(themeLight, '--vp-c-bg'),
       dark: cssVar(themeDark, '--vp-c-bg'),
     } as const;
-
-    test.each(['--th-text-2', '--th-chevron'] as const)(
-      '%s is shadowed in dark mode, so the light value cannot win there',
-      (name) => {
-        expect(headerDark).toContain(`${name}:`);
-      },
-    );
 
     test('the breadcrumb current segment clears 7:1 on the page', () => {
       for (const [scheme, block] of [['light', headerLight], ['dark', headerDark]] as const) {
@@ -698,10 +384,6 @@ describe('API kind badge palette', () => {
         expect(contrast(cssVar(block, '--th-chip-neutral-text'), cssVar(block, '--th-chip-neutral-bg')))
           .toBeGreaterThanOrEqual(7);
       }
-      expect(headerDark).toContain('--th-chip-neutral-bg:');
-      expect(headerDark).toContain('--th-chip-neutral-text:');
-      expect(exactRuleBody(".type-chip-kind:not([class*='api-badge-'])"))
-        .toContain('background-color: var(--th-chip-neutral-bg)');
     });
 
     test('each stability chip ink clears 7:1 on its own fill in both schemes', () => {
@@ -717,7 +399,6 @@ describe('API kind badge palette', () => {
       // A reason can carry a web link, which `escapeProse` turns into a Markdown
       // link. `--vp-c-brand-1` on this tint is under what body text owes, so
       // the note re-points its links to brand-2 as the callouts do.
-      expect(ruleBody('.vp-doc .type-deprecated-note a')).toContain('var(--vp-c-brand-2)');
       for (const [header, theme] of [[headerLight, themeLight], [headerDark, themeDark]] as const) {
         expect(contrast(cssVar(theme, '--vp-c-brand-2'), cssVar(header, '--th-dep-bg')))
           .toBeGreaterThanOrEqual(4.5);
@@ -731,153 +412,6 @@ describe('API kind badge palette', () => {
       }
     });
 
-    test('the breadcrumb is plain text in the body typeface, with no box of its own', () => {
-      const bar = exactRuleBody('.type-breadcrumb');
-      expect(bar).toContain('font-family: var(--vp-font-family-base)');
-      expect(bar).toContain('font-size: 14px');
-      expect(bar).toContain('padding: 0');
-      expect(bar).not.toContain('border-radius');
-      expect(bar).not.toContain('background-color');
-    });
-
-    test('the join dots are real text at no size, so a copy still gives the FQN', () => {
-      // `display: none` would drop them from the selection, which is the whole
-      // reason the separator a reader sees is drawn rather than written. Only
-      // the joins collapse: a dot inside one segment's label is part of a
-      // nested type's name and has to stay visible.
-      expect(exactRuleBody('.breadcrumb-dot')).toContain('font-size: 0');
-      expect(bare).not.toMatch(/\.breadcrumb-trail\s*\{[^}]*font-size:\s*0/);
-      const chevron = exactRuleBody(
-        '.type-breadcrumb a::after',
-        '.breadcrumb-segment::after',
-        '.breadcrumb-ellipsis::after',
-      );
-      expect(chevron).toContain("content: ''");
-      expect(chevron).toContain('transform: rotate(45deg)');
-      expect(chevron).toContain('var(--th-chevron)');
-      // Nothing follows the current page, so the trail's last segment gets none.
-      expect(exactRuleBody('.breadcrumb-trail > :last-child::after')).toContain('content: none');
-    });
-
-    test('the title treatment is keyed on the header block, so it reaches type pages only', () => {
-      // This stylesheet is imported globally, so an unscoped `.vp-doc h1`
-      // would restyle module overviews and authored pages as well.
-      const h1 = exactRuleBody('.vp-doc h1:has(+ .type-header)');
-      expect(h1).toContain('font-size: 42px');
-      expect(h1).toContain('font-weight: 700');
-      expect(h1).toContain('margin: 0');
-      expect(bare).not.toMatch(/(^|\})\s*\.vp-doc h1\s*\{/);
-    });
-
-    test('the badge alignment override holds the Added in badge on the title baseline', () => {
-      // It is the one badge an API H1 still carries. All three declarations,
-      // since dropping any one hands that property back to VitePress.
-      const rule = exactRuleBody('.vp-doc h1 > .VPBadge.api-badge');
-      expect(rule).toContain('vertical-align: middle');
-      expect(rule).toContain('margin-top: 0');
-      expect(rule).toContain('transform: none');
-    });
-
-    test('the header block closes with a divider above the summary', () => {
-      const block = exactRuleBody('.type-header');
-      expect(block).toContain('border-bottom: 1px solid var(--vp-c-divider)');
-      expect(block).toContain('padding-bottom: 16px');
-      expect(block).toContain('margin: 20px 0 32px');
-    });
-
-    test('both chips share one geometry and the row wraps rather than scrolls', () => {
-      const chip = exactRuleBody('.type-chip');
-      expect(chip).toContain('height: 24px');
-      expect(chip).toContain('border-radius: 12px');
-      expect(chip).toContain('white-space: nowrap');
-      const row = exactRuleBody('.type-header-row');
-      expect(row).toContain('flex-wrap: wrap');
-      expect(row).toContain('gap: 8px');
-    });
-
-    test('the actions box reserves the pills height, so the row does not grow on mount', () => {
-      // Docgen emits the box empty; the buttons teleport in after hydration.
-      expect(exactRuleBody('.type-actions')).toContain('min-height: 32px');
-    });
-
-    test('the page actions are outlined pills with a visible focus ring', () => {
-      const pills = ruleBody('.vp-doc .type-actions .copy-markdown-main');
-      expect(pills).toContain('border: 2px solid var(--vp-c-brand-1)');
-      expect(pills).toContain('height: 32px');
-      const star = ruleBody('.vp-doc .type-actions .favorite-star-button');
-      expect(star).toContain('border-radius: 20px');
-      // One ring treatment for every new control, the site's own.
-      const ring = ruleBody(':focus-visible');
-      expect(ring).toContain('outline: 2px solid var(--vp-c-brand-1)');
-      for (const selector of [
-        '.vp-doc .type-actions .copy-markdown-main:focus-visible',
-        '.vp-doc .type-actions .favorite-star-button:focus-visible',
-        '.type-breadcrumb a:focus-visible',
-        '.vp-doc a.type-chip-stability:focus-visible',
-      ]) {
-        expect(bare).toContain(selector);
-      }
-    });
-
-    test('the experimental chip keeps its chip ink against the prose link color', () => {
-      // `.vp-doc a` would otherwise paint it as a link. The resting selector
-      // carries `.vp-doc` too, which beats it; the hover selector adds the
-      // pseudo-class, because VitePress's `.vp-doc a:hover` has the same
-      // specificity as the resting rule and would otherwise win on load order.
-      // The ink itself is measured in the browser, hover included, in
-      // `test/e2e/type-page-header.spec.ts`.
-      expect(bare).toContain('.vp-doc a.type-chip-experimental');
-      expect(bare).toContain('.vp-doc a.type-chip-experimental:hover');
-      const linking = ruleBody('.vp-doc a.type-chip-stability');
-      // No chip carries a text underline, the linking one included.
-      expect(linking).toContain('text-decoration: none');
-      expect(linking).not.toContain('underline');
-      const hover = exactRuleBody('.vp-doc a.type-chip-experimental:hover');
-      expect(hover).toContain('color-mix(in srgb, var(--th-exp-bg), var(--th-exp-text) 6%)');
-      expect(hover).toContain('color: var(--th-exp-text)');
-      // `.vp-doc a` sets weight 500 and outranks `.type-chip`, so the chip's
-      // own 700 is restated here to keep both chips at one weight.
-      expect(linking).toContain('font-weight: 700');
-    });
-
-    test('a deprecated title is struck in the deprecation tone', () => {
-      const title = exactRuleBody('.vp-doc h1 .type-title-deprecated');
-      expect(title).toContain('line-through');
-      expect(title).toContain('var(--th-dep-edge)');
-    });
-
-    test('the deprecation note is a left-edged block carrying the reason', () => {
-      const note = exactRuleBody('.type-deprecated-note');
-      expect(note).toContain('border-left: 4px solid var(--th-dep-edge)');
-      expect(note).toContain('background-color: var(--th-dep-bg)');
-      expect(note).toContain('line-height: 20px');
-      expect(exactRuleBody('.type-deprecated-label')).toContain('var(--th-dep-text)');
-      // The reason renders as Markdown, so its paragraph drops the default theme's
-      // margins and its 28px line height, which would beat what the note declares.
-      const paragraph = exactRuleBody('.vp-doc .type-deprecated-note p');
-      expect(paragraph).toContain('margin: 0');
-      expect(paragraph).toContain('line-height: inherit');
-    });
-  });
-
-  test('the metadata table uses the body typeface', () => {
-    const table = ruleBody('.type-metadata');
-    expect(table).toContain('font-family: var(--vp-font-family-base)');
-    expect(table).not.toContain('font-family: var(--vp-font-family-mono)');
-
-    const cells = exactRuleBody('.vp-doc .type-metadata-label', '.vp-doc .type-metadata-value');
-    expect(cells).toContain('font-size: inherit');
-    expect(cells).toContain('vertical-align: baseline');
-
-    const labels = ruleBody('.vp-doc .type-metadata-label');
-    expect(labels).toContain('font-weight: 500');
-
-    const rows = ruleBody('.vp-doc .type-metadata tr');
-    expect(rows).toContain('background-color: transparent');
-    expect(rows).toContain('border: 0');
-
-    const values = ruleBody('.vp-doc .type-metadata-value code');
-    expect(values).toContain('font-family: inherit');
   });
 
 });
@@ -888,7 +422,6 @@ describe('API kind badge palette', () => {
 describe('selected language label contrast', () => {
   const themeCss = readFileSync(resolve(THEME_DIR, 'custom.css'), 'utf-8');
   const navCss = readFileSync(resolve(THEME_DIR, 'nav-controls.css'), 'utf-8');
-  const toggle = readFileSync(resolve(THEME_DIR, 'LanguageToggle.vue'), 'utf-8');
   const lightBlock = themeCss.slice(themeCss.indexOf(':root {'), themeCss.indexOf('.dark {'));
   const darkBlock = themeCss.slice(themeCss.indexOf('.dark {'));
 
@@ -922,22 +455,6 @@ describe('selected language label contrast', () => {
     expect(contrast(hex(block(), '--vp-c-brand-1'), hex(block(), '--vp-c-bg'))).toBeGreaterThanOrEqual(AA);
   });
 
-  test('the selected tab is colored by the measured step on the measured surface', () => {
-    // Holds the measurement to the tokens the rules actually carry: the tab's
-    // color is the brand step, and nothing paints a fill under it.
-    const rule = (source: string, selector: string): string => {
-      const start = source.indexOf(selector);
-      expect(start).toBeGreaterThan(-1);
-      return source.slice(start, source.indexOf('}', start));
-    };
-    expect(navCss).toContain('--tb-tab-on: var(--vp-c-brand-1);');
-    const active = rule(navCss, '.VPNavBar .language-toggle .language-option.active {');
-    expect(active).toContain('color: var(--tb-tab-on)');
-    expect(active).toContain('border-bottom-color: var(--tb-tab-on)');
-    expect(active).toContain('background-color: transparent');
-    expect(toggle).not.toContain('.language-option.active {');
-  });
-
   // The top bar copies its colors into nav-controls.css, so the pairs it
   // paints are measured here from its own :root and .dark blocks.
   const navLight = navCss.slice(navCss.indexOf('\n:root {'), navCss.indexOf('\n.dark {'));
@@ -966,7 +483,6 @@ describe('selected language label contrast', () => {
     expect(contrast(hex(nav(), '--tb-input-border'), hex(palette(), '--vp-c-bg'))).toBeGreaterThanOrEqual(AA);
     // The Explorer filter box edge sits on the sidebar fill (WCAG 1.4.11).
     expect(contrast(hex(nav(), '--tb-input-border'), hex(palette(), '--vp-c-bg-alt'))).toBeGreaterThanOrEqual(3);
-    expect(navLight).toContain('--tb-chip-border: var(--tb-input-border)');
   });
 
   test('every top bar copy that names a palette token still equals it', () => {

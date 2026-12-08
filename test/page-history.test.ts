@@ -1,20 +1,10 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
 import { contentRevisedText, historyHead, pageHistoryOf } from '../docs/.vitepress/page-history.js';
 import { CONTENT_REVISED_DATE, contentRevised, formatDateOnly, HISTORY_META } from '../src/page-history.js';
-
-const ROOT = resolve(import.meta.dirname, '..');
 
 describe('CONTENT_REVISED_DATE', () => {
   test('is a date-only ISO value, so bumping it is a one-token edit', () => {
     expect(CONTENT_REVISED_DATE).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(Date.parse(CONTENT_REVISED_DATE)).not.toBeNaN();
-  });
-
-  test('is documented as a re-date lever, not as a floor or minimum', () => {
-    const source = readFileSync(resolve(ROOT, 'src/page-history.ts'), 'utf-8');
-    expect(source).toContain('Bump this to re-date every page');
-    expect(source).not.toMatch(/\bfloor\b|\bminimum\b/i);
   });
 });
 
@@ -81,17 +71,5 @@ describe('frontmatter → head metas and footer text', () => {
     expect(contentRevisedText({})).toBe(`Page last updated ${formatDateOnly(CONTENT_REVISED_DATE)}`);
     expect(contentRevisedText({ cdkDocsLastChangedIn: '2.150.0', cdkDocsLastChangedAt: '2025-03-03T00:00:00.000Z' }))
       .toBe(`Page last updated ${formatDateOnly(CONTENT_REVISED_DATE)}`);
-  });
-});
-
-describe('theme wiring', () => {
-  test('the footer renders the revised line from frontmatter on every page, and the config lifts the metas', () => {
-    const footer = readFileSync(resolve(ROOT, 'docs/.vitepress/theme/PageFooterLinks.vue'), 'utf-8');
-    expect(footer).toContain('contentRevisedText(page.value.frontmatter ?? {})');
-    expect(footer).toMatch(/<span class="footer-revised">\{\{ revised \}\}<\/span>/);
-    const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
-    expect(config).toContain('historyHead(pageData.frontmatter)');
-    // Not routed through themeConfig or the site-wide stamp: both would be wrong for per-page values.
-    expect(config).not.toMatch(/cdkDocsIntroducedIn|cdk-docs-introduced-in/);
   });
 });

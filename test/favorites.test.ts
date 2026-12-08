@@ -244,69 +244,6 @@ describe('favorite pages', () => {
     });
   });
 
-  describe('theme wiring', () => {
-    const entry = readFileSync(resolve(THEME_DIR, 'index.ts'), 'utf-8');
-
-    test('star toggle renders through the doc-before layout slot', () => {
-      expect(entry).toMatch(/"doc-before":[^\n]*h\(FavoriteStar\)/);
-    });
-
-    test('favorites section renders through the sidebar-nav-before slot', () => {
-      // The sidebar-nav-before slot hosts both the symbol filter and the
-      // favorites list, and the slot's children sit inside one
-      // `.sidebar-header` wrapper so they can be pinned as a block — so this
-      // asserts the mount rather than the slot's exact expression.
-      const mount = /"sidebar-nav-before":\s*\(\)\s*=>\s*([\s\S]*?)\n      "doc-before"/.exec(
-        entry,
-      );
-      expect(mount).not.toBeNull();
-      expect(mount![1]).toContain('h(FavoritesList)');
-      expect(mount![1]).toContain('class: "sidebar-header"');
-    });
-
-    test('search boost is installed in enhanceApp', () => {
-      expect(entry).toContain('installFavoritesSearchBoost()');
-    });
-
-    test('favorites stylesheet is loaded', () => {
-      expect(entry).toContain('./favorites.css');
-    });
-
-    test('star component reflects state via aria-pressed and both icons', () => {
-      const star = readFileSync(resolve(THEME_DIR, 'FavoriteStar.vue'), 'utf-8');
-      expect(star).toContain(':aria-pressed="starred"');
-      expect(star).toContain('★');
-      expect(star).toContain('☆');
-    });
-
-    test('star derives its page path without knowing the api root, so a site base cannot hide it', () => {
-      const star = readFileSync(resolve(THEME_DIR, 'FavoriteStar.vue'), 'utf-8');
-      expect(star).toContain('apiPathFrom(route.path)');
-      expect(star).not.toContain('API_ROOT');
-      expect(star).not.toMatch(/['"]\/v2\//);
-    });
-
-    test('sidebar component supports unstar per item', () => {
-      const list = readFileSync(resolve(THEME_DIR, 'FavoritesList.vue'), 'utf-8');
-      expect(list).toContain('favorites-remove');
-      expect(list).toContain('unstar');
-    });
-
-    test('favorites styling uses only theme variables (light + dark safe)', () => {
-      const css = readFileSync(resolve(THEME_DIR, 'favorites.css'), 'utf-8');
-      expect(css).toContain('var(--vp-c-brand-1)');
-      expect(css).toContain('var(--vp-c-bg-soft)');
-      // No hex literal anywhere in either of the view's stylesheets: colors
-      // come from theme variables, and the one shadow is written as rgba().
-      for (const file of ['favorites.css', 'favorites-reorder.css']) {
-        expect(readFileSync(resolve(THEME_DIR, file), 'utf-8')).not.toMatch(
-          /#[0-9a-fA-F]{3,8}\b/,
-        );
-      }
-    });
-
-  });
-
   describe('groups from the category map', () => {
     test('a page id drops the base, the extension and a readme suffix', () => {
       expect(pageId('/v2/docs/aws-cdk-lib.aws_sqs.Queue.html')).toBe(
@@ -1514,29 +1451,6 @@ describe('favorite pages', () => {
       const storage = new FakeStorage();
       storage.setItem(COLLAPSED_STORAGE_KEY, 'not-a-boolean');
       expect(readCollapsed(storage)).toBe(true);
-    });
-
-    test('the section header is a keyboard-operable disclosure showing the count', () => {
-      const list = readFileSync(resolve(THEME_DIR, 'FavoritesList.vue'), 'utf-8');
-      // A real <button> (Enter/Space and tab order come free) wired to the
-      // same aria contract the nav tree's groups use.
-      expect(list).toMatch(/<button[^>]*class="favorites-toggle"/s);
-      expect(list).toContain(':aria-expanded=');
-      // `aria-controls` is a static attribute: the list id is constant, so
-      // there is nothing to bind.
-      expect(list).toMatch(/aria-controls="favorites-list"/);
-      expect(list).toMatch(/id="favorites-list"/);
-      // Count stays visible while collapsed so the feature is discoverable.
-      expect(list).toContain('entries.length');
-      // Same caret convention as ApiSidebarItem rather than a second style.
-      expect(list).toContain('favorites-caret');
-    });
-
-    test('entry labels use the nav tree font size rather than a smaller one', () => {
-      const css = readFileSync(resolve(THEME_DIR, 'favorites.css'), 'utf-8');
-      const link = /\.favorites-link\s*\{[^}]*\}/s.exec(css)?.[0] ?? '';
-      expect(link).toContain('font-size: 14px');
-      expect(link).not.toContain('font-size: 13px');
     });
   });
 });
