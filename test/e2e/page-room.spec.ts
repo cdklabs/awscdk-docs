@@ -12,7 +12,7 @@ const VERSIONS_PAGE = '/versions.html';
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
 
-/** x relative to the page's left edge, width, display and horizontal padding of each part; "none" when not shown. */
+/** x relative to the page's left edge, width and horizontal padding of each part; "none" when not shown. */
 function boxes(page: Page) {
   return page.evaluate(() => {
     const left = document.querySelector('.Layout')!.getBoundingClientRect().left;
@@ -85,8 +85,10 @@ test.describe('page layout under a page push', () => {
     });
   }
 
+  // Rooms of 1030px, 1370px and 1500px: the versions page's 960-1279px, 1280-1439px and 1440px-and-up blocks.
   for (const { width, push } of [
     { width: 1580, push: 550 },
+    { width: 1920, push: 550 },
     { width: 2200, push: 700 },
   ]) {
     test(`html margin-left ${push}px at ${width}px: the versions page is laid out as a ${width - push}px window`, async ({
