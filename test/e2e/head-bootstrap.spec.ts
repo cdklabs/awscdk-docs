@@ -29,12 +29,19 @@ test.describe('pre-paint head scripts', () => {
   });
 
   for (const [foldout, path] of [['details.member-disclosure', QUEUE_PAGE], ['details.chain-more', CONSTRUCT_PAGE]]) {
-    test(`stored Spacious opens every ${foldout}`, async ({ page }) => {
+    test(`stored Spacious opens every ${foldout} as the parser inserts it`, async ({ page }) => {
+      // Counted at DOMContentLoaded, before the head script's own sweep then: this listener is registered first.
+      await page.addInitScript((sel) => {
+        document.addEventListener('DOMContentLoaded', () => {
+          const all = [...document.querySelectorAll<HTMLDetailsElement>(sel)];
+          (window as unknown as { foldouts: number[] }).foldouts = [all.length, all.filter((d) => !d.open).length];
+        });
+      }, foldout);
       await openWithoutBundles(page, { 'cdk-docs-density': 'spacious' }, path);
       await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
-      const foldouts = page.locator(foldout);
-      expect(await foldouts.count()).toBeGreaterThan(0);
-      expect(await foldouts.evaluateAll((els) => els.filter((el) => !(el as HTMLDetailsElement).open).length)).toBe(0);
+      const [count, closed] = await page.evaluate(() => (window as unknown as { foldouts: number[] }).foldouts);
+      expect(count).toBeGreaterThan(0);
+      expect(closed).toBe(0);
     });
   }
 

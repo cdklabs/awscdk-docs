@@ -116,18 +116,22 @@ test.describe('accessibility audit (axe-core) @a11y', () => {
     }
   });
 
-  test('the Copy Markdown control passes with its menu open', async ({ page }) => {
-    await page.goto(TOPIC_PAGE);
-    await expect(page.locator('.VPNav')).toBeVisible();
-    const apiSidebar = page.locator('.api-sidebar');
-    if (await apiSidebar.count()) {
-      await expect(apiSidebar.locator('.api-sidebar-nav')).toBeVisible();
-    }
-    await page.locator('.copy-markdown[data-ready]').waitFor();
-    await page.getByRole('button', { name: 'More Markdown options' }).click();
-    await expect(page.getByRole('menuitem', { name: 'View as Markdown' })).toBeVisible();
-    await audit(page, `${TOPIC_PAGE} with the Copy Markdown menu open`);
-  });
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the Copy Markdown control passes with its menu open (${theme})`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem('vitepress-theme-appearance', t), theme);
+      await page.goto(TOPIC_PAGE);
+      if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+      await expect(page.locator('.VPNav')).toBeVisible();
+      const apiSidebar = page.locator('.api-sidebar');
+      if (await apiSidebar.count()) {
+        await expect(apiSidebar.locator('.api-sidebar-nav')).toBeVisible();
+      }
+      await page.locator('.copy-markdown[data-ready]').waitFor();
+      await page.getByRole('button', { name: 'More Markdown options' }).click();
+      await expect(page.getByRole('menuitem', { name: 'View as Markdown' })).toBeVisible();
+      await audit(page, `${TOPIC_PAGE} with the Copy Markdown menu open (${theme})`);
+    });
+  }
 
   // Focus mode hides the top bar and the footer and turns the switch on; below 1280px the switch sits in the strip.
   // The scans above load pages with focus mode off at the desktop width, so they see neither state.

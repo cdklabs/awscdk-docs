@@ -8,7 +8,9 @@ test.describe('built page head', () => {
   test('every page loads the site metadata from one shared chunk instead of inlining it', async ({ request }) => {
     const chunks = new Set<string>();
     for (const pagePath of REPRESENTATIVE_PAGES) {
-      const html = await (await request.get(pagePath)).text();
+      const response = await request.get(pagePath);
+      expect(response.ok(), `${pagePath} is served`).toBe(true);
+      const html = await response.text();
       const refs = [...html.matchAll(METADATA_SCRIPT)].map((match) => match[1]);
       expect(refs, `metadata chunk references on ${pagePath}`).toHaveLength(1);
       expect(html, `inline page hashmap on ${pagePath}`).not.toContain('__VP_HASH_MAP__');
@@ -26,7 +28,9 @@ test.describe('built page head', () => {
 
   test('every page names the guide and the service for the AWS docs boot script', async ({ request }) => {
     for (const pagePath of REPRESENTATIVE_PAGES) {
-      const html = await (await request.get(pagePath)).text();
+      const response = await request.get(pagePath);
+      expect(response.ok(), `${pagePath} is served`).toBe(true);
+      const html = await response.text();
       expect(html, `guide-name on ${pagePath}`).toContain('<meta name="guide-name" content="API Reference">');
       expect(html, `service-name on ${pagePath}`).toContain(
         '<meta name="service-name" content="AWS Cloud Development Kit (AWS CDK)">',
