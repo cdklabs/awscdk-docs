@@ -152,13 +152,25 @@ test.describe('the page frame at 1280px', () => {
     });
   }
 
-  test('the guide pages match a type page where it can be compared: one title top and one star edge from the column', async ({
+  test('a page with no breadcrumb starts its title at the top of the content area, 112px from the window top', async ({
     page,
   }) => {
-    // Guide pages have no breadcrumb, so the title starts at the top of the content area, 112px from the window top.
     for (const path of [SKILLS_PAGE, STABILITY_PAGE, VERSIONS_PAGE, API_OVERVIEW]) {
       await open(page, path);
       expect((await edges(page, '.vp-doc h1')).top, path).toBe(112);
+    }
+  });
+
+  test('at 1280px the star of a guide page and of a type page are the same distance from the window edge', async ({
+    page,
+  }) => {
+    // The guide page has no Explorer, yet its column ends where a type page's does at this width.
+    await open(page, QUEUE_PAGE);
+    const typeStar = await edges(page, '.type-header-row .favorite-star-button');
+    for (const path of [SKILLS_PAGE, STABILITY_PAGE, VERSIONS_PAGE]) {
+      await open(page, path);
+      const star = await edges(page, '.type-header-row .favorite-star-button');
+      expect(star.right, path).toBeCloseTo(typeStar.right, 0);
     }
   });
 });
