@@ -1,0 +1,198 @@
+import { hasRelatedRows, relatedViewTree } from '../docs/.vitepress/theme/api-sidebar-related.js';
+import type { ApiSidebarNode } from '../docs/.vitepress/theme/api-sidebar.js';
+import { DEFAULT_FILTER_SETTINGS, type FilterSettings } from '../docs/.vitepress/theme/explorer-filter-rules.js';
+import type { RelatedPage, RelatedRow } from '../src/related-rows.js';
+
+const row = (text: string, extra: Partial<RelatedRow> = {}): RelatedRow => ({ text, link: `/docs/${text}`, ...extra });
+
+// The rows of a queue page: three of its resource, nine in seven other services, ten in its hierarchy.
+const QUEUE: RelatedPage = {
+  name: 'Queue',
+  namespace: 'aws-cdk-lib.aws_sqs',
+  same: [row('CfnQueue', { level: 'L1', covered: true }), row('QueueProps'), row('IQueue')],
+  works: [
+    { text: 'AppConfig', items: [row('SqsDestination', { link: '/docs/appconfig.SqsDestination' })] },
+    { text: 'Auto Scaling', items: [row('QueueHook')] },
+    { text: 'Events', items: [row('SqsQueue')] },
+    {
+      text: 'Lambda',
+      items: [row('SqsDestination', { link: '/docs/lambda.SqsDestination' }), row('SqsDlq'), row('SqsEventSource')],
+    },
+    { text: 'S3', items: [row('SqsDestination', { link: '/docs/s3.SqsDestination' })] },
+    { text: 'Scheduler', items: [row('SqsSendMessage')] },
+    { text: 'SNS', items: [row('SqsSubscription')] },
+  ],
+  extends: [row('QueueBase', { level: 'L2' }), row('Resource', { level: 'L2' }), row('Construct')],
+  implements: [
+    row('IResource'), row('IEncryptedResource'), row('IQueue', { link: '/docs/IQueue' }), row('IEnvironmentAware'),
+    row('IQueueRef', { stability: 'experimental' }), row('IConstruct'), row('IDependable'),
+  ],
+};
+
+const settings = (changes: Partial<FilterSettings> = {}): FilterSettings =>
+  ({ ...DEFAULT_FILTER_SETTINGS, ...changes });
+// The groups under the heading, as `label (count)`, each with its sub-headings or rows.
+const outline = (nodes: readonly ApiSidebarNode[]) =>
+  (nodes[0].items ?? []).map((group) => [
+    `${group.label} (${group.count})`,
+    (group.items ?? []).map((item) => (item.items ? `${item.text} (${item.count})` : item.text)),
+  ]);
+const rowsUnder = (node: ApiSidebarNode): string[] =>
+  (node.items ?? []).flatMap((item) => (item.items ? rowsUnder(item) : [item.label ?? item.text]));
+
+describe('the Related view tree', () => {
+  test('a heading with the name over the namespace holds three groups, each a fold row with its count of types', () => {
+    const view = relatedViewTree(QUEUE, settings());
+    expect(view.nodes).toHaveLength(1);
+    expect(view.nodes[0]).toMatchObject({ text: 'Related to Queue', library: 'aws-cdk-lib.aws_sqs' });
+    expect(outline(view.nodes)).toEqual([
+      ['Same resource (3)', ['CfnQueue', 'QueueProps', 'IQueue']],
+      ['Works with other services (9)', [
+        'AppConfig (1)', 'Auto Scaling (1)', 'Events (1)', 'Lambda (3)', 'S3 (1)', 'Scheduler (1)', 'SNS (1)',
+      ]],
+      ['Type hierarchy (10)', ['Extends (3)', 'Implements (7)']],
+    ]);
+    for (const group of view.nodes[0].items!) expect(group.typeCount).toBe(true);
+    expect(view.shown).toBe(22);
+    expect(view.hidden).toBe(0);
+  });
+
+  test('fold keys name the group and the sub-heading, not the page', () => {
+    const groups = relatedViewTree(QUEUE, settings()).nodes[0].items!;
+    expect(groups.map((group) => group.key)).toEqual(['related:same', 'related:works', 'related:hier']);
+    expect(groups[1].items!.map((sub) => sub.key)).toContain('related:works:Lambda');
+    expect(groups[2].items!.map((sub) => sub.key)).toEqual(['related:hier:Extends', 'related:hier:Implements']);
+    expect(groups[1].items!.every((sub) => sub.kindGroup)).toBe(true);
+    const other: RelatedPage = { ...QUEUE, name: 'IQueue' };
+    expect(relatedViewTree(other, settings()).nodes[0].items!.map((group) => group.key)).toEqual(
+      groups.map((group) => group.key),
+    );
+  });
+
+  test('a type row carries its link, level, stability and coverage', () => {
+    const groups = relatedViewTree(QUEUE, settings()).nodes[0].items!;
+    expect(groups[0].items![0]).toEqual({ text: 'CfnQueue', link: '/docs/CfnQueue', level: 'L1', covered: true });
+    expect(groups[2].items![1].items![4])
+      .toEqual({ text: 'IQueueRef', link: '/docs/IQueueRef', stability: 'experimental' });
+  });
+
+  test('every group starts open, and sub-headings start open while their group holds at most 12 rows', () => {
+    expect(relatedViewTree(QUEUE, settings()).defaults).toEqual([
+      'related:same',
+      'related:works',
+      'related:works:AppConfig', 'related:works:Auto Scaling', 'related:works:Events', 'related:works:Lambda',
+      'related:works:S3', 'related:works:Scheduler', 'related:works:SNS',
+      'related:hier',
+      'related:hier:Extends', 'related:hier:Implements',
+    ]);
+    const many = (count: number): RelatedPage => ({
+      name: 'IBucket',
+      namespace: 'aws-cdk-lib.aws_s3',
+      works: [
+        { text: 'Lambda', items: Array.from({ length: count - 1 }, (_, index) => row(`Source${index}`)) },
+        { text: 'SNS', items: [row('Topic')] },
+      ],
+    });
+    expect(relatedViewTree(many(12), settings()).defaults).toEqual([
+      'related:works', 'related:works:Lambda', 'related:works:SNS',
+    ]);
+    expect(relatedViewTree(many(13), settings()).defaults).toEqual(['related:works']);
+  });
+
+  test('a group and a sub-heading with no row are left out', () => {
+    const props: RelatedPage = { name: 'QueueProps', namespace: 'aws-cdk-lib.aws_sqs', propsUsers: [row('Queue')] };
+    expect(outline(relatedViewTree(props, settings()).nodes)).toEqual([
+      ['Type hierarchy (1)', ['Used as props by (1)']],
+    ]);
+    const bare: RelatedPage = { name: 'DeadLetterQueue', namespace: 'aws-cdk-lib.aws_sqs' };
+    const view = relatedViewTree(bare, settings());
+    expect(view.nodes[0]).toMatchObject({ text: 'Related to DeadLetterQueue', items: [] });
+    expect(hasRelatedRows(bare)).toBe(false);
+    expect(hasRelatedRows(props)).toBe(true);
+  });
+
+  test('a filter text keeps the rows whose name holds every word, and counts become matches', () => {
+    const view = relatedViewTree(QUEUE, settings(), 'sqs');
+    expect(outline(view.nodes)).toEqual([
+      ['Works with other services (8)', [
+        'AppConfig (1)', 'Events (1)', 'Lambda (3)', 'S3 (1)', 'Scheduler (1)', 'SNS (1)',
+      ]],
+    ]);
+    expect(view.shown).toBe(8);
+    // Enter opens the first match in view order.
+    expect(view.links[0]).toBe('/docs/appconfig.SqsDestination');
+    expect(outline(relatedViewTree(QUEUE, settings(), 'SQS dest').nodes)).toEqual([
+      ['Works with other services (3)', ['AppConfig (1)', 'Lambda (1)', 'S3 (1)']],
+    ]);
+  });
+
+  test('a service sub-heading whose name holds every word keeps all its rows', () => {
+    const view = relatedViewTree(QUEUE, settings(), 'lambda');
+    expect(outline(view.nodes)).toEqual([['Works with other services (3)', ['Lambda (3)']]]);
+    expect(rowsUnder(view.nodes[0])).toEqual(['SqsDestination', 'SqsDlq', 'SqsEventSource']);
+  });
+
+  test('the fixed names are not searched', () => {
+    for (const text of ['same resource', 'works with', 'hierarchy', 'extends', 'implements', 'related']) {
+      expect(relatedViewTree(QUEUE, settings(), text).shown).toBe(0);
+    }
+    expect(relatedViewTree(QUEUE, settings(), 'zzz').nodes[0].items).toEqual([]);
+  });
+
+  test('a text of one character does not filter', () => {
+    expect(relatedViewTree(QUEUE, settings(), 's').shown).toBe(22);
+    expect(relatedViewTree(QUEUE, settings(), ' q ').shown).toBe(22);
+  });
+
+  test('the Constructs, deprecated and experimental settings hide rows and count them; helper types do not', () => {
+    const page: RelatedPage = {
+      ...QUEUE,
+      works: [{ text: 'CloudFront', items: [row('S3Origin', { stability: 'deprecated' }), row('S3BucketOrigin')] }],
+    };
+    const shownBy = (changes: Partial<FilterSettings>) => {
+      const view = relatedViewTree(page, settings(changes));
+      return { rows: rowsUnder(view.nodes[0]), shown: view.shown, hidden: view.hidden };
+    };
+    // Deprecated rows are hidden by default; interfaces and structs show although Show helper types is off.
+    expect(shownBy({})).toMatchObject({ shown: 14, hidden: 1 });
+    expect(shownBy({}).rows).not.toContain('S3Origin');
+    expect(shownBy({}).rows).toEqual(expect.arrayContaining(['QueueProps', 'IQueue', 'IResource']));
+    expect(shownBy({ deprecated: true })).toMatchObject({ shown: 15, hidden: 0 });
+    expect(shownBy({ helperTypes: true })).toMatchObject({ shown: 14, hidden: 1 });
+    expect(shownBy({ experimental: false }).rows).not.toContain('IQueueRef');
+    // CfnQueue is an L1 that an L2 covers: both narrower Constructs settings hide it.
+    expect(shownBy({ constructs: 'l2' }).rows).not.toContain('CfnQueue');
+    expect(shownBy({ constructs: 'l2-or-uncovered-l1' }).rows).not.toContain('CfnQueue');
+    expect(shownBy({ constructs: 'all' }).rows).toContain('CfnQueue');
+  });
+
+  test('while filtering, hidden counts only the matches the settings hide', () => {
+    const page: RelatedPage = {
+      name: 'IBucket',
+      namespace: 'aws-cdk-lib.aws_s3',
+      works: [{ text: 'CloudFront', items: [row('S3Origin', { stability: 'deprecated' }), row('S3BucketOrigin')] }],
+      extends: [row('IOld', { stability: 'deprecated' })],
+    };
+    expect(relatedViewTree(page, settings(), 'origin')).toMatchObject({ shown: 1, hidden: 1 });
+    expect(relatedViewTree(page, settings())).toMatchObject({ shown: 1, hidden: 2 });
+  });
+
+  test('two rows that share a name under one sub-heading show their namespace and stay distinct rows', () => {
+    const page: RelatedPage = {
+      name: 'IThing',
+      namespace: 'lib.aws_sqs',
+      works: [{
+        text: 'Lambda',
+        items: [
+          row('Sink', { link: '/docs/a.Sink', note: 'lib.aws_lambda_a' }),
+          row('Sink', { link: '/docs/b.Sink', note: 'lib.aws_lambda_b' }),
+        ],
+      }],
+    };
+    const rows = relatedViewTree(page, settings()).nodes[0].items![0].items![0].items!;
+    expect(rows).toEqual([
+      { text: 'Sink lib.aws_lambda_a', label: 'Sink', note: 'lib.aws_lambda_a', link: '/docs/a.Sink' },
+      { text: 'Sink lib.aws_lambda_b', label: 'Sink', note: 'lib.aws_lambda_b', link: '/docs/b.Sink' },
+    ]);
+  });
+});
