@@ -105,6 +105,36 @@ test.describe('page layout under a page push', () => {
     });
   }
 
+  test('with a 550px push at 1580px the "On this page" dropdown opens as in a 1030px window', async ({ page }) => {
+    const panel = async () => {
+      const button = page.locator('.VPLocalNavOutlineDropdown > button');
+      await button.focus();
+      await page.keyboard.press('Enter');
+      const items = page.locator('.VPLocalNavOutlineDropdown .items');
+      await expect(items).toBeVisible();
+      return items.evaluate((el) => {
+        const left = document.querySelector('.Layout')!.getBoundingClientRect().left;
+        const r = el.getBoundingClientRect();
+        return [Math.round(r.left - left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+      });
+    };
+    await open(page, 1030, TYPE_PAGE, {});
+    const real = await panel();
+    await open(page, 1580, TYPE_PAGE, {});
+    await page.addStyleTag({ content: 'html { margin-left: 550px; }' });
+    await expect(page.locator('.VPLocalNav')).toBeVisible();
+    expect(await panel()).toEqual(real);
+    // Tab moves into the open panel, and Escape closes it.
+    await page.keyboard.press('Tab');
+    expect(
+      await page.evaluate(() => !!document.activeElement?.closest('.VPLocalNavOutlineDropdown .items')),
+    ).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.VPLocalNavOutlineDropdown .items .outline-link').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.VPLocalNavOutlineDropdown .items')).toBeHidden();
+  });
+
   test('after scrolling 900px with a 550px push, the top bar and the outline stay at the top of the window', async ({
     page,
   }) => {
@@ -122,12 +152,13 @@ test.describe('page layout under a page push', () => {
 
 test.describe('page layout without a push', () => {
   // The container rules are gated off with no push, so the window's media queries alone place the page. Turning the
-  // container off gives the layout of a build without the room rules; the boxes must not change.
+  // container off and giving the body back VitePress's `width: 100%` gives the layout of a build without
+  // page-room.css; the boxes must not change.
   for (const width of [1000, 1280, 1500, 2200]) {
     test(`at ${width}px the type page keeps the window's layout`, async ({ page }) => {
       await open(page, width, TYPE_PAGE, {});
       const withRules = await boxes(page);
-      await page.addStyleTag({ content: '.Layout { container: none !important; }' });
+      await page.addStyleTag({ content: '.Layout { container: none !important; } body { width: 100% !important; }' });
       await expect.poll(() => boxes(page)).toEqual(withRules);
     });
   }

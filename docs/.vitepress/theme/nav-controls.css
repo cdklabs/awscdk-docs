@@ -839,8 +839,10 @@
  * block it mirrors; change them together (test/topbar-container.test.ts checks the compaction tiers and
  * `--bar-max`; test/e2e/page-offset.spec.ts checks the title lane).
  *
- * The container is `.VPNav` from 960px only: containment makes it the containing block of fixed descendants, and
- * below 960px the phone menu is fixed inside it and must keep the window. `--tab-pad` is set on `.VPNavBar` here
+ * The container is `.VPNav` from 960px only, where the bar needs it. An inline-size container applies inline-size
+ * and style containment, not layout containment, so it is not the containing block of fixed descendants: the phone
+ * menu and other fixed parts keep the window (measured in Chromium; see
+ * docs/adr/2026-12-08-page-layout-follows-the-room.md). `--tab-pad` is set on `.VPNavBar` here
  * because a container query styles only the container's descendants; the bar is its only reader. */
 @media (min-width: 960px) {
   .VPNav {

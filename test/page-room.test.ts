@@ -70,8 +70,10 @@ describe('page layout sized by the room (page-room.css)', () => {
 
   test('below 1280px the outline column goes and the "On this page" bar shows, undoing the stock 1280px rules', () => {
     const narrow = room('(min-width: 960px) and (max-width: 1279px)');
-    expect(decls(narrow, '.Layout .VPLocalNav')).toEqual(['display: block']);
-    expect(decls(narrow, '.Layout .VPDoc .aside')).toEqual(['display: none']);
+    // One class more than the scoped stock rule (a class plus the [data-v] attribute), so load order does not matter.
+    expect(decls(narrow, '.Layout .VPLocalNav:not(.empty)')).toEqual(['display: block']);
+    expect(decls(narrow, '.Layout .VPDoc .aside.aside')).toEqual(['display: none']);
+    expect(decls(narrow, '.Layout .VPDoc.has-sidebar .container')).toEqual(['display: block']);
     expect(decls(narrow, '.Layout .VPDoc .content')).toEqual(['order: 0', 'margin: 0 auto', 'min-width: auto']);
     const stock = atBlocks(localNav, 'media').find((b) => b.condition === '(min-width: 1280px)')!;
     expect(decls(stock.body, '.VPLocalNav')).toEqual(['display: none']);
@@ -91,6 +93,57 @@ describe('page layout sized by the room (page-room.css)', () => {
     expect(decls(below, '.Layout .VPDoc.has-aside .content-container')).toEqual(['max-width: 688px !important']);
     const wide = room('(min-width: 1440px) and (max-width: 1919px)');
     expect(decls(wide, '.Layout .VPDoc:not(.has-sidebar) .container')).toEqual(['max-width: 1104px !important']);
+  });
+
+  test('the no-sidebar caps the room restates match VPDoc.vue', () => {
+    const stockAt = (cond: string, sel: string) =>
+      atBlocks(vpdoc, 'media')
+        .filter((b) => b.condition === cond)
+        .flatMap((b) => decls(b.body, sel));
+    expect(stockAt('(min-width: 960px)', '.VPDoc:not(.has-sidebar) .container')).toContain('max-width: 992px');
+    expect(stockAt('(min-width: 960px)', '.VPDoc:not(.has-sidebar) .content')).toContain('max-width: 752px');
+    expect(stockAt('(min-width: 1440px)', '.VPDoc:not(.has-sidebar) .container')).toContain('max-width: 1104px');
+    expect(stockAt('(min-width: 1440px)', '.VPDoc:not(.has-sidebar) .content')).toContain('max-width: 784px');
+    const below = room('(min-width: 960px) and (max-width: 1919px)');
+    expect(decls(below, '.Layout .VPDoc:not(.has-sidebar) .container')).toEqual(['max-width: 992px !important']);
+    expect(decls(below, '.Layout .VPDoc:not(.has-sidebar) .container > .content')).toEqual([
+      'max-width: 752px !important',
+    ]);
+    const wide = room('(min-width: 1440px) and (max-width: 1919px)');
+    expect(decls(wide, '.Layout .VPDoc:not(.has-sidebar) .container > .content')).toEqual([
+      'max-width: 784px !important',
+    ]);
+  });
+
+  test('the 1440px centering restates the stock sidebar, content and footer formulas with the room width', () => {
+    // The stock rule with 100vw (or the fixed sidebar's 100%) read as 100cqw and the maximum as --room-max.
+    const tight = (d: string) => norm(d).replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+    const asRoom = (d: string) =>
+      tight(d.replace(/100vw|100%/g, '100cqw').replace(/var\(--vp-layout-max-width\)/g, 'var(--room-max)'));
+    const stock = (file: string, sel: string) =>
+      atBlocks(strip(readFileSync(file, 'utf-8')), 'media')
+        .filter((b) => b.condition === '(min-width: 1440px)')
+        .flatMap((b) => decls(b.body, sel))
+        .map(asRoom)
+        .sort();
+    const centered = room('(min-width: 1440px)');
+    const ours = (sel: string) => decls(centered, sel).sort();
+    expect(ours('html:not([data-explorer-preview="on"]) .Layout .VPSidebar')).toEqual(
+      stock(resolve(VITEPRESS, 'components/VPSidebar.vue'), '.VPSidebar'),
+    );
+    // The content and footer name the shared gutter `--room-gutter` = (100cqw - --room-max) / 2.
+    const gutter = (d: string) =>
+      tight(
+        d
+          .replace(/: var\(--room-gutter\)$/, ': calc((100cqw - var(--room-max)) / 2)')
+          .replace('var(--room-gutter)', '(100cqw - var(--room-max)) / 2'),
+      );
+    expect(ours('html:not([data-explorer-preview="on"]) .Layout .VPContent.has-sidebar').map(gutter)).toEqual(
+      stock(resolve(VITEPRESS, 'components/VPContent.vue'), '.VPContent.has-sidebar'),
+    );
+    expect(ours('html:not([data-explorer-preview="on"]) .Layout .site-footer.has-sidebar').map(gutter)).toEqual(
+      stock(resolve(THEME_DIR, 'SiteFooter.vue'), '.site-footer.has-sidebar'),
+    );
   });
 
   test('from 1920px the room takes the wide tier maximum', () => {

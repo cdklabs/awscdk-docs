@@ -25,7 +25,11 @@ window instead of narrower, so the room cannot be read from the page at all.
   its width is the page's width: the window with no push, the space right of the push otherwise. A size container
   applies inline-size and style containment only, not layout containment, so it does not become the containing block
   of the fixed top bar, sidebar, rail and outline; they stay pinned to the window after scrolling, and the
-  `--page-left` anchor on `.Layout` keeps working.
+  `--page-left` anchor on `.Layout` keeps working. Measured in Chromium: with a 300px push and a 900px scroll, a
+  `position: fixed; left: 10px; top: 200px` box placed inside `.Layout`, inside `.VPNav` and inside `<body>` sits at
+  (10, 200) on the window in all three. This supersedes the [fixed layout
+  ADR](./2026-12-07-fixed-layout-follows-page-offset.md)'s statement that `.VPNav`, as an inline-size container, is
+  the containing block of its fixed descendants, and the matching comment in `nav-controls.css`.
 - **Restate each width band for the room.** `page-room.css`, imported after `wide-layout.css` and `page-offset.css`,
   repeats the window-width page rules as container queries on `room`: below 1280px the outline column goes and the
   "On this page" bar shows; below 1440px there is no centering offset; below 1920px the stock 1440px maximum and the
@@ -39,8 +43,10 @@ window instead of narrower, so the room cannot be read from the page at all.
   and footer rules apply to `html:not([data-explorer-preview="on"])` only.
 - **Let the body fill the space a push leaves.** `body { width: auto }` replaces VitePress's `width: 100%`. With no push
   the two give the same width; under a body margin or padding push the body, and so `.Layout`, takes the space left.
-- Selectors start with `.Layout`, and the column caps carry `!important`, because VitePress's rules are scoped at
-  (0,3,0) or more and the 1920px tier's caps are `!important`; a container query adds no specificity. The rules live in
+- Selectors start with `.Layout` and carry at least one class more than the scoped VitePress rule they undo (a
+  class plus its `[data-v]` attribute), so they win whatever the load order: `.VPLocalNav:not(.empty)`,
+  `.VPDoc .aside.aside` and `.VPDoc.has-sidebar .container` in the 1280px band. The column caps carry `!important`
+  because the 1920px tier's caps are `!important`. A container query adds no specificity. The rules live in
   their own file because `test/wide-layout.test.ts` pins that only the 1920px tier sets `--vp-layout-max-width` and
   that only one rule caps prose at 784px.
 
@@ -59,6 +65,9 @@ window instead of narrower, so the room cannot be read from the page at all.
   versions page lay out as a real window as wide as the room, with the Explorer preview off, on, and on and collapsed:
   the sidebar, content, text column, outline, "On this page" bar and footer boxes are equal relative to the page's left
   edge. After scrolling 900px the top bar and outline stay at the top of the window.
+- Under a push in a window of 1280px or more, VitePress's "On this page" dropdown now shows, as in a real window of
+  the room's width; it is then the reader's way to the outline. The browser spec opens it at 1580/550 and checks that
+  its panel matches the real window, that Tab reaches its first link and that Escape closes it.
 - The rules exist twice, as media queries and as container queries, and must change together. `test/page-room.test.ts`
   checks the gate on every block, that no block reads `100vw`, and the stock VitePress values the blocks restate, so a
   VitePress upgrade that changes them fails there.

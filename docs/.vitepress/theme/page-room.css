@@ -22,17 +22,19 @@ body {
 }
 
 /* Room below 1280px: the "On this page" bar shows and the outline column is gone (VPLocalNav.vue and VPDoc.vue at
- * 1280px). */
+ * 1280px). Each selector carries one class more than the scoped VitePress rule it undoes, so it wins whatever the
+ * load order. An empty local nav stays hidden, and a page without a sidebar keeps VitePress's 960px flex container,
+ * as in a real window. */
 @container room (width <= calc(100vw - 24px)) and (min-width: 960px) and (max-width: 1279px) {
-  .Layout .VPLocalNav {
+  .Layout .VPLocalNav:not(.empty) {
     display: block;
   }
 
-  .Layout .VPDoc .aside {
+  .Layout .VPDoc .aside.aside {
     display: none;
   }
 
-  .Layout .VPDoc .container {
+  .Layout .VPDoc.has-sidebar .container {
     display: block;
   }
 
