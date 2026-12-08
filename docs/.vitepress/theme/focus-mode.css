@@ -93,12 +93,9 @@
   border-left: 1px solid var(--vp-c-divider);
 }
 
-/* Below 1280px: a 40px strip right under the "On this page" bar, pinned with it below 960px. It sits in
-   the page's top padding, so the content starts 40px lower than without it. */
+/* Below 1280px: a 40px strip right under the "On this page" bar. It sits in the page's top padding, so the content
+   starts 40px lower than without it. It scrolls away with the page, except below 960px in focus mode (below). */
 .focus-mode-strip {
-  position: sticky;
-  top: 48px;
-  z-index: 19;
   display: flex;
   align-items: center;
   box-sizing: border-box;
@@ -115,11 +112,16 @@
   }
 }
 
-/* From 960px the top bar and the "On this page" bar are pinned already, so the strip scrolls away with the page: pinned
-   too, it would cover the top of every heading a link jumps to. */
-@media (min-width: 960px) {
-  .focus-mode-strip {
-    position: static;
+/* Below 960px in focus mode the strip is pinned under the "On this page" bar, so the way out stays in view. Off, it
+   scrolls away, so readers who never use focus mode get no second pinned bar. From 960px it always scrolls away:
+   pinned under the top bar and the "On this page" bar, it would cover the top of every heading a link jumps to. */
+@media (max-width: 959px) {
+  /* The "On this page" bar is 68px tall here: 44px touch targets (responsive.css) plus 12px + 11px padding and a 1px
+     border. */
+  html[data-focus-mode="on"] .focus-mode-strip {
+    position: sticky;
+    top: 68px;
+    z-index: 19;
   }
 }
 

@@ -191,6 +191,31 @@ test.describe('focus mode on a desktop', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
   });
 
+  test('turning it off restores a stored view and collapsed list that are not the defaults', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript(
+      ([v, c]) => {
+        window.localStorage.setItem(v, 'packages');
+        window.localStorage.setItem(c, 'on');
+      },
+      [VIEW_KEY, COLLAPSED_KEY],
+    );
+    await open(page);
+    const stored = (key: string) => page.evaluate((k) => window.localStorage.getItem(k), key);
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'packages');
+    expect(await collapsed(page)).toBe('on');
+    await focusSwitch(page).click();
+    // Framework expands the list and switches the view, both only for focus mode.
+    await rail(page).getByRole('button', { name: 'Framework', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'framework');
+    expect(await collapsed(page)).toBeNull();
+    await focusSwitch(page).click();
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'packages');
+    expect(await collapsed(page)).toBe('on');
+    expect(await stored(VIEW_KEY)).toBe('packages');
+    expect(await stored(COLLAPSED_KEY)).toBe('on');
+  });
+
   test('Ctrl K, Meta K and / open search in focus mode', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);
@@ -298,6 +323,8 @@ test.describe('focus mode below 1280px', () => {
     await page.setViewportSize({ width: 1024, height: 800 });
     await open(page);
     await jumpClearsBars(page);
+    const strip = await boxOf(page.locator('.focus-mode-strip'));
+    expect(strip.y + strip.height).toBeLessThanOrEqual(0);
   });
 
   for (const on of [false, true]) {
@@ -306,6 +333,11 @@ test.describe('focus mode below 1280px', () => {
       await open(page);
       if (on) await focusSwitch(page).click();
       await jumpClearsBars(page);
+      // On, the strip stays pinned under the "On this page" bar; off, it has scrolled away.
+      const bar = await boxOf(page.locator('.VPLocalNav'));
+      const strip = await boxOf(page.locator('.focus-mode-strip'));
+      if (on) expect(strip.y).toBe(bar.y + bar.height);
+      else expect(strip.y + strip.height).toBeLessThanOrEqual(0);
     });
   }
 
