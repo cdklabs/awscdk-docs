@@ -404,4 +404,29 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       expect(mode, `target-size violations in Reorder mode at 1280px:\n${mode}`).toBe('');
     });
   });
+
+  // The Focus mode strip copy of the switch shows only below 1280px, so the page scans above never measure it.
+  // Scan it at a phone width with focus mode off and on.
+  test('the Focus mode switch in the strip meets the 24px floor at 375px, off and on', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(TOPIC_PAGE);
+    await page.locator('.copy-markdown[data-ready]').waitFor();
+    const control = page.getByRole('switch', { name: 'Focus mode' }).locator('visible=true');
+    for (const state of ['off', 'on']) {
+      if (state === 'on') {
+        await control.click();
+        await expect(control).toHaveAttribute('aria-checked', 'true');
+      }
+      const results = await new AxeBuilder({ page })
+        .include('.focus-mode-row')
+        .options({ rules: { 'target-size': { enabled: true } } })
+        .withRules(['target-size'])
+        .analyze();
+      const detail = results.violations
+        .flatMap((violation) => violation.nodes)
+        .map((node) => `${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
+        .join('\n');
+      expect(detail, `target-size violations on the Focus mode switch, ${state}:\n${detail}`).toBe('');
+    }
+  });
 });

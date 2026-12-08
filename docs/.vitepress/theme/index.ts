@@ -4,9 +4,10 @@
 // lazy-loaded API sidebar, and two tri-state theme controls (a
 // Light/Device/Dark site picker and an independent Light/Default/Dark
 // code-block theme).
-import type { Theme } from "vitepress";
+import { useData, type Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme-without-fonts";
-import { defineAsyncComponent, h, nextTick, onMounted } from "vue";
+import { defineAsyncComponent, h, nextTick, onMounted, watch } from "vue";
+import { setFocusMode } from "./focus-mode";
 import ApiSidebar from "./ApiSidebar.vue";
 import { initCodeTheme } from "./code-theme";
 import CopyMarkdown from "./CopyMarkdown.vue";
@@ -18,6 +19,7 @@ import ExplorerViewsButton from "./ExplorerViewsButton.vue";
 import { initExplorerPreview } from "./explorer-preview";
 import { installFavoritesSearchBoost } from "./favorites-client";
 import FavoriteStar from "./FavoriteStar.vue";
+import FocusModeSwitch from "./FocusModeSwitch.vue";
 import LanguageTabs from "./LanguageTabs.vue";
 import LanguageToggle from "./LanguageToggle.vue";
 import { installMemberFlash } from "./member-flash";
@@ -51,6 +53,7 @@ import "./nav-controls.css";
 import "./explorer-preview.css";
 import "./filter-settings.css";
 import "./outline.css";
+import "./focus-mode.css";
 import "./home-hero.css";
 import "./home-features.css";
 import "./callouts.css";
@@ -87,6 +90,10 @@ const theme: Theme = {
         ]),
       ],
       "doc-before": () => [h(FavoriteStar), h(CopyMarkdown)],
+      // The Focus mode switch of a page with a chip row: a strip under the "On this page" bar below 1280px, and a
+      // row above the outline from 1280px.
+      "doc-top": () => h(FocusModeSwitch, { placement: "strip" }),
+      "aside-outline-before": () => h(FocusModeSwitch, { placement: "aside" }),
       "doc-after": () => h(PageFooterLinks),
       // The generated Service -> Resource -> Kind tree, fetched once. Inert
       // outside the /api/ section.
@@ -157,6 +164,16 @@ const theme: Theme = {
     warmSearchIndex();
   },
   setup() {
+    // Only the doc layout draws the Focus mode switch, so any other page (home, plain pages, not found) turns
+    // focus mode off: there the reader would have no way back to the top bar.
+    const { page, frontmatter } = useData();
+    watch(
+      () => page.value.isNotFound || (frontmatter.value.layout ?? "doc") !== "doc",
+      (notDoc) => {
+        if (notDoc) setFocusMode(false);
+      },
+      { immediate: true },
+    );
     // Runs inside the root component, so the navbar search button exists once mounted.
     onMounted(markSearchShortcuts);
     // A load with a member hash: in a build the route hook already marked the server-rendered row;

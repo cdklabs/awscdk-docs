@@ -1,0 +1,167 @@
+/* Focus mode switch: a 24x16px track with a 12px thumb and the label "Focus mode", 8px apart. */
+.focus-mode-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+/* The hit area is 44x44px around the 24x16px track; the label adds its own width. */
+.focus-mode-switch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -10px;
+  right: 0;
+  min-width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.focus-mode-switch:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.focus-mode-track {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 16px;
+  border-radius: 8px;
+  background-color: var(--vp-c-text-2);
+  /* Forced colors drop the fill; the border keeps the track's edge. */
+  border: 1px solid transparent;
+}
+
+.focus-mode-thumb {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--vp-c-bg);
+}
+
+.focus-mode-switch[aria-checked="true"] .focus-mode-track {
+  background-color: var(--vp-c-brand-1);
+}
+
+.focus-mode-switch[aria-checked="true"] .focus-mode-thumb {
+  left: 9px;
+}
+
+@media (forced-colors: active) {
+  .focus-mode-track {
+    border-color: CanvasText;
+  }
+
+  .focus-mode-thumb {
+    background-color: CanvasText;
+  }
+
+  .focus-mode-switch[aria-checked="true"] .focus-mode-track {
+    background-color: Highlight;
+  }
+
+  /* Highlight is only guaranteed to contrast with HighlightText. */
+  .focus-mode-switch[aria-checked="true"] .focus-mode-thumb {
+    background-color: HighlightText;
+  }
+}
+
+/* From 1280px: a 32px row at the top of the outline column, 8px above "On this page". It continues the outline's left
+   line and lines up with its entries. */
+.focus-mode-aside {
+  display: flex;
+  align-items: center;
+  box-sizing: content-box;
+  height: 32px;
+  padding-bottom: 8px;
+  padding-left: var(--density-outline-indent);
+  border-left: 1px solid var(--vp-c-divider);
+}
+
+/* Below 1280px: a 40px strip right under the "On this page" bar. It sits in the page's top padding, so the content
+   starts 40px lower than without it. It scrolls away with the page, except below 960px in focus mode (below). */
+.focus-mode-strip {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 40px;
+  margin: -32px -24px 32px;
+  padding-left: 24px;
+  border-bottom: 1px solid var(--vp-c-divider);
+  background-color: var(--vp-c-bg);
+}
+
+@media (min-width: 768px) {
+  .focus-mode-strip {
+    margin: -48px -32px 48px;
+  }
+}
+
+/* Below 960px in focus mode the strip is pinned under the "On this page" bar, so the way out stays in view. Off, it
+   scrolls away, so readers who never use focus mode get no second pinned bar. From 960px it always scrolls away:
+   pinned under the top bar and the "On this page" bar, it would cover the top of every heading a link jumps to. A
+   window under 480px tall (a landscape phone, high zoom) keeps it unpinned too, so the pinned bars stay small. */
+@media (max-width: 959px) and (min-height: 480px) {
+  /* The "On this page" bar is pinned at the top of the window here, 68px tall: 44px touch targets (responsive.css)
+     plus 12px + 11px padding and a 1px border. While the strip holds focus it stays pinned too, so turning focus mode
+     off from it does not drop the focused switch out of view. */
+  html[data-focus-mode="on"] .focus-mode-strip,
+  .focus-mode-strip:focus-within {
+    position: sticky;
+    top: 68px;
+    z-index: 19;
+  }
+
+  /* Keep a control that gets keyboard focus out from under the bar and the strip (WCAG 2.4.11). */
+  html[data-focus-mode="on"] {
+    scroll-padding-top: calc(68px + 40px);
+  }
+}
+
+@media (min-width: 1280px) {
+  .focus-mode-strip {
+    display: none;
+  }
+}
+
+/* Focus mode: the top bar and the footer are hidden, and everything that sat under the top bar moves up. */
+html[data-focus-mode="on"] {
+  --vp-nav-height: 0px;
+}
+
+html[data-focus-mode="on"] .VPNav,
+html[data-focus-mode="on"] .site-footer {
+  display: none;
+}
+
+/* The content column is at most 992px at every width and running text at most 784px. The column, a 48px gap and the
+   256px outline are kept together, so on a wide window the outline stays beside the text. */
+html[data-focus-mode="on"] .VPDoc.has-aside .container {
+  max-width: 1344px;
+}
+
+html[data-focus-mode="on"] .VPDoc.has-aside .content-container {
+  max-width: 992px !important;
+}
+
+/* Running text: top-level prose and the member descriptions in the property and method rows. */
+html[data-focus-mode="on"] .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote),
+html[data-focus-mode="on"] .member-summary,
+html[data-focus-mode="on"] :is(.member-extra, .member-details) > :is(p, ul, ol, blockquote) {
+  max-width: 784px;
+}

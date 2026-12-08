@@ -121,18 +121,25 @@ export function setExplorerPreview(value: ExplorerPreview): void {
   applyAttributes();
 }
 
-/** Select a view; persists immediately. */
+// While focus mode is on, the view and the collapsed state apply but are not stored.
+let transient = false;
+
+export function setExplorerTransient(on: boolean): void {
+  transient = on;
+}
+
+/** Select a view; persists immediately outside focus mode. */
 export function setExplorerView(view: ExplorerView): void {
   explorerView.value = view;
   if (typeof window === 'undefined') return;
-  store(EXPLORER_VIEW_KEY, view);
+  if (!transient) store(EXPLORER_VIEW_KEY, view);
   applyAttributes();
 }
 
-/** Collapse the list column to the rail, or expand it again; persists immediately. */
+/** Collapse the list column to the rail, or expand it again; persists immediately outside focus mode. */
 export function setExplorerCollapsed(value: 'on' | 'off'): void {
   explorerCollapsed.value = value;
   if (typeof window === 'undefined') return;
-  store(EXPLORER_COLLAPSED_KEY, value);
+  if (!transient) store(EXPLORER_COLLAPSED_KEY, value);
   applyAttributes();
 }

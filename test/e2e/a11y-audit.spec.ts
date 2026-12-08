@@ -110,4 +110,17 @@ test.describe('accessibility audit (axe-core) @a11y', () => {
     await expect(page.getByRole('menuitem', { name: 'View as Markdown' })).toBeVisible();
     await audit(page, `${TOPIC_PAGE} with the Copy Markdown menu open`);
   });
+
+  // Focus mode hides the top bar and the footer and turns the switch on; below 1280px the switch sits in the strip.
+  // The scans above load pages with focus mode off at the desktop width, so they see neither state.
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 800 }]) {
+    test(`a type page passes in focus mode at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(TOPIC_PAGE);
+      await page.locator('.copy-markdown[data-ready]').waitFor();
+      await page.getByRole('switch', { name: 'Focus mode' }).locator('visible=true').click();
+      await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+      await audit(page, `${TOPIC_PAGE} in focus mode at ${viewport.width}px`);
+    });
+  }
 });
