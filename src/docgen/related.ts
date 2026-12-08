@@ -1,0 +1,263 @@
+import * as spec from '@jsii/spec';
+import { moduleOf, rowPageId, type RowStability } from '../sidebar-rows.js';
+import { cfnResourceRef, type ConstructLevel, type TypeIndex } from './constructs.js';
+import { classLineage } from './interfaces.js';
+import type { MemberRef } from './layout.js';
+import type { SidebarItem } from './sidebar.js';
+import type { LinkResolver } from './signatures.js';
+
+/** The usage indexes the Related view reads: who takes a type, returns it, hands it out, or takes it as props. */
+export interface RelatedUsage {
+  readonly propsUsers: ReadonlyMap<string, readonly string[]>;
+  readonly obtainableFrom: ReadonlyMap<string, readonly MemberRef[]>;
+  readonly argumentIn: ReadonlyMap<string, readonly MemberRef[]>;
+  readonly returnedBy: ReadonlyMap<string, readonly MemberRef[]>;
+}
+
+/** What the generated sidebar says about one type row, by the row's link. */
+export interface RelatedFacts {
+  /** The label of the section that holds the row: a service name, or a Framework section's name. */
+  readonly section: string;
+  readonly level?: ConstructLevel;
+  readonly stability?: RowStability;
+  readonly covered?: boolean;
+}
+
+/** One type row of the Related view. */
+export interface RelatedRow {
+  readonly text: string;
+  readonly link: string;
+  readonly level?: ConstructLevel;
+  readonly stability?: RowStability;
+  readonly covered?: boolean;
+  /** The row's namespace, set when another row under the same sub-heading has the same name. */
+  readonly note?: string;
+}
+
+/** A service sub-heading of the "Works with other services" group. */
+export interface RelatedService {
+  readonly text: string;
+  readonly items: readonly RelatedRow[];
+}
+
+/** The related types of one class, interface or struct page. A group with no rows is absent. */
+export interface RelatedPage {
+  readonly name: string;
+  readonly namespace: string;
+  readonly same?: readonly RelatedRow[];
+  readonly works?: readonly RelatedService[];
+  readonly extends?: readonly RelatedRow[];
+  readonly implements?: readonly RelatedRow[];
+  readonly propsUsers?: readonly RelatedRow[];
+}
+
+export interface RelatedContext {
+  readonly index: TypeIndex;
+  readonly usage: RelatedUsage;
+  readonly linkFor: LinkResolver;
+  readonly facts: ReadonlyMap<string, RelatedFacts>;
+}
+
+/** The facts of every type row of the generated sidebar, by link, with the label of the section that holds it. */
+export function relatedFacts(sidebar: readonly SidebarItem[]): Map<string, RelatedFacts> {
+  const facts = new Map<string, RelatedFacts>();
+  const walk = (items: readonly SidebarItem[], section: string): void => {
+    for (const item of items) {
+      if (item.items) {
+        walk(item.items, section);
+      } else if (item.link && item.kind) {
+        facts.set(item.link, {
+          section,
+          ...(item.level ? { level: item.level } : {}),
+          ...(item.stability ? { stability: item.stability } : {}),
+          ...(item.covered ? { covered: true } : {}),
+        });
+      }
+    }
+  };
+  for (const root of sidebar) {
+    for (const section of root.items ?? []) {
+      walk(section.items ?? [], section.label ?? section.text);
+    }
+  }
+  return facts;
+}
+
+function prefixOf(type: spec.Type): string {
+  return type.namespace ? `${type.assembly}.${type.namespace}` : type.assembly;
+}
+
+function classAt(fqn: string, index: TypeIndex): spec.ClassType | undefined {
+  const type = index.get(fqn)?.type;
+  return type && spec.isClassType(type) ? type : undefined;
+}
+
+function interfaceAt(fqn: string, index: TypeIndex): spec.InterfaceType | undefined {
+  const type = index.get(fqn)?.type;
+  return type && spec.isInterfaceType(type) ? type : undefined;
+}
+
+/**
+ * The class a page's resource is named after: `Queue` for `Queue`, `CfnQueue`, `IQueue` and `QueueProps`. A class
+ * with no such sibling is its own; an interface or struct with none has no resource.
+ */
+function resourceClass(type: spec.Type, index: TypeIndex): spec.ClassType | undefined {
+  const sibling = (name: string) => (name ? classAt(`${prefixOf(type)}.${name}`, index) : undefined);
+  if (spec.isClassType(type)) {
+    return (/^Cfn[A-Z]/.test(type.name) ? sibling(type.name.slice(3)) : undefined) ?? type;
+  }
+  if (spec.isInterfaceType(type)) {
+    return (type.name.endsWith('Props') ? sibling(type.name.slice(0, -'Props'.length)) : undefined)
+      ?? (/^I[A-Z]/.test(type.name) ? sibling(type.name.slice(1)) : undefined);
+  }
+  return undefined;
+}
+
+/** The first initializer parameter of a class whose type is a struct. */
+function propsStruct(type: spec.ClassType, index: TypeIndex): string | undefined {
+  for (const param of type.initializer?.parameters ?? []) {
+    if (spec.isNamedTypeReference(param.type) && interfaceAt(param.type.fqn, index)?.datatype) {
+      return param.type.fqn;
+    }
+  }
+  return undefined;
+}
+
+const byText = (a: { text: string }, b: { text: string }): number => {
+  const [x, y] = [a.text.toLowerCase(), b.text.toLowerCase()];
+  if (x !== y) return x < y ? -1 : 1;
+  return a.text < b.text ? -1 : a.text > b.text ? 1 : 0;
+};
+
+/**
+ * The related types of one page, in the three groups the Related view shows: the other types of the same resource,
+ * the types of other services whose members take, return or hand out the type, and the type's own hierarchy.
+ * Undefined for a page that is not a class, interface or struct, or that the sidebar has no row for.
+ */
+export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage | undefined {
+  const { index, usage, linkFor, facts } = context;
+  const type = index.get(fqn)?.type;
+  const pageLink = linkFor(fqn);
+  const pageFacts = pageLink ? facts.get(pageLink) : undefined;
+  if (!type || !pageFacts || !(spec.isClassType(type) || spec.isInterfaceType(type))) {
+    return undefined;
+  }
+
+  const rowOf = (target: string): (RelatedRow & { readonly fqn: string; readonly section: string }) | undefined => {
+    const link = linkFor(target);
+    const fact = link ? facts.get(link) : undefined;
+    const entry = index.get(target);
+    if (!link || !fact || !entry || target === fqn) return undefined;
+    return {
+      fqn: target,
+      section: fact.section,
+      text: entry.type.name,
+      link,
+      ...(fact.level ? { level: fact.level } : {}),
+      ...(fact.stability ? { stability: fact.stability } : {}),
+      ...(fact.covered ? { covered: true } : {}),
+    };
+  };
+  const strip = ({ fqn: _fqn, section: _section, ...row }: RelatedRow & { fqn: string; section: string }): RelatedRow =>
+    row;
+  const rows = (targets: readonly (string | undefined)[]): RelatedRow[] => {
+    const seen = new Set<string>();
+    const out: RelatedRow[] = [];
+    for (const target of targets) {
+      if (!target || seen.has(target)) continue;
+      seen.add(target);
+      const row = rowOf(target);
+      if (row) out.push(strip(row));
+    }
+    return out;
+  };
+
+  const resource = resourceClass(type, index);
+  const same = resource
+    ? rows([
+      resource.fqn,
+      cfnResourceRef(resource, index)?.l1Fqn,
+      propsStruct(resource, index),
+      interfaceAt(`${prefixOf(resource)}.I${resource.name}`, index)?.fqn,
+    ])
+    : [];
+
+  const subjects = [fqn];
+  if (spec.isClassType(type)) {
+    const own = interfaceAt(`${prefixOf(type)}.I${type.name}`, index);
+    if (own) subjects.push(own.fqn);
+  }
+  const owners = new Set<string>();
+  for (const subject of subjects) {
+    for (const map of [usage.argumentIn, usage.returnedBy, usage.obtainableFrom]) {
+      for (const ref of map.get(subject) ?? []) owners.add(ref.ownerFqn);
+    }
+  }
+  const services = new Map<string, (RelatedRow & { fqn: string; section: string })[]>();
+  for (const owner of owners) {
+    const row = rowOf(owner);
+    if (!row || row.section === pageFacts.section) continue;
+    services.set(row.section, [...services.get(row.section) ?? [], row]);
+  }
+  const works: RelatedService[] = [...services.entries()]
+    .map(([text, items]) => {
+      const names = new Map<string, number>();
+      for (const item of items) names.set(item.text, (names.get(item.text) ?? 0) + 1);
+      const noted = items.map((item) => {
+        const entry = index.get(item.fqn)!.type;
+        return names.get(item.text)! > 1 ? { ...strip(item), note: prefixOf(entry) } : strip(item);
+      });
+      return { text, items: noted.sort((a, b) => byText(a, b) || (a.link < b.link ? -1 : 1)) };
+    })
+    .sort(byText);
+
+  const parents = spec.isClassType(type)
+    ? rows([...classLineage(type, index).ancestors].reverse())
+    : rows(type.interfaces ?? []);
+  const implemented = spec.isClassType(type) ? rows(classLineage(type, index).interfaces) : [];
+  const propsUsers = spec.isInterfaceType(type) && type.datatype ? rows(usage.propsUsers.get(fqn) ?? []) : [];
+
+  return {
+    name: type.name,
+    namespace: prefixOf(type),
+    ...(same.length > 0 ? { same } : {}),
+    ...(works.length > 0 ? { works } : {}),
+    ...(parents.length > 0 ? { extends: parents } : {}),
+    ...(implemented.length > 0 ? { implements: implemented } : {}),
+    ...(propsUsers.length > 0 ? { propsUsers } : {}),
+  };
+}
+
+/** The module ids the sidebar's sections name: the ids a page id is matched against to find its module. */
+export function sidebarModules(sidebar: readonly SidebarItem[]): Set<string> {
+  const modules = new Set<string>();
+  for (const root of sidebar) {
+    for (const section of root.items ?? []) {
+      for (const id of section.modules ?? []) modules.add(id);
+    }
+  }
+  return modules;
+}
+
+/**
+ * The related types of every class, interface and struct page, split by the module that owns the page: one served
+ * file per module, keyed by page id, which the Related view fetches for the page it is on.
+ */
+export function relatedChunks(
+  fqns: Iterable<string>,
+  context: RelatedContext,
+  modules: ReadonlySet<string>,
+): Map<string, Record<string, RelatedPage>> {
+  const chunks = new Map<string, Record<string, RelatedPage>>();
+  for (const fqn of fqns) {
+    const page = relatedTypes(fqn, context);
+    if (!page) continue;
+    const id = rowPageId(context.linkFor(fqn));
+    const module = moduleOf(id, modules);
+    if (module === undefined) continue;
+    const chunk = chunks.get(module) ?? {};
+    chunk[id] = page;
+    chunks.set(module, chunk);
+  }
+  return chunks;
+}

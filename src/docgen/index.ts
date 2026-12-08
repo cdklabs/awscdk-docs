@@ -53,6 +53,7 @@ import {
 } from './overviews.js';
 import { upstreamReadmeUrl, upstreamSourceUrl } from './provenance.js';
 import { ImportModules, importModules, linkPackageReferences, readmeTypeLinksAttr } from './readme-links.js';
+import { relatedChunks, relatedFacts, sidebarModules } from './related.js';
 import { ExampleTranslations, importStatements, loadTablet, RosettaTablet } from './rosetta.js';
 import { OVERVIEW_SEARCH_KIND, searchFilterHtml, searchKind, searchModule } from './search.js';
 import {
@@ -820,6 +821,21 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
     const summariesFile = path.join(apiSidebarDir, hashedAssetName('type-summaries', summariesBody));
     fs.writeFileSync(summariesFile, summariesBody);
     written.push(summariesFile);
+
+    // The Related view's rows: related/<module id>.json, keyed by page id. Named by module alone, so the view finds
+    // the file from the page it is on and nothing a reader already loads has to list these files.
+    const relatedDir = path.join(apiSidebarDir, 'related');
+    fs.mkdirSync(relatedDir, { recursive: true });
+    const related = relatedChunks(
+      pageLinks.keys(),
+      { index: typeIndex, usage: usageIndex, linkFor, facts: relatedFacts(sidebar) },
+      sidebarModules(sidebar),
+    );
+    for (const [module, pages] of related) {
+      const relatedFile = path.join(relatedDir, `${module}.json`);
+      fs.writeFileSync(relatedFile, JSON.stringify(pages));
+      written.push(relatedFile);
+    }
   }
 
   // Site-scoped `llms.txt` at the root of the twin tree, so the overlay that places the twins into the site places
