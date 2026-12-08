@@ -881,7 +881,19 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
       // The versions page is a table drawn from data by a Vue template, which is not text a twin can carry. The
       // text above its script block is the part the twin shares; the table comes from the same data. Without the
       // snapshot the twin is that opening text alone, so the page's link to its twin still resolves.
-      const scriptAt = text.indexOf('<script');
+      const scriptAt = text.search(/<script\b/i);
+      if (isVersions && scriptAt !== -1) {
+        // Below the script block the page has only its two template blocks and its styles, which the twin writes
+        // from the data. Text added there would be on the page and not in the twin.
+        const template = /<(table|p)\b[^>]*\bclass="versions-(?:table|generated-at)"[\s\S]*?<\/\1\s*>/gi;
+        const below = removeAll(removeAll(text.slice(scriptAt), pageCode), template);
+        if (below.trim() !== '') {
+          throw new Error(
+            `${source} has text below its script block, which its twin would leave out. ` +
+              'Move the text above the script block, or write it in renderVersionsTwin() as well.',
+          );
+        }
+      }
       const intro = isVersions ? toAgentMarkdown(scriptAt === -1 ? text : text.slice(0, scriptAt)).markdown : '';
       const hasSnapshot = snapshotFile !== undefined && fs.existsSync(snapshotFile);
       fs.writeFileSync(
@@ -927,11 +939,20 @@ function authoredSources(docsDir: string, rel = ''): string[] {
   return sources.sort();
 }
 
-/** The `layout` key of a page's frontmatter, or undefined when the page has no frontmatter or no such key. */
+/**
+ * The `layout` key of a page's frontmatter, or undefined when the page has no frontmatter, no such key, or a key
+ * that YAML reads as null. The site config gets the same key from VitePress's YAML parser, and
+ * `test/authored-twins.test.ts` checks that the two agree on each spelling.
+ */
 function frontmatterLayout(page: string): string | undefined {
   const block = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(page)?.[1];
   // Spaces and tabs only after the colon: an empty key must not read the next line's key as its value.
-  return block === undefined ? undefined : /^layout:[ \t]*["']?([\w-]+)/m.exec(block)?.[1];
+  const match = block === undefined ? undefined : /^layout:[ \t]*(["']?)([\w-]+)/m.exec(block);
+  if (!match) {
+    return undefined;
+  }
+  // Unquoted, YAML reads these spellings as null, which VitePress treats as no layout key.
+  return match[1] === '' && ['null', 'Null', 'NULL'].includes(match[2]) ? undefined : match[2];
 }
 
 /**

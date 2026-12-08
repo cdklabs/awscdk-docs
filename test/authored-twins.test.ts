@@ -177,6 +177,16 @@ describe('docgen writes the twins of the hand-written pages', () => {
     expect(versions).not.toContain('{{');
   });
 
+  test('the versions twin says what the page says about v1, in the same words', () => {
+    const data = readVersionsData(join(ROOT, VERSION_SNAPSHOT_FILE));
+    const line = readFileSync(join(DOCS, 'versions.md'), 'utf-8')
+      .split('\n')
+      .map((text) => text.trim())
+      .find((text) => text.startsWith('AWS CDK v1 '));
+    expect(line).toBeDefined();
+    expect(twin('versions.md')).toContain(line!.replace('{{ data.v1EndOfSupport }}', data.v1EndOfSupport));
+  });
+
   test('the pages docgen wrote a twin for are the pages the site config names one for', async () => {
     // The site config calls `authoredTwinFor` with the frontmatter VitePress parsed; docgen reads the layout with
     // a parser of its own. Each real source goes through VitePress's markdown pipeline here, which fills
@@ -292,6 +302,63 @@ describe('docgen and a docs directory of its own', () => {
       expect(twin).toContain('<script setup>\nconst x = 1\n</script>');
       expect(twin).toContain('<style>\n.a { color: red; }\n</style>');
     });
+  });
+
+  test('docgen and the site config agree on the twin of a page for each spelling of the layout key', async () => {
+    // The site config reads the frontmatter VitePress parsed, so its renderer is the reference here.
+    const spellings: Record<string, string> = {
+      'no-frontmatter.md': '# Page\n',
+      'no-key.md': '---\ntitle: "Page"\n---\n\n# Page\n',
+      'empty-key.md': '---\nlayout:\ntitle: "Page"\n---\n\n# Page\n',
+      'null.md': '---\nlayout: null\n---\n\n# Page\n',
+      'null-title.md': '---\nlayout: Null\n---\n\n# Page\n',
+      'null-upper.md': '---\nlayout: NULL\n---\n\n# Page\n',
+      'tilde.md': '---\nlayout: ~\n---\n\n# Page\n',
+      'doc.md': '---\nlayout: doc\n---\n\n# Page\n',
+      'doc-quoted.md': '---\nlayout: "doc"\n---\n\n# Page\n',
+      'doc-comment.md': '---\nlayout: doc # the default\n---\n\n# Page\n',
+      'null-quoted.md': '---\nlayout: "null"\n---\n\n# Page\n',
+      'page.md': '---\nlayout: page\n---\n\n# Page\n',
+      'page-quoted.md': '---\nlayout: "page"\n---\n\n# Page\n',
+      'page-single.md': "---\nlayout: 'page'\n---\n\n# Page\n",
+      'false.md': '---\nlayout: false\n---\n\n# Page\n',
+      'home.md': '---\nlayout: home\n---\n\n# Page\n',
+    };
+    const md = await createMarkdownRenderer(DOCS);
+    const site = Object.entries(spellings)
+      .filter(([source, text]) => {
+        const env: { frontmatter?: Record<string, unknown> } = {};
+        md.render(text, env);
+        return authoredTwinFor(source, env.frontmatter ?? {}) !== undefined;
+      })
+      .map(([source]) => source)
+      .sort();
+    expect(site).toEqual([
+      'doc-comment.md',
+      'doc-quoted.md',
+      'doc.md',
+      'empty-key.md',
+      'no-frontmatter.md',
+      'no-key.md',
+      'null-title.md',
+      'null-upper.md',
+      'null.md',
+      'tilde.md',
+    ]);
+    withDocs(spellings, (agent) => {
+      const written = readdirSync(agent, { recursive: true, encoding: 'utf-8' })
+        .map((file) => file.split(sep).join('/'))
+        .filter((file) => file.endsWith('.md') && !file.startsWith('v2/'))
+        .sort();
+      expect(written).toEqual(site);
+    });
+  });
+
+  test('text below the versions page\'s script block stops docgen, since its twin would leave it out', () => {
+    const page = readFileSync(join(DOCS, 'versions.md'), 'utf-8');
+    const extended = page.replace('<style scoped>', '## Older releases\n\nSee the changelog.\n\n<style scoped>');
+    expect(extended).not.toBe(page);
+    expect(() => withDocs({ 'versions.md': extended }, () => undefined)).toThrow(/versions\.md has text below its script block/);
   });
 
   test('a page other than the versions page with a script setup block stops docgen, naming the page', () => {

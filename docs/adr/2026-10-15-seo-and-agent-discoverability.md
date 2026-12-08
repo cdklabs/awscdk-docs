@@ -211,15 +211,18 @@ changed with that. Those routes now ship a twin. Docgen-written frontmatter is n
 longer the only existence signal: one rule, `authoredTwinFor()` in
 `src/authored-twins.ts`, decides which hand-written pages have a twin, the site
 config sets their `agentMarkdown` key from it, and docgen walks `docs/` with the
-same rule to write the files, so a page cannot advertise a twin that was not
-produced; `test/authored-twins.test.ts` checks that the pages named and the files
-written are the same set. The homepage is still the one twin the overlay
+same rule to write the files. The two read a page's `layout` with different
+parsers: the site config gets VitePress's YAML result, docgen reads the key
+itself. `test/authored-twins.test.ts` checks that the pages named and the files
+written are the same set, on every current source and on each spelling of the
+`layout` key, so a page cannot advertise a twin that was not produced. The homepage is still the one twin the overlay
 writes, but no longer the one hand-written page with a twin. And the twin of
 `/versions` is a deliberate second renderer: the page draws its table from data
 with a Vue template, so the twin writes that table from the same data
 (`renderVersionsTwin()` in `src/docgen/versions.ts`) under the page's own
 opening text, and a test checks that every value the template reads reaches the
-twin. Its date line is the data's own date, not the page's last change. Every
+twin. Docgen stops when the page has text below its script block other than the
+two template blocks, since the twin would leave that text out. Its date line is the data's own date, not the page's last change. Every
 other twin is still a transform of its page.*
 
 ### llms.txt index
