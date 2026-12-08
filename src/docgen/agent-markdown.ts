@@ -1,5 +1,6 @@
 /**
- * Agent-oriented Markdown: a second rendering of every generated API page with the site chrome removed.
+ * Agent-oriented Markdown: the twin of a site page, for every generated API page and every hand-written page with
+ * the page frame, with the site chrome removed.
  *
  * The canonical pages are VitePress-flavored — frontmatter, a breadcrumb `<nav>`, `<Badge>` components, Pagefind
  * markers, `:::` containers, one `.lang-variant` copy of every signature per enabled language, and member lists
@@ -51,7 +52,7 @@ interface AgentMarkdown {
   readonly markdown: string;
 }
 
-/** Produce the agent-oriented twin of a generated VitePress page. */
+/** Produce the agent-oriented twin of a site page: a generated API page or a hand-written page with the frame. */
 export function toAgentMarkdown(page: string, siteUrl = docsSiteUrl()): AgentMarkdown {
   const protectedPage = protectCode(stripFrontmatter(page));
   const { restore } = protectedPage;
