@@ -28,7 +28,9 @@ navigation style setting says.
   `API`. The `glyph-api` class is gone with it; nothing else used it.
 - **Default.** `DEFAULT_EXPLORER_VIEW` is `services`. Services is first in the rail and holds 29,140 of the 29,741
   pages, so Locate current page works on almost every page a reader arrives on, and it is the view built for the way
-  most readers look for a construct: by AWS service. Turning the preview on starts in Services and stores `services`.
+  most readers look for a construct: by AWS service. *Superseded for the order — see
+  [rail order](./2026-12-07-explorer-rail-order.md): Favorites is first in the rail; Services stays the default, as
+  the first of the views that browse the library.* Turning the preview on starts in Services and stores `services`.
 - **Stored values.** A stored `cdk-docs-explorer-view` of `api`, or any value not in the list, shows Services. The
   stored value is not rewritten on load; the next view the reader picks replaces it. The head script in `config.mts`
   lists the four values by hand and falls back to `services`, so a reload with a stored `api` paints the Services view

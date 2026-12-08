@@ -376,10 +376,10 @@ html[data-explorer-preview="on"] .favorites-empty {
     padding: 0;
   }
 
-  /* 32px wide, 8px short of each edge of the rail; with the rail's 4px gap, 8px above and below it. */
+  /* 32px wide, 8px short of each edge of the rail. Its margin is set by viewport height, in the two blocks after
+     the drawer's short step below. */
   .explorer-rail-divider {
     width: 32px;
-    margin: 4px 0;
   }
 
   /* The gaps belong to the buttons: each one's hit area is 44 x 44px. */
@@ -945,6 +945,14 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 
   .explorer-rail-divider {
     margin: 2px 0;
+  }
+}
+
+/* The desktop divider's margin: with the rail's 4px gap it keeps 8px above and below from 400px of viewport height
+   and 4px under it. The two conditions exclude each other, so neither rule depends on its place in this file. */
+@media (min-height: 400px) and (min-width: 960px) {
+  .explorer-rail-divider {
+    margin: 4px 0;
   }
 }
 
