@@ -39,9 +39,9 @@ import { LANGUAGES, Language, LanguageMeta, setPackageExports, sidebarModuleLabe
 import { breakableTypeName } from './layout.js';
 import { API_ROOT, assemblyDocId, moduleReadmeLink, typePageLink } from './links.js';
 import { LlmsTxtEntry, renderLlmsTxt, titleOf } from './llms-txt.js';
-import { AUTHORED_TWINS } from '../authored-twins.js';
+import { AUTHORED_SKIP_DIRS, authoredPagePath, authoredTwinFor, isAuthoredSource } from '../authored-twins.js';
 import { contentRevised, HISTORY_FRONTMATTER } from '../page-history.js';
-import { SITE_TITLE, STABILITY_ROUTE } from '../site-routes.js';
+import { SITE_TITLE, STABILITY_ROUTE, VERSIONS_ROUTE } from '../site-routes.js';
 import { buildMixinClassification, MixinIndex, renderMixinPage } from './mixins.js';
 import { byLevelThenName } from './ordering.js';
 import { withOutlineMembers } from './outline-members.js';
@@ -133,12 +133,15 @@ interface GenerateOptions {
    */
   readonly agentOutDir?: string;
   /**
-   * The `docs/` directory that holds the hand-written pages. With `agentOutDir` set, a twin of each page in
-   * {@link AUTHORED_TWINS} is written beside the generated ones. Those pages name their twin through the site
-   * config, not through frontmatter docgen writes.
+   * The `docs/` directory that holds the hand-written pages. With `agentOutDir` set, a twin of every hand-written
+   * page with the page frame ({@link authoredTwinFor}) is written beside the generated ones. Those pages name their
+   * twin through the site config, not through frontmatter docgen writes.
    */
   readonly authoredDocsDir?: string;
-  /** The committed version snapshot the /versions page is drawn from, for that page's twin. Unset: no twin for it. */
+  /**
+   * The committed version snapshot the /versions page is drawn from, for the table in that page's twin. Unset or
+   * missing: the twin holds the page's text without the table.
+   */
   readonly versionsSnapshotFile?: string;
 }
 
@@ -849,26 +852,24 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
 
   // The twins of the hand-written pages, each at the route of its page with `.md` for `.html`. Every shard's docgen
   // run writes the identical files, like `llms.txt` below.
-  if (options.agentOutDir && options.authoredDocsDir) {
-    for (const entry of AUTHORED_TWINS) {
-      const sourceFile = path.join(options.authoredDocsDir, entry.source);
-      // A package root that does not ship this page has no twin for it.
-      if (!fs.existsSync(sourceFile)) {
+  if (options.agentOutDir && options.authoredDocsDir && fs.existsSync(options.authoredDocsDir)) {
+    const snapshotFile = options.versionsSnapshotFile;
+    for (const source of authoredSources(options.authoredDocsDir)) {
+      const text = fs.readFileSync(path.join(options.authoredDocsDir, source), 'utf-8');
+      const href = authoredTwinFor(authoredPagePath(source), { layout: frontmatterLayout(text) });
+      if (href === undefined) {
         continue;
       }
-      const source = fs.readFileSync(sourceFile, 'utf-8');
-      const twin = path.join(options.agentOutDir, entry.twin);
+      // A page's script and style blocks are its own code, not its text.
+      const prose = toAgentMarkdown(text.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')).markdown;
+      const twin = path.join(options.agentOutDir, href);
       fs.mkdirSync(path.dirname(twin), { recursive: true });
-      if (entry.page === 'versions.md') {
-        if (!options.versionsSnapshotFile || !fs.existsSync(options.versionsSnapshotFile)) {
-          continue;
-        }
-        // The page is a table drawn from data. The text above its script block is the part the twin shares.
-        const intro = toAgentMarkdown(source.slice(0, source.indexOf('<script'))).markdown;
-        fs.writeFileSync(twin, renderVersionsTwin(intro, readVersionsData(options.versionsSnapshotFile)));
-      } else {
-        fs.writeFileSync(twin, toAgentMarkdown(source).markdown);
-      }
+      // The versions page is a table drawn from data; the text above its script block is the part the twin shares.
+      // Without the snapshot the twin is that text alone, so the page's link to its twin still resolves.
+      const versions = source === `${VERSIONS_ROUTE.slice(1)}.md` && snapshotFile && fs.existsSync(snapshotFile);
+      fs.writeFileSync(twin, versions
+        ? renderVersionsTwin(toAgentMarkdown(text.slice(0, text.indexOf('<script'))).markdown, readVersionsData(snapshotFile))
+        : prose);
       written.push(twin);
     }
   }
@@ -887,6 +888,31 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
   }
 
   return written;
+}
+
+/**
+ * Every hand-written page source under `docsDir`, relative to it with forward slashes, sorted. Directories that hold
+ * no hand-written page are not entered.
+ */
+function authoredSources(docsDir: string, rel = ''): string[] {
+  const sources: string[] = [];
+  for (const entry of fs.readdirSync(path.join(docsDir, rel), { withFileTypes: true })) {
+    const entryRel = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      if (!AUTHORED_SKIP_DIRS.includes(entryRel) && !entry.name.startsWith('.')) {
+        sources.push(...authoredSources(docsDir, entryRel));
+      }
+    } else if (isAuthoredSource(entryRel)) {
+      sources.push(entryRel);
+    }
+  }
+  return sources.sort();
+}
+
+/** The `layout` key of a page's frontmatter, or undefined when the page has no frontmatter or no such key. */
+function frontmatterLayout(page: string): string | undefined {
+  const block = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(page)?.[1];
+  return block === undefined ? undefined : /^layout:\s*["']?([\w-]+)/m.exec(block)?.[1];
 }
 
 /**

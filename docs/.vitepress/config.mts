@@ -98,7 +98,7 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
   // renders the page. An unknown token throws and fails the build.
   transformPageData(pageData) {
     // A hand-written page that has a twin names it here, since docgen writes the key only into the pages it generates.
-    const twin = authoredTwinFor(pageData.relativePath);
+    const twin = authoredTwinFor(pageData.relativePath, pageData.frontmatter);
     if (twin !== undefined && pageData.frontmatter.agentMarkdown === undefined) {
       pageData.frontmatter.agentMarkdown = twin;
     }

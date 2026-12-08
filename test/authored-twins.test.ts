@@ -1,30 +1,47 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { join, resolve } from 'path';
+import { dirname, join, resolve, sep } from 'path';
 import { PAGE_REWRITES } from '../docs/.vitepress/page-url.js';
-import { AUTHORED_TWINS, authoredTwinFor } from '../src/authored-twins.js';
+import { AUTHORED_PAGE_REWRITES, authoredPagePath, authoredTwinFor, isAuthoredSource } from '../src/authored-twins.js';
 import { generateDocs } from '../src/docgen/index.js';
 import { TRACKED_PACKAGES, VERSION_SNAPSHOT_FILE } from '../src/docgen/versions.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DOCS = join(ROOT, 'docs');
 
-describe('the hand-written pages that have a Markdown twin', () => {
-  test.each(AUTHORED_TWINS.map((entry) => [entry.page, entry]))('%s: a source file served at that page, twin at its route', (_page, entry) => {
-    expect(existsSync(join(DOCS, entry.source))).toBe(true);
-    // The page is where the source is served: the rewrite for a moved page, the file's own path otherwise.
-    expect(entry.page).toBe(PAGE_REWRITES[entry.source] ?? entry.source);
-    // The twin is the page's route with `.md` for `.html`, which is the page's path under docs/ with a leading slash.
-    expect(entry.twin).toBe(`/${entry.page}`);
+describe('which pages have a Markdown twin that docgen does not name itself', () => {
+  test('every hand-written page with the page frame has one, at its route with .md', () => {
+    expect(authoredTwinFor('skills.md')).toBe('/skills.md');
+    expect(authoredTwinFor('stability.md', {})).toBe('/stability.md');
+    expect(authoredTwinFor('versions.md', { layout: 'doc' })).toBe('/versions.md');
+    // A page added later needs nothing but to exist, in a folder too.
+    expect(authoredTwinFor('a-new-page.md')).toBe('/a-new-page.md');
+    expect(authoredTwinFor('guides/deep.md')).toBe('/guides/deep.md');
   });
 
-  test('a page with a twin is found by the path VitePress reports, and no other page is', () => {
-    expect(authoredTwinFor('skills.md')).toBe('/skills.md');
+  test('a rewritten page is answered at the path it is served at, not at its source path', () => {
     expect(authoredTwinFor('v2/docs/aws-construct-library.md')).toBe('/v2/docs/aws-construct-library.md');
-    // The source path of a rewritten page is not the path it is served at.
     expect(authoredTwinFor('aws-construct-library.md')).toBeUndefined();
-    expect(authoredTwinFor('index.md')).toBeUndefined();
+    expect(authoredPagePath('aws-construct-library.md')).toBe('v2/docs/aws-construct-library.md');
+    expect(authoredPagePath('skills.md')).toBe('skills.md');
+    // The site config serves the page through the same map.
+    expect(PAGE_REWRITES).toBe(AUTHORED_PAGE_REWRITES);
+    for (const source of Object.keys(AUTHORED_PAGE_REWRITES)) {
+      expect(existsSync(join(DOCS, source))).toBe(true);
+    }
+  });
+
+  test('the homepage, a generated page, a decision record and a proof page have none', () => {
+    expect(authoredTwinFor('index.md', { layout: 'home' })).toBeUndefined();
     expect(authoredTwinFor('v2/docs/aws-cdk-lib.aws_s3.Bucket.md')).toBeUndefined();
+    expect(authoredTwinFor('v2/index.md')).toBeUndefined();
+    expect(authoredTwinFor('adr/2026-12-08-shared-page-frame.md')).toBeUndefined();
+    expect(authoredTwinFor('spike/proof.md')).toBeUndefined();
+    expect(isAuthoredSource('public/readme.md')).toBe(false);
+    expect(isAuthoredSource('versions.data.ts')).toBe(false);
+    // A name that only starts like a skipped directory is a page.
+    expect(isAuthoredSource('v2-migration.md')).toBe(true);
+    expect(isAuthoredSource('adr.md')).toBe(true);
   });
 });
 
@@ -104,29 +121,35 @@ describe('docgen writes the twins of the hand-written pages', () => {
     expect(versions).not.toContain('{{');
   });
 
-  test('without a snapshot the versions page gets no twin and the rest still do', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'authored-twins-nosnap-'));
-    const agent = mkdtempSync(join(tmpdir(), 'authored-twins-nosnap-agent-'));
-    try {
-      generateDocs(
-        { modules: ['constructs'] },
-        { outDir: dir, agentOutDir: agent, packageRoot: ROOT, languages: ['ts'], overviewFile: join(dir, 'index.md'), authoredDocsDir: DOCS },
-      );
-      expect(existsSync(join(agent, 'versions.md'))).toBe(false);
-      expect(existsSync(join(agent, 'skills.md'))).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-      rmSync(agent, { recursive: true, force: true });
+  test('the pages docgen wrote a twin for are the pages the site config names one for', () => {
+    // Every hand-written source of the real site, by the same walk the page dates test uses.
+    const served = readdirSync(DOCS, { recursive: true, encoding: 'utf-8' })
+      .map((file) => file.split(sep).join('/'))
+      .filter((file) => isAuthoredSource(file));
+    const expected = served
+      .map((source) => authoredTwinFor(authoredPagePath(source), { layout: source === 'index.md' ? 'home' : undefined }))
+      .filter((href) => href !== undefined)
+      .sort();
+    expect(expected).toEqual(['/skills.md', '/stability.md', '/v2/docs/aws-construct-library.md', '/versions.md']);
+    for (const href of expected) {
+      expect(existsSync(join(agentOutDir, href))).toBe(true);
     }
+    // The homepage has no frame, so docgen writes it no twin; its own twin comes from the overlay step.
+    expect(existsSync(join(agentOutDir, 'index.md'))).toBe(false);
   });
+});
 
-  test('a package root without the pages or the snapshot gets no twin for them and docgen still succeeds', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'authored-twins-bare-'));
-    const agent = mkdtempSync(join(tmpdir(), 'authored-twins-bare-agent-'));
-    const docs = mkdtempSync(join(tmpdir(), 'authored-twins-bare-docs-'));
+describe('docgen and a docs directory of its own', () => {
+  /** Run docgen over a throwaway docs directory and hand back the twin tree. */
+  function withDocs(files: Record<string, string>, check: (agent: string) => void, snapshot = false): void {
+    const dir = mkdtempSync(join(tmpdir(), 'authored-twins-own-'));
+    const agent = mkdtempSync(join(tmpdir(), 'authored-twins-own-agent-'));
+    const docs = mkdtempSync(join(tmpdir(), 'authored-twins-own-docs-'));
     try {
-      // Only one of the four pages exists, and the snapshot file named does not.
-      writeFileSync(join(docs, 'skills.md'), '# Agent Skills\n\nText.\n');
+      for (const [file, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(docs, file)), { recursive: true });
+        writeFileSync(join(docs, file), text);
+      }
       generateDocs(
         { modules: ['constructs'] },
         {
@@ -136,32 +159,93 @@ describe('docgen writes the twins of the hand-written pages', () => {
           languages: ['ts'],
           overviewFile: join(dir, 'index.md'),
           authoredDocsDir: docs,
-          versionsSnapshotFile: join(docs, VERSION_SNAPSHOT_FILE),
+          // A path that does not exist unless the test asks for the real snapshot.
+          versionsSnapshotFile: snapshot ? join(ROOT, VERSION_SNAPSHOT_FILE) : join(docs, VERSION_SNAPSHOT_FILE),
         },
       );
-      expect(readFileSync(join(agent, 'skills.md'), 'utf-8')).toBe('# Agent Skills\n\nText.\n');
-      for (const route of ['stability.md', 'versions.md', 'v2/docs/aws-construct-library.md']) {
-        expect(existsSync(join(agent, route))).toBe(false);
-      }
+      check(agent);
     } finally {
       for (const path of [dir, agent, docs]) rmSync(path, { recursive: true, force: true });
     }
+  }
+
+  test('a new page with nothing but a title and text gets a twin at its route, in a folder too', () => {
+    withDocs(
+      { 'new-page.md': '# A New Page\n\nText.\n', 'guides/deep.md': '---\ntitle: "Deep"\n---\n\n# Deep\n\nMore.\n' },
+      (agent) => {
+        expect(readFileSync(join(agent, 'new-page.md'), 'utf-8')).toBe('# A New Page\n\nText.\n');
+        expect(readFileSync(join(agent, 'guides', 'deep.md'), 'utf-8')).toBe('# Deep\n\nMore.\n');
+      },
+    );
   });
 
-  test('without the docs directory no twin of a hand-written page is written', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'authored-twins-nodocs-'));
-    const agent = mkdtempSync(join(tmpdir(), 'authored-twins-nodocs-agent-'));
-    try {
-      generateDocs(
-        { modules: ['constructs'] },
-        { outDir: dir, agentOutDir: agent, packageRoot: ROOT, languages: ['ts'], overviewFile: join(dir, 'index.md') },
+  test('the homepage, a decision record, a proof page and a file that is not a page get none', () => {
+    withDocs(
+      {
+        'index.md': '---\nlayout: home\n---\n\n# Home\n',
+        'adr/2026-01-01-a-record.md': '# A Record\n',
+        'spike/proof.md': '# Proof\n',
+        'public/readme.md': '# Asset\n',
+        'notes.txt': 'not a page\n',
+        'skills.md': '# Agent Skills\n\nText.\n',
+      },
+      (agent) => {
+        const twins = readdirSync(agent, { recursive: true, encoding: 'utf-8' })
+          .map((file) => file.split(sep).join('/'))
+          .filter((file) => file.endsWith('.md') && !file.startsWith('v2/'));
+        expect(twins).toEqual(['skills.md']);
+      },
+    );
+  });
+
+  test('a rewritten page gets its twin at the address it is served at', () => {
+    withDocs({ 'aws-construct-library.md': '# AWS Construct Library\n\nText.\n' }, (agent) => {
+      expect(readFileSync(join(agent, 'v2', 'docs', 'aws-construct-library.md'), 'utf-8')).toBe(
+        '# AWS Construct Library\n\nText.\n',
       );
-      for (const entry of AUTHORED_TWINS) {
-        expect(existsSync(join(agent, entry.twin))).toBe(false);
+      expect(existsSync(join(agent, 'aws-construct-library.md'))).toBe(false);
+    });
+  });
+
+  test('a page\'s script and style blocks are left out of its twin', () => {
+    const page = '# With Code\n\nBefore.\n\n<script setup lang="ts">\nconst x = 1\n</script>\n\nAfter.\n\n<style scoped>\n.a { color: red; }\n</style>\n';
+    withDocs({ 'with-code.md': page }, (agent) => {
+      const twin = readFileSync(join(agent, 'with-code.md'), 'utf-8');
+      expect(twin).toBe('# With Code\n\nBefore.\n\nAfter.\n');
+    });
+  });
+
+  test('without the snapshot the versions twin is the page text alone, so the page\'s link to it still resolves', () => {
+    const page = readFileSync(join(DOCS, 'versions.md'), 'utf-8');
+    withDocs({ 'versions.md': page }, (agent) => {
+      const twin = readFileSync(join(agent, 'versions.md'), 'utf-8');
+      expect(twin.startsWith('# AWS CDK Versions\n')).toBe(true);
+      expect(twin).toContain('Current releases of the AWS CDK packages');
+      expect(twin).not.toContain('| Package |');
+      expect(twin).not.toContain('<script');
+      expect(twin).not.toContain('.versions-table');
+    });
+    withDocs({ 'versions.md': page }, (agent) => {
+      expect(readFileSync(join(agent, 'versions.md'), 'utf-8')).toContain('| Package | Current version | Released |');
+    }, true);
+  });
+
+  test('without the docs directory, or with one that does not exist, no twin of a hand-written page is written', () => {
+    for (const authoredDocsDir of [undefined, join(tmpdir(), 'authored-twins-no-such-dir')]) {
+      const dir = mkdtempSync(join(tmpdir(), 'authored-twins-nodocs-'));
+      const agent = mkdtempSync(join(tmpdir(), 'authored-twins-nodocs-agent-'));
+      try {
+        generateDocs(
+          { modules: ['constructs'] },
+          { outDir: dir, agentOutDir: agent, packageRoot: ROOT, languages: ['ts'], overviewFile: join(dir, 'index.md'), authoredDocsDir },
+        );
+        for (const route of ['skills.md', 'stability.md', 'versions.md', 'v2/docs/aws-construct-library.md']) {
+          expect(existsSync(join(agent, route))).toBe(false);
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+        rmSync(agent, { recursive: true, force: true });
       }
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-      rmSync(agent, { recursive: true, force: true });
     }
   });
 });
