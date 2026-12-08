@@ -8,6 +8,9 @@ const VIEW_KEY = 'cdk-docs-explorer-view';
 async function open(page: Page, path = QUEUE_PAGE, preview = true) {
   if (preview) await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
   await page.goto(path);
+  // The switch and the rail are server-rendered, so a click before hydration hits no handler. Copy Markdown sets
+  // `data-ready` in onMounted, which marks the page as hydrated.
+  await page.locator('.copy-markdown[data-ready]').waitFor();
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
 }
@@ -277,9 +280,8 @@ test.describe('focus mode below 1280px', () => {
     }
   });
 
-  test('at 1024px a jump to a heading lands below the pinned bars and the strip', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 800 });
-    await open(page);
+  // Jump to a heading and check its text starts below every pinned bar.
+  async function jumpClearsBars(page: Page) {
     const heading = page.locator('.vp-doc h2').nth(1);
     await heading.locator('a.header-anchor').evaluate((anchor) => (anchor as HTMLAnchorElement).click());
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
@@ -290,7 +292,22 @@ test.describe('focus mode below 1280px', () => {
     const strip = await boxOf(page.locator('.focus-mode-strip'));
     expect(top).toBeGreaterThanOrEqual(bar.y + bar.height);
     expect(top).toBeGreaterThanOrEqual(strip.y + strip.height);
+  }
+
+  test('at 1024px a jump to a heading lands below the pinned bar and the strip has scrolled away', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await open(page);
+    await jumpClearsBars(page);
   });
+
+  for (const on of [false, true]) {
+    test(`at 600px with focus mode ${on ? 'on' : 'off'} a jump to a heading lands below the pinned bars and the strip`, async ({ page }) => {
+      await page.setViewportSize({ width: 600, height: 800 });
+      await open(page);
+      if (on) await focusSwitch(page).click();
+      await jumpClearsBars(page);
+    });
+  }
 
   test('in focus mode the "On this page" bar and the strip move to the top of the window', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 800 });

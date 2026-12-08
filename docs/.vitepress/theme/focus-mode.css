@@ -74,6 +74,11 @@
   .focus-mode-switch[aria-checked="true"] .focus-mode-track {
     background-color: Highlight;
   }
+
+  /* Highlight is only guaranteed to contrast with HighlightText. */
+  .focus-mode-switch[aria-checked="true"] .focus-mode-thumb {
+    background-color: HighlightText;
+  }
 }
 
 /* From 1280px: a 32px row at the top of the outline column, 8px above "On this page". It continues the outline's left
