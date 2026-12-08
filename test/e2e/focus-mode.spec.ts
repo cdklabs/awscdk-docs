@@ -153,6 +153,11 @@ test.describe('focus mode on a desktop', () => {
       await focusSwitch(page).click();
       const box = await boxOf(column(page));
       expect({ x: box.x, width: box.width }).toEqual({ x, width: columnWidth });
+      // At 1920px the 1344px container keeps the outline beside the text, 48px after the column, not at the edge.
+      if (width === 1920) {
+        expect((await boxOf(page.locator('.VPDoc .aside'))).x).toBe(1400);
+        expect((await boxOf(page.locator('.VPDocAsideOutline'))).x).toBe(1432);
+      }
       const prose = await boxOf(page.locator('.vp-doc > [data-pagefind-body] > p').first());
       expect(prose.width).toBeLessThanOrEqual(784);
       // Member descriptions in the property and method rows are running text too, including the parameter list
