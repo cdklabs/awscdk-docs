@@ -53,7 +53,9 @@ true with no push.
 - With no push the three parts start at x=0 and the bar keeps its media-query layout.
 - From 960px `.VPNav` is an inline-size container at every width, push or not, so it is the containing block of its
   fixed descendants; a fixed overlay opened from the top bar must render outside it (the search dialog is teleported
-  to `<body>`).
+  to `<body>`). *Superseded — see [page layout follows the room](./2026-12-08-page-layout-follows-the-room.md): in
+  Chromium, `.VPNav` as an inline-size container is not the containing block of its fixed descendants; a fixed child
+  of it stays on the window. Firefox and Safari were not checked.*
 - Under a push, the three parts start at the push. Once push plus scrollbar reaches 24px and the space left is at
   least 960px, the top bar shows the layout of a window as wide as the bar. With a classic scrollbar that is the space
   left minus the scrollbar, so under a push the breakpoints arrive early by the scrollbar width (17px for the usual
@@ -71,14 +73,17 @@ true with no push.
   covers 88px (the logo), where the window-anchored bar had about 232px of controls past the lane under the panel. The
   sidebar and rail still start at the push.
 - With the Explorer preview off, VitePress sizes the sidebar from 1440px against the window; under a push the
-  sidebar moves but keeps that width, so its right edge no longer lines up with the bar's title lane.
+  sidebar moves but keeps that width, so its right edge no longer lines up with the bar's title lane. *Superseded —
+  see [page layout follows the room](./2026-12-08-page-layout-follows-the-room.md): under a push that passes the
+  gate, the sidebar takes the room's width.*
 - The top bar compaction rules exist twice, as media queries and as container queries, and must change together. The
   comment above each container block names the block it mirrors. `test/topbar-container.test.ts` checks that every
   compaction-tier container rule equals a media rule, that every max-width-bounded top bar media rule from 768px up
   has a container copy apart from the documented exclusions, and that `--bar-max` equals both layout max widths.
   Min-width-only top bar rules (such as the 960px and 1440px title lane rules) are not checked in that direction.
-- Not covered: the content column and page outline still follow window-width media queries; pushes that leave less
-  than 768px beside the panel, where the bar keeps 768px and its left end (the logo, and past about 105px the first
-  language tabs) stays under the panel; the search disc and 44px touch floors of the 768–959px band under a push;
-  `html { transform: … }` pushes, which turn every fixed part into a scrolling one; window-centered overlays such as
-  the search modal; and print.
+- Not covered: the content column and page outline still follow window-width media queries (*superseded — see [page
+  layout follows the room](./2026-12-08-page-layout-follows-the-room.md): they follow the room under a push*);
+  pushes that leave less than 768px beside the panel, where the bar keeps 768px and its left end (the logo, and past
+  about 105px the first language tabs) stays under the panel; the search disc and 44px touch floors of the
+  768–959px band under a push; `html { transform: … }` pushes, which turn every fixed part into a scrolling one;
+  window-centered overlays such as the search modal; and print.

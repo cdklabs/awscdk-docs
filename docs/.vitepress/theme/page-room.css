@@ -1,0 +1,169 @@
+/* Page layout sized by the room the page has (page-offset.css and nav-controls.css do the same for the top bar,
+ * sidebar and rail). When a browser extension pushes the page right with a margin, padding or width on <html> or
+ * <body>, the media queries in wide-layout.css and VitePress's own still read the window, so the page gets the
+ * layout of a much wider window. `.Layout` is an inline-size container whose width is the page's width: the window
+ * when nothing pushes the page, the space right of the push otherwise. Every block below is gated by
+ * `width <= calc(100vw - 24px)`, as the top bar's are. With no push the container is the window less any classic
+ * scrollbar, which is assumed to be under 24px (as in nav-controls.css), so none of it matches and the window's media
+ * queries apply as before. Each block restates what the room's width band needs, whatever the window is, with
+ * `100cqw` in place of `100vw`. Selectors start with `.Layout`, and some carry `!important`, to outweigh VitePress's
+ * scoped rules and the 1920px tier in wide-layout.css. The Explorer preview's sidebar, content and footer rules do
+ * not depend on the window width, so they are not mirrored; the mirrored sidebar, content and footer rules apply
+ * with the preview off only. Recorded in docs/adr/2026-12-08-page-layout-follows-the-room.md. */
+/* Every room block needs at least 960px, so the container starts there too: below it the phone drawers and nav
+ * screen do not sit inside a size container at all. */
+@media (min-width: 960px) {
+  .Layout {
+    container: room / inline-size;
+  }
+}
+
+/* VitePress gives <body> `width: 100%`, so a margin or padding push on it makes the page wider than the window
+ * instead of narrower, and the room cannot be read. With `auto` the body fills the space the push leaves; with no
+ * push the two are the same width. */
+body {
+  width: auto;
+}
+
+/* Room below 1280px: the "On this page" bar shows and the outline column is gone (VPLocalNav.vue and VPDoc.vue at
+ * 1280px). Each selector carries one class more than the scoped VitePress rule it undoes, so it wins whatever the
+ * load order. An empty local nav stays hidden, and a page without a sidebar keeps VitePress's 960px flex container,
+ * as in a real window. */
+@container room (width <= calc(100vw - 24px)) and (min-width: 960px) and (max-width: 1279px) {
+  .Layout .VPLocalNav:not(.empty) {
+    display: block;
+  }
+
+  .Layout .VPDoc .aside.aside {
+    display: none;
+  }
+
+  .Layout .VPDoc.has-sidebar .container {
+    display: block;
+  }
+
+  .Layout .VPDoc .content {
+    order: 0;
+    margin: 0 auto;
+    min-width: 0;
+  }
+
+  /* The versions page content and footer span the whole page (wide-layout.css starts its lane at 1280px). */
+  .Layout.versions-page .VPContent:not(.has-sidebar) {
+    padding-left: 0;
+  }
+
+  .Layout.versions-page .site-footer {
+    padding-left: 24px;
+  }
+}
+
+/* Room below 1440px: no centering offset (VPSidebar.vue, VPContent.vue, VPLocalNav.vue and SiteFooter.vue below
+ * their 1440px blocks). */
+@container room (width <= calc(100vw - 24px)) and (min-width: 960px) and (max-width: 1439px) {
+  html:not([data-explorer-preview="on"]) .Layout .VPSidebar {
+    padding-left: 32px;
+    width: var(--vp-sidebar-width);
+  }
+
+  html:not([data-explorer-preview="on"]) .Layout .VPContent.has-sidebar {
+    padding-left: var(--vp-sidebar-width);
+    padding-right: 0;
+  }
+
+  /* One class more than the scoped stock 1440px rule, so it wins whatever the load order. */
+  .Layout .VPLocalNav.has-sidebar.has-sidebar {
+    padding-left: var(--vp-sidebar-width);
+  }
+
+  html:not([data-explorer-preview="on"]) .Layout .site-footer.has-sidebar {
+    padding-left: calc(var(--vp-sidebar-width) + 24px);
+  }
+
+  .Layout.versions-page .VPContent:not(.has-sidebar) {
+    padding-right: 0;
+  }
+}
+
+/* Room 1280px to 1439px: the versions page sits right of the sidebar lane. */
+@container room (width <= calc(100vw - 24px)) and (min-width: 1280px) and (max-width: 1439px) {
+  .Layout.versions-page .VPContent:not(.has-sidebar) {
+    padding-left: var(--vp-sidebar-width);
+  }
+
+  .Layout.versions-page .site-footer {
+    padding-left: calc(var(--vp-sidebar-width) + 24px);
+  }
+}
+
+/* Room below 1920px: the stock 1440px maximum and the stock column widths, whatever the window is. */
+@container room (width <= calc(100vw - 24px)) and (min-width: 960px) and (max-width: 1919px) {
+  .Layout :is(.VPContent, .VPSidebar, .VPLocalNav, .site-footer) {
+    --vp-layout-max-width: 1440px;
+  }
+
+  .Layout .VPDoc.has-aside .content-container {
+    max-width: 688px !important;
+  }
+
+  .Layout .VPDoc:not(.has-sidebar) .container {
+    max-width: 992px !important;
+  }
+
+  .Layout .VPDoc:not(.has-sidebar) .container > .content {
+    max-width: 752px !important;
+  }
+
+  .Layout .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote) {
+    max-width: none;
+  }
+}
+
+/* Room 1440px to 1919px: the stock 1440px no-sidebar widths. */
+@container room (width <= calc(100vw - 24px)) and (min-width: 1440px) and (max-width: 1919px) {
+  .Layout .VPDoc:not(.has-sidebar) .container {
+    max-width: 1104px !important;
+  }
+
+  .Layout .VPDoc:not(.has-sidebar) .container > .content {
+    max-width: 784px !important;
+  }
+}
+
+/* Room 1440px and up: the centering offset is half of what the room has beyond the maximum width. */
+@container room (width <= calc(100vw - 24px)) and (min-width: 1440px) {
+  .Layout :is(.VPContent, .VPSidebar, .site-footer) {
+    --room-max: 1440px;
+    --room-gutter: calc((100cqw - var(--room-max)) / 2);
+  }
+
+  html:not([data-explorer-preview="on"]) .Layout .VPSidebar {
+    padding-left: max(32px, calc((100cqw - (var(--room-max) - 64px)) / 2));
+    width: calc((100cqw - (var(--room-max) - 64px)) / 2 + var(--vp-sidebar-width) - 32px);
+  }
+
+  html:not([data-explorer-preview="on"]) .Layout .VPContent.has-sidebar {
+    padding-left: calc(var(--room-gutter) + var(--vp-sidebar-width));
+    padding-right: var(--room-gutter);
+  }
+
+  html:not([data-explorer-preview="on"]) .Layout .site-footer.has-sidebar {
+    padding-left: calc(var(--room-gutter) + var(--vp-sidebar-width) + 24px);
+  }
+
+  .Layout.versions-page .VPContent:not(.has-sidebar) {
+    padding-left: calc(var(--room-gutter) + var(--vp-sidebar-width));
+    padding-right: var(--room-gutter);
+  }
+
+  .Layout.versions-page .site-footer {
+    padding-left: calc(var(--room-gutter) + var(--vp-sidebar-width) + 24px);
+  }
+}
+
+/* Room 1920px and up: the wide tier's maximum. */
+@container room (width <= calc(100vw - 24px)) and (min-width: 1920px) {
+  .Layout :is(.VPContent, .VPSidebar, .site-footer) {
+    --room-max: 1920px;
+  }
+}
