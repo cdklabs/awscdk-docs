@@ -29,7 +29,12 @@ export interface RelatedPage {
   readonly propsUsers?: readonly RelatedRow[];
 }
 
-/** Site-absolute path of the served file that holds the related types of one module's pages. */
-export function relatedAsset(module: string): string {
-  return `/api-sidebar/related/${module}.json`;
+/**
+ * Site-absolute path of the served file that holds the related types of one module's pages. The file has a fixed
+ * name and the hosting keeps `.json` for a day, so the path carries the build's id as a query: a deploy changes
+ * the address and a copy cached before it is not used. A build with no id asks for the bare name.
+ */
+export function relatedAsset(module: string, buildId = ''): string {
+  const file = `/api-sidebar/related/${module}.json`;
+  return buildId ? `${file}?v=${encodeURIComponent(buildId)}` : file;
 }

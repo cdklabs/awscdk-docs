@@ -36,7 +36,9 @@ identical file, so all shards agree on the name.
 
 ## Consequences
 - A deploy changes the `hashmap.json` query, so a cached map from an earlier deploy is never reused. Builds of the same
-  commit share a URL, which is correct because they produce the same map.
+  commit share a URL, which is correct because they produce the same map. *Extended — see
+  [Related view](./2026-12-08-explorer-related-view.md): the same build id is the query on the Explorer's
+  per-module related-type files, which also have fixed `.json` names.*
 - The file and its unhashed URL stay in place, so the upstream new-deploy retry still works for pages loaded before
   this change.
 - A page left open across a deploy runs the old router and asks for the old query. This only matters if the hosting

@@ -64,6 +64,10 @@ function apiSidebarAssets(): { apiSidebarAsset: string; symbolsAsset: string; ty
   };
 }
 
+// What names this build in the addresses of the fixed-name files the client fetches: `hashmap.json` and the
+// Related view's files.
+const buildId = resolveBuildId();
+
 // Typed as UserConfigFn rather than wrapped in `defineConfig`: the helper only accepts a plain
 // UserConfig, so it cannot type the async factory this config has to be (the highlighter is awaited).
 const config: UserConfigFn<DefaultTheme.Config> = async () => ({
@@ -261,7 +265,7 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
           ? { indexingCommand: 'echo "[shard build] pagefind indexing deferred to post-merge step"' }
           : {}),
       }),
-      hashmapCacheBuster(resolveBuildId()),
+      hashmapCacheBuster(buildId),
       // Frees each build's code and module sources once written; VitePress holds the results until rendering ends.
       releaseBuildOutput(),
     ],
@@ -292,6 +296,10 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     // Consumed by ApiSidebar, NavFilter and the type tooltips. Chunk filenames are absent by design: the skeleton
     // names its own.
     ...apiSidebarAssets(),
+
+    // Consumed by ApiSidebar: the query on the Related view's files, which have fixed names
+    // (docs/adr/2026-12-08-explorer-related-view.md). The same value versions `hashmap.json`.
+    buildId,
 
     nav: [
       { text: "API Reference", link: API_ROOT },

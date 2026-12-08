@@ -297,7 +297,94 @@ test.describe('explorer related view from 960px', () => {
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to IQueue');
     await row(page, 'QueueProps').click();
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueProps');
-    expect(fetched.map((url) => url.split('/').pop())).toEqual(['aws-cdk-lib.aws_sqs.json']);
+    // The address carries the build's id, so a copy cached before a deploy is not used.
+    expect(fetched).toHaveLength(1);
+    expect(fetched[0]!.split('/').pop()).toMatch(/^aws-cdk-lib\.aws_sqs\.json\?v=[A-Za-z0-9._-]+$/);
+  });
+
+  test('a failed fetch shows a failure line, and Try again loads the list and puts focus on its heading', async ({
+    page,
+  }) => {
+    let fail = true;
+    await page.route('**/api-sidebar/related/**', (route) => (fail ? route.fulfill({ status: 500 }) : route.fallback()));
+    await open(page);
+    await expect(line(page)).toHaveText(/^\s*Could not load this list\.\s+Try again\s*$/);
+    await expect(line(page)).toHaveAttribute('role', 'status');
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveCount(0);
+    fail = false;
+    await line(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
+    await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
+    await expect(line(page)).toHaveText('');
+    await expect(list(page).locator('.api-sidebar-library-title')).toBeFocused();
+  });
+
+  test('Try again keeps focus on the line while it loads, and moves it to the new Try again when it fails again', async ({
+    page,
+  }) => {
+    // The first fetch fails at once; the retry is held until the test lets it fail.
+    let release = () => {};
+    let arrived = () => {};
+    const waiting = new Promise<void>((resolve) => (arrived = resolve));
+    let held = false;
+    await page.route('**/api-sidebar/related/**', async (route) => {
+      if (held) {
+        const letGo = new Promise<void>((resolve) => (release = resolve));
+        arrived();
+        await letGo;
+      }
+      await route.fulfill({ status: 500 });
+    });
+    await open(page);
+    const retry = line(page).getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    held = true;
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    await expect(line(page)).toHaveText('Loading…');
+    await expect(line(page)).toBeFocused();
+    await waiting;
+    release();
+    await expect(line(page)).toContainText('Could not load this list.');
+    await expect(retry).toBeFocused();
+  });
+
+  test('a module with no related file shows the line of a page that is not a type, and no failure line', async ({
+    page,
+  }) => {
+    await page.route('**/api-sidebar/related/**', (route) => route.fulfill({ status: 404 }));
+    await open(page);
+    await expect(line(page)).toHaveText("Open a type to see what's related.");
+    await expect(line(page).getByRole('button')).toHaveCount(0);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveCount(0);
+  });
+
+  test('a filter text typed while the file loads or after it failed does not say No matching entries', async ({
+    page,
+  }) => {
+    // The fetch is held until the test lets it fail.
+    let release = () => {};
+    let arrived = () => {};
+    const waiting = new Promise<void>((resolve) => (arrived = resolve));
+    await page.route('**/api-sidebar/related/**', async (route) => {
+      const letGo = new Promise<void>((resolve) => (release = resolve));
+      arrived();
+      await letGo;
+      await route.fulfill({ status: 500 });
+    });
+    await open(page);
+    await expect(line(page)).toHaveText('Loading…');
+    await filter(page).fill('zzz');
+    await expect(list(page)).toHaveClass(/\bfiltering\b/);
+    await expect(line(page)).toHaveText('Loading…');
+    const root = list(page).locator('.api-sidebar-status').first();
+    await expect(root).toHaveText('');
+    await expect(root).toHaveClass(/\bapi-sidebar-status-quiet\b/);
+    await waiting;
+    release();
+    await expect(line(page)).toContainText('Could not load this list.');
+    await expect(root).toHaveText('');
+    await expect(list(page)).not.toContainText('No matching entries');
   });
 });
 

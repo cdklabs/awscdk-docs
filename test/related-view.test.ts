@@ -1,7 +1,7 @@
 import { hasRelatedRows, relatedViewTree } from '../docs/.vitepress/theme/api-sidebar-related.js';
 import type { ApiSidebarNode } from '../docs/.vitepress/theme/api-sidebar.js';
 import { DEFAULT_FILTER_SETTINGS, type FilterSettings } from '../docs/.vitepress/theme/explorer-filter-rules.js';
-import type { RelatedPage, RelatedRow } from '../src/related-rows.js';
+import { relatedAsset, type RelatedPage, type RelatedRow } from '../src/related-rows.js';
 
 const row = (text: string, extra: Partial<RelatedRow> = {}): RelatedRow => ({ text, link: `/docs/${text}`, ...extra });
 
@@ -194,5 +194,17 @@ describe('the Related view tree', () => {
       { text: 'Sink lib.aws_lambda_a', label: 'Sink', note: 'lib.aws_lambda_a', link: '/docs/a.Sink' },
       { text: 'Sink lib.aws_lambda_b', label: 'Sink', note: 'lib.aws_lambda_b', link: '/docs/b.Sink' },
     ]);
+  });
+});
+
+describe('the address of a module\'s related file', () => {
+  test('the file is named by the module id and carries the build id as a query', () => {
+    expect(relatedAsset('aws-cdk-lib.aws_sqs', '4b4b4bd')).toBe('/api-sidebar/related/aws-cdk-lib.aws_sqs.json?v=4b4b4bd');
+    expect(relatedAsset('constructs', 'release 1')).toBe('/api-sidebar/related/constructs.json?v=release%201');
+  });
+
+  test('a build with no id asks for the bare name', () => {
+    expect(relatedAsset('aws-cdk-lib.aws_sqs')).toBe('/api-sidebar/related/aws-cdk-lib.aws_sqs.json');
+    expect(relatedAsset('aws-cdk-lib.aws_sqs', '')).toBe('/api-sidebar/related/aws-cdk-lib.aws_sqs.json');
   });
 });

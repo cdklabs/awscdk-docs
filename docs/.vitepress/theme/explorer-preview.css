@@ -1017,10 +1017,20 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   color: var(--explorer-sub);
 }
 
-/* In these four lines the retry follows the period of `list.` closely enough that the sidebar's 2px ring at a 2px
-   offset reaches over the period (a 3.4px gap on the 13px package and module lines; the gap is narrower on the 12px
-   fold-row line). At offset 0 the 2px ring stays on the button and clear of the period. Each selector is scoped to
-   its own line and to the preview's list: with the preview off, a fold row's retry keeps the sidebar's 2px offset. */
+/* The Related view's line takes focus only from the retry in it, so the reader stays on the line that says what
+   the retry is doing. The ring is the one a library heading shows when a retry puts focus on it. */
+.list-view > .related-line:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+/* In these five lines the retry follows the period of `list.` closely enough that the sidebar's 2px ring at a 2px
+   offset reaches over the period (a 3.4px gap on the 13px package, module and Related lines; the gap is narrower on
+   the 12px fold-row line). At offset 0 the 2px ring stays on the button and clear of the period. Each selector is
+   scoped to its own line and to the preview's list: with the preview off, a fold row's retry keeps the sidebar's
+   2px offset. */
+.list-view > .related-line .api-sidebar-retry:focus-visible,
 .list-view .api-sidebar-library > .api-sidebar-status .api-sidebar-retry:focus-visible,
 .list-view .api-sidebar-package > .api-sidebar-status .api-sidebar-retry:focus-visible,
 .list-view .api-sidebar-item[data-package-module] > .api-sidebar-status:not(.api-sidebar-row-status) .api-sidebar-retry:focus-visible,

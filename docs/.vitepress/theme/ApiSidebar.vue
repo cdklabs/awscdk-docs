@@ -207,7 +207,7 @@ function loadRelated() {
   }
   relatedState.value = { id, status: "loading" };
   const current = () => relatedView.value && rowPageId(activePath.value) === id;
-  fetch(withBase(relatedAsset(module!)))
+  fetch(withBase(relatedAsset(module!, theme.value.buildId ?? "")))
     .then((response) => {
       // A module with no class, interface or struct page has no file.
       if (response.status === 404) return {};
@@ -224,6 +224,27 @@ function loadRelated() {
       },
     );
 }
+// A retry from the view's failure line. The line goes back to `Loading…` at once, which takes the retry button
+// away, so focus moves to the line itself, which stays mounted. When the fetch settles and focus is still there,
+// it moves on: to the new retry when the fetch failed again, to the view's heading when the rows came.
+const relatedLineEl = ref<HTMLElement | null>(null);
+const relatedRetryEl = ref<HTMLElement | null>(null);
+let relatedRetried: string | undefined;
+function retryRelated() {
+  relatedRetried = relatedState.value.id;
+  loadRelated();
+  nextTick(() => relatedLineEl.value?.focus());
+}
+watch(relatedState, (state) => {
+  if (state.id === relatedRetried && state.status === "loading") return;
+  const asked = state.id === relatedRetried;
+  relatedRetried = undefined;
+  if (!asked || document.activeElement !== relatedLineEl.value) return;
+  nextTick(() => {
+    const heading = rootEl.value?.querySelector<HTMLElement>(".api-sidebar-library-title");
+    (relatedRetryEl.value ?? heading)?.focus({ preventScroll: true });
+  });
+});
 const relatedResult = computed(() => {
   const page = relatedState.value.page;
   return relatedView.value && page ? relatedViewTree(page, filterSettings.value, sidebarFilterQuery.value) : undefined;
@@ -592,12 +613,18 @@ watch(
     expandedByStyle.value = { ...expandedByStyle.value, service: next };
   },
 );
-// The one line the Related view shows in place of its rows.
+// The Related view's file is not here yet, or did not load: there are no rows to filter, so the view's own line
+// speaks and the root's filter line stays quiet.
+const relatedPending = computed(() => relatedView.value && relatedState.value.status !== "ready");
+const relatedFailed = computed(
+  () => relatedView.value && status.value === "ready" && relatedState.value.status === "failed",
+);
+// The words the Related view shows in place of its rows. A filter text has its own line once the rows are here.
 const relatedLine = computed(() => {
-  if (!relatedView.value || status.value !== "ready" || filtering.value) return "";
+  if (!relatedView.value || status.value !== "ready") return "";
   const { status: loaded, page } = relatedState.value;
   if (loaded === "loading") return "Loading…";
-  if (loaded === "failed") return "";
+  if (loaded === "failed" || filtering.value) return "";
   if (!page) return "Open a type to see what's related.";
   return hasRelatedRows(page) ? "" : `Nothing related to ${page.name}.`;
 });
@@ -1249,11 +1276,14 @@ watch(activePath, (next, prev) => {
     <p
       v-else-if="filtering"
       class="api-sidebar-status"
-      :class="{ 'api-sidebar-status-quiet': (displayTree.length > 0 && !filterNote) || settingsHideAll }"
+      :class="{
+        'api-sidebar-status-quiet': (displayTree.length > 0 && !filterNote) || settingsHideAll || relatedPending,
+      }"
       role="status"
     >
-      <!-- When the settings hide every match, the status line under the filter box says so and offers them. -->
-      <template v-if="settingsHideAll" />
+      <!-- When the settings hide every match, the status line under the filter box says so and offers them. While
+           the Related view's file is loading or has failed, that view's own line below says so. -->
+      <template v-if="settingsHideAll || relatedPending" />
       <template v-else-if="displayTree.length === 0">No matching entries</template>
       <template v-else>{{ filterNote || filterAnnouncement }}</template>
     </p>
@@ -1278,18 +1308,30 @@ watch(activePath, (next, prev) => {
     </nav>
     <!-- The Related view's one line in place of its rows: nothing related to the type, no type on the page, the
          rows still loading or not loaded, or every row hidden by the Filter settings, which the button opens. A
-         status line like `No matching entries`, so it takes that line's style. -->
-    <p v-if="relatedLine" class="api-sidebar-status related-line" role="status">{{ relatedLine }}</p>
+         status line like `No matching entries`, so it takes that line's style. It is one element that stays
+         mounted while the view is open and changes only its words, so each change is announced and a retry has
+         a place to put focus; with nothing to say it is clipped. -->
     <p
-      v-else-if="relatedView && status === 'ready' && relatedState.status === 'failed'"
+      v-if="relatedView && status === 'ready'"
+      ref="relatedLineEl"
       class="api-sidebar-status related-line"
+      :class="{ 'api-sidebar-status-quiet': !relatedLine && !relatedFailed && relatedAllHidden === 0 }"
       role="status"
+      tabindex="-1"
     >
-      Could not load this list.
-      <button type="button" class="api-sidebar-retry" @click="loadRelated">Try again</button>
-    </p>
-    <p v-else-if="relatedAllHidden > 0" class="api-sidebar-status related-line" role="status">
-      <button type="button" class="filter-status-hidden" @click="openFilterSettings(true)">
+      <template v-if="relatedLine">{{ relatedLine }}</template>
+      <template v-else-if="relatedFailed"
+        >Could not load this list.
+        <button ref="relatedRetryEl" type="button" class="api-sidebar-retry" @click="retryRelated">
+          Try again
+        </button></template
+      >
+      <button
+        v-else-if="relatedAllHidden > 0"
+        type="button"
+        class="filter-status-hidden"
+        @click="openFilterSettings(true)"
+      >
         {{ relatedAllHidden }} hidden by filter settings
       </button>
     </p>

@@ -67,6 +67,18 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   module ids the sidebar skeleton already lists, and fetches it only while the view is open, once per module.
   A module with no class, interface or struct page has no file, and a missing file means no entries. The
   files are not content-hashed: a hashed name would need a list of names in something every reader loads.
+- **Versioned per build.** The hosting serves `.json` with a one-day `max-age`, so a fixed address would keep
+  answering with the copy cached before a deploy. The view asks for `<module id>.json?v=<build id>`, with the
+  id that versions `hashmap.json` in the [hashmap cache buster](./2026-10-19-hashmap-cache-buster.md):
+  `DOCS_BUILD_ID` when set, otherwise the checked-out commit. The config resolves it once and hands it to the
+  theme as `themeConfig.buildId`. A query needs no list of names, so the files keep their fixed names. A build
+  with no id asks for the bare name.
+- **While the file loads, or does not.** The view shows `Loading…`, and after a failed fetch `Could not load
+  this list.` with a `Try again` button. These, the lines under Nothing to show and the hidden-rows button are
+  one status line that stays in the page and changes its words, so each change is announced. Try again puts
+  focus on that line; when the fetch settles and focus is still there, it moves to the new Try again after a
+  second failure and to the view's heading once the rows are here. A filter text typed before the file is
+  here does not say `No matching entries`: the view's own line speaks until there are rows to filter.
 - **Rejected.** Related rows inside each page or in the sidebar chunks: every reader would pay for them. One
   file per page: tens of thousands of small files. A hashed file per module named in the skeleton: the
   skeleton would grow for readers who never open the view. A view of its own component: the rows, folds,
@@ -74,10 +86,16 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
 
 ## Consequences
 
-- **Size.** On `aws-cdk-lib` and `constructs` with the alpha packages the site builds 1,115 files, 12 MB in
-  all. The largest is 367 KB (`aws_quicksight`). A reader who never opens the view fetches none of them, and
-  no page, sidebar chunk or skeleton grows.
-- **Freshness.** The files have no hash in their name, so a browser revalidates them as it does a page.
+- **Size.** For `aws-cdk-lib` 2.278.0 and `constructs` with the alpha packages docgen writes 1,115 files:
+  8.7 MB of JSON, 0.76 MB gzipped, taking 12 MB on disk. The largest is `aws_quicksight` at 367 KB, 21 KB
+  gzipped; `aws_ec2` follows at 316 KB, 18 KB gzipped. Measured on the output of `npx projen docs:generate`
+  in `docs/public/api-sidebar/related`: `ls | wc -l` for the count, `cat *.json | wc -c` for the bytes,
+  `du -sh .` for the disk, `ls -S | head` for the largest and `gzip -c <file> | wc -c` per file for the
+  gzipped sizes. The build copies these files as they are. A reader who never opens the view fetches none of
+  them, and no page, sidebar chunk or skeleton grows.
+- **Freshness.** A deploy changes the query, so a copy cached before it is never used, and builds of one
+  commit share an address. A reader fetches a module's file again after each deploy, also when its content
+  did not change: 21 KB gzipped at most. A page left open across a deploy keeps asking with the old query.
 - **Alpha packages count.** The site documents the alpha packages, so `Queue` lists 13 types in nine
   services, not the nine in seven that `aws-cdk-lib` alone gives. With 13 rows its service sub-headings start
   closed, by the 12-row rule. With Show experimental off it lists nine, and they start open.
