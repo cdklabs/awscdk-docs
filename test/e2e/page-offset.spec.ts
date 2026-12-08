@@ -50,8 +50,9 @@ test.describe('fixed layout without a push', () => {
   }
 
   // The container gate (bar at most 100vw - 24px) stays off for anything narrower than 24px, such as a classic
-  // scrollbar. Headless Chromium has no scrollbar width, so a small push stands in for one on each side of the gate:
-  // in an 1100px window a 1083px bar keeps the window's layout (no "TS" tab) and a 1075px bar takes its own 1099px tier.
+  // scrollbar. Headless Chromium has no scrollbar width, so a small push stands in for one on each side of the
+  // gate: in an 1100px window a 1083px bar keeps the window's layout (no "TS" tab) and a 1075px bar takes its own
+  // 1099px tier.
   for (const { push, ts } of [
     { push: 17, ts: false },
     { push: 25, ts: true },
