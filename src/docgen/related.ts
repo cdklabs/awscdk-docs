@@ -72,23 +72,28 @@ function interfaceAt(fqn: string, index: TypeIndex): spec.InterfaceType | undefi
   return type && spec.isInterfaceType(type) ? type : undefined;
 }
 
+/** Whether a class is an L1 of the resource another class is for: both name one CloudFormation resource type. */
+function isL1Of(l1: spec.ClassType, resource: spec.ClassType, index: TypeIndex): boolean {
+  const resourceType = l1.docs?.custom?.cloudformationResource;
+  return resourceType !== undefined && cfnResourceRef(resource, index)?.resourceType === resourceType;
+}
+
 /**
  * The class a page's resource is named after: `Queue` for `Queue`, `CfnQueue`, `IQueue`, `QueueProps` and
- * `CfnQueueProps`, whose class `CfnQueue` is the L1 of `Queue`. A class with no such sibling is its own; an
- * interface or struct with none has no resource.
+ * `CfnQueueProps`. `Cfn<Name>` names `<Name>` only as an L1 of it: `CfnResource` is no L1 of `Resource`, so it is
+ * its own, as is any class with no such sibling. An interface or struct follows the class it is named after, and
+ * has no resource without one.
  */
 function resourceClass(type: spec.Type, index: TypeIndex): spec.ClassType | undefined {
   const sibling = (name: string) => (name ? classAt(`${prefixOf(type)}.${name}`, index) : undefined);
   if (spec.isClassType(type)) {
-    return (/^Cfn[A-Z]/.test(type.name) ? sibling(type.name.slice(3)) : undefined) ?? type;
+    const named = /^Cfn[A-Z]/.test(type.name) ? sibling(type.name.slice(3)) : undefined;
+    return named && isL1Of(type, named, index) ? named : type;
   }
   if (spec.isInterfaceType(type)) {
     const owner = (type.name.endsWith('Props') ? sibling(type.name.slice(0, -'Props'.length)) : undefined)
       ?? (/^I[A-Z]/.test(type.name) ? sibling(type.name.slice(1)) : undefined);
-    if (!owner) return undefined;
-    // The props of an L1 follow it to its L2. A class that only shares a name with another keeps its own props.
-    const resource = resourceClass(owner, index)!;
-    return cfnResourceRef(resource, index)?.l1Fqn === owner.fqn ? resource : owner;
+    return owner ? resourceClass(owner, index) : undefined;
   }
   return undefined;
 }

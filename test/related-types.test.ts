@@ -91,10 +91,22 @@ describe('related types of a page', () => {
     expect(names(page(`${SQS}.CfnQueueProps`, SQS).same)).toEqual(['L2 Queue', 'L1 CfnQueue', 'QueueProps', 'IQueue']);
   });
 
-  test('the props of a class that only shares a name with another class name their own class', () => {
-    // `CfnResource` is not the L1 of `Resource`.
-    const same = page('aws-cdk-lib.CfnResourceProps', 'aws-cdk-lib').same!;
-    expect(same.map((row) => row.text)).toEqual(['CfnResource']);
+  test('a Cfn class that is no L1 of the class it shares a name with is its own resource, and its props name it', () => {
+    // `CfnResource` is the base of every L1, and no L1 of `Resource`.
+    expect(page('aws-cdk-lib.CfnResource', 'aws-cdk-lib').same!.map((row) => row.text)).toEqual(['CfnResourceProps']);
+    expect(page('aws-cdk-lib.CfnResourceProps', 'aws-cdk-lib').same!.map((row) => row.text)).toEqual(['CfnResource']);
+  });
+
+  test('an L1 and its props name the L2 beside them when the L1 the L2 links is in another namespace', () => {
+    // `aws_eks_v2` has its own L1s of the resource types whose L1s `aws_eks` also has, and its L2s link those.
+    const EKS = 'aws-cdk-lib.aws_eks_v2';
+    for (const id of [`${EKS}.CfnCluster`, `${EKS}.CfnClusterProps`]) {
+      const same = page(id, EKS).same!;
+      expect(names(same)).toEqual(['L2 Cluster', 'L1 CfnCluster', 'ClusterProps', 'ICluster']);
+      expect(same.map((row) => row.link)).toEqual([
+        link(`${EKS}.Cluster`), link('aws-cdk-lib.aws_eks.CfnCluster'), link(`${EKS}.ClusterProps`), link(`${EKS}.ICluster`),
+      ]);
+    }
   });
 
   test('IBucket has 14 sub-headings A to Z and 35 rows, one of them deprecated', () => {

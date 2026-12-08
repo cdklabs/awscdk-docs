@@ -26,8 +26,10 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   namespace (`aws-cdk-lib.aws_sqs`), drawn like a library heading of the Framework view.
 - **Same resource.** The class the page's resource is named after, its L1, its props struct and its
   interface, in that order, without the page's own type. `Queue`, `CfnQueue`, `IQueue` and `QueueProps` all
-  name `Queue`, and so does `CfnQueueProps`, since its class is the L1 of `Queue`; a class with no such sibling
-  is its own, and its props name it; an interface or struct with none has no group. The L1
+  name `Queue`, and so does `CfnQueueProps`, which follows its class. `Cfn<Name>` names `<Name>` only as an L1
+  of it, when both name one CloudFormation resource type: `CfnResource` is no L1 of `Resource`, so it is its
+  own, and `CfnResourceProps` names `CfnResource`. A class with no such sibling is its own, and its props and
+  interface name it; an interface or struct with no class has no group. The L1
   comes from the same lookup as the page's facts box, the props struct is the first initializer parameter
   whose type is a struct, and the interface is `I<Name>` in the same namespace.
 - **Works with other services.** Every type that has a member which takes the page's type as a parameter,
