@@ -770,10 +770,10 @@ describe('imports through a parent namespace and nested Go packages', () => {
   test('aws-cdk-lib/core exports every root type of the installed aws-cdk-lib', () => {
     const assembly = loadAssembly(join(ROOT, 'node_modules', 'aws-cdk-lib'));
     const core = createRequire(join(ROOT, 'package.json'))('aws-cdk-lib/core') as Record<string, unknown>;
-    const missing = Object.values(assembly.types ?? {})
-      .filter((t) => t.fqn === `aws-cdk-lib.${t.name}` && t.kind !== 'interface')
-      .filter((t) => core[t.name] === undefined)
-      .map((t) => t.fqn);
+    const roots = Object.values(assembly.types ?? {})
+      .filter((t) => t.fqn === `aws-cdk-lib.${t.name}` && t.kind !== 'interface');
+    expect(roots.map((t) => t.fqn)).toContain('aws-cdk-lib.App');
+    const missing = roots.filter((t) => core[t.name] === undefined).map((t) => t.fqn);
     expect(missing).toEqual([]);
   });
 
