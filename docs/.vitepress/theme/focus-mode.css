@@ -117,9 +117,11 @@
    pinned under the top bar and the "On this page" bar, it would cover the top of every heading a link jumps to. A
    window under 480px tall (a landscape phone, high zoom) keeps it unpinned too, so the pinned bars stay small. */
 @media (max-width: 959px) and (min-height: 480px) {
-  /* The "On this page" bar is 68px tall here: 44px touch targets (responsive.css) plus 12px + 11px padding and a 1px
-     border. */
-  html[data-focus-mode="on"] .focus-mode-strip {
+  /* The "On this page" bar is pinned at the top of the window here, 68px tall: 44px touch targets (responsive.css)
+     plus 12px + 11px padding and a 1px border. While the strip holds focus it stays pinned too, so turning focus mode
+     off from it does not drop the focused switch out of view. */
+  html[data-focus-mode="on"] .focus-mode-strip,
+  .focus-mode-strip:focus-within {
     position: sticky;
     top: 68px;
     z-index: 19;

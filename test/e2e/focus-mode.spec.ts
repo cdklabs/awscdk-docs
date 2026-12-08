@@ -134,7 +134,8 @@ test.describe('focus mode on a desktop', () => {
         await expect(rail(page)).toBeVisible();
         await expect(page.locator('.VPDocAsideOutline .outline-title')).toBeVisible();
         expect(await boxOf(rail(page))).toEqual({ x: 0, y: 0, width: 48, height });
-        expect((await boxOf(rail(page).getByRole('button', { name: 'Services', exact: true }))).y).toBe(8);
+        // The rail's first button sits 8px from the top of the window.
+        expect((await boxOf(rail(page).getByRole('button').first())).y).toBe(8);
       });
     }
   }
@@ -154,11 +155,28 @@ test.describe('focus mode on a desktop', () => {
       expect({ x: box.x, width: box.width }).toEqual({ x, width: columnWidth });
       const prose = await boxOf(page.locator('.vp-doc > [data-pagefind-body] > p').first());
       expect(prose.width).toBeLessThanOrEqual(784);
-      // Member descriptions in the property and method rows are running text too.
-      for (const selector of ['.member-summary', '.member-extra > p']) {
-        const member = page.locator(selector).locator('visible=true').first();
-        await member.scrollIntoViewIfNeeded();
-        expect((await boxOf(member)).width, selector).toBeLessThanOrEqual(784);
+      // Member descriptions in the property and method rows are running text too, including the parameter list
+      // inside a closed disclosure.
+      const disclosure = page.locator('details.member-disclosure:has(.member-details > ul)').locator('visible=true').first();
+      await disclosure.locator('summary').click();
+      const texts = {
+        '.member-summary': page.locator('.member-summary').locator('visible=true').first(),
+        '.member-extra > p': page.locator('.member-extra > p').locator('visible=true').first(),
+        '.member-details > ul': disclosure.locator('.member-details > ul').first(),
+      };
+      for (const [selector, text] of Object.entries(texts)) {
+        await text.scrollIntoViewIfNeeded();
+        expect((await boxOf(text)).width, selector).toBeLessThanOrEqual(784);
+        // Where the column is 992px, the cap is what holds the text in: without it the text is wider.
+        if (columnWidth === 992) {
+          const free = await text.evaluate((el) => {
+            (el as HTMLElement).style.maxWidth = 'none';
+            const uncapped = el.getBoundingClientRect().width;
+            (el as HTMLElement).style.maxWidth = '';
+            return uncapped;
+          });
+          expect(free, `${selector} without the cap`).toBeGreaterThan(784);
+        }
       }
     });
   }
@@ -386,6 +404,25 @@ test.describe('focus mode below 1280px', () => {
     expect(top).toBeGreaterThanOrEqual(bar.y + bar.height);
     expect(top).toBeGreaterThanOrEqual(strip.y + strip.height);
   }
+
+  test('at 600px turning focus mode off from the pinned strip keeps the switch in view and focused', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 800 });
+    await open(page);
+    await focusSwitch(page).click();
+    await page.mouse.move(300, 400);
+    await page.mouse.wheel(0, 1500);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.waitForTimeout(300);
+    const control = focusSwitch(page);
+    await control.focus();
+    await page.keyboard.press('Space');
+    await expect(control).toHaveAttribute('aria-checked', 'false');
+    await expect(control).toBeFocused();
+    await expect(control).toBeInViewport({ ratio: 1 });
+    // It sits right under the "On this page" bar, which stays pinned at the top of the window.
+    const bar = await boxOf(page.locator('.VPLocalNav'));
+    expect((await boxOf(page.locator('.focus-mode-strip'))).y).toBe(bar.y + bar.height);
+  });
 
   for (const on of [false, true]) {
     test(`at 1024px with focus mode ${on ? 'on' : 'off'} a jump to a heading lands below the bar and the strip has scrolled away`, async ({
