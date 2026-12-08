@@ -77,7 +77,7 @@ divider.
 **Both chip edges are `currentColor`.** The edge is then the ink, so whatever
 clears a chip's label against its fill clears its edge against that fill too,
 and the edge needs no tuning pass of its own. Every chip's ink/fill pair is
-pinned by hex: the eight per-kind pairs in the palette, the four stability
+measured for contrast: the eight per-kind pairs in the palette, the four stability
 pairs, and the neutral pair a plain class or a level-less construct takes. The
 stability pairs take the conventional tones for what they say, amber for
 experimental, green for stable, red for deprecated, and a neutral gray for

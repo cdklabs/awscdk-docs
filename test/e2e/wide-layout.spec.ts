@@ -1,8 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { TOPIC_PAGE } from './fixture.js';
 
-// The 1920px layout tier (wide-layout.css). The unit test pins the stylesheet's
-// values; the browser checks are what the text cannot answer: that the content
+// The 1920px layout tier (wide-layout.css). The browser checks measure the tier: that the content
 // column really grows on a large monitor, that prose is capped near its 1440px line length,
 // that the stock tiers below 1920px are untouched, and that the nav bar, the
 // footer and the /versions page all center on the same lane.

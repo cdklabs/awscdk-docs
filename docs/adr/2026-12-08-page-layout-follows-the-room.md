@@ -50,8 +50,8 @@ window instead of narrower, so the room cannot be read from the page at all.
   `.VPDoc .aside.aside` and `.VPDoc.has-sidebar .container` in the 1280px band, and
   `.VPLocalNav.has-sidebar.has-sidebar` in the 1440px band. The column caps carry `!important`
   because the 1920px tier's caps are `!important`. A container query adds no specificity. The rules live in
-  their own file because `test/wide-layout.test.ts` pins that only the 1920px tier sets `--vp-layout-max-width` and
-  that only one rule caps prose at 784px.
+  their own file so that in `wide-layout.css` only the 1920px tier sets `--vp-layout-max-width` and only one rule
+  caps prose at 784px.
 
 ## Alternatives Rejected
 

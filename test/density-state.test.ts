@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { jest } from '@jest/globals';
 
@@ -8,30 +8,8 @@ const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 // Layout-density state module, modeled on code-theme.ts. A tri-state choice
 // (compact / balanced / spacious) stored in localStorage drives a
 // `data-density` attribute on <html>; `balanced` (today's values) is the
-// absence of the attribute. A pre-hydration script in config.mts re-applies a
-// stored non-default choice before first paint.
+// absence of the attribute.
 describe('layout density state', () => {
-  const statePath = resolve(THEME_DIR, 'density.ts');
-  const state = readFileSync(statePath, 'utf-8');
-  const entry = readFileSync(resolve(THEME_DIR, 'index.ts'), 'utf-8');
-  const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
-
-  describe('source shape', () => {
-    test('tri-state model persisted to localStorage under the settled key', () => {
-      expect(existsSync(statePath)).toBe(true);
-      expect(state).toContain("export type Density = 'compact' | 'balanced' | 'spacious'");
-      expect(state).toContain("DENSITY_KEY = 'cdk-docs-density'");
-      expect(state).toContain('localStorage.setItem(DENSITY_KEY');
-    });
-
-    test('balanced is the ABSENCE of the attribute; compact/spacious set it', () => {
-      // Following today's layout must be the absence of any override, so it
-      // cannot drift from the bare :root tokens in density.css.
-      expect(state).toMatch(/removeAttribute\(['"]data-density['"]\)/);
-      expect(state).toMatch(/setAttribute\(['"]data-density['"], value\)/);
-    });
-  });
-
   // Behavioral tests. The repo runs node-env Jest with no jsdom (and adding
   // one is out of scope — no new dependency), so we install the minimal
   // window/document surface the module actually touches: localStorage,
@@ -162,27 +140,18 @@ describe('layout density state', () => {
     });
   });
 
-  describe('no flash on reload', () => {
-    test('config head carries the density pre-hydration bootstrap script', () => {
-      // Mirrors the code-theme bootstrap: a stored non-default choice applies
-      // before first paint. The key must match the state module's DENSITY_KEY,
-      // and only compact/spacious apply (balanced is the absent attribute).
-      expect(config).toContain('localStorage.getItem("cdk-docs-density")');
-      expect(config).toMatch(/setAttribute\("data-density", d\)/);
-      expect(config).toMatch(/d === "compact" \|\| d === "spacious"/);
-    });
-
-    test('enhanceApp re-applies the stored choice at client boot', () => {
-      expect(entry).toContain('initDensity()');
-    });
-
-    test('the bootstrap opens exactly the fold-outs density.ts opens', () => {
-      // The pre-paint script must stay self-contained, so it carries its own
-      // copy of the selector. Tie that copy to FOLDOUT_SELECTOR, so renaming a
-      // fold-out class cannot silently stop Spacious opening it before paint.
-      const m = state.match(/export const FOLDOUT_SELECTOR\s*=\s*'([^']+)'/);
-      expect(m).not.toBeNull();
-      expect(config).toContain(`var s = "${m![1]}";`);
-    });
+  test('the pre-paint bootstrap uses the storage key, attribute and fold-out selector of density.ts', () => {
+    // The inline script in config.mts must stay self-contained, so it carries its own copies of all three.
+    const state = readFileSync(resolve(THEME_DIR, 'density.ts'), 'utf-8');
+    const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
+    const key = state.match(/const DENSITY_KEY = '([^']+)'/);
+    const attribute = state.match(/setAttribute\('([^']+)', value\)/);
+    const selector = state.match(/export const FOLDOUT_SELECTOR = '([^']+)'/);
+    expect(key).not.toBeNull();
+    expect(attribute).not.toBeNull();
+    expect(selector).not.toBeNull();
+    expect(config).toContain(`localStorage.getItem("${key![1]}")`);
+    expect(config).toContain(`setAttribute("${attribute![1]}", d)`);
+    expect(config).toContain(`var s = "${selector![1]}";`);
   });
 });

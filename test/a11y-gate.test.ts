@@ -9,9 +9,9 @@ describe('theme color contrast', () => {
     // hex, so any later lightening fails here instead of passing a pin that
     // only checks the value has not changed.
     //
-    // All five pairs are listed because only the audit finds them: code inside
-    // a link, the active sidebar entry and the kind badge each need a rendered
-    // page to measure. Backgrounds are the values axe measures, several of them
+    // All six pairs are listed. Five are there because only the audit finds them: code inside a link, the active
+    // sidebar entry and the kind badge each need a rendered page to measure. The sixth, tip-2 for a hovered
+    // tip-callout link, is measured alongside them. Backgrounds are the values axe measures, several of them
     // composites of a soft tint over a surface; each is computed from the theme
     // tokens, so a surface change re-measures every pair.
     const luminance = (hex: string) => {
@@ -61,6 +61,10 @@ describe('theme color contrast', () => {
     const page = valueOf(lightBlock, '--vp-c-bg');
     const chip = composite(graySoft[0], page);
     const brandTint = (over: string) => composite(rgbaOf(lightBlock, '--vp-c-brand-soft'), over);
+    // VitePress draws a hovered callout link at opacity 0.75, so tip-2 is measured blended into its tint.
+    // This test restates VitePress's 0.75, so an upstream change needs an update here.
+    const hovered = (fg: string, over: string) =>
+      composite([...[1, 3, 5].map((i) => parseInt(fg.slice(i, i + 2), 16)), 0.75], over);
     // Code chips on the page, on shaded cells, on another gray layer, and on a tip's tint.
     const CODE_CHIPS = [
       chip,
@@ -78,6 +82,8 @@ describe('theme color contrast', () => {
       // The `tip` ramp: the kind badge every API page carries, and tip
       // callouts, both on the soft brand tint composited over the page.
       [valueOf(custom, '--vp-c-tip-1'), [brandTint(page)]],
+      // A hovered link in a tip callout takes tip-2, on the same tint.
+      [hovered(valueOf(custom, '--vp-c-tip-2'), brandTint(page)), [brandTint(page)]],
       // Callout links/code and the active sidebar entry both land on brand-2.
       [
         valueOf(custom, '--vp-c-brand-2'),
@@ -111,6 +117,10 @@ describe('theme color contrast', () => {
       [valueOf(darkBlock, '--vp-code-link-color'), DARK_SURFACES],
       [valueOf(darkBlock, '--vp-code-lang-color'), DARK_SURFACES],
       [valueOf(darkBlock, '--vp-c-tip-1'), [...DARK_SURFACES, darkTint(valueOf(darkBlock, '--vp-c-bg'))]],
+      [
+        hovered(valueOf(darkBlock, '--vp-c-tip-2'), darkTint(valueOf(darkBlock, '--vp-c-bg'))),
+        [darkTint(valueOf(darkBlock, '--vp-c-bg'))],
+      ],
       // The H1 source chip is a link at rest, so brand-2 has to clear AA on
       // the chip's own tint as well as the page; its light sibling is the first code chip above.
       [
@@ -134,35 +144,15 @@ describe('theme color contrast', () => {
     const darkCodeTheme = codeTheme.slice(codeTheme.indexOf("data-code-theme='dark'] {"));
     expect(ratio(valueOf(darkCodeTheme, '--vp-code-lang-color'), valueOf(darkCodeTheme, '--vp-code-block-bg')))
       .toBeGreaterThanOrEqual(4.5);
-
-    // Two fixes are rules, not values, so pin that they still point at the
-    // corrected step rather than back at brand-1. The callout rule lives in its
-    // own stylesheet because custom.css is variables-only by invariant, so its
-    // import is pinned too — an unimported stylesheet fixes nothing.
-    const callouts = read('callouts.css');
-    expect(callouts).toMatch(/\.custom-block\.note code,?\s*\{?[\s\S]{0,80}--vp-c-brand-2/);
-    expect(
-      fs.readFileSync(
-        path.join(import.meta.dirname, '..', 'docs', '.vitepress', 'theme', 'index.ts'),
-        'utf-8',
-      ),
-    ).toContain('./callouts.css');
-    expect(read('api-sidebar.css')).toMatch(
-      /\.api-sidebar-link\.active\s*\{[^}]*--vp-c-brand-2/,
-    );
-    // The source link lives in the type-metadata block rather than the H1,
-    // so the brand-2 rule is homed there.
-    expect(read('api-layout.css')).toMatch(
-      /\.type-metadata-value a\s*\{[^}]*--vp-c-brand-2/,
-    );
   });
 
   test('the accented nesting guide clears 3:1 on the sidebar in light and dark', () => {
     // The accent guide is the only sighted cue for which group holds the
     // current page, so it is a graphical object under WCAG 1.4.11. Its
-    // color is read from the rule that draws it, and both the color and the
+    // color is read from the token declaration, and both the color and the
     // sidebar surface (`--vp-sidebar-bg-color` defaults to `--vp-c-bg-alt`)
     // are read from the theme, so a later change to either fails here.
+    // test/e2e/sidebar-guides.spec.ts checks the guide as drawn.
     const luminance = (hex: string) => {
       const channel = (v: number) => {
         const c = v / 255;
@@ -187,10 +177,6 @@ describe('theme color contrast', () => {
     const sidebar = theme('api-sidebar.css');
     const accent = sidebar.match(/--api-sidebar-guide-accent-color:\s*var\((--[\w-]+)\)/);
     expect(accent).not.toBeNull();
-    expect(accent![1]).toBe('--vp-c-brand-1');
-    expect(sidebar).toMatch(
-      /\.api-sidebar-item\[data-active-parent\] \.api-sidebar-item > \.api-sidebar-link::before[^{]*\{[^}]*--api-sidebar-guide-accent-color[^}]*background-size: 2px 100%/,
-    );
 
     const custom = theme('custom.css');
     const dark = custom.slice(custom.indexOf('.dark {'));

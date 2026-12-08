@@ -632,9 +632,7 @@ left gutter — exactly the theme's heading-anchor treatment — so member names
 start flush with the content edge and no empty slot shows at rest. The anchor is
 emitted last in markup order (assistive tech reads the member name first). The
 gutter is 64px at default layout and ~14px wide, so the glyph never overlaps the
-sidebar. This is the one permitted out-of-flow rule in the member-row section; a
-density test permits exactly `.member-permalink` and fails any second
-`position: absolute` there.
+sidebar. This is the one permitted out-of-flow rule in the member-row section.
 
 ### Property type wraps inside the row
 
@@ -717,7 +715,8 @@ of the table below. All eighteen contrast pairs, nine rows in two schemes,
 clear WCAG AA, and every dark pair clears 7:1 (narrowest 8.02:1). In light mode
 every pair clears 7:1 except L3 (6.49:1) and Facade (6.73:1): darkening Struct,
 Enum and L1 is what closed the last three, leaving L1 the narrowest of those at
-7.79:1. Every pair is pinned by hex in `test/theme.test.ts`.
+7.79:1. `test/theme.test.ts` measures all eighteen pairs against 4.5:1, and the
+neutral pair and the light Struct, Enum and L1 pairs against 7:1.
 
 | Kind | Light text / bg | Dark text / bg |
 |---|---|---|
@@ -732,7 +731,7 @@ Enum and L1 is what closed the last three, leaving L1 the narrowest of those at
 | Class | `#424650` / `#f2f3f3` (neutral) | `#d5dbdb` / `#232f3e` |
 
 L1 keeps the amber construct pages already wore. Rules live in `api-layout.css`
-(not `custom.css`, which is constrained to pure variable declarations).
+(not `custom.css`, which holds only the `:root` / `.dark` variable blocks).
 
 The chip's EDGE is `currentColor`, not a palette tint. The former
 `--cdk-badge-*-border` tints measured 1.69:1 light and 1.71:1 dark against the

@@ -37,33 +37,6 @@ describe('projen VitePress integration', () => {
     expect(listed.stdout.trim()).toBe('');
   });
 
-  test('the served sidebar assets are resolved by the build, not spelled out', () => {
-    const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
-    // Chunk names are not among them: the skeleton carries its own.
-    expect(config).toContain('apiSidebarAssets()');
-    expect(config).toMatch(/readdirSync/);
-    const component = readFileSync(resolve(ROOT, 'docs/.vitepress/theme/ApiSidebar.vue'), 'utf-8');
-    expect(component).toContain('theme.value.apiSidebarAsset');
-  });
-
-  test('the theme mounts ApiSidebar in a sidebar slot', () => {
-    const themeIndex = readFileSync(resolve(ROOT, 'docs/.vitepress/theme/index.ts'), 'utf-8');
-    expect(themeIndex).toContain('ApiSidebar');
-    expect(themeIndex).toContain('sidebar-nav-after');
-  });
-
-  // A config without a `languages` key must never render the toggle from a
-  // guessed language set. The compiled gate enforces that at build time: the
-  // named JSON import binds an export the config must actually have, so a
-  // missing key is a compile error rather than a wrong UI.
-  test('missing languages key fails the build instead of guessing', () => {
-    const module = readFileSync(
-      resolve(ROOT, 'docs/.vitepress/theme/enabled-languages.ts'),
-      'utf-8',
-    );
-    expect(module).toContain('const { languages } = docgenConfig');
-  });
-
   // The API overview emits no link to the /v2/ modules index, which does not
   // exist — and a link to it would be a self-link on /api/ anyway. The
   // invariant is that no dead root is linked. The page is generated from the

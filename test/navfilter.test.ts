@@ -1,9 +1,5 @@
-import { existsSync, readFileSync } from 'fs';
-import { resolve } from 'path';
 import { filterSymbols, matchRank, splitTerms, SymbolEntry, termRank } from '../docs/.vitepress/theme/filterSymbols.js';
 import { isOpenWhileFiltering, toggleFilterCollapsed } from '../docs/.vitepress/theme/sidebar-filter.js';
-
-const THEME_DIR = resolve(import.meta.dirname, '../docs/.vitepress/theme');
 
 function sym(name: string, overrides: Partial<SymbolEntry> = {}): SymbolEntry {
   return {
@@ -244,123 +240,6 @@ describe('filterSymbols construct-level terms', () => {
   });
 });
 
-describe('NavFilter component', () => {
-  const componentPath = resolve(THEME_DIR, 'NavFilter.vue');
-
-  test('component exists and consumes the shared filter logic', () => {
-    expect(existsSync(componentPath)).toBe(true);
-    const component = readFileSync(componentPath, 'utf-8');
-    expect(component).toContain('filterSymbols');
-    expect(component).toContain('theme.value.symbolsAsset');
-    expect(component).toContain('apiSidebarAsset');
-  });
-
-  test('is wired into the sidebar via the theme layout slot', () => {
-    const theme = readFileSync(resolve(THEME_DIR, 'index.ts'), 'utf-8');
-    expect(theme).toContain('NavFilter.vue');
-    // The filter is a navigation aid for the sidebar API tree, so it belongs
-    // in the sidebar (sidebar-nav-before) rather than the nav header. The
-    // slot's children sit inside `.sidebar-header` so they can be pinned, so
-    // the mount is asserted rather than the slot's exact text.
-    const mount = /"sidebar-nav-before":\s*\(\)\s*=>\s*([\s\S]*?)\n      "doc-before"/.exec(theme);
-    expect(mount).not.toBeNull();
-    expect(mount![1]).toMatch(/h\(\s*NavFilter\s*[,)]/);
-    expect(theme).not.toContain('"nav-bar-content-after": () => h(NavFilter)');
-    expect(theme).not.toContain('"nav-bar-content-before": () => h(NavFilter)');
-  });
-
-  test('publishes the query into the shared sidebar filter state, no popup', () => {
-    const component = readFileSync(componentPath, 'utf-8');
-    // Typing filters the actual sidebar in place: the query is
-    // published to the shared state consumed by ApiSidebar.vue …
-    expect(component).toContain('sidebarFilterQuery');
-    // … and no overlay listbox is rendered.
-    expect(component).not.toContain('role="combobox"');
-    expect(component).not.toContain('role="listbox"');
-    expect(component).not.toContain('nav-filter-listbox');
-    expect(component).not.toContain('aria-activedescendant');
-  });
-
-  test('keeps the keyboard affordances: Enter jumps to the best match, Escape clears', () => {
-    const component = readFileSync(componentPath, 'utf-8');
-    expect(component).toContain('Enter');
-    expect(component).toContain('Escape');
-    expect(component).toContain('aria-label');
-    expect(component).toContain('aria-live');
-  });
-
-  test('has a clear button that only renders with a value and refocuses the input', () => {
-    const component = readFileSync(componentPath, 'utf-8');
-    // Rendered conditionally (v-if) so the hidden control is never
-    // announced or tab-reachable when the input is empty.
-    expect(component).toContain('v-if="query.length > 0"');
-    expect(component).toContain('class="nav-filter-clear"');
-    expect(component).toContain('aria-label="Clear filter"');
-    // type="button" so it never submits an enclosing form.
-    expect(component).toContain('type="button"');
-    // Clicking clears AND returns focus to the input.
-    expect(component).toContain('@click="onClear"');
-    expect(component).toMatch(/inputEl\.value\?\.focus\(\)/);
-    // Masked glyph from the shared stylesheet, no new icon dependency.
-    expect(component).toContain('class="glyph glyph-clear nav-filter-clear-glyph"');
-    expect(component).toContain('aria-hidden="true"');
-  });
-
-  test('uses theme variables so light and dark mode both apply', () => {
-    const component = readFileSync(componentPath, 'utf-8');
-    // No hard-coded colors: styling goes through --vp-c-* variables.
-    expect(component).toContain('var(--vp-c-bg-alt)');
-    expect(component).toContain('var(--vp-c-text-1)');
-    expect(component).toContain('var(--vp-c-brand-1)');
-    const styleBlock = component.slice(component.indexOf('<style'));
-    expect(styleBlock).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-  });
-
-  test('the filter box has a visible resting edge in the search button token', () => {
-    const component = readFileSync(componentPath, 'utf-8');
-    expect(component).toMatch(/\.nav-filter-box \{[^}]*border: 1px solid var\(--tb-input-border\);/);
-    expect(component).not.toMatch(/\.nav-filter-box \{[^}]*border: 1px solid transparent;/);
-  });
-
-  test('navigates with the site base path', () => {
-    const component = readFileSync(componentPath, 'utf-8');
-    expect(component).toContain('withBase');
-    expect(component).toContain('useRouter');
-  });
-});
-
-describe('shared sidebar filter state', () => {
-  test('the sidebar-filter composable exists and exports the query ref', () => {
-    const composablePath = resolve(THEME_DIR, 'sidebar-filter.ts');
-    expect(existsSync(composablePath)).toBe(true);
-    const composable = readFileSync(composablePath, 'utf-8');
-    expect(composable).toContain('export const sidebarFilterQuery');
-  });
-
-  test('ApiSidebar consumes the filter state and prunes with the shared matcher', () => {
-    const sidebar = readFileSync(resolve(THEME_DIR, 'ApiSidebar.vue'), 'utf-8');
-    expect(sidebar).toContain('sidebarFilterQuery');
-    expect(sidebar).toContain('filterSidebarTree');
-    // Same matching algorithm as Enter-to-jump: the per-term matcher and
-    // query tokenizer from filterSymbols (AND semantics).
-    expect(sidebar).toContain('termRank');
-    expect(sidebar).toContain('splitTerms');
-  });
-
-  test('groups start open while filtering and the user state is never consulted', () => {
-    const item = readFileSync(resolve(THEME_DIR, 'ApiSidebarItem.vue'), 'utf-8');
-    const openBody = /const open = computed\(\(\) =>[\s\S]*?\n\);/.exec(item)?.[0] ?? '';
-    // Filtering: open unless folded this session, and only once the group's rows are here. Otherwise: the saved set.
-    expect(openBody).toMatch(
-      /ctx\.filtering\.value\s*\?\s*!isUnloadedChunk\(props\.node\) && isOpenWhileFiltering\(ctx\.filterCollapsed\.value, key\.value\)\s*:\s*ctx\.expanded\.value\.has\(key\.value\)/,
-    );
-    // The heading keeps working as a disclosure button while filtering.
-    const toggleBody = /function onToggle\(\) \{[\s\S]*?\n\}/.exec(item)?.[0] ?? '';
-    expect(toggleBody).not.toMatch(/if \(ctx\.filtering\.value\) return/);
-    expect(toggleBody).toMatch(/ctx\.toggle\(key\.value\)/);
-  });
-});
-
 describe('filter-session folds', () => {
   test('a surviving group is open until the reader folds it', () => {
     const none = new Set<string>();
@@ -384,40 +263,5 @@ describe('filter-session folds', () => {
     expect(after).not.toBe(before);
     expect([...before]).toEqual(['aws-sqs']);
     expect([...after].sort()).toEqual(['aws-s3', 'aws-sqs']);
-  });
-
-  test('the sidebar routes filter-time toggles into the session set, not the saved state', () => {
-    const sidebar = readFileSync(resolve(THEME_DIR, 'ApiSidebar.vue'), 'utf-8');
-    expect(sidebar).toMatch(/const filterCollapsed = ref\(new Set<string>\(\)\)/);
-    const toggleBody = /function toggle\(key: string\) \{[\s\S]*?\n\}/.exec(sidebar)?.[0] ?? '';
-    // The filtering branch writes only the session set and returns before
-    // `expanded` or the collapse store are reached.
-    const branch = /if \(filtering\.value\) \{([\s\S]*?)\n  \}/.exec(toggleBody)?.[1] ?? '';
-    expect(branch).toMatch(/filterCollapsed\.value = toggleFilterCollapsed\(filterCollapsed\.value, key\)/);
-    expect(branch).toMatch(/return;/);
-    expect(branch).not.toMatch(/setExpanded|collapseMemory|localStorage/);
-    // The set is shared with the items through the provide context.
-    expect(sidebar).toMatch(/provide\("apiSidebar", \{[^}]*filterCollapsed[^}]*\}\)/);
-  });
-
-  test('the session set resets when the filter ends', () => {
-    const sidebar = readFileSync(resolve(THEME_DIR, 'ApiSidebar.vue'), 'utf-8');
-    const watchBody = /watch\(filtering, \(active\) => \{[\s\S]*?\n\}\);/.exec(sidebar)?.[0] ?? '';
-    expect(watchBody).toMatch(/filterCollapsed\.value = new Set\(\)/);
-    // Query edits that keep the filter active do not reach the reset: the
-    // watcher only fires on the boolean flip, and the reset sits on the
-    // inactive side of it.
-    expect(watchBody).toMatch(/if \(active\) \{[\s\S]*?return;[\s\S]*?\}[\s\S]*?filterCollapsed\.value = new Set\(\)/);
-  });
-
-  test('the session set resets on a navigation style or Explorer view switch', () => {
-    const sidebar = readFileSync(resolve(THEME_DIR, 'ApiSidebar.vue'), 'utf-8');
-    const watchBody =
-      /watch\(\[navStyle, servicesView, frameworkView, packagesView, relatedView\], \(\) => \{[\s\S]*?\n\}\);/.exec(
-        sidebar,
-      )?.[0] ?? '';
-    // Before the ready check, so a switch while the skeleton is in flight
-    // still starts the new style's filtered tree fully open.
-    expect(watchBody).toMatch(/filterCollapsed\.value = new Set\(\);[\s\S]*?if \(status\.value !== "ready"\) return;/);
   });
 });

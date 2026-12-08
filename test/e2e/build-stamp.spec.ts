@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 import { TOPIC_PAGE } from './fixture.js';
 
 // The <head> build stamp is the one place a downstream republisher rewrites the documented version and the
-// generated-at date. Jest can only pin the wiring; whether a
+// generated-at date. Whether a
 // rewritten stamp survives hydration — rather than being overwritten from the metadata chunk — is only observable
 // in a real browser.
 const VERSIONS_PAGE = '/versions.html';

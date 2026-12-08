@@ -193,7 +193,7 @@ sidebar section. `srcExclude` removes the pages at the source level, so no
 `/adr/…` HTML is emitted and nothing downstream — sidebar, nav, or the Pagefind
 index, which indexes built HTML — can surface them. The markdown files stay in
 `docs/adr/`; the repo is the source of truth and ADRs are read on GitHub.
-`test/adr-exclusion.test.ts` guards the exclusion.
+`test/e2e/sitemap.spec.ts` checks that the sitemap lists no `/adr/` page.
 
 ## Consequences
 

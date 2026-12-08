@@ -224,8 +224,8 @@ Added with the density picker step. The decisions above stand.
   `calc(var(--density-sidebar-font) * var(--density-sidebar-line))`; the
   grouped Favorites carets pin it to their rows' fixed 20px line instead. The
   preview-off sidebar keeps the 1.4 line and the values above.
-- `test/density.test.ts` checks the level order for every token, the areas
-  each preset must leave alone, the 24px sidebar target height at every level,
+- `test/density.test.ts` checks the level order for every token, the 24px
+  sidebar target height at every level,
   and that the outline font equals the sidebar font per level.
   `test/e2e/density-picker.spec.ts` checks the picker's place, order, storage,
   reload, keyboard use, the mobile nav screen, the rendered heights per level,

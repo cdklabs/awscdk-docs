@@ -57,6 +57,5 @@ class or interface properties.*
   kind chips override the token with their own level palette and are
   unaffected.
 - `test/api-layout.test.ts` asserts on the produced output that a required
-  property renders the `member-required` marker and the `.member-required` rule
-  styles it as a filled pill (background + rounded corners, no italic), and
-  that an optional property renders no `member-required` marker.
+  property renders the `member-required` marker and that an optional property
+  renders none. No test checks the pill styling.

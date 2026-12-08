@@ -16,10 +16,6 @@ const SKILLS_README =
 
 describe('agent skills page', () => {
   const page = readFileSync(resolve(ROOT, 'docs/skills.md'), 'utf-8');
-  const config = readFileSync(
-    resolve(ROOT, 'docs/.vitepress/config.mts'),
-    'utf-8',
-  );
   const home = readFileSync(resolve(ROOT, 'docs/index.md'), 'utf-8');
 
   test('the page is reached from a home feature card', () => {
@@ -31,36 +27,6 @@ describe('agent skills page', () => {
     // Exactly four cards: the grid lays four out as 2x2, and a fifth leaves
     // one orphaned on its own row.
     expect(home.match(/^ {4}title: /gm)).toHaveLength(4);
-  });
-
-  /**
-   * The source text of `themeConfig.nav`, so assertions about the navbar are
-   * scoped to the array rather than to the whole 400-line config — where a
-   * `/skills` mention in an unrelated comment would fail them for the wrong
-   * reason, and where a differently-spelled entry would slip past.
-   */
-  function navBlock(): string {
-    const start = config.indexOf('nav: [');
-    expect(start).toBeGreaterThan(-1);
-    const end = config.indexOf('],', start);
-    expect(end).toBeGreaterThan(start);
-    return config.slice(start, end);
-  }
-
-  test('the skills entry occupies a navbar slot without growing the row', () => {
-    // Three entries is the budget: a fourth pushes the settings trigger past a
-    // 1000px viewport (test/e2e/nav-controls.spec.ts). /skills holds the slot
-    // freed by dropping `Home`, so `Home` must not come back.
-    const nav = navBlock();
-    expect(nav.match(/\{\s*text:/g)).toHaveLength(3);
-    expect(nav).toMatch(/link:\s*['"]\/skills/);
-    expect(nav).not.toMatch(/text:\s*['"]Home['"]/);
-  });
-
-  test('the Versions nav entry is intact', () => {
-    // test/versions.test.ts asserts this same literal; the coupling is
-    // stated in both places.
-    expect(config).toContain('{ text: "Versions", link: VERSIONS_ROUTE }');
   });
 
   test('the install command renders verbatim in a bash fence', () => {

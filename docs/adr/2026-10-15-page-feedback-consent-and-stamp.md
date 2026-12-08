@@ -125,7 +125,8 @@ it lands outside the Vue app and no JS chunk carries a copy:
   render). Rewriting it changes the badge, the report-issue template version,
   and the "last updated" line. `themeConfig.cdkVersion` remains only the
   fallback for unstamped output (SSR, dev server); theme code must not read it
-  directly, and a unit test pins the stamp-first order in all three consumers.
+  directly, and `test/e2e/build-stamp.spec.ts` checks that a rewritten stamp
+  reaches all three consumers.
 - Values are attribute-escaped (`escapeAttr`) and the version is semver-validated
   (`assertValidVersion`); re-stamping an already-stamped page is a no-op.
   `versions.json` carries no markers — a consumer parses it as JSON.

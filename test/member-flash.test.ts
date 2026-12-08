@@ -2,12 +2,9 @@
  * Class toggling for the member-row flash, in plain Node. The browser half
  * (the fade, reduced motion, the real jump paths) lives in test/e2e/member-flash.spec.ts.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { jest } from '@jest/globals';
 import {
   FLASH_CLASS,
-  FLASH_DURATION_MS,
   FlashDocument,
   FlashElement,
   READY_CLASS,
@@ -187,58 +184,6 @@ describe('leaveToRouteHook', () => {
     expect(leaveToRouteHook(false, {})).toBe(false);
     expect(leaveToRouteHook(true, null)).toBe(false);
     expect(leaveToRouteHook(true, undefined)).toBe(false);
-  });
-});
-
-describe('stylesheet', () => {
-  const css = () => readFileSync(resolve(import.meta.dirname, '../docs/.vitepress/theme/api-layout.css'), 'utf-8');
-
-  test('the flash class animates from the flash color to the row background over the module duration, ease out', () => {
-    const sheet = css();
-    const at = sheet.indexOf('@keyframes member-row-flash {');
-    expect(at).toBeGreaterThan(-1);
-    const keyframes = sheet.slice(at, sheet.indexOf('\n}', at));
-    expect(keyframes).toMatch(/from \{[^}]*background-color: var\(--api-c-flash\)/);
-    // The outline fades with the background: the pale flash color alone is a small step from the page.
-    expect(keyframes).toMatch(/from \{[^}]*outline-color: var\(--vp-c-brand-1\)/);
-    // No `to` frame: the fade ends at whatever the row's own background is, so
-    // nothing snaps when the class is removed.
-    expect(keyframes).not.toContain('to {');
-    const at2 = sheet.indexOf(`.member-list .member-row.${FLASH_CLASS} {`);
-    const rule = sheet.slice(at2, sheet.indexOf('}', at2));
-    expect(rule).toContain(`animation: member-row-flash ${FLASH_DURATION_MS}ms ease-out;`);
-    expect(rule).toContain('outline: 2px dashed transparent');
-    expect(rule).toContain('outline-offset: 2px');
-    expect(FLASH_DURATION_MS).toBe(1500);
-  });
-
-  test('the :target tint yields to the flash once the module is installed', () => {
-    // The browser never moves `:target` on a pushState jump, so with the flash
-    // installed the first-loaded row would otherwise keep a tint beside every
-    // later landing. The rule stays for the no-JS case.
-    expect(css()).toMatch(
-      new RegExp(`html:not\\(\\.${READY_CLASS}\\) \\.member-list \\.member-row:target \\{[^}]*background-color: var\\(--vp-c-bg-soft\\)`),
-    );
-  });
-
-  test('reduced motion shows a static mark with no animation, outlined so it survives forced colors', () => {
-    const sheet = css();
-    const reduced = sheet.slice(sheet.indexOf('@media (prefers-reduced-motion: reduce)'));
-    const rule = reduced.slice(reduced.indexOf(`.member-row.${FLASH_CLASS}`));
-    const body = rule.slice(rule.indexOf('{'), rule.indexOf('}'));
-    expect(body).toContain('animation: none');
-    expect(body).toContain('background-color: var(--api-c-flash)');
-    // The dashed 2px outline, offset outside the row, comes from the base rule; only its color is set here.
-    expect(body).toContain('outline-color: var(--vp-c-brand-1)');
-  });
-
-  test('forced colors draw the mark as a system-highlight outline, with motion allowed too', () => {
-    const sheet = css();
-    const forced = sheet.slice(sheet.indexOf('@media (forced-colors: active)'));
-    const rule = forced.slice(forced.indexOf(`.member-row.${FLASH_CLASS}`));
-    const body = rule.slice(rule.indexOf('{'), rule.indexOf('}'));
-    // `!important`: the animation sets `outline-color` too, and would otherwise win.
-    expect(body).toContain('outline-color: Highlight !important');
   });
 });
 

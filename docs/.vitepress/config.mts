@@ -304,7 +304,7 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     nav: [
       { text: "API Reference", link: API_ROOT },
       // Three entries is the budget: a fourth pushes the settings trigger past a 1000px viewport
-      // (test/e2e/nav-controls.spec.ts). Shape pinned by test/skills.test.ts.
+      // (test/e2e/nav-controls.spec.ts).
       { text: "Skills", link: "/skills" },
       { text: "Versions", link: VERSIONS_ROUTE },
     ],

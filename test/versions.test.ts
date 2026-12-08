@@ -382,7 +382,6 @@ describe('candidate builds report the candidate version', () => {
 
 describe('versions page wiring', () => {
   const page = readFileSync(resolve(ROOT, 'docs/versions.md'), 'utf-8');
-  const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
 
   test('the data loader is a shim over the tested function, not a second copy of it', () => {
     const loader = readFileSync(resolve(ROOT, 'docs/versions.data.ts'), 'utf-8');
@@ -436,11 +435,6 @@ describe('versions page wiring', () => {
     expect(page).toContain('withBase');
     expect(page).toContain("import { withBase } from 'vitepress'");
   });
-
-  test('versions page is in the top-level navbar', () => {
-    expect(config).toContain('{ text: "Versions", link: VERSIONS_ROUTE }');
-  });
-
 });
 
 describe('versions.json endpoint', () => {

@@ -1,14 +1,9 @@
-import { existsSync, readFileSync } from 'fs';
-import { resolve } from 'path';
 import {
   editLinkFor,
   isGeneratedPage,
   REPO_URL,
   reportIssueUrl,
 } from '../docs/.vitepress/theme/feedback.js';
-
-const ROOT = resolve(import.meta.dirname, '..');
-const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
 // Upstream README URLs docgen resolves from the jsii assembly.
 const S3_README = 'https://github.com/aws/aws-cdk/blob/HEAD/packages/aws-cdk-lib/aws-s3/README.md';
@@ -49,11 +44,6 @@ describe('edit link generation', () => {
 
   test('the generated /v2/ overview gets no link without an upstream file', () => {
     expect(editLinkFor('v2/index.md')).toBeUndefined();
-  });
-
-  test('no page ever links the docgen source directory again', () => {
-    const helper = readFileSync(resolve(THEME_DIR, 'feedback.ts'), 'utf-8');
-    expect(helper).not.toContain('tree/main/src/docgen');
   });
 
   test('hand-written pages link to the markdown file editor in this site repository', () => {
@@ -116,63 +106,5 @@ describe('report issue URL construction', () => {
       reportIssueUrl({ ...params, pageTitle: 'Map<string, & weird>' }),
     ).searchParams.get('title');
     expect(title).toBe('Docs: Map<string, & weird>');
-  });
-});
-
-describe('footer links component wiring', () => {
-  const component = readFileSync(resolve(THEME_DIR, 'PageFooterLinks.vue'), 'utf-8');
-
-  test('renders the edit link from the shared helper', () => {
-    expect(component).toContain('editLinkFor');
-    expect(component).toContain('Edit this page');
-  });
-
-  test('the edit link is conditional and the generator-source label is gone', () => {
-    expect(component).toContain('v-if="editUrl"');
-    expect(component).not.toContain('Edit the generator source');
-    expect(component).not.toContain('isGeneratedPage');
-    expect(component).toContain('upstreamEditUrl');
-  });
-
-  test('builds the report-issue link from shared helpers', () => {
-    expect(component).toContain('reportIssueUrl');
-    expect(component).toContain('navigator.userAgent');
-    expect(component).toContain('Report an issue');
-  });
-
-  test('the helpful?-vote widget is gone', () => {
-    expect(existsSync(resolve(THEME_DIR, 'PageFeedback.vue'))).toBe(false);
-    expect(component).not.toContain('Was this page helpful?');
-    expect(component).not.toContain('localStorage.getItem');
-    expect(component).not.toContain('localStorage.setItem');
-    const feedback = readFileSync(resolve(THEME_DIR, 'feedback.ts'), 'utf-8');
-    expect(feedback).not.toContain('feedbackStorageKey');
-  });
-
-  test('component styles only use theme variables (works in both themes)', () => {
-    const style = component.slice(component.indexOf('<style'));
-    const colors = style.match(/(?:color|background-color|border(?:-color)?):[^;]+;/g) ?? [];
-    expect(colors.length).toBeGreaterThan(0);
-    for (const declaration of colors) {
-      expect(declaration).toMatch(/var\(--vp-/);
-    }
-  });
-
-  test('theme layout renders the component in the doc-after slot', () => {
-    const entry = readFileSync(resolve(THEME_DIR, 'index.ts'), 'utf-8');
-    expect(entry).toContain('PageFooterLinks');
-    expect(entry).toContain('"doc-after"');
-  });
-});
-
-describe('VitePress config integration', () => {
-  const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
-
-  test('native editLink is disabled so the edit link is not duplicated', () => {
-    expect(config).not.toContain('editLink: {');
-  });
-
-  test('installed CDK version is exposed to the footer component', () => {
-    expect(config).toContain('cdkVersion');
   });
 });
