@@ -224,9 +224,13 @@ test.describe('focus mode on a desktop', () => {
       link.textContent = 'Home';
       document.querySelector('.vp-doc')!.prepend(link);
     });
+    await page.evaluate(() => {
+      (window as unknown as { samePage: boolean }).samePage = true;
+    });
     await page.locator('#to-home').click();
-    // A client-side navigation: a full load would turn focus mode off for another reason.
     await expect(page.locator('#to-home')).toHaveCount(0);
+    // The router swapped the page in; a full load would have cleared the marker and turned focus mode off by itself.
+    expect(await page.evaluate(() => (window as unknown as { samePage?: boolean }).samePage)).toBe(true);
     await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode', 'on');
     await expect(page.locator('.VPNav')).toBeVisible();
   });
@@ -259,7 +263,7 @@ test.describe('focus mode on a desktop', () => {
   });
 });
 
-test.describe('focus mode below 960px', () => {
+test.describe('focus mode below 1280px', () => {
   test('the Menu button still opens the drawer with focus mode on and off', async ({ page }) => {
     await page.setViewportSize({ width: 600, height: 800 });
     await open(page);
@@ -271,6 +275,21 @@ test.describe('focus mode below 960px', () => {
       await page.keyboard.press('Escape');
       await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
     }
+  });
+
+  test('at 1024px a jump to a heading lands below the pinned bars and the strip', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await open(page);
+    const heading = page.locator('.vp-doc h2').nth(1);
+    await heading.locator('a.header-anchor').evaluate((anchor) => (anchor as HTMLAnchorElement).click());
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.waitForTimeout(300);
+    // Where the heading's text starts: its box carries a divider line and top padding above it.
+    const top = await heading.evaluate((el) => el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).paddingTop));
+    const bar = await boxOf(page.locator('.VPLocalNav'));
+    const strip = await boxOf(page.locator('.focus-mode-strip'));
+    expect(top).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(top).toBeGreaterThanOrEqual(strip.y + strip.height);
   });
 
   test('in focus mode the "On this page" bar and the strip move to the top of the window', async ({ page }) => {
