@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { TOPIC_PAGE, QUEUE_PAGE } from './fixture.js';
+import { CONSTRUCT_LIBRARY_PAGE, TOPIC_PAGE, QUEUE_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
@@ -13,6 +13,22 @@ async function open(page: Page, path = QUEUE_PAGE, preview = true) {
   await page.locator('.copy-markdown[data-ready]').waitFor();
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
+}
+
+// Follow an in-site link to a doc page with no type header (no chip row), as a client-side navigation.
+async function goToPageWithoutTypeHeader(page: Page) {
+  const file = CONSTRUCT_LIBRARY_PAGE.split('/').pop()!;
+  await page.evaluate((name) => {
+    const link = document.createElement('a');
+    link.href = new URL(name, window.location.href).pathname;
+    link.id = 'to-plain-doc';
+    link.textContent = 'Construct Library';
+    document.querySelector('.vp-doc')!.prepend(link);
+  }, file);
+  await page.locator('#to-plain-doc').click();
+  await expect(page).toHaveURL(new RegExp(`${CONSTRUCT_LIBRARY_PAGE.replace(/\./g, '\\.')}$`));
+  await expect(page.locator('.vp-doc h1').first()).toBeVisible();
+  await expect(page.locator('.type-header-row')).toHaveCount(0);
 }
 
 const focusSwitch = (page: Page) => page.getByRole('switch', { name: 'Focus mode' }).locator('visible=true');
@@ -263,11 +279,11 @@ test.describe('focus mode on a desktop', () => {
     await expect(page.locator('.VPNav')).toBeVisible();
   });
 
-  test('on a page that is not a type page the switch keeps focus when it turns focus mode off', async ({ page }) => {
+  test('on a page with no chip row the switch keeps focus when it turns focus mode off', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);
     await focusSwitch(page).click();
-    await page.locator('.type-breadcrumb a').last().click();
+    await goToPageWithoutTypeHeader(page);
     await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
     const control = focusSwitch(page);
     await control.focus();
@@ -280,8 +296,7 @@ test.describe('focus mode on a desktop', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);
     await focusSwitch(page).click();
-    await page.locator('.type-breadcrumb a').last().click();
-    await expect(page).not.toHaveURL(new RegExp(`${QUEUE_PAGE.replace(/\./g, '\\.')}$`));
+    await goToPageWithoutTypeHeader(page);
     await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
     await expect(page.locator('.VPNav')).toBeHidden();
     await expect(focusSwitch(page)).toHaveAttribute('aria-checked', 'true');
