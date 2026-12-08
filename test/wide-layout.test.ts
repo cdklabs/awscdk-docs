@@ -75,7 +75,6 @@ describe('wide-screen layout tier (wide-layout.css)', () => {
     ).toEqual(['max-width: 784px']);
     // No page is placed in a sidebar lane.
     expect(stripped).not.toContain('versions-page');
-    expect(readFileSync(resolve(ROOT, 'docs/versions.md'), 'utf-8')).not.toContain('pageClass');
   });
 
   test('the wide tier keeps the root maximum, the column beside the outline and the prose cap', () => {

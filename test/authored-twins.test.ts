@@ -2,8 +2,14 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'os';
 import { dirname, join, resolve, sep } from 'path';
 import { createMarkdownRenderer } from 'vitepress';
-import { PAGE_REWRITES } from '../docs/.vitepress/page-url.js';
-import { AUTHORED_PAGE_REWRITES, authoredPagePath, authoredTwinFor, isAuthoredSource } from '../src/authored-twins.js';
+import { PAGE_REWRITES, pageSourceExcludes } from '../docs/.vitepress/page-url.js';
+import {
+  AUTHORED_PAGE_REWRITES,
+  AUTHORED_SKIP_DIRS,
+  authoredPagePath,
+  authoredTwinFor,
+  isAuthoredSource,
+} from '../src/authored-twins.js';
 import { generateDocs } from '../src/docgen/index.js';
 import { absoluteDocsUrl, readVersionsData, TRACKED_PACKAGES, VERSION_SNAPSHOT_FILE } from '../src/docgen/versions.js';
 
@@ -45,6 +51,19 @@ describe('which pages have a Markdown twin that docgen does not name itself', ()
     // A name that only starts like a skipped directory is a page.
     expect(isAuthoredSource('v2-migration.md')).toBe(true);
     expect(isAuthoredSource('adr.md')).toBe(true);
+  });
+
+  test('every directory the site does not serve is one docgen writes no twin for', () => {
+    // The site config excludes sources by these patterns. A directory excluded there and not skipped here would
+    // have its pages' Markdown published at a `.md` address with no page beside it.
+    for (const shardBuild of [true, false]) {
+      const excluded = pageSourceExcludes(shardBuild);
+      expect(excluded.length).toBeGreaterThan(0);
+      for (const pattern of excluded) {
+        expect(pattern).toMatch(/^[^/*]+\/\*\*$/);
+        expect(AUTHORED_SKIP_DIRS).toContain(pattern.replace(/\/\*\*$/, ''));
+      }
+    }
   });
 });
 
