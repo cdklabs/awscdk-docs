@@ -1,0 +1,237 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { TOPIC_PAGE, QUEUE_PAGE } from './fixture.js';
+
+const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+const COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
+
+async function open(page: Page, path = QUEUE_PAGE, preview = true) {
+  if (preview) await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
+  await page.goto(path);
+  const accept = page.getByRole('button', { name: 'Accept' });
+  if (await accept.count()) await accept.first().click();
+}
+
+const focusSwitch = (page: Page) => page.getByRole('switch', { name: 'Focus mode' }).locator('visible=true');
+const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
+const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
+const collapsed = (page: Page) => page.evaluate(() => document.documentElement.getAttribute('data-explorer-collapsed'));
+const column = (page: Page) => page.locator('.VPDoc .content-container');
+
+// Breadcrumb, title and chip row: their boxes, which the switch must not change.
+async function headerBoxes(page: Page) {
+  return {
+    breadcrumb: await boxOf(page.locator('.type-breadcrumb')),
+    title: await boxOf(page.locator('.vp-doc h1').first()),
+    chips: await boxOf(page.locator('.type-header-row').first()),
+  };
+}
+
+test.describe('focus mode switch placement', () => {
+  for (const path of [QUEUE_PAGE, TOPIC_PAGE]) {
+    for (const width of [375, 600, 960, 1024, 1280, 1440, 1920]) {
+      test(`${path} at ${width}px: the header keeps its size and does not wrap`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await open(page, path);
+        await expect(focusSwitch(page)).toHaveCount(1);
+        const withSwitch = await headerBoxes(page);
+        // The same page without the switch.
+        await page.evaluate(() => document.querySelectorAll('.focus-mode-row').forEach((row) => row.remove()));
+        const without = await headerBoxes(page);
+        for (const key of ['breadcrumb', 'title', 'chips'] as const) {
+          expect(withSwitch[key].width, `${key} width`).toBe(without[key].width);
+          expect(withSwitch[key].height, `${key} height`).toBe(without[key].height);
+          if (width >= 1280) expect(withSwitch[key], `${key} position`).toEqual(without[key]);
+        }
+      });
+    }
+  }
+
+  test('from 1280px the switch is a 32px row 8px above "On this page"', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    const row = page.locator('.focus-mode-aside');
+    const title = page.locator('.VPDocAsideOutline .outline-title');
+    const rowBox = await boxOf(row);
+    expect(rowBox.height).toBe(40);
+    expect((await boxOf(title)).y).toBe(rowBox.y + 40);
+    await expect(page.locator('.focus-mode-strip')).toBeHidden();
+  });
+
+  test('below 1280px the switch is in a 40px strip under the "On this page" bar', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await open(page);
+    const bar = await boxOf(page.locator('.VPLocalNav'));
+    const strip = await boxOf(page.locator('.focus-mode-strip'));
+    expect(strip.height).toBe(40);
+    expect(strip.y).toBe(bar.y + bar.height);
+    const track = await boxOf(focusSwitch(page).locator('.focus-mode-track'));
+    expect(track.x).toBe(strip.x + 24);
+    expect(track.y + track.height / 2).toBe(strip.y + strip.height / 2 - 0.5);
+  });
+
+  test('the switch is a named 24x16px control with a 44x44px hit area, reachable by Tab and toggled by Space', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    const control = focusSwitch(page);
+    await expect(control).toHaveAttribute('aria-checked', 'false');
+    const track = await boxOf(control.locator('.focus-mode-track'));
+    expect({ width: track.width, height: track.height }).toEqual({ width: 24, height: 16 });
+    const hit = await control.evaluate((el) => {
+      const style = getComputedStyle(el, '::before');
+      return { width: parseFloat(style.width), height: parseFloat(style.height) };
+    });
+    expect(hit.width).toBeGreaterThanOrEqual(44);
+    expect(hit.height).toBeGreaterThanOrEqual(44);
+    for (let presses = 0; presses < 400; presses++) {
+      await page.keyboard.press('Tab');
+      if (await control.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(control).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(control).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+test.describe('focus mode on a desktop', () => {
+  for (const [width, height] of [
+    [1280, 800],
+    [1920, 1080],
+  ]) {
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`${width}x${height} ${scheme}: hides the top bar and the footer, collapses the list, keeps the rest`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        await open(page);
+        await focusSwitch(page).click();
+        await expect(focusSwitch(page)).toHaveAttribute('aria-checked', 'true');
+        await expect(page.locator('.VPNav')).toBeHidden();
+        await expect(page.locator('.site-footer')).toBeHidden();
+        expect(await collapsed(page)).toBe('on');
+        await expect(rail(page)).toBeVisible();
+        await expect(page.locator('.VPDocAsideOutline .outline-title')).toBeVisible();
+        expect(await boxOf(rail(page))).toEqual({ x: 0, y: 0, width: 48, height });
+        expect((await boxOf(rail(page).getByRole('button', { name: 'Services', exact: true }))).y).toBe(8);
+      });
+    }
+  }
+
+  for (const [width, x, columnWidth] of [
+    [1280, 112, 848],
+    [1440, 120, 992],
+    [1920, 360, 992],
+  ]) {
+    test(`at ${width}px the column is ${columnWidth}px wide at x=${x} and running text is at most 784px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page);
+      await focusSwitch(page).click();
+      const box = await boxOf(column(page));
+      expect({ x: box.x, width: box.width }).toEqual({ x, width: columnWidth });
+      const prose = await boxOf(page.locator('.vp-doc > [data-pagefind-body] > p').first());
+      expect(prose.width).toBeLessThanOrEqual(784);
+    });
+  }
+
+  test('a rail view opens the list and pushes the content; Collapse moves it back; focus mode stays on', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    await focusSwitch(page).click();
+    await rail(page).getByRole('button', { name: 'Framework', exact: true }).click();
+    expect(await collapsed(page)).toBeNull();
+    expect((await boxOf(page.locator('.VPSidebar'))).width).toBe(368);
+    const box = await boxOf(column(page));
+    expect({ x: box.x, width: box.width }).toEqual({ x: 432, width: 528 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
+    await expect(focusSwitch(page)).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.VPNav')).toBeHidden();
+
+    await page.locator('button.sidebar-jump-current').click();
+    await expect(page.locator('.locate-flash')).not.toHaveCount(0);
+
+    await rail(page).getByRole('button', { name: 'Collapse sidebar' }).click();
+    expect(await collapsed(page)).toBe('on');
+    expect((await boxOf(column(page))).x).toBe(112);
+  });
+
+  test('turning it off restores the layout, and the list choices made in focus mode are not stored', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    expect(await collapsed(page)).toBeNull();
+    await page.mouse.wheel(0, 1200);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    const scrolled = await page.evaluate(() => window.scrollY);
+    await focusSwitch(page).click();
+    await rail(page).getByRole('button', { name: 'Expand sidebar' }).click();
+    await rail(page).getByRole('button', { name: 'Collapse sidebar' }).click();
+    await focusSwitch(page).click();
+    await expect(page.locator('.VPNav')).toBeVisible();
+    await expect(page.locator('.site-footer')).toBeVisible();
+    expect(await collapsed(page)).toBeNull();
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), COLLAPSED_KEY)).not.toBe('on');
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  });
+
+  test('Ctrl K opens search in focus mode', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    await focusSwitch(page).click();
+    await page.keyboard.press('Control+K');
+    await expect(page.locator('#search-input')).toBeVisible();
+  });
+
+  test('an in-site link keeps it on and a reload turns it off', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    await focusSwitch(page).click();
+    await page.locator('.type-breadcrumb a').last().click();
+    await expect(page).not.toHaveURL(new RegExp(`${QUEUE_PAGE.replace(/\./g, '\\.')}$`));
+    await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+    await expect(page.locator('.VPNav')).toBeHidden();
+    await expect(focusSwitch(page)).toHaveAttribute('aria-checked', 'true');
+    await page.reload();
+    await expect(page.locator('html')).not.toHaveAttribute('data-focus-mode', 'on');
+    await expect(page.locator('.VPNav')).toBeVisible();
+  });
+});
+
+test.describe('focus mode below 960px', () => {
+  test('the Menu button still opens the drawer with focus mode on and off', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 800 });
+    await open(page);
+    const menu = page.locator('.VPLocalNav .menu');
+    for (const on of [false, true]) {
+      if (on) await focusSwitch(page).click();
+      await menu.click();
+      await expect(page.locator('.VPSidebar.open')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    }
+  });
+
+  test('in focus mode the "On this page" bar and the strip move to the top of the window', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await open(page);
+    await focusSwitch(page).click();
+    expect((await boxOf(page.locator('.VPLocalNav'))).y).toBe(0);
+    expect((await boxOf(page.locator('.focus-mode-strip'))).y).toBe(48);
+    expect((await boxOf(page.locator('.focus-mode-strip'))).x).toBe(48);
+  });
+});
+
+test('with the Explorer off focus mode hides the top bar and the footer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, QUEUE_PAGE, false);
+  await focusSwitch(page).click();
+  await expect(page.locator('.VPNav')).toBeHidden();
+  await expect(page.locator('.site-footer')).toBeHidden();
+  await expect(page.locator('.VPSidebar')).toBeVisible();
+});

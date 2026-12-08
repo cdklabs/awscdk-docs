@@ -1,0 +1,24 @@
+# Focus Mode On Type Pages
+
+## Status
+
+Accepted
+
+## Context
+
+On a long type page a reader who only wants to read still sees the top bar, the Explorer list, the outline and the footer. At 1280px with the list open the text column is 528px of 1280px. Collapsing the list to the rail ([collapse ADR](./2026-12-05-explorer-collapse-list-column.md)) leaves the top bar and the footer. Readers arrive from the AWS CDK Developer Guide, which has a "Focus mode" switch, so the same name and behavior are expected here.
+
+## Decision
+
+- **The switch.** A `button` with `role="switch"` and `aria-checked`, named by its visible label "Focus mode": a 24x16px track with a 12px thumb that moves 8px, 8px from a 14px label in the body text color. Off, the track is `--vp-c-text-2` and the thumb `--vp-c-bg`; on, the track is `--vp-c-brand-1`. A transparent `::before` makes the hit area 44px high and at least 44px wide. The focus ring is the one of the Copy Markdown button.
+- **Where it sits.** Type pages show it, and every page shows it while focus mode is on, so a link never leaves a reader without a way back. From 1280px it is a 32px row at the top of the outline column, 8px above "On this page", inside the outline's left line and in line with its entries (the `aside-outline-before` slot). Below 1280px it is a 40px strip under the "On this page" bar, pinned with it, 24px from the content's left edge (the `doc-top` slot). It never shares a row with the page header, so the breadcrumb, title and chip row keep their size, and from 1280px their position.
+- **What it does.** `html[data-focus-mode="on"]` hides `.VPNav` and the site footer and sets `--vp-nav-height` to 0, so the rail, the sidebar, the "On this page" bar and the outline move to the top of the window. The Explorer list collapses to the rail. The content column is at most 992px and running text at most 784px at every width. The column, a 48px gap and the outline are kept within 1344px, so at 1920px the outline stays beside the text at x=1400 instead of at the window's edge.
+- **The Explorer in focus mode.** The rail works as it does today: a view or Expand opens the list and pushes the content, Collapse closes it. These presses are not stored while focus mode is on, and turning focus mode off restores the list to the state it had before. With the Explorer preview off there is no rail and no list to collapse; focus mode then hides only the top bar and the footer, and the tree sidebar stays.
+- **Lifetime.** The state is in memory only: it stays on through in-site navigation and a reload turns it off. Nothing is written to storage and no pre-paint script is needed.
+- **Search.** No search control is added; Ctrl K, ⌘K and `/` work because the hidden top bar stays mounted.
+
+## Consequences
+
+- The collapse ADR's out-of-scope "zen mode that hides the top bar" is now this feature, with the rail and the outline kept.
+- Below 1280px every type page is 40px taller at the top, with focus mode on or off.
+- Out of scope: a text size slider, a keyboard shortcut, and any change to the rail, its buttons or its tooltips.

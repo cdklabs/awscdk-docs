@@ -18,6 +18,7 @@ import ExplorerViewsButton from "./ExplorerViewsButton.vue";
 import { initExplorerPreview } from "./explorer-preview";
 import { installFavoritesSearchBoost } from "./favorites-client";
 import FavoriteStar from "./FavoriteStar.vue";
+import FocusModeSwitch from "./FocusModeSwitch.vue";
 import LanguageTabs from "./LanguageTabs.vue";
 import LanguageToggle from "./LanguageToggle.vue";
 import { installMemberFlash } from "./member-flash";
@@ -50,6 +51,7 @@ import "./nav-controls.css";
 import "./explorer-preview.css";
 import "./filter-settings.css";
 import "./outline.css";
+import "./focus-mode.css";
 import "./home-hero.css";
 import "./home-features.css";
 import "./callouts.css";
@@ -86,6 +88,10 @@ const theme: Theme = {
         ]),
       ],
       "doc-before": () => [h(FavoriteStar), h(CopyMarkdown)],
+      // The Focus mode switch of a type page: a strip under the "On this page" bar below 1280px, and a row above
+      // the outline from 1280px.
+      "doc-top": () => h(FocusModeSwitch, { placement: "strip" }),
+      "aside-outline-before": () => h(FocusModeSwitch, { placement: "aside" }),
       "doc-after": () => h(PageFooterLinks),
       // The generated Service -> Resource -> Kind tree, fetched once. Inert
       // outside the /api/ section.
