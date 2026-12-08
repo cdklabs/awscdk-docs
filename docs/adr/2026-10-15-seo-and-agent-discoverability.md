@@ -219,7 +219,8 @@ writes, but no longer the one hand-written page with a twin. And the twin of
 with a Vue template, so the twin writes that table from the same data
 (`renderVersionsTwin()` in `src/docgen/versions.ts`) under the page's own
 opening text, and a test checks that every value the template reads reaches the
-twin. Every other twin is still a transform of its page.*
+twin. Its date line is the data's own date, not the page's last change. Every
+other twin is still a transform of its page.*
 
 ### llms.txt index
 

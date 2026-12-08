@@ -612,6 +612,10 @@ export function readVersionsData(snapshotFile: string): VersionsData {
  * template, so this is a second renderer of the same data, and a field the page starts to show has to be added
  * here too. `test/authored-twins.test.ts` checks that every value the template reads is in the twin. Every link is
  * absolute, since an agent reading the twin has no site to resolve a relative one against.
+ *
+ * The date is labeled as the date of the data, not as when the page was last updated. The page takes its "Last
+ * updated" date from the build stamp in `<head>` when there is one, which a republisher may rewrite; the twin has
+ * no stamp, so it states the one date it knows.
  */
 export function renderVersionsTwin(intro: string, data: VersionsData, siteUrl: string = docsSiteUrl()): string {
   const base = siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
@@ -627,7 +631,7 @@ export function renderVersionsTwin(intro: string, data: VersionsData, siteUrl: s
     '| --- | --- | --- |',
     ...rows,
     '',
-    `Last updated ${data.generatedAt.slice(0, 10)}. Version information as JSON: ${new URL(VERSIONS_JSON_PATH, base).href}`,
+    `Version data as of ${data.generatedAt.slice(0, 10)}, also as JSON: ${new URL(VERSIONS_JSON_PATH, base).href}`,
     `AWS CDK v1 is end-of-support since ${data.v1EndOfSupport}; its final release shipped shortly after.`,
     '',
   ].join('\n');
