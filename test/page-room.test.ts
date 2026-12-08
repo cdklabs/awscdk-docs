@@ -77,7 +77,11 @@ describe('page layout sized by the room (page-room.css)', () => {
     expect(decls(narrow, '.Layout .VPLocalNav:not(.empty)')).toEqual(['display: block']);
     expect(decls(narrow, '.Layout .VPDoc .aside.aside')).toEqual(['display: none']);
     expect(decls(narrow, '.Layout .VPDoc.has-sidebar .container')).toEqual(['display: block']);
-    expect(decls(narrow, '.Layout .VPDoc .content')).toEqual(['order: 0', 'margin: 0 auto', 'min-width: auto']);
+    // Below 1280px a real window keeps responsive.css's overflow guard on the content column.
+    const responsive = strip(readFileSync(resolve(THEME_DIR, 'responsive.css'), 'utf-8'));
+    const guard = decls(responsive, '.VPDoc .container, .VPDoc .content').find((d) => d.startsWith('min-width'))!;
+    expect(guard).toBe('min-width: 0');
+    expect(decls(narrow, '.Layout .VPDoc .content')).toEqual(['order: 0', 'margin: 0 auto', guard]);
     const stock = atBlocks(localNav, 'media').find((b) => b.condition === '(min-width: 1280px)')!;
     expect(decls(stock.body, '.VPLocalNav')).toEqual(['display: none']);
     const doc = atBlocks(vpdoc, 'media').filter((b) => b.condition === '(min-width: 1280px)');

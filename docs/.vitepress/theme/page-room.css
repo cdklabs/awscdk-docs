@@ -45,7 +45,7 @@ body {
   .Layout .VPDoc .content {
     order: 0;
     margin: 0 auto;
-    min-width: auto;
+    min-width: 0;
   }
 
   /* The versions page content and footer span the whole page (wide-layout.css starts its lane at 1280px). */

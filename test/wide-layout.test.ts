@@ -59,7 +59,7 @@ describe('wide-screen layout tier (wide-layout.css)', () => {
 
   test('the tier starts at 1920px and raises the layout max width to 1920px', () => {
     expect(declarations(stripped, TIER, ':root')).toEqual(['--vp-layout-max-width: 1920px']);
-    // No other breakpoint touches the variable, so below 1920px the stock 1440px holds.
+    // No other rule in wide-layout.css touches the variable; page-room.css restates 1440px for rooms below 1920px.
     expect(stripped.match(/--vp-layout-max-width:/g)).toHaveLength(1);
   });
 

@@ -64,11 +64,11 @@ window instead of narrower, so the room cannot be read from the page at all.
 - With no push the page keeps its media-query layout; `test/e2e/page-room.spec.ts` checks at 375, 1000, 1280, 1500
   and 2200px that turning the container off and restoring `body { width: 100% }` changes no box, and at 375px that
   the sidebar drawer and nav screen open on the window after a 900px scroll.
-- Under a push of `html` margin, `body` margin, `body` padding, or `html` width with margin, the type page and the
-  versions page lay out as a real window as wide as the room, with the Explorer preview off, on, and on and collapsed:
-  the sidebar, content, text column, outline, "On this page" bar and footer boxes are equal relative to the page's left
-  edge. After scrolling 900px the top bar, sidebar and outline stay in place on the window, with a push and, at
-  1280px, without one.
+- With the Explorer preview off, under a push of `html` margin, `body` margin, `body` padding, or `html` width with
+  margin, the type page and the versions page lay out as a real window as wide as the room, and so does the type
+  page at 1580/550 with the preview on, and on and collapsed: the sidebar, content, text column, outline, "On this
+  page" bar and footer boxes are equal relative to the page's left edge. After scrolling 900px the top bar, sidebar
+  and outline stay in place on the window, with a push and, at 1280px, without one.
 - Under a push in a window of 1280px or more, VitePress's "On this page" dropdown now shows, as in a real window of
   the room's width; it is then the reader's way to the outline. The browser spec opens it at 1580/550 and checks that
   its panel matches the real window, that Tab reaches its first link and that Escape closes it.
