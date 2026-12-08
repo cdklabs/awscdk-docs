@@ -1277,8 +1277,9 @@ watch(activePath, (next, prev) => {
       </ul>
     </nav>
     <!-- The Related view's one line in place of its rows: nothing related to the type, no type on the page, the
-         rows still loading or not loaded, or every row hidden by the Filter settings, which the button opens. -->
-    <p v-if="relatedLine" class="api-sidebar-status related-line">{{ relatedLine }}</p>
+         rows still loading or not loaded, or every row hidden by the Filter settings, which the button opens. A
+         status line like `No matching entries`, so it takes that line's style. -->
+    <p v-if="relatedLine" class="api-sidebar-status related-line" role="status">{{ relatedLine }}</p>
     <p
       v-else-if="relatedView && status === 'ready' && relatedState.status === 'failed'"
       class="api-sidebar-status related-line"
@@ -1287,7 +1288,7 @@ watch(activePath, (next, prev) => {
       Could not load this list.
       <button type="button" class="api-sidebar-retry" @click="loadRelated">Try again</button>
     </p>
-    <p v-else-if="relatedAllHidden > 0" class="api-sidebar-status related-line">
+    <p v-else-if="relatedAllHidden > 0" class="api-sidebar-status related-line" role="status">
       <button type="button" class="filter-status-hidden" @click="openFilterSettings(true)">
         {{ relatedAllHidden }} hidden by filter settings
       </button>
