@@ -937,7 +937,9 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 /* Below 400px of viewport height the drawer's rail buttons shrink from 56px to 46px (the 20px glyph, 2px gap and 14px
    label still fit, and the target stays over 44px), and the divider under Favorites keeps 4px above and below it
    instead of 8px, so the four views of the phone drawer fit in 213px without scrolling. The desktop rail's 40px
-   buttons need no such step; its divider takes the same 4px, so the rail fits down to 314px of viewport height. */
+   buttons need no such step; its divider takes the same 4px, so the rail fits down to 314px of viewport height.
+   The drawer's step keeps `max-height: 399px` on purpose: every browser reads it, and between 399px and 400px the
+   drawer stays in its tall state, whose 261px fit there. */
 @media (max-height: 399px) and (max-width: 959px) {
   .explorer-rail-button {
     height: 46px;
@@ -950,7 +952,9 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 
 /* The desktop divider's margin: with the rail's 4px gap it keeps 8px above and below from 400px of viewport height
    and 4px under it. The two conditions exclude each other and meet at 400px with no height between them, so
-   neither rule depends on its place in this file and a fractional height (browser zoom) matches one of them. */
+   neither rule depends on its place in this file and a fractional height (browser zoom) matches one of them. A
+   browser without range queries reads neither and keeps the drawer's 6px margin: the divider then has 10px above
+   and below at every height, and the rail needs 262px. */
 @media (height >= 400px) and (min-width: 960px) {
   .explorer-rail-divider {
     margin: 4px 0;

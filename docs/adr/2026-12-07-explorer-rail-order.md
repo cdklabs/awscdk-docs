@@ -4,8 +4,10 @@
 
 Accepted. Supersedes the order of the rail's views in
 [Explorer preview rail](./2026-11-26-explorer-preview-rail.md),
-[Services view](./2026-11-28-explorer-services-view.md), [Packages view](./2026-12-03-explorer-packages-view.md)
-and [remove the API view](./2026-12-03-explorer-remove-api-view.md), and the heights and positions the rail needs
+[Services view](./2026-11-28-explorer-services-view.md),
+[Framework view](./2026-11-30-explorer-framework-view.md),
+[Packages view](./2026-12-03-explorer-packages-view.md) and
+[remove the API view](./2026-12-03-explorer-remove-api-view.md), and the heights and positions the rail needs
 in [Packages view](./2026-12-03-explorer-packages-view.md),
 [remove the API view](./2026-12-03-explorer-remove-api-view.md),
 [collapse the list column](./2026-12-05-explorer-collapse-list-column.md) and
@@ -41,7 +43,10 @@ told the reader's own list apart from the three views that browse the library.
   on both rails. In the drawer the four 46px buttons and the divider then need 213px, so they still fit a
   384 x 216 viewport (a 1920 x 1080 screen at 500% zoom) without scrolling. The desktop rail needs 258px
   from 400px of height and 250px below it, so it fits down to 314px of viewport height and scrolls below
-  that.
+  that. The desktop margins are set by two range media queries that meet at 400px (`height >= 400px`,
+  `height < 400px`), so a fractional height matches one of them. A browser without range queries reads
+  neither: its desktop divider keeps the drawer's margin, 10px above and below, and its rail needs 262px at
+  every height. The drawer's step uses `max-height: 399px`, which every browser reads.
 - **Keyboard.** Tab follows the screen: Favorites, Services, Framework, Packages, then the toggle. In the
   drawer Tab wraps from Packages to Favorites and Shift+Tab the other way.
 - **No badges.** No rail button shows a badge or a count, in any view and with or without a typed filter.
