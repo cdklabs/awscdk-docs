@@ -52,6 +52,10 @@ our custom layer:
   pills (Copy Markdown, its ▾ and the star) keep their 32px painted box and
   reach 44px tall through the same kind of overlay; ▾ and the star are 32px
   wide (see the [type page header ADR](./2026-11-26-type-page-header-chip-row.md)).
+  *Later: the star and the Copy Markdown split button have no 44x44px box of
+  their own any more. Every page with the page frame has them as those pills in
+  its header row, 32px painted and 44px tall through the overlay; see
+  [shared page frame](./2026-12-08-shared-page-frame.md).*
   The rows of the Explorer's Services view are drawer rows too and take the
   44px height (see the [Services view ADR](./2026-11-28-explorer-services-view.md));
 - a full-width Pagefind dialog below 768px with a 16px input font size to stop
@@ -393,6 +397,11 @@ stock width or derived from one: 1440px is the stock layout max, 992px the stock
 no-sidebar container at 960px, 784px the stock no-sidebar content at 1440px, and
 1056px is 992px plus the column's own padding.
 
+*Later: a page without a sidebar has the 1440px container, 1056px content, 992px
+column and 784px prose caps from 960px, not only in this tier, so its prose is
+no longer 720px at the 1440px tier; see
+[shared page frame](./2026-12-08-shared-page-frame.md).*
+
 The sidebar keeps `--vp-sidebar-width` (320px) and the outline its 256px. Every
 rule that centers on the layout width — the stock `VPContent`, `VPSidebar`,
 `VPNavBar` and `VPLocalNav` 1440px tiers, the nav mirror above and the footer
@@ -442,6 +451,13 @@ scroll inside the versions table or on the document, and at 960px `/versions`
 keeps its stock 896px container.
 `test/e2e/nav-controls.spec.ts` runs its page-independence check at 1920 and
 2560px as well.
+
+*Later: the checks of the `/versions` lane and of its 896px container at 960px
+are replaced by checks of the page frame's widths. At each of those widths the
+spec expects `/versions` centered in the window, with a column of 832px at
+960px, 896px at 1280px and 992px from 1440px, prose of at most 784px, and still
+no scroll inside the versions table or on the document; see
+[shared page frame](./2026-12-08-shared-page-frame.md).*
 
 ## Consequences
 
