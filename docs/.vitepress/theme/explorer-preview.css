@@ -312,8 +312,8 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* The divider under Favorites: the same line as the one above the collapse toggle. A border, not a background, so
-   forced colors keep it. In the drawer it is 48px wide, 12px short of each edge of the rail, and with the rail's 2px
-   gap its 6px margins leave 8px above and below it. */
+   forced colors keep it. In the drawer it is 48px wide and centered on the buttons, 11.5px from the rail's left edge
+   and from its 1px right border; with the rail's 2px gap its 6px margins leave 8px above and below it. */
 .explorer-rail-divider {
   flex: none;
   width: 48px;

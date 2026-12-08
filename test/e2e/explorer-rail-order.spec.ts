@@ -145,6 +145,15 @@ test.describe('explorer rail order from 960px', () => {
     expect((await boxOf(view(page, 'Services'))).y).toBe(129);
   });
 
+  test('hovering Favorites shows its name in a tooltip, with the divider after it', async ({ page }) => {
+    await open(page);
+    await view(page, 'Favorites').hover();
+    const tip = page.locator('.explorer-rail-tooltip:popover-open');
+    await expect(tip).toHaveText('Favorites');
+    // The tooltip sits between the button and the divider in the markup.
+    expect(await tip.evaluate((el) => el.nextElementSibling?.className)).toBe('explorer-rail-divider');
+  });
+
   test('Tab goes Favorites, Services, Framework, Packages, Collapse, and never stops on the divider', async ({
     page,
   }) => {

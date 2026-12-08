@@ -427,7 +427,7 @@ test.describe('explorer rail from 960px: icons only', () => {
   });
 
   test('a focus tooltip sits beside a button that focus scrolled into view', async ({ page }) => {
-    // The rail is 236px high here and needs 245px, so the toggle starts partly below its edge.
+    // The rail is 236px high here and needs 250px, so the toggle starts partly below its edge.
     await page.setViewportSize({ width: 1280, height: 300 });
     await open(page);
     expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
