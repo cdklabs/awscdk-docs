@@ -1,14 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE } from './fixture.js';
+import { CONSTRUCT_PAGE, QUEUE_PAGE } from './fixture.js';
 
 // The inline scripts in every page's <head> re-apply stored choices before first paint. With every script bundle
 // blocked the app never starts, so whatever is on <html> here can only have come from those inline scripts.
-async function openWithoutBundles(page: Page, stored: Record<string, string>): Promise<void> {
+async function openWithoutBundles(page: Page, stored: Record<string, string>, path = QUEUE_PAGE): Promise<void> {
   await page.route('**/*.js', (route) => route.abort());
   await page.addInitScript((entries) => {
     for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
   }, stored);
-  await page.goto(QUEUE_PAGE);
+  await page.goto(path);
 }
 
 test.describe('pre-paint head scripts', () => {
@@ -28,13 +28,15 @@ test.describe('pre-paint head scripts', () => {
     await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
   });
 
-  test('stored Spacious opens every member fold-out', async ({ page }) => {
-    await openWithoutBundles(page, { 'cdk-docs-density': 'spacious' });
-    await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
-    const foldouts = page.locator('details.member-disclosure');
-    expect(await foldouts.count()).toBeGreaterThan(0);
-    expect(await foldouts.evaluateAll((els) => els.filter((el) => !(el as HTMLDetailsElement).open).length)).toBe(0);
-  });
+  for (const [foldout, path] of [['details.member-disclosure', QUEUE_PAGE], ['details.chain-more', CONSTRUCT_PAGE]]) {
+    test(`stored Spacious opens every ${foldout}`, async ({ page }) => {
+      await openWithoutBundles(page, { 'cdk-docs-density': 'spacious' }, path);
+      await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
+      const foldouts = page.locator(foldout);
+      expect(await foldouts.count()).toBeGreaterThan(0);
+      expect(await foldouts.evaluateAll((els) => els.filter((el) => !(el as HTMLDetailsElement).open).length)).toBe(0);
+    });
+  }
 
   test('a stored collapsed Explorer list sets data-explorer-collapsed', async ({ page }) => {
     await openWithoutBundles(page, {
@@ -53,6 +55,7 @@ test.describe('pre-paint head scripts', () => {
       'cdk-docs-density': 'cozy',
       'cdk-docs-explorer-preview': 'on',
       'cdk-docs-explorer-view': 'api',
+      'cdk-docs-explorer-collapsed': 'true',
     });
     const html = page.locator('html');
     await expect(html).toHaveAttribute('data-explorer-view', 'services');
