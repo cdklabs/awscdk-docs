@@ -99,6 +99,9 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::befo
 .glyph-packages {
   --glyph: url("lucide-static/icons/box.svg");
 }
+.glyph-related {
+  --glyph: url("lucide-static/icons/waypoints.svg");
+}
 .glyph-panel-left-close {
   --glyph: url("lucide-static/icons/panel-left-close.svg");
 }

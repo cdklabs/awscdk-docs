@@ -30,6 +30,10 @@ import {
   withFilterSettings,
 } from "./api-sidebar";
 import { buildPackageSidebar, decodePackageModules } from "./api-sidebar-package";
+import { hasRelatedRows, RELATED_KEY_PREFIX, relatedViewTree } from "./api-sidebar-related";
+import { relatedAsset, type RelatedPage } from "../../../src/related-rows";
+import { moduleOf, rowPageId } from "../../../src/sidebar-rows";
+import { relatedEnterTarget } from "./related-state";
 import { API_ROOT } from "../../../src/site-routes";
 import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from "../../../src/framework-view";
 import { splitTerms, termRank } from "./filterSymbols";
@@ -37,7 +41,7 @@ import { pageHref } from "./page-href";
 import { activeLanguage, initLanguageState } from "./language-state";
 import { initNavStyle, navStyle, styleStorageKey, type NavStyle } from "./nav-style";
 import { explorerPreview, explorerView, setExplorerView } from "./explorer-preview";
-import { filterResultStatus, filterSettings, initFilterSettings } from "./explorer-filter-settings";
+import { filterResultStatus, filterSettings, initFilterSettings, openFilterSettings } from "./explorer-filter-settings";
 import { filterWords, moreResults } from "./explorer-filter-results";
 import { sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
 import { jumpToCurrentRequest, jumpToCurrentSwitchNote, SHOWN_IN_PACKAGES } from "./sidebar-jump";
@@ -172,13 +176,68 @@ const packagesView = computed(
 const packagesTree = computed(() =>
   packagesView.value ? listUnderSettings(packagesViewTree(listSource(), filtering.value)) : [],
 );
-// The Services, Framework and Packages views are the Explorer's list views:
+// The Explorer preview's Related view: the types related to the page the reader is on, in three groups
+// (api-sidebar-related.ts). Its rows come from one file per module, fetched when a page of that module is first
+// shown in the view, so a reader who never opens the view loads none of it.
+const relatedView = computed(
+  () => mounted.value && explorerPreview.value === "on" && explorerView.value === "related",
+);
+const relatedFiles = new Map<string, Record<string, RelatedPage>>();
+// The page the view is on: its id, whether its module's file is here, and its entry (absent for a page that is
+// not a class, interface or struct).
+const relatedState = shallowRef<{ id: string; status: "loading" | "failed" | "ready"; page?: RelatedPage }>({
+  id: "",
+  status: "loading",
+});
+function relatedModule(id: string): string | undefined {
+  const modules = new Set<string>();
+  for (const root of serviceTree.value) {
+    for (const section of root.items ?? []) for (const module of section.modules ?? []) modules.add(module);
+  }
+  return moduleOf(id, modules);
+}
+function loadRelated() {
+  if (!relatedView.value || status.value !== "ready") return;
+  const id = rowPageId(activePath.value);
+  const module = relatedModule(id);
+  const here = module === undefined ? {} : relatedFiles.get(module);
+  if (here) {
+    relatedState.value = { id, status: "ready", page: here[id] };
+    return;
+  }
+  relatedState.value = { id, status: "loading" };
+  const current = () => relatedView.value && rowPageId(activePath.value) === id;
+  fetch(withBase(relatedAsset(module!)))
+    .then((response) => {
+      // A module with no class, interface or struct page has no file.
+      if (response.status === 404) return {};
+      if (!response.ok) throw new Error(`related types: ${response.status}`);
+      return response.json() as Promise<Record<string, RelatedPage>>;
+    })
+    .then(
+      (pages) => {
+        relatedFiles.set(module!, pages);
+        if (current()) relatedState.value = { id, status: "ready", page: pages[id] };
+      },
+      () => {
+        if (current()) relatedState.value = { id, status: "failed" };
+      },
+    );
+}
+const relatedResult = computed(() => {
+  const page = relatedState.value.page;
+  return relatedView.value && page ? relatedViewTree(page, filterSettings.value, sidebarFilterQuery.value) : undefined;
+});
+// The Services, Framework, Packages and Related views are the Explorer's list views:
 // counts on their rows, the parts and the sub-headings they share.
-const listView = computed(() => servicesView.value || frameworkView.value || packagesView.value);
+const listView = computed(
+  () => servicesView.value || frameworkView.value || packagesView.value || relatedView.value,
+);
 const tree = computed(() => {
   if (servicesView.value) return servicesTree.value;
   if (frameworkView.value) return frameworkTree.value;
   if (packagesView.value) return packagesTree.value;
+  if (relatedView.value) return relatedResult.value?.nodes ?? [];
   return navStyle.value === "package" ? packageTree.value : serviceTree.value;
 });
 // The style whose open set and stores the showing tree uses. The Services
@@ -207,6 +266,7 @@ const navLabel = computed(() => {
   if (servicesView.value) return "Services";
   if (frameworkView.value) return "Framework";
   if (packagesView.value) return "Packages";
+  if (relatedView.value) return "Related";
   return "API reference navigation";
 });
 
@@ -238,10 +298,12 @@ const scrollMemories = {
 const servicesScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:services`);
 const frameworkScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:framework`);
 const packagesScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:packages`);
+const relatedScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:related`);
 const scrollMemory = computed(() => {
   if (servicesView.value) return servicesScrollMemory;
   if (frameworkView.value) return frameworkScrollMemory;
   if (packagesView.value) return packagesScrollMemory;
+  if (relatedView.value) return relatedScrollMemory;
   return scrollMemories[navStyle.value];
 });
 let scrollContainer: HTMLElement | null = null;
@@ -484,18 +546,68 @@ const filterChunksSettled = computed(() => {
     );
   return !pending(tree);
 });
+// What the Related view found for the filter text; the view is not ranked, and its rows are all here.
+const relatedFiltered = computed(() => (filtering.value ? relatedResult.value : undefined));
 watch(
-  [rankedList, morePackageResults, filterChunksSettled],
-  ([ranked, more, settled]) => {
-    filterResultStatus.value = ranked ? { shown: ranked.shown, hidden: ranked.hidden, more, settled } : undefined;
+  [rankedList, morePackageResults, filterChunksSettled, relatedFiltered],
+  ([ranked, more, settled, related]) => {
+    if (related) filterResultStatus.value = { shown: related.shown, hidden: related.hidden, more: 0, settled: true };
+    else filterResultStatus.value = ranked ? { shown: ranked.shown, hidden: ranked.hidden, more, settled } : undefined;
   },
   { immediate: true },
 );
 // Every match is one the Filter settings hide: the status line under the filter box speaks for the list then.
-const settingsHideAll = computed(
-  () => rankedList.value !== undefined && rankedList.value.shown === 0 && rankedList.value.hidden > 0,
+const settingsHideAll = computed(() => {
+  const result = relatedFiltered.value ?? rankedList.value;
+  return result !== undefined && result.shown === 0 && result.hidden > 0;
+});
+// The name a link has in a tree.
+function rowName(nodes: readonly ApiSidebarNode[], link: string): string | undefined {
+  for (const node of nodes) {
+    if (node.link === link) return node.label ?? node.text;
+    const name = rowName(node.items ?? [], link);
+    if (name !== undefined) return name;
+  }
+  return undefined;
+}
+// Enter in the filter box opens the Related view's first match in view order.
+watch(
+  relatedFiltered,
+  (related) => {
+    const link = related?.links[0];
+    const name = link === undefined ? undefined : rowName(related!.nodes, link);
+    relatedEnterTarget.value = link !== undefined && name !== undefined ? { name, link } : undefined;
+  },
+  { immediate: true },
 );
+// The Related view's folds: every group starts open and a group's sub-headings while it holds few rows, with the
+// reader's stored choices on top. The keys name a group and not a page, so the open set is rebuilt for each page.
+watch(
+  () => (filtering.value ? undefined : relatedResult.value?.defaults),
+  (defaults) => {
+    if (!defaults) return;
+    const stored = collapseMemories.service.entries().filter(([key]) => key.startsWith(RELATED_KEY_PREFIX));
+    const next = new Set([...expandedByStyle.value.service].filter((key) => !key.startsWith(RELATED_KEY_PREFIX)));
+    for (const key of effectiveExpanded(defaults, stored)) next.add(key);
+    expandedByStyle.value = { ...expandedByStyle.value, service: next };
+  },
+);
+// The one line the Related view shows in place of its rows.
+const relatedLine = computed(() => {
+  if (!relatedView.value || status.value !== "ready" || filtering.value) return "";
+  const { status: loaded, page } = relatedState.value;
+  if (loaded === "loading") return "Loading…";
+  if (loaded === "failed") return "";
+  if (!page) return "Open a type to see what's related.";
+  return hasRelatedRows(page) ? "" : `Nothing related to ${page.name}.`;
+});
+// The page has related rows and the Filter settings hide every one: how many.
+const relatedAllHidden = computed(() => {
+  const result = relatedResult.value;
+  return !filtering.value && result && result.shown === 0 ? result.hidden : 0;
+});
 const displayTree = computed(() => {
+  if (relatedView.value) return filtering.value && relatedResult.value?.shown === 0 ? [] : tree.value;
   if (rankedList.value) return rankedList.value.nodes;
   return filtering.value
     ? filterSidebarTree(
@@ -732,6 +844,8 @@ function initStyle(style: NavStyle) {
     const framework = frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
     for (const key of retainedGroupKeys(framework, stored)) live.add(key);
     for (const key of retainedGroupKeys(packagesViewTree(serviceTree.value), stored)) live.add(key);
+    // The Related view's keys name its groups, which no tree here lists.
+    for (const key of stored) if (key.startsWith(RELATED_KEY_PREFIX)) live.add(key);
   }
   memory.prune(live);
   expandedByStyle.value = {
@@ -761,6 +875,7 @@ function ensureLoaded() {
       // A query typed while the skeleton was in flight is already filtering.
       if (filtering.value) loadFilterChunks();
       if (frameworkView.value) loadFrameworkChunks();
+      loadRelated();
       syncActive();
       loadOpenChunks();
       revealOnLoad();
@@ -893,7 +1008,7 @@ function toggle(key: string) {
 // any chunk they still miss. The Services view, the Framework view and the API
 // view share the service style, so a switch between them reveals the page and
 // loads what the open groups need without re-initializing the store.
-watch([navStyle, servicesView, frameworkView, packagesView], () => {
+watch([navStyle, servicesView, frameworkView, packagesView, relatedView], () => {
   // Folds made while filtering belong to the tree they were made in, as does the note about a row it pruned.
   filterCollapsed.value = new Set();
   resetFilterNote();
@@ -901,6 +1016,7 @@ watch([navStyle, servicesView, frameworkView, packagesView], () => {
   if (styleKey.value === "package") ensurePackageTree();
   initStyle(styleKey.value);
   if (frameworkView.value) loadFrameworkChunks();
+  loadRelated();
   // A switch mid-filter: the new view's filtered tree needs its chunks.
   if (filtering.value) loadFilterChunks();
   syncActive();
@@ -930,7 +1046,9 @@ provide("apiSidebar", {
   watchHeading,
   unwatchHeading,
   filtering,
-  markWords: computed(() => (rankedList.value ? filterWords(sidebarFilterQuery.value) : [])),
+  markWords: computed(() =>
+    rankedList.value || relatedFiltered.value ? filterWords(sidebarFilterQuery.value) : [],
+  ),
   filterCollapsed,
   displayLang: activeLanguage,
   sticky,
@@ -938,6 +1056,7 @@ provide("apiSidebar", {
   servicesView,
   frameworkView,
   packagesView,
+  relatedView,
   failedChunks,
   retryFrameworkChunks: () => loadFrameworkChunks(true),
   retryChunk,
@@ -1085,6 +1204,7 @@ watch(activePath, (next, prev) => {
     loadActiveChunk().then(syncActive);
     // A Framework chunk whose fetch failed gets another try on the next page.
     if (frameworkView.value) loadFrameworkChunks();
+    loadRelated();
   }
   nextTick(() => {
     const container = findScrollContainer();
@@ -1110,6 +1230,7 @@ watch(activePath, (next, prev) => {
       'services-view': servicesView,
       'framework-view': frameworkView,
       'packages-view': packagesView,
+      'related-view': relatedView,
       'list-view': listView,
       filtering,
     }"
@@ -1140,7 +1261,11 @@ watch(activePath, (next, prev) => {
          depth they have under the preview-off tree's Services heading, so their rows
          indent as they do there. The Framework view's roots are its library
          headings, whose rows sit one level in, at the depth of a service's. -->
-    <nav v-if="status === 'ready' && (!filtering || displayTree.length > 0)" class="api-sidebar-nav" :aria-label="navLabel">
+    <nav
+      v-if="status === 'ready' && ((!filtering && !relatedView) || displayTree.length > 0)"
+      class="api-sidebar-nav"
+      :aria-label="navLabel"
+    >
       <ul class="api-sidebar-list">
         <ApiSidebarItem
           v-for="node in displayTree"
@@ -1151,6 +1276,22 @@ watch(activePath, (next, prev) => {
         />
       </ul>
     </nav>
+    <!-- The Related view's one line in place of its rows: nothing related to the type, no type on the page, the
+         rows still loading or not loaded, or every row hidden by the Filter settings, which the button opens. -->
+    <p v-if="relatedLine" class="api-sidebar-status related-line">{{ relatedLine }}</p>
+    <p
+      v-else-if="relatedView && status === 'ready' && relatedState.status === 'failed'"
+      class="api-sidebar-status related-line"
+      role="status"
+    >
+      Could not load this list.
+      <button type="button" class="api-sidebar-retry" @click="loadRelated">Try again</button>
+    </p>
+    <p v-else-if="relatedAllHidden > 0" class="api-sidebar-status related-line">
+      <button type="button" class="filter-status-hidden" @click="openFilterSettings(true)">
+        {{ relatedAllHidden }} hidden by filter settings
+      </button>
+    </p>
     <!-- The end line: the same text has more results in Packages. Pressing it shows them there. -->
     <div v-if="status === 'ready' && morePackageResults > 0" class="filter-end-line">
       <button type="button" class="filter-end-line-button" @click="showInPackages">

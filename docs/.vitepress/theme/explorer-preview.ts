@@ -2,13 +2,14 @@
 //
 // The preview is an opt-in sidebar variant: a view rail at the sidebar's left edge with a Services view (one
 // A to Z list of AWS services), a Framework view (the CDK's own framework types and modules), a Packages view
-// (every documented package with its modules) and a Favorites view. The preview-off tree stays as it is.
+// (every documented package with its modules), a Related view (the types related to the page a reader is on) and a
+// Favorites view. The preview-off tree stays as it is.
 // The top-bar gear stays. Every CSS rule that changes the preview-off layout keys on the attributes below on <html>,
 // and the components read the `explorerPreview` ref, so a reader who never opts in sees only the switch itself:
 //
 // - `data-explorer-preview="on"` is present only while the preview is on.
-// - `data-explorer-view="services" | "framework" | "packages" | "favorites"` is present only while the
-//   preview is on.
+// - `data-explorer-view="services" | "framework" | "packages" | "related" | "favorites"` is present only while
+//   the preview is on.
 // - `data-explorer-collapsed="on"` is present only while the preview is on and the reader collapsed the list
 //   column to the rail. Expanded is the absence of the attribute.
 //
@@ -18,7 +19,7 @@
 import { ref } from 'vue';
 
 export type ExplorerPreview = 'on' | 'off';
-export type ExplorerView = 'services' | 'framework' | 'packages' | 'favorites';
+export type ExplorerView = 'services' | 'framework' | 'packages' | 'related' | 'favorites';
 
 /**
  * The views in rail order, each with the text and the glyph class the rail and the phone Views button show. The
@@ -30,6 +31,7 @@ export const EXPLORER_VIEWS: readonly { readonly value: ExplorerView; readonly l
   { value: 'services', label: 'Services', glyph: 'glyph-services' },
   { value: 'framework', label: 'Framework', glyph: 'glyph-framework' },
   { value: 'packages', label: 'Packages', glyph: 'glyph-packages' },
+  { value: 'related', label: 'Related', glyph: 'glyph-related' },
 ];
 
 /** localStorage key holding the switch; also hard-coded in config.mts's bootstrap script. */

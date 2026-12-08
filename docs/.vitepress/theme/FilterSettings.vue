@@ -16,6 +16,7 @@ import {
   setFilterSettings,
 } from "./explorer-filter-settings";
 import { swallowEscapeRelease } from "./escape-release";
+import { explorerView } from "./explorer-preview";
 
 const CONSTRUCTS: readonly { value: ConstructsSetting; label: string; sub: string }[] = [
   { value: "all", label: "Show all", sub: "Every L1 and L2 construct" },
@@ -27,6 +28,9 @@ const ROWS: readonly { key: "deprecated" | "experimental" | "helperTypes"; label
   { key: "experimental", label: "Show experimental", sub: "Rows tagged Preview" },
   { key: "helperTypes", label: "Show helper types", sub: "Structs, interfaces, enums, property types" },
 ];
+
+// Show helper types hides no row of the Related view, so its row is not in the menu while that view is open.
+const rows = computed(() => ROWS.filter((row) => row.key !== "helperTypes" || explorerView.value !== "related"));
 
 initFilterSettings();
 
@@ -212,7 +216,7 @@ onBeforeUnmount(() => {
         <hr class="filter-settings-separator" />
         <fieldset class="filter-settings-group">
           <legend class="filter-settings-legend">Rows</legend>
-          <label v-for="option in ROWS" :key="option.key" class="filter-settings-option">
+          <label v-for="option in rows" :key="option.key" class="filter-settings-option">
             <input
               class="filter-settings-checkbox"
               type="checkbox"

@@ -846,6 +846,13 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   color: var(--explorer-sub);
 }
 
+/* A Related row whose name another row beside it shares: its namespace after the name, in the secondary color. */
+.api-sidebar-note {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--explorer-sub);
+}
+
 /*
  * Packages view. A package heading is not a control: the package id in bold, the count at the right,
  * pinned under the header block while its package scrolls (its `<li>` is the containing block, so the next heading

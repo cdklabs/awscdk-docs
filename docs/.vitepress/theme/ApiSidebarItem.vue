@@ -40,8 +40,10 @@ interface ApiSidebarContext {
   servicesView: Ref<boolean>;
   /** True while the Explorer's Framework view is showing. */
   frameworkView: Ref<boolean>;
-  /** True while the Explorer's Packages view is showing. Only the three list views render counts. */
+  /** True while the Explorer's Packages view is showing. */
   packagesView: Ref<boolean>;
+  /** True while the Explorer's Related view is showing. Only the four list views render counts. */
+  relatedView: Ref<boolean>;
   /**
    * Chunk files whose last fetch failed; a fold row kept closed by the filter, a library heading of the Framework
    * view, a package heading of the Packages view waiting for its own rows, or an open Packages module row says so
@@ -87,8 +89,11 @@ const isGroup = computed(
 // Packages view those are every listed row, an Overview and a `Type index` row
 // included, so the count equals what is listed under it.
 const count = computed(() => {
-  const listView = ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value;
+  const listView =
+    ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value || ctx.relatedView.value;
   if (!listView || props.node.count === undefined) return undefined;
+  // A fold row of the Related view: the view counts its type rows itself, the matches while filtering.
+  if (props.node.key !== undefined) return props.node.count;
   if (ctx.filtering.value && (props.node.packageHeading || props.node.packageModule)) {
     // No count until every row it would count is here, as for a service still in flight. The matches are every
     // listed row, an Overview included, so `N matches` equals what is listed under it.
@@ -110,12 +115,13 @@ const count = computed(() => {
 // visible text. Part sub-headings are not controls and keep their text.
 const countNoun = computed(() => {
   if (count.value === undefined || props.node.part) return undefined;
+  if (props.node.key !== undefined && ctx.filtering.value) return count.value === 1 ? " match" : " matches";
   if (props.node.kindGroup || props.node.moduleRow) return count.value === 1 ? " type" : " types";
   if (ctx.filtering.value) return count.value === 1 ? " match" : " matches";
   if (props.node.typeCount || props.node.packageHeading) return count.value === 1 ? " type" : " types";
   return count.value === 1 ? " construct" : " constructs";
 });
-const key = computed(() => groupKey(props.parentKey, props.node.text));
+const key = computed(() => props.node.key ?? groupKey(props.parentKey, props.node.text));
 // The id a library or package heading's list is named by (`aria-labelledby`); one per package, so it is unique on
 // the page.
 const libraryId = computed(() => {
@@ -238,7 +244,9 @@ const canonicalName = computed(() =>
 // The list views tag a row the filter settings concern: `Filtered out` on the current page's row they would hide,
 // else `Deprecated` or `Preview`. The tag is hidden from assistive tech and its word ends the accessible name.
 const rowTag = computed(() => {
-  if (isGroup.value || !(ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value)) return undefined;
+  const listView =
+    ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value || ctx.relatedView.value;
+  if (isGroup.value || !listView) return undefined;
   if (props.node.filteredOut) return "Filtered out";
   if (props.node.stability === "deprecated") return "Deprecated";
   if (props.node.stability === "experimental") return "Preview";
@@ -726,6 +734,7 @@ onBeforeUnmount(() => {
         ><template v-for="(piece, index) in marked" :key="index"
           ><mark v-if="piece.mark" class="api-sidebar-mark">{{ piece.text }}</mark
           ><template v-else>{{ piece.text }}</template></template
+        ><span v-if="node.note" class="api-sidebar-note">{{ node.note }}</span
         ><span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
       ><span v-if="countNoun !== undefined" class="api-sidebar-count"
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span

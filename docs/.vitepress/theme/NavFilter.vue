@@ -10,6 +10,7 @@ import { apiSidebarAsset } from "./api-sidebar";
 import { explorerPreview, explorerView } from "./explorer-preview";
 import FilterSettings from "./FilterSettings.vue";
 import { filterResultStatus, openFilterSettings } from "./explorer-filter-settings";
+import { relatedEnterTarget } from "./related-state";
 import { filterHistory, type HistoryNav, stepHistory } from "./filter-history";
 import { filterSymbols, type SymbolEntry } from "./filterSymbols";
 import { pageHref } from "./page-href";
@@ -116,7 +117,14 @@ const showsFilterSettings = computed(
   () =>
     mounted.value &&
     explorerPreview.value === "on" &&
-    (explorerView.value === "services" || explorerView.value === "framework" || explorerView.value === "packages"),
+    (explorerView.value === "services" ||
+      explorerView.value === "framework" ||
+      explorerView.value === "packages" ||
+      explorerView.value === "related"),
+);
+// The Related view lists its own matches in view order, and Enter opens the first of them.
+const relatedOpen = computed(
+  () => mounted.value && explorerPreview.value === "on" && explorerView.value === "related",
 );
 const symbols = ref<SymbolEntry[]>([]);
 const inputEl = ref<HTMLInputElement | null>(null);
@@ -154,9 +162,10 @@ function load(): Promise<void> {
   return loadPromise;
 }
 
-const best = computed(() =>
-  isFilterActive(query.value) ? filterSymbols(symbols.value, query.value, 1)[0] : undefined,
-);
+const best = computed(() => {
+  if (!isFilterActive(query.value)) return undefined;
+  return relatedOpen.value ? relatedEnterTarget.value : filterSymbols(symbols.value, query.value, 1)[0];
+});
 
 function clear() {
   query.value = "";
@@ -192,11 +201,11 @@ async function onEnter() {
   if (!isFilterActive(pressed)) {
     return;
   }
-  await load();
+  if (!relatedOpen.value) await load();
   if (query.value !== pressed) {
     return;
   }
-  const target = filterSymbols(symbols.value, pressed, 1)[0];
+  const target = relatedOpen.value ? relatedEnterTarget.value : filterSymbols(symbols.value, pressed, 1)[0];
   if (target) {
     record(pressed);
     // Activated from the hint button, the focused element unmounts with the hint: hold focus on the input while the
