@@ -470,6 +470,7 @@ keeps its stock 896px container.
   restated as a literal in the badge and Settings trigger. The search trigger's
   rendered height is measured in `test/e2e/nav-controls.spec.ts`, and
   `test/e2e/code-theme.spec.ts` checks that the Settings trigger matches it.
+  No test measures the version badge's height.
 - `/versions` trades width for alignment from 1280px up: its container is 896px
   at 1280px and 1056px at 1440px, against the stock 992px and 1104px; below
   1280px it keeps the stock width and the nav-lane misalignment.
