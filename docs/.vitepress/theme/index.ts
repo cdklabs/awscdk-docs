@@ -157,7 +157,7 @@ const theme: Theme = {
       }
     };
     installTypeTooltips(siteData.value.themeConfig.typeSummariesAsset ?? "");
-    installFavoritesSearchBoost();
+    installFavoritesSearchBoost(siteData.value.base);
     // `/` opens the Pagefind dialog beside the plugin's own Cmd+K / Ctrl+K.
     installSearchHotkeys();
     // Eagerly initialize Pagefind: the plugin's own idle loader leaves a window

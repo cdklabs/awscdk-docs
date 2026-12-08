@@ -5,9 +5,9 @@
 // before the plugin renders the list. Result identity is untouched — only array
 // order changes — so click/keyboard navigation stays consistent.
 import {
-  favoritePathFor,
   favoritesStore,
   FavoritesStore,
+  pagePathFrom,
   rankFavoritesFirst,
 } from "./favorites";
 import {
@@ -28,9 +28,14 @@ interface PagefindHandle {
   debouncedSearch?(...args: unknown[]): Promise<PagefindSearch | null>;
 }
 
+/**
+ * `base` is the site base (`/` or `/cdk/api/`): a result's path is read with it the way the star reads the
+ * page's own route, so a result is boosted only when its path is exactly a stored one.
+ */
 export function withFavoritesSearchBoost(
   rawHandle: PagefindHandle,
   store: FavoritesStore = favoritesStore(),
+  base = "/",
 ): PagefindHandle {
   // Query-token filters first: `module:` / `kind:` tokens become real Pagefind
   // filters and trim the ranked match set to the bounded candidate pool.
@@ -61,10 +66,7 @@ export function withFavoritesSearchBoost(
         const datas = await Promise.all(results.map((r) => r.data()));
         const starred = new Set(
           results.filter((_, i) => {
-            const path = favoritePathFor(
-              datas[i]?.url ?? "",
-              store.list().map((entry) => entry.path),
-            );
+            const path = pagePathFrom(datas[i]?.url ?? "", base);
             return path !== undefined && store.isFavorite(path);
           }),
         );
@@ -86,7 +88,7 @@ export function withFavoritesSearchBoost(
  * Trap `window.__pagefind__` so every search handle the plugin installs
  * gets favorites-aware result ordering. Idempotent, client-only.
  */
-export function installFavoritesSearchBoost(): void {
+export function installFavoritesSearchBoost(base = "/"): void {
   if (typeof window === "undefined") {
     return;
   }
@@ -97,13 +99,13 @@ export function installFavoritesSearchBoost(): void {
   win.__cdkDocsFavoritesBoost = true;
 
   let handle = win.__pagefind__
-    ? withFavoritesSearchBoost(win.__pagefind__ as PagefindHandle)
+    ? withFavoritesSearchBoost(win.__pagefind__ as PagefindHandle, favoritesStore(), base)
     : undefined;
   Object.defineProperty(window, "__pagefind__", {
     configurable: true,
     get: () => handle,
     set: (value: PagefindHandle) => {
-      handle = withFavoritesSearchBoost(value);
+      handle = withFavoritesSearchBoost(value, favoritesStore(), base);
     },
   });
 

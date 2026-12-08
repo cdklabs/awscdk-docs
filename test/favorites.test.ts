@@ -7,7 +7,6 @@ import {
   categoryFor,
   COLLAPSED_GROUPS_STORAGE_KEY,
   COLLAPSED_STORAGE_KEY,
-  favoritePathFor,
   FavoritesStore,
   GROUP_ORDER_STORAGE_KEY,
   GROUPS_STORAGE_KEY,
@@ -197,18 +196,6 @@ describe('favorite pages', () => {
       expect(pagePathFrom('/cdk/apis/versions.html', '/cdk/api/')).toBe('/cdk/apis/versions');
     });
 
-    test('favoritePathFor matches a result URL to a stored page, API or not', () => {
-      const stored = ['/v2/docs/pkg.Page', '/skills', '/versions'];
-      expect(favoritePathFor('/cdk/api/v2/docs/pkg.Page.html', stored)).toBe('/v2/docs/pkg.Page');
-      expect(favoritePathFor('/cdk/api/skills.html', stored)).toBe('/skills');
-      expect(favoritePathFor('/skills.html#install', stored)).toBe('/skills');
-      expect(favoritePathFor('/cdk/api/versions.html', stored)).toBe('/versions');
-      // Whole segments only: a longer name that merely ends the same way is not the page.
-      expect(favoritePathFor('/cdk/api/old-skills.html', stored)).toBeUndefined();
-      expect(favoritePathFor('/cdk/api/stability.html', stored)).toBeUndefined();
-      expect(favoritePathFor('/cdk/api/skills.html', [])).toBeUndefined();
-    });
-
     test('the entry of a page outside the API reference is in Ungrouped, titled by the page, with no service', () => {
       const store = new FavoritesStore(new FakeStorage());
       store.add({ path: '/skills', title: 'Agent Skills' });
@@ -263,12 +250,25 @@ describe('favorite pages', () => {
       );
       const store = new FavoritesStore(new FakeStorage());
       store.add({ path: '/skills', title: 'Agent Skills' });
-      const handle = withFavoritesSearchBoost({ debouncedSearch: async () => ({ results }) }, store);
+      const handle = withFavoritesSearchBoost({ debouncedSearch: async () => ({ results }) }, store, '/cdk/api/');
 
       const search = await handle.debouncedSearch!();
 
       expect(search?.results?.[0]).toBe(results[2]);
       expect(search?.results?.slice(1)).toEqual([results[0], results[1]]);
+    });
+
+    test('a deeper page whose route ends like a starred guide page is not boosted', async () => {
+      const results = ['/cdk/api/guides/skills.html', '/cdk/api/old-skills.html', '/cdk/api/skills.html#install'].map(
+        (url) => ({ data: async () => ({ url }) }),
+      );
+      const store = new FavoritesStore(new FakeStorage());
+      store.add({ path: '/skills', title: 'Agent Skills' });
+      const handle = withFavoritesSearchBoost({ debouncedSearch: async () => ({ results }) }, store, '/cdk/api/');
+
+      const search = await handle.debouncedSearch!();
+
+      expect(search?.results).toEqual([results[2], results[0], results[1]]);
     });
 
     test('search can boost a favorite from the bounded candidate pool', async () => {
