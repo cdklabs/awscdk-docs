@@ -9,9 +9,9 @@ describe('theme color contrast', () => {
     // hex, so any later lightening fails here instead of passing a pin that
     // only checks the value has not changed.
     //
-    // All six pairs are listed. Five are there because only the audit finds them: code inside
-    // a link, the active sidebar entry and the kind badge each need a rendered
-    // page to measure. The sixth, tip-2 for a hovered tip-callout link, is measured alongside them. Backgrounds are the values axe measures, several of them
+    // All six pairs are listed. Five are there because only the audit finds them: code inside a link, the active
+    // sidebar entry and the kind badge each need a rendered page to measure. The sixth, tip-2 for a hovered
+    // tip-callout link, is measured alongside them. Backgrounds are the values axe measures, several of them
     // composites of a soft tint over a surface; each is computed from the theme
     // tokens, so a surface change re-measures every pair.
     const luminance = (hex: string) => {

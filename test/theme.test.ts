@@ -122,7 +122,7 @@ describe('CDK brand theme', () => {
         ).toBeGreaterThanOrEqual(AA);
       });
 
-      test.each(['--vp-c-bg', '--vp-c-bg-alt', '--vp-c-bg-soft'])(
+      test.each(['--vp-c-bg', '--vp-c-bg-alt', '--vp-c-bg-soft', '--vp-c-bg-elv'])(
         'light mode: body text on surface %s',
         (variable) => {
           expect(
@@ -148,7 +148,7 @@ describe('CDK brand theme', () => {
         ).toBeGreaterThanOrEqual(AA);
       });
 
-      test.each(['--vp-c-bg', '--vp-c-bg-alt', '--vp-c-bg-soft'])(
+      test.each(['--vp-c-bg', '--vp-c-bg-alt', '--vp-c-bg-soft', '--vp-c-bg-elv'])(
         'dark mode: body text on surface %s',
         (variable) => {
           expect(
