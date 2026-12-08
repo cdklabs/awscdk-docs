@@ -159,8 +159,8 @@ test.describe('page layout without a push', () => {
   // The container rules are gated off with no push, so the window's media queries alone place the page. Turning the
   // container off and giving the body back VitePress's `width: 100%` gives the layout of a build without
   // page-room.css; the boxes must not change.
-  // `.Layout` is a container at every width. Below 960px the sidebar drawer and the nav screen are fixed inside it,
-  // so opening them after a scroll shows whether it captured them: they must still open on the window.
+  // `.Layout` is a container from 960px only. At 375px the sidebar drawer and the nav screen are fixed with no size
+  // container above them, so after a scroll they must still open on the window.
   test('at 375px the drawer and the nav screen open on the window after scrolling', async ({ page }) => {
     await open(page, 375, TYPE_PAGE, {});
     await page.mouse.wheel(0, 900);
