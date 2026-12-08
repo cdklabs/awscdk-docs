@@ -575,8 +575,9 @@ test.describe('Copy Markdown control', () => {
     await open(page, SKILLS_PAGE);
     const expected = await (await request.get(SKILLS_PAGE.replace(/\.html$/, '.md'))).text();
     expect(expected.startsWith('# Agent Skills\n')).toBe(true);
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    const copy = page.getByRole('button', { name: 'Copy Markdown' });
+    // By class, not by name: the button's name changes with its label.
+    const copy = page.locator('.type-header-row .copy-markdown-main');
+    await expect(copy).toHaveText('Copy Markdown');
     await copy.click();
     await expect(copy).toHaveText('Copied');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
