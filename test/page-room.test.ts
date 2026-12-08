@@ -108,9 +108,12 @@ describe('page layout sized by the room (page-room.css)', () => {
     expect(decls(band, 'html:not([data-explorer-preview="on"]) .Layout .VPContent.has-sidebar')).toContain(
       'padding-left: var(--vp-sidebar-width)',
     );
-    expect(at(file(resolve(VITEPRESS, 'components/VPLocalNav.vue')), '(min-width: 960px)', '.VPLocalNav.has-sidebar')).toEqual(
-      decls(band, '.Layout .VPLocalNav.has-sidebar.has-sidebar'),
+    const localNav960 = at(
+      file(resolve(VITEPRESS, 'components/VPLocalNav.vue')),
+      '(min-width: 960px)',
+      '.VPLocalNav.has-sidebar',
     );
+    expect(localNav960).toEqual(decls(band, '.Layout .VPLocalNav.has-sidebar.has-sidebar'));
     expect(at(file(resolve(THEME_DIR, 'SiteFooter.vue')), '(min-width: 960px)', '.site-footer.has-sidebar')).toEqual(
       decls(band, 'html:not([data-explorer-preview="on"]) .Layout .site-footer.has-sidebar'),
     );

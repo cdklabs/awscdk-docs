@@ -45,8 +45,8 @@ window instead of narrower, so the room cannot be read from the page at all.
   the two give the same width; under a body margin or padding push the body, and so `.Layout`, takes the space left.
 - Selectors start with `.Layout` and carry at least one class more than the scoped VitePress rule they undo (a
   class plus its `[data-v]` attribute), so they win whatever the load order: `.VPLocalNav:not(.empty)`,
-  `.VPDoc .aside.aside` and `.VPDoc.has-sidebar .container` in the 1280px band, and `.VPLocalNav.has-sidebar.has-sidebar`
-  in the 1440px band. The column caps carry `!important`
+  `.VPDoc .aside.aside` and `.VPDoc.has-sidebar .container` in the 1280px band, and
+  `.VPLocalNav.has-sidebar.has-sidebar` in the 1440px band. The column caps carry `!important`
   because the 1920px tier's caps are `!important`. A container query adds no specificity. The rules live in
   their own file because `test/wide-layout.test.ts` pins that only the 1920px tier sets `--vp-layout-max-width` and
   that only one rule caps prose at 784px.
