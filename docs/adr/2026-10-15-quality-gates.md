@@ -98,8 +98,8 @@ quota is below the host's core count, pass `--workers` to match the quota.
 
 ### Accessibility audit gate (`docs:a11y`)
 
-`@axe-core/playwright` audits the hydrated site in Chromium, reusing the e2e fixture
-build. Both suites live in `test/e2e/` and share one fixture, but are separate gates
+`@axe-core/playwright` audits the hydrated site in Chromium, in light and dark mode,
+reusing the e2e fixture build. Both suites live in `test/e2e/` and share one fixture, but are separate gates
 split by tag so a red check names which broke: `docs:e2e` runs `--grep-invert @a11y`,
 `docs:a11y` runs `--grep @a11y`. The audit sets a 5-minute per-test budget (a real API
 page carries thousands of nodes and far exceeds the suite's 30s default).

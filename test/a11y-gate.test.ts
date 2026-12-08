@@ -1,6 +1,16 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+// The rule that opens at `selector`, up to its closing brace. Variable blocks hold no nested braces, so the
+// first `}` ends the rule and no later rule leaks into a lookup.
+const ruleAt = (css: string, selector: string, from = 0): string => {
+  const start = css.indexOf(selector, from);
+  if (start < 0) {
+    throw new Error(`rule ${selector} not found`);
+  }
+  return css.slice(start, css.indexOf('}', start));
+};
+
 // Computes contrast ratios from the theme's own color tokens, so a later color change that fails WCAG fails here.
 describe('theme color contrast', () => {
   test('every color pair fixed for the audit clears AA where it renders', () => {
@@ -103,12 +113,10 @@ describe('theme color contrast', () => {
     expect(ratio(valueOf(codeTheme, '--vp-code-lang-color'), valueOf(codeTheme, '--vp-code-block-bg')))
       .toBeGreaterThanOrEqual(4.5);
 
-    // DARK is pinned too, and this is not symmetry for its own sake: the gate
-    // audits the default (light) scheme only, so every dark value here is
-    // otherwise asserted by comment alone — which is exactly how a dark
-    // language label at 3.4:1 reached review. Values are read from the `.dark`
+    // DARK is measured too, from the tokens rather than a sample page: a dark
+    // language label at 3.4:1 once reached review. Values are read from the `.dark`
     // block, so a `var()` reference there would fail this on purpose.
-    const darkBlock = custom.slice(custom.indexOf('.dark {'));
+    const darkBlock = ruleAt(custom, '.dark {');
     const DARK_SURFACES = ['--vp-c-bg-alt', '--vp-c-bg', '--vp-c-bg-soft'].map((v) => valueOf(darkBlock, v));
     // The kind badge and the active sidebar entry sit on the brand tint in dark mode too.
     const darkTint = (over: string) => composite(rgbaOf(darkBlock, '--vp-c-brand-soft'), over);
@@ -141,7 +149,7 @@ describe('theme color contrast', () => {
     // Anchored on the variable BLOCK, not the first mention of the attribute:
     // the file opens with `html[data-code-theme='dark'] pre span` rules, so a
     // looser anchor reads the light value and passes for the wrong reason.
-    const darkCodeTheme = codeTheme.slice(codeTheme.indexOf("data-code-theme='dark'] {"));
+    const darkCodeTheme = ruleAt(codeTheme, "data-code-theme='dark'] {");
     expect(ratio(valueOf(darkCodeTheme, '--vp-code-lang-color'), valueOf(darkCodeTheme, '--vp-code-block-bg')))
       .toBeGreaterThanOrEqual(4.5);
   });
@@ -179,7 +187,7 @@ describe('theme color contrast', () => {
     expect(accent).not.toBeNull();
 
     const custom = theme('custom.css');
-    const dark = custom.slice(custom.indexOf('.dark {'));
+    const dark = ruleAt(custom, '.dark {');
     expect(ratio(valueOf(custom, accent![1]), valueOf(custom, '--vp-c-bg-alt')))
       .toBeGreaterThanOrEqual(3);
     expect(ratio(valueOf(dark, accent![1]), valueOf(dark, '--vp-c-bg-alt')))

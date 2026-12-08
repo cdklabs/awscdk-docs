@@ -4,6 +4,16 @@ import { resolve } from 'path';
 const ROOT = resolve(import.meta.dirname, '..');
 const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
+// The rule that opens at `selector`, up to its closing brace. Variable blocks hold no nested braces, so the
+// first `}` ends the rule and no later rule leaks into a lookup.
+const ruleAt = (css: string, selector: string, from = 0): string => {
+  const start = css.indexOf(selector, from);
+  if (start < 0) {
+    throw new Error(`rule ${selector} not found`);
+  }
+  return css.slice(start, css.indexOf('}', start));
+};
+
 describe('CDK brand theme', () => {
   describe('custom.css', () => {
     const css = readFileSync(resolve(THEME_DIR, 'custom.css'), 'utf-8');
@@ -12,7 +22,7 @@ describe('CDK brand theme', () => {
       css.indexOf(':root {'),
       css.indexOf('.dark {'),
     );
-    const darkBlock = css.slice(css.indexOf('.dark {'));
+    const darkBlock = ruleAt(css, '.dark {');
 
     describe('WCAG AA contrast', () => {
       const cssVar = (block: string, name: string): string => {
@@ -185,7 +195,7 @@ describe('CDK brand theme', () => {
       // The home hero is a flat band on `--vp-c-bg-alt`; its title and tagline inks live in home-hero.css.
       const hero = readFileSync(resolve(THEME_DIR, 'home-hero.css'), 'utf-8');
       const heroLight = hero.slice(hero.indexOf('.VPHome .VPHero.VPHomeHero {'), hero.indexOf('.dark .VPHome'));
-      const heroDark = hero.slice(hero.indexOf('.dark .VPHome .VPHero.VPHomeHero {'));
+      const heroDark = ruleAt(hero, '.dark .VPHome .VPHero.VPHomeHero {');
       test.each([
         ['light', '--home-hero-title', () => heroLight, () => lightBlock],
         ['light', '--home-hero-tagline', () => heroLight, () => lightBlock],
@@ -210,10 +220,9 @@ describe('CDK brand theme', () => {
 
 });
 
-// API kind badge palette. These hexes are this project's own,
-// not VitePress ramps, so nothing else guards their contrast: the a11y e2e
-// audit runs the default color scheme only, which would let a dark-mode
-// regression ship green. Both schemes are measured here.
+// API kind badge palette. These hexes are this project's own, not VitePress
+// ramps. The a11y e2e audit sees only the badges its sample pages render, so
+// every kind is measured here, in both schemes.
 describe('API kind badge palette', () => {
   const css = readFileSync(resolve(THEME_DIR, 'api-layout.css'), 'utf-8');
 
@@ -223,7 +232,7 @@ describe('API kind badge palette', () => {
   const paletteStart = css.indexOf('--cdk-badge-l1-bg');
   const darkStart = css.indexOf('.dark {', paletteStart);
   const lightBlock = css.slice(paletteStart, darkStart);
-  const darkBlock = css.slice(darkStart);
+  const darkBlock = ruleAt(css, '.dark {', darkStart);
 
   const KINDS = ['l1', 'l2', 'l3', 'mixin', 'facade', 'struct', 'interface', 'enum'] as const;
 
@@ -294,7 +303,7 @@ describe('API kind badge palette', () => {
     // sighted channel for the level and owes the full 4.5:1.
     const themeCss = readFileSync(resolve(THEME_DIR, 'custom.css'), 'utf-8');
     const themeLight = themeCss.slice(themeCss.indexOf(':root {'), themeCss.indexOf('.dark {'));
-    const themeDark = themeCss.slice(themeCss.indexOf('.dark {'));
+    const themeDark = ruleAt(themeCss, '.dark {');
     const LEVELS = ['l1', 'l2', 'l3'] as const;
 
     // VitePress declares --vp-c-gray-soft once per scheme, `:root` first.
@@ -337,15 +346,14 @@ describe('API kind badge palette', () => {
   describe('type page header', () => {
     // The header's own tokens. Secondary text owes 7:1 against the page it sits
     // on, a chip label 7:1 against its own fill, and a non-text graphic such as
-    // the chevron 3:1 against the page. Both schemes are checked, because the
-    // a11y audit runs the default color scheme only.
+    // the chevron 3:1 against the page. Both schemes are checked.
     const headerStart = css.indexOf('--th-text-2');
     const headerDarkStart = css.indexOf('.dark {', headerStart);
     const headerLight = css.slice(headerStart, headerDarkStart);
-    const headerDark = css.slice(headerDarkStart, css.indexOf('}', headerDarkStart));
+    const headerDark = ruleAt(css, '.dark {', headerStart);
     const themeCss = readFileSync(resolve(THEME_DIR, 'custom.css'), 'utf-8');
     const themeLight = themeCss.slice(themeCss.indexOf(':root {'), themeCss.indexOf('.dark {'));
-    const themeDark = themeCss.slice(themeCss.indexOf('.dark {'));
+    const themeDark = ruleAt(themeCss, '.dark {');
     // Read from the theme, so retuning the page background moves these ratios
     // instead of leaving them measured against a stale copy of it.
     const PAGE_BG = {
@@ -403,7 +411,7 @@ describe('API kind badge palette', () => {
       // A reason can carry a web link, which `escapeProse` turns into a Markdown
       // link. `--vp-c-brand-1` on this tint is under what body text owes, so
       // api-layout.css re-points the note's links to brand-2. This measures the
-      // brand-2 pair only; no test checks that the rule applies it.
+      // brand-2 pair only; `test/e2e/link-colors.spec.ts` checks that the rule applies it.
       for (const [header, theme] of [[headerLight, themeLight], [headerDark, themeDark]] as const) {
         expect(contrast(cssVar(theme, '--vp-c-brand-2'), cssVar(header, '--th-dep-bg')))
           .toBeGreaterThanOrEqual(4.5);
@@ -422,13 +430,12 @@ describe('API kind badge palette', () => {
 });
 
 // The bar's selected tab paints its label and underline in brand-1 straight on
-// the bar's background, so that pair is measured in both schemes. The
-// accessibility gate audits the default scheme only.
+// the bar's background, so that pair is measured in both schemes.
 describe('selected language label contrast', () => {
   const themeCss = readFileSync(resolve(THEME_DIR, 'custom.css'), 'utf-8');
   const navCss = readFileSync(resolve(THEME_DIR, 'nav-controls.css'), 'utf-8');
   const lightBlock = themeCss.slice(themeCss.indexOf(':root {'), themeCss.indexOf('.dark {'));
-  const darkBlock = themeCss.slice(themeCss.indexOf('.dark {'));
+  const darkBlock = ruleAt(themeCss, '.dark {');
 
   const hex = (block: string, name: string): string => {
     const match = block.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`));
@@ -463,8 +470,7 @@ describe('selected language label contrast', () => {
   // The top bar copies its colors into nav-controls.css, so the pairs it
   // paints are measured here from its own :root and .dark blocks.
   const navLight = navCss.slice(navCss.indexOf('\n:root {'), navCss.indexOf('\n.dark {'));
-  const navDark = navCss.slice(navCss.indexOf('\n.dark {'));
-  const navDarkBlock = navDark.slice(0, navDark.indexOf('}'));
+  const navDarkBlock = ruleAt(navCss, '\n.dark {');
 
   test.each([
     ['light', () => navLight, () => lightBlock],
