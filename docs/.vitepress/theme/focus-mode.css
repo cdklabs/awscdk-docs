@@ -114,8 +114,9 @@
 
 /* Below 960px in focus mode the strip is pinned under the "On this page" bar, so the way out stays in view. Off, it
    scrolls away, so readers who never use focus mode get no second pinned bar. From 960px it always scrolls away:
-   pinned under the top bar and the "On this page" bar, it would cover the top of every heading a link jumps to. */
-@media (max-width: 959px) {
+   pinned under the top bar and the "On this page" bar, it would cover the top of every heading a link jumps to. A
+   window under 480px tall (a landscape phone, high zoom) keeps it unpinned too, so the pinned bars stay small. */
+@media (max-width: 959px) and (min-height: 480px) {
   /* The "On this page" bar is 68px tall here: 44px touch targets (responsive.css) plus 12px + 11px padding and a 1px
      border. */
   html[data-focus-mode="on"] .focus-mode-strip {
@@ -156,6 +157,9 @@ html[data-focus-mode="on"] .VPDoc.has-aside .content-container {
   max-width: 992px !important;
 }
 
-html[data-focus-mode="on"] .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote) {
+/* Running text: top-level prose and the member descriptions in the property and method rows. */
+html[data-focus-mode="on"] .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote),
+html[data-focus-mode="on"] .member-summary,
+html[data-focus-mode="on"] :is(.member-extra, .member-details) > :is(p, ul, ol, blockquote) {
   max-width: 784px;
 }

@@ -154,6 +154,23 @@ test.describe('focus mode on a desktop', () => {
       expect({ x: box.x, width: box.width }).toEqual({ x, width: columnWidth });
       const prose = await boxOf(page.locator('.vp-doc > [data-pagefind-body] > p').first());
       expect(prose.width).toBeLessThanOrEqual(784);
+      // Member descriptions in the property and method rows are running text too.
+      for (const selector of ['.member-summary', '.member-extra > p']) {
+        const member = page.locator(selector).locator('visible=true').first();
+        await member.scrollIntoViewIfNeeded();
+        expect((await boxOf(member)).width, selector).toBeLessThanOrEqual(784);
+      }
+    });
+  }
+
+  for (const width of [375, 1440, 1920]) {
+    test(`at ${width}px focus mode has no sideways scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page);
+      await focusSwitch(page).click();
+      await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      if (width < 1280) expect((await boxOf(page.locator('.focus-mode-strip'))).x).toBeGreaterThanOrEqual(0);
     });
   }
 
@@ -370,10 +387,27 @@ test.describe('focus mode below 1280px', () => {
     expect(top).toBeGreaterThanOrEqual(strip.y + strip.height);
   }
 
-  test('at 1024px a jump to a heading lands below the pinned bar and the strip has scrolled away', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 800 });
+  for (const on of [false, true]) {
+    test(`at 1024px with focus mode ${on ? 'on' : 'off'} a jump to a heading lands below the bar and the strip has scrolled away`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1024, height: 800 });
+      await open(page);
+      if (on) await focusSwitch(page).click();
+      await jumpClearsBars(page);
+      const strip = await boxOf(page.locator('.focus-mode-strip'));
+      expect(strip.y + strip.height).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('at 600x400 in focus mode the strip is not pinned, so the pinned bars stay small', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 400 });
     await open(page);
-    await jumpClearsBars(page);
+    await focusSwitch(page).click();
+    await page.mouse.move(300, 300);
+    await page.mouse.wheel(0, 1200);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.waitForTimeout(300);
     const strip = await boxOf(page.locator('.focus-mode-strip'));
     expect(strip.y + strip.height).toBeLessThanOrEqual(0);
   });
