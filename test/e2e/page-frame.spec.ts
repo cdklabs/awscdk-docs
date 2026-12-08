@@ -295,6 +295,9 @@ test.describe('the pages outside the frame', () => {
   test('the not-found page has no header row, no Focus mode switch and no frame outline', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/no-such-page.html');
+    // The page rendered: every check below is an absence, which a blank page would pass too.
+    await expect(page.locator('.not-found')).toBeVisible();
+    await expect(page.locator('.not-found-title')).toHaveText('This page does not exist');
     await expect(page.locator('.type-header-row')).toHaveCount(0);
     await expect(page.locator('.focus-mode-row')).toHaveCount(0);
     await expect(page.getByRole('switch', { name: 'Focus mode' })).toHaveCount(0);
