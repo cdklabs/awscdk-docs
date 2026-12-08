@@ -4,7 +4,7 @@ import { QUEUE_PAGE } from './fixture.js';
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const FAVORITES_KEY = 'cdk-docs:favourites';
 // Rail order, top to bottom. A divider sits between Favorites and the views that browse the library.
-const VIEWS = ['Favorites', 'Services', 'Framework', 'Packages'];
+const VIEWS = ['Favorites', 'Services', 'Framework', 'Packages', 'Related'];
 
 async function open(page: Page) {
   await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
@@ -47,16 +47,18 @@ async function spaceAround(page: Page) {
 test.describe('explorer rail order from 960px', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('the rail reads Favorites, a divider, Services, Framework, Packages, and Collapse at the bottom', async ({
+  test('the rail reads Favorites, a divider, Services, Framework, Packages, Related, and Collapse at the bottom', async ({
     page,
   }) => {
     await open(page);
-    expect(await order(page)).toEqual(['Favorites', 'divider', 'Services', 'Framework', 'Packages', 'end', 'Collapse']);
-    await expect(rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)')).toHaveCount(4);
+    expect(await order(page)).toEqual([
+      'Favorites', 'divider', 'Services', 'Framework', 'Packages', 'Related', 'end', 'Collapse',
+    ]);
+    await expect(rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)')).toHaveCount(5);
 
     const tops: Record<string, number> = {};
     for (const name of VIEWS) tops[name] = (await boxOf(view(page, name))).y;
-    expect(tops).toEqual({ Favorites: 72, Services: 129, Framework: 173, Packages: 217 });
+    expect(tops).toEqual({ Favorites: 72, Services: 129, Framework: 173, Packages: 217, Related: 261 });
     expect(await boxOf(toggle(page))).toMatchObject({ y: 752, width: 40, height: 40 });
     for (const name of VIEWS) expect(await boxOf(view(page, name)), name).toMatchObject({ width: 40, height: 40 });
   });
@@ -154,7 +156,7 @@ test.describe('explorer rail order from 960px', () => {
     expect(await tip.evaluate((el) => el.nextElementSibling?.className)).toBe('explorer-rail-divider');
   });
 
-  test('Tab goes Favorites, Services, Framework, Packages, Collapse, and never stops on the divider', async ({
+  test('Tab goes Favorites, Services, Framework, Packages, Related, Collapse, and never stops on the divider', async ({
     page,
   }) => {
     await open(page);
@@ -213,14 +215,14 @@ test.describe('explorer rail order from 960px', () => {
     }
   });
 
-  test('below 400px of height the divider keeps 4px above and below, and the rail fits at 1280x314', async ({
+  test('below 400px of height the divider keeps 4px above and below, and the rail fits at 1280x358', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 314 });
+    await page.setViewportSize({ width: 1280, height: 358 });
     await open(page);
     expect(await spaceAround(page)).toEqual({ above: 4, below: 4 });
     expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
-    await page.setViewportSize({ width: 1280, height: 313 });
+    await page.setViewportSize({ width: 1280, height: 357 });
     expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
     await page.setViewportSize({ width: 1280, height: 400 });
     expect(await spaceAround(page)).toEqual({ above: 8, below: 8 });
@@ -230,16 +232,18 @@ test.describe('explorer rail order from 960px', () => {
 test.describe('explorer rail order below 960px', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the drawer rail reads Favorites, a divider, Services, Framework, Packages, with no Collapse', async ({
+  test('the drawer rail reads Favorites, a divider, Services, Framework, Packages, Related, with no Collapse', async ({
     page,
   }) => {
     await openDrawerRail(page);
-    expect((await order(page)).slice(0, 5)).toEqual(['Favorites', 'divider', 'Services', 'Framework', 'Packages']);
+    expect((await order(page)).slice(0, 6)).toEqual([
+      'Favorites', 'divider', 'Services', 'Framework', 'Packages', 'Related',
+    ]);
     await expect(toggle(page)).toBeHidden();
     const top = (await boxOf(rail(page))).y;
     const tops: Record<string, number> = {};
     for (const name of VIEWS) tops[name] = (await boxOf(view(page, name))).y - top;
-    expect(tops).toEqual({ Favorites: 8, Services: 81, Framework: 139, Packages: 197 });
+    expect(tops).toEqual({ Favorites: 8, Services: 81, Framework: 139, Packages: 197, Related: 255 });
     for (const name of VIEWS) {
       expect(await boxOf(view(page, name)), name).toMatchObject({ width: 64, height: 56 });
       await expect(view(page, name).locator('.explorer-rail-label')).toBeVisible();
@@ -252,11 +256,11 @@ test.describe('explorer rail order below 960px', () => {
     expect(await spaceAround(page)).toEqual({ above: 8, below: 8 });
   });
 
-  test('in the drawer Tab wraps from Packages to Favorites, and Shift+Tab from Favorites to Packages', async ({
+  test('in the drawer Tab wraps from Related to Favorites, and Shift+Tab from Favorites to Related', async ({
     page,
   }) => {
     await openDrawerRail(page);
-    await view(page, 'Packages').focus();
+    await view(page, 'Related').focus();
     await page.keyboard.press('Tab');
     await expect(view(page, 'Favorites')).toBeFocused();
     await page.keyboard.press('Tab');
@@ -264,16 +268,22 @@ test.describe('explorer rail order below 960px', () => {
     await page.keyboard.press('Shift+Tab');
     await expect(view(page, 'Favorites')).toBeFocused();
     await page.keyboard.press('Shift+Tab');
-    await expect(view(page, 'Packages')).toBeFocused();
+    await expect(view(page, 'Related')).toBeFocused();
   });
 
-  test('at 384x216 the divider keeps 4px above and below and the four views fit without scrolling', async ({
+  test('below 400px of height the divider keeps 4px above and below, and the five views fit down to 261px', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 384, height: 216 });
+    await page.setViewportSize({ width: 384, height: 261 });
     await openDrawerRail(page);
     expect(await spaceAround(page)).toEqual({ above: 4, below: 4 });
     for (const name of VIEWS) expect((await boxOf(view(page, name))).height, name).toBe(46);
     expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+    // One pixel less and the rail scrolls: five 46px buttons and the divider need 261px.
+    await page.setViewportSize({ width: 384, height: 260 });
+    expect(await rail(page).evaluate((el) => ({ needs: el.scrollHeight, has: el.clientHeight }))).toEqual({
+      needs: 261,
+      has: 260,
+    });
   });
 });
