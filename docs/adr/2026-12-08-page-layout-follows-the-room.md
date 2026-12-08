@@ -26,7 +26,8 @@ window instead of narrower, so the room cannot be read from the page at all.
   normal block, so its width is the page's width: the window with no push, the space right of the push otherwise. In
   Chromium the container is not the containing block of the fixed top bar, sidebar, rail and outline; they stay
   pinned to the window after scrolling, and the `--page-left` anchor on `.Layout` keeps working. Firefox and Safari
-  were not checked, and the browser tests run in Chromium only. Measured in Chromium: with a 300px push and a 900px
+  were not checked (Playwright's Firefox and WebKit builds could not start on the machine this was measured on), and
+  the browser tests run in Chromium only. Measured in Chromium: with a 300px push and a 900px
   scroll, a `position: fixed; left: 10px; top: 200px` box placed inside `.Layout`, inside `.VPNav` and inside
   `<body>` sits at (10, 200) on the window in all three. This supersedes the [fixed layout
   ADR](./2026-12-07-fixed-layout-follows-page-offset.md)'s statement that `.VPNav`, as an inline-size container, is
@@ -66,7 +67,8 @@ window instead of narrower, so the room cannot be read from the page at all.
 - Under a push of `html` margin, `body` margin, `body` padding, or `html` width with margin, the type page and the
   versions page lay out as a real window as wide as the room, with the Explorer preview off, on, and on and collapsed:
   the sidebar, content, text column, outline, "On this page" bar and footer boxes are equal relative to the page's left
-  edge. After scrolling 900px the top bar and outline stay at the top of the window.
+  edge. After scrolling 900px the top bar, sidebar and outline stay in place on the window, with a push and, at
+  1280px, without one.
 - Under a push in a window of 1280px or more, VitePress's "On this page" dropdown now shows, as in a real window of
   the room's width; it is then the reader's way to the outline. The browser spec opens it at 1580/550 and checks that
   its panel matches the real window, that Tab reaches its first link and that Escape closes it.

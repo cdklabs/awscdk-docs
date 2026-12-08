@@ -140,20 +140,26 @@ test.describe('page layout under a page push', () => {
     await expect(page.locator('.VPLocalNavOutlineDropdown .items')).toBeHidden();
   });
 
-  test('after scrolling 900px with a 550px push, the top bar and the outline stay at the top of the window', async ({
-    page,
-  }) => {
+  test('after scrolling 900px with a 550px push, the top bar, sidebar and outline stay in place', async ({ page }) => {
     await open(page, 1920, TYPE_PAGE, {});
     await page.addStyleTag({ content: 'html { margin-left: 550px; }' });
-    const outline = page.locator('.VPDoc .aside-container');
-    await expect(outline).toBeVisible();
-    const before = (await outline.boundingBox())!.y;
-    await page.mouse.wheel(0, 900);
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(900);
-    expect((await page.locator('.VPNav').boundingBox())!.y).toBe(0);
-    expect((await outline.boundingBox())!.y).toBe(before);
+    await expectPinnedAfterScroll(page);
   });
 });
+
+/** The fixed top bar, sidebar and outline keep their place on the window after a 900px scroll. */
+async function expectPinnedAfterScroll(page: Page) {
+  const outline = page.locator('.VPDoc .aside-container');
+  const sidebar = page.locator('.VPSidebar');
+  await expect(outline).toBeVisible();
+  const outlineBefore = (await outline.boundingBox())!.y;
+  const sidebarBefore = (await sidebar.boundingBox())!.y;
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(900);
+  expect((await page.locator('.VPNav').boundingBox())!.y).toBe(0);
+  expect((await sidebar.boundingBox())!.y).toBe(sidebarBefore);
+  expect((await outline.boundingBox())!.y).toBe(outlineBefore);
+}
 
 test.describe('page layout without a push', () => {
   // The container rules are gated off with no push, so the window's media queries alone place the page. Turning the
@@ -173,6 +179,12 @@ test.describe('page layout without a push', () => {
     await page.locator('.VPNavBarHamburger').click();
     await expect(page.locator('.VPNavScreen')).toBeInViewport();
     expect((await page.locator('.VPNavScreen').boundingBox())!.y).toBeLessThanOrEqual(64);
+  });
+
+  // From 960px `.Layout` is a container for every visitor, pushed or not; the fixed parts inside it stay on the window.
+  test('at 1280px with no push the top bar, sidebar and outline stay at the top after scrolling', async ({ page }) => {
+    await open(page, 1280, TYPE_PAGE, {});
+    await expectPinnedAfterScroll(page);
   });
 
   for (const width of [375, 1000, 1280, 1500, 2200]) {
