@@ -7,7 +7,7 @@ const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 // The rule that opens at `selector`, up to its closing brace. Variable blocks hold no nested braces, so the
 // first `}` ends the rule and no later rule leaks into a lookup.
 const ruleAt = (css: string, selector: string, from = 0): string => {
-  const start = css.indexOf(selector, from);
+  const start = from < 0 ? -1 : css.indexOf(selector, from);
   if (start < 0) {
     throw new Error(`rule ${selector} not found`);
   }

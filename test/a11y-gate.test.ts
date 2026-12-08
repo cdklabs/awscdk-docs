@@ -4,7 +4,7 @@ import * as path from 'path';
 // The rule that opens at `selector`, up to its closing brace. Variable blocks hold no nested braces, so the
 // first `}` ends the rule and no later rule leaks into a lookup.
 const ruleAt = (css: string, selector: string, from = 0): string => {
-  const start = css.indexOf(selector, from);
+  const start = from < 0 ? -1 : css.indexOf(selector, from);
   if (start < 0) {
     throw new Error(`rule ${selector} not found`);
   }
@@ -113,8 +113,7 @@ describe('theme color contrast', () => {
     expect(ratio(valueOf(codeTheme, '--vp-code-lang-color'), valueOf(codeTheme, '--vp-code-block-bg')))
       .toBeGreaterThanOrEqual(4.5);
 
-    // DARK is measured too, from the tokens rather than a sample page: a dark
-    // language label at 3.4:1 once reached review. Values are read from the `.dark`
+    // DARK is measured too, from the tokens rather than a sample page. Values are read from the `.dark`
     // block, so a `var()` reference there would fail this on purpose.
     const darkBlock = ruleAt(custom, '.dark {');
     const DARK_SURFACES = ['--vp-c-bg-alt', '--vp-c-bg', '--vp-c-bg-soft'].map((v) => valueOf(darkBlock, v));
