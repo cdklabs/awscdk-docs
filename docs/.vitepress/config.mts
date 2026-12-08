@@ -165,11 +165,11 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     // READMEs to `$$…$$` display blocks; this flag typesets them into static SVG at build time — SSR-safe,
     // no client runtime, no per-page JS growth.
     math: true,
-    // Runs before markdown-it-anchor's core rule so its permalink renderAttrs sees the clean type or member name
-    // instead of title or variant-span markup (see `heading-label`). `ruler.before("anchor", …)`
-    // positions the rule ahead of anchor's regardless of registration order.
     config: (md) => {
       pageFrameRule(md);
+      // Runs before markdown-it-anchor's core rule so its permalink renderAttrs sees the clean type or member name
+      // instead of title or variant-span markup (see `heading-label`). `ruler.before("anchor", …)`
+      // positions the rule ahead of anchor's regardless of registration order.
       md.core.ruler.before("anchor", "clean_heading_label", (state) => {
         for (let i = 0; i < state.tokens.length; i++) {
           const token = state.tokens[i];
