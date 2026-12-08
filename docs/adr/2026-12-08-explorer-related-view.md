@@ -94,8 +94,8 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
 ## Consequences
 
 - **Size.** For `aws-cdk-lib` 2.278.0 and `constructs` with the alpha packages docgen writes 1,115 files:
-  8.7 MB of JSON, 0.76 MB gzipped, taking 12 MB on disk. The largest is `aws_quicksight` at 367 KB, 21 KB
-  gzipped; `aws_ec2` follows at 316 KB, 18 KB gzipped. Measured on the output of `npx projen docs:generate`
+  8.8 MB of JSON, 0.76 MB gzipped, taking 12 MB on disk. The largest is `aws_quicksight` at 367 KB, 21 KB
+  gzipped; `aws_ec2` follows at 319 KB, 19 KB gzipped. Measured on the output of `npx projen docs:generate`
   in `docs/public/api-sidebar/related`: `ls | wc -l` for the count, `cat *.json | wc -c` for the bytes,
   `du -sh .` for the disk, `ls -S | head` for the largest and `gzip -c <file> | wc -c` per file for the
   gzipped sizes. The build copies these files as they are. A reader who never opens the view fetches none of
