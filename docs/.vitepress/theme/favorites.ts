@@ -108,6 +108,39 @@ export function apiPathFrom(url: string): string | undefined {
   return normalizePath(url.slice(start).split(/[?#]/)[0]);
 }
 
+/**
+ * Base-agnostic path of any page that can be a favorite: what a route path carries, without the site base, the
+ * `.html` and the query. An API page keeps the `/v2/...` shape `apiPathFrom` gives it; a hand-written page such as
+ * `/skills.html` becomes `/skills`. The entry of a page outside the API reference has no category, so it lands in
+ * Ungrouped.
+ */
+export function pagePathFrom(url: string, base = "/"): string | undefined {
+  const api = apiPathFrom(url);
+  if (api !== undefined) {
+    return api;
+  }
+  const path = url.split(/[?#]/)[0];
+  const prefix = base.replace(/\/+$/, "");
+  const rest = prefix !== "" && path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path;
+  return rest.startsWith("/") ? normalizePath(rest) : undefined;
+}
+
+/**
+ * The favorite a result URL belongs to, or undefined when none does. The hosted base is not known where results
+ * are ranked, so a page outside the API reference matches the stored path its URL ends with, whole segments only.
+ */
+export function favoritePathFor(url: string, favorites: readonly string[]): string | undefined {
+  const api = apiPathFrom(url);
+  if (api !== undefined) {
+    return api;
+  }
+  const path = normalizePath(url.split(/[?#]/)[0]);
+  return favorites.find((stored) => {
+    const wanted = normalizePath(stored);
+    return !wanted.startsWith(API_ROOT) && wanted.length > 1 && path.endsWith(wanted);
+  });
+}
+
 /** Stable partition: favorites first, original order preserved. */
 export function rankFavoritesFirst<T>(
   items: readonly T[],

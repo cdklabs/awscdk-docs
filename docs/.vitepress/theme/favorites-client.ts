@@ -5,7 +5,7 @@
 // before the plugin renders the list. Result identity is untouched — only array
 // order changes — so click/keyboard navigation stays consistent.
 import {
-  apiPathFrom,
+  favoritePathFor,
   favoritesStore,
   FavoritesStore,
   rankFavoritesFirst,
@@ -61,7 +61,10 @@ export function withFavoritesSearchBoost(
         const datas = await Promise.all(results.map((r) => r.data()));
         const starred = new Set(
           results.filter((_, i) => {
-            const path = apiPathFrom(datas[i]?.url ?? "");
+            const path = favoritePathFor(
+              datas[i]?.url ?? "",
+              store.list().map((entry) => entry.path),
+            );
             return path !== undefined && store.isFavorite(path);
           }),
         );

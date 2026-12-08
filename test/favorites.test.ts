@@ -7,11 +7,13 @@ import {
   categoryFor,
   COLLAPSED_GROUPS_STORAGE_KEY,
   COLLAPSED_STORAGE_KEY,
+  favoritePathFor,
   FavoritesStore,
   GROUP_ORDER_STORAGE_KEY,
   GROUPS_STORAGE_KEY,
   normalizePath,
   pageId,
+  pagePathFrom,
   rankFavoritesFirst,
   readCollapsed,
   serviceNameFor,
@@ -181,6 +183,45 @@ describe('favorite pages', () => {
       );
       expect(apiPathFrom('/cdk/api/versions.html')).toBeUndefined();
     });
+
+    test('pagePathFrom gives an API page its /v2/ path and any other page its route without base and .html', () => {
+      expect(pagePathFrom('/cdk/api/v2/docs/aws-cdk-lib.aws_sns.Topic.html', '/cdk/api/')).toBe(
+        '/v2/docs/aws-cdk-lib.aws_sns.Topic',
+      );
+      expect(pagePathFrom('/v2/', '/')).toBe('/v2/');
+      expect(pagePathFrom('/skills.html')).toBe('/skills');
+      expect(pagePathFrom('/cdk/api/skills.html', '/cdk/api/')).toBe('/skills');
+      expect(pagePathFrom('/cdk/api/stability.html#stable', '/cdk/api/')).toBe('/stability');
+      expect(pagePathFrom('/versions', '/')).toBe('/versions');
+      // A base that is only a prefix of a longer first segment is not stripped.
+      expect(pagePathFrom('/cdk/apis/versions.html', '/cdk/api/')).toBe('/cdk/apis/versions');
+    });
+
+    test('favoritePathFor matches a result URL to a stored page, API or not', () => {
+      const stored = ['/v2/docs/pkg.Page', '/skills', '/versions'];
+      expect(favoritePathFor('/cdk/api/v2/docs/pkg.Page.html', stored)).toBe('/v2/docs/pkg.Page');
+      expect(favoritePathFor('/cdk/api/skills.html', stored)).toBe('/skills');
+      expect(favoritePathFor('/skills.html#install', stored)).toBe('/skills');
+      expect(favoritePathFor('/cdk/api/versions.html', stored)).toBe('/versions');
+      // Whole segments only: a longer name that merely ends the same way is not the page.
+      expect(favoritePathFor('/cdk/api/old-skills.html', stored)).toBeUndefined();
+      expect(favoritePathFor('/cdk/api/stability.html', stored)).toBeUndefined();
+      expect(favoritePathFor('/cdk/api/skills.html', [])).toBeUndefined();
+    });
+
+    test('the entry of a page outside the API reference is in Ungrouped, titled by the page, with no service', () => {
+      const store = new FavoritesStore(new FakeStorage());
+      store.add({ path: '/skills', title: 'Agent Skills' });
+      store.add({ path: '/v2/docs/aws-cdk-lib.aws_s3.Bucket', title: 'Bucket' });
+      expect(categoryFor('/skills')).toBeUndefined();
+      expect(pageId('/skills')).toBeUndefined();
+      expect(store.isFavorite('/skills')).toBe(true);
+      expect(store.isFavorite('/skills.html')).toBe(true);
+      const groups = store.grouped();
+      const ungrouped = groups.find((g) => g.name === UNGROUPED);
+      expect(ungrouped?.entries.map((e) => [e.path, e.title])).toEqual([['/skills', 'Agent Skills']]);
+      expect(groups[groups.length - 1].name).toBe(UNGROUPED);
+    });
   });
 
   describe('search boosting', () => {
@@ -214,6 +255,20 @@ describe('favorite pages', () => {
 
       expect(search?.results).toEqual(results.slice(0, MAX_SEARCH_RESULTS));
       expect(dataLoads.every((loads) => loads === 0)).toBe(true);
+    });
+
+    test('a starred guide page ranks first in search, under the hosted base', async () => {
+      const results = ['/cdk/api/v2/docs/pkg.A.html', '/cdk/api/v2/docs/pkg.B.html', '/cdk/api/skills.html'].map(
+        (url) => ({ data: async () => ({ url }) }),
+      );
+      const store = new FavoritesStore(new FakeStorage());
+      store.add({ path: '/skills', title: 'Agent Skills' });
+      const handle = withFavoritesSearchBoost({ debouncedSearch: async () => ({ results }) }, store);
+
+      const search = await handle.debouncedSearch!();
+
+      expect(search?.results?.[0]).toBe(results[2]);
+      expect(search?.results?.slice(1)).toEqual([results[0], results[1]]);
     });
 
     test('search can boost a favorite from the bounded candidate pool', async () => {
