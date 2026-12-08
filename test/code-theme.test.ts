@@ -81,12 +81,15 @@ describe('independent code-block theme', () => {
 });
 
 describe('pre-paint bootstrap', () => {
-  test('reads the same storage key as code-theme.ts', () => {
-    // The inline script in config.mts must stay self-contained, so it carries its own copy of the key.
+  test('uses the same storage key and attribute as code-theme.ts', () => {
+    // The inline script in config.mts must stay self-contained, so it carries its own copies of both.
     const state = readFileSync(resolve(THEME_DIR, 'code-theme.ts'), 'utf-8');
     const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
     const key = state.match(/export const CODE_THEME_KEY = '([^']+)'/);
+    const attribute = state.match(/setAttribute\('([^']+)', theme\)/);
     expect(key).not.toBeNull();
+    expect(attribute).not.toBeNull();
     expect(config).toContain(`localStorage.getItem("${key![1]}")`);
+    expect(config).toContain(`setAttribute("${attribute![1]}", t)`);
   });
 });

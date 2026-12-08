@@ -140,15 +140,18 @@ describe('layout density state', () => {
     });
   });
 
-  test('the pre-paint bootstrap uses the storage key and fold-out selector of density.ts', () => {
-    // The inline script in config.mts must stay self-contained, so it carries its own copies of both.
+  test('the pre-paint bootstrap uses the storage key, attribute and fold-out selector of density.ts', () => {
+    // The inline script in config.mts must stay self-contained, so it carries its own copies of all three.
     const state = readFileSync(resolve(THEME_DIR, 'density.ts'), 'utf-8');
     const config = readFileSync(resolve(ROOT, 'docs/.vitepress/config.mts'), 'utf-8');
     const key = state.match(/const DENSITY_KEY = '([^']+)'/);
+    const attribute = state.match(/setAttribute\('([^']+)', value\)/);
     const selector = state.match(/export const FOLDOUT_SELECTOR = '([^']+)'/);
     expect(key).not.toBeNull();
+    expect(attribute).not.toBeNull();
     expect(selector).not.toBeNull();
     expect(config).toContain(`localStorage.getItem("${key![1]}")`);
+    expect(config).toContain(`setAttribute("${attribute![1]}", d)`);
     expect(config).toContain(`var s = "${selector![1]}";`);
   });
 });

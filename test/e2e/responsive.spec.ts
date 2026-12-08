@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { SNS_OVERVIEW_PAGE, TOPIC_PAGE } from './fixture.js';
 
-// Mobile-viewport behavior. The unit test pins the CSS
-// declarations; only a browser can measure the boxes they produce, which is
+// Mobile-viewport behavior. Only a browser can measure the boxes the 44px floor produces, which is
 // the class AGENTS.md rule 7 requires an e2e spec for. The star in both of its
 // placements and the row height are measured because they are the boxes the
 // 44px floor changes.
