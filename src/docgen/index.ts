@@ -864,12 +864,17 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
       const prose = toAgentMarkdown(text.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')).markdown;
       const twin = path.join(options.agentOutDir, href);
       fs.mkdirSync(path.dirname(twin), { recursive: true });
-      // The versions page is a table drawn from data; the text above its script block is the part the twin shares.
-      // Without the snapshot the twin is that text alone, so the page's link to its twin still resolves.
-      const versions = source === `${VERSIONS_ROUTE.slice(1)}.md` && snapshotFile && fs.existsSync(snapshotFile);
-      fs.writeFileSync(twin, versions
-        ? renderVersionsTwin(toAgentMarkdown(text.slice(0, text.indexOf('<script'))).markdown, readVersionsData(snapshotFile))
-        : prose);
+      // The versions page is a table drawn from data by a Vue template, which is not text a twin can carry. The
+      // text above its script block is the part the twin shares; the table comes from the same data. Without the
+      // snapshot the twin is that opening text alone, so the page's link to its twin still resolves.
+      const isVersions = source === `${VERSIONS_ROUTE.slice(1)}.md`;
+      const scriptAt = text.indexOf('<script');
+      const intro = isVersions ? toAgentMarkdown(scriptAt === -1 ? text : text.slice(0, scriptAt)).markdown : '';
+      const hasSnapshot = snapshotFile !== undefined && fs.existsSync(snapshotFile);
+      fs.writeFileSync(
+        twin,
+        !isVersions ? prose : hasSnapshot ? renderVersionsTwin(intro, readVersionsData(snapshotFile)) : intro,
+      );
       written.push(twin);
     }
   }
@@ -912,7 +917,8 @@ function authoredSources(docsDir: string, rel = ''): string[] {
 /** The `layout` key of a page's frontmatter, or undefined when the page has no frontmatter or no such key. */
 function frontmatterLayout(page: string): string | undefined {
   const block = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(page)?.[1];
-  return block === undefined ? undefined : /^layout:\s*["']?([\w-]+)/m.exec(block)?.[1];
+  // Spaces and tabs only after the colon: an empty key must not read the next line's key as its value.
+  return block === undefined ? undefined : /^layout:[ \t]*["']?([\w-]+)/m.exec(block)?.[1];
 }
 
 /**

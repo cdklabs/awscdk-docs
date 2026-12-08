@@ -598,8 +598,8 @@ function currentSnapshot(snapshotFile: string): VersionSnapshot {
 }
 
 /**
- * The same page data as {@link loadVersionsData}, without writing the endpoint: for the page's Markdown twin, which
- * reads the data the page renders from and so cannot drift from it.
+ * The same page data as {@link loadVersionsData}, without writing the endpoint: for the page's Markdown twin. The
+ * twin and the page share this data, not their rendering.
  */
 export function readVersionsData(snapshotFile: string): VersionsData {
   const snapshot = currentSnapshot(snapshotFile);
@@ -608,8 +608,10 @@ export function readVersionsData(snapshotFile: string): VersionsData {
 
 /**
  * The Markdown twin of the /versions page. `intro` is the page's own opening text, which the page and the twin
- * share, so the table is the one part drawn from data. Every link is absolute, since an agent reading the twin has
- * no site to resolve a relative one against.
+ * share. The table and the lines under it are written here from the page's data: the page draws them with a Vue
+ * template, so this is a second renderer of the same data, and a field the page starts to show has to be added
+ * here too. `test/authored-twins.test.ts` checks that every value the template reads is in the twin. Every link is
+ * absolute, since an agent reading the twin has no site to resolve a relative one against.
  */
 export function renderVersionsTwin(intro: string, data: VersionsData, siteUrl: string = docsSiteUrl()): string {
   const base = siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;

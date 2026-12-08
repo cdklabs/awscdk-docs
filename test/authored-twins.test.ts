@@ -4,7 +4,7 @@ import { dirname, join, resolve, sep } from 'path';
 import { PAGE_REWRITES } from '../docs/.vitepress/page-url.js';
 import { AUTHORED_PAGE_REWRITES, authoredPagePath, authoredTwinFor, isAuthoredSource } from '../src/authored-twins.js';
 import { generateDocs } from '../src/docgen/index.js';
-import { TRACKED_PACKAGES, VERSION_SNAPSHOT_FILE } from '../src/docgen/versions.js';
+import { absoluteDocsUrl, readVersionsData, TRACKED_PACKAGES, VERSION_SNAPSHOT_FILE } from '../src/docgen/versions.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DOCS = join(ROOT, 'docs');
@@ -31,8 +31,10 @@ describe('which pages have a Markdown twin that docgen does not name itself', ()
     }
   });
 
-  test('the homepage, a generated page, a decision record and a proof page have none', () => {
+  test('the homepage, a page in another layout, a generated page, a decision record and a proof page have none', () => {
     expect(authoredTwinFor('index.md', { layout: 'home' })).toBeUndefined();
+    expect(authoredTwinFor('bare.md', { layout: 'page' })).toBeUndefined();
+    expect(authoredTwinFor('none.md', { layout: false })).toBeUndefined();
     expect(authoredTwinFor('v2/docs/aws-cdk-lib.aws_s3.Bucket.md')).toBeUndefined();
     expect(authoredTwinFor('v2/index.md')).toBeUndefined();
     expect(authoredTwinFor('adr/2026-12-08-shared-page-frame.md')).toBeUndefined();
@@ -113,6 +115,38 @@ describe('docgen writes the twins of the hand-written pages', () => {
     expect(versions).toMatch(/versions\.json/);
   });
 
+  test('every value the versions page shows is in its twin', () => {
+    // The page draws its table with a Vue template and the twin writes its own, so only the data is shared. These
+    // are the fields that template reads; a field it starts to read belongs here and in the twin.
+    const versions = twin('versions.md');
+    const data = readVersionsData(join(ROOT, VERSION_SNAPSHOT_FILE));
+    expect(data.packages.length).toBeGreaterThan(1);
+    for (const pkg of data.packages) {
+      const row = versions.split('\n').find((line) => line.includes(`(\`${pkg.name}\`)`));
+      expect(row).toBeDefined();
+      expect(row).toContain(`| ${pkg.label} (`);
+      expect(row).toContain(`[v${pkg.current.version}](${pkg.current.releaseUrl})`);
+      expect(row).toContain(`[docs](${absoluteDocsUrl(pkg.docsUrl)})`);
+      expect(row).toContain(`| ${pkg.current.releaseDate} |`);
+    }
+    expect(versions).toContain(`Last updated ${data.generatedAt.slice(0, 10)}.`);
+    expect(versions).toContain(`AWS CDK v1 is end-of-support since ${data.v1EndOfSupport};`);
+    // The template reads these names and no others from the data.
+    const template = readFileSync(join(DOCS, 'versions.md'), 'utf-8');
+    const read = [...template.matchAll(/\b(?:pkg|data)\.([\w.]+)/g)].map((match) => match[1]);
+    expect([...new Set(read)].sort()).toEqual([
+      'current.releaseDate',
+      'current.releaseUrl',
+      'current.version',
+      'docsUrl',
+      'generatedAt',
+      'label',
+      'name',
+      'packages',
+      'v1EndOfSupport',
+    ]);
+  });
+
   test('the versions twin keeps the page text above its table', () => {
     const versions = twin('versions.md');
     expect(versions).toContain('Current releases of the AWS CDK packages with links to release notes');
@@ -179,10 +213,12 @@ describe('docgen and a docs directory of its own', () => {
     );
   });
 
-  test('the homepage, a decision record, a proof page and a file that is not a page get none', () => {
+  test('the homepage, a page in another layout, a decision record, a proof page and a file that is not a page get none', () => {
     withDocs(
       {
         'index.md': '---\nlayout: home\n---\n\n# Home\n',
+        'bare.md': '---\nlayout: page\n---\n\n# Bare\n',
+        'none.md': '---\nlayout: false\n---\n\n# None\n',
         'adr/2026-01-01-a-record.md': '# A Record\n',
         'spike/proof.md': '# Proof\n',
         'public/readme.md': '# Asset\n',
@@ -215,15 +251,21 @@ describe('docgen and a docs directory of its own', () => {
     });
   });
 
-  test('without the snapshot the versions twin is the page text alone, so the page\'s link to it still resolves', () => {
+  test('without the snapshot the versions twin is the opening text alone, so the page\'s link to it still resolves', () => {
     const page = readFileSync(join(DOCS, 'versions.md'), 'utf-8');
     withDocs({ 'versions.md': page }, (agent) => {
       const twin = readFileSync(join(agent, 'versions.md'), 'utf-8');
       expect(twin.startsWith('# AWS CDK Versions\n')).toBe(true);
       expect(twin).toContain('Current releases of the AWS CDK packages');
+      // Exactly the text above the page's script block: none of the Vue template that draws the table.
+      expect(twin.trimEnd().endsWith('experimental mean for the APIs in this reference.')).toBe(true);
       expect(twin).not.toContain('| Package |');
       expect(twin).not.toContain('<script');
-      expect(twin).not.toContain('.versions-table');
+      expect(twin).not.toContain('<table');
+      expect(twin).not.toContain('<template');
+      expect(twin).not.toContain('{{');
+      expect(twin).not.toContain('v-for');
+      expect(twin).not.toContain('versions-table');
     });
     withDocs({ 'versions.md': page }, (agent) => {
       expect(readFileSync(join(agent, 'versions.md'), 'utf-8')).toContain('| Package | Current version | Released |');
