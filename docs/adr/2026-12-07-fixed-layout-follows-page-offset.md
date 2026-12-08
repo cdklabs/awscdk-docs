@@ -45,8 +45,8 @@ true with no push.
 - A containing block on `<html>` or `#app` (`transform`, `contain`): the fixed parts would scroll away with the page.
 - `position: sticky`: about five new rules and a change to the outline script.
 - A script that measures `<html>`: it misses pushes done by a style sheet and needs a resize hook.
-- Ungated container queries: they shift every breakpoint by the scrollbar width (up to 17px) on pages with a classic
-  scrollbar.
+- Ungated container queries: they shift every breakpoint by the scrollbar width (17px for the usual classic
+  scrollbar on Windows at 100% zoom) on pages with a classic scrollbar.
 
 ## Consequences
 
@@ -56,8 +56,9 @@ true with no push.
   to `<body>`).
 - Under a push, the three parts start at the push. Once push plus scrollbar reaches 24px and the space left is at
   least 960px, the top bar shows the layout of a window as wide as the bar. With a classic scrollbar that is the space
-  left minus the scrollbar, so under a push the breakpoints arrive up to 17px early. With a 17px classic scrollbar a
-  push of about 7px already passes the gate; the browser tests do not cover that case separately.
+  left minus the scrollbar, so under a push the breakpoints arrive early by the scrollbar width (17px for the usual
+  Windows classic scrollbar). With a 17px classic scrollbar a push of about 7px already passes the gate; the browser
+  tests do not cover that case separately.
 - A push that leaves the bar between 768px and 959px gives it the logo-only title row of the 768–959px band, on top of
   the 960–1111px compaction (8px tab padding, no tab minimum, and the version badge hidden with the preview on), so
   the Settings gear stays inside the window. The sidebar and rail keep their desktop widths there.
