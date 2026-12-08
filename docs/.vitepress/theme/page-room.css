@@ -47,15 +47,6 @@ body {
     margin: 0 auto;
     min-width: 0;
   }
-
-  /* The versions page content and footer span the whole page (wide-layout.css starts its lane at 1280px). */
-  .Layout.versions-page .VPContent:not(.has-sidebar) {
-    padding-left: 0;
-  }
-
-  .Layout.versions-page .site-footer {
-    padding-left: 24px;
-  }
 }
 
 /* Room below 1440px: no centering offset (VPSidebar.vue, VPContent.vue, VPLocalNav.vue and SiteFooter.vue below
@@ -79,54 +70,22 @@ body {
   html:not([data-explorer-preview="on"]) .Layout .site-footer.has-sidebar {
     padding-left: calc(var(--vp-sidebar-width) + 24px);
   }
-
-  .Layout.versions-page .VPContent:not(.has-sidebar) {
-    padding-right: 0;
-  }
 }
 
-/* Room 1280px to 1439px: the versions page sits right of the sidebar lane. */
-@container room (width <= calc(100vw - 24px)) and (min-width: 1280px) and (max-width: 1439px) {
-  .Layout.versions-page .VPContent:not(.has-sidebar) {
-    padding-left: var(--vp-sidebar-width);
-  }
-
-  .Layout.versions-page .site-footer {
-    padding-left: calc(var(--vp-sidebar-width) + 24px);
-  }
-}
-
-/* Room below 1920px: the stock 1440px maximum and the stock column widths, whatever the window is. */
+/* Room below 1920px: the stock 1440px maximum and, on a page with a sidebar, the stock column width, whatever the
+ * window is. A page without a sidebar keeps the page frame's widths (wide-layout.css), which are the same at every
+ * width, so the room restates nothing for it. */
 @container room (width <= calc(100vw - 24px)) and (min-width: 960px) and (max-width: 1919px) {
   .Layout :is(.VPContent, .VPSidebar, .VPLocalNav, .site-footer) {
     --vp-layout-max-width: 1440px;
   }
 
-  .Layout .VPDoc.has-aside .content-container {
+  .Layout .VPDoc.has-sidebar.has-aside .content-container {
     max-width: 688px !important;
   }
 
-  .Layout .VPDoc:not(.has-sidebar) .container {
-    max-width: 992px !important;
-  }
-
-  .Layout .VPDoc:not(.has-sidebar) .container > .content {
-    max-width: 752px !important;
-  }
-
-  .Layout .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote) {
+  .Layout .VPDoc.has-sidebar .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote) {
     max-width: none;
-  }
-}
-
-/* Room 1440px to 1919px: the stock 1440px no-sidebar widths. */
-@container room (width <= calc(100vw - 24px)) and (min-width: 1440px) and (max-width: 1919px) {
-  .Layout .VPDoc:not(.has-sidebar) .container {
-    max-width: 1104px !important;
-  }
-
-  .Layout .VPDoc:not(.has-sidebar) .container > .content {
-    max-width: 784px !important;
   }
 }
 
@@ -148,15 +107,6 @@ body {
   }
 
   html:not([data-explorer-preview="on"]) .Layout .site-footer.has-sidebar {
-    padding-left: calc(var(--room-gutter) + var(--vp-sidebar-width) + 24px);
-  }
-
-  .Layout.versions-page .VPContent:not(.has-sidebar) {
-    padding-left: calc(var(--room-gutter) + var(--vp-sidebar-width));
-    padding-right: var(--room-gutter);
-  }
-
-  .Layout.versions-page .site-footer {
     padding-left: calc(var(--room-gutter) + var(--vp-sidebar-width) + 24px);
   }
 }
