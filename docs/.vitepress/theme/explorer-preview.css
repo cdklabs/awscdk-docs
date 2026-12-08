@@ -949,14 +949,15 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 /* The desktop divider's margin: with the rail's 4px gap it keeps 8px above and below from 400px of viewport height
-   and 4px under it. The two conditions exclude each other, so neither rule depends on its place in this file. */
-@media (min-height: 400px) and (min-width: 960px) {
+   and 4px under it. The two conditions exclude each other and meet at 400px with no height between them, so
+   neither rule depends on its place in this file and a fractional height (browser zoom) matches one of them. */
+@media (height >= 400px) and (min-width: 960px) {
   .explorer-rail-divider {
     margin: 4px 0;
   }
 }
 
-@media (max-height: 399px) and (min-width: 960px) {
+@media (height < 400px) and (min-width: 960px) {
   .explorer-rail-divider {
     margin: 0;
   }
