@@ -836,8 +836,8 @@
  * scrollbar: once push plus scrollbar width reaches 24px. This assumes a classic scrollbar under 24px (17px is the
  * usual width of a classic scrollbar on Windows at 100% zoom; it is not measured or tested here). With such a
  * scrollbar and no push they never match and only the media queries above apply. Each block names the media-query
- * block it mirrors; change them together (test/topbar-container.test.ts checks the compaction tiers and `--bar-max`; test/e2e/page-offset.spec.ts
- * checks the title lane).
+ * block it mirrors; change them together (test/topbar-container.test.ts checks the compaction tiers and
+ * `--bar-max`; test/e2e/page-offset.spec.ts checks the title lane).
  *
  * The container is `.VPNav` from 960px only: containment makes it the containing block of fixed descendants, and
  * below 960px the phone menu is fixed inside it and must keep the window. `--tab-pad` is set on `.VPNavBar` here

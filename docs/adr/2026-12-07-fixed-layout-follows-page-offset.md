@@ -37,7 +37,8 @@ true with no push.
   push plus the scrollbar width reaches 24px. This rests on an untested assumption: that a classic scrollbar is under
   24px. 17px is the usual width on Windows at 100% zoom; other platforms, zoom levels and custom scrollbars were not
   measured, and the headless browser tests run with no scrollbar width. On platforms whose classic scrollbar is under
-  24px the gate never matches with no push and the media queries alone apply, as before. The anchoring applies at any push.
+  24px the gate never matches with no push and the media queries alone apply, as before. The anchoring applies at
+  any push.
 
 ## Alternatives rejected
 
