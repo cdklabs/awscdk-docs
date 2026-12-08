@@ -39,6 +39,7 @@ import { LANGUAGES, Language, LanguageMeta, setPackageExports, sidebarModuleLabe
 import { breakableTypeName } from './layout.js';
 import { API_ROOT, assemblyDocId, moduleReadmeLink, typePageLink } from './links.js';
 import { LlmsTxtEntry, renderLlmsTxt, titleOf } from './llms-txt.js';
+import { AUTHORED_TWINS } from '../authored-twins.js';
 import { contentRevised, HISTORY_FRONTMATTER } from '../page-history.js';
 import { SITE_TITLE, STABILITY_ROUTE } from '../site-routes.js';
 import { buildMixinClassification, MixinIndex, renderMixinPage } from './mixins.js';
@@ -77,7 +78,7 @@ import {
   UsageIndex,
 } from './symbols.js';
 import { languageVariantBlocks } from './variants.js';
-import { docsSiteUrl } from './versions.js';
+import { docsSiteUrl, readVersionsData, renderVersionsTwin } from './versions.js';
 
 /**
  * Docgen configuration. The list of modules to document lives in
@@ -131,6 +132,14 @@ interface GenerateOptions {
    * download link and `<link rel="alternate">` from. Unset: no twins, no key.
    */
   readonly agentOutDir?: string;
+  /**
+   * The `docs/` directory that holds the hand-written pages. With `agentOutDir` set, a twin of each page in
+   * {@link AUTHORED_TWINS} is written beside the generated ones. Those pages name their twin through the site
+   * config, not through frontmatter docgen writes.
+   */
+  readonly authoredDocsDir?: string;
+  /** The committed version snapshot the /versions page is drawn from, for that page's twin. Unset: no twin for it. */
+  readonly versionsSnapshotFile?: string;
 }
 
 export interface TypeEntry {
@@ -835,6 +844,27 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
       const relatedFile = path.join(relatedDir, `${module}.json`);
       fs.writeFileSync(relatedFile, JSON.stringify(pages));
       written.push(relatedFile);
+    }
+  }
+
+  // The twins of the hand-written pages, each at the route of its page with `.md` for `.html`. Every shard's docgen
+  // run writes the identical files, like `llms.txt` below.
+  if (options.agentOutDir && options.authoredDocsDir) {
+    for (const entry of AUTHORED_TWINS) {
+      const source = fs.readFileSync(path.join(options.authoredDocsDir, entry.source), 'utf-8');
+      const twin = path.join(options.agentOutDir, entry.twin);
+      fs.mkdirSync(path.dirname(twin), { recursive: true });
+      if (entry.page === 'versions.md') {
+        if (!options.versionsSnapshotFile) {
+          continue;
+        }
+        // The page is a table drawn from data. The text above its script block is the part the twin shares.
+        const intro = toAgentMarkdown(source.slice(0, source.indexOf('<script'))).markdown;
+        fs.writeFileSync(twin, renderVersionsTwin(intro, readVersionsData(options.versionsSnapshotFile)));
+      } else {
+        fs.writeFileSync(twin, toAgentMarkdown(source).markdown);
+      }
+      written.push(twin);
     }
   }
 

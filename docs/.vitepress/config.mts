@@ -5,6 +5,7 @@ import { pagefindPlugin } from "vitepress-plugin-pagefind";
 import sitePaths from "../../scripts/site-paths.cjs";
 import { resolveLucideIcon } from "./feature-icons";
 import { API_ROOT, SITE_TITLE, VERSIONS_ROUTE } from "../../src/site-routes";
+import { authoredTwinFor } from "../../src/authored-twins";
 import { agentMarkdownHref } from "./agent-markdown";
 import { historyHead } from "./page-history";
 import { PAGE_REWRITES, pageSourceExcludes } from "./page-url";
@@ -96,6 +97,11 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
   // Resolves the home page's `lucide:<name>` feature icon tokens into inline SVG strings before VitePress
   // renders the page. An unknown token throws and fails the build.
   transformPageData(pageData) {
+    // A hand-written page that has a twin names it here, since docgen writes the key only into the pages it generates.
+    const twin = authoredTwinFor(pageData.relativePath);
+    if (twin !== undefined && pageData.frontmatter.agentMarkdown === undefined) {
+      pageData.frontmatter.agentMarkdown = twin;
+    }
     const features = pageData.frontmatter.features;
     if (!Array.isArray(features)) {
       return;

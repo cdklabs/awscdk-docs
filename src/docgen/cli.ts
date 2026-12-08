@@ -42,6 +42,8 @@ try {
       overviewSourceFile: path.join(root, 'docs', 'aws-construct-library.md'),
       // Agent-oriented twins, outside docs/ so VitePress never sees them; the shard merge overlays them once.
       agentOutDir: path.join(root, 'dist-agent-markdown'),
+      authoredDocsDir: path.join(root, 'docs'),
+      versionsSnapshotFile: path.join(root, VERSION_SNAPSHOT_FILE),
       ledgerFile,
     });
 

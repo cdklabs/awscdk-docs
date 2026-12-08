@@ -583,13 +583,50 @@ export function overlayDistVersion(snapshot: VersionSnapshot, version: string): 
  * candidate's `build.json` outside the tree.
  */
 export function loadVersionsData(snapshotFile: string, publicDir: string): VersionsData {
-  const committed = readVersionSnapshot(snapshotFile);
-  const distDir = distDirFromEnv();
-  const snapshot = distDir === undefined
-    ? committed
-    : overlayDistVersion(committed, readBuildJson(distDir).version);
+  const snapshot = currentSnapshot(snapshotFile);
   const packuments = snapshotPackuments(snapshot);
   const generatedAt = new Date(snapshot.generatedAt);
   writeVersionsJson(buildVersionsJson(packuments, generatedAt), publicDir);
   return buildVersionsData(packuments, generatedAt);
+}
+
+/** The committed snapshot, with the candidate's own version laid over it in dist mode. */
+function currentSnapshot(snapshotFile: string): VersionSnapshot {
+  const committed = readVersionSnapshot(snapshotFile);
+  const distDir = distDirFromEnv();
+  return distDir === undefined ? committed : overlayDistVersion(committed, readBuildJson(distDir).version);
+}
+
+/**
+ * The same page data as {@link loadVersionsData}, without writing the endpoint: for the page's Markdown twin, which
+ * reads the data the page renders from and so cannot drift from it.
+ */
+export function readVersionsData(snapshotFile: string): VersionsData {
+  const snapshot = currentSnapshot(snapshotFile);
+  return buildVersionsData(snapshotPackuments(snapshot), new Date(snapshot.generatedAt));
+}
+
+/**
+ * The Markdown twin of the /versions page. `intro` is the page's own opening text, which the page and the twin
+ * share, so the table is the one part drawn from data. Every link is absolute, since an agent reading the twin has
+ * no site to resolve a relative one against.
+ */
+export function renderVersionsTwin(intro: string, data: VersionsData, siteUrl: string = docsSiteUrl()): string {
+  const base = siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
+  const cell = (text: string) => text.replace(/\|/g, '\\|');
+  const rows = data.packages.map((pkg) => {
+    const docs = absoluteDocsUrl(pkg.docsUrl, siteUrl);
+    return `| ${cell(pkg.label)} (\`${pkg.name}\`) | [v${pkg.current.version}](${pkg.current.releaseUrl}) · [docs](${docs}) | ${pkg.current.releaseDate} |`;
+  });
+  return [
+    intro.trim(),
+    '',
+    '| Package | Current version | Released |',
+    '| --- | --- | --- |',
+    ...rows,
+    '',
+    `Last updated ${data.generatedAt.slice(0, 10)}. Version information as JSON: ${new URL(VERSIONS_JSON_PATH, base).href}`,
+    `AWS CDK v1 is end-of-support since ${data.v1EndOfSupport}; its final release shipped shortly after.`,
+    '',
+  ].join('\n');
 }
