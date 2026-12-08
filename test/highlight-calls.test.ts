@@ -24,6 +24,7 @@ jest.unstable_mockModule('shiki', () => ({
   },
 }));
 const { makeHighlight } = await import('../docs/.vitepress/highlight.js');
+const { mayHoldLiterals } = await import('../docs/.vitepress/type-links.js');
 
 const CODE = 'const bucket = new Bucket(this, "MyBucket"); // keep it';
 
@@ -43,4 +44,12 @@ test('only a fence that offers type links asks for grammar scopes', async () => 
   highlight(CODE, 'ts');
   highlight(CODE, 'ts', 'type-links=Bucket:/v2/docs/b.html');
   expect(calls.map((opts) => opts.includeExplanation)).toEqual([false, 'scopeName']);
+});
+
+test('a type-links fence with no string, comment or field name skips grammar scopes', async () => {
+  const plain = 'const bucket = new Bucket(this, id);';
+  expect(mayHoldLiterals(plain)).toBe(false);
+  const highlight = await makeHighlight();
+  highlight(plain, 'ts', 'type-links=Bucket:/v2/docs/b.html');
+  expect(calls.map((opts) => opts.includeExplanation)).toEqual([false]);
 });

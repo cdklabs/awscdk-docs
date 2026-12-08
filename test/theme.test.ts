@@ -92,6 +92,10 @@ describe('CDK brand theme', () => {
         );
       };
 
+      test('the hover surface is VitePress --vp-c-default-soft, as the composite assumes', () => {
+        expect(vitepressVars).toMatch(/--vp-c-default-soft:\s*var\(--vp-c-gray-soft\)/);
+      });
+
       test.each([
         ['light', () => lightBlock, 0],
         ['dark', () => darkBlock, 1],
@@ -363,8 +367,8 @@ describe('API kind badge palette', () => {
     });
 
     test('the Experimental chip label clears 7:1 on its hover fill in both schemes', () => {
-      // The hover fill is `color-mix(in srgb, bg, ink 6%)`, pinned in the
-      // stylesheet tests below; mixing in sRGB is a per-channel blend.
+      // The hover fill is `color-mix(in srgb, bg, ink 6%)` in api-layout.css. This test restates the 6%, so it
+      // does not follow a change to the stylesheet. Mixing in sRGB is a per-channel blend.
       const mix = (bg: string, ink: string, p: number) =>
         '#' + [1, 3, 5].map((i) => Math.round(
           parseInt(bg.slice(i, i + 2), 16) * (1 - p) + parseInt(ink.slice(i, i + 2), 16) * p,

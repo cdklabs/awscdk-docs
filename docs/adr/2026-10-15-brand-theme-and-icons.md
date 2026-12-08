@@ -45,8 +45,9 @@ legible on light). `nav-controls.css` paints it white in dark mode with
 white (a plain `invert(1)` on a dark fill gives a pale tan). A single asset is
 deliberate: VitePress renders a `{ light, dark }` logo pair as two `<img>`
 elements, hides one with `display: none`, and a cold load fetches both, paying
-for an asset no reader sees. `test/e2e/logo.spec.ts` asserts the dark-mode filter on rendered
-pixels, so reintroducing a pair fails the suite. The logo is decorative inside
+for an asset no reader sees. That shape is superseded: `test/e2e/logo.spec.ts` now asserts one file per
+color mode and no filter, as [navbar logo and title](./2026-12-06-navbar-logo-and-title.md) records. The
+logo is decorative inside
 the named home link; its former `alt: "AWS"` rule is superseded by
 [navbar title lockup](./2026-10-23-navbar-title-lockup.md).
 
