@@ -43,6 +43,15 @@ body {
     margin: 0 auto;
     min-width: auto;
   }
+
+  /* The versions page content and footer span the whole page (wide-layout.css starts its lane at 1280px). */
+  .Layout.versions-page .VPContent:not(.has-sidebar) {
+    padding-left: 0;
+  }
+
+  .Layout.versions-page .site-footer {
+    padding-left: 24px;
+  }
 }
 
 /* Room below 1440px: no centering offset (VPSidebar.vue, VPContent.vue, VPLocalNav.vue and SiteFooter.vue below
@@ -58,7 +67,8 @@ body {
     padding-right: 0;
   }
 
-  .Layout .VPLocalNav.has-sidebar {
+  /* One class more than the scoped stock 1440px rule, so it wins whatever the load order. */
+  .Layout .VPLocalNav.has-sidebar.has-sidebar {
     padding-left: var(--vp-sidebar-width);
   }
 
@@ -68,17 +78,6 @@ body {
 
   .Layout.versions-page .VPContent:not(.has-sidebar) {
     padding-right: 0;
-  }
-}
-
-/* Room below 1280px: the versions page content and footer span the whole page. */
-@container room (width <= calc(100vw - 24px)) and (min-width: 960px) and (max-width: 1279px) {
-  .Layout.versions-page .VPContent:not(.has-sidebar) {
-    padding-left: 0;
-  }
-
-  .Layout.versions-page .site-footer {
-    padding-left: 24px;
   }
 }
 

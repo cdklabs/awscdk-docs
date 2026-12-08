@@ -60,7 +60,7 @@ describe('page layout sized by the room (page-room.css)', () => {
   });
 
   test('every room block is gated, so with no push the window media queries alone apply', () => {
-    expect(rooms.length).toBe(8);
+    expect(rooms.length).toBe(7);
     for (const block of rooms) expect(block.condition.startsWith(GATE)).toBe(true);
   });
 
@@ -93,6 +93,31 @@ describe('page layout sized by the room (page-room.css)', () => {
     expect(decls(below, '.Layout .VPDoc.has-aside .content-container')).toEqual(['max-width: 688px !important']);
     const wide = room('(min-width: 1440px) and (max-width: 1919px)');
     expect(decls(wide, '.Layout .VPDoc:not(.has-sidebar) .container')).toEqual(['max-width: 1104px !important']);
+  });
+
+  test('below 1440px the room restates the stock 960px offsets and the versions page 1280px lane', () => {
+    const at = (src: string, cond: string, sel: string) =>
+      atBlocks(src, 'media')
+        .filter((b) => b.condition === cond)
+        .flatMap((b) => decls(b.body, sel));
+    const file = (p: string) => strip(readFileSync(p, 'utf-8'));
+    const band = room('(min-width: 960px) and (max-width: 1439px)');
+    expect(
+      at(file(resolve(VITEPRESS, 'components/VPContent.vue')), '(min-width: 960px)', '.VPContent.has-sidebar'),
+    ).toContain('padding-left: var(--vp-sidebar-width)');
+    expect(decls(band, 'html:not([data-explorer-preview="on"]) .Layout .VPContent.has-sidebar')).toContain(
+      'padding-left: var(--vp-sidebar-width)',
+    );
+    expect(at(file(resolve(VITEPRESS, 'components/VPLocalNav.vue')), '(min-width: 960px)', '.VPLocalNav.has-sidebar')).toEqual(
+      decls(band, '.Layout .VPLocalNav.has-sidebar.has-sidebar'),
+    );
+    expect(at(file(resolve(THEME_DIR, 'SiteFooter.vue')), '(min-width: 960px)', '.site-footer.has-sidebar')).toEqual(
+      decls(band, 'html:not([data-explorer-preview="on"]) .Layout .site-footer.has-sidebar'),
+    );
+    const lane = room('(min-width: 1280px) and (max-width: 1439px)');
+    for (const sel of ['.Layout.versions-page .VPContent:not(.has-sidebar)', '.Layout.versions-page .site-footer']) {
+      expect(decls(lane, sel)).toEqual(at(wideLayout, '(min-width: 1280px)', sel));
+    }
   });
 
   test('the no-sidebar caps the room restates match VPDoc.vue', () => {
