@@ -55,7 +55,7 @@ forced-colors ink are unkeyed, since the button renders only with the preview on
   only the elements it made inert. VitePress focuses a control behind the drawer in the step that closes it: the
   Menu button on the Escape release, the skip link's target on a route change. The drawer still has `open` then, so
   the page is given back first, from a capture `keyup` listener at the window and a synchronous route watcher. If
-  the Escape release was stopped and the drawer stays open (the rail folded, the Filter settings sheet closed), the
+  the Escape release was stopped and the drawer stays open (the Filter settings sheet closed), the
   page is inert again one task later. The Filter settings sheet and the search dialog are teleported to `<body>`,
   outside the layout, and stay live.
 - **Focus and scrolling.** The header is pinned in every view but Favorites. A button that is in view is focused with

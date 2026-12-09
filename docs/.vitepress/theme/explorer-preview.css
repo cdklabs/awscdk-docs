@@ -476,6 +476,13 @@ html[data-explorer-preview="on"] .favorites-empty {
   .ExplorerRail {
     top: var(--vp-layout-top-height, 0px);
   }
+
+  /* The closed drawer is only transparent and translated: keep its rail out of the tab order and the accessibility
+     tree once the 0.25s slide-out ends. */
+  .VPSidebar:not(.open) .ExplorerRail {
+    visibility: hidden;
+    transition: visibility 0s 0.25s;
+  }
 }
 
 /* The view's name: a 44px row at the top of the drawer's list column, with 8px under it. The type is the Favorites

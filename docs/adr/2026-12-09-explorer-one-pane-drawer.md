@@ -26,16 +26,18 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
 - **One pane.** Below 960px the drawer holds the desktop rail at its left edge and the list beside it. The rail is
   the same 48px column as from 960px: 40 x 40px buttons with a 44 x 44px hit area, 4px apart and 4px from the left
   edge, the 32px divider under Favorites, the selected tint and the 3px marker. It runs from the drawer's top to its
-  bottom, with no shadow. The collapse toggle is not shown below 960px.
+  bottom, with no shadow. The collapse toggle is not shown below 960px. While the drawer is closed, the rail is
+  `visibility: hidden` once the slide-out ends, so its buttons leave the tab order and the accessibility tree:
+  VitePress's closed drawer is only transparent and translated.
 - **Switching.** A press on a view button switches the list in place and the drawer stays open. Below 960px the
   press leaves the stored collapsed setting of the desktop list column untouched, and the selected button carries no
   `aria-expanded`.
 - **Names.** Each button keeps its name as its accessible name, clipped to one pixel, as on desktop. Hover tooltips
   keep their rule (from 960px only). A touch screen cannot hover, so a 44px row at the top of the list column names
   the selected view: Services, Framework, Packages or Related, 13px, weight 700, in the navigation text color, with
-  8px under it (`ExplorerViewName.vue`). Like that heading it is an `<h2>`, so a screen reader that moves by
-  heading finds the list's name in every view. The Favorites view has its own heading, `Favorites (N)`, which names it, so
-  the row is left out there.
+  8px under it (`ExplorerViewName.vue`). The Favorites view has its own heading, `Favorites (N)`, which names it,
+  so the row is left out there. Like that heading the row is an `<h2>`, so a screen reader that moves by heading
+  finds the list's name in every view.
 - **Widths.** The list column starts 16px right of the rail, at x = 64px, with a 16px gutter at the right edge. From
   600px to 959px the drawer is `min(100vw - 64px, 368px)`, so the list keeps the 288px it had there. Below 600px the
   drawer is already the full viewport, and the list gives up the rail's 48px: 295px at 375px, 310px at 390px. A

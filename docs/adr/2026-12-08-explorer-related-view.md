@@ -123,6 +123,6 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   and focus, with the edge shadow as the cue. Five 46px buttons alone are 230px, so 384 x 216 cannot fit
   them at any spacing. Buttons of 45px would fit 320 x 256 again; the rail's layout was left as it is.
 - **Keyboard.** Tab goes Favorites, Services, Framework, Packages, Related, then the toggle. In the drawer
-  Tab wraps from Related to Favorites.
+  Tab wraps from Related to Favorites. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's rail has no Tab wrap; Tab runs from the last view to the filter.*
 - The row component reads two new fields: a fold row's whole key, and a row's namespace note. The other
   views set neither.

@@ -1494,6 +1494,25 @@ test.describe('explorer preview on a phone', () => {
     expect(box.height).toBe(400);
   });
 
+  test('the closed drawer keeps its rail out of the tab order and the accessibility tree', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await expect(menuButton(page)).toHaveText('Explorer');
+    await expect(rail(page)).toBeHidden();
+    // Out of the accessibility tree: the role query finds no navigation, and the element is `visibility: hidden`.
+    await expect(page.locator('.ExplorerRail')).toHaveCSS('visibility', 'hidden');
+    await menuButton(page).click();
+    await expect(rail(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.VPSidebar')).not.toHaveClass(/\bopen\b/);
+    await expect(rail(page)).toBeHidden();
+    // Tab from the Explorer button never lands on a rail button of the closed drawer.
+    await menuButton(page).focus();
+    for (let presses = 0; presses < 8; presses++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement?.closest('.ExplorerRail') === null)).toBe(true);
+    }
+  });
+
   test('Escape on a rail button closes the drawer and returns focus to the Explorer button', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await menuButton(page).click();
