@@ -1579,10 +1579,13 @@ test.describe('explorer preview Services view', () => {
     expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
     expect([mark.width, mark.height]).toEqual(['16px', '16px']);
     expect(mark.font).toBe('0px');
-    // The caret box is the row's first 20px line, so the chevron centers on it (4px padding + 10px).
-    const rowBox = (await serviceRow(page, 'SQS').boundingBox())!;
-    const caretBox = (await caret.boundingBox())!;
-    expect(caretBox.y + caretBox.height / 2).toBeCloseTo(rowBox.y + 14, 0);
+    // The caret box is the row's first 20px line, so the chevron centers on it (4px padding + 10px). Both boxes are
+    // read in one evaluation: the load-time reveal scrolls the list, so two reads can land on different frames.
+    const { rowTop, caretCenter } = await caret.evaluate((el) => {
+      const c = el.getBoundingClientRect();
+      return { rowTop: el.closest('button')!.getBoundingClientRect().top, caretCenter: c.top + c.height / 2 };
+    });
+    expect(caretCenter).toBeCloseTo(rowTop + 14, 0);
     // The 28px row: a 20px line and 4px padding. Measured on a row with no count, because a count's fixed 20px
     // line would hold a row at 28px whatever the line token is; precision 1 tells a 28px row from a 1.4 line's 27.6px.
     const cfnQueue = list(page).getByRole('link', { name: 'CfnQueue (L1 construct)' });
@@ -3400,6 +3403,19 @@ test.describe('explorer preview Packages view', () => {
   const countOf = async (row: ReturnType<Page['locator']>) =>
     Number.parseInt((await row.locator('.api-sidebar-count').first().textContent()) ?? '', 10);
   const locate = (page: Page) => page.locator('button.sidebar-jump-current');
+  // Scrolls the sidebar to its top once the load-time reveal of the page's row is over: the reveal animates
+  // scrollTop frame by frame, so a scroll made during it is undone on its next frame.
+  const scrollSidebarToTop = (page: Page) =>
+    expect
+      .poll(() =>
+        page.locator('.VPSidebar').evaluate(async (el) => {
+          if (!el.querySelector('.api-sidebar-link.active')) return false;
+          el.scrollTop = 0;
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          return el.scrollTop === 0;
+        }),
+      )
+      .toBe(true);
   const recordChunks = (page: Page): string[] => {
     const names: string[] = [];
     page.on('request', (request) => {
@@ -3528,7 +3544,7 @@ test.describe('explorer preview Packages view', () => {
   test('a package own rows load when their place comes into view', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
     const lib = pkg(page, 'aws-cdk-lib');
-    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    await scrollSidebarToTop(page);
     await expect(lib.getByRole('link', { name: 'Overview' }).first()).toHaveAttribute('href', /aws-cdk-lib-readme/);
     await expect(lib.locator(':scope > .api-sidebar-status')).toHaveCount(0);
     const parts = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part > .api-sidebar-part-title .api-sidebar-part-name');
@@ -3547,7 +3563,7 @@ test.describe('explorer preview Packages view', () => {
     });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
     const lib = pkg(page, 'aws-cdk-lib');
-    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    await scrollSidebarToTop(page);
     await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
     const first = lib.locator('.api-sidebar-part[data-part="Modules"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group').first();
     await first.focus();
@@ -3601,7 +3617,7 @@ test.describe('explorer preview Packages view', () => {
       fail ? route.abort() : route.continue(),
     );
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
-    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+    await scrollSidebarToTop(page);
     const lib = pkg(page, 'aws-cdk-lib');
     const retry = lib.getByRole('button', { name: 'Try again' });
     await expect(retry).toBeVisible();
@@ -3751,7 +3767,7 @@ test.describe('explorer preview Packages view', () => {
     }) => {
       const settle = await holdChunk(page, /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/);
       await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
-      await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+      await scrollSidebarToTop(page);
       if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
       const lib = pkg(page, 'aws-cdk-lib');
       const line = lib.locator(':scope > .api-sidebar-status');
@@ -3840,7 +3856,7 @@ test.describe('explorer preview Packages view', () => {
         // A package's own rows.
         const lib = pkg(page, 'aws-cdk-lib');
         const own = lib.locator(':scope > .api-sidebar-status');
-        await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+        await scrollSidebarToTop(page);
         await expectFailed(page, own, lib.locator('.api-sidebar-package-name'), mode);
         await expect(own).toHaveCSS('padding-top', '12px');
         await expect(own).toHaveCSS('padding-bottom', '12px');
