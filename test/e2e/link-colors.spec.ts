@@ -24,12 +24,21 @@ async function expectBrand2(page: Page, selector: string, label: string): Promis
     await variableColor(target, '--vp-c-brand-1'),
   );
   expect(await target.evaluate((el) => getComputedStyle(el).color), label).toBe(brand2);
-  const results = await new AxeBuilder({ page }).include(selector).withRules(['color-contrast']).analyze();
+}
+
+/** One axe pass for all targets: the first contrast pass on a large page styles every node and takes ~20 s. */
+async function expectContrast(page: Page, selectors: string[], label: string): Promise<void> {
+  const axe = new AxeBuilder({ page }).withRules(['color-contrast']);
+  for (const selector of selectors) axe.include(selector);
+  const results = await axe.analyze();
   expect(results.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' '))), `${label} contrast`).toEqual([]);
 }
 
-async function open(page: Page, path: string, theme: 'light' | 'dark'): Promise<void> {
+async function open(page: Page, baseURL: string, path: string, theme: 'light' | 'dark'): Promise<void> {
   await page.addInitScript((t) => localStorage.setItem('vitepress-theme-appearance', t), theme);
+  // README badges come from third-party hosts that can hold the load event past the test timeout.
+  const origin = new URL(baseURL).origin;
+  await page.route((url) => url.origin !== origin, (route) => route.abort());
   await page.goto(path);
   if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
@@ -46,32 +55,44 @@ async function addLink(page: Page, paragraph: string): Promise<void> {
   });
 }
 
-// No fixture info callout or deprecation reason carries a link, so those cases add one to the rendered block.
-const CASES = [
-  { name: 'a link in a note callout', path: CORE_OVERVIEW_PAGE, selector: '.vp-doc .custom-block.note a[href^="http"]' },
-  { name: 'code in a note callout', path: CORE_OVERVIEW_PAGE, selector: '.vp-doc .custom-block.note p code' },
+// No fixture info callout or deprecation reason carries a link, so those blocks get one added to the rendered page.
+const BLOCKS = [
   {
-    name: 'a link in an info callout',
-    path: CONSTRUCTS_OVERVIEW_PAGE,
-    selector: '.vp-doc .custom-block.info a.added-link',
-    paragraph: '.vp-doc .custom-block.info p:not(.custom-block-title)',
+    name: 'a note callout',
+    path: CORE_OVERVIEW_PAGE,
+    cases: [
+      { name: 'a link in a note callout', selector: '.vp-doc .custom-block.note a[href^="http"]' },
+      { name: 'code in a note callout', selector: '.vp-doc .custom-block.note p code' },
+    ],
   },
-  { name: 'code in an info callout', path: CONSTRUCTS_OVERVIEW_PAGE, selector: '.vp-doc .custom-block.info p code' },
   {
-    name: 'a link in a deprecation note',
+    name: 'an info callout',
+    path: CONSTRUCTS_OVERVIEW_PAGE,
+    paragraph: '.vp-doc .custom-block.info p:not(.custom-block-title)',
+    cases: [
+      { name: 'a link in an info callout', selector: '.vp-doc .custom-block.info a.added-link' },
+      { name: 'code in an info callout', selector: '.vp-doc .custom-block.info p code' },
+    ],
+  },
+  {
+    name: 'a deprecation note',
     path: DEPRECATED_TYPE_PAGE,
-    selector: '.vp-doc .type-deprecated-note a.added-link',
     paragraph: '.vp-doc .type-deprecated-note p',
+    cases: [{ name: 'a link in a deprecation note', selector: '.vp-doc .type-deprecated-note a.added-link' }],
   },
 ];
 
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`brand-2 links on tinted blocks (${theme})`, () => {
-    for (const { name, path, selector, paragraph } of CASES) {
-      test(name, async ({ page }) => {
-        await open(page, path, theme);
+    // The overview pages carry ~30k nodes; their contrast pass alone is close to the 30 s default.
+    test.describe.configure({ timeout: 90_000 });
+
+    for (const { name, path, paragraph, cases } of BLOCKS) {
+      test(name, async ({ page, baseURL }) => {
+        await open(page, baseURL!, path, theme);
         if (paragraph) await addLink(page, paragraph);
-        await expectBrand2(page, selector, name);
+        for (const { name: label, selector } of cases) await expectBrand2(page, selector, label);
+        await expectContrast(page, cases.map((c) => c.selector), name);
       });
     }
   });
