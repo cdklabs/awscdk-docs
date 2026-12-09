@@ -936,7 +936,7 @@ test.describe('explorer preview collapse toggle', () => {
 test.describe('explorer preview on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the local bar button reads Explorer with a compass; elsewhere it reads Menu', async ({ page }) => {
+  test('the local bar button reads Explorer with a compass; with the preview off it reads Menu', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     const menu = menuButton(page);
     await expect(menu).toHaveText('Explorer');

@@ -89,19 +89,20 @@ page width, and a touch screen has no hover to show a name another way. *Superse
   scrolls below that. The step that shrinks the buttons to 46px below 400px of height now applies to the
   drawer only. *Superseded for the heights — see [rail order](./2026-12-07-explorer-rail-order.md): with
   the divider under Favorites the desktop rail needs 258px, or 250px below 400px of height, and fits down
-  to 314px.* *Superseded again — see [Related view](./2026-12-08-explorer-related-view.md): with five views the desktop rail needs 302px, or 294px below 400px of height, and fits down to 358px.*
+  to 314px.* *Superseded again — see [Related view](./2026-12-08-explorer-related-view.md): with five views the desktop rail needs 302px, or 294px below 400px of height, and fits down to 358px.* *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the 46px step is gone; the drawer shows the 40px buttons and needs 245px, or 237px below 400px of height.*
 - **Rejected.** A setting to show the labels: one more control for a choice the tooltip covers. `title`
   attributes, for the reason above. Showing the tooltip in the drawer, where the labels are there and
   nothing hovers. Dismissal rules of the page's own: an Escape listener at the window that kept the key from
   everything else, and listeners that closed or moved the tooltip on a rail scroll, a window resize, a route
   change and a change of what the device can hover. They repeated what a hint popover does, or covered rare
-  cases, with code and tests the rail has to carry.
+  cases, with code and tests the rail has to carry. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's labels are clipped too, and the row above the list names the selected view; tooltips still show from 960px only.*
 
 ## Consequences
 
 - With the preview on, every API page gains 24px of width for the page, at every width from 960px.
 - A reader new to the rail sees no words on it until they hover or focus a button. The drawer below 960px
-  keeps its labels.
+  keeps its labels. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer shows the icons-only rail and names
+  the selected view in a row above the list.*
 - On a window 960px wide or more whose device cannot hover, such as a tablet in landscape, a reader who
   only taps sees neither labels nor tooltips; the names reach assistive technology, and a keyboard shows
   them on focus.
@@ -117,4 +118,4 @@ page width, and a touch screen has no hover to show a name another way. *Superse
 - The rail still renders only while the Explorer preview is on.
 - Browser tests hold the sizes above, the hit area, the names, the tooltip on hover and on keyboard focus,
   its 400ms wait, its place and look, Escape closing it, the collapsed toggle's tooltip, the touch cases and
-  the unchanged drawer.
+  the unchanged drawer. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer tests check the one pane.*
