@@ -62,9 +62,6 @@ export const explorerView = ref<ExplorerView>(DEFAULT_EXPLORER_VIEW);
 /** Whether the list column is collapsed to the rail on desktop. SSR-safe default (expanded). */
 export const explorerCollapsed = ref<'on' | 'off'>('off');
 
-/** Whether the rail is unfolded below 960px, where it stays hidden until the Views button opens it. */
-export const railOpen = ref(false);
-
 export function isExplorerView(value: string | null): value is ExplorerView {
   return EXPLORER_VIEWS.some((view) => view.value === value);
 }
@@ -114,8 +111,6 @@ export function initExplorerPreview(): void {
 /** Turn the preview on or off; persists immediately. Turning it on starts in the Services view. */
 export function setExplorerPreview(value: ExplorerPreview): void {
   explorerPreview.value = value;
-  // Either way the rail starts folded: turning the preview off must not leave the covered sidebar inert.
-  railOpen.value = false;
   if (value === 'on') explorerView.value = DEFAULT_EXPLORER_VIEW;
   if (typeof window === 'undefined') return;
   store(EXPLORER_PREVIEW_KEY, value);

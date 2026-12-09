@@ -65,14 +65,29 @@
   }
 }
 
+/* The drawer below 960px: the rail at its left edge and the list beside it, 16px from the rail and from the right
+   edge. From 600px the drawer grows by the rail's 48px, so the list keeps the 288px it had without the rail; below
+   600px the drawer is the full viewport (see the close button below) and the list gives up the rail's width. A
+   drawer without the rail (a page outside the API reference) keeps 16px on both sides. */
 @media (max-width: 959px) {
   html[data-explorer-preview="on"] .VPSidebar {
     padding-left: 16px;
     padding-right: 16px;
   }
 
+  html[data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {
+    padding-left: 64px;
+    max-width: 368px;
+  }
+
   html[data-explorer-preview="on"] .VPSidebar.open {
     transform: none;
+  }
+}
+
+@media (forced-colors: active) and (max-width: 959px) {
+  html[data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {
+    padding-left: 80px;
   }
 }
 
@@ -150,7 +165,9 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* From 960px the rail sits at the page's left edge (the window's edge unless something pushes the page; see
-   page-offset.css); below 960px it is a drawer on the window's edge. It does not follow the centered layout. */
+   page-offset.css); below 960px it is the left column of the drawer, on the window's edge. It does not follow the
+   centered layout. It is 48px wide with its border: 40px buttons, 4px apart and 4px from the left edge, where the
+   selected marker and the focus ring sit. */
 .ExplorerRail {
   position: fixed;
   top: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height));
@@ -160,18 +177,16 @@ html[data-explorer-preview="on"] .favorites-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   box-sizing: border-box;
-  width: 72px;
-  padding: 8px 4px;
+  width: 48px;
+  padding: 8px 3px 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
-  /* The phone drawer holds five buttons and the divider under Favorites, which need 319px; below 400px of viewport
-     height the buttons shrink to 46px and the divider's space to 4px, so they need 261px. That is more than 320x256
-     (a 1280x1024 screen at 400% zoom) and 384x216 (a 1920x1080 screen at 500%) have: the rail scrolls there. The
-     desktop rail holds five 40px buttons, that divider, the collapse toggle and its separator: it needs 302px, and
-     294px below 400px of viewport height, so it fits down to 358px. On a viewport shorter still the rail scrolls,
-     and a focused button scrolls into view.
+  /* The desktop rail holds five 40px buttons, the divider under Favorites, the collapse toggle and its separator: it
+     needs 302px, and 294px below 400px of viewport height, so it fits down to 358px. The drawer's rail has no toggle
+     and needs 249px (241px below 400px of height). On a viewport shorter still the rail scrolls, and a focused button
+     scrolls into view.
      No scrollbar is drawn, since a classic one would eat into the narrow column: a shadow at the clipped edge shows
      there is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
      shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so they are
@@ -219,7 +234,7 @@ html[data-explorer-preview="on"] .favorites-empty {
 @media (forced-colors: active) {
   .ExplorerRail {
     width: auto;
-    min-width: 72px;
+    min-width: 48px;
     scrollbar-gutter: stable;
   }
 }
@@ -228,15 +243,12 @@ html[data-explorer-preview="on"] .favorites-empty {
   position: relative;
   display: flex;
   flex: none;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   box-sizing: border-box;
-  width: 64px;
-  height: 56px;
-  /* No side padding: `Framework` in bold 11px is 62.6px wide, wider than the 60px content box the 2px sides left. */
-  padding: 4px 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border-radius: 8px;
   color: var(--vp-c-text-1);
   transition: color 0.25s, background-color 0.25s;
@@ -246,8 +258,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   background-color: var(--vp-c-default-soft);
 }
 
-/* The focus ring draws outside the button, in the rail's gutter, so in the drawer it covers no label as wide as the
-   button (`Framework`); on the selected button it draws over the marker, which sits in the same gutter. */
+/* The focus ring draws outside the button, in the rail's gutter; on the selected button it draws over the marker,
+   which sits in the same gutter. */
 .explorer-rail-button:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 0;
@@ -258,9 +270,7 @@ html[data-explorer-preview="on"] .favorites-empty {
   color: var(--vp-c-brand-2);
 }
 
-/* The selected marker sits outside the button, in the gap between the rail's edge and the button (3.5px in the
-   drawer, 4px from 960px), so in the drawer it never covers the first letter of a label as wide as the button
-   (`Framework`). */
+/* The selected marker sits outside the button, in the 4px gap between the rail's edge and the button. */
 .explorer-rail-button.selected::before {
   content: "";
   position: absolute;
@@ -289,7 +299,6 @@ html[data-explorer-preview="on"] .favorites-empty {
    color of their text. */
 @media (forced-colors: active) {
   .explorer-rail-icon,
-  .explorer-views-icon,
   .explorer-close-glyph,
   .filter-settings-glyph {
     forced-color-adjust: none;
@@ -302,23 +311,31 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-.explorer-rail-label {
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
-  white-space: nowrap;
+/* The gaps belong to the buttons: each one's hit area is 44 x 44px. */
+.explorer-rail-button::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
 }
 
-.explorer-rail-button.selected .explorer-rail-label {
-  font-weight: 700;
+/* Each label stays in the button as its accessible name, clipped to one pixel. From 960px a tooltip shows the name
+   (ExplorerRail.vue); in the drawer, where a touch screen has no hover, the row above the list does. */
+.explorer-rail-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 /* The divider under Favorites: the same line as the one above the collapse toggle. A border, not a background, so
-   forced colors keep it. In the drawer it is 48px wide and centered on the buttons, 11.5px from the rail's left edge
-   and from its 1px right border; with the rail's 2px gap its 6px margins leave 8px above and below it. */
+   forced colors keep it. 32px wide, 8px short of each edge of the rail. Its margin is set by viewport height, in the
+   two blocks near the end of this file. */
 .explorer-rail-divider {
   flex: none;
-  width: 48px;
+  width: 32px;
   height: 0;
   margin: 6px 0;
   border-top: 1px solid var(--vp-c-divider);
@@ -361,54 +378,6 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-/* From 960px the rail shows icons only. It is 48px wide with its border: 40px buttons, 4px apart and 4px from the left
-   edge, where the selected marker and the focus ring sit. Each label stays in the button as its accessible name,
-   clipped to one pixel, and a tooltip shows the name (ExplorerRail.vue). Below 960px the drawer keeps the labeled
-   64 x 56px buttons: a touch screen has no hover, and labels cost no page width there. */
-@media (min-width: 960px) {
-  .ExplorerRail {
-    gap: 4px;
-    width: 48px;
-    padding: 8px 3px 8px 4px;
-  }
-
-  .explorer-rail-button {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-  }
-
-  /* 32px wide, 8px short of each edge of the rail. Its margin is set by viewport height, in the two blocks after
-     the drawer's short step below. */
-  .explorer-rail-divider {
-    width: 32px;
-  }
-
-  /* The gaps belong to the buttons: each one's hit area is 44 x 44px. */
-  .explorer-rail-button::after {
-    content: "";
-    position: absolute;
-    inset: -2px;
-  }
-
-  .explorer-rail-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-
-/* The forced-colors rail grows by its scrollbar gutter from the narrower desktop column too. */
-@media (forced-colors: active) and (min-width: 960px) {
-  .ExplorerRail {
-    width: auto;
-    min-width: 48px;
-  }
-}
-
 /* A rail tooltip: the name of the hovered or focused button, right of it with an 8px gap and centered on it. It is a
    `popover="hint"`, so the browser draws it in the top layer: the rail does not clip it, and it lies over the list
    column. The component sets `left` and `top` from the button's box when it shows the tooltip. The `inset`, `margin`,
@@ -437,8 +406,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   outline-offset: -1px;
 }
 
-/* Shown only while it is open, and only from 960px: the drawer below that keeps its labels and shows no tooltip, also
-   when the window narrows under an open one. */
+/* Shown only while it is open, and only from 960px: the drawer below that names the view above the list and shows no
+   tooltip, also when the window narrows under an open one. */
 @media (min-width: 960px) {
   .explorer-rail-tooltip:popover-open {
     display: block;
@@ -501,78 +470,32 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-/* Views button: drawer only. */
-.explorer-views-button {
+/* In the drawer the rail runs from the drawer's top to its bottom. The closed drawer keeps VitePress's transform,
+   which makes it the rail's containing block, so the rail slides out with it. */
+@media (max-width: 959px) {
+  .ExplorerRail {
+    top: var(--vp-layout-top-height, 0px);
+  }
+}
+
+/* The view's name: a 44px row at the top of the drawer's list column, where the Views row was, with 8px under it. The
+   type is the Favorites heading's, which names the Favorites view in its place. */
+.explorer-view-name {
   display: none;
 }
 
-/* Below 960px the rail unfolds over a scrim. */
 @media (max-width: 959px) {
-  .ExplorerRail {
-    display: none;
-    top: 0;
-    left: 0;
-    height: 100%;
-    box-shadow: 4px 0 16px rgba(0, 7, 22, 0.28);
-  }
-
-  .ExplorerRail.open {
-    display: flex;
-  }
-
-  .explorer-rail-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 9;
-    background-color: rgba(0, 7, 22, 0.45);
-  }
-
-  .explorer-views-button {
+  .explorer-view-name {
     display: flex;
     align-items: center;
-    gap: 8px;
     box-sizing: border-box;
-    width: 100%;
     height: 44px;
-    margin-bottom: 8px;
-    padding: 0 12px;
-    border: 1px solid var(--vp-c-text-2);
-    border-radius: 8px;
-    background-color: var(--vp-c-bg-alt);
-    color: var(--vp-c-text-1);
-    text-align: left;
-  }
-
-  .explorer-views-button.open {
-    border-color: var(--vp-c-brand-2);
-    background-color: var(--vp-c-brand-soft);
-    color: var(--vp-c-brand-2);
-  }
-
-  .explorer-views-button:focus-visible {
-    outline: 2px solid var(--vp-c-brand-1);
-    outline-offset: 2px;
-  }
-
-  .explorer-views-icon {
-    width: 20px;
-    height: 20px;
-  }
-
-  .explorer-views-label {
-    font-size: 14px;
-    font-weight: 600;
-  }
-
-  .explorer-views-current {
-    margin-left: auto;
+    margin: 0 0 8px;
+    padding: 0 4px;
     font-size: 13px;
-    font-weight: 500;
-    color: var(--vp-c-text-2);
-  }
-
-  .explorer-views-button.open .explorer-views-current {
-    color: var(--vp-c-brand-2);
+    font-weight: 700;
+    line-height: 20px;
+    color: var(--vp-c-text-1);
   }
 }
 
@@ -582,16 +505,24 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Below 600px the drawer covers the page and VitePress's backdrop, so no dimmed strip is left to close it by:
-   the close button takes the right end of the Views row. From 600px up the drawer keeps VitePress's width. */
+   the close button takes the right end of the view's name row (in the Favorites view, of its heading row). From
+   600px up the drawer keeps VitePress's width, widened by the rail. */
 @media (max-width: 599px) {
-  html[data-explorer-preview="on"] .VPSidebar {
+  html[data-explorer-preview="on"] .VPSidebar,
+  html[data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {
     width: 100vw;
     max-width: none;
   }
 
-  /* 52px: the close button's 10px right offset, its 20px, 12px of touch area left of it and a 10px gap. */
-  html[data-explorer-preview="on"] .explorer-views-button {
+  /* 52px: the close button's 10px right offset, its 20px, 12px of touch area left of it and a 10px gap. The
+     Favorites heading row is 44px here too, so the button sits on its middle as on the name row's. */
+  html[data-explorer-preview="on"] .explorer-view-name {
     width: calc(100% - 52px);
+  }
+
+  html[data-explorer-preview="on"] .VPSidebar .favorites-view-head {
+    min-height: 44px;
+    margin-right: 52px;
   }
 
   /* The Favorites header is not sticky, so it is positioned here for the button to anchor to it. */
@@ -944,34 +875,18 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   }
 }
 
-/* Below 400px of viewport height the drawer's rail buttons shrink from 56px to 46px (the 20px glyph, 2px gap and 14px
-   label still fit, and the target stays over 44px), and the divider under Favorites keeps 4px above and below it
-   instead of 8px, so the five views of the phone drawer need 261px. The desktop rail's 40px buttons need no such
-   step; its divider takes the same 4px, so the rail fits down to 358px of viewport height. The drawer's step
-   keeps `max-height: 399px` on purpose: every browser reads it, and between 399px and 400px the drawer stays in
-   its tall state, whose 319px fit there. */
-@media (max-height: 399px) and (max-width: 959px) {
-  .explorer-rail-button {
-    height: 46px;
-  }
-
-  .explorer-rail-divider {
-    margin: 2px 0;
-  }
-}
-
-/* The desktop divider's margin: with the rail's 4px gap it keeps 8px above and below from 400px of viewport height
-   and 4px under it. The two conditions exclude each other and meet at 400px with no height between them, so
-   neither rule depends on its place in this file and a fractional height (browser zoom) matches one of them. A
-   browser without range queries reads neither and keeps the drawer's 6px margin: the divider then has 10px above
-   and below at every height, and the rail needs 306px. */
-@media (height >= 400px) and (min-width: 960px) {
+/* The divider's margin: with the rail's 4px gap it keeps 8px above and below from 400px of viewport height and 4px
+   under it. The two conditions exclude each other and meet at 400px with no height between them, so neither rule
+   depends on its place in this file and a fractional height (browser zoom) matches one of them. A browser without
+   range queries reads neither and keeps the base 6px margin: the divider then has 10px above and below at every
+   height, and the desktop rail needs 306px. */
+@media (height >= 400px) {
   .explorer-rail-divider {
     margin: 4px 0;
   }
 }
 
-@media (height < 400px) and (min-width: 960px) {
+@media (height < 400px) {
   .explorer-rail-divider {
     margin: 0;
   }

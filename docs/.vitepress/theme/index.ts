@@ -16,7 +16,7 @@ import { applyFoldoutsAfterNavigation, initDensity } from "./density";
 import ExplorerCloseButton from "./ExplorerCloseButton.vue";
 import ExplorerPreviewPicker from "./ExplorerPreviewPicker.vue";
 import ExplorerRail from "./ExplorerRail.vue";
-import ExplorerViewsButton from "./ExplorerViewsButton.vue";
+import ExplorerViewName from "./ExplorerViewName.vue";
 import { initExplorerPreview } from "./explorer-preview";
 import { installFavoritesSearchBoost } from "./favorites-client";
 import FavoriteStar from "./FavoriteStar.vue";
@@ -76,17 +76,17 @@ const theme: Theme = {
   Layout: () =>
     h(DefaultTheme.Layout, null, {
       // The symbol filter belongs in the sidebar rather than the nav header:
-      // it is a navigation aid for the API tree beside it. The Views button, the filter and the
+      // it is a navigation aid for the API tree beside it. The view name, the filter and the
       // favorites list share one wrapper so the block can be made sticky together — see
       // `.sidebar-header` in api-sidebar.css.
-      // With the Explorer preview on, the view rail comes first in the DOM, and the drawer's close button
-      // (below 600px) and the Views button (below 960px) head the pinned block; all three render nothing
-      // while the preview is off.
+      // With the Explorer preview on, the drawer's close button (below 600px) heads the pinned block, then the
+      // view rail (position: fixed, so its place here sets only the tab order: close, views, filter) and the
+      // view's name (below 960px); all three render nothing while the preview is off.
       "sidebar-nav-before": () => [
-        h(ExplorerRail),
         h("div", { class: "sidebar-header" }, [
           h(ExplorerCloseButton),
-          h(ExplorerViewsButton),
+          h(ExplorerRail),
+          h(ExplorerViewName),
           h(NavFilter, null, { "status-actions": () => h(JumpToCurrent) }),
           h(FavoritesList),
         ]),

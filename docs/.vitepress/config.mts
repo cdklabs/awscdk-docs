@@ -258,6 +258,12 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
           find: /^.*\/VPDocAsideOutline\.vue$/,
           replacement: fileURLToPath(new URL("./theme/ApiDocAsideOutline.vue", import.meta.url)),
         },
+        // The local nav bar's drawer button reads "Explorer" with a compass where the drawer holds the Explorer
+        // (docs/adr/2026-12-09-explorer-one-pane-drawer.md).
+        {
+          find: /^.*\/VPLocalNav\.vue$/,
+          replacement: fileURLToPath(new URL("./theme/ApiLocalNav.vue", import.meta.url)),
+        },
       ],
     },
     // Pagefind static search: indexes the built site and replaces the default navbar search component.

@@ -3,11 +3,11 @@
 // page, so the dimmed strip a tap would close it by is gone (CSS shows the button only there, and only while the
 // drawer is open). Opening the drawer moves focus here. Nothing behind the drawer is visible, so the rest of the
 // layout is `inert` while the drawer covers it, and Tab wraps between this button and the drawer's last control.
-// Widening past 599px hands its focus to the Views button.
+// Widening past 599px hands its focus to the selected view button of the rail.
 import { useRoute } from "vitepress";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
-import { explorerPreview, railOpen } from "./explorer-preview";
+import { explorerPreview } from "./explorer-preview";
 
 const TAB_STOPS = "a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]";
 
@@ -49,8 +49,8 @@ function syncPageInert(): void {
 
 // VitePress moves focus behind the drawer in the same step in which it closes it: to the control that opened the
 // drawer on the Escape release, to the top of the page on a route change. The drawer still has its `open` class
-// then, so the page is given back first. If the drawer is still open once that step is over (the rail or the
-// Filter settings sheet took the Escape and stopped its release), the page is inert again.
+// then, so the page is given back first. If the drawer is still open once that step is over (the Filter settings
+// sheet took the Escape and stopped its release), the page is inert again.
 let pending: ReturnType<typeof setTimeout> | undefined;
 
 function givePageBack(): void {
@@ -86,8 +86,8 @@ function focusButton(): void {
   focusInHeader(button.value);
 }
 
-// From 600px up the button has no box, so focus it held moves to the Views button, the next control of the header:
-// a reader who rotates a phone keeps a place in the open drawer. The browser may drop focus from the hidden button
+// From 600px up the button has no box, so focus it held moves to the selected view button, the next control of the
+// header: a reader who rotates a phone keeps a place in the open drawer. The browser may drop focus from the hidden button
 // before the media query reports, so `held` remembers that the button was the last control to take focus.
 let held = false;
 
@@ -107,7 +107,7 @@ function moveFocusAcross(narrow: boolean): void {
     return;
   }
   if (active !== button.value && !(held && (!active || active === document.body))) return;
-  focusInHeader(document.querySelector<HTMLElement>(".explorer-views-button"));
+  focusInHeader(document.querySelector<HTMLElement>(".ExplorerRail .explorer-rail-button.selected"));
 }
 
 // Focus leaves the page before the page turns inert.
@@ -128,12 +128,11 @@ function lastTabStop(root: HTMLElement): HTMLElement | undefined {
   return undefined;
 }
 
-// While the rail is unfolded it keeps focus itself (ExplorerRail.vue), so the wrap applies to the folded drawer only.
 // The close button is the drawer's first Tab stop. The drawer and its `<nav>` take focus without being Tab stops
 // (VitePress focuses the drawer when it opens, a click between rows focuses the nav), so Shift+Tab wraps from
 // anything at or before the button, and Tab from anything at or after the last control.
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== "Tab" || !enabled.value || railOpen.value || !fullWidth?.matches || !button.value) return;
+  if (event.key !== "Tab" || !enabled.value || !fullWidth?.matches || !button.value) return;
   const root = drawer();
   const active = document.activeElement;
   if (!root?.classList.contains("open") || !active || !root.contains(active)) return;
