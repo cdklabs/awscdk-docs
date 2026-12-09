@@ -36,7 +36,7 @@ window instead of narrower, so the room cannot be read from the page at all.
   repeats the window-width page rules as container queries on `room`: below 1280px the outline column goes and the
   "On this page" bar shows; below 1440px there is no centering offset; below 1920px the stock 1440px maximum and the
   stock column widths hold; from 1440px the content, sidebar and footer are centered with `100cqw` in place of
-  `100vw`; from 1920px the maximum is the wide tier's 1920px. The versions page's offsets follow the same bands.
+  `100vw`; from 1920px the maximum is the wide tier's 1920px. *Later: the versions page's offsets, which followed the same bands, and the room's restatement of the no-sidebar column caps are gone; a page without a sidebar has the page frame's widths at every desktop width, which do not depend on the window, so the room restates nothing for it (see [shared page frame](./2026-12-08-shared-page-frame.md)).*
 - **Gate every block as the top bar's are.** Each container query also requires `width <= calc(100vw - 24px)`. With
   no push the container is the window less any classic scrollbar, so on platforms whose classic scrollbar is under
   24px none of the blocks match and the window's media queries alone place the page, as before.
@@ -65,7 +65,7 @@ window instead of narrower, so the room cannot be read from the page at all.
   and 2200px that turning the container off and restoring `body { width: 100% }` changes no box, and at 375px that
   the sidebar drawer and nav screen open on the window after a 900px scroll.
 - With the Explorer preview off, under a push of `html` margin, `body` margin, `body` padding, or `html` width with
-  margin, the type page and the versions page lay out as a real window as wide as the room, and so does the type
+  margin, the type page and the versions page (which has no sidebar) lay out as a real window as wide as the room, and so does the type
   page at 1580/550 with the preview on, and on and collapsed: the sidebar, content, text column, outline, "On this
   page" bar and footer boxes are equal relative to the page's left edge. After scrolling 900px the top bar, sidebar
   and outline stay in place on the window, with a push and, at 1280px, without one.
@@ -81,3 +81,4 @@ window instead of narrower, so the room cannot be read from the page at all.
   window edge; overlays centered on the window (search, filter settings, the favorites drag card, the type tooltip,
   back to top); pushes with `html { transform }` or `position: relative; left`, where the page keeps its width; pages
   without a sidebar other than the versions page; and Firefox and Safari, which were not checked.
+  *Later: the pages without a sidebar share one geometry, so the exception for the versions page no longer separates them.*

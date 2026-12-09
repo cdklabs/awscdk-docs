@@ -583,13 +583,57 @@ export function overlayDistVersion(snapshot: VersionSnapshot, version: string): 
  * candidate's `build.json` outside the tree.
  */
 export function loadVersionsData(snapshotFile: string, publicDir: string): VersionsData {
-  const committed = readVersionSnapshot(snapshotFile);
-  const distDir = distDirFromEnv();
-  const snapshot = distDir === undefined
-    ? committed
-    : overlayDistVersion(committed, readBuildJson(distDir).version);
+  const snapshot = currentSnapshot(snapshotFile);
   const packuments = snapshotPackuments(snapshot);
   const generatedAt = new Date(snapshot.generatedAt);
   writeVersionsJson(buildVersionsJson(packuments, generatedAt), publicDir);
   return buildVersionsData(packuments, generatedAt);
+}
+
+/** The committed snapshot, with the candidate's own version laid over it in dist mode. */
+function currentSnapshot(snapshotFile: string): VersionSnapshot {
+  const committed = readVersionSnapshot(snapshotFile);
+  const distDir = distDirFromEnv();
+  return distDir === undefined ? committed : overlayDistVersion(committed, readBuildJson(distDir).version);
+}
+
+/**
+ * The same page data as {@link loadVersionsData}, without writing the endpoint: for the page's Markdown twin. The
+ * twin and the page share this data, not their rendering.
+ */
+export function readVersionsData(snapshotFile: string): VersionsData {
+  const snapshot = currentSnapshot(snapshotFile);
+  return buildVersionsData(snapshotPackuments(snapshot), new Date(snapshot.generatedAt));
+}
+
+/**
+ * The Markdown twin of the /versions page. `intro` is the page's own opening text, which the page and the twin
+ * share. The table and the lines under it are written here from the page's data: the page draws them with a Vue
+ * template, so this is a second renderer of the same data, and a field the page starts to show has to be added
+ * here too. `test/authored-twins.test.ts` checks that every value the template reads and every word it spells out
+ * is in the twin. Every link is absolute, since an agent reading the twin has no site to resolve a relative one
+ * against.
+ *
+ * The date is labeled as the date of the data, not as when the page was last updated. The page takes its "Last
+ * updated" date from the build stamp in `<head>` when there is one, which a republisher may rewrite; the twin has
+ * no stamp, so it states the one date it knows.
+ */
+export function renderVersionsTwin(intro: string, data: VersionsData, siteUrl: string = docsSiteUrl()): string {
+  const base = siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
+  const cell = (text: string) => text.replace(/\|/g, '\\|');
+  const rows = data.packages.map((pkg) => {
+    const docs = absoluteDocsUrl(pkg.docsUrl, siteUrl);
+    return `| ${cell(pkg.label)} (\`${pkg.name}\`) | [v${pkg.current.version}](${pkg.current.releaseUrl}) · [docs](${docs}) | ${pkg.current.releaseDate} |`;
+  });
+  return [
+    intro.trim(),
+    '',
+    '| Package | Current version | Released |',
+    '| --- | --- | --- |',
+    ...rows,
+    '',
+    `Version data as of ${data.generatedAt.slice(0, 10)}, also as JSON: ${new URL(VERSIONS_JSON_PATH, base).href}`,
+    `AWS CDK v1 is end-of-support since ${data.v1EndOfSupport}; its final release shipped shortly after.`,
+    '',
+  ].join('\n');
 }

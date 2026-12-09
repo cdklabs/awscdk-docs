@@ -1,20 +1,13 @@
 /* Favorite pages UI. All colors come from
  * VitePress theme variables so light and dark mode both work. */
 
-/* Icon-only star toggle: an outlined pill in the chip row of a type page or a
- * module or package overview (sized in api-layout.css, with the Copy Markdown
- * pills it sits beside), standalone above the content otherwise. Hover/title
- * text carries the label. */
+/* Icon-only star toggle: an outlined pill in the header row under the page's
+ * title (sized in api-layout.css, with the Copy Markdown pills it sits
+ * beside). Hover/title text carries the label. */
 .favorite-star {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-.favorite-star.standalone {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 8px;
 }
 
 .favorite-star-button {

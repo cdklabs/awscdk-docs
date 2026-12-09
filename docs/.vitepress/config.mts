@@ -5,6 +5,7 @@ import { pagefindPlugin } from "vitepress-plugin-pagefind";
 import sitePaths from "../../scripts/site-paths.cjs";
 import { resolveLucideIcon } from "./feature-icons";
 import { API_ROOT, SITE_TITLE, VERSIONS_ROUTE } from "../../src/site-routes";
+import { authoredTwinFor } from "../../src/authored-twins";
 import { agentMarkdownHref } from "./agent-markdown";
 import { historyHead } from "./page-history";
 import { PAGE_REWRITES, pageSourceExcludes } from "./page-url";
@@ -21,6 +22,8 @@ import { makeHighlight } from "./highlight";
 // Accessible permalink labels for docgen headings. Its own module, like `highlight`, so a unit test can
 // feed it each heading shape directly.
 import { cleanHeadingLabel } from "./heading-label";
+// The header row under the title of every page docgen does not write.
+import { pageFrameRule } from "./page-frame-rule";
 
 // The generated Service -> Resource -> Kind API tree is emitted once by docgen as cached static assets under
 // docs/public/api-sidebar/ (a skeleton plus one chunk per section) and rendered by the ApiSidebar theme
@@ -91,9 +94,14 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
   // unions the shard sitemaps into the complete one.
   sitemap: { hostname: docsSiteUrl() },
 
-  // Resolves the home page's `lucide:<name>` feature icon tokens into inline SVG strings before VitePress
-  // renders the page. An unknown token throws and fails the build.
   transformPageData(pageData) {
+    // A hand-written page that has a twin names it here, since docgen writes the key only into the pages it generates.
+    const twin = authoredTwinFor(pageData.relativePath, pageData.frontmatter);
+    if (twin !== undefined && pageData.frontmatter.agentMarkdown === undefined) {
+      pageData.frontmatter.agentMarkdown = twin;
+    }
+    // Resolves the home page's `lucide:<name>` feature icon tokens into inline SVG strings before VitePress
+    // renders the page. An unknown token throws and fails the build.
     const features = pageData.frontmatter.features;
     if (!Array.isArray(features)) {
       return;
@@ -157,10 +165,11 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     // READMEs to `$$…$$` display blocks; this flag typesets them into static SVG at build time — SSR-safe,
     // no client runtime, no per-page JS growth.
     math: true,
-    // Runs before markdown-it-anchor's core rule so its permalink renderAttrs sees the clean type or member name
-    // instead of title or variant-span markup (see `heading-label`). `ruler.before("anchor", …)`
-    // positions the rule ahead of anchor's regardless of registration order.
     config: (md) => {
+      pageFrameRule(md);
+      // Runs before markdown-it-anchor's core rule so its permalink renderAttrs sees the clean type or member name
+      // instead of title or variant-span markup (see `heading-label`). `ruler.before("anchor", …)`
+      // positions the rule ahead of anchor's regardless of registration order.
       md.core.ruler.before("anchor", "clean_heading_label", (state) => {
         for (let i = 0; i < state.tokens.length; i++) {
           const token = state.tokens[i];

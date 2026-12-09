@@ -69,6 +69,8 @@ describe('docgen cli', () => {
       overviewFile: join(dir, 'docs', 'v2', 'index.md'),
       overviewSourceFile: join(dir, 'docs', 'aws-construct-library.md'),
       agentOutDir: join(dir, 'dist-agent-markdown'),
+      authoredDocsDir: join(dir, 'docs'),
+      versionsSnapshotFile: join(dir, 'versions.snapshot.json'),
       ledgerFile: join(dir, 'docgen.baseline.json'),
     });
     expect(result.stdout).toBe(`docgen: generated 3 files for ${MODULES.join(', ')}`);

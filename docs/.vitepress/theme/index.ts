@@ -7,6 +7,7 @@
 import { useData, type Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme-without-fonts";
 import { defineAsyncComponent, h, nextTick, onMounted, watch } from "vue";
+import { hasPageFrame } from "../../../src/page-frame";
 import { setFocusMode } from "./focus-mode";
 import ApiSidebar from "./ApiSidebar.vue";
 import { initCodeTheme } from "./code-theme";
@@ -91,8 +92,8 @@ const theme: Theme = {
         ]),
       ],
       "doc-before": () => [h(FavoriteStar), h(CopyMarkdown)],
-      // The Focus mode switch of a page with a chip row: a strip under the "On this page" bar below 1280px, and a
-      // row above the outline from 1280px.
+      // The Focus mode switch of a page with the page frame: a strip under the "On this page" bar below 1280px,
+      // and a row above the outline from 1280px.
       "doc-top": () => h(FocusModeSwitch, { placement: "strip" }),
       "aside-outline-before": () => h(FocusModeSwitch, { placement: "aside" }),
       "doc-after": () => h(PageFooterLinks),
@@ -156,7 +157,7 @@ const theme: Theme = {
       }
     };
     installTypeTooltips(siteData.value.themeConfig.typeSummariesAsset ?? "");
-    installFavoritesSearchBoost();
+    installFavoritesSearchBoost(siteData.value.base);
     // `/` opens the Pagefind dialog beside the plugin's own Cmd+K / Ctrl+K.
     installSearchHotkeys();
     // Eagerly initialize Pagefind: the plugin's own idle loader leaves a window
@@ -165,13 +166,14 @@ const theme: Theme = {
     warmSearchIndex();
   },
   setup() {
-    // Only the doc layout draws the Focus mode switch, so any other page (home, plain pages, not found) turns
-    // focus mode off: there the reader would have no way back to the top bar.
+    // Only a page with the page frame draws the Focus mode switch, so a page outside it (the homepage, the not-found
+    // page, a page in a layout other than doc) turns focus mode off: there the reader would have no way back to the
+    // top bar.
     const { page, frontmatter } = useData();
     watch(
-      () => page.value.isNotFound || (frontmatter.value.layout ?? "doc") !== "doc",
-      (notDoc) => {
-        if (notDoc) setFocusMode(false);
+      () => !hasPageFrame({ layout: frontmatter.value.layout, isNotFound: page.value.isNotFound }),
+      (outsideFrame) => {
+        if (outsideFrame) setFocusMode(false);
       },
       { immediate: true },
     );

@@ -1,4 +1,5 @@
-// Client-side "favorite" pages. Users star API pages; stars persist in
+// Client-side "favorite" pages. Users star any page with the page frame (API
+// pages under `/v2/`, guide pages under their route); stars persist in
 // localStorage, surface in a sidebar section, and boost search results.
 // Dependency-free (no vitepress imports) so the logic is testable under Jest.
 import { API_DOCS_ROOT, API_ROOT } from "../../../src/site-routes";
@@ -106,6 +107,23 @@ export function apiPathFrom(url: string): string | undefined {
     return undefined;
   }
   return normalizePath(url.slice(start).split(/[?#]/)[0]);
+}
+
+/**
+ * Base-agnostic path of any page that can be a favorite: what a route path carries, without the site base, the
+ * `.html` and the query. An API page keeps the `/v2/...` shape `apiPathFrom` gives it; a hand-written page such as
+ * `/skills.html` becomes `/skills`. The entry of a page outside the API reference has no category, so it lands in
+ * Ungrouped.
+ */
+export function pagePathFrom(url: string, base = "/"): string | undefined {
+  const api = apiPathFrom(url);
+  if (api !== undefined) {
+    return api;
+  }
+  const path = url.split(/[?#]/)[0];
+  const prefix = base.replace(/\/+$/, "");
+  const rest = prefix !== "" && path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path;
+  return rest.startsWith("/") ? normalizePath(rest) : undefined;
 }
 
 /** Stable partition: favorites first, original order preserved. */

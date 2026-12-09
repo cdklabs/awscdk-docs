@@ -87,7 +87,8 @@ test.describe('page layout under a page push', () => {
     });
   }
 
-  // Rooms of 1030px, 1370px and 1500px: the versions page's 960-1279px, 1280-1439px and 1440px-and-up blocks.
+  // Rooms of 1030px, 1370px and 1500px: the three widths at which a page without a sidebar changes layout. It has the
+  // page frame's widths from 960px, so the room restates nothing for it and it must still lay out as a real window.
   for (const { width, push } of [
     { width: 1580, push: 550 },
     { width: 1920, push: 550 },

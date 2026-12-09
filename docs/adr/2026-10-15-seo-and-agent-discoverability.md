@@ -108,7 +108,9 @@ their text and external target. Site page links use `pageHref()` for the
 the Markdown is fetched, saved or pasted without a site origin. They target the
 rendered page, which every link target has, rather than a twin, which only
 generated pages have: authored routes such as `/stability`, `/versions` and
-`/skills` ship no twin. Each rendered page advertises its own twin through
+`/skills` ship no twin. *Later: the hand-written pages with the page frame have
+twins too, and five statements of this section changed with that; see the note
+at the end of the section.* Each rendered page advertises its own twin through
 `<link rel="alternate" type="text/markdown">`. Other root-relative Markdown
 targets, such as `/llms.txt` and `![…](…)` image sources, are joined onto
 `DOCS_SITE_URL` unchanged, except that under `/v2/` only the lowercase
@@ -163,7 +165,8 @@ produced. A "Copy Markdown" split button and a
 `<link rel="alternate" type="text/markdown">` in `<head>` both render from it.
 The button renders in the `doc-before` slot above the breadcrumb bar; on a type
 page or a module or package overview, whose header carries a chip row, it
-teleports into that row on mount. It
+teleports into that row on mount (*later: on every page with the page frame;
+see the note at the end of the section*). It
 is in the served HTML either way, so the in-page link to the twin is there for
 an agent or crawler that reads the markup without running JavaScript. It is not
 reachable by a browser user in that state: the waiting section is
@@ -200,6 +203,31 @@ The home page twin at `/index.md` is the one twin with a fixed heading,
 matches the home page's JSON-LD `WebSite` name (`SITE_NAME` in
 `docs/.vitepress/structured-data.ts`), not the hero title; the document title
 and the `llms.txt` H1 use `SITE_TITLE`, "AWS CDK Reference".
+
+*Later: every hand-written page with the page frame has a twin, at its route
+with `.md` for `.html` (`/skills.md`, `/stability.md`, `/versions.md` and
+`/v2/docs/aws-construct-library.md` for the page served through a rewrite); see
+[shared page frame](./2026-12-08-shared-page-frame.md). Five statements above
+changed with that. Those routes now ship a twin. Docgen-written frontmatter is no
+longer the only existence signal: one rule, `authoredTwinFor()` in
+`src/authored-twins.ts`, decides which hand-written pages have a twin, the site
+config sets their `agentMarkdown` key from it, and docgen walks `docs/` with the
+same rule to write the files. The two read a page's `layout` with different
+parsers: the site config gets VitePress's YAML result, docgen reads the key
+itself. `test/authored-twins.test.ts` checks that the pages named and the files
+written are the same set, on every current source and on each spelling of the
+`layout` key, so a page cannot advertise a twin that was not produced. The homepage is still the one twin the overlay
+writes, but no longer the one hand-written page with a twin. And the twin of
+`/versions` is a deliberate second renderer: the page draws its table from data
+with a Vue template, so the twin writes that table from the same data
+(`renderVersionsTwin()` in `src/docgen/versions.ts`) under the page's own
+opening text, and a test checks that every value the template reads and every
+word it spells out reaches the twin. Docgen stops when the page has text below its script block other than the
+two template blocks, since the twin would leave that text out. Its date line is the data's own date, not the page's last change. Every
+other twin is still a transform of its page. Last, the button no longer has a
+place above the breadcrumb bar: it renders in the `doc-before` slot, taking no
+room, and on mount teleports into the header row that every page with the page
+frame carries in its served HTML, chip row or not.*
 
 ### llms.txt index
 

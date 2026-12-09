@@ -39,8 +39,9 @@ import { LANGUAGES, Language, LanguageMeta, setPackageExports, sidebarModuleLabe
 import { breakableTypeName } from './layout.js';
 import { API_ROOT, assemblyDocId, moduleReadmeLink, typePageLink } from './links.js';
 import { LlmsTxtEntry, renderLlmsTxt, titleOf } from './llms-txt.js';
+import { AUTHORED_SKIP_DIRS, authoredPagePath, authoredTwinFor, isAuthoredSource } from '../authored-twins.js';
 import { contentRevised, HISTORY_FRONTMATTER } from '../page-history.js';
-import { SITE_TITLE, STABILITY_ROUTE } from '../site-routes.js';
+import { SITE_TITLE, STABILITY_ROUTE, VERSIONS_ROUTE } from '../site-routes.js';
 import { buildMixinClassification, MixinIndex, renderMixinPage } from './mixins.js';
 import { byLevelThenName } from './ordering.js';
 import { withOutlineMembers } from './outline-members.js';
@@ -77,7 +78,7 @@ import {
   UsageIndex,
 } from './symbols.js';
 import { languageVariantBlocks } from './variants.js';
-import { docsSiteUrl } from './versions.js';
+import { docsSiteUrl, readVersionsData, renderVersionsTwin } from './versions.js';
 
 /**
  * Docgen configuration. The list of modules to document lives in
@@ -131,6 +132,17 @@ interface GenerateOptions {
    * download link and `<link rel="alternate">` from. Unset: no twins, no key.
    */
   readonly agentOutDir?: string;
+  /**
+   * The `docs/` directory that holds the hand-written pages. With `agentOutDir` set, a twin of every hand-written
+   * page with the page frame ({@link authoredTwinFor}) is written beside the generated ones. Those pages name their
+   * twin through the site config, not through frontmatter docgen writes.
+   */
+  readonly authoredDocsDir?: string;
+  /**
+   * The committed version snapshot the /versions page is drawn from, for the table in that page's twin. Unset or
+   * missing: the twin holds the page's text without the table.
+   */
+  readonly versionsSnapshotFile?: string;
 }
 
 export interface TypeEntry {
@@ -838,6 +850,63 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
     }
   }
 
+  // The twins of the hand-written pages, each at the route of its page with `.md` for `.html`. Every shard's docgen
+  // run writes the identical files, like `llms.txt` below.
+  if (options.agentOutDir && options.authoredDocsDir && fs.existsSync(options.authoredDocsDir)) {
+    const snapshotFile = options.versionsSnapshotFile;
+    for (const source of authoredSources(options.authoredDocsDir)) {
+      const text = fs.readFileSync(path.join(options.authoredDocsDir, source), 'utf-8');
+      const href = authoredTwinFor(authoredPagePath(source), { layout: frontmatterLayout(text) });
+      if (href === undefined) {
+        continue;
+      }
+      const isVersions = source === `${VERSIONS_ROUTE.slice(1)}.md`;
+      // A page's script and style blocks are its own code, not its text; a fenced sample of one is text. A block
+      // opens at the start of a line, indented by at most three spaces, which is where Markdown reads a tag as a
+      // block. A tag named inside a sentence, in inline code, is text.
+      const spans = tokenizeFences(text);
+      // A page whose content comes from a script setup block would publish its template, not its data, so such a
+      // page needs a twin renderer of its own, as the versions page has.
+      const setupBlock = /^ {0,3}<script\b[^>]*\bsetup\b/im;
+      if (!isVersions && spans.some((span) => span.kind === 'prose' && setupBlock.test(span.text))) {
+        throw new Error(
+          `${source} has a <script setup> block, so its twin would show template text instead of its data. ` +
+            'Give the page a twin renderer of its own in docgen, as the versions page has.',
+        );
+      }
+      const pageCode = /^ {0,3}<(script|style)\b[\s\S]*?<\/\1\s*>/gim;
+      const withoutPageCode = spans
+        .map((span) => (span.kind === 'code' ? span.text : removeAll(span.text, pageCode)))
+        .join('\n');
+      const prose = toAgentMarkdown(withoutPageCode).markdown;
+      const twin = path.join(options.agentOutDir, href);
+      fs.mkdirSync(path.dirname(twin), { recursive: true });
+      // The versions page is a table drawn from data by a Vue template, which is not text a twin can carry. The
+      // text above its script block is the part the twin shares; the table comes from the same data. Without the
+      // snapshot the twin is that opening text alone, so the page's link to its twin still resolves.
+      const scriptAt = text.search(/^ {0,3}<script\b/im);
+      if (isVersions && scriptAt !== -1) {
+        // Below the script block the page has only its two template blocks and its styles, which the twin writes
+        // from the data. Text added there would be on the page and not in the twin.
+        const template = /<(table|p)\b[^>]*\bclass="versions-(?:table|generated-at)"[\s\S]*?<\/\1\s*>/gi;
+        const below = removeAll(removeAll(text.slice(scriptAt), pageCode), template);
+        if (below.trim() !== '') {
+          throw new Error(
+            `${source} has text below its script block, which its twin would leave out. ` +
+              'Move the text above the script block, or write it in renderVersionsTwin() as well.',
+          );
+        }
+      }
+      const intro = isVersions ? toAgentMarkdown(scriptAt === -1 ? text : text.slice(0, scriptAt)).markdown : '';
+      const hasSnapshot = snapshotFile !== undefined && fs.existsSync(snapshotFile);
+      fs.writeFileSync(
+        twin,
+        !isVersions ? prose : hasSnapshot ? renderVersionsTwin(intro, readVersionsData(snapshotFile)) : intro,
+      );
+      written.push(twin);
+    }
+  }
+
   // Site-scoped `llms.txt` at the root of the twin tree, so the overlay that places the twins into the site places
   // the index beside `sitemap.xml`. Every shard's docgen run writes the identical file, so the merge needs no union.
   if (options.agentOutDir) {
@@ -852,6 +921,41 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
   }
 
   return written;
+}
+
+/**
+ * Every hand-written page source under `docsDir`, relative to it with forward slashes, sorted. Directories that hold
+ * no hand-written page are not entered.
+ */
+function authoredSources(docsDir: string, rel = ''): string[] {
+  const sources: string[] = [];
+  for (const entry of fs.readdirSync(path.join(docsDir, rel), { withFileTypes: true })) {
+    const entryRel = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      if (!AUTHORED_SKIP_DIRS.includes(entryRel) && !entry.name.startsWith('.')) {
+        sources.push(...authoredSources(docsDir, entryRel));
+      }
+    } else if (isAuthoredSource(entryRel)) {
+      sources.push(entryRel);
+    }
+  }
+  return sources.sort();
+}
+
+/**
+ * The `layout` key of a page's frontmatter, or undefined when the page has no frontmatter, no such key, or a key
+ * that YAML reads as null. The site config gets the same key from VitePress's YAML parser, and
+ * `test/authored-twins.test.ts` checks that the two agree on each spelling.
+ */
+function frontmatterLayout(page: string): string | undefined {
+  const block = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(page)?.[1];
+  // Spaces and tabs only after the colon: an empty key must not read the next line's key as its value.
+  const match = block === undefined ? undefined : /^layout:[ \t]*(["']?)([\w-]+)/m.exec(block);
+  if (!match) {
+    return undefined;
+  }
+  // Unquoted, YAML reads these spellings as null, which VitePress treats as no layout key.
+  return match[1] === '' && ['null', 'Null', 'NULL'].includes(match[2]) ? undefined : match[2];
 }
 
 /**
@@ -1069,10 +1173,8 @@ function renderTypePage(
     return renderEnumPage({ type, assembly, index, usage, linkFor, languages, tablet, emitExamples, history });
   }
   // Exhaustiveness fallback, unreachable today: `@jsii/spec` declares `Type` as class | interface | enum, and the
-  // three guards above cover all three. It still emits the chip row, because `typePageFrontmatter` writes
-  // `typeHeader: true` on EVERY type page and the theme reads that as a promise: `CopyMarkdown.vue` waits for the
-  // row to teleport into and `FavoriteStar.vue` renders the star only inside it. A row-less page would hide both
-  // for good. The chip states the entry's own kind, which is the classification the module list and sidebar use.
+  // three guards above cover all three. It still emits the chip row, so the page states its kind like every other
+  // type page. The chip states the entry's own kind, which is the classification the module list and sidebar use.
   return [...renderTypeHeader({ name: entry.name, kind: { text: entry.kind } }), entry.summary, ''].join('\n');
 }
 
@@ -1149,12 +1251,11 @@ const OUTLINE_OFF = 'outline: false';
  * - The type name is stated explicitly because the H1 source is markup (the weighted-title span, the deprecated
  *   wrapper and, on a newly added type, the `Added in` badge), and the frontmatter title keeps it the bare name.
  *
- * `typeHeader` tells the theme, at server-render time, that this page has a chip row for the page actions to
- * teleport into. Without it the actions would have to render in their fallback placement first and move on mount,
- * which shifts the whole header on every type-page load.
+ * The theme decides from the page's layout alone that the page has a header row, so the frontmatter carries no key
+ * for it.
  */
 function typePageFrontmatter(name: string, upstreamEditUrl: string | undefined): readonly string[] {
-  return ['---', `title: ${JSON.stringify(name)}`, 'typeHeader: true', ...upstreamKey(upstreamEditUrl), '---', ''];
+  return ['---', `title: ${JSON.stringify(name)}`, ...upstreamKey(upstreamEditUrl), '---', ''];
 }
 
 /** The recorded history as frontmatter keys, one per known value; a page with no history is returned untouched. */
@@ -1225,8 +1326,7 @@ function renderModuleIndex(
     deprecationReason: assembly.docs?.deprecated,
   });
   const lines = overviewPage({
-    // The `typeHeader` key follows the row, so the page never promises the theme a row it does not have.
-    frontmatter: overviewFrontmatter([OUTLINE_OFF, ...(header.length > 0 ? ['typeHeader: true'] : [])]),
+    frontmatter: overviewFrontmatter([OUTLINE_OFF]),
     // Breadcrumb bar, rendered above the H1 like the type pages'. The trail is anchored at the module itself, with
     // no synthetic root segment.
     breadcrumb: renderBreadcrumb([{ label: assembly.name }]),
@@ -1289,8 +1389,8 @@ interface OverviewPageOptions {
   /** Pre-rendered breadcrumb, emitted above the H1. */
   readonly breadcrumb?: string[];
   /**
-   * Pre-rendered chip row ({@link renderOverviewHeader}), emitted directly under the H1. A page that has one says so
-   * with `typeHeader: true` in its frontmatter, so the page actions render in the row from the first paint.
+   * Pre-rendered chip row ({@link renderOverviewHeader}), emitted directly under the H1. A page without one gets a
+   * row with no chips from the site's markdown pipeline, so the page actions always have their place.
    */
   readonly header?: string[];
   readonly examples?: ReadmeExampleOptions;
@@ -1359,11 +1459,10 @@ export function overviewReadme(
  */
 export function renderOverviewPage(options: OverviewPageOptions): string {
   const { title, types, breadcrumb = [], header = [], examples, preamble = [], sections = [] } = options;
-  const headerKey = header.length > 0 ? ['typeHeader: true'] : [];
   const body = options.readme ? prepareReadme(options.readme, options.packages) : '';
   if (!body) {
     return overviewPage({
-      frontmatter: overviewFrontmatter([OUTLINE_OFF, ...headerKey, ...upstreamKey(options.upstreamEditUrl)]),
+      frontmatter: overviewFrontmatter([OUTLINE_OFF, ...upstreamKey(options.upstreamEditUrl)]),
       breadcrumb,
       heading: `# ${title}`,
       header,
@@ -1381,7 +1480,7 @@ export function renderOverviewPage(options: OverviewPageOptions): string {
   // H1 is still the first heading, so it remains the page title. No outline-off frontmatter here: README-backed
   // pages keep the right-hand quick nav.
   const lines: string[] = overviewPage({
-    frontmatter: overviewFrontmatter([...headerKey, ...upstreamKey(options.upstreamEditUrl)]),
+    frontmatter: overviewFrontmatter(upstreamKey(options.upstreamEditUrl)),
     breadcrumb,
     heading,
     header,

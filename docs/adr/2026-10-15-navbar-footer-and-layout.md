@@ -52,6 +52,10 @@ our custom layer:
   pills (Copy Markdown, its ▾ and the star) keep their 32px painted box and
   reach 44px tall through the same kind of overlay; ▾ and the star are 32px
   wide (see the [type page header ADR](./2026-11-26-type-page-header-chip-row.md)).
+  *Later: the star and the Copy Markdown split button have no 44x44px box of
+  their own any more. Every page with the page frame has them as those pills in
+  its header row, 32px painted and 44px tall through the overlay; see
+  [shared page frame](./2026-12-08-shared-page-frame.md).*
   The rows of the Explorer's Services view are drawer rows too and take the
   44px height (see the [Services view ADR](./2026-11-28-explorer-services-view.md));
 - a full-width Pagefind dialog below 768px with a 16px input font size to stop
@@ -272,7 +276,7 @@ rule. The `.title` selector uses a child chain (`> .wrapper > .container >
 .title`) because these unscoped rules would otherwise also match the anchor
 inside `VPNavBarTitle`.
 
-With the Explorer preview on, `--vp-sidebar-width` is 392px on every page, so the title lane is 72px wider and the bar's controls start 72px further right, and from 1280px so do the `/versions` content and its footer; the geometry stays page-independent within each mode. From 960px to 1135px the version badge is hidden in the bar, so the gear keeps its 32px inset from the viewport edge as with the preview off and the language tabs keep at least 8px from the search; from 1280px to 1295px the tabs' side padding is 12px for the same reason. The Versions link leads to the same page. *Superseded for the widths — see [icons-only rail](./2026-12-07-explorer-icons-only-rail.md): the lane is 368px with the preview on, 48px wider than without, and the badge is hidden from 960px to 1111px so the tabs keep 8px from the search; the gear keeps its 32px inset either way. The 12px tab padding from 1280px to 1295px is gone: with the narrower lane the tabs keep 18.5px from the search at 1280px with their 14px.*
+With the Explorer preview on, `--vp-sidebar-width` is 392px on every page, so the title lane is 72px wider and the bar's controls start 72px further right (and, until the page frame, from 1280px so did the `/versions` content and its footer); the geometry stays page-independent within each mode. From 960px to 1135px the version badge is hidden in the bar, so the gear keeps its 32px inset from the viewport edge as with the preview off and the language tabs keep at least 8px from the search; from 1280px to 1295px the tabs' side padding is 12px for the same reason. The Versions link leads to the same page. *Superseded for the widths — see [icons-only rail](./2026-12-07-explorer-icons-only-rail.md): the lane is 368px with the preview on, 48px wider than without, and the badge is hidden from 960px to 1111px so the tabs keep 8px from the search; the gear keeps its 32px inset either way. The 12px tab padding from 1280px to 1295px is gone: with the narrower lane the tabs keep 18.5px from the search at 1280px with their 14px.*
 
 These geometry rules are **not** gated on the tabs' presence — they are page
 geometry, not control arrangement, so a single-language build also gets one
@@ -393,6 +397,11 @@ stock width or derived from one: 1440px is the stock layout max, 992px the stock
 no-sidebar container at 960px, 784px the stock no-sidebar content at 1440px, and
 1056px is 992px plus the column's own padding.
 
+*Later: a page without a sidebar has the 1440px container, 1056px content, 992px
+column and 784px prose caps from 960px, not only in this tier, so its prose is
+no longer 720px at the 1440px tier; see
+[shared page frame](./2026-12-08-shared-page-frame.md).*
+
 The sidebar keeps `--vp-sidebar-width` (320px) and the outline its 256px. Every
 rule that centers on the layout width — the stock `VPContent`, `VPSidebar`,
 `VPNavBar` and `VPLocalNav` 1440px tiers, the nav mirror above and the footer
@@ -406,7 +415,13 @@ declarations are component-scoped at (0,4,0).
 pinned by `test/topbar-container.test.ts`; see [fixed layout follows the page
 offset](./2026-12-07-fixed-layout-follows-page-offset.md).*
 
-The same stylesheet places `/versions` in the lane right of the sidebar. The
+*Later: the lane described in this paragraph and the next is gone. `/versions`
+is centered in the window with the other pages that have no sidebar, at the page
+frame's widths, and its `pageClass` hook and the mirrored offsets are removed;
+see [shared page frame](./2026-12-08-shared-page-frame.md). The text below
+records what the lane was.*
+
+The same stylesheet placed `/versions` in the lane right of the sidebar. The
 page has no sidebar, so the stock theme centered its container in the full
 viewport while the nav bar above it carries the sidebar-lane inset from the
 geometry section, so the page read as off-center. `/versions` is aligned first
@@ -436,6 +451,13 @@ scroll inside the versions table or on the document, and at 960px `/versions`
 keeps its stock 896px container.
 `test/e2e/nav-controls.spec.ts` runs its page-independence check at 1920 and
 2560px as well.
+
+*Later: the checks of the `/versions` lane and of its 896px container at 960px
+are replaced by checks of the page frame's widths. At each of those widths the
+spec expects `/versions` centered in the window, with a column of 832px at
+960px, 896px at 1280px and 992px from 1440px, prose of at most 784px, and still
+no scroll inside the versions table or on the document; see
+[shared page frame](./2026-12-08-shared-page-frame.md).*
 
 ## Consequences
 
@@ -475,7 +497,8 @@ keeps its stock 896px container.
   `test/e2e/nav-controls.spec.ts` checks its 44px floor below 960px.
 - `/versions` trades width for alignment from 1280px up: its container is 896px
   at 1280px and 1056px at 1440px, against the stock 992px and 1104px; below
-  1280px it keeps the stock width and the nav-lane misalignment.
+  1280px it keeps the stock width and the nav-lane misalignment. *Later: this
+  trade is gone; see [shared page frame](./2026-12-08-shared-page-frame.md).*
 - Above 1920px the layout is 1920px wide and the content column 992px; a
   VitePress bump that moves the 1440px tier or its three caps fails
   `test/wide-layout.test.ts`, which reads them from the installed sources. Any

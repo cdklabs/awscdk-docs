@@ -3,8 +3,8 @@ import { TOPIC_PAGE } from './fixture.js';
 
 // The 1920px layout tier (wide-layout.css). The browser checks measure the tier: that the content
 // column really grows on a large monitor, that prose is capped near its 1440px line length,
-// that the stock tiers below 1920px are untouched, and that the nav bar, the
-// footer and the /versions page all center on the same lane.
+// that the stock tiers below 1920px are untouched, that the nav bar and the footer sit on the same lane, and that a
+// page without a sidebar has the page frame's widths at every desktop width.
 const VERSIONS_PAGE = '/versions.html';
 const WIDE = [1920, 2560] as const;
 const SIDEBAR_WIDTH = 320;
@@ -93,32 +93,21 @@ test.describe('wide-screen layout tier', () => {
     });
   }
 
-  for (const width of [1280, 1440, ...WIDE] as const) {
-    test(`/versions content and footer sit in the lane right of the sidebar at ${width}px`, async ({ page }) => {
-      // The lane is the area the sidebar pages' content uses at this width:
-      // right of the 320px sidebar, inside the centered layout.
-      await at(page, width, TOPIC_PAGE);
-      const lane = await innerLane(page, '.VPContent');
-      expect(lane.left).toBeGreaterThanOrEqual(SIDEBAR_WIDTH);
-      const nav = await innerLane(page, '.VPNavBar .content');
-      expect(Math.abs(lane.left - nav.left)).toBeLessThanOrEqual(1);
-
+  // A page without a sidebar has the page frame's widths at every desktop width: a column of at most 992px and
+  // running text of at most 784px, with the column and the outline (from 1280px) centered in the window as one group.
+  for (const width of [960, 1280, 1440, ...WIDE] as const) {
+    test(`/versions has the page frame widths, centered in the window, at ${width}px`, async ({ page }) => {
       await at(page, width, VERSIONS_PAGE);
       const container = (await page.locator('.VPDoc .container').boundingBox())!;
-      const laneCenter = (lane.left + lane.right) / 2;
-      const containerCenter = container.x + container.width / 2;
-      expect(Math.abs(containerCenter - laneCenter), `center offset at ${width}px`).toBeLessThanOrEqual(2);
-      // And it really is the lane right of the sidebar, not the full viewport.
-      expect(container.x).toBeGreaterThanOrEqual(SIDEBAR_WIDTH);
-      const cap = width >= 1920 ? 1440 : width >= 1440 ? 1104 : 992;
-      expect(container.width).toBe(Math.min(cap, lane.right - lane.left - 64));
-      // The no-sidebar content box inside it: 1056px in the wide tier, the stock 784px (752px below 1440px)
-      // under it, less the 256px outline aside that renders from 1280px up.
-      const content = width >= 1920 ? 1056 : width >= 1440 ? 784 : 752;
-      expect(await widthOf(page, '.VPDoc .container > .content')).toBe(Math.min(content, container.width - 256));
-      // The footer moves with the content (its 24px is the footer's own padding).
-      const footer = await innerLane(page, '.site-footer');
-      expect(Math.abs(footer.left - (lane.left + 24)), `footer vs content at ${width}px`).toBeLessThanOrEqual(1);
+      expect(Math.abs(container.x + container.width / 2 - width / 2), `center offset at ${width}px`).toBeLessThanOrEqual(1);
+      // The column: the window less the container's and the column's 32px paddings, less the 256px outline from 1280px.
+      const outline = width >= 1280 ? 256 : 0;
+      const column = Math.min(992, width - 128 - outline);
+      expect(await widthOf(page, '.VPDoc .content-container')).toBe(column);
+      expect(await widthOf(page, '.VPDoc .container > .content')).toBe(column + 64);
+      // Running text is at most 784px, and it is 784px where the column has room for it.
+      const prose = page.locator(PROSE).first();
+      expect((await prose.boundingBox())!.width).toBe(Math.min(784, column));
       // The versions table keeps every column in view: no scroll inside its block, none on the document.
       const table = page.locator('.vp-doc table').first();
       expect(await table.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -126,15 +115,10 @@ test.describe('wide-screen layout tier', () => {
     });
   }
 
-  test('below the tightest desktop tier /versions keeps its full stock width', async ({ page }) => {
-    // A zoomed-in large monitor lands here (1920px at 200% is 960 CSS px); the lane
-    // alignment would cost a third of the width, so the page stays viewport-centered.
-    await at(page, 960, VERSIONS_PAGE);
-    const container = (await page.locator('.VPDoc .container').boundingBox())!;
-    expect(container.width).toBe(896);
-    expect(Math.abs(container.x + container.width / 2 - 480)).toBeLessThanOrEqual(1);
+  test('/versions is not offset into a sidebar lane: its footer has the page\'s own 24px padding', async ({ page }) => {
+    await at(page, 1440, VERSIONS_PAGE);
     const footer = await innerLane(page, '.site-footer');
     expect(footer.left).toBe(24);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(960);
+    expect(await page.evaluate(() => document.querySelector('.Layout')!.classList.contains('versions-page'))).toBe(false);
   });
 });

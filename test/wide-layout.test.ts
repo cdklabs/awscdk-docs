@@ -60,32 +60,29 @@ describe('wide-screen layout tier (wide-layout.css)', () => {
     expect(doc).toMatch(/\.VPDoc\.has-aside \.content-container\s*{\s*max-width:\s*688px/);
   });
 
-  // The sidebar pages take their offsets from 960px; the versions page only from the tightest desktop
-  // tier, so a zoomed-in reader between 960 and 1279px keeps the page's full width.
-  const VERSIONS_TIERS: Array<[string, string]> = [
-    ['(min-width: 1280px)', '(min-width: 960px)'],
-    ['(min-width: 1440px)', '(min-width: 1440px)'],
-  ];
-
-  test('the versions content offset mirrors VPContent.has-sidebar, from 1280px up', () => {
-    const content = readFileSync(resolve(VITEPRESS, 'components/VPContent.vue'), 'utf-8');
-    const hook = '.Layout.versions-page .VPContent:not(.has-sidebar)';
-    expect(mediaBlocks(stripped, '(min-width: 960px)')).toEqual([]);
-    for (const [ours, theirs] of VERSIONS_TIERS) {
-      const stock = declarations(content, theirs, '.VPContent.has-sidebar').filter((d) => d.startsWith('padding'));
-      expect(stock.length).toBeGreaterThan(0);
-      expect(declarations(stripped, ours, hook)).toEqual(stock);
-    }
+  test('a page without a sidebar has the page frame widths from 960px, and no page sits in a sidebar lane', () => {
+    // One block, whatever the window: the stock caps change at 960px and 1440px, the frame's do not.
+    const frame = '(min-width: 960px)';
+    expect(declarations(stripped, frame, '.VPDoc:not(.has-sidebar) > .container')).toEqual(['max-width: 1440px !important']);
+    expect(declarations(stripped, frame, '.VPDoc:not(.has-sidebar) .container > .content')).toEqual([
+      'max-width: 1056px !important',
+    ]);
+    expect(declarations(stripped, frame, '.VPDoc:not(.has-sidebar).has-aside .content-container')).toEqual([
+      'max-width: 992px !important',
+    ]);
+    expect(
+      declarations(stripped, frame, '.VPDoc:not(.has-sidebar) .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote)'),
+    ).toEqual(['max-width: 784px']);
+    // No page is placed in a sidebar lane.
+    expect(stripped).not.toContain('versions-page');
   });
 
-  test('the versions footer offset mirrors the site footer has-sidebar rules, from 1280px up', () => {
-    const footer = readFileSync(resolve(THEME_DIR, 'SiteFooter.vue'), 'utf-8');
-    const hook = '.Layout.versions-page .site-footer';
-    for (const [ours, theirs] of VERSIONS_TIERS) {
-      const stock = declarations(footer, theirs, '.site-footer.has-sidebar');
-      expect(stock.length).toBeGreaterThan(0);
-      expect(declarations(stripped, ours, hook)).toEqual(stock);
-    }
+  test('the wide tier keeps the root maximum, the column beside the outline and the prose cap', () => {
+    const tier = '(min-width: 1920px)';
+    expect(declarations(stripped, tier, ':root')).toEqual(['--vp-layout-max-width: 1920px']);
+    expect(declarations(stripped, tier, '.VPDoc.has-aside .content-container')).toEqual(['max-width: 992px !important']);
+    expect(declarations(stripped, tier, '.vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote)')).toEqual([
+      'max-width: 784px',
+    ]);
   });
-
 });

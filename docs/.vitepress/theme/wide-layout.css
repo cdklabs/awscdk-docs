@@ -12,16 +12,6 @@
     --vp-layout-max-width: 1920px;
   }
 
-  /* Pages without a sidebar. */
-  .VPDoc:not(.has-sidebar) > .container {
-    max-width: 1440px !important;
-  }
-
-  /* 992px for the column inside, plus the element's own 2 x 32px padding. */
-  .VPDoc:not(.has-sidebar) .container > .content {
-    max-width: 1056px !important;
-  }
-
   /* The column beside the outline, on every page that has one. */
   .VPDoc.has-aside .content-container {
     max-width: 992px !important;
@@ -35,31 +25,27 @@
   }
 }
 
-/* The versions page has no sidebar; from the tightest desktop tier up, place its
- * content and footer in the lane right of the sidebar, where the nav bar content
- * sits, by mirroring the `has-sidebar` offsets of VPContent and SiteFooter.
- * Below 1280px (a zoomed-in large monitor) the page keeps its full width.
- * `versions-page` is the page's `pageClass` frontmatter, which VitePress puts
- * on `.Layout`. */
-@media (min-width: 1280px) {
-  .Layout.versions-page .VPContent:not(.has-sidebar) {
-    padding-left: var(--vp-sidebar-width);
+/* Pages without a sidebar (Agent Skills, API Stability, AWS CDK Versions and any page added outside the API
+ * reference) have the content area to themselves, so they get the page frame's widths at every desktop width, not
+ * only in the wide tier: a column of at most 992px, running prose of at most 784px. The column and the outline are
+ * centered in the window as one group. The stock caps these replace change at 960px and 1440px; these do not change
+ * with the window, so the page keeps one geometry and needs no tier of its own. */
+@media (min-width: 960px) {
+  /* Wide enough for the column, its padding and the 256px outline at any width. */
+  .VPDoc:not(.has-sidebar) > .container {
+    max-width: 1440px !important;
   }
 
-  .Layout.versions-page .site-footer {
-    padding-left: calc(var(--vp-sidebar-width) + 24px);
-  }
-}
-
-@media (min-width: 1440px) {
-  .Layout.versions-page .VPContent:not(.has-sidebar) {
-    padding-right: calc((100vw - var(--vp-layout-max-width)) / 2);
-    padding-left: calc((100vw - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width));
+  /* 992px for the column inside, plus the element's own 2 x 32px padding. */
+  .VPDoc:not(.has-sidebar) .container > .content {
+    max-width: 1056px !important;
   }
 
-  .Layout.versions-page .site-footer {
-    padding-left: calc(
-      (100vw - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width) + 24px
-    );
+  .VPDoc:not(.has-sidebar).has-aside .content-container {
+    max-width: 992px !important;
+  }
+
+  .VPDoc:not(.has-sidebar) .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote) {
+    max-width: 784px;
   }
 }

@@ -63,7 +63,7 @@ describe('page layout sized by the room (page-room.css)', () => {
   });
 
   test('every room block is gated, so with no push the window media queries alone apply', () => {
-    expect(rooms.length).toBe(7);
+    expect(rooms.length).toBe(5);
     for (const block of rooms) expect(block.condition.startsWith(GATE)).toBe(true);
   });
 
@@ -89,7 +89,7 @@ describe('page layout sized by the room (page-room.css)', () => {
     expect(doc.some((b) => decls(b.body, '.content').includes('min-width: 640px'))).toBe(true);
   });
 
-  test('below 1920px the room restates the stock maximum and column widths', () => {
+  test('below 1920px the room restates the stock maximum and the column width of a page with a sidebar', () => {
     const below = room('(min-width: 960px) and (max-width: 1919px)');
     const vars = readFileSync(resolve(VITEPRESS, 'styles/vars.css'), 'utf-8');
     const stockMax = vars.match(/--vp-layout-max-width:\s*([^;]+);/)![1].trim();
@@ -97,17 +97,22 @@ describe('page layout sized by the room (page-room.css)', () => {
       `--vp-layout-max-width: ${stockMax}`,
     ]);
     expect(vpdoc).toMatch(/\.VPDoc\.has-aside \.content-container\s*{\s*max-width:\s*688px/);
-    expect(decls(below, '.Layout .VPDoc.has-aside .content-container')).toEqual(['max-width: 688px !important']);
-    const wide = room('(min-width: 1440px) and (max-width: 1919px)');
-    expect(decls(wide, '.Layout .VPDoc:not(.has-sidebar) .container')).toEqual(['max-width: 1104px !important']);
-    // The 1920px tier caps running prose; below 1920px the room lifts that cap again.
+    // Only a page with a sidebar: a page without one has the page frame's widths at every window width.
+    expect(decls(below, '.Layout .VPDoc.has-sidebar.has-aside .content-container')).toEqual([
+      'max-width: 688px !important',
+    ]);
+    // The 1920px tier caps running prose; below 1920px the room lifts that cap again on a page with a sidebar.
     const prose = '.vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote)';
-    expect(decls(below, `.Layout ${prose}`)).toEqual(['max-width: none']);
+    expect(decls(below, `.Layout .VPDoc.has-sidebar ${prose}`)).toEqual(['max-width: none']);
     const tier = atBlocks(wideLayout, 'media').find((b) => b.condition === '(min-width: 1920px)')!;
     expect(decls(tier.body, prose)).toEqual(['max-width: 784px']);
+    // The room restates nothing for a page without a sidebar, so that page is laid out by the same rules in a
+    // pushed page and in a real window.
+    for (const block of rooms) expect(block.body).not.toContain(':not(.has-sidebar)');
+    expect(css).not.toContain('versions-page');
   });
 
-  test('below 1440px the room restates the stock 960px offsets and the versions page 1280px lane', () => {
+  test('below 1440px the room restates the stock 960px offsets', () => {
     const at = (src: string, cond: string, sel: string) =>
       atBlocks(src, 'media')
         .filter((b) => b.condition === cond)
@@ -129,30 +134,30 @@ describe('page layout sized by the room (page-room.css)', () => {
     expect(at(file(resolve(THEME_DIR, 'SiteFooter.vue')), '(min-width: 960px)', '.site-footer.has-sidebar')).toEqual(
       decls(band, 'html:not([data-explorer-preview="on"]) .Layout .site-footer.has-sidebar'),
     );
-    const lane = room('(min-width: 1280px) and (max-width: 1439px)');
-    for (const sel of ['.Layout.versions-page .VPContent:not(.has-sidebar)', '.Layout.versions-page .site-footer']) {
-      expect(decls(lane, sel)).toEqual(at(wideLayout, '(min-width: 1280px)', sel));
-    }
   });
 
-  test('the no-sidebar caps the room restates match VPDoc.vue', () => {
+  test('the page frame widths of a page without a sidebar come from one block, and they replace VPDoc.vue\'s', () => {
     const stockAt = (cond: string, sel: string) =>
       atBlocks(vpdoc, 'media')
         .filter((b) => b.condition === cond)
         .flatMap((b) => decls(b.body, sel));
+    // The stock caps change at 960px and 1440px; the frame's do not, so a VitePress change to one of them is a
+    // reason to look at this block, not a reason for it to follow.
     expect(stockAt('(min-width: 960px)', '.VPDoc:not(.has-sidebar) .container')).toContain('max-width: 992px');
     expect(stockAt('(min-width: 960px)', '.VPDoc:not(.has-sidebar) .content')).toContain('max-width: 752px');
     expect(stockAt('(min-width: 1440px)', '.VPDoc:not(.has-sidebar) .container')).toContain('max-width: 1104px');
     expect(stockAt('(min-width: 1440px)', '.VPDoc:not(.has-sidebar) .content')).toContain('max-width: 784px');
-    const below = room('(min-width: 960px) and (max-width: 1919px)');
-    expect(decls(below, '.Layout .VPDoc:not(.has-sidebar) .container')).toEqual(['max-width: 992px !important']);
-    expect(decls(below, '.Layout .VPDoc:not(.has-sidebar) .container > .content')).toEqual([
-      'max-width: 752px !important',
+    const frame = atBlocks(wideLayout, 'media').find((b) => b.condition === '(min-width: 960px)')!;
+    expect(decls(frame.body, '.VPDoc:not(.has-sidebar) > .container')).toEqual(['max-width: 1440px !important']);
+    expect(decls(frame.body, '.VPDoc:not(.has-sidebar) .container > .content')).toEqual([
+      'max-width: 1056px !important',
     ]);
-    const wide = room('(min-width: 1440px) and (max-width: 1919px)');
-    expect(decls(wide, '.Layout .VPDoc:not(.has-sidebar) .container > .content')).toEqual([
-      'max-width: 784px !important',
+    expect(decls(frame.body, '.VPDoc:not(.has-sidebar).has-aside .content-container')).toEqual([
+      'max-width: 992px !important',
     ]);
+    expect(
+      decls(frame.body, '.VPDoc:not(.has-sidebar) .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote)'),
+    ).toEqual(['max-width: 784px']);
   });
 
   test('the 1440px centering restates the stock sidebar, content and footer formulas with the room width', () => {
