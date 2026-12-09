@@ -1477,6 +1477,31 @@ test.describe('explorer preview on a phone', () => {
     expect((await close.boundingBox())!.y - (await header.boundingBox())!.y).toBe(12);
   });
 
+  test('in the Favorites view the heading row and its New group button stay clear of the close button', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
+    await menuButton(page).click();
+    const close = closeButton(page);
+    await expect.poll(async () => (await close.boundingBox())!.x).toBe(329);
+    const area = await hitArea(close);
+    const head = (await page.locator('.VPSidebar .favorites-view-head').boundingBox())!;
+    expect(area.left - (head.x + head.width), 'the gap to the heading row').toBeGreaterThanOrEqual(10);
+    const newGroup = (await page.locator('.VPSidebar .favorites-new-group').boundingBox())!;
+    expect(area.left - (newGroup.x + newGroup.width), 'the gap to New group').toBeGreaterThanOrEqual(10);
+  });
+
+  test('in forced colors the drawer list starts at 80px, clear of the rail and its scrollbar gutter', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await menuButton(page).click();
+    await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
+    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '80px');
+    expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.x).toBe(80);
+    const railBox = (await rail(page).boundingBox())!;
+    expect(railBox.x + railBox.width).toBeLessThanOrEqual(80);
+  });
+
   test('the rail stays fixed to the viewport when the drawer scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 400 });
     await open(page, { [PREVIEW_KEY]: 'on' });

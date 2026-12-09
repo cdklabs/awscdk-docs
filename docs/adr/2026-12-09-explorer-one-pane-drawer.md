@@ -68,6 +68,8 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
 - The drawer's rail needs 245px of height, and 237px below 400px of viewport height, where the divider keeps 4px
   above and below. That fits a 1280x1024 screen at 400% zoom (320x256). On a 1920x1080 screen at 500% zoom
   (384x216) the rail scrolls, as the desktop rail does below 358px, and a focused button scrolls into view.
+- Removing the preview also deletes `ApiLocalNav.vue` with its alias in `config.mts`, `ExplorerViewName.vue` with
+  its slot in `index.ts`, and `glyph-compass`.
 - `ApiLocalNav.vue` copies VitePress 1.6's `VPLocalNav.vue`. A VitePress upgrade that changes that component needs
   the same change in the copy.
 
