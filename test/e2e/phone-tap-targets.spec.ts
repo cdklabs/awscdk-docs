@@ -1,10 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_OVERVIEW, EXPERIMENTAL_TYPE_PAGE, TOPIC_PAGE } from './fixture.js';
 
-// Below 960px each tap control checked here must reach 44px (WCAG 2.5.5); at 375px the Experimental chip still falls
-// short (see its test). Some controls grow their painted box; others keep it and take a transparent overlay outside
-// it. So this measures the area a tap actually lands on: how far from the control's center the browser's hit test
-// still returns the control, in each direction.
+// Below 960px each tap control checked here must reach 44px (WCAG 2.5.5). Some controls grow their painted box;
+// others keep it and take a transparent overlay outside it. So this measures the area a tap actually lands on: how
+// far from the control's center the browser's hit test still returns the control, in each direction.
 const STEP = 0.25;
 // Hit testing and layout land on fractions of a pixel.
 const TOLERANCE = 0.5;
@@ -81,11 +80,18 @@ for (const width of [375, 800]) {
     });
 
     test('the Experimental chip is 44px tall', async ({ page }) => {
-      // At 375px the page actions wrap under the chips, and the Copy Markdown pills' tap overlay covers the bottom
-      // of the chip's: the chip measures 43.25px. Skipped there until that overlap is fixed.
-      test.fixme(width === 375, 'the Copy Markdown overlay below takes about 1px of the chip tap area at 375px');
       await openPage(page, EXPERIMENTAL_TYPE_PAGE, width);
       await expectTapArea(page.locator('.vp-doc a.type-chip-stability'), 'Experimental chip', { height: 44 });
+    });
+
+    test('the page actions beside the Experimental chip are 44px tall', async ({ page }) => {
+      await openPage(page, EXPERIMENTAL_TYPE_PAGE, width);
+      await page.locator('.type-actions .copy-markdown[data-ready]').waitFor();
+      await expectTapArea(page.locator('.type-actions .copy-markdown-main'), 'Copy Markdown', { height: 44 });
+      await expectTapArea(page.locator('.type-actions .copy-markdown-options'), 'More Markdown options', {
+        height: 44,
+      });
+      await expectTapArea(page.locator('.type-actions .favorite-star-button'), 'favorite star', { height: 44 });
     });
   });
 }

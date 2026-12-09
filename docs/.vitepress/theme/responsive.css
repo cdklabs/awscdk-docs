@@ -181,9 +181,12 @@ pre.signature {
      layout, so the chip keeps its painted height beside the kind chip. The
      inset is vertical only and is measured from the chip's padding box (22px
      inside its 1px border): 11px above and below reaches 44px, and 0 left and
-     right keeps the area off the neighboring chip and the row's gap. */
+     right keeps the area off the neighboring chip and the row's gap. Below
+     768px the pills' overlay meets this one across the 16px between the
+     rows, so `z-index` keeps the chip's area on top where the two touch. */
   .vp-doc a.type-chip-stability {
     position: relative;
+    z-index: 1;
   }
 
   .vp-doc a.type-chip-stability::before {
