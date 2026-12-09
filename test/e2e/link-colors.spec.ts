@@ -27,17 +27,18 @@ async function expectBrand2(page: Page, selector: string, label: string): Promis
 }
 
 /** One axe pass for all targets: the first contrast pass on a large page styles every node and takes ~20 s. */
-async function expectContrast(page: Page, selectors: string[]): Promise<void> {
+async function expectContrast(page: Page, selectors: string[], label: string): Promise<void> {
   const axe = new AxeBuilder({ page }).withRules(['color-contrast']);
   for (const selector of selectors) axe.include(selector);
   const results = await axe.analyze();
-  expect(results.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' '))), 'contrast').toEqual([]);
+  expect(results.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' '))), `${label} contrast`).toEqual([]);
 }
 
-async function open(page: Page, path: string, theme: 'light' | 'dark'): Promise<void> {
+async function open(page: Page, baseURL: string, path: string, theme: 'light' | 'dark'): Promise<void> {
   await page.addInitScript((t) => localStorage.setItem('vitepress-theme-appearance', t), theme);
   // README badges come from third-party hosts that can hold the load event past the test timeout.
-  await page.route((url) => url.hostname !== 'localhost', (route) => route.abort());
+  const origin = new URL(baseURL).origin;
+  await page.route((url) => url.origin !== origin, (route) => route.abort());
   await page.goto(path);
   if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
@@ -87,11 +88,11 @@ for (const theme of ['light', 'dark'] as const) {
     test.describe.configure({ timeout: 90_000 });
 
     for (const { name, path, paragraph, cases } of BLOCKS) {
-      test(name, async ({ page }) => {
-        await open(page, path, theme);
+      test(name, async ({ page, baseURL }) => {
+        await open(page, baseURL!, path, theme);
         if (paragraph) await addLink(page, paragraph);
         for (const { name: label, selector } of cases) await expectBrand2(page, selector, label);
-        await expectContrast(page, cases.map((c) => c.selector));
+        await expectContrast(page, cases.map((c) => c.selector), name);
       });
     }
   });
