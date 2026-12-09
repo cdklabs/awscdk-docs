@@ -87,8 +87,8 @@ function focusButton(): void {
 }
 
 // From 600px up the button has no box, so focus it held moves to the selected view button, the next control of the
-// header: a reader who rotates a phone keeps a place in the open drawer. The browser may drop focus from the hidden button
-// before the media query reports, so `held` remembers that the button was the last control to take focus.
+// header: a reader who rotates a phone keeps a place in the open drawer. The browser may drop focus from the hidden
+// button before the media query reports, so `held` remembers that the button was the last control to take focus.
 let held = false;
 
 function onFocusin(event: FocusEvent): void {

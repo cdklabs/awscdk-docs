@@ -478,8 +478,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-/* The view's name: a 44px row at the top of the drawer's list column, where the Views row was, with 8px under it. The
-   type is the Favorites heading's, which names the Favorites view in its place. */
+/* The view's name: a 44px row at the top of the drawer's list column, with 8px under it. The type is the Favorites
+   heading's, which names the Favorites view in its place. */
 .explorer-view-name {
   display: none;
 }

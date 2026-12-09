@@ -26,7 +26,7 @@ told the reader's own list apart from the three views that browse the library.
   toggle keeps its place at the bottom, under its own divider. The drawer below 960px shows the same order and
   has no toggle. The order comes from `EXPLORER_VIEWS` in `explorer-preview.ts`, the one table the rail and
   the phone Views button read. *Extended — see [Related view](./2026-12-08-explorer-related-view.md): Related
-  follows Packages.*
+  follows Packages.* *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the rail sits beside the list and the Views button is gone.*
 - **Favorites stays a view.** It keeps `aria-pressed`, the selected look and the 3px marker. Services stays
   the default view: it holds almost every page, and Favorites is empty for a reader who never starred one.
 - **The divider.** One element after the Favorites button with `border-top: 1px solid var(--vp-c-divider)`,

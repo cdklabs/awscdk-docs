@@ -7,7 +7,11 @@ Accepted. Supersedes the drawer paragraphs of [Explorer preview rail](./2026-11-
 [Explorer icons-only rail](./2026-12-07-explorer-icons-only-rail.md) (the labeled 72px drawer rail), the drawer
 widths and the Views row of [full-width drawer](./2026-12-05-explorer-drawer-full-width.md), and the drawer rail's
 sizes and heights in [rail order](./2026-12-07-explorer-rail-order.md) and
-[Related view](./2026-12-08-explorer-related-view.md).
+[Related view](./2026-12-08-explorer-related-view.md). It also supersedes the Views button where these records name
+it: [sidebar navigation](./2026-10-15-sidebar-navigation.md),
+[Services view](./2026-11-28-explorer-services-view.md), [Framework view](./2026-11-30-explorer-framework-view.md),
+[Packages view](./2026-12-03-explorer-packages-view.md), [remove the API view](./2026-12-03-explorer-remove-api-view.md)
+and [collapse the list column](./2026-12-05-explorer-collapse-list-column.md).
 
 ## Context
 
@@ -29,7 +33,8 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
 - **Names.** Each button keeps its name as its accessible name, clipped to one pixel, as on desktop. Hover tooltips
   keep their rule (from 960px only). A touch screen cannot hover, so a 44px row at the top of the list column names
   the selected view: Services, Framework, Packages or Related, 13px, weight 700, in the navigation text color, with
-  8px under it (`ExplorerViewName.vue`). The Favorites view has its own heading, `Favorites (N)`, which names it, so
+  8px under it (`ExplorerViewName.vue`). Like that heading it is an `<h2>`, so a screen reader that moves by
+  heading finds the list's name in every view. The Favorites view has its own heading, `Favorites (N)`, which names it, so
   the row is left out there.
 - **Widths.** The list column starts 16px right of the rail, at x = 64px, with a 16px gutter at the right edge. From
   600px to 959px the drawer is `min(100vw - 64px, 368px)`, so the list keeps the 288px it had there. Below 600px the

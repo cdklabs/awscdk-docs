@@ -22,9 +22,10 @@ export type ExplorerPreview = 'on' | 'off';
 export type ExplorerView = 'services' | 'framework' | 'packages' | 'related' | 'favorites';
 
 /**
- * The views in rail order, each with the text and the glyph class the rail and the phone Views button show. The
- * one table both components read, so a new or renamed view changes in one place. Favorites, the reader's own
- * list, comes first; the rail draws a divider between it and the views that browse the library.
+ * The views in rail order, each with the text and the glyph class the rail shows; the drawer's name row
+ * (ExplorerViewName.vue) shows the text. The one table both read, so a new or renamed view changes in one place.
+ * Favorites, the reader's own list, comes first; the rail draws a divider between it and the views that browse
+ * the library.
  */
 export const EXPLORER_VIEWS: readonly { readonly value: ExplorerView; readonly label: string; readonly glyph: string }[] = [
   { value: 'favorites', label: 'Favorites', glyph: 'glyph-star' },

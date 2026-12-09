@@ -2,7 +2,8 @@
 // The name of the selected view, in a row at the top of the drawer's list column below 960px (CSS hides it from
 // 960px up, where the rail's tooltips name the buttons). A touch screen cannot hover, so this row is where the
 // drawer says which view the list shows. The Favorites view has its own heading, `Favorites (N)`, which names it, so
-// the row is left out there.
+// the row is left out there. Like that heading it is an <h2>, so a reader who moves by heading finds the list's
+// name in every view.
 import { useRoute } from "vitepress";
 import { computed, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
@@ -33,5 +34,5 @@ onMounted(() => {
 </script>
 
 <template>
-  <p v-if="enabled" class="explorer-view-name">{{ label }}</p>
+  <h2 v-if="enabled" class="explorer-view-name">{{ label }}</h2>
 </template>

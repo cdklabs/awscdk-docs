@@ -17,7 +17,7 @@ too, beside the list.*
 With the Explorer preview on, the rail was 72px wide at every width: each button showed a 20px icon over an
 11px label. A reader who knows the four views by their icons paid 24px of page width on every API page for
 words they no longer read. Below 960px the rail is a drawer behind the Views button. There the labels cost no
-page width, and a touch screen has no hover to show a name another way.
+page width, and a touch screen has no hover to show a name another way. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the rail sits beside the list and the Views button is gone.*
 
 ## Decision
 

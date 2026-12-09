@@ -25,7 +25,7 @@ navigation style setting says.
 
 - **Views.** `ExplorerView` is `'services' | 'framework' | 'packages' | 'favorites'`, and `isExplorerView` accepts
   exactly these four. The `api` entry is gone from `EXPLORER_VIEWS`, so the rail and the phone Views button never show
-  `API`. The `glyph-api` class is gone with it; nothing else used it.
+  `API`. The `glyph-api` class is gone with it; nothing else used it. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the rail sits beside the list and the Views button is gone.*
 - **Default.** `DEFAULT_EXPLORER_VIEW` is `services`. Services is first in the rail and holds 29,140 of the 29,741
   pages, so Locate current page works on almost every page a reader arrives on, and it is the view built for the way
   most readers look for a construct: by AWS service. *Superseded for the order — see
@@ -40,7 +40,7 @@ navigation style setting says.
   viewport height they are 46px and need 206px, and a viewport shorter still scrolls the rail as the Packages view ADR
   describes. *Superseded for the order and the heights — see [rail order](./2026-12-07-explorer-rail-order.md):
   Favorites is first and Packages last for the Tab wrap, and with the divider under Favorites the drawer's rail needs
-  261px, or 213px below 400px of viewport height.* *Superseded again — see [Related view](./2026-12-08-explorer-related-view.md): Related is last for the Tab wrap, and with five views the drawer's rail needs 319px, or 261px below 400px of viewport height.*
+  261px, or 213px below 400px of viewport height.* *Superseded again — see [Related view](./2026-12-08-explorer-related-view.md): Related is last for the Tab wrap, and with five views the drawer's rail needs 319px, or 261px below 400px of viewport height.* *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the rail sits beside the list and the Views button is gone.*
 
 ## Consequences
 
