@@ -454,6 +454,10 @@ test.describe('Filter settings on a phone', () => {
   test('the menu is a modal bottom sheet with 48px rows and Done', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     await page.locator('.VPLocalNav button.menu').click();
+    // The drawer slides in, and a box read mid-slide is off by a fraction of a pixel; measure it at rest.
+    await expect
+      .poll(() => page.locator('.VPSidebar').evaluate((el) => el.getAnimations({ subtree: true }).length))
+      .toBe(0);
     const own = (await button(page).boundingBox())!;
     expect([own.width, own.height]).toEqual([40, 40]);
     // A 44px touch area: a tap 1.5px past each edge still hits the button.

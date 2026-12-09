@@ -117,6 +117,11 @@ test.describe('page layout under a page push', () => {
       await page.keyboard.press('Enter');
       const items = page.locator('.VPLocalNavOutlineDropdown .items');
       await expect(items).toBeVisible();
+      // The panel slides down as it opens; measure it once the slide is over. Vue can drop the transition classes
+      // before the slide ends, so wait for both the classes and the running transitions to be gone.
+      await expect
+        .poll(() => items.evaluate((el) => !/flyout-enter/.test(el.className) && el.getAnimations().length === 0))
+        .toBe(true);
       return items.evaluate((el) => {
         const left = document.querySelector('.Layout')!.getBoundingClientRect().left;
         const r = el.getBoundingClientRect();
