@@ -271,13 +271,42 @@ describe('import statement translation', () => {
     expect(result).toBe("import { Bucket } from 'aws-cdk-lib/aws-s3';");
   });
 
-  // The exact lines every language gets for each kind of type: root, plain submodule, nested type, underscored
-  // submodule name, a submodule reached through its parent's namespace, and a submodule without targets of its own.
+  // The exact lines every language gets for each kind of type: root (TypeScript imports it from `aws-cdk-lib/core`),
+  // a nested type of a root class, plain submodule, nested type, underscored submodule name, a submodule reached
+  // through its parent's namespace, and a submodule without targets of its own.
   const EXPECTED: Record<string, Record<Language, string>> = {
     'aws-cdk-lib.Stack': {
-      ts: "import { Stack } from 'aws-cdk-lib';",
+      ts: "import { Stack } from 'aws-cdk-lib/core';",
       python: 'from aws_cdk import Stack',
       java: 'import software.amazon.awscdk.Stack;',
+      dotnet: 'using Amazon.CDK;',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2"',
+    },
+    'aws-cdk-lib.App': {
+      ts: "import { App } from 'aws-cdk-lib/core';",
+      python: 'from aws_cdk import App',
+      java: 'import software.amazon.awscdk.App;',
+      dotnet: 'using Amazon.CDK;',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2"',
+    },
+    'aws-cdk-lib.Duration': {
+      ts: "import { Duration } from 'aws-cdk-lib/core';",
+      python: 'from aws_cdk import Duration',
+      java: 'import software.amazon.awscdk.Duration;',
+      dotnet: 'using Amazon.CDK;',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2"',
+    },
+    'aws-cdk-lib.CfnResource': {
+      ts: "import { CfnResource } from 'aws-cdk-lib/core';",
+      python: 'from aws_cdk import CfnResource',
+      java: 'import software.amazon.awscdk.CfnResource;',
+      dotnet: 'using Amazon.CDK;',
+      go: 'import "github.com/aws/aws-cdk-go/awscdk/v2"',
+    },
+    'aws-cdk-lib.CfnGuardHook.OptionsProperty': {
+      ts: "import { CfnGuardHook } from 'aws-cdk-lib/core';",
+      python: 'from aws_cdk import CfnGuardHook',
+      java: 'import software.amazon.awscdk.CfnGuardHook;',
       dotnet: 'using Amazon.CDK;',
       go: 'import "github.com/aws/aws-cdk-go/awscdk/v2"',
     },
@@ -723,6 +752,29 @@ describe('imports through a parent namespace and nested Go packages', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  test('root types import from aws-cdk-lib/core only when aws-cdk-lib exports ./core', () => {
+    const types = { 'aws-cdk-lib.App': { assembly: 'aws-cdk-lib', fqn: 'aws-cdk-lib.App', kind: 'class', name: 'App' } };
+    const withCore = { name: 'aws-cdk-lib', version: '2.0.0', types } as unknown as spec.Assembly;
+    setPackageExports(withCore, ['.', './core']);
+    expect(translateImport('aws-cdk-lib.App', withCore, 'ts')).toBe("import { App } from 'aws-cdk-lib/core';");
+    const withoutCore = { name: 'aws-cdk-lib', version: '2.0.0', types } as unknown as spec.Assembly;
+    setPackageExports(withoutCore, ['.']);
+    expect(translateImport('aws-cdk-lib.App', withoutCore, 'ts')).toBe("import { App } from 'aws-cdk-lib';");
+    const other = { name: 'pkg', version: '1.0.0' } as unknown as spec.Assembly;
+    setPackageExports(other, ['.', './core']);
+    expect(translateImport('pkg.Type', other, 'ts')).toBe("import { Type } from 'pkg';");
+  });
+
+  test('aws-cdk-lib/core exports every root type of the installed aws-cdk-lib', () => {
+    const assembly = loadAssembly(join(ROOT, 'node_modules', 'aws-cdk-lib'));
+    const core = createRequire(join(ROOT, 'package.json'))('aws-cdk-lib/core') as Record<string, unknown>;
+    const roots = Object.values(assembly.types ?? {})
+      .filter((t) => t.fqn === `aws-cdk-lib.${t.name}` && t.kind !== 'interface');
+    expect(roots.map((t) => t.fqn)).toContain('aws-cdk-lib.App');
+    const missing = roots.filter((t) => core[t.name] === undefined).map((t) => t.fqn);
+    expect(missing).toEqual([]);
   });
 
   test('a package that exports only its root imports a submodule as a namespace from the root', () => {
