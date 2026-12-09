@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. *The drawer from 600px, the list widths and the Views row are superseded — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer holds the 48px rail, is up to 368px wide from 600px, and the close button sits at the end of the view's name row.*
 
 ## Context
 
@@ -36,7 +36,7 @@ forced-colors ink are unkeyed, since the button renders only with the preview on
   `display: none`, so it has no box and is not a Tab stop. It is a 20px Lucide `x` (the existing `glyph-clear` mask)
   in `--vp-c-text-1`, with a 44px touch area from a `::before`, named `Close sidebar`, with
   `aria-controls="VPSidebarNav"`. It sits at the right end of the Views row, and the Views button is 52px narrower to
-  leave a 10px gap before the touch area.
+  leave a 10px gap before the touch area. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the rail sits beside the list and the Views button is gone.*
 - **Closing.** VitePress keeps the drawer's open state in a ref inside its Layout. `useSidebar()` returns a new ref
   on every call, so a theme component cannot reach it. VitePress does close the drawer on a window `keyup` of Escape
   and then focuses the control that opened it. The button dispatches that event, so a tap, Enter and Space behave
@@ -55,7 +55,7 @@ forced-colors ink are unkeyed, since the button renders only with the preview on
   only the elements it made inert. VitePress focuses a control behind the drawer in the step that closes it: the
   Menu button on the Escape release, the skip link's target on a route change. The drawer still has `open` then, so
   the page is given back first, from a capture `keyup` listener at the window and a synchronous route watcher. If
-  the Escape release was stopped and the drawer stays open (the rail folded, the Filter settings sheet closed), the
+  the Escape release was stopped and the drawer stays open (the Filter settings sheet closed), the
   page is inert again one task later. The Filter settings sheet and the search dialog are teleported to `<body>`,
   outside the layout, and stay live.
 - **Focus and scrolling.** The header is pinned in every view but Favorites. A button that is in view is focused with
@@ -66,9 +66,9 @@ forced-colors ink are unkeyed, since the button renders only with the preview on
   focus (a phone rotated to landscape), focus moves to the Views button, so the reader keeps a place in the open
   drawer. If the viewport narrows below 600px with the drawer open, the drawer comes to cover the page: focus that
   is on the page, or on the drawer itself and not on a control in it, moves to the close button, as it does when
-  the drawer opens at that width.
+  the drawer opens at that width. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the rail sits beside the list and the Views button is gone; widening past 599px moves focus to the selected view button of the rail.*
 - **Rail.** The unfolded rail's scrim covers the button and the header is `inert`, so the button cannot be tapped or
-  focused. Escape folds the rail first; a second Escape closes the drawer.
+  focused. Escape folds the rail first; a second Escape closes the drawer. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the rail sits beside the list and the Views button is gone.*
 - **Favorites view.** There the header is `position: static`, so below 600px it is `position: relative` and the
   button anchors to it as in the other views.
 - **Forced colors.** The glyph joins the preview's mask icons that paint in `ButtonText`, and the button's color is
@@ -91,7 +91,7 @@ forced-colors ink are unkeyed, since the button renders only with the preview on
 - The inert set is the drawer's siblings in `.Layout`. A VitePress upgrade that moves the drawer, or that changes
   when it focuses the Menu button or the skip link's target, needs the same check as the close does; a browser test
   covers each close path and the route change.
-- The Views button is 291px wide at 375px, 52px short of the list column.
+- The Views button is 291px wide at 375px, 52px short of the list column. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the rail sits beside the list and the Views button is gone.*
 - Swipe gestures and the system back gesture still do not close the drawer.
 - The gutters ADR's 279px list column at 375px, and the drawer width it left unchanged, are superseded by this record
   below 600px with the preview on.

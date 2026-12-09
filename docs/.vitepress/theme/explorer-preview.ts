@@ -22,9 +22,10 @@ export type ExplorerPreview = 'on' | 'off';
 export type ExplorerView = 'services' | 'framework' | 'packages' | 'related' | 'favorites';
 
 /**
- * The views in rail order, each with the text and the glyph class the rail and the phone Views button show. The
- * one table both components read, so a new or renamed view changes in one place. Favorites, the reader's own
- * list, comes first; the rail draws a divider between it and the views that browse the library.
+ * The views in rail order, each with the text and the glyph class the rail shows; the drawer's name row
+ * (ExplorerViewName.vue) shows the text. The one table both read, so a new or renamed view changes in one place.
+ * Favorites, the reader's own list, comes first; the rail draws a divider between it and the views that browse
+ * the library.
  */
 export const EXPLORER_VIEWS: readonly { readonly value: ExplorerView; readonly label: string; readonly glyph: string }[] = [
   { value: 'favorites', label: 'Favorites', glyph: 'glyph-star' },
@@ -61,9 +62,6 @@ export const explorerView = ref<ExplorerView>(DEFAULT_EXPLORER_VIEW);
 
 /** Whether the list column is collapsed to the rail on desktop. SSR-safe default (expanded). */
 export const explorerCollapsed = ref<'on' | 'off'>('off');
-
-/** Whether the rail is unfolded below 960px, where it stays hidden until the Views button opens it. */
-export const railOpen = ref(false);
 
 export function isExplorerView(value: string | null): value is ExplorerView {
   return EXPLORER_VIEWS.some((view) => view.value === value);
@@ -114,8 +112,6 @@ export function initExplorerPreview(): void {
 /** Turn the preview on or off; persists immediately. Turning it on starts in the Services view. */
 export function setExplorerPreview(value: ExplorerPreview): void {
   explorerPreview.value = value;
-  // Either way the rail starts folded: turning the preview off must not leave the covered sidebar inert.
-  railOpen.value = false;
   if (value === 'on') explorerView.value = DEFAULT_EXPLORER_VIEW;
   if (typeof window === 'undefined') return;
   store(EXPLORER_PREVIEW_KEY, value);

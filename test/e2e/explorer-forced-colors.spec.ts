@@ -107,13 +107,13 @@ test.describe('Explorer icons in forced colors', () => {
     await expectInkOf(glyph, page.locator('.nav-filter-history-hint'), 'the filter history icon');
   });
 
-  test('the phone Views button icon follows its label', async ({ page }) => {
+  test('the phone Explorer button compass follows its label', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
     await page.setViewportSize({ width: 375, height: 800 });
     await open(page, { [PREVIEW_KEY]: 'on' });
-    const icon = page.locator('.explorer-views-icon');
+    const icon = page.locator('.VPLocalNav .menu-glyph');
     await expect(icon).toBeVisible();
-    await expectInkOf(icon, page.locator('.explorer-views-label'), 'the Views button icon');
+    await expectSystemInk(page, icon, 'ButtonText', 'the Explorer button compass');
 
     // The phone nav screen renders the theme picker without group labels, so its decorative code glyph is visible.
     await page.locator('.VPNavBarHamburger').click();

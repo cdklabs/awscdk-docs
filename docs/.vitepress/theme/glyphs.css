@@ -111,6 +111,9 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::befo
 .glyph-sliders {
   --glyph: url("lucide-static/icons/sliders-horizontal.svg");
 }
+.glyph-compass {
+  --glyph: url("lucide-static/icons/compass.svg");
+}
 
 /* Forced colors flatten a mask's background color to the canvas, so the theme's mask icons take the system color
    of the text beside them. NavFilter's scoped rules need the !important. */

@@ -903,16 +903,16 @@ test.describe('explorer preview collapse toggle', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
     await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
-    await page.getByRole('button', { name: /^Views/ }).click();
     await expect(rail(page)).toBeVisible();
     await expect(toggle(page)).toBeHidden();
-    // The drawer's tab wrap ends at the last view, not at the hidden toggle.
+    // Tab runs from the last view to the filter, past the hidden toggle.
     await rail(page).getByRole('button', { name: 'Related' }).focus();
     await page.keyboard.press('Tab');
-    await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
+    await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
     // Picking a view in the drawer must not overwrite the reader's desktop choice.
     await rail(page).getByRole('button', { name: 'Framework' }).click();
-    await expect(rail(page)).toBeHidden();
+    await expect(page.locator('.VPSidebar')).toHaveClass(/open/);
+    await expect(page.locator('.explorer-view-name')).toHaveText('Framework');
     expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
   });
@@ -936,67 +936,98 @@ test.describe('explorer preview collapse toggle', () => {
 test.describe('explorer preview on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the drawer has a Views button that unfolds the rail; picking a view folds it', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' }, true);
-    await page.locator('.VPLocalNav button.menu').click();
-    const views = page.getByRole('button', { name: /^Views/ });
-    await expect(views).toBeVisible();
-    await expect(views).toContainText('Services');
-    await expect(views).not.toContainText('API');
-    await expect(views).toHaveAttribute('aria-expanded', 'false');
-    await expect(rail(page)).toBeHidden();
-    const viewsBox = await views.boundingBox();
-    expect(viewsBox!.height).toBe(44);
+  test('the local bar button reads Explorer with a compass; with the preview off it reads Menu', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    const menu = menuButton(page);
+    await expect(menu).toHaveText('Explorer');
+    await expect(page.getByRole('button', { name: 'Explorer', exact: true })).toBeVisible();
+    const glyph = menu.locator('.glyph');
+    expect(await glyphIcon(glyph)).toBe('compass');
+    const glyphBox = (await glyph.boundingBox())!;
+    expect(glyphBox.width).toBe(20);
+    expect(glyphBox.height).toBe(20);
+    const box = (await menu.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
 
-    await views.click();
-    await expect(views).toHaveAttribute('aria-expanded', 'true');
-    await expect(rail(page)).toBeVisible();
-    await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
-    for (const button of await rail(page).getByRole('button').all()) {
-      const box = await button.boundingBox();
-      expect(box!.width).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBeGreaterThanOrEqual(44);
-    }
-
-    await rail(page).getByRole('button', { name: 'Favorites' }).click();
-    await expect(rail(page)).toBeHidden();
-    await expect(views).toBeFocused();
-    await expect(views).toContainText('Favorites');
-    await expect(page.locator('.favorites-section .favorites-link')).toHaveText([
-      'Queue · SQS',
-      'Topic · SNS',
-    ]);
+    await open(page, { [PREVIEW_KEY]: 'off' });
+    await expect(menuButton(page)).toHaveText('Menu');
+    await expect(menuButton(page).locator('.vpi-align-left')).toBeAttached();
   });
 
-  test('pressing the selected view in the drawer folds the rail and writes no collapsed value', async ({ page }) => {
+  test('the drawer is one pane: the rail at its left edge and the list beside it, with no Views button or scrim', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on' }, true);
+    await menuButton(page).click();
+    await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
+    await expect(rail(page)).toBeVisible();
+    const railBox = await boxOf(rail(page));
+    expect([railBox.x, railBox.y, railBox.width, railBox.height]).toEqual([0, 0, 48, 760]);
+    await expect(page.getByRole('button', { name: /^Views/ })).toHaveCount(0);
+    await expect(page.locator('.explorer-rail-scrim')).toHaveCount(0);
+    await expect(rail(page)).toHaveCSS('box-shadow', 'none');
+
+    const names = ['Favorites', 'Services', 'Framework', 'Packages', 'Related'];
+    await expect(rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)')).toHaveText(names);
+    for (const name of names) {
+      const button = rail(page).getByRole('button', { name, exact: true });
+      const box = await boxOf(button);
+      expect([box.x, box.width, box.height], name).toEqual([4, 40, 40]);
+      const hit = await button.evaluate((el) => getComputedStyle(el, '::after').inset);
+      expect(hit, `${name}'s hit area`).toBe('-2px');
+    }
+    await expect(rail(page).locator('.explorer-rail-divider')).toHaveCSS('width', '32px');
+    await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
+
+    const name = page.locator('.explorer-view-name');
+    await expect(name).toHaveText('Services');
+    const nameBox = await boxOf(name);
+    expect([nameBox.x, nameBox.height]).toEqual([64, 44]);
+    await expect(name).toHaveCSS('font-size', '13px');
+    await expect(name).toHaveCSS('font-weight', '700');
+    await expect(name).toHaveCSS('margin-bottom', '8px');
+    const list = await boxOf(page.locator('.VPSidebar .api-sidebar'));
+    expect([list.x, list.width]).toEqual([64, 295]);
+
+    await rail(page).getByRole('button', { name: 'Favorites' }).click();
+    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+    await expect(name).toHaveCount(0);
+    await expect(page.locator('.favorites-static-heading')).toHaveText('Favorites (2)');
+    await expect(page.locator('.favorites-section .favorites-link')).toHaveText(['Queue · SQS', 'Topic · SNS']);
+  });
+
+  test('a press on a view switches the list in place and writes no collapsed value', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
-    await page.locator('.VPLocalNav button.menu').click();
-    const views = page.getByRole('button', { name: /^Views/ });
-    await views.click();
+    await menuButton(page).click();
     const services = rail(page).getByRole('button', { name: 'Services' });
     await expect(services).toHaveAttribute('aria-pressed', 'true');
     // In the drawer the view buttons do not control the list column, so none carries aria-expanded.
     await expect(services).not.toHaveAttribute('aria-expanded');
-    await services.click();
-    await expect(rail(page)).toBeHidden();
-    await expect(views).toBeFocused();
+    for (const view of ['Packages', 'Framework', 'Related', 'Services']) {
+      const button = rail(page).getByRole('button', { name: view, exact: true });
+      await button.click();
+      await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      await expect(button).toBeFocused();
+      await expect(page.locator('.explorer-view-name')).toHaveText(view);
+    }
     expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBeNull();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
   });
 
-  test('Escape and a tap on the scrim fold the rail', async ({ page }) => {
+  test('the rail buttons sit in the tab order after the close button and before the filter', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
-    await page.locator('.VPLocalNav button.menu').click();
-    const views = page.getByRole('button', { name: /^Views/ });
-    await views.click();
-    await page.keyboard.press('Escape');
-    await expect(rail(page)).toBeHidden();
-    await expect(views).toBeFocused();
-
-    await views.click();
-    await page.mouse.click(300, 400);
-    await expect(rail(page)).toBeHidden();
+    await menuButton(page).click();
+    await expect(closeButton(page)).toBeFocused();
+    for (const name of ['Favorites', 'Services', 'Framework', 'Packages', 'Related']) {
+      await page.keyboard.press('Tab');
+      await expect(rail(page).getByRole('button', { name, exact: true })).toBeFocused();
+    }
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
   });
+
   test('the phone menu keeps all its setting rows with the preview on, and the switch there turns it off', async ({
     page,
   }) => {
@@ -1049,23 +1080,23 @@ test.describe('explorer preview on a phone', () => {
     await expect(gear).toBeFocused();
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
   });
-  test('the drawer fills the viewport with 16px gutters, so the list column is 343px wide and rows stay 44px tall', async ({
+  test('the drawer fills the viewport with the rail and 16px gutters, so the list column is 295px wide and rows stay 44px tall', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
     const sidebar = page.locator('.VPSidebar');
-    await expect(sidebar).toHaveCSS('padding-left', '16px');
+    await expect(sidebar).toHaveCSS('padding-left', '64px');
     await expect(sidebar).toHaveCSS('padding-right', '16px');
     await expect(sidebar).toHaveCSS('padding-top', '32px');
     await expect(sidebar).toHaveCSS('padding-bottom', '96px');
     await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
     expect((await sidebar.boundingBox())!.width).toBe(375);
     const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
-    expect(list.x).toBe(16);
-    expect(list.width).toBe(343);
+    expect(list.x).toBe(64);
+    expect(list.width).toBe(295);
 
-    expect((await page.getByRole('button', { name: /^Views/ }).boundingBox())!.height).toBe(44);
+    expect((await page.locator('.explorer-view-name').boundingBox())!.height).toBe(44);
     const heights = await page
       .locator('.VPSidebar .api-sidebar a:visible, .VPSidebar .api-sidebar button:visible')
       .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
@@ -1085,7 +1116,7 @@ test.describe('explorer preview on a phone', () => {
     await expect(page.locator('.explorer-close')).toHaveCount(0);
   });
 
-  test('the drawer is the full viewport width below 600px and 320px wide from 600px up', async ({ page }) => {
+  test('the drawer is the full viewport width below 600px and up to 368px wide from 600px up', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await menuButton(page).click();
     const sidebar = page.locator('.VPSidebar');
@@ -1097,7 +1128,7 @@ test.describe('explorer preview on a phone', () => {
       await expect.poll(async () => (await sidebar.boundingBox())!.width, `the drawer at ${width}px`).toBe(width);
       await expect
         .poll(async () => (await list.boundingBox())!.width, `the list column at ${width}px`)
-        .toBe(width - 32);
+        .toBe(width - 80);
       await expect(closeButton(page), `the close button at ${width}px`).toBeVisible();
     }
     for (const viewport of [
@@ -1110,7 +1141,7 @@ test.describe('explorer preview on a phone', () => {
       await page.setViewportSize(viewport);
       await expect
         .poll(async () => (await sidebar.boundingBox())!.width, `the drawer at ${viewport.width}px`)
-        .toBe(320);
+        .toBe(Math.min(viewport.width - 64, 368));
       await expect
         .poll(async () => (await list.boundingBox())!.width, `the list column at ${viewport.width}px`)
         .toBe(288);
@@ -1132,13 +1163,13 @@ test.describe('explorer preview on a phone', () => {
     expect(await inDrawer(598), 'the right edge is the drawer').toBe(true);
 
     await page.setViewportSize({ width: 600, height: 760 });
-    await expect.poll(async () => (await sidebar.boundingBox())!.width).toBe(320);
+    await expect.poll(async () => (await sidebar.boundingBox())!.width).toBe(368);
     expect(await inDrawer(598), 'the page shows beside the drawer').toBe(false);
     await page.mouse.click(500, 400);
     await expect(sidebar).not.toHaveClass(/\bopen\b/);
   });
 
-  test('the close button is a 20px x with a 44px touch area, clear of the Views and Filter settings buttons', async ({
+  test('the close button is a 20px x with a 44px touch area, at the end of the view name row', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
@@ -1177,9 +1208,10 @@ test.describe('explorer preview on a phone', () => {
     const area = await hitArea(close);
     expect(area.right - area.left).toBe(44);
     expect(area.bottom - area.top).toBe(44);
-    const views = (await page.getByRole('button', { name: /^Views/ }).boundingBox())!;
-    expect(views.width).toBe(291);
-    expect(area.left - (views.x + views.width), 'the gap to the Views button').toBeGreaterThanOrEqual(10);
+    const name = (await page.locator('.explorer-view-name').boundingBox())!;
+    expect(name.width).toBe(243);
+    expect(box.y + box.height / 2, 'the close button centers on the name row').toBe(name.y + name.height / 2);
+    expect(area.left - (name.x + name.width), 'the gap to the name row').toBeGreaterThanOrEqual(10);
     const settings = await hitArea(page.locator('.VPSidebar .filter-settings-button'));
     expect(settings.top - area.bottom, 'the gap to the Filter settings button').toBeGreaterThanOrEqual(5);
   });
@@ -1257,10 +1289,11 @@ test.describe('explorer preview on a phone', () => {
     const last = page.locator('.VPSidebar .api-sidebar a:visible, .VPSidebar .api-sidebar button:visible').last();
     await expect(close).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: /^Views/ })).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
+    await rail(page).getByRole('button', { name: 'Related' }).focus();
     await page.keyboard.press('Tab');
     await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
+    await rail(page).getByRole('button', { name: 'Favorites' }).focus();
     await page.keyboard.press('Shift+Tab');
     await expect(close).toBeFocused();
 
@@ -1364,7 +1397,7 @@ test.describe('explorer preview on a phone', () => {
     await expect(page.locator('#search-input')).toBeFocused();
   });
 
-  test('the page stays inert when Escape folds the rail, and follows the drawer across 600px and a route change', async ({
+  test('the page stays inert when Escape closes the Filter settings sheet, and follows the drawer across 600px and a route change', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
@@ -1372,16 +1405,7 @@ test.describe('explorer preview on a phone', () => {
     await menuButton(page).click();
     await expect.poll(() => behindDrawer(page)).toBe('inert');
 
-    // Escape folds the rail and its release is stopped, so the drawer stays open over a page that stays inert.
-    await page.getByRole('button', { name: /^Views/ }).click();
-    await expect(rail(page)).toBeVisible();
-    expect(await behindDrawer(page)).toBe('inert');
-    await page.keyboard.press('Escape');
-    await expect(rail(page)).toBeHidden();
-    await expect(sidebar).toHaveClass(/\bopen\b/);
-    await expect.poll(() => behindDrawer(page), 'the page behind the folded rail').toBe('inert');
-
-    // The Filter settings sheet takes the Escape the same way; it is outside the layout and closes alone.
+    // The Filter settings sheet takes the Escape and stops its release; it is outside the layout and closes alone.
     await page.getByRole('button', { name: /^Filter settings/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Filter settings' });
     await expect(sheet).toBeVisible();
@@ -1416,40 +1440,6 @@ test.describe('explorer preview on a phone', () => {
     expect(await behindDrawer(page)).toBe('reachable');
   });
 
-  test('the unfolded rail covers the close button; Escape folds the rail first, then closes the drawer', async ({
-    page,
-  }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
-    await menuButton(page).click();
-    const close = page.locator('.explorer-close');
-    await expect(close).toBeFocused();
-    // Measured once the drawer has slid in, so the point probed below is where the button rests.
-    await expect.poll(async () => (await close.boundingBox())!.x).toBe(329);
-    const box = (await close.boundingBox())!;
-    const views = page.getByRole('button', { name: /^Views/ });
-    await views.click();
-    await expect(rail(page)).toBeVisible();
-    expect(await close.evaluate((el) => (el.closest('.sidebar-header') as HTMLElement).inert)).toBe(true);
-    const focused = await close.evaluate((el) => {
-      (el as HTMLElement).focus();
-      return document.activeElement === el;
-    });
-    expect(focused, 'the close button cannot take focus').toBe(false);
-    const covering = await page.evaluate(
-      ([x, y]) => document.elementFromPoint(x, y)?.className,
-      [box.x + box.width / 2, box.y + box.height / 2],
-    );
-    expect(covering, 'the scrim is over the close button').toBe('explorer-rail-scrim');
-
-    await page.keyboard.press('Escape');
-    await expect(rail(page)).toBeHidden();
-    await expect(views).toBeFocused();
-    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.VPSidebar')).not.toHaveClass(/\bopen\b/);
-    await expect(menuButton(page)).toBeFocused();
-  });
-
   test('in a scrolled Favorites view the Tab wrap brings the close button back into view', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 260 });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
@@ -1466,13 +1456,13 @@ test.describe('explorer preview on a phone', () => {
     await expect(close).toBeInViewport({ ratio: 1 });
   });
 
-  test('widening past 599px while the close button has focus moves focus to the Views button', async ({ page }) => {
+  test('widening past 599px while the close button has focus moves focus to the selected view button', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await menuButton(page).click();
     await expect(closeButton(page)).toBeFocused();
     await page.setViewportSize({ width: 667, height: 375 });
     await expect(page.locator('.explorer-close')).toBeHidden();
-    await expect(page.getByRole('button', { name: /^Views/ })).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
   });
 
@@ -1487,12 +1477,38 @@ test.describe('explorer preview on a phone', () => {
     expect((await close.boundingBox())!.y - (await header.boundingBox())!.y).toBe(12);
   });
 
-  test('the unfolded rail and scrim stay fixed to the viewport when the drawer scrolls', async ({ page }) => {
+  test('in the Favorites view the heading row and its New group button stay clear of the close button', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
+    await menuButton(page).click();
+    const close = closeButton(page);
+    await expect.poll(async () => (await close.boundingBox())!.x).toBe(329);
+    const area = await hitArea(close);
+    const head = (await page.locator('.VPSidebar .favorites-view-head').boundingBox())!;
+    expect(area.left - (head.x + head.width), 'the gap to the heading row').toBeGreaterThanOrEqual(10);
+    const newGroup = (await page.locator('.VPSidebar .favorites-new-group').boundingBox())!;
+    expect(area.left - (newGroup.x + newGroup.width), 'the gap to New group').toBeGreaterThanOrEqual(10);
+  });
+
+  test('in forced colors the drawer list starts at 80px, clear of the rail and its scrollbar gutter', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, { [PREVIEW_KEY]: 'on' });
+    await menuButton(page).click();
+    await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
+    await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '80px');
+    expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.x).toBe(80);
+    const railBox = (await rail(page).boundingBox())!;
+    expect(railBox.x + railBox.width).toBeLessThanOrEqual(80);
+  });
+
+  test('the rail stays fixed to the viewport when the drawer scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 400 });
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
-    await page.getByRole('button', { name: /^Views/ }).click();
     await expect(rail(page)).toBeVisible();
+    // The drawer slides in with a transform, which carries the fixed rail with it until the slide ends.
+    await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
     const scrolled = await page.locator('.VPSidebar').evaluate((el) => {
       el.scrollTo(0, 200);
       return el.scrollTop;
@@ -1501,135 +1517,36 @@ test.describe('explorer preview on a phone', () => {
     const box = (await rail(page).boundingBox())!;
     expect(box.y).toBe(0);
     expect(box.height).toBe(400);
-    expect((await page.locator('.explorer-rail-scrim').boundingBox())!.width).toBe(375);
   });
 
-  test('the unfolded rail makes what it covers inert, and Tab wraps between its view buttons', async ({ page }) => {
+  test('the closed drawer keeps its rail out of the tab order and the accessibility tree', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
-    await page.locator('.VPLocalNav button.menu').click();
-    const views = page.getByRole('button', { name: /^Views/ });
-    const covered = page.locator('.VPSidebar .sidebar-header, .VPSidebar .api-sidebar');
-    await expect(covered.first()).toBeAttached();
-    expect(await covered.evaluateAll((els) => els.every((el) => !(el as HTMLElement).inert))).toBe(true);
-    await views.click();
+    await expect(menuButton(page)).toHaveText('Explorer');
+    await expect(rail(page)).toBeHidden();
+    // Out of the accessibility tree: the role query finds no navigation, and the element is `visibility: hidden`.
+    await expect(page.locator('.ExplorerRail')).toHaveCSS('visibility', 'hidden');
+    await menuButton(page).click();
     await expect(rail(page)).toBeVisible();
-    // The Views button, the filter, the Favorites list and the tree leave the accessibility tree and the tab order.
-    expect(await covered.evaluateAll((els) => els.length > 0 && els.every((el) => (el as HTMLElement).inert))).toBe(true);
-    await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
-    await expect(rail(page)).toBeVisible();
-    // Folding hands everything back and returns focus to the Views button, with the drawer still open.
     await page.keyboard.press('Escape');
+    await expect(page.locator('.VPSidebar')).not.toHaveClass(/\bopen\b/);
     await expect(rail(page)).toBeHidden();
-    await expect(views).toBeFocused();
-    expect(await covered.evaluateAll((els) => els.every((el) => !(el as HTMLElement).inert))).toBe(true);
-    await expect(views).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
-    await page.keyboard.press('Tab');
-    await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
+    // Tab from the Explorer button never lands on a rail button of the closed drawer.
+    await menuButton(page).focus();
+    for (let presses = 0; presses < 8; presses++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement?.closest('.ExplorerRail') === null)).toBe(true);
+    }
   });
 
-  test('widening the viewport past 959px folds the rail and gives the sidebar back', async ({ page }) => {
+  test('Escape on a rail button closes the drawer and returns focus to the Explorer button', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
-    await page.locator('.VPLocalNav button.menu').click();
-    await page.getByRole('button', { name: /^Views/ }).click();
-    const covered = page.locator('.VPSidebar .sidebar-header, .VPSidebar .api-sidebar');
-    expect(await covered.evaluateAll((els) => els.length > 0 && els.every((el) => (el as HTMLElement).inert))).toBe(true);
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await expect.poll(() => covered.evaluateAll((els) => els.some((el) => (el as HTMLElement).inert))).toBe(false);
-    await page.locator('.VPSidebar .nav-filter-input').focus();
-    await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
-    await page.locator('.VPSidebar .api-sidebar-link').first().focus();
-    await expect(page.locator('.VPSidebar .api-sidebar-link').first()).toBeFocused();
+    await menuButton(page).click();
+    await rail(page).getByRole('button', { name: 'Packages' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.VPSidebar')).not.toHaveClass(/\bopen\b/);
+    await expect(menuButton(page)).toBeFocused();
   });
 
-  test('turning the preview off with the rail unfolded gives the sidebar back', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
-    await page.locator('.VPLocalNav button.menu').click();
-    await page.getByRole('button', { name: /^Views/ }).click();
-    const covered = page.locator('.VPSidebar .sidebar-header, .VPSidebar .api-sidebar');
-    expect(await covered.evaluateAll((els) => els.length > 0 && els.every((el) => (el as HTMLElement).inert))).toBe(true);
-    // The phone menu carries the preview switch. The scrim covers the hamburger, so the clicks are dispatched.
-    await page.locator('.VPNavBarHamburger').dispatchEvent('click');
-    await page
-      .locator('.VPNavScreen')
-      .getByRole('group', { name: 'Explorer preview' })
-      .getByRole('button', { name: 'Off', exact: true })
-      .dispatchEvent('click');
-    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-preview', /.*/);
-    await expect.poll(() => covered.evaluateAll((els) => els.some((el) => (el as HTMLElement).inert))).toBe(false);
-  });
-
-  test('a modifier released before Escape does not let the Escape release close the drawer', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
-    await page.locator('.VPLocalNav button.menu').click();
-    const views = page.getByRole('button', { name: /^Views/ });
-    await views.click();
-    await page.keyboard.down('Shift');
-    await page.keyboard.down('Escape');
-    await page.keyboard.up('Shift');
-    await page.keyboard.up('Escape');
-    await expect(rail(page)).toBeHidden();
-    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
-  });
-
-  test('an Escape release that never arrives does not leave a swallow listener behind', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
-    await page.locator('.VPLocalNav button.menu').click();
-    await page.getByRole('button', { name: /^Views/ }).click();
-    await page.evaluate(() => {
-      (window as unknown as { releases: number }).releases = 0;
-      window.addEventListener('keyup', (event) => {
-        if (event.key === 'Escape') (window as unknown as { releases: number }).releases += 1;
-      });
-    });
-    await page.keyboard.down('Escape');
-    await expect(rail(page)).toBeHidden();
-    // The window loses focus before the key comes up, so the release is sent after the blur.
-    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-    await page.keyboard.up('Escape');
-    expect(await page.evaluate(() => (window as unknown as { releases: number }).releases)).toBe(1);
-  });
-
-  test('a client-side route change folds an unfolded rail', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
-    await page.locator('.VPLocalNav button.menu').click();
-    const views = page.getByRole('button', { name: /^Views/ });
-    await views.click();
-    await expect(rail(page)).toBeVisible();
-    // VitePress moves focus outside the rail on every route change, and the focus rule would fold the rail on
-    // its own. A capture listener stops that event, so only the route watcher can fold the rail here.
-    await page.evaluate(() => document.addEventListener('focusin', (e) => e.stopPropagation(), true));
-    // A programmatic click on a sidebar link is a VitePress client-side navigation; the scrim covers the tree
-    // on a phone, so a pointer click cannot reach it.
-    await page.evaluate((href) => {
-      (document.querySelector(`.VPSidebar a[href$="${href}"]`) as HTMLAnchorElement).click();
-    }, CFN_QUEUE_PAGE);
-    await expect(page).toHaveURL(new RegExp(`${CFN_QUEUE_PAGE}$`));
-    await page.locator('.VPLocalNav button.menu').click();
-    await expect(views).toHaveAttribute('aria-expanded', 'false');
-    await expect(rail(page)).toBeHidden();
-  });
-
-  test('focus moving out of the unfolded rail folds it and stays where it went', async ({ page }) => {
-    // From 600px up the page shows beside the drawer and can take focus; below that it is inert behind the drawer.
-    await page.setViewportSize({ width: 700, height: 760 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
-    await page.locator('.VPLocalNav button.menu').click();
-    await page.getByRole('button', { name: /^Views/ }).click();
-    await expect(rail(page)).toBeVisible();
-    const outside = page.locator('.VPNavBarHamburger');
-    await outside.focus();
-    await expect(rail(page)).toBeHidden();
-    await expect(outside).toBeFocused();
-    const covered = page.locator('.VPSidebar .sidebar-header, .VPSidebar .api-sidebar');
-    expect(await covered.evaluateAll((els) => els.some((el) => (el as HTMLElement).inert))).toBe(false);
-  });
 });
 
 // The Services view: one A to Z list of the services, each open one listing Overview, Modules, Constructs and
@@ -2091,18 +2008,19 @@ test.describe('explorer preview Services view on a phone', () => {
 
   const list = (page: Page) => page.getByRole('navigation', { name: 'Services', exact: true });
 
-  test('Locate current page on a page in no service switches to Packages: the Views button reads Packages and the drawer stays open', async ({
+  test('Locate current page on a page in no service switches to Packages: the name row reads Packages and the drawer stays open', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
     await page.locator('.VPLocalNav button.menu').click();
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
-    const views = page.getByRole('button', { name: /^Views/ });
-    await expect(views).toContainText('Services');
+    const views = page.locator('.explorer-view-name');
+    await expect(views).toHaveText('Services');
     const locate = page.locator('button.sidebar-jump-current');
     await expect(locate).not.toHaveAttribute('aria-disabled', /.*/);
     await locate.click();
-    await expect(views).toContainText('Packages');
+    await expect(views).toHaveText('Packages');
+    await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
     await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
     const row = page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active');
@@ -2111,18 +2029,15 @@ test.describe('explorer preview Services view on a phone', () => {
     await expect(tooltips(page)).toHaveCount(0);
   });
 
-  test('the Views button reads Services, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
+  test('the name row reads Services, picking it keeps the drawer open, and rows are 44px drawer rows', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
-    const views = page.getByRole('button', { name: /^Views/ });
-    await expect(views).toContainText('Services');
-    await views.click();
+    const views = page.locator('.explorer-view-name');
+    await expect(views).toHaveText('Services');
     await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related']);
     await rail(page).getByRole('button', { name: 'Services' }).click();
-    await expect(rail(page)).toBeHidden();
-    await expect(views).toBeFocused();
-    await expect(views).toContainText('Services');
-    await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-services/);
+    await expect(rail(page)).toBeVisible();
+    await expect(views).toHaveText('Services');
     await expect(list(page)).toBeVisible();
 
     // The rows are 44px drawer rows with no overlay: 12px padding through the density token (so the nesting guide
@@ -3390,16 +3305,12 @@ test.describe('explorer preview Framework view', () => {
 test.describe('explorer preview Framework view on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the Views button reads Framework, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
+  test('picking Framework switches the drawer list, the name row reads Framework, and rows are 44px drawer rows', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' }, false, CONSTRUCT_PAGE);
     await page.locator('.VPLocalNav button.menu').click();
-    const views = page.getByRole('button', { name: /^Views/ });
-    await views.click();
     await rail(page).getByRole('button', { name: 'Framework' }).click();
-    await expect(rail(page)).toBeHidden();
-    await expect(views).toBeFocused();
-    await expect(views).toContainText('Framework');
-    await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-framework/);
+    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+    await expect(page.locator('.explorer-view-name')).toHaveText('Framework');
     const list = page.getByRole('navigation', { name: 'Framework', exact: true });
     await expect(list).toBeVisible();
     const core = list.getByRole('button', { name: /^Core, / });
@@ -4120,17 +4031,13 @@ test.describe('explorer preview Packages view', () => {
 test.describe('explorer preview Packages view on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the Views button reads Packages, picking it folds the rail, and rows are 44px drawer rows', async ({ page }) => {
+  test('picking Packages switches the drawer list, the name row reads Packages, and rows are 44px drawer rows', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
-    const views = page.getByRole('button', { name: /^Views/ });
-    await views.click();
     await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related']);
     await rail(page).getByRole('button', { name: 'Packages' }).click();
-    await expect(rail(page)).toBeHidden();
-    await expect(views).toBeFocused();
-    await expect(views).toContainText('Packages');
-    await expect(views.locator('.explorer-views-icon')).toHaveClass(/glyph-packages/);
+    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
+    await expect(page.locator('.explorer-view-name')).toHaveText('Packages');
     const list = page.getByRole('navigation', { name: 'Packages', exact: true });
     const sqs = list.locator('.api-sidebar-package[data-package="aws-cdk-lib"]').getByRole('button', { name: /^aws_sqs, / });
     await expect(sqs).toHaveAttribute('aria-expanded', 'true');
@@ -4165,24 +4072,24 @@ test.describe('explorer preview Packages view on a phone', () => {
 });
 
 test.describe('explorer rail on a short viewport', () => {
-  // In the drawer, five 56px buttons and the divider under Favorites need 319px; below 400px of height the buttons
-  // are 46px and the divider keeps 4px above and below, so they need 261px. That is more than 320x256 (a 1280x1024
-  // screen at 400% zoom) and 384x216 (a 1920x1080 screen at 500% zoom) have, so the rail scrolls there. Related then
-  // ends at 253px, so 160px of height clips it. With the collapse toggle the desktop rail's 40px buttons need 302px,
-  // and 294px below 400px of height: it fits down to 358px of viewport height.
+  // In the drawer, five 40px buttons and the divider under Favorites need 245px, and 237px below 400px of height,
+  // where the divider keeps 4px above and below. That fits 320x256 (a 1280x1024 screen at 400% zoom) but not 384x216
+  // (a 1920x1080 screen at 500% zoom), so the rail scrolls there; 160px of height clips Related. With the collapse
+  // toggle the desktop rail needs 302px, and 294px below 400px of height: it fits down to 358px of viewport height.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {
       await page.locator('.VPLocalNav button.menu').click();
-      await page.getByRole('button', { name: /^Views/ }).click();
+      // The drawer slides in with a transform, which carries the fixed rail with it until the slide ends.
+      await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
     }
     await expect(rail(page)).toBeVisible();
   };
 
   for (const viewport of [
-    { width: 320, height: 261 },
+    { width: 320, height: 256 },
     { width: 1280, height: 358 },
-    { width: 384, height: 261 },
+    { width: 384, height: 237 },
   ]) {
     test(`at ${viewport.width}x${viewport.height} all five view buttons fit without scrolling`, async ({ page }) => {
       await page.setViewportSize(viewport);
@@ -4192,9 +4099,9 @@ test.describe('explorer rail on a short viewport', () => {
       await expect(buttons).toHaveCount(5);
       for (const button of await buttons.all()) {
         const box = (await button.boundingBox())!;
-        // From 960px a button is 40px with a 44px hit area; in the drawer the button itself is the target.
+        // A button is 40px with a 44px hit area, in the drawer as on desktop.
         const reach = await button.evaluate((el) => -2 * Number.parseFloat(getComputedStyle(el, '::after').top) || 0);
-        expect(box.height + (viewport.width < 960 ? 0 : reach)).toBeGreaterThanOrEqual(44);
+        expect(box.height + reach).toBeGreaterThanOrEqual(44);
         expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       }
       // The desktop rail's 40px buttons leave room for the toggle too; on a phone it is not shown and the five views
@@ -4205,16 +4112,16 @@ test.describe('explorer rail on a short viewport', () => {
   }
 
   for (const viewport of [
-    { width: 320, height: 256 },
+    { width: 320, height: 236 },
     { width: 384, height: 216 },
   ]) {
-    test(`at ${viewport.width}x${viewport.height} the drawer rail needs 261px and scrolls to its last view`, async ({
+    test(`at ${viewport.width}x${viewport.height} the drawer rail needs 237px and scrolls to its last view`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
       await showRail(page, viewport.width);
       expect(await rail(page).evaluate((el) => ({ needs: el.scrollHeight, has: el.clientHeight }))).toEqual({
-        needs: 261,
+        needs: 237,
         has: viewport.height,
       });
       const last = rail(page).getByRole('button', { name: 'Related' });
@@ -4283,7 +4190,7 @@ test.describe('explorer rail on a short viewport', () => {
         const marker = button.classList.contains('selected')
           ? b.left + Number.parseFloat(getComputedStyle(button, '::before').left)
           : b.left;
-        return marker >= inner.left - 0.5 && b.right <= inner.right + 0.5 && b.width === 64;
+        return marker >= inner.left - 0.5 && b.right <= inner.right + 0.5 && b.width === 40;
       });
     });
     expect(fit).toEqual([true, true, true, true, true]);
