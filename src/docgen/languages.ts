@@ -139,7 +139,7 @@ function resolveSubmoduleFqn(typeFqn: string, assembly: spec.Assembly): string |
   if (!submodules) {
     return undefined;
   }
-  // The longest submodule prefix: try the fqn's own dot prefixes, longest first, instead of scanning every submodule.
+  // The longest submodule prefix: try the fqn's own dot prefixes, longest first.
   for (let end = typeFqn.lastIndexOf('.'); end > 0; end = typeFqn.lastIndexOf('.', end - 1)) {
     const prefix = typeFqn.slice(0, end);
     if (Object.prototype.hasOwnProperty.call(submodules, prefix)) {
