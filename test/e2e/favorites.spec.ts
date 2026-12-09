@@ -2728,10 +2728,9 @@ test.describe('grouped favorites view', () => {
 
     test('every row keeps its ⋯ button, loses the x, and the menu removes', async ({ page }) => {
       await openView(page);
-      // The sidebar is a drawer here: the local nav's Menu opens it, and the
-      // Views button inside it unfolds the rail.
+      // The sidebar is a drawer here: the local nav's Explorer button opens it,
+      // with the rail beside the list.
       await page.locator('.VPLocalNav button.menu').click();
-      await page.getByRole('button', { name: /^Views/ }).click();
       await page.getByRole('navigation', { name: 'Sidebar views' })
         .getByRole('button', { name: 'Favorites' })
         .click();
@@ -3682,14 +3681,12 @@ test.describe('grouped favorites view', () => {
 
       // The list stays mounted behind the other view, so leaving it has to end
       // the mode on its own.
-      const views = page.getByRole('button', { name: /^Views/ });
-      await views.click();
-      await page.getByRole('button', { name: 'Services', exact: true }).click();
-      await expect(views).toContainText('Services');
+      const rail = page.getByRole('navigation', { name: 'Sidebar views' });
+      await rail.getByRole('button', { name: 'Services', exact: true }).click();
+      await expect(page.locator('.explorer-view-name')).toHaveText('Services');
 
-      await views.click();
-      await page.getByRole('button', { name: 'Favorites', exact: true }).click();
-      await expect(views).toContainText('Favorites');
+      await rail.getByRole('button', { name: 'Favorites', exact: true }).click();
+      await expect(rail.getByRole('button', { name: 'Favorites', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await expect(bar).toHaveCount(0);
       await expect(view(page).getByRole('link')).toHaveCount(3);
     });

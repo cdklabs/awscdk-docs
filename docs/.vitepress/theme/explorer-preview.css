@@ -185,7 +185,7 @@ html[data-explorer-preview="on"] .favorites-empty {
   background-color: var(--vp-sidebar-bg-color);
   /* The desktop rail holds five 40px buttons, the divider under Favorites, the collapse toggle and its separator: it
      needs 302px, and 294px below 400px of viewport height, so it fits down to 358px. The drawer's rail has no toggle
-     and needs 249px (241px below 400px of height). On a viewport shorter still the rail scrolls, and a focused button
+     and needs 245px (237px below 400px of height). On a viewport shorter still the rail scrolls, and a focused button
      scrolls into view.
      No scrollbar is drawn, since a classic one would eat into the narrow column: a shadow at the clipped edge shows
      there is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
@@ -514,14 +514,13 @@ html[data-explorer-preview="on"] .favorites-empty {
     max-width: none;
   }
 
-  /* 52px: the close button's 10px right offset, its 20px, 12px of touch area left of it and a 10px gap. The
-     Favorites heading row is 44px here too, so the button sits on its middle as on the name row's. */
+  /* 52px: the close button's 10px right offset, its 20px, 12px of touch area left of it and a 10px gap. In the
+     Favorites view the heading row leaves the same room, so its New group button stays clear of the close button. */
   html[data-explorer-preview="on"] .explorer-view-name {
     width: calc(100% - 52px);
   }
 
   html[data-explorer-preview="on"] .VPSidebar .favorites-view-head {
-    min-height: 44px;
     margin-right: 52px;
   }
 

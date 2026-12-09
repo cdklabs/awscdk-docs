@@ -16,8 +16,9 @@ async function open(page: Page) {
 async function openDrawerRail(page: Page) {
   await open(page);
   await page.locator('.VPLocalNav button.menu').click();
-  await page.getByRole('button', { name: /^Views/ }).click();
   await expect(rail(page)).toBeVisible();
+  // The drawer slides in with a transform, which carries the fixed rail with it until the slide ends.
+  await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
 }
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
@@ -243,47 +244,42 @@ test.describe('explorer rail order below 960px', () => {
     const top = (await boxOf(rail(page))).y;
     const tops: Record<string, number> = {};
     for (const name of VIEWS) tops[name] = (await boxOf(view(page, name))).y - top;
-    expect(tops).toEqual({ Favorites: 8, Services: 81, Framework: 139, Packages: 197, Related: 255 });
+    expect(tops).toEqual({ Favorites: 8, Services: 65, Framework: 109, Packages: 153, Related: 197 });
     for (const name of VIEWS) {
-      expect(await boxOf(view(page, name)), name).toMatchObject({ width: 64, height: 56 });
-      await expect(view(page, name).locator('.explorer-rail-label')).toBeVisible();
+      expect(await boxOf(view(page, name)), name).toMatchObject({ x: 4, width: 40, height: 40 });
     }
-    // 48px wide and centered on the buttons, which sit half a pixel left of the rail's middle beside its 1px border.
+    // 32px wide and centered on the buttons, as on the desktop rail.
     const line = await boxOf(divider(page));
-    expect({ ...line, y: line.y - top }).toEqual({ x: 11.5, y: 72, width: 48, height: 1 });
+    expect({ ...line, y: line.y - top }).toEqual({ x: 8, y: 56, width: 32, height: 1 });
     const favorites = await boxOf(view(page, 'Favorites'));
     expect(line.x + line.width / 2).toBe(favorites.x + favorites.width / 2);
     expect(await spaceAround(page)).toEqual({ above: 8, below: 8 });
   });
 
-  test('in the drawer Tab wraps from Related to Favorites, and Shift+Tab from Favorites to Related', async ({
-    page,
-  }) => {
+  test('in the drawer Tab runs from Favorites to Related in rail order, then on to the filter', async ({ page }) => {
     await openDrawerRail(page);
-    await view(page, 'Related').focus();
+    await view(page, 'Favorites').focus();
+    for (const name of VIEWS.slice(1)) {
+      await page.keyboard.press('Tab');
+      await expect(view(page, name)).toBeFocused();
+    }
     await page.keyboard.press('Tab');
-    await expect(view(page, 'Favorites')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(view(page, 'Services')).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(view(page, 'Favorites')).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(view(page, 'Related')).toBeFocused();
+    await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
   });
 
-  test('below 400px of height the divider keeps 4px above and below, and the five views fit down to 261px', async ({
+  test('below 400px of height the divider keeps 4px above and below, and the five views fit down to 237px', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 384, height: 261 });
+    await page.setViewportSize({ width: 384, height: 237 });
     await openDrawerRail(page);
     expect(await spaceAround(page)).toEqual({ above: 4, below: 4 });
-    for (const name of VIEWS) expect((await boxOf(view(page, name))).height, name).toBe(46);
+    for (const name of VIEWS) expect((await boxOf(view(page, name))).height, name).toBe(40);
     expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
-    // One pixel less and the rail scrolls: five 46px buttons and the divider need 261px.
-    await page.setViewportSize({ width: 384, height: 260 });
+    // One pixel less and the rail scrolls: five 40px buttons and the divider need 237px.
+    await page.setViewportSize({ width: 384, height: 236 });
     expect(await rail(page).evaluate((el) => ({ needs: el.scrollHeight, has: el.clientHeight }))).toEqual({
-      needs: 261,
-      has: 260,
+      needs: 237,
+      has: 236,
     });
   });
 });

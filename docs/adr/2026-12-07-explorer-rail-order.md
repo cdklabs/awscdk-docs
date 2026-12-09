@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Supersedes the order of the rail's views in
+Accepted. *The drawer rail's sizes and heights are superseded — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer shows the 48px desktop rail.* Supersedes the order of the rail's views in
 [Explorer preview rail](./2026-11-26-explorer-preview-rail.md),
 [Services view](./2026-11-28-explorer-services-view.md),
 [Framework view](./2026-11-30-explorer-framework-view.md),

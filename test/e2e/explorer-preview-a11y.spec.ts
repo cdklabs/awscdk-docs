@@ -13,7 +13,7 @@ const FAVORITES = [
 ];
 
 // Axe over what the Explorer preview adds, with the preview on: the rail, the gear's Settings panel, the Favorites
-// view, the phone rail and Views button, and dark mode. Scoped to the top bar and the sidebar without its tree,
+// view, the phone drawer with its rail, and dark mode. Scoped to the top bar and the sidebar without its tree,
 // so the audit stays quick and never meets the vendored code-token colors. The Pagefind search button is left out:
 // below 768px it has no accessible name with the preview off too, and it is not part of this feature.
 async function audit(page: Page, label: string, withTree = false, alsoInclude: readonly string[] = []): Promise<void> {
@@ -81,7 +81,7 @@ async function auditPackagesFailures(
     .locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
   await expect(lib.getByRole('button', { name: /^aws_sqs, / })).toHaveAttribute('aria-expanded', 'true');
   if (drawer) {
-    await expect(page.getByRole('button', { name: /^Views/ })).toContainText('Packages');
+    await expect(page.locator('.explorer-view-name')).toHaveText('Packages');
     await audit(page, `the Packages view ${where} with a module open in ${mode} mode`, true);
   }
   const sns = lib.getByRole('button', { name: /^aws_sns, / });
@@ -488,7 +488,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
   test.describe('phone', () => {
     test.use({ viewport: { width: 375, height: 760 }, hasTouch: true });
 
-    // The Services view in the drawer: 44px rows with counts, the Views button reading Services, and the drawer
+    // The Services view in the drawer: 44px rows with counts, the name row reading Services, and the drawer
     // after Locate current page switched to Packages, in both modes.
     for (const [mode, stored] of [
       ['light', {}],
@@ -500,14 +500,14 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await page.locator('.VPLocalNav button.menu').click();
         const list = page.getByRole('navigation', { name: 'Services', exact: true });
         await expect(list.getByRole('button', { name: /^SQS, / })).toHaveAttribute('aria-expanded', 'true');
-        await expect(page.getByRole('button', { name: /^Views/ })).toContainText('Services');
+        await expect(page.locator('.explorer-view-name')).toHaveText('Services');
         await audit(page, `the Services view in the drawer in ${mode} mode`, true);
         await page.goto(CONSTRUCT_PAGE);
         await page.locator('.VPLocalNav button.menu').click();
         const locate = page.locator('button.sidebar-jump-current');
         await expect(locate).not.toHaveAttribute('aria-disabled');
         await locate.tap();
-        await expect(page.getByRole('button', { name: /^Views/ })).toContainText('Packages');
+        await expect(page.locator('.explorer-view-name')).toHaveText('Packages');
         await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
         await audit(page, `the drawer after Locate current page switched to Packages in ${mode} mode`, true);
       });
@@ -552,7 +552,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await page.locator('.VPLocalNav button.menu').click();
         const list = page.getByRole('navigation', { name: 'Framework', exact: true });
         await expect(list.getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
-        await expect(page.getByRole('button', { name: /^Views/ })).toContainText('Framework');
+        await expect(page.locator('.explorer-view-name')).toHaveText('Framework');
         await audit(page, `the Framework view in the drawer in ${mode} mode`, true);
         const module = list.getByRole('button', { name: /^Custom Resources, / });
         await module.scrollIntoViewIfNeeded();
@@ -643,23 +643,19 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       await audit(page, 'the Favorites view in Reorder mode at 375px in dark mode');
     });
 
-    test('the unfolded rail and the Views button have no critical or serious violations', async ({ page }) => {
+    test('the one-pane drawer with its rail and name row has no critical or serious violations', async ({ page }) => {
       await open(page, {});
       await page.locator('.VPLocalNav button.menu').click();
-      await audit(page, 'the drawer with the Views button');
-      await page.getByRole('button', { name: /^Views/ }).click();
-      await audit(page, 'the unfolded phone rail');
+      await expect(page.getByRole('navigation', { name: 'Sidebar views' })).toBeVisible();
+      await audit(page, 'the drawer with its rail');
     });
 
-    test('the Views button and the unfolded rail in dark mode have no critical or serious violations', async ({
-      page,
-    }) => {
+    test('the one-pane drawer in dark mode has no critical or serious violations', async ({ page }) => {
       await open(page, { 'vitepress-theme-appearance': 'dark' });
       await expect(page.locator('html')).toHaveClass(/dark/);
       await page.locator('.VPLocalNav button.menu').click();
-      await audit(page, 'the drawer with the Views button in dark mode');
-      await page.getByRole('button', { name: /^Views/ }).click();
-      await audit(page, 'the unfolded phone rail in dark mode');
+      await expect(page.getByRole('navigation', { name: 'Sidebar views' })).toBeVisible();
+      await audit(page, 'the drawer with its rail in dark mode');
     });
   });
 });

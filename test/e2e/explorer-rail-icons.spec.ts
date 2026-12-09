@@ -19,18 +19,6 @@ const toggle = (page: Page) => rail(page).locator('.explorer-rail-toggle');
 const tooltip = (page: Page) => page.locator('.explorer-rail-tooltip:popover-open');
 const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
 
-// A drawer button's text label is visible, on one line, and inside the button's box on both sides.
-async function expectLabelFits(button: Locator, name: string) {
-  const box = await boxOf(button);
-  const label = button.locator('.explorer-rail-label');
-  await expect(label, name).toBeVisible();
-  await expect(label, name).toHaveCSS('white-space', 'nowrap');
-  const labelBox = await boxOf(label);
-  expect(labelBox.x, `${name} label start`).toBeGreaterThanOrEqual(box.x);
-  expect(labelBox.x + labelBox.width, `${name} label end`).toBeLessThanOrEqual(box.x + box.width + 0.5);
-  expect(labelBox.height, `${name} label height`).toBeLessThan(20);
-}
-
 // Keyboard focus, so the button matches `:focus-visible`: Tab from the top of the page until it is reached.
 async function tabTo(page: Page, button: Locator) {
   for (let presses = 0; presses < 60; presses++) {
@@ -366,10 +354,9 @@ test.describe('explorer rail from 960px: icons only', () => {
     await expect(tooltip(page)).toBeVisible();
     await page.setViewportSize({ width: 900, height: 800 });
     await expect(tooltip(page)).toBeHidden();
-    // The CSS shows a tooltip from 960px only. With the drawer's rail unfolded nothing else hides one, so a tooltip
-    // that is open at this width paints nothing because of that rule alone.
+    // The CSS shows a tooltip from 960px only. With the drawer open nothing else hides one, so a tooltip that is open
+    // at this width paints nothing because of that rule alone.
     await page.locator('.VPLocalNav button.menu').click();
-    await page.getByRole('button', { name: /^Views/ }).click();
     await expect(rail(page)).toBeVisible();
     await page.evaluate(() => document.querySelector<HTMLElement>('.explorer-rail-tooltip')!.showPopover());
     await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(1);
@@ -495,17 +482,20 @@ test.describe('explorer rail from 960px on a touch screen', () => {
 test.describe('explorer rail below 960px', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the drawer rail keeps labeled 64 by 56px buttons and shows no tooltip', async ({ page }) => {
+  test('the drawer rail has the desktop 40px icon buttons, names them only to assistive tech, and shows no tooltip', async ({
+    page,
+  }) => {
     await open(page);
     await page.locator('.VPLocalNav button.menu').click();
-    await page.getByRole('button', { name: /^Views/ }).click();
     await expect(rail(page)).toBeVisible();
-    expect((await boxOf(rail(page))).width).toBe(72);
+    // Measured once the drawer has slid in: its transform skews the boxes by a fraction of a pixel on the way.
+    await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
+    expect((await boxOf(rail(page))).width).toBe(48);
     for (const name of VIEWS) {
       const button = view(page, name);
-      expect(await boxOf(button), name).toMatchObject({ width: 64, height: 56 });
-      await expect(button.locator('.explorer-rail-label')).toHaveCSS('font-size', '11px');
-      await expectLabelFits(button, name);
+      expect(await boxOf(button), name).toMatchObject({ width: 40, height: 40 });
+      expect((await boxOf(button.locator('.explorer-rail-label'))).width, `${name}'s label`).toBeLessThan(1.5);
+      await expect(button).toHaveAccessibleName(name);
     }
     // No tooltip is opened here, which is more than not shown: below 960px the CSS paints none in any case.
     await view(page, 'Framework').hover();
@@ -516,19 +506,21 @@ test.describe('explorer rail below 960px', () => {
     await expect(tooltip(page)).toHaveCount(0);
   });
 
-  test('the selected Framework label is bold and fits its drawer button on one line', async ({ page }) => {
+  test('the selected Framework button has the desktop tint and marker in the drawer', async ({ page }) => {
     await page.addInitScript((key) => window.localStorage.setItem(key, 'framework'), VIEW_KEY);
     await open(page);
     await page.locator('.VPLocalNav button.menu').click();
-    await page.getByRole('button', { name: /^Views/ }).click();
     const button = view(page, 'Framework');
     await expect(button).toHaveAttribute('aria-pressed', 'true');
-    await expect(button.locator('.explorer-rail-label')).toHaveCSS('font-weight', '700');
-    await expectLabelFits(button, 'Framework');
-    // The other labels are in the regular weight and fit as well.
-    for (const name of VIEWS.filter((other) => other !== 'Framework')) {
-      await expect(view(page, name).locator('.explorer-rail-label')).toHaveCSS('font-weight', '600');
-      await expectLabelFits(view(page, name), name);
-    }
+    await expect(button).toHaveClass(/\bselected\b/);
+    await expect(button).toHaveCSS('background-color', await button.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.backgroundColor = 'var(--vp-c-brand-soft)';
+      document.body.appendChild(probe);
+      const value = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return value;
+    }));
+    expect(await button.evaluate((el) => getComputedStyle(el, '::before').width)).toBe('3px');
   });
 });

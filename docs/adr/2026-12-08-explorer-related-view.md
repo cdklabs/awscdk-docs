@@ -3,7 +3,9 @@
 ## Status
 
 Accepted. Extends the order of the rail's views in [rail order](./2026-12-07-explorer-rail-order.md) with a
-fifth view, and supersedes the heights and positions the rail needs there and in the records that one names.
+fifth view, and supersedes the heights and positions the rail needs there and in the records that one names. *The drawer rail's heights are superseded — see
+[one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer shows the 48px desktop rail, which needs
+245px, and 237px below 400px of viewport height.*
 
 ## Context
 

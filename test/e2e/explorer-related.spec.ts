@@ -494,25 +494,24 @@ test.describe('explorer related view below 960px', () => {
   async function openDrawer(page: Page, path = QUEUE_PAGE) {
     await open(page, path);
     await page.locator('.VPLocalNav button.menu').click();
-    await expect(page.getByRole('button', { name: /^Views/ })).toBeVisible();
+    await expect(page.locator('.explorer-view-name')).toBeVisible();
   }
 
-  test('the Views button reads Related, and the flyout lists Related after Packages with 44px buttons', async ({
+  test('the name row reads Related, and the drawer rail lists Related after Packages with 44px hit areas', async ({
     page,
   }) => {
     await openDrawer(page);
-    const views = page.getByRole('button', { name: /^Views/ });
-    await expect(views).toContainText('Related');
-    await expect(views.locator('.glyph-related')).toHaveCount(1);
-    await views.click();
+    await expect(page.locator('.explorer-view-name')).toHaveText('Related');
     await expect(rail(page)).toBeVisible();
     const buttons = rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)');
     expect((await buttons.locator('.explorer-rail-label').allInnerTexts()).map((name) => name.trim())).toEqual([
       'Favorites', 'Services', 'Framework', 'Packages', 'Related',
     ]);
     await expect(rail(page).getByRole('button', { name: 'Related', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    for (const box of await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) {
-      expect(box).toBeGreaterThanOrEqual(44);
+    for (const reach of await buttons.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().height - 2 * Number.parseFloat(getComputedStyle(el, '::after').top)),
+    )) {
+      expect(reach).toBeGreaterThanOrEqual(44);
     }
   });
 

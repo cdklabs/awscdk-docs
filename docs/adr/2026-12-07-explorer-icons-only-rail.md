@@ -9,7 +9,8 @@ Accepted. Supersedes the desktop rail's sizes in
 [rail at the window edge](./2026-12-06-explorer-rail-at-window-edge.md), the desktop rail's height in
 [Packages view](./2026-12-03-explorer-packages-view.md), and the title lane's width and the
 version badge's band in [navbar, footer, and layout](./2026-10-15-navbar-footer-and-layout.md). The drawer
-below 960px is unchanged.
+below 960px is unchanged. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer shows this 48px rail
+too, beside the list.*
 
 ## Context
 

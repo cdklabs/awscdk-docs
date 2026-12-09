@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. *The drawer from 600px, the list widths and the Views row are superseded — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer holds the 48px rail, is up to 368px wide from 600px, and the close button sits at the end of the view's name row.*
 
 ## Context
 
