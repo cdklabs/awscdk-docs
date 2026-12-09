@@ -50,7 +50,7 @@ function pick(view: ExplorerView): void {
   setExplorerView(view);
 }
 
-// Tooltip: from 960px the buttons show icons only, so each button has a tooltip with its name, the element right
+// Tooltip: the buttons show icons only, so from 960px each button has a tooltip with its name, the element right
 // after it. It is a `popover="hint"`: the button shows it on hover (after a short wait) and on keyboard focus (at
 // once) and hides it when the pointer leaves and on blur. The browser draws it in the top layer, where the rail
 // cannot clip it; where it supports hint popovers it also keeps one open at a time and closes it on Escape and on a

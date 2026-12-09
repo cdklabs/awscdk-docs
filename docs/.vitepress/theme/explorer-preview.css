@@ -4,8 +4,9 @@
  * Every rule that changes the preview-off layout keys on `html[data-explorer-preview="on"]`, set before first
  * paint by the bootstrap script in config.mts, so a reload with it on never jumps by the rail's width. The
  * rail's own classes exist only while the preview is on, and the phone-menu switch row is styled in both
- * modes. The rail itself (ExplorerRail.vue) is position: fixed. `.VPSidebar` carries a transform that would
- * make it the containing block for fixed children, so the transform is dropped while the preview is on.
+ * modes. The rail itself (ExplorerRail.vue) is position: fixed. `.VPSidebar` carries a transform that makes it
+ * the containing block for fixed children. The preview drops it from 960px and on the open drawer; the closed
+ * drawer keeps it, so the rail slides out with it.
  */
 
 /* Phone menu row for the preview switch. */
