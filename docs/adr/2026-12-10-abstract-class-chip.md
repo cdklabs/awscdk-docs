@@ -38,5 +38,5 @@ clear.
 - A level-less construct or a plain class now has two chips in the neutral
   ink. The fill tells them apart: the kind chip is filled, the Abstract chip
   is not.
-- At 375px the longest row, `L2 construct | Abstract | Stable`, still fits on
+- At 375px, `L2 construct | Abstract | Stable` still fits on
   one line above the page actions.
