@@ -135,17 +135,18 @@ export function translateParameterName(name: string, lang: Language): string {
  * E.g. 'aws-cdk-lib.aws_s3.Bucket' -> 'aws-cdk-lib.aws_s3'
  */
 function resolveSubmoduleFqn(typeFqn: string, assembly: spec.Assembly): string | undefined {
-  const submodules = Object.keys(assembly.submodules ?? {});
-  // Find the longest matching submodule prefix
-  let best: string | undefined;
-  for (const sub of submodules) {
-    if (typeFqn.startsWith(sub + '.')) {
-      if (!best || sub.length > best.length) {
-        best = sub;
-      }
+  const submodules = assembly.submodules;
+  if (!submodules) {
+    return undefined;
+  }
+  // The longest submodule prefix: try the fqn's own dot prefixes, longest first.
+  for (let end = typeFqn.lastIndexOf('.'); end > 0; end = typeFqn.lastIndexOf('.', end - 1)) {
+    const prefix = typeFqn.slice(0, end);
+    if (Object.prototype.hasOwnProperty.call(submodules, prefix)) {
+      return prefix;
     }
   }
-  return best;
+  return undefined;
 }
 
 /**
