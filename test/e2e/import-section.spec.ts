@@ -80,9 +80,12 @@ test.describe('Import section (generated page)', () => {
     // the code there must match the server-rendered HTML.
     const served = await (await page.request.get(QUEUE_PAGE)).text();
     await page.goto(IQUEUE_PAGE);
+    // A marker on the window survives only a client-side visit, not a full page load.
+    await page.evaluate(() => { (window as unknown as { clientVisit?: boolean }).clientVisit = true; });
     await page.locator('.vp-doc a[href$="/aws-cdk-lib.aws_sqs.Queue.html"]').first().click();
     await expect(page).toHaveURL(new RegExp(`${QUEUE_PAGE.replace(/\./g, '\\.')}$`));
     await expect(page.locator('h2#import')).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { clientVisit?: boolean }).clientVisit)).toBe(true);
     await navSlider(page).getByRole('radio', { name: 'Python' }).click();
     await expect(importGroup(page)).toHaveAttribute('data-active', 'python');
     const variants = 'h2#import + [data-pagefind-ignore] .lang-variant';

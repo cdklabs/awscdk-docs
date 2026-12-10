@@ -59,4 +59,11 @@ describe('static Import code blocks', () => {
     expect(rest).not.toContain('v-html');
     expect(rest).toContain('<pre');
   });
+
+  test('a fence the printer cannot reproduce keeps its markup', async () => {
+    // `:line-numbers` adds a `<br>` per line, a void element.
+    const { template } = await serverHtml('## Import {#import}\n\n```ts:line-numbers\nconst a = 1;\n```\n');
+    expect(template).toContain('<br>');
+    expect(template).not.toContain('v-html');
+  });
 });
