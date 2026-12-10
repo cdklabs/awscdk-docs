@@ -642,7 +642,7 @@ const relatedLine = computed(() => {
 // The page has related rows and the Filter settings hide every one: how many.
 const relatedAllHidden = computed(() => {
   const result = relatedResult.value;
-  return !filtering.value && result && result.shown === 0 ? result.hidden : 0;
+  return !filtering.value && result ? result.allHidden : 0;
 });
 const displayTree = computed(() => {
   if (relatedView.value) return filtering.value && relatedResult.value?.shown === 0 ? [] : tree.value;

@@ -24,6 +24,8 @@ interface RelatedView {
   readonly shown: number;
   /** The rows the filter settings hide: of the matches while filtering, of every row otherwise. */
   readonly hidden: number;
+  /** The rows the filter settings hide when they leave nothing to draw, no row and no too-many line; else 0. */
+  readonly allHidden: number;
   /** The fold keys that start open: every group, and the sub-headings of a group within the open limit. */
   readonly defaults: string[];
   /** The links of the shown rows, in view order. */
@@ -61,6 +63,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
   const kept = (row: RelatedRow): boolean => keepsRow(row, undefined, settings);
   let shown = 0;
   let hidden = 0;
+  let lines = 0;
   const defaults: string[] = [];
   const links: string[] = [];
 
@@ -119,6 +122,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     const drawn = parts.reduce((sum, { left, tooMany }) => sum + left.length + (tooMany > 0 ? 1 : 0), 0);
     if (count > 0) defaults.push(which.key);
     shown += parts.reduce((sum, { left }) => sum + left.length, 0);
+    lines += parts.filter(({ tooMany }) => tooMany > 0).length;
     const items = parts.map(({ sub, left, tooMany }): ApiSidebarNode => {
       const key = `${which.key}:${sub.text}`;
       if (drawn <= RELATED_OPEN_LIMIT) defaults.push(key);
@@ -148,6 +152,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     nodes: [{ text: relatedHeading(page), library: page.namespace, items: groups }],
     shown,
     hidden,
+    allHidden: shown + lines === 0 ? hidden : 0,
     defaults,
     links,
   };
