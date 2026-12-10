@@ -141,6 +141,8 @@ export interface ApiSidebarNode {
    * part's own depth. Client-derived only.
    */
   readonly part?: boolean;
+  /** A line of text where rows would be, drawn like a row but no link: the Related view's too-many line. */
+  readonly line?: boolean;
   /** A module row of the Services view: the overview link of a service's other module, named by its id. */
   readonly moduleRow?: boolean;
   /**

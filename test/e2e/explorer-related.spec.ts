@@ -6,6 +6,7 @@ const VIEW_KEY = 'cdk-docs-explorer-view';
 const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
 const EXPANDED_KEY = 'cdk-docs:sidebar-expanded:v1';
 const DEAD_LETTER_QUEUE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.DeadLetterQueue.html';
+const QUEUE_BASE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.QueueBase.html';
 // The props of an L1 with no L2: its two related rows are that L1, so Show only L2s hides every row.
 const L1_ONLY_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.CfnQueueInlinePolicyProps.html';
 // Two rows that share a name under one sub-heading, as a module's file would list them.
@@ -225,6 +226,44 @@ test.describe('explorer related view from 960px', () => {
     expect(await rowsUnder(page, 'Same resource, 3 types')).toEqual(['Queue', 'CfnQueue', 'IQueue']);
     expect(await folds(page)).toEqual(['Same resource, 3 types', 'Type hierarchy, 1 type', 'Used as props by, 1 type']);
     await expect(row(page, 'Queue (L2 construct)')).toHaveCount(2);
+  });
+
+  test('a base class lists its direct subclasses under Extended by, after Extends and Implements', async ({ page }) => {
+    await open(page, QUEUE_BASE_PAGE);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueBase');
+    const hierarchy = (await folds(page)).filter((name) => /^(Extends|Implements|Extended by),/.test(name));
+    expect(hierarchy.map((name) => name.split(',')[0])).toEqual(['Extends', 'Implements', 'Extended by']);
+    expect(await rowsUnder(page, 'Extended by, 1 type')).toEqual(['Queue']);
+    await fold(page, 'Extended by, 1 type').locator('xpath=..').getByRole('link').click();
+    await expect(page).toHaveURL(/aws-cdk-lib\.aws_sqs\.Queue\.html$/);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
+    await expect(fold(page, /^Extended by,/)).toHaveCount(0);
+  });
+
+  test('a class with too many subclasses shows their count and one line that is no link', async ({ page }) => {
+    // The fixture has no page of a class above the limit, so the module's file says Queue is one.
+    await page.route('**/api-sidebar/related/**', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        'aws-cdk-lib.aws_sqs.Queue': {
+          name: 'Queue', namespace: 'aws-cdk-lib.aws_sqs', extendedByCount: { lsn: 1966, ldn: 4 },
+        },
+      }),
+    }));
+    await open(page);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
+    // The deprecated ones are not counted under the default settings, and one line keeps the fold open.
+    const extendedBy = fold(page, 'Extended by, 1966 types');
+    await expect(extendedBy).toHaveAttribute('aria-expanded', 'true');
+    const under = extendedBy.locator('xpath=..');
+    const tooMany = under.locator('.api-sidebar-line');
+    await expect(tooMany).toHaveText('Too many to list (1,966 subclasses)');
+    await expect(under.getByRole('link')).toHaveCount(0);
+    // Drawn like a row, but hovering it does not light it up as a link.
+    const color = await tooMany.evaluate((el) => getComputedStyle(el).color);
+    await tooMany.hover();
+    expect(await tooMany.evaluate((el) => getComputedStyle(el).color)).toBe(color);
   });
 
   test('the settings menu has no Show helper types row in Related, and has it in Services', async ({ page }) => {

@@ -26,6 +26,13 @@ export interface RelatedPage {
   readonly works?: readonly RelatedService[];
   readonly extends?: readonly RelatedRow[];
   readonly implements?: readonly RelatedRow[];
+  /** The direct subclasses of a class, A to Z. */
+  readonly extendedBy?: readonly RelatedRow[];
+  /**
+   * The number of direct subclasses by filter fact (`rowFact`), set instead of `extendedBy` when there are too many
+   * to list, so the view counts the ones the filter settings keep.
+   */
+  readonly extendedByCount?: Readonly<Record<string, number>>;
   readonly propsUsers?: readonly RelatedRow[];
 }
 

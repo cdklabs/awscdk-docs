@@ -99,6 +99,61 @@ describe('the Related view tree', () => {
     expect(relatedViewTree(many(13), settings()).defaults).toEqual(['related:works']);
   });
 
+  test('a base class lists its subclasses under Extended by, after Extends and Implements', () => {
+    const base: RelatedPage = {
+      name: 'QueueBase',
+      namespace: 'aws-cdk-lib.aws_sqs',
+      extends: [row('Resource')],
+      implements: [row('IQueue')],
+      extendedBy: [row('Queue')],
+    };
+    expect(outline(relatedViewTree(base, settings()).nodes)).toEqual([
+      ['Type hierarchy (3)', ['Extends (1)', 'Implements (1)', 'Extended by (1)']],
+    ]);
+    expect(hasRelatedRows({ name: 'Code', namespace: 'aws-cdk-lib.aws_lambda', extendedBy: [row('S3Code')] }))
+      .toBe(true);
+  });
+
+  // 1,960 L1s, an L2 covers 10 of them, and 4 are deprecated.
+  const CFN: RelatedPage = {
+    name: 'CfnResource',
+    namespace: 'aws-cdk-lib',
+    extends: [row('CfnRefElement')],
+    extendedByCount: { lsn: 1946, csn: 10, ldn: 4 },
+  };
+
+  test('too many subclasses show as one line with the count the settings keep, and a filter text leaves it out', () => {
+    const view = relatedViewTree(CFN, settings());
+    expect(outline(view.nodes)).toEqual([['Type hierarchy (1957)', ['Extends (1)', 'Extended by (1956)']]]);
+    const extendedBy = view.nodes[0].items![0].items![1];
+    expect(extendedBy.items).toEqual([{ text: 'Too many to list (1,956 subclasses)', line: true }]);
+    // The line is no row: no link, not counted as shown. The deprecated ones are hidden.
+    expect(view.shown).toBe(1);
+    expect(view.hidden).toBe(4);
+    expect(view.links).toEqual(['/docs/CfnRefElement']);
+    // One line is one line for the open rule, so the short sub-headings start open.
+    expect(view.defaults).toEqual(['related:hier', 'related:hier:Extends', 'related:hier:Extended by']);
+    expect(outline(relatedViewTree(CFN, settings(), 'cfn').nodes)).toEqual([['Type hierarchy (1)', ['Extends (1)']]]);
+    expect(hasRelatedRows({ name: 'CfnResource', namespace: 'aws-cdk-lib', extendedByCount: { lsn: 1 } })).toBe(true);
+  });
+
+  test('when the settings hide every counted subclass, Extended by is left out and they count as hidden', () => {
+    const view = relatedViewTree(CFN, settings({ constructs: 'l2' }));
+    expect(outline(view.nodes)).toEqual([['Type hierarchy (1)', ['Extends (1)']]]);
+    expect(view.hidden).toBe(1960);
+  });
+
+  test('a long Extended by list starts every Type hierarchy sub-heading closed, as any group over 12 rows does', () => {
+    const base: RelatedPage = {
+      name: 'Resource',
+      namespace: 'aws-cdk-lib',
+      extends: [row('Construct')],
+      implements: [row('IResource')],
+      extendedBy: Array.from({ length: 11 }, (_, index) => row(`Sub${index}`)),
+    };
+    expect(relatedViewTree(base, settings()).defaults).toEqual(['related:hier']);
+  });
+
   test('a group and a sub-heading with no row are left out', () => {
     const props: RelatedPage = { name: 'QueueProps', namespace: 'aws-cdk-lib.aws_sqs', propsUsers: [row('Queue')] };
     expect(outline(relatedViewTree(props, settings()).nodes)).toEqual([

@@ -4,7 +4,7 @@ import { join, resolve } from 'path';
 import { hashedAssetPath } from './hashed-assets.js';
 import type { TypeIndex } from '../src/docgen/constructs.js';
 import { generateDocs } from '../src/docgen/index.js';
-import { relatedFacts, relatedTypes, type RelatedFacts } from '../src/docgen/related.js';
+import { EXTENDED_BY_LIMIT, relatedFacts, relatedTypes, type RelatedFacts } from '../src/docgen/related.js';
 import type { SidebarItem } from '../src/docgen/sidebar.js';
 import type { RelatedPage, RelatedRow } from '../src/related-rows.js';
 import { moduleOf } from '../src/sidebar-rows.js';
@@ -147,6 +147,37 @@ describe('related types of a page', () => {
     expect(grantable.works!.map((service) => service.text)).not.toContain('aws-cdk-lib');
   });
 
+  test('Code lists its direct subclasses A to Z, and a class with none has no such group', () => {
+    const LAMBDA = 'aws-cdk-lib.aws_lambda';
+    expect(names(page(`${LAMBDA}.Code`, LAMBDA).extendedBy)).toEqual([
+      'AssetCode', 'AssetImageCode', 'CfnParametersCode', 'EcrImageCode', 'InlineCode', 'S3Code', 'S3CodeV2',
+    ]);
+    for (const none of [page(`${LAMBDA}.S3Code`, LAMBDA), page(`${SQS}.Queue`, SQS)]) {
+      expect(none.extendedBy).toBeUndefined();
+      expect(none.extendedByCount).toBeUndefined();
+    }
+  });
+
+  test('Resource lists only its direct subclasses, A to Z across namespaces', () => {
+    const rows = page('aws-cdk-lib.Resource', 'aws-cdk-lib').extendedBy!;
+    // `Queue` extends `QueueBase`, so it is a row of that page, not of `Resource`.
+    expect(rows.map((row) => row.link)).toContain(link(`${SQS}.QueueBase`));
+    expect(rows.map((row) => row.link)).not.toContain(link(`${SQS}.Queue`));
+    // The index is FQN-sorted, so a name order differs from it only when the rows span namespaces.
+    const texts = rows.map((row) => row.text);
+    expect(texts).toEqual([...texts].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), 'en')));
+    expect(texts).not.toEqual(rows.map((row) => row.link).sort().map((l) => l.split('.').pop()));
+  });
+
+  test('a class with more direct subclasses than the limit gets their count and no rows', () => {
+    const cfn = page('aws-cdk-lib.CfnResource', 'aws-cdk-lib');
+    expect(cfn.extendedBy).toBeUndefined();
+    // Counted by filter fact: every subclass of `CfnResource` is an L1, in one of the two L1 classes.
+    const counts = cfn.extendedByCount!;
+    expect(Object.values(counts).reduce((sum, n) => sum + n, 0)).toBeGreaterThan(EXTENDED_BY_LIMIT);
+    expect(Object.keys(counts).every((fact) => /^[cl][sed]n$/.test(fact))).toBe(true);
+  });
+
   test('a type with nothing related has its name and namespace and no group', () => {
     expect(page(`${SQS}.DeadLetterQueue`, SQS)).toEqual({ name: 'DeadLetterQueue', namespace: SQS });
   });
@@ -162,7 +193,8 @@ describe('related types of a page', () => {
     for (const [id, related] of Object.entries(pages)) {
       const rows = [
         ...related.same ?? [], ...(related.works ?? []).flatMap((service) => service.items),
-        ...related.extends ?? [], ...related.implements ?? [], ...related.propsUsers ?? [],
+        ...related.extends ?? [], ...related.implements ?? [], ...related.extendedBy ?? [],
+        ...related.propsUsers ?? [],
       ];
       expect(rows.map((row) => row.link)).not.toContain(link(id));
       expect((related.works ?? []).map((service) => service.text)).not.toContain('SQS');
@@ -173,10 +205,10 @@ describe('related types of a page', () => {
     for (const file of readdirSync(relatedDir)) {
       const pages: Record<string, RelatedPage> = JSON.parse(readFileSync(join(relatedDir, file), 'utf-8'));
       for (const related of Object.values(pages)) {
-        for (const service of related.works ?? []) {
+        for (const items of [...(related.works ?? []).map((service) => service.items), related.extendedBy ?? []]) {
           const counts = new Map<string, number>();
-          for (const row of service.items) counts.set(row.text, (counts.get(row.text) ?? 0) + 1);
-          for (const row of service.items) expect(row.note !== undefined).toBe(counts.get(row.text)! > 1);
+          for (const row of items) counts.set(row.text, (counts.get(row.text) ?? 0) + 1);
+          for (const row of items) expect(row.note !== undefined).toBe(counts.get(row.text)! > 1);
         }
       }
     }

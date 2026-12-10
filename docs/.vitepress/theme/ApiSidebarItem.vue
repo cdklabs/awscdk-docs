@@ -715,6 +715,9 @@ onBeforeUnmount(() => {
         >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
       >
     </button>
+    <span v-else-if="node.line" class="api-sidebar-link api-sidebar-line"
+      ><span class="api-sidebar-name">{{ node.text }}</span></span
+    >
     <a
       v-else
       class="api-sidebar-link"
