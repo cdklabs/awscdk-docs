@@ -1,6 +1,6 @@
 import * as spec from '@jsii/spec';
 import type { RelatedPage, RelatedRow, RelatedService } from '../related-rows.js';
-import { moduleOf, rowPageId, type RowStability } from '../sidebar-rows.js';
+import { moduleOf, rowFact, rowPageId, type RowStability } from '../sidebar-rows.js';
 import { cfnMetadata, cfnResourceRef, type ConstructLevel, type TypeIndex } from './constructs.js';
 import { classLineage } from './interfaces.js';
 import type { MemberRef } from './layout.js';
@@ -120,8 +120,8 @@ function propsStruct(type: spec.ClassType, index: TypeIndex): string | undefined
 }
 
 /**
- * A class with more direct subclasses than this gets their count instead of their rows. `Mixin` and `CfnResource`
- * have about 2,000 each, which would make the file of the core types, fetched on every core page, about 7x bigger.
+ * A class with more direct subclasses than this gets their count instead of their rows, which keeps its
+ * module's related file, fetched when a reader opens the Related view, small.
  */
 export const EXTENDED_BY_LIMIT = 500;
 
@@ -226,6 +226,12 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
       .flatMap((child) => rowOf(child) ?? []))
     : [];
   const tooMany = children.length > EXTENDED_BY_LIMIT;
+  // Counted by filter fact, so the view counts the subclasses the filter settings keep.
+  const childFacts: Record<string, number> = {};
+  for (const child of tooMany ? children : []) {
+    const fact = rowFact(child, undefined);
+    childFacts[fact] = (childFacts[fact] ?? 0) + 1;
+  }
   const propsUsers = spec.isInterfaceType(type) && type.datatype ? rows(usage.propsUsers.get(fqn) ?? []) : [];
 
   return {
@@ -235,7 +241,7 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
     ...(works.length > 0 ? { works } : {}),
     ...(parents.length > 0 ? { extends: parents } : {}),
     ...(implemented.length > 0 ? { implements: implemented } : {}),
-    ...(tooMany ? { extendedByCount: children.length } : children.length > 0 ? { extendedBy: children } : {}),
+    ...(tooMany ? { extendedByCount: childFacts } : children.length > 0 ? { extendedBy: children } : {}),
     ...(propsUsers.length > 0 ? { propsUsers } : {}),
   };
 }

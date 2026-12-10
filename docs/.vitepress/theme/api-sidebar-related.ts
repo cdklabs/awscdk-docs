@@ -2,7 +2,7 @@
 // Framework-free (no Vue, no DOM, no fetch), so the tests read it in plain Node.
 import type { ApiSidebarNode } from './api-sidebar';
 import { filterWords } from './explorer-filter-results';
-import { keepsRow, type FilterSettings } from './explorer-filter-rules';
+import { keepsFact, keepsRow, type FilterSettings } from './explorer-filter-rules';
 import { isFilterActive } from './sidebar-filter';
 import type { RelatedPage, RelatedRow } from '../../../src/related-rows';
 
@@ -35,8 +35,8 @@ interface SubHeading {
   readonly rows: readonly RelatedRow[];
   /** Whether the filter reads the sub-heading's name: a service's, not a fixed one. */
   readonly searched: boolean;
-  /** The number of types too many to list: the sub-heading holds one line that says so instead of rows. */
-  readonly tooMany?: number;
+  /** The types too many to list, counted by filter fact: the sub-heading holds one line that says so instead. */
+  readonly tooMany?: Readonly<Record<string, number>>;
 }
 
 /** The heading of the view on a type page: the name over the namespace. */
@@ -48,7 +48,8 @@ function relatedHeading(page: RelatedPage): string {
  * The tree of the Related view. A row shows when the filter settings keep it (Show helper types does not apply
  * to these rows) and, while filtering, when its name holds every word of the text or it sits under a service
  * sub-heading whose name does. The fixed names are not searched. A group or sub-heading with no row left is left
- * out, and a fold row's count is the number of type rows under it.
+ * out, and a fold row's count is the number of type rows under it, except a too-many line, which stands in for
+ * the types the settings keep and counts as that many.
  */
 export function relatedViewTree(page: RelatedPage, settings: FilterSettings, query = ''): RelatedView {
   const words = isFilterActive(query) ? filterWords(query) : [];
@@ -95,20 +96,32 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     return group(which, left.map(leaf), left.length);
   };
   const nestedGroup = (which: { key: string; label: string }, subs: readonly SubHeading[]): ApiSidebarNode[] => {
-    // A too-many line names no type, so a filter text leaves it out.
+    // The types of a too-many line the settings keep; the rest are hidden. It names no type, so a filter text
+    // leaves it out.
+    const keptOf = (facts: Readonly<Record<string, number>> = {}): number => {
+      if (words.length > 0) return 0;
+      let keptCount = 0;
+      for (const [fact, n] of Object.entries(facts)) {
+        if (keepsFact(fact, settings)) keptCount += n;
+        else hidden += n;
+      }
+      return keptCount;
+    };
     const parts = subs
       .map((sub) => ({
         sub,
         left: visible(sub.rows, sub.searched && words.length > 0 && holds(sub.text)),
-        tooMany: words.length === 0 ? sub.tooMany ?? 0 : 0,
+        tooMany: keptOf(sub.tooMany),
       }))
       .filter(({ left, tooMany }) => left.length > 0 || tooMany > 0);
     const count = parts.reduce((sum, { left, tooMany }) => sum + left.length + tooMany, 0);
+    // The open rule counts the lines the group draws, so a too-many line counts as one.
+    const drawn = parts.reduce((sum, { left, tooMany }) => sum + left.length + (tooMany > 0 ? 1 : 0), 0);
     if (count > 0) defaults.push(which.key);
     shown += parts.reduce((sum, { left }) => sum + left.length, 0);
     const items = parts.map(({ sub, left, tooMany }): ApiSidebarNode => {
       const key = `${which.key}:${sub.text}`;
-      if (count <= RELATED_OPEN_LIMIT) defaults.push(key);
+      if (drawn <= RELATED_OPEN_LIMIT) defaults.push(key);
       links.push(...left.map((row) => row.link));
       const rows = tooMany > 0
         ? [{ text: `Too many to list (${tooMany.toLocaleString('en-US')} subclasses)`, line: true }]
@@ -142,7 +155,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
 
 /** Whether a page has any related row at all, whatever the filter settings and the filter text hide. */
 export function hasRelatedRows(page: RelatedPage): boolean {
-  return (page.extendedByCount ?? 0) > 0
+  return Object.values(page.extendedByCount ?? {}).some((n) => n > 0)
     || [page.same, page.extends, page.implements, page.extendedBy, page.propsUsers].some((rows) => (rows?.length ?? 0) > 0)
     || (page.works ?? []).some((service) => service.items.length > 0);
 }

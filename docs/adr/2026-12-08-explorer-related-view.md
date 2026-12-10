@@ -52,7 +52,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   a row of its own base, not of every ancestor. A class with more than 500 direct subclasses
   (`EXTENDED_BY_LIMIT` in `src/docgen/related.ts`) gets their count instead of their rows: its `Extended by`
   sub-heading carries the count and holds one line, `Too many to list (<count> subclasses)`, drawn like a row
-  but no link, which a filter text leaves out. The few classes above the limit (`Mixin`, `CfnResource`) are
+  but no link, which a filter text leaves out. Docgen counts them by filter fact (`rowFact`), so the count is
+  of the subclasses the filter settings keep, the rest count as hidden, and a sub-heading whose count the
+  settings bring to zero is left out. For the open rule under Fold rows the line counts as one row. The few classes above the limit (`Mixin`, `CfnResource`) are
   core types, and their rows would make the core types' file, which every core page's view fetches, about
   7x bigger. The implementers (`implemented by`) are not in the view; they stay in the hierarchy box.
 - **Rows.** A row carries what the generated sidebar says about the type: its level badge, its Preview or
@@ -122,8 +124,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   commit share an address. A reader fetches a module's file again after each deploy, also when its content
   did not change: 21 KB gzipped at most. A page left open across a deploy keeps asking with the old query.
 - **A long Extended by closes the hierarchy.** The 12-row rule counts every row of Type hierarchy, so on a
-  class with many subclasses (`Resource`) the short `Extends` and `Implements` sub-headings start closed too,
-  as under any group above 12 rows. A count shown instead of rows counts as that many rows.
+  class with many subclasses listed (`Resource`) the short `Extends` and `Implements` sub-headings start
+  closed too, as under any group above 12 rows. A too-many line is one row, so above the limit they start
+  open.
 - **Alpha packages count.** The site documents the alpha packages, so `Queue` lists 13 types in nine
   services, not the nine in seven that `aws-cdk-lib` alone gives. With 13 rows its service sub-headings start
   closed, by the 12-row rule. With Show experimental off it lists nine, and they start open.

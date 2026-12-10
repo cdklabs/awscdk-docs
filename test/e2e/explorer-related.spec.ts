@@ -246,17 +246,19 @@ test.describe('explorer related view from 960px', () => {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        'aws-cdk-lib.aws_sqs.Queue': { name: 'Queue', namespace: 'aws-cdk-lib.aws_sqs', extendedByCount: 1970 },
+        'aws-cdk-lib.aws_sqs.Queue': {
+          name: 'Queue', namespace: 'aws-cdk-lib.aws_sqs', extendedByCount: { lsn: 1966, ldn: 4 },
+        },
       }),
     }));
     await open(page);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
-    const extendedBy = fold(page, 'Extended by, 1970 types');
-    await extendedBy.click();
+    // The deprecated ones are not counted under the default settings, and one line keeps the fold open.
+    const extendedBy = fold(page, 'Extended by, 1966 types');
     await expect(extendedBy).toHaveAttribute('aria-expanded', 'true');
     const under = extendedBy.locator('xpath=..');
     const tooMany = under.locator('.api-sidebar-line');
-    await expect(tooMany).toHaveText('Too many to list (1,970 subclasses)');
+    await expect(tooMany).toHaveText('Too many to list (1,966 subclasses)');
     await expect(under.getByRole('link')).toHaveCount(0);
     // Drawn like a row, but hovering it does not light it up as a link.
     const color = await tooMany.evaluate((el) => getComputedStyle(el).color);

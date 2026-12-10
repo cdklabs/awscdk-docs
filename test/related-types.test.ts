@@ -172,7 +172,10 @@ describe('related types of a page', () => {
   test('a class with more direct subclasses than the limit gets their count and no rows', () => {
     const cfn = page('aws-cdk-lib.CfnResource', 'aws-cdk-lib');
     expect(cfn.extendedBy).toBeUndefined();
-    expect(cfn.extendedByCount).toBeGreaterThan(EXTENDED_BY_LIMIT);
+    // Counted by filter fact: every subclass of `CfnResource` is an L1, in one of the two L1 classes.
+    const counts = cfn.extendedByCount!;
+    expect(Object.values(counts).reduce((sum, n) => sum + n, 0)).toBeGreaterThan(EXTENDED_BY_LIMIT);
+    expect(Object.keys(counts).every((fact) => /^[cl][sed]n$/.test(fact))).toBe(true);
   });
 
   test('a type with nothing related has its name and namespace and no group', () => {
