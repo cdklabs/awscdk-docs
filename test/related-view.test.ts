@@ -99,6 +99,21 @@ describe('the Related view tree', () => {
     expect(relatedViewTree(many(13), settings()).defaults).toEqual(['related:works']);
   });
 
+  test('a base class lists its subclasses under Extended by, after Extends and Implements', () => {
+    const base: RelatedPage = {
+      name: 'QueueBase',
+      namespace: 'aws-cdk-lib.aws_sqs',
+      extends: [row('Resource')],
+      implements: [row('IQueue')],
+      extendedBy: [row('Queue')],
+    };
+    expect(outline(relatedViewTree(base, settings()).nodes)).toEqual([
+      ['Type hierarchy (3)', ['Extends (1)', 'Implements (1)', 'Extended by (1)']],
+    ]);
+    expect(hasRelatedRows({ name: 'Code', namespace: 'aws-cdk-lib.aws_lambda', extendedBy: [row('S3Code')] }))
+      .toBe(true);
+  });
+
   test('a group and a sub-heading with no row are left out', () => {
     const props: RelatedPage = { name: 'QueueProps', namespace: 'aws-cdk-lib.aws_sqs', propsUsers: [row('Queue')] };
     expect(outline(relatedViewTree(props, settings()).nodes)).toEqual([

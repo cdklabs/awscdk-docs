@@ -6,6 +6,7 @@ import { classLineage } from './interfaces.js';
 import type { MemberRef } from './layout.js';
 import type { SidebarItem } from './sidebar.js';
 import type { LinkResolver } from './signatures.js';
+import { buildSubclassIndex } from './subclasses.js';
 
 /** The usage indexes the Related view reads: who takes a type, returns it, hands it out, or takes it as props. */
 interface RelatedUsage {
@@ -194,22 +195,30 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
     if (!row || row.section === pageFacts.section) continue;
     services.set(row.section, [...services.get(row.section) ?? [], row]);
   }
+  // The rows of one sub-heading A to Z; a name that repeats under it carries its namespace.
+  const sorted = (items: readonly (RelatedRow & { fqn: string; section: string })[]): RelatedRow[] => {
+    const names = new Map<string, number>();
+    for (const item of items) names.set(item.text, (names.get(item.text) ?? 0) + 1);
+    const noted = items.map((item) => {
+      const entry = index.get(item.fqn)!.type;
+      return names.get(item.text)! > 1 ? { ...strip(item), note: prefixOf(entry) } : strip(item);
+    });
+    return noted.sort((a, b) => byText(a, b) || (a.link < b.link ? -1 : 1));
+  };
   const works: RelatedService[] = [...services.entries()]
-    .map(([text, items]) => {
-      const names = new Map<string, number>();
-      for (const item of items) names.set(item.text, (names.get(item.text) ?? 0) + 1);
-      const noted = items.map((item) => {
-        const entry = index.get(item.fqn)!.type;
-        return names.get(item.text)! > 1 ? { ...strip(item), note: prefixOf(entry) } : strip(item);
-      });
-      return { text, items: noted.sort((a, b) => byText(a, b) || (a.link < b.link ? -1 : 1)) };
-    })
+    .map(([text, items]) => ({ text, items: sorted(items) }))
     .sort(byText);
 
   const parents = spec.isClassType(type)
     ? rows([...classLineage(type, index).ancestors].reverse())
     : rows(type.interfaces ?? []);
   const implemented = spec.isClassType(type) ? rows(classLineage(type, index).interfaces) : [];
+  // The direct subclasses only: the index holds every descendant, and a deeper one is a row of its own base.
+  const children = spec.isClassType(type)
+    ? sorted((buildSubclassIndex(index).get(fqn) ?? [])
+      .filter((child) => classAt(child, index)?.base === fqn)
+      .flatMap((child) => rowOf(child) ?? []))
+    : [];
   const propsUsers = spec.isInterfaceType(type) && type.datatype ? rows(usage.propsUsers.get(fqn) ?? []) : [];
 
   return {
@@ -219,6 +228,7 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
     ...(works.length > 0 ? { works } : {}),
     ...(parents.length > 0 ? { extends: parents } : {}),
     ...(implemented.length > 0 ? { implements: implemented } : {}),
+    ...(children.length > 0 ? { extendedBy: children } : {}),
     ...(propsUsers.length > 0 ? { propsUsers } : {}),
   };
 }

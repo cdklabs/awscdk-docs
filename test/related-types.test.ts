@@ -147,6 +147,19 @@ describe('related types of a page', () => {
     expect(grantable.works!.map((service) => service.text)).not.toContain('aws-cdk-lib');
   });
 
+  test('Code lists its direct subclasses A to Z, and a class with none has no such group', () => {
+    const LAMBDA = 'aws-cdk-lib.aws_lambda';
+    expect(names(page(`${LAMBDA}.Code`, LAMBDA).extendedBy)).toEqual([
+      'AssetCode', 'AssetImageCode', 'CfnParametersCode', 'EcrImageCode', 'InlineCode', 'S3Code', 'S3CodeV2',
+    ]);
+    expect(page(`${LAMBDA}.S3Code`, LAMBDA).extendedBy).toBeUndefined();
+    expect(page(`${SQS}.Queue`, SQS).extendedBy).toBeUndefined();
+    // Only the direct subclasses: `Queue` extends `QueueBase`, so it is a row of that page, not of `Resource`.
+    const resource = page('aws-cdk-lib.Resource', 'aws-cdk-lib').extendedBy!.map((row) => row.link);
+    expect(resource).toContain(link(`${SQS}.QueueBase`));
+    expect(resource).not.toContain(link(`${SQS}.Queue`));
+  });
+
   test('a type with nothing related has its name and namespace and no group', () => {
     expect(page(`${SQS}.DeadLetterQueue`, SQS)).toEqual({ name: 'DeadLetterQueue', namespace: SQS });
   });
@@ -162,7 +175,8 @@ describe('related types of a page', () => {
     for (const [id, related] of Object.entries(pages)) {
       const rows = [
         ...related.same ?? [], ...(related.works ?? []).flatMap((service) => service.items),
-        ...related.extends ?? [], ...related.implements ?? [], ...related.propsUsers ?? [],
+        ...related.extends ?? [], ...related.implements ?? [], ...related.extendedBy ?? [],
+        ...related.propsUsers ?? [],
       ];
       expect(rows.map((row) => row.link)).not.toContain(link(id));
       expect((related.works ?? []).map((service) => service.text)).not.toContain('SQS');
@@ -173,10 +187,10 @@ describe('related types of a page', () => {
     for (const file of readdirSync(relatedDir)) {
       const pages: Record<string, RelatedPage> = JSON.parse(readFileSync(join(relatedDir, file), 'utf-8'));
       for (const related of Object.values(pages)) {
-        for (const service of related.works ?? []) {
+        for (const items of [...(related.works ?? []).map((service) => service.items), related.extendedBy ?? []]) {
           const counts = new Map<string, number>();
-          for (const row of service.items) counts.set(row.text, (counts.get(row.text) ?? 0) + 1);
-          for (const row of service.items) expect(row.note !== undefined).toBe(counts.get(row.text)! > 1);
+          for (const row of items) counts.set(row.text, (counts.get(row.text) ?? 0) + 1);
+          for (const row of items) expect(row.note !== undefined).toBe(counts.get(row.text)! > 1);
         }
       }
     }

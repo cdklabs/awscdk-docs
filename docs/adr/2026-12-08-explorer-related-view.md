@@ -47,8 +47,10 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   the name, with a space between the two.
 - **Type hierarchy**, always last: `Extends` (a class's base classes, nearest first; the interfaces an
   interface or struct extends), `Implements` (every interface a class implements, as the hierarchy box lists
-  them) and `Used as props by` (the classes whose initializer takes a struct). The downward lists
-  (`implemented by`, `superclass of`) stay in the hierarchy box: they reach thousands of names.
+  them), `Extended by` (a class's direct subclasses, A to Z; a name that repeats carries its namespace, as
+  under a service) and `Used as props by` (the classes whose initializer takes a struct). A deeper subclass is
+  a row of its own base, not of every ancestor. The implementers (`implemented by`) stay in the hierarchy box:
+  they reach thousands of names.
 - **Rows.** A row carries what the generated sidebar says about the type: its level badge, its Preview or
   Deprecated tag, and whether an L2 covers an L1. Docgen reads these off the sidebar tree it has just built,
   so the view and the Services view cannot disagree. No list is cut.
@@ -101,16 +103,18 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
 ## Consequences
 
 - **Size.** For `aws-cdk-lib` 2.278.0 and `constructs` with the alpha packages docgen writes 1,115 files:
-  8.8 MB of JSON, 0.76 MB gzipped, taking 12 MB on disk. The largest is `aws_quicksight` at 367 KB, 21 KB
-  gzipped; `aws_ec2` follows at 319 KB, 19 KB gzipped. Measured with the rules above (the L1 rule, the
-  nested Framework sections) applied to `main` at `563a213`, on the output of
+  9.4 MB of JSON, 0.82 MB gzipped, taking 12 MB on disk. The largest is `aws-cdk-lib` (the core types) at
+  667 KB, 65 KB gzipped, most of it the `Extended by` rows of `Mixin` (1,970 subclasses), `CfnResource`
+  (1,964) and `Resource` (420); without `Extended by` it was 96 KB, 8 KB gzipped. `aws_quicksight` follows
+  at 367 KB, 21 KB gzipped. Measured with the rules above (the L1 rule, the
+  nested Framework sections, `Extended by`) applied to `main` at `7c79bec`, on the output of
   `npx projen docs:generate` in `docs/public/api-sidebar/related`: `ls | wc -l` for the count,
   `cat *.json | wc -c` for the bytes, `du -sh .` for the disk, `ls -S | head` for the largest and
   `gzip -c <file> | wc -c` per file for the gzipped sizes. The build copies these files as they are. A
   reader who never opens the view fetches none of them, and no page, sidebar chunk or skeleton grows.
 - **Freshness.** A deploy changes the query, so a copy cached before it is never used, and builds of one
   commit share an address. A reader fetches a module's file again after each deploy, also when its content
-  did not change: 21 KB gzipped at most. A page left open across a deploy keeps asking with the old query.
+  did not change: 65 KB gzipped at most, on a core type's page. A page left open across a deploy keeps asking with the old query.
 - **Alpha packages count.** The site documents the alpha packages, so `Queue` lists 13 types in nine
   services, not the nine in seven that `aws-cdk-lib` alone gives. With 13 rows its service sub-headings start
   closed, by the 12-row rule. With Show experimental off it lists nine, and they start open.

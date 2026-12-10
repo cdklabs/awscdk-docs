@@ -26,6 +26,8 @@ export interface RelatedPage {
   readonly works?: readonly RelatedService[];
   readonly extends?: readonly RelatedRow[];
   readonly implements?: readonly RelatedRow[];
+  /** The direct subclasses of a class, A to Z. */
+  readonly extendedBy?: readonly RelatedRow[];
   readonly propsUsers?: readonly RelatedRow[];
 }
 

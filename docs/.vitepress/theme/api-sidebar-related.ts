@@ -117,6 +117,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     ...nestedGroup(HIERARCHY, [
       { text: 'Extends', rows: page.extends ?? [], searched: false },
       { text: 'Implements', rows: page.implements ?? [], searched: false },
+      { text: 'Extended by', rows: page.extendedBy ?? [], searched: false },
       { text: 'Used as props by', rows: page.propsUsers ?? [], searched: false },
     ]),
   ];
@@ -131,6 +132,6 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
 
 /** Whether a page has any related row at all, whatever the filter settings and the filter text hide. */
 export function hasRelatedRows(page: RelatedPage): boolean {
-  return [page.same, page.extends, page.implements, page.propsUsers].some((rows) => (rows?.length ?? 0) > 0)
+  return [page.same, page.extends, page.implements, page.extendedBy, page.propsUsers].some((rows) => (rows?.length ?? 0) > 0)
     || (page.works ?? []).some((service) => service.items.length > 0);
 }

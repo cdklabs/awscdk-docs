@@ -6,6 +6,7 @@ const VIEW_KEY = 'cdk-docs-explorer-view';
 const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
 const EXPANDED_KEY = 'cdk-docs:sidebar-expanded:v1';
 const DEAD_LETTER_QUEUE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.DeadLetterQueue.html';
+const QUEUE_BASE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.QueueBase.html';
 // The props of an L1 with no L2: its two related rows are that L1, so Show only L2s hides every row.
 const L1_ONLY_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.CfnQueueInlinePolicyProps.html';
 // Two rows that share a name under one sub-heading, as a module's file would list them.
@@ -225,6 +226,17 @@ test.describe('explorer related view from 960px', () => {
     expect(await rowsUnder(page, 'Same resource, 3 types')).toEqual(['Queue', 'CfnQueue', 'IQueue']);
     expect(await folds(page)).toEqual(['Same resource, 3 types', 'Type hierarchy, 1 type', 'Used as props by, 1 type']);
     await expect(row(page, 'Queue (L2 construct)')).toHaveCount(2);
+  });
+
+  test('a base class lists its direct subclasses under Extended by, last in Type hierarchy', async ({ page }) => {
+    await open(page, QUEUE_BASE_PAGE);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueBase');
+    const hierarchy = (await folds(page)).filter((name) => /^(Extends|Implements|Extended by),/.test(name));
+    expect(hierarchy.map((name) => name.split(',')[0])).toEqual(['Extends', 'Implements', 'Extended by']);
+    expect(await rowsUnder(page, 'Extended by, 1 type')).toEqual(['Queue']);
+    await fold(page, 'Extended by, 1 type').locator('xpath=..').getByRole('link').click();
+    await expect(page).toHaveURL(/aws-cdk-lib\.aws_sqs\.Queue\.html$/);
+    await expect(fold(page, /^Extended by,/)).toHaveCount(0);
   });
 
   test('the settings menu has no Show helper types row in Related, and has it in Services', async ({ page }) => {
