@@ -19,6 +19,7 @@ import { releaseBuildOutput } from "./release-build-output";
 import { docsSiteUrl, readVersionSnapshot, VERSION_SNAPSHOT_FILE } from "../../src/docgen/versions";
 import { assertValidVersion } from "../../src/docgen/version-format";
 import { makeHighlight } from "./highlight";
+import { staticCodeBlocks } from "./static-code-blocks";
 // Accessible permalink labels for docgen headings. Its own module, like `highlight`, so a unit test can
 // feed it each heading shape directly.
 import { cleanHeadingLabel } from "./heading-label";
@@ -167,6 +168,7 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     math: true,
     config: (md) => {
       pageFrameRule(md);
+      staticCodeBlocks(md);
       // Runs before markdown-it-anchor's core rule so its permalink renderAttrs sees the clean type or member name
       // instead of title or variant-span markup (see `heading-label`). `ruler.before("anchor", …)`
       // positions the rule ahead of anchor's regardless of registration order.

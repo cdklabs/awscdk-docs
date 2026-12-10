@@ -74,6 +74,37 @@ test.describe('Import section (generated page)', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText()))
       .toContain('import software.amazon.awscdk.services.sqs.Queue;');
   });
+
+  test('a client-side visit renders the same blocks as the served page', async ({ page }) => {
+    // The blocks reach Vue as v-html strings. A visit through the router renders them from the page's JS chunk, so
+    // the code there must match the server-rendered HTML.
+    const served = await (await page.request.get(QUEUE_PAGE)).text();
+    await page.goto(IQUEUE_PAGE);
+    // A marker on the window survives only a client-side visit, not a full page load.
+    await page.evaluate(() => { (window as unknown as { clientVisit?: boolean }).clientVisit = true; });
+    await page.locator('.vp-doc a[href$="/aws-cdk-lib.aws_sqs.Queue.html"]').first().click();
+    await expect(page).toHaveURL(new RegExp(`${QUEUE_PAGE.replace(/\./g, '\\.')}$`));
+    await expect(page.locator('h2#import')).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { clientVisit?: boolean }).clientVisit)).toBe(true);
+    await navSlider(page).getByRole('radio', { name: 'Python' }).click();
+    await expect(importGroup(page)).toHaveAttribute('data-active', 'python');
+    const variants = 'h2#import + [data-pagefind-ignore] .lang-variant';
+    const live = await page.locator(variants).evaluateAll((els) => els.map((el) => el.innerHTML));
+    const expected = await page.evaluate(
+      ([html, selector]) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll(selector)]
+        .map((el) => el.innerHTML),
+      [served, variants] as const,
+    );
+    expect(live).toHaveLength(5);
+    expect(live).toEqual(expected);
+
+    // The copy button of a client-rendered block works too.
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const block = importGroup(page).locator('.lang-variant[data-lang="python"] div[class*="language-"]');
+    await block.hover();
+    await block.locator('button.copy').click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('from aws_cdk.aws_sqs import Queue');
+  });
 });
 
 test.describe('Import section on a phone', () => {
