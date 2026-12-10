@@ -126,6 +126,8 @@ interface TypeHeaderOptions {
   readonly stability?: 'stable' | 'experimental' | 'deprecated' | 'external';
   /** The `@deprecated` reason, shown as a note under the row when the type is deprecated. */
   readonly deprecationReason?: string;
+  /** Whether the type is an abstract class. An abstract class shows an Abstract chip between kind and stability. */
+  readonly abstract?: boolean;
 }
 
 /** Stability chips, keyed by jsii stability. An absent stability shows no chip. */
@@ -137,8 +139,9 @@ const STABILITY_CHIPS: Readonly<Record<string, { label: string; chipClass: strin
 };
 
 /**
- * The top of a type page: the H1 carrying the type name alone, then one row holding the kind chip, the stability
- * chip and the mount points the theme's page actions teleport into, then — for a deprecated type — the reason.
+ * The top of a type page: the H1 carrying the type name alone, then one row holding the kind chip, the Abstract
+ * chip for an abstract class, the stability chip and the mount points the theme's page actions teleport into, then
+ * — for a deprecated type — the reason.
  *
  * The kind sits in the row rather than the H1, so the heading is the name a reader came for and the classification
  * sits beside the controls that act on the page. Every jsii stability states itself as a chip, "Stable" and
@@ -206,7 +209,8 @@ export function renderOverviewHeader(options: OverviewHeaderOptions): string[] {
 /** The chip row, the deprecation note and the divider under a header's H1. */
 function headerBlock(options: Omit<TypeHeaderOptions, 'name'>): string[] {
   const deprecated = options.stability === 'deprecated';
-  const chips = [kindChip(options.kind), stabilityChip(options.stability)].filter((c) => c !== undefined);
+  const chips = [kindChip(options.kind), options.abstract ? ABSTRACT_CHIP : undefined, stabilityChip(options.stability)]
+    .filter((c) => c !== undefined);
   const reason = options.deprecationReason?.trim();
   return [
     PAGE_HEADER_OPEN,
@@ -224,6 +228,12 @@ function headerBlock(options: Omit<TypeHeaderOptions, 'name'>): string[] {
     '',
   ];
 }
+
+/**
+ * Marks a class that jsii flags `abstract`. It qualifies the kind, so it sits right after the kind chip, and keeps
+ * the kind chip's text and color unchanged: an abstract construct still reads `L2 construct`.
+ */
+const ABSTRACT_CHIP = '<span class="type-chip type-chip-abstract">Abstract</span>';
 
 function kindChip(kind: TypeKindChip): string {
   const color = kind.kindClass ? ` ${kind.kindClass}` : '';
@@ -243,8 +253,8 @@ function stabilityChip(stability: TypeHeaderOptions['stability']): string | unde
 
 /**
  * {@link renderTypeHeader} for a jsii type: the stability is the type's own when set, otherwise its package's, and
- * the deprecation reason comes from the type's own docs. One entry point for all six page renderers, so no page kind
- * can read stability differently from another.
+ * the deprecation reason comes from the type's own docs, and a class jsii flags `abstract` gets the Abstract chip.
+ * One entry point for all six page renderers, so no page kind can read stability differently from another.
  */
 export function renderTypeHeaderFor(type: spec.Type, assembly: spec.Assembly, kind: TypeKindChip): string[] {
   const stability = typeStability(type, assembly);
@@ -253,5 +263,6 @@ export function renderTypeHeaderFor(type: spec.Type, assembly: spec.Assembly, ki
     kind,
     ...(stability ? { stability } : {}),
     ...(type.docs?.deprecated ? { deprecationReason: type.docs.deprecated } : {}),
+    ...(spec.isClassType(type) && type.abstract ? { abstract: true } : {}),
   });
 }

@@ -287,6 +287,15 @@
   color: var(--th-ext-text);
 }
 
+/* The Abstract chip, after the kind chip of a class jsii flags `abstract`.
+   Outlined rather than filled, so it reads as a qualifier of the kind and not
+   as a second kind or a stability. The ink is the neutral chip's, measured
+   against the page background in both schemes. */
+.type-chip-abstract {
+  background-color: transparent;
+  color: var(--th-chip-neutral-text);
+}
+
 /* The deprecation reason, in the same left-edged note shape the site's
    callouts use. Sits under the row and above the header divider. */
 .type-deprecated-note {

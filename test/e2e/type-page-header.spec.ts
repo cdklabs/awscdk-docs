@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
+  ABSTRACT_CLASS_PAGE,
+  ABSTRACT_CONSTRUCT_PAGE,
   API_OVERVIEW,
   CFN_QUEUE_PAGE,
   CONSTRUCT_LIBRARY_PAGE,
@@ -8,6 +10,7 @@ import {
   QUEUE_GRANTS_PAGE,
   QUEUE_PAGE,
   SQS_OVERVIEW_PAGE,
+  SUBSCRIPTION_FILTER_PAGE,
 } from './fixture.js';
 
 /** Computed foreground and background, as one comparable string. */
@@ -363,6 +366,53 @@ test.describe('type page header', () => {
     await expect(page.locator('.vp-doc h1 a.header-anchor')).toHaveAttribute('aria-label', 'Permalink to "Default"');
   });
 
+  test('an abstract class chips Abstract between its kind and its stability', async ({ page }) => {
+    const rowChips = () => page.locator('.type-header-row .type-chip').allTextContents();
+    await page.goto(ABSTRACT_CLASS_PAGE);
+    expect(await rowChips()).toEqual(['Class', 'Abstract', 'Stable']);
+    await page.goto(ABSTRACT_CONSTRUCT_PAGE);
+    expect(await rowChips()).toEqual(['L2 construct', 'Abstract', 'Stable']);
+    // The kind chip keeps its own color: the Abstract chip qualifies the kind, it does not restyle it.
+    await expect(page.locator('.type-header-row .type-chip-kind')).toHaveClass(/api-badge-l2/);
+    // A concrete class and a concrete construct carry no Abstract chip.
+    for (const url of [SUBSCRIPTION_FILTER_PAGE, QUEUE_PAGE]) {
+      await page.goto(url);
+      await expect(page.locator('.type-header-row .type-chip-abstract'), url).toHaveCount(0);
+    }
+  });
+
+  test('the Abstract chip has no fill and reads at contrast on the page in both themes', async ({ page }) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(ABSTRACT_CLASS_PAGE);
+      const measured = await page.locator('.type-header-row .type-chip-abstract').evaluate((el) => {
+        const srgb = (value: string) => value.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+        const luminance = (value: string) => srgb(value)
+          .map((c) => c / 255)
+          .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+        const style = getComputedStyle(el);
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = 'var(--vp-c-bg)';
+        document.body.appendChild(probe);
+        const bg = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        const [a, b] = [luminance(style.color), luminance(bg)];
+        return {
+          ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+          fill: style.backgroundColor,
+          edge: style.borderTopColor === style.color,
+          height: el.getBoundingClientRect().height,
+        };
+      });
+      expect(measured.ratio, scheme).toBeGreaterThanOrEqual(4.5);
+      expect(measured.fill, scheme).toBe('rgba(0, 0, 0, 0)');
+      expect(measured.edge, scheme).toBe(true);
+      expect(measured.height, scheme).toBe(24);
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+  });
+
   test('the deprecation note reads at contrast in both themes', async ({ page }) => {
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -504,6 +554,17 @@ test.describe('type page header', () => {
     expect(Math.abs(chip.y - stability.y)).toBeLessThanOrEqual(1);
     // ...and the actions below them.
     expect(copy.y).toBeGreaterThan(chip.y + chip.height - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test('at 375px an abstract construct keeps its three chips on one row', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 900 });
+    await page.goto(ABSTRACT_CONSTRUCT_PAGE);
+    const tops = await page.locator('.type-header-row .type-chip').evaluateAll(
+      (els) => els.map((el) => el.getBoundingClientRect().top),
+    );
+    expect(tops).toHaveLength(3);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
