@@ -35,6 +35,8 @@ interface SubHeading {
   readonly rows: readonly RelatedRow[];
   /** Whether the filter reads the sub-heading's name: a service's, not a fixed one. */
   readonly searched: boolean;
+  /** The number of types too many to list: the sub-heading holds one line that says so instead of rows. */
+  readonly tooMany?: number;
 }
 
 /** The heading of the view on a type page: the name over the namespace. */
@@ -93,17 +95,25 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     return group(which, left.map(leaf), left.length);
   };
   const nestedGroup = (which: { key: string; label: string }, subs: readonly SubHeading[]): ApiSidebarNode[] => {
+    // A too-many line names no type, so a filter text leaves it out.
     const parts = subs
-      .map((sub) => ({ sub, left: visible(sub.rows, sub.searched && words.length > 0 && holds(sub.text)) }))
-      .filter(({ left }) => left.length > 0);
-    const count = parts.reduce((sum, { left }) => sum + left.length, 0);
+      .map((sub) => ({
+        sub,
+        left: visible(sub.rows, sub.searched && words.length > 0 && holds(sub.text)),
+        tooMany: words.length === 0 ? sub.tooMany ?? 0 : 0,
+      }))
+      .filter(({ left, tooMany }) => left.length > 0 || tooMany > 0);
+    const count = parts.reduce((sum, { left, tooMany }) => sum + left.length + tooMany, 0);
     if (count > 0) defaults.push(which.key);
-    shown += count;
-    const items = parts.map(({ sub, left }): ApiSidebarNode => {
+    shown += parts.reduce((sum, { left }) => sum + left.length, 0);
+    const items = parts.map(({ sub, left, tooMany }): ApiSidebarNode => {
       const key = `${which.key}:${sub.text}`;
       if (count <= RELATED_OPEN_LIMIT) defaults.push(key);
       links.push(...left.map((row) => row.link));
-      return { text: sub.text, key, kindGroup: true, count: left.length, items: left.map(leaf) };
+      const rows = tooMany > 0
+        ? [{ text: `Too many to list (${tooMany.toLocaleString('en-US')} subclasses)`, line: true }]
+        : left.map(leaf);
+      return { text: sub.text, key, kindGroup: true, count: left.length + tooMany, items: rows };
     });
     return group(which, items, count);
   };
@@ -117,7 +127,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     ...nestedGroup(HIERARCHY, [
       { text: 'Extends', rows: page.extends ?? [], searched: false },
       { text: 'Implements', rows: page.implements ?? [], searched: false },
-      { text: 'Extended by', rows: page.extendedBy ?? [], searched: false },
+      { text: 'Extended by', rows: page.extendedBy ?? [], searched: false, tooMany: page.extendedByCount },
       { text: 'Used as props by', rows: page.propsUsers ?? [], searched: false },
     ]),
   ];
@@ -132,6 +142,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
 
 /** Whether a page has any related row at all, whatever the filter settings and the filter text hide. */
 export function hasRelatedRows(page: RelatedPage): boolean {
-  return [page.same, page.extends, page.implements, page.extendedBy, page.propsUsers].some((rows) => (rows?.length ?? 0) > 0)
+  return (page.extendedByCount ?? 0) > 0
+    || [page.same, page.extends, page.implements, page.extendedBy, page.propsUsers].some((rows) => (rows?.length ?? 0) > 0)
     || (page.works ?? []).some((service) => service.items.length > 0);
 }

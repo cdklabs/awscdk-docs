@@ -4,7 +4,7 @@ import { join, resolve } from 'path';
 import { hashedAssetPath } from './hashed-assets.js';
 import type { TypeIndex } from '../src/docgen/constructs.js';
 import { generateDocs } from '../src/docgen/index.js';
-import { relatedFacts, relatedTypes, type RelatedFacts } from '../src/docgen/related.js';
+import { EXTENDED_BY_LIMIT, relatedFacts, relatedTypes, type RelatedFacts } from '../src/docgen/related.js';
 import type { SidebarItem } from '../src/docgen/sidebar.js';
 import type { RelatedPage, RelatedRow } from '../src/related-rows.js';
 import { moduleOf } from '../src/sidebar-rows.js';
@@ -152,12 +152,27 @@ describe('related types of a page', () => {
     expect(names(page(`${LAMBDA}.Code`, LAMBDA).extendedBy)).toEqual([
       'AssetCode', 'AssetImageCode', 'CfnParametersCode', 'EcrImageCode', 'InlineCode', 'S3Code', 'S3CodeV2',
     ]);
-    expect(page(`${LAMBDA}.S3Code`, LAMBDA).extendedBy).toBeUndefined();
-    expect(page(`${SQS}.Queue`, SQS).extendedBy).toBeUndefined();
-    // Only the direct subclasses: `Queue` extends `QueueBase`, so it is a row of that page, not of `Resource`.
-    const resource = page('aws-cdk-lib.Resource', 'aws-cdk-lib').extendedBy!.map((row) => row.link);
-    expect(resource).toContain(link(`${SQS}.QueueBase`));
-    expect(resource).not.toContain(link(`${SQS}.Queue`));
+    for (const none of [page(`${LAMBDA}.S3Code`, LAMBDA), page(`${SQS}.Queue`, SQS)]) {
+      expect(none.extendedBy).toBeUndefined();
+      expect(none.extendedByCount).toBeUndefined();
+    }
+  });
+
+  test('Resource lists only its direct subclasses, A to Z across namespaces', () => {
+    const rows = page('aws-cdk-lib.Resource', 'aws-cdk-lib').extendedBy!;
+    // `Queue` extends `QueueBase`, so it is a row of that page, not of `Resource`.
+    expect(rows.map((row) => row.link)).toContain(link(`${SQS}.QueueBase`));
+    expect(rows.map((row) => row.link)).not.toContain(link(`${SQS}.Queue`));
+    // The index is FQN-sorted, so a name order differs from it only when the rows span namespaces.
+    const texts = rows.map((row) => row.text);
+    expect(texts).toEqual([...texts].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), 'en')));
+    expect(texts).not.toEqual(rows.map((row) => row.link).sort().map((l) => l.split('.').pop()));
+  });
+
+  test('a class with more direct subclasses than the limit gets their count and no rows', () => {
+    const cfn = page('aws-cdk-lib.CfnResource', 'aws-cdk-lib');
+    expect(cfn.extendedBy).toBeUndefined();
+    expect(cfn.extendedByCount).toBeGreaterThan(EXTENDED_BY_LIMIT);
   });
 
   test('a type with nothing related has its name and namespace and no group', () => {

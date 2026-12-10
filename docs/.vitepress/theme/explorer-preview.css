@@ -642,6 +642,11 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   color: var(--vp-c-brand-2);
 }
 
+/* The Related view's too-many line is drawn like a row but is no link, so hovering it changes nothing. */
+.list-view .api-sidebar-line:hover {
+  color: var(--explorer-sub);
+}
+
 /* Text that is part of a row's accessible name but not painted: the comma after a service row's name and the
    noun after its count, so the row reads `S3, 16 constructs`. Kept inline (no positioning) so the name has no
    extra spaces. */

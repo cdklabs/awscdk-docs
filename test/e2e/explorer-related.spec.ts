@@ -228,7 +228,7 @@ test.describe('explorer related view from 960px', () => {
     await expect(row(page, 'Queue (L2 construct)')).toHaveCount(2);
   });
 
-  test('a base class lists its direct subclasses under Extended by, last in Type hierarchy', async ({ page }) => {
+  test('a base class lists its direct subclasses under Extended by, after Extends and Implements', async ({ page }) => {
     await open(page, QUEUE_BASE_PAGE);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueBase');
     const hierarchy = (await folds(page)).filter((name) => /^(Extends|Implements|Extended by),/.test(name));
@@ -236,7 +236,32 @@ test.describe('explorer related view from 960px', () => {
     expect(await rowsUnder(page, 'Extended by, 1 type')).toEqual(['Queue']);
     await fold(page, 'Extended by, 1 type').locator('xpath=..').getByRole('link').click();
     await expect(page).toHaveURL(/aws-cdk-lib\.aws_sqs\.Queue\.html$/);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
     await expect(fold(page, /^Extended by,/)).toHaveCount(0);
+  });
+
+  test('a class with too many subclasses shows their count and one line that is no link', async ({ page }) => {
+    // The fixture has no page of a class above the limit, so the module's file says Queue is one.
+    await page.route('**/api-sidebar/related/**', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        'aws-cdk-lib.aws_sqs.Queue': { name: 'Queue', namespace: 'aws-cdk-lib.aws_sqs', extendedByCount: 1970 },
+      }),
+    }));
+    await open(page);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
+    const extendedBy = fold(page, 'Extended by, 1970 types');
+    await extendedBy.click();
+    await expect(extendedBy).toHaveAttribute('aria-expanded', 'true');
+    const under = extendedBy.locator('xpath=..');
+    const tooMany = under.locator('.api-sidebar-line');
+    await expect(tooMany).toHaveText('Too many to list (1,970 subclasses)');
+    await expect(under.getByRole('link')).toHaveCount(0);
+    // Drawn like a row, but hovering it does not light it up as a link.
+    const color = await tooMany.evaluate((el) => getComputedStyle(el).color);
+    await tooMany.hover();
+    expect(await tooMany.evaluate((el) => getComputedStyle(el).color)).toBe(color);
   });
 
   test('the settings menu has no Show helper types row in Related, and has it in Services', async ({ page }) => {

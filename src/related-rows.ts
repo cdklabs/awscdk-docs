@@ -28,6 +28,8 @@ export interface RelatedPage {
   readonly implements?: readonly RelatedRow[];
   /** The direct subclasses of a class, A to Z. */
   readonly extendedBy?: readonly RelatedRow[];
+  /** The number of direct subclasses, set instead of `extendedBy` when there are too many to list. */
+  readonly extendedByCount?: number;
   readonly propsUsers?: readonly RelatedRow[];
 }
 

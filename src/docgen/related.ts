@@ -119,6 +119,12 @@ function propsStruct(type: spec.ClassType, index: TypeIndex): string | undefined
   return undefined;
 }
 
+/**
+ * A class with more direct subclasses than this gets their count instead of their rows. `Mixin` and `CfnResource`
+ * have about 2,000 each, which would make the file of the core types, fetched on every core page, about 7x bigger.
+ */
+export const EXTENDED_BY_LIMIT = 500;
+
 const byText = (a: { text: string }, b: { text: string }): number => {
   const [x, y] = [a.text.toLowerCase(), b.text.toLowerCase()];
   if (x !== y) return x < y ? -1 : 1;
@@ -219,6 +225,7 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
       .filter((child) => classAt(child, index)?.base === fqn)
       .flatMap((child) => rowOf(child) ?? []))
     : [];
+  const tooMany = children.length > EXTENDED_BY_LIMIT;
   const propsUsers = spec.isInterfaceType(type) && type.datatype ? rows(usage.propsUsers.get(fqn) ?? []) : [];
 
   return {
@@ -228,7 +235,7 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
     ...(works.length > 0 ? { works } : {}),
     ...(parents.length > 0 ? { extends: parents } : {}),
     ...(implemented.length > 0 ? { implements: implemented } : {}),
-    ...(children.length > 0 ? { extendedBy: children } : {}),
+    ...(tooMany ? { extendedByCount: children.length } : children.length > 0 ? { extendedBy: children } : {}),
     ...(propsUsers.length > 0 ? { propsUsers } : {}),
   };
 }
