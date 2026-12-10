@@ -98,7 +98,10 @@ times the API surface the twin carries, for a list whose entries a reader of
 the rendered page sees folded away), the type header's chip row, which module and
 package overviews also carry, becomes one `Kind · Stability` line (an
 overview's stability is its package's), the kind alone when the type has no stability, and a
-deprecated type's note becomes a `Deprecated: <reason>` paragraph, the
+deprecated type's note becomes a `Deprecated: <reason>` paragraph (*Later: an
+abstract class's chip row adds an Abstract chip between kind and stability, so
+its twin line reads `Kind · Abstract · Stability`; see
+[abstract class chip](./2026-12-10-abstract-class-chip.md).*), the
 type-metadata table becomes `- Label: value`
 bullets, `:::` containers become titled blockquotes. The type-metadata table is the only
 `<table>` the transform parses; every other table-shaped text passes through

@@ -394,18 +394,23 @@ test.describe('type page header', () => {
         const style = getComputedStyle(el);
         const probe = document.createElement('span');
         probe.style.backgroundColor = 'var(--vp-c-bg)';
+        probe.style.color = 'var(--th-chip-neutral-text)';
         document.body.appendChild(probe);
         const bg = getComputedStyle(probe).backgroundColor;
+        const ink = getComputedStyle(probe).color;
         probe.remove();
         const [a, b] = [luminance(style.color), luminance(bg)];
         return {
           ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
           fill: style.backgroundColor,
           edge: style.borderTopColor === style.color,
+          ink: style.color === ink,
           height: el.getBoundingClientRect().height,
         };
       });
-      expect(measured.ratio, scheme).toBeGreaterThanOrEqual(4.5);
+      // The chip's own rule applies the neutral ink; inherited body text would also clear a lower bar.
+      expect(measured.ink, scheme).toBe(true);
+      expect(measured.ratio, scheme).toBeGreaterThanOrEqual(7);
       expect(measured.fill, scheme).toBe('rgba(0, 0, 0, 0)');
       expect(measured.edge, scheme).toBe(true);
       expect(measured.height, scheme).toBe(24);
@@ -560,11 +565,15 @@ test.describe('type page header', () => {
   test('at 375px an abstract construct keeps its three chips on one row', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 900 });
     await page.goto(ABSTRACT_CONSTRUCT_PAGE);
-    const tops = await page.locator('.type-header-row .type-chip').evaluateAll(
-      (els) => els.map((el) => el.getBoundingClientRect().top),
-    );
+    await page.locator('.copy-markdown[data-ready]').waitFor();
+    const chips = page.locator('.type-header-row .type-chip');
+    const tops = await chips.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
     expect(tops).toHaveLength(3);
     expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+    // The page actions take the next line, under the chips.
+    const chip = (await chips.first().boundingBox())!;
+    const copy = (await page.locator('.type-header-row .copy-markdown-main').boundingBox())!;
+    expect(copy.y).toBeGreaterThan(chip.y + chip.height - 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 

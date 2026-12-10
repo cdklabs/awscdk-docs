@@ -211,8 +211,9 @@
   min-height: 32px;
 }
 
-/* One geometry for both chips; the color comes from the kind or stability
-   class. `nowrap` keeps `L2 construct` on one line at every width. */
+/* One geometry for every chip in the row; the color comes from the kind,
+   Abstract or stability class. `nowrap` keeps `L2 construct` on one line at
+   every width. */
 .type-chip {
   display: inline-flex;
   align-items: center;
