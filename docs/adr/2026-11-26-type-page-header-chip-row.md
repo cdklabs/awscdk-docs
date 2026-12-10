@@ -212,3 +212,5 @@ have the title treatment; see [shared page frame](./2026-12-08-shared-page-frame
   stops gets.
 - A future stability level needs an entry in one table of chips and a token
   pair; nothing in the page assembly changes.
+- *Later: an abstract class carries a third chip, Abstract, between the kind
+  and the stability; see [abstract class chip](./2026-12-10-abstract-class-chip.md).*

@@ -25,6 +25,10 @@ export const CFN_QUEUE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.CfnQueue.html';
 export const NESTED_TYPE_PAGE = '/v2/docs/aws-cdk-lib.aws_sns.CfnTopic.SubscriptionProperty.html';
 /** A Facade class: the fixture surfaces `QueueGrants`. */
 export const QUEUE_GRANTS_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.QueueGrants.html';
+/** An abstract L2 construct: jsii flags `QueueBase` abstract, so its row reads `L2 construct · Abstract · Stable`. */
+export const ABSTRACT_CONSTRUCT_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.QueueBase.html';
+/** An abstract plain class: jsii flags `FilterOrPolicy` abstract, so its row reads `Class · Abstract · Stable`. */
+export const ABSTRACT_CLASS_PAGE = '/v2/docs/aws-cdk-lib.aws_sns.FilterOrPolicy.html';
 /**
  * A type whose OWN stability is `deprecated`, inside a stable package: its header strikes the title, chips
  * `Deprecated` and carries the reason as a note. The fixture keeps `region-info` for this page and the two below,

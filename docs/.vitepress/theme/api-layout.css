@@ -211,8 +211,9 @@
   min-height: 32px;
 }
 
-/* One geometry for both chips; the color comes from the kind or stability
-   class. `nowrap` keeps `L2 construct` on one line at every width. */
+/* One geometry for every chip in the row; the color comes from the kind,
+   Abstract or stability class. `nowrap` keeps `L2 construct` on one line at
+   every width. */
 .type-chip {
   display: inline-flex;
   align-items: center;
@@ -285,6 +286,15 @@
 .type-chip-external {
   background-color: var(--th-ext-bg);
   color: var(--th-ext-text);
+}
+
+/* The Abstract chip, after the kind chip of a class jsii flags `abstract`.
+   Outlined rather than filled, so it reads as a qualifier of the kind and not
+   as a second kind or a stability. The ink is the neutral chip's, measured
+   against the page background in both schemes. */
+.type-chip-abstract {
+  background-color: transparent;
+  color: var(--th-chip-neutral-text);
 }
 
 /* The deprecation reason, in the same left-edged note shape the site's

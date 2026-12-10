@@ -151,6 +151,16 @@ describe('toAgentMarkdown', () => {
     expect(twin).not.toContain('<span');
   });
 
+  test('an abstract class names Abstract between its kind and its stability', () => {
+    const page = renderTypeHeader({
+      name: 'FunctionBase',
+      kind: { text: 'L2 construct', kindClass: 'api-badge-l2' },
+      stability: 'stable',
+      abstract: true,
+    }).join('\n');
+    expect(toAgentMarkdown(page).markdown).toContain('# FunctionBase\n\nL2 construct · Abstract · Stable\n');
+  });
+
   test('a deprecated type keeps its reason and brings no markup with it', () => {
     // The note's label has to be a tag the module knows, or `protectCode`
     // treats it as author text and restores it verbatim into the twin.

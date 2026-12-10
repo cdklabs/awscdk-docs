@@ -342,6 +342,41 @@ describe('type page header', () => {
     expect(renderTypeHeaderFor(untagged, assembly, kind).join('\n')).toContain('type-chip-experimental');
     expect(renderTypeHeaderFor(tagged, assembly, kind).join('\n')).toContain('type-chip-stable');
   });
+
+  test('an abstract class shows Abstract between the kind and the stability, and the kind chip is unchanged', () => {
+    const block = header({ name: 'Code', kind: { text: 'Class' }, stability: 'stable', abstract: true });
+    expect(block).toContain('<span class="type-chip type-chip-kind">Class</span>');
+    const row = block.slice(
+      block.indexOf('<div class="type-header-row"'),
+      block.indexOf('<span class="type-header-gap">'),
+    );
+    expect(row.replace(/<[^>]*>/g, '').trim()).toBe('Class Abstract Stable');
+    expect(row).toContain('<span class="type-chip type-chip-abstract">Abstract</span>');
+  });
+
+  test('an abstract construct keeps its kind text and color', () => {
+    const block = header({
+      name: 'FunctionBase',
+      kind: { text: 'L2 construct', kindClass: 'api-badge-l2' },
+      stability: 'stable',
+      abstract: true,
+    });
+    const kind = block.indexOf('<span class="type-chip type-chip-kind api-badge-l2">L2 construct</span>');
+    expect(kind).toBeGreaterThan(-1);
+    expect(block.indexOf('type-chip-abstract')).toBeGreaterThan(kind);
+    expect(block.indexOf('type-chip-stability')).toBeGreaterThan(block.indexOf('type-chip-abstract'));
+  });
+
+  test('the Abstract chip follows jsii\'s abstract flag on a class, and only on a class', () => {
+    const assembly = { name: 'pkg', docs: { stability: spec.Stability.Stable } } as unknown as spec.Assembly;
+    const kind = { text: 'Class' };
+    const abstractClass = { name: 'Code', fqn: 'pkg.Code', kind: 'class', abstract: true } as unknown as spec.Type;
+    const concreteClass = { name: 'Duration', fqn: 'pkg.Duration', kind: 'class' } as unknown as spec.Type;
+    const iface = { name: 'IThing', fqn: 'pkg.IThing', kind: 'interface', abstract: true } as unknown as spec.Type;
+    expect(renderTypeHeaderFor(abstractClass, assembly, kind).join('\n')).toContain('type-chip-abstract');
+    expect(renderTypeHeaderFor(concreteClass, assembly, kind).join('\n')).not.toContain('type-chip-abstract');
+    expect(renderTypeHeaderFor(iface, assembly, kind).join('\n')).not.toContain('type-chip-abstract');
+  });
 });
 
 describe('overview page header', () => {

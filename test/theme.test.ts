@@ -398,6 +398,13 @@ describe('API kind badge palette', () => {
       }
     });
 
+    test('the Abstract chip ink clears 7:1 on the page it sits on in both schemes', () => {
+      // The chip has no fill, so its 13px bold label and its currentColor edge are read against the page itself.
+      for (const [scheme, block] of [['light', headerLight], ['dark', headerDark]] as const) {
+        expect(contrast(cssVar(block, '--th-chip-neutral-text'), PAGE_BG[scheme])).toBeGreaterThanOrEqual(7);
+      }
+    });
+
     test('each stability chip ink clears 7:1 on its own fill in both schemes', () => {
       for (const block of [headerLight, headerDark]) {
         for (const kind of ['stable', 'exp', 'dep', 'ext']) {
