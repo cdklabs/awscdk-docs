@@ -1,0 +1,66 @@
+# Focus Mode Below 960px: The Rail Stays And The List Pushes The Page
+
+## Status
+
+Accepted. Amends, for focus mode only, the Explorer paragraph of [Focus mode](./2026-12-08-focus-mode.md) and the
+closed drawer, Switching and Explorer button paragraphs of
+[one pane for the phone drawer](./2026-12-09-explorer-one-pane-drawer.md).
+
+## Context
+
+From 960px focus mode hides the top bar and the footer, collapses the Explorer list to its rail, keeps the rail,
+and pushes the content when the list opens. Below 960px the rail is part of the drawer, so the same switch gave a
+different layout there. With the list closed nothing on the page showed the Explorer's views and the content
+started at x = 0. Opening the Explorer put the drawer over the content: 368px of a 768px window next to a dimmed
+scrim, and the whole of a 375px window.
+
+## Decision
+
+- **The rail stays.** In focus mode below 960px the 48px rail is at the window's left edge from top to bottom while
+  the list is closed, with the five view buttons in the drawer's order and no collapse toggle. The page, the "On
+  this page" bar and the Focus mode strip start at x = 48, as they do beside the collapsed list from 960px.
+- **From 600px the list is a column.** Shown, it sits beside the rail in the 368px sidebar and the page starts at
+  x = 368. It is the collapsed state of the desktop list (`data-explorer-collapsed`) that shows and hides it, and as
+  from 960px nothing of it is stored in focus mode. The local bar's Explorer button shows and hides the column and
+  says which through `aria-expanded`. A rail view button opens the list on that view, and the selected view button
+  closes it and carries `aria-expanded`, as on the desktop rail. The column has no scrim and no shadow, and the page
+  beside it scrolls.
+- **Why the column is not VitePress's drawer.** An open drawer locks the page's scroll and takes focus. Without the
+  scrim, which would dim the page the reader wants to read, a touch screen has nothing to close it by. The column
+  needs neither: the reader reads and scrolls the page beside the list and closes the list with the control that
+  opened it.
+- **Below 600px the list is the drawer.** A 368px column would leave the page 7px of a 375px window. So the Explorer
+  button, or a rail view button, opens the drawer, which covers the window beside the rail as it does outside focus
+  mode: full width, the close button in the first row, focus on the close button and the page `inert`. The close
+  button, Escape or a link in the list returns to the page with the rail. A rail view button pressed while the
+  drawer is closed opens it on that view, and Escape then returns focus to that button.
+- **Opening the drawer from the rail.** VitePress keeps the drawer's open state in a ref of its Layout that nothing
+  exports. `ApiLocalNav.vue` holds the event the Layout opens the drawer on and registers it in
+  `explorer-drawer.ts`, where the rail calls it. A press on the backdrop closes the drawer without moving focus.
+- **Crossing 600px.** A list that is shown stays shown when the window crosses 600px, for example when a phone is
+  turned: the column becomes the open drawer and the open drawer becomes the column.
+- **Turning focus mode on and off.** Turning it on while the drawer is open closes the drawer, so no scrim and no
+  scroll lock are left over the new layout. Turning it off puts the sidebar back as the closed drawer at once,
+  without the drawer's slide, so a hidden list does not flash by.
+- **One rule for the layout.** `explorer-list-mode.ts` says whether the list is a column: from 960px, or in focus
+  mode from 600px. The rail, the local bar's button and the Favorites view's Undo shortcut read that one value.
+- **A long default value.** At 600px with the list shown the text is 184px wide. A member's default value is one
+  word and can be wider (`= DeduplicationScope.QUEUE` is 244px), so beside the shown column it breaks inside the
+  word instead of making the page scroll sideways.
+
+## Consequences
+
+- With focus mode off nothing changes below 960px: the page, the closed drawer, the open drawer and its scrim are
+  the ones from before, which the browser tests assert at 375, 600, 768 and 959px.
+- `ApiLocalNav.vue` now differs from VitePress's `VPLocalNav.vue` in the drawer button's click handler and
+  `aria-expanded` as well as its icon and label. The unit test that compares the two names all four.
+- At 600px with the list shown the content column is 232px wide. It is narrow but readable, and the button that
+  showed the list hides it again.
+- Out of scope: tooltips on the rail below 960px (there are still none), a collapse toggle below 960px, and any
+  change to the drawer outside focus mode.
+
+## Alternatives considered
+
+- **Open VitePress's drawer from 600px and hide its scrim with CSS.** The page beside the list would not scroll,
+  and on a touch screen only a link in the list or a reload would close the list.
+- **A column below 600px too.** It leaves the page 7px at 375px.
