@@ -191,7 +191,7 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
     background-color 0.25s;
 }
 
-/* The grouped view's ✕ matches this rule too, so it takes the same drag scope
+/* The grouped view's x matches this rule too, so it takes the same drag scope
    as the grouped button rules: a pointer carrying a row paints nothing. */
 .favorites-section:not(.favorites-drag-live) .favorites-remove:hover {
   background-color: var(--vp-c-default-soft);
@@ -299,7 +299,7 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
 /* A row is the hover target, so its buttons appear with it. `position: relative`
    anchors the row's own menu panel. Scoped to the grouped view: the flat list
    of the preview-off sidebar keeps the 8px gap its own rule gives it, which is
-   what holds its ✕ clear of the link beside it. */
+   what holds its x clear of the link beside it. */
 .favorites-grouped .favorites-item {
   position: relative;
   gap: 2px;
@@ -674,7 +674,7 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
 
 /* A touch screen has no hover, whatever its width: a tablet in landscape gets
    the desktop rules, so without this its reader never sees the row and group
-   buttons at all. Below 960px the block above still hides the ✕. */
+   buttons at all. Below 960px the block above still hides the x. */
 @media (hover: none) {
   .favorites-grouped .favorites-actions,
   .favorites-grouped .favorites-remove {

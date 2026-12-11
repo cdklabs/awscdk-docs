@@ -176,6 +176,24 @@ test.describe('Explorer icons in forced colors', () => {
 
     const options = page.getByRole('button', { name: 'More Markdown options' });
     await expectSystemInk(page, options.locator('.glyph'), 'ButtonText', 'the Copy Markdown caret');
+
+    // The star is lucide's inline svg: an outline in the button's text color, filled with it once starred.
+    const star = page.locator('.type-header-row .favorite-star-button');
+    const paint = () =>
+      star.locator('.favorite-star-icon svg').evaluate((svg) => {
+        const style = getComputedStyle(svg);
+        return { fill: style.fill, stroke: style.stroke };
+      });
+    // This page is already a favorite.
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+    const starred = await paint();
+    expect(starred.stroke, 'the star paints in ButtonText').toBe(await systemInk(page, 'ButtonText'));
+    expect(starred.fill, 'the starred star is filled in its stroke color').toBe(starred.stroke);
+    await star.click();
+    await expect(star).toHaveAttribute('aria-pressed', 'false');
+    expect((await paint()).fill, 'the unstarred star is an outline').toBe('none');
+    await star.click();
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
     await options.click();
     await expectSystemInk(page, page.locator('.copy-markdown-external'), 'LinkText', 'the new-tab arrow');
     await page.keyboard.press('Escape');

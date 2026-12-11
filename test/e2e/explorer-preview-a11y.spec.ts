@@ -205,7 +205,7 @@ async function auditFavoritesStates(page: Page, label: string): Promise<void> {
 
 /**
  * Removes one favorite, which is what puts the Undo toast on the page. Below
- * 960px the row has no ✕, so the removal goes through its menu, as a reader's
+ * 960px the row has no x, so the removal goes through its menu, as a reader's
  * would.
  */
 async function showToast(page: Page): Promise<void> {

@@ -2106,7 +2106,7 @@ test.describe('grouped favorites view', () => {
       await openView(page);
       const row = rowOf(page, '/v2/docs/aws-cdk-lib.aws_sns.Topic');
 
-      // Each control a row offers: the ✕, the ⋯ menu and the grip.
+      // Each control a row offers: the x, the ⋯ menu and the grip.
       for (const control of ['.favorites-remove', '.favorites-actions', '.favorites-handle']) {
         const button = row.locator(control);
         const surface = () => button.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -2357,7 +2357,7 @@ test.describe('grouped favorites view', () => {
       ).toHaveAttribute('aria-keyshortcuts', chord);
     });
 
-    test('Alt and the arrows on the ✕ move the row and keep focus there', async ({ page }) => {
+    test('Alt and the arrows on the x move the row and keep focus there', async ({ page }) => {
       await openView(page);
       // Topic is the last row of its group, so down carries it into the next
       // one, where the row is rebuilt and focus has to be put back by hand.
