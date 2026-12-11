@@ -7,7 +7,7 @@
 // rail and the list share the drawer: a press on a view switches the list beside it, and the drawer stays open.
 // Focus mode keeps the rail beside the page below 960px too (explorer-list-mode.ts).
 import { useRoute } from "vitepress";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
 import { isDrawerOpen, openDrawer } from "./explorer-drawer";
 import { initExplorerListMode, listIsColumn } from "./explorer-list-mode";
@@ -122,10 +122,14 @@ function onTipLeave(event: PointerEvent): void {
 // `:focus-visible` holds for a key press and not for a tap.
 function onButtonFocus(event: FocusEvent): void {
   const button = event.currentTarget as HTMLElement;
-  if (!showsTips() || !button.matches(":focus-visible")) return;
+  if (!button.matches(":focus-visible")) return;
   // A hover still waiting on another button would open that button's tooltip over this one a moment later.
   clearTimeout(tipTimer);
-  showTip(button, false);
+  // Escape returns focus here in the same step that closes the drawer, before its `open` class is removed: whether
+  // the rail shows tooltips is read once that step has rendered.
+  void nextTick(() => {
+    if (document.activeElement === button && showsTips()) showTip(button, false);
+  });
 }
 
 function onButtonBlur(event: FocusEvent): void {

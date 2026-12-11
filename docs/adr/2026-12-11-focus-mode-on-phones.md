@@ -2,11 +2,15 @@
 
 ## Status
 
-Accepted. Amends, for focus mode only, the Explorer paragraph of [Focus mode](./2026-12-08-focus-mode.md), the
-closed drawer, Switching, Names and Explorer button paragraphs of
+Accepted. Amends, for focus mode only, the Explorer paragraph and the out-of-scope line of
+[Focus mode](./2026-12-08-focus-mode.md), the closed drawer, Switching, Names and Explorer button paragraphs of
 [one pane for the phone drawer](./2026-12-09-explorer-one-pane-drawer.md), and the "desktop only" scope of the
 collapsed layout and of the selected view button's `aria-expanded` in
-[collapse the list column](./2026-12-05-explorer-collapse-list-column.md).
+[collapse the list column](./2026-12-05-explorer-collapse-list-column.md). Amends the "Not below 960px" and "Not
+announced, not on a tap" bullets and the Rejected bullet of
+[icons-only rail](./2026-12-07-explorer-icons-only-rail.md), which keep rail tooltips to 960px and wider, and the
+Enter-to-jump paragraph of [search and filter](./2026-10-15-search-and-filter.md), which returns focus to the
+filter only from 960px.
 
 ## Context
 
@@ -42,7 +46,8 @@ scrim, and the whole of a 375px window.
 - **Names on the rail.** While the drawer is not open, the rail's buttons show their hover and keyboard-focus
   tooltips as from 960px. That covers the rail alone beside the page, where no row names the views, and the list as
   a column from 600px, where the rail works as it does from 960px. The open drawer names the view in its top row and
-  shows none, as outside focus mode.
+  shows none, as outside focus mode. Escape returns focus to the rail button that opened the drawer in the same step
+  that closes it, so the button reads whether tooltips show one render later and shows its name.
 - **Crossing 600px.** A list that is shown stays shown when the window crosses 600px, for example when a phone is
   turned: the column becomes the open drawer and the open drawer becomes the column. Focus keeps its place. Narrowing,
   a control in the list that had focus gets it back once the drawer has opened. Widening, focus on the drawer's close
@@ -57,7 +62,8 @@ scrim, and the whole of a 375px window.
   scroll lock are left over the new layout. Turning it off puts the sidebar back as the closed drawer at once,
   without the drawer's slide, so a hidden list does not flash by.
 - **One rule for the layout.** `explorer-list-mode.ts` says whether the list is a column: from 960px, or in focus
-  mode from 600px. The rail, the local bar's button and the Favorites view's Undo shortcut read that one value.
+  mode from 600px. The rail, the local bar's button, the filter's refocus after Enter and the Favorites view's Undo
+  shortcut and Reorder mode read that one value.
 - **Member rows beside the list.** With the list shown the text is 184px wide at 600px and stays under 244px up to
   659px, narrower than on a phone. The phone layout of the member rows keys on the window and stops at 641px, so
   beside the shown column the rows take it at every width up to 959px: each line stacks and its language spellings

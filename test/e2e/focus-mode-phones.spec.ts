@@ -300,6 +300,8 @@ test.describe('focus mode below 600px: the list is the drawer that covers the wi
     await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
     await expect(railButton(page, 'packages')).toBeFocused();
     await expectRailBesidePage(page);
+    // The rail is beside the page again, so the button the key press landed on shows its name.
+    await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveText('Packages');
   });
 
   test('at 375px a link in the list keeps focus mode on and returns to the page; a reload turns it off', async ({ page }) => {

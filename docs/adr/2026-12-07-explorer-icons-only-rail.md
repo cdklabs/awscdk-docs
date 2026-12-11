@@ -72,12 +72,15 @@ page width, and a touch screen has no hover to show a name another way. *Superse
   Popover API at all shows no tooltip: the CSS shows the element only while it matches `:popover-open`,
   and the component leaves an element without `showPopover` alone. The buttons keep their names.
 - **Not below 960px.** The same CSS rule applies from 960px only, so a tooltip that is open when the window
-  narrows is not shown in the drawer's range.
+  narrows is not shown in the drawer's range. *Amended — see
+  [focus mode below 960px](./2026-12-11-focus-mode-on-phones.md): in focus mode below 960px, while the drawer is
+  not open, the rail shows its tooltips as from 960px.*
 - **Not announced, not on a tap.** The tooltip is `aria-hidden`: the button's accessible name already says
   the same. The hover tooltip needs a device that can hover (`(hover: hover) and (pointer: fine)`), so a tap
   on a touch screen shows none. The focus tooltip needs only 960px of width: `:focus-visible` holds for a key
   press and not for a tap, so a keyboard on a touch-first device still gets the name. The drawer never shows
-  either.
+  either. *Amended — see [focus mode below 960px](./2026-12-11-focus-mode-on-phones.md): the open drawer still
+  shows neither, but in focus mode below 960px the rail beside the page shows both.*
 - **Placed once.** The tooltip's place comes from its button's box at the moment it shows. Focusing a
   button that was scrolled away scrolls it into view first, so its tooltip sits beside it. A scroll of the
   rail or a resize of the window while a tooltip shows does not move it; the next hover or focus places it
@@ -95,7 +98,7 @@ page width, and a touch screen has no hover to show a name another way. *Superse
   nothing hovers. Dismissal rules of the page's own: an Escape listener at the window that kept the key from
   everything else, and listeners that closed or moved the tooltip on a rail scroll, a window resize, a route
   change and a change of what the device can hover. They repeated what a hint popover does, or covered rare
-  cases, with code and tests the rail has to carry. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's labels are clipped too, and the row above the list names the selected view; tooltips still show from 960px only.*
+  cases, with code and tests the rail has to carry. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's labels are clipped too, and the row above the list names the selected view; tooltips still show from 960px only.* *Amended — see [focus mode below 960px](./2026-12-11-focus-mode-on-phones.md): in focus mode below 960px, while the drawer is not open, the rail shows its tooltips too.*
 
 ## Consequences
 
