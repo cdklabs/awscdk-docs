@@ -39,6 +39,11 @@ describe('ApiLocalNav.vue follows the installed VPLocalNav.vue', () => {
     const button = block(copy, '<button\n        v-if="hasSidebar"', '</button>');
     expect(button).toContain(':aria-expanded="column ? explorerCollapsed === \'off\' : open"');
     expect(button).toContain('@click="onMenu"');
+    // The installed button opens the drawer with this event and reports the drawer in aria-expanded. The template
+    // comparison above blanks both attributes, so an upgrade that changes either fails here.
+    const original = block(upstream, '<button\n', '</button>');
+    expect(original).toContain('@click="$emit(\'open-menu\')"');
+    expect(original).toContain(':aria-expanded="open"');
     // Outside the focus-mode column the button does what VPLocalNav's does.
     expect(copy).toMatch(/function onMenu\(\): void \{\n  if \(column\.value\) setExplorerCollapsed\([^\n]*\)\n  else emit\('open-menu'\)\n\}/);
   });

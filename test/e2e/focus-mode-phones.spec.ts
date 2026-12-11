@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { QUEUE_PAGE, SKILLS_PAGE } from './fixture.js';
+import { CONSTRUCT_PAGE, LONG_TITLE_PAGE, NESTED_TYPE_PAGE, QUEUE_PAGE, SKILLS_PAGE } from './fixture.js';
 
 // Focus mode below 960px: the rail stays at the window's edge, the page starts at its right edge, from 600px the
 // list is a column that pushes the page, and below 600px it is the drawer that covers the window.
@@ -11,7 +11,7 @@ const FAVORITES_KEY = 'cdk-docs:favourites';
 const HEIGHT = 800;
 const VIEWS = ['favorites', 'services', 'framework', 'packages', 'related'];
 
-async function open(page: Page, width: number, stored: Record<string, string> = {}) {
+async function open(page: Page, width: number, stored: Record<string, string> = {}, path = QUEUE_PAGE) {
   await page.setViewportSize({ width, height: HEIGHT });
   await page.addInitScript(
     (items) => {
@@ -22,7 +22,7 @@ async function open(page: Page, width: number, stored: Record<string, string> = 
     },
     Object.entries({ [PREVIEW_KEY]: 'on', ...stored }),
   );
-  await page.goto(QUEUE_PAGE);
+  await page.goto(path);
   // Copy Markdown sets `data-ready` in onMounted, which marks the page as hydrated.
   await page.locator('.copy-markdown[data-ready]').waitFor();
   const accept = page.getByRole('button', { name: 'Accept' });
@@ -142,6 +142,36 @@ test.describe('focus mode from 600px to 959px: the list is a column that pushes 
       await explorerButton(page).click();
       await expect(explorerButton(page)).toHaveAttribute('aria-expanded', 'false');
       await expectRailBesidePage(page);
+    });
+  }
+
+  // From 641px api-layout.css lays member rows out for a desktop page, but beside the list the text is narrower than
+  // on a phone: the rows take the phone layout there.
+  for (const path of [QUEUE_PAGE, LONG_TITLE_PAGE, NESTED_TYPE_PAGE, CONSTRUCT_PAGE]) {
+    test(`at 650px with the list shown the member rows of ${path} stack and the page does not scroll sideways`, async ({
+      page,
+    }) => {
+      await open(page, 650, {}, path);
+      await turnOn(page);
+      await explorerButton(page).click();
+      await expect(sidebar(page)).toBeVisible();
+      const lines = page.locator('.member-list .member-line');
+      expect(await lines.count()).toBeGreaterThan(0);
+      const layouts = await lines.evaluateAll((all) =>
+        all.map((line) => {
+          const variant = line.querySelector(':scope > .lang-variant');
+          return [
+            getComputedStyle(line).flexDirection,
+            variant ? getComputedStyle(variant).whiteSpace : 'normal',
+          ].join(' ');
+        }),
+      );
+      expect(new Set(layouts)).toEqual(new Set(['column normal']));
+      await expectNoSidewaysScroll(page, 650);
+      // With the list hidden the text is as wide as the window, and the rows keep the desktop layout.
+      await explorerButton(page).click();
+      await expect(explorerButton(page)).toHaveAttribute('aria-expanded', 'false');
+      expect(await lines.first().evaluate((line) => getComputedStyle(line).flexDirection)).toBe('row');
     });
   }
 

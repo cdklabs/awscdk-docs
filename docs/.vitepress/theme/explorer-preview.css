@@ -529,11 +529,26 @@ html[data-explorer-preview="on"] .favorites-empty {
     padding-left: 368px;
   }
 
-  /* That leaves the text 184px at 600px and under 244px up to 659px. A member's default value is one word as long as
-     `= DeduplicationScope.QUEUE` (244px), so it breaks inside the word rather than widening the page. From 641px
-     api-layout.css keeps a default on one line, and a word can only break where the text may wrap. */
+  /* That leaves the text 184px at 600px and under 244px up to 659px, narrower than on a phone. So the member rows take
+     the phone layout of api-layout.css's `max-width: 640px` block, which keys on the window and stops at 641px: the
+     line stacks and its language spellings wrap. A member's default value is one word as long as
+     `= DeduplicationScope.QUEUE` (244px), so it breaks inside the word rather than widening the page. */
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .member-list .member-line {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"])
+    .member-list
+    .member-line
+    > .lang-variant {
+    white-space: normal;
+  }
+
   html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .member-list .member-default {
     white-space: normal;
+    overflow: visible;
+    max-width: none;
     overflow-wrap: anywhere;
   }
 }
