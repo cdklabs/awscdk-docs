@@ -10,7 +10,7 @@ import {
   STRUCTURAL_WORDS,
 } from '../docs/.vitepress/theme/explorer-filter-results';
 
-const row = (name: string, extra: Partial<ResultRow> = {}): ResultRow => ({ name, kept: true, ...extra });
+const row = (name: string, extra: Partial<ResultRow> = {}): ResultRow => ({ name, kept: true, fact: 'osn', ...extra });
 const group = (name: string, ...rows: ResultRow[]): ResultGroup<ResultRow> => ({ name, rows });
 const names = (rows: readonly ResultRow[]) => rows.map((r) => r.name);
 

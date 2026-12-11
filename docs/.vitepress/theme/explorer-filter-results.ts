@@ -9,7 +9,7 @@ export interface ResultRow {
   /** Whether the filter settings show the row. A match they hide is counted, not shown. */
   readonly kept: boolean;
   /** The row's filter facts (`rowFact`), so a hidden match can say which settings hide it. */
-  readonly fact?: string;
+  readonly fact: string;
 }
 
 export interface ResultGroup<R extends ResultRow> {
@@ -159,7 +159,7 @@ export function rankResults<R extends ResultRow>(
     });
     const kept = matches.filter((row) => row.kept);
     hidden += matches.length - kept.length;
-    for (const row of matches) if (!row.kept && row.fact !== undefined) hiddenFacts.add(row.fact);
+    for (const row of matches) if (!row.kept) hiddenFacts.add(row.fact);
     if (kept.length === 0) continue;
     shown += kept.length;
     const rows = [...kept].sort((a, b) => rowRank(a) - rowRank(b) || compare(a.name, b.name));
