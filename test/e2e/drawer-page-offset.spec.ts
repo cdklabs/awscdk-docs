@@ -115,6 +115,46 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
     });
   }
 
+  test('a drawer closed under a 24px push at 375px keeps its rail at the drawer left edge', async ({ page }) => {
+    await open(page, 375);
+    await page.addStyleTag({ content: 'html { margin-left: 24px; } *, *::before, *::after { transition: none !important; }' });
+    await openDrawer(page, 24);
+    await page.locator('.explorer-close').click();
+    await expect(sidebar(page)).not.toHaveClass(/\bopen\b/);
+    const edges = await page.evaluate(() => ({
+      rail: document.querySelector('.ExplorerRail')!.getBoundingClientRect().left,
+      drawer: document.querySelector('.VPSidebar')!.getBoundingClientRect().left,
+    }));
+    expect(edges.rail).toBe(edges.drawer);
+  });
+
+  for (const width of [375, 590]) {
+    test(`with the preview off under a 100px push at ${width}px the drawer stays in the window`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(QUEUE_PAGE);
+      const accept = page.getByRole('button', { name: 'Accept' });
+      if (await accept.count()) await accept.first().click();
+      await page.addStyleTag({ content: 'html { margin-left: 100px; }' });
+      await page.locator('.copy-markdown[data-ready]').waitFor();
+      await page.locator('.VPLocalNav button.menu').click();
+      await expect.poll(async () => (await boxOf(sidebar(page))).x).toBe(100);
+      const drawer = await boxOf(sidebar(page));
+      expect(drawer.x + drawer.width).toBeLessThanOrEqual(width - 64);
+      expect(drawer.width).toBe(Math.min(width - 100 - 64, 320));
+    });
+  }
+
+  test('with the preview off and no push at 375px the drawer is the window less 64px', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(QUEUE_PAGE);
+    const accept = page.getByRole('button', { name: 'Accept' });
+    if (await accept.count()) await accept.first().click();
+    await page.locator('.copy-markdown[data-ready]').waitFor();
+    await page.locator('.VPLocalNav button.menu').click();
+    await expect.poll(async () => (await boxOf(sidebar(page))).x).toBe(0);
+    expect((await boxOf(sidebar(page))).width).toBe(311);
+  });
+
   test('a closed drawer under a 24px push at 375px is hidden and its rail is out of the tab order', async ({ page }) => {
     await open(page, 375);
     await page.addStyleTag({ content: 'html { margin-left: 24px; }' });

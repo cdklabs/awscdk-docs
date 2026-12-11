@@ -93,8 +93,10 @@
   border-left: 1px solid var(--vp-c-divider);
 }
 
-/* Below 1280px: a 40px strip right under the "On this page" bar. It sits in the page's top padding, so the content
-   starts 40px lower than without it. It scrolls away with the page, except below 960px in focus mode (below). */
+/* Below 1280px: a 40px strip right under the "On this page" bar. It sits in the page's top padding, so from 960px the
+   content starts 40px lower than without it; below 960px its bottom margin is 16px (below), so the content starts
+   24px lower below 768px and 8px lower from 768px. It scrolls away with the page, except below 960px in focus mode
+   (below). */
 .focus-mode-strip {
   display: flex;
   align-items: center;

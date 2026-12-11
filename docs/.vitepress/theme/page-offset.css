@@ -31,12 +31,21 @@
     }
   }
 
-  /* The drawer and its rail start at the page's left edge. The closed drawer keeps its slide-out transform. */
+  /* The drawer starts at the page's left edge. Its rail takes the anchor only in the open drawer, where
+     explorer-preview.css drops the drawer's transform: the closed drawer keeps its slide-out transform and is the
+     rail's containing block, so the rail keeps `left: 0` inside it and slides out with it. */
   @media (max-width: 959px) {
     .Layout .VPSidebar.VPSidebar,
-    .Layout .ExplorerRail.ExplorerRail {
+    .Layout .VPSidebar.open .ExplorerRail.ExplorerRail {
       position-anchor: --page-left;
       left: anchor(left);
+    }
+
+    /* With the preview off the drawer is VitePress's: the window less 64px, at most 320px. Under a push it ends
+       64px from the window's right edge, so it stays in the window and keeps the backdrop strip beside it. */
+    html:not([data-explorer-preview="on"]) .Layout .VPSidebar.VPSidebar {
+      right: 64px;
+      width: auto;
     }
   }
 

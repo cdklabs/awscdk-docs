@@ -42,6 +42,8 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   600px to 959px the drawer is `min(100vw - 64px, 368px)`, so the list keeps the 288px it had there. Below 600px the
   drawer is already the full viewport, and the list gives up the rail's 48px: 295px at 375px, 310px at 390px. A
   drawer without the rail (a page outside the API reference) keeps its 16px gutters.
+  *Superseded under a page push — see [drawer follows the page offset](./2026-12-11-drawer-follows-page-offset.md):
+  below 600px the drawer runs from the page's left edge to the window's right edge.*
 - **Close button.** Below 600px it stays at the right end of the first row: the view's name row, or in Favorites the
   heading row, which leaves it the same 52px.
 - **Tab order.** The rail renders inside the pinned `.sidebar-header`, after the close button. It is
