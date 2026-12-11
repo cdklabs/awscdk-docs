@@ -47,8 +47,8 @@ export default defineConfig({
   timeout: 30_000,
   // Each test gets its own browser context, so localStorage never leaks across
   // tests, and spec files run in parallel workers against the one static server.
-  // Tests within a file stay sequential. CI pins the worker count so each
-  // worker keeps CPU headroom.
+  // Tests within a file stay sequential unless the file opts in to parallel
+  // mode. CI pins the worker count so each worker keeps CPU headroom.
   fullyParallel: false,
   workers: process.env.CI ? 8 : undefined,
   forbidOnly: !!process.env.CI,

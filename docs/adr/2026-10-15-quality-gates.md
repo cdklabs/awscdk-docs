@@ -87,10 +87,13 @@ are part of this decision; changing one is a decision of its own.
 `e2e-serve.cjs` keeps a `4173` default for bare manual invocation; the suite always
 passes an explicit port.
 
-**Spec files run in parallel; tests within a file run in order.** Every test gets its
-own browser context, so localStorage and other page state never cross tests, and the
-one static server answers parallel workers without shared state. `fullyParallel` stays
-off so tests in one file keep their order. The `docs:a11y` gate shares the config and
+**Spec files run in parallel; tests within a file run in order unless the file opts
+in.** Every test gets its own browser context, so localStorage and other page state
+never cross tests, and the one static server answers parallel workers without shared
+state. `fullyParallel` stays off so tests in one file keep their order by default. A
+long file whose tests share no setup opts in with
+`test.describe.configure({ mode: 'parallel' })`, so its tests spread over the workers
+and the file does not set the length of the whole run. The `docs:a11y` gate shares the config and
 runs the same way. On CI the worker count is a fixed number, small enough that each
 worker keeps CPU headroom: some specs race a deliberately delayed fetch against a
 fixed assertion timeout and fail when workers starve each other of CPU. Locally Playwright's default worker count applies; in a container whose CPU

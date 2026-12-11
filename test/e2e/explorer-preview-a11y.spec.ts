@@ -221,7 +221,8 @@ async function showToast(page: Page): Promise<void> {
 }
 
 test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
-  test.describe.configure({ timeout: 300_000 });
+  // Each test sets up its own page and storage, so the file's tests spread over the workers.
+  test.describe.configure({ mode: 'parallel', timeout: 300_000 });
 
   test.describe('desktop', () => {
     test.use({ viewport: { width: 1280, height: 900 } });

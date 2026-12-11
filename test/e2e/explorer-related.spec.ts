@@ -562,12 +562,17 @@ test.describe('explorer related view below 960px', () => {
     expect(await links.locator('.api-sidebar-name').allTextContents()).toEqual(
       SHARED_NAME_ROWS.map((item) => `SqsDestination ${item.note}`),
     );
-    // Neither row is wider than the list, and nothing in a row runs past it.
-    const edge = (await list(page).boundingBox())!;
+    // Neither row is wider than the list, and nothing in a row runs past it. The list's edge is read in the same
+    // frame as the rows, since the drawer may still be sliding in.
     for (const box of await links.evaluateAll((els) =>
-      els.map((el) => ({ right: el.getBoundingClientRect().right, scroll: el.scrollWidth, client: el.clientWidth })),
+      els.map((el) => ({
+        right: el.getBoundingClientRect().right,
+        edge: el.closest('.api-sidebar')!.getBoundingClientRect().right,
+        scroll: el.scrollWidth,
+        client: el.clientWidth,
+      })),
     )) {
-      expect(box.right).toBeLessThanOrEqual(edge.x + edge.width);
+      expect(box.right).toBeLessThanOrEqual(box.edge);
       expect(box.scroll).toBeLessThanOrEqual(box.client);
     }
   });

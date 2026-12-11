@@ -9,6 +9,9 @@ const FAVORITES = [
   { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
 ];
 
+// Each test sets up its own page and storage, so the file's tests spread over the workers.
+test.describe.configure({ mode: 'parallel' });
+
 async function dismissConsent(page: Page) {
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
@@ -1878,6 +1881,8 @@ test.describe('explorer preview Services view', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     const names = rootNames(page);
+    // Counted once the list is there: SQS opens for the active page.
+    await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     const all = await names.count();
     // SQS is open for the active page: its full row count is Overview plus its constructs and its types.
     const sqs = serviceItem(page, 'SQS');
