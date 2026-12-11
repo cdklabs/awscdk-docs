@@ -1,10 +1,15 @@
+import { el, FakeElement, installFakeDocument } from './fake-dom.js';
 import {
   HotkeyEvent,
+  installSearchHotkeys,
   isDialogOpen,
   isEditableTarget,
   isGuardedEscape,
   isOpenSearchShortcut,
   isSearchHotkey,
+  markSearchShortcuts,
+  SEARCH_DIALOG_LEAVING_CLASS,
+  SEARCH_INPUT_ID,
   SEARCH_KEYSHORTCUTS,
 } from '../docs/.vitepress/theme/search-hotkeys.js';
 
@@ -88,5 +93,129 @@ describe('search hotkeys', () => {
     expect(isDialogOpen(null)).toBe(false);
     expect(isDialogOpen({ closest: () => null })).toBe(true);
     expect(isDialogOpen({ closest: () => ({}) })).toBe(false);
+  });
+});
+
+describe('search hotkeys in the page', () => {
+  type Listener = (event: HotkeyEvent & { preventDefault(): void }) => void;
+  const globals = globalThis as Record<string, unknown>;
+  let dom: ReturnType<typeof installFakeDocument>;
+  let windowListeners: Listener[];
+  let windowCapture: (boolean | undefined)[];
+  let documentCapture: (boolean | undefined)[];
+  let button: FakeElement;
+  let clicks: number;
+
+  beforeEach(() => {
+    dom = installFakeDocument();
+    clicks = 0;
+    button = el('button', 'nav-search-btn-wait');
+    (button as FakeElement & { click(): void }).click = () => void clicks++;
+    dom.body.append(button);
+    const doc = globals.document as Record<string, unknown>;
+    doc.getElementById = (id: string) => dom.html.querySelector(`[data-id-${id}]`);
+    const listen = doc.addEventListener as (type: string, listener: unknown) => void;
+    documentCapture = [];
+    doc.addEventListener = (type: string, listener: unknown, options?: { capture?: boolean }) => {
+      if (type === 'keydown') {
+        documentCapture.push(options?.capture);
+      }
+      listen(type, listener);
+    };
+    windowListeners = [];
+    windowCapture = [];
+    // Only keydown listeners are kept, so one registered for another event never runs in press().
+    globals.addEventListener = (type: string, listener: Listener, options?: { capture?: boolean }) => {
+      if (type === 'keydown') {
+        windowListeners.push(listener);
+        windowCapture.push(options?.capture);
+      }
+    };
+  });
+  afterEach(() => {
+    dom.uninstall();
+    delete globals.addEventListener;
+  });
+
+  /** Run every keydown listener, window first as the capture phase does, and say if the default was prevented. */
+  function press(overrides: Partial<HotkeyEvent> = {}): boolean {
+    const event: HotkeyEvent & { preventDefault(): void } = {
+      ...keydown(overrides),
+      preventDefault: () => void (event.defaultPrevented = true),
+    };
+    for (const listener of [...windowListeners, ...(dom.listeners.get('keydown') ?? [])]) {
+      (listener as Listener)(event);
+    }
+    return event.defaultPrevented;
+  }
+
+  /** Mount the plugin's open dialog, with its query input. */
+  function openDialog(): FakeElement {
+    const input = el('input');
+    input.setAttribute(`data-id-${SEARCH_INPUT_ID}`, '');
+    const dialog = el('div', '', input);
+    dialog.setAttribute('command-dialog', '');
+    dom.body.append(dialog);
+    return dialog;
+  }
+
+  test('the search button announces its shortcuts', () => {
+    markSearchShortcuts();
+    expect(button.getAttribute('aria-keyshortcuts')).toBe(SEARCH_KEYSHORTCUTS);
+  });
+
+  test('without a document nothing is stamped or installed', () => {
+    dom.uninstall();
+    expect(() => markSearchShortcuts()).not.toThrow();
+    installSearchHotkeys();
+    expect(windowListeners).toHaveLength(0);
+  });
+
+  test('a slash clicks the search button and keeps the character out of the page', () => {
+    installSearchHotkeys();
+    expect(press()).toBe(true);
+    expect(clicks).toBe(1);
+  });
+
+  test('a slash while search is open, or in a text field, is left alone', () => {
+    installSearchHotkeys();
+    expect(press({ target: { tagName: 'INPUT' } })).toBe(false);
+    openDialog();
+    expect(press()).toBe(false);
+    expect(clicks).toBe(0);
+  });
+
+  test('a slash another listener already handled is left alone', () => {
+    installSearchHotkeys();
+    press({ defaultPrevented: true });
+    expect(clicks).toBe(0);
+  });
+
+  test('a slash does nothing when the plugin has no button yet', () => {
+    dom.body.replaceChildren();
+    installSearchHotkeys();
+    expect(press()).toBe(false);
+    expect(clicks).toBe(0);
+  });
+
+  test('Escape has its default prevented only while the dialog is open and not fading out', () => {
+    installSearchHotkeys();
+    // The Escape guard listens in the capture phase, the slash handler in the bubble phase.
+    expect(documentCapture).toEqual([true, undefined]);
+    expect(press({ key: 'Escape' })).toBe(false);
+    const dialog = openDialog();
+    expect(press({ key: 'Escape' })).toBe(true);
+    dialog.className = SEARCH_DIALOG_LEAVING_CLASS;
+    expect(press({ key: 'Escape' })).toBe(false);
+  });
+
+  test('Cmd+K and Ctrl+K have their default prevented without clicking the button', () => {
+    installSearchHotkeys();
+    // In the capture phase on window, so it runs before the plugin's own window listener.
+    expect(windowCapture).toEqual([true]);
+    expect(press({ key: 'k', metaKey: true })).toBe(true);
+    expect(press({ key: 'k', ctrlKey: true })).toBe(true);
+    expect(press({ key: 'k', ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(clicks).toBe(0);
   });
 });
