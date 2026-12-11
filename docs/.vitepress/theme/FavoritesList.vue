@@ -198,8 +198,11 @@ const noHover =
     ? undefined
     : window.matchMedia("(hover: none)");
 
-/** The width below which the sidebar is a drawer, and below which Reorder mode is offered whatever the input. */
-const drawerWidth =
+/**
+ * Below 960px, where Reorder mode is offered whatever the input. Whether the list is the drawer there is
+ * `listIsColumn` (explorer-list-mode.ts): in focus mode from 600px it is a column.
+ */
+const narrowWidth =
   typeof window === "undefined" || !window.matchMedia
     ? undefined
     : window.matchMedia("(max-width: 959px)");
@@ -209,7 +212,7 @@ function onHoverChange(event: MediaQueryListEvent): void {
   // A wide screen that gains a pointer, a 2-in-1 with a trackpad attached,
   // leaves the mode the way a widening pointer window does: the taller rows
   // and the finger-sized areas are gone there.
-  if (!event.matches && reordering.value && !drawerWidth?.matches) {
+  if (!event.matches && reordering.value && !narrowWidth?.matches) {
     leaveMode();
   }
 }
@@ -239,7 +242,7 @@ onMounted(() => {
     navigator.platform || navigator.userAgent,
   );
   noHover?.addEventListener("change", onHoverChange);
-  drawerWidth?.addEventListener("change", onDrawerWidthChange);
+  narrowWidth?.addEventListener("change", onNarrowWidthChange);
   watchDrawer();
   document.addEventListener("pointerdown", onOutsidePointerDown);
   document.addEventListener("keydown", onDocumentKey);
@@ -267,7 +270,7 @@ onUnmounted(() => {
   // timer after the view has gone.
   endDrag();
   noHover?.removeEventListener("change", onHoverChange);
-  drawerWidth?.removeEventListener("change", onDrawerWidthChange);
+  narrowWidth?.removeEventListener("change", onNarrowWidthChange);
   drawerWatch?.disconnect();
   drawerWatch = undefined;
   if (typeof document !== "undefined") {
@@ -729,7 +732,9 @@ function watchDrawer(): void {
     return;
   }
   drawerWatch = new MutationObserver(() => {
-    if (reordering.value && drawerWidth?.matches && !sidebar.classList.contains("open")) {
+    // Only the drawer closes: in focus mode from 600px the list is a column, never `open`, and a class change on it
+    // is not the drawer closing.
+    if (reordering.value && !listIsColumn.value && !sidebar.classList.contains("open")) {
       reordering.value = false;
     }
   });
@@ -739,12 +744,12 @@ function watchDrawer(): void {
 /**
  * The mode belongs to a screen with no hover, at any width, and to a narrow
  * window where the Reorder button shows. A window with a pointer that grows
- * past the drawer width leaves the mode: there the handle, the keys and the
+ * to 960px leaves the mode: there the handle, the keys and the
  * menu items take over, and the taller rows and finger-sized areas go with it.
  * Focus goes to the row or heading the reader was on, since the control they
  * held is one the mode drew.
  */
-function onDrawerWidthChange(event: MediaQueryListEvent): void {
+function onNarrowWidthChange(event: MediaQueryListEvent): void {
   if (event.matches || !reordering.value || touchOnly.value) {
     return;
   }

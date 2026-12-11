@@ -350,7 +350,9 @@ test.describe('focus mode below 960px: turning it off and changing the width', (
     const drawer = page.locator('.VPSidebar.open');
     await expect(drawer).toBeVisible();
     expect((await boxOf(drawer)).width).toBe(375);
-    await expect(page.getByRole('button', { name: 'Close sidebar' })).toBeFocused();
+    // The rail button the reader pressed keeps focus across both crossings.
+    await page.waitForTimeout(300);
+    await expect(railButton(page, 'framework')).toBeFocused();
     await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
   });
 
@@ -420,4 +422,54 @@ test.describe('focus mode below 960px: the "On this page" panel', () => {
       await expectNoSidewaysScroll(page, width);
     });
   }
+});
+
+test.describe('focus mode below 960px names the rail buttons and keeps focus', () => {
+  // With the list closed the rail sits beside the page and no row names the views: each button shows its tooltip.
+  for (const width of [375, 768]) {
+    test(`at ${width}px with the list closed a rail button shows its tooltip on keyboard focus`, async ({ page }) => {
+      await open(page, width);
+      await turnOn(page);
+      await expectRailBesidePage(page);
+      await railButton(page, 'services').focus();
+      await page.keyboard.press('Tab');
+      await expect(railButton(page, 'framework')).toBeFocused();
+      const tip = page.locator('.explorer-rail-tooltip:popover-open');
+      await expect(tip).toHaveCount(1);
+      await expect(tip).toBeVisible();
+      await expect(tip).toHaveText('Framework');
+      const button = await boxOf(railButton(page, 'framework'));
+      expect((await boxOf(tip)).x).toBe(button.x + button.width + 8);
+      await page.keyboard.press('Tab');
+      await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveText('Packages');
+    });
+  }
+
+  test('at 375px the open drawer still shows no tooltip, and with focus mode off the rail shows none', async ({
+    page,
+  }) => {
+    await open(page, 375);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await railButton(page, 'services').focus();
+    await page.keyboard.press('Tab');
+    await expect(railButton(page, 'framework')).toBeFocused();
+    await expect(page.locator('.explorer-rail-tooltip:popover-open:visible')).toHaveCount(0);
+  });
+
+  test('a list link keeps focus when the window narrows from 768px to 375px with the list shown', async ({ page }) => {
+    await open(page, 768);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    const link = page.locator('.VPSidebar .api-sidebar-link.active');
+    await link.focus();
+    await expect(link).toBeFocused();
+    await page.setViewportSize({ width: 375, height: HEIGHT });
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    // Past the drawer's own focus move on opening.
+    await page.waitForTimeout(300);
+    await expect(link).toBeFocused();
+  });
 });

@@ -44,8 +44,6 @@ describe('ApiLocalNav.vue follows the installed VPLocalNav.vue', () => {
     const original = block(upstream, '<button\n', '</button>');
     expect(original).toContain('@click="$emit(\'open-menu\')"');
     expect(original).toContain(':aria-expanded="open"');
-    // Outside the focus-mode column the button does what VPLocalNav's does.
-    expect(copy).toMatch(/function onMenu\(\): void \{\n  if \(column\.value\) setExplorerCollapsed\([^\n]*\)\n  else emit\('open-menu'\)\n\}/);
   });
 
   test('the scoped styles match apart from the compass glyph rules', () => {

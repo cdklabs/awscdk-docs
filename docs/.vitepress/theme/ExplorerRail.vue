@@ -9,7 +9,7 @@
 import { useRoute } from "vitepress";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
-import { openDrawer } from "./explorer-drawer";
+import { isDrawerOpen, openDrawer } from "./explorer-drawer";
 import { initExplorerListMode, listIsColumn } from "./explorer-list-mode";
 import {
   EXPLORER_VIEWS,
@@ -57,15 +57,21 @@ function pick(view: ExplorerView): void {
 // once) and hides it when the pointer leaves and on blur. The browser draws it in the top layer, where the rail
 // cannot clip it; where it supports hint popovers it also keeps one open at a time and closes it on Escape and on a
 // press elsewhere (Safari treats `hint` as manual, see the icons-only rail ADR). The button's accessible name already
-// says the same, so the tooltip is aria-hidden. A touch screen cannot hover, so a tap shows none; the drawer below
-// 960px shows none either, and names the selected view in the row above the list (ExplorerViewName.vue).
+// says the same, so the tooltip is aria-hidden. A touch screen cannot hover, so a tap shows none. The open drawer
+// below 960px shows none either, and names the selected view in the row above the list (ExplorerViewName.vue). In
+// focus mode below 960px the rail also sits beside the page while the drawer is closed, with no row naming a view:
+// there the buttons show their tooltips as from 960px.
 const TIP_DELAY_MS = 400;
 let tipTimer: ReturnType<typeof setTimeout> | undefined;
 
 const hoverable =
   typeof window === "undefined" || !window.matchMedia
     ? undefined
-    : window.matchMedia("(min-width: 960px) and (hover: hover) and (pointer: fine)");
+    : window.matchMedia("(hover: hover) and (pointer: fine)");
+
+function showsTips(): boolean {
+  return narrowQuery?.matches === false || (focusMode.value && !isDrawerOpen());
+}
 
 // A browser without the Popover API has no tooltip to show or hide: the CSS keeps the element hidden there.
 function tipOf(button: HTMLElement): HTMLElement | null {
@@ -91,7 +97,7 @@ function hideTip(tip: HTMLElement | null): void {
 }
 
 function onButtonEnter(event: PointerEvent): void {
-  if (!hoverable?.matches || event.pointerType === "touch") return;
+  if (!hoverable?.matches || event.pointerType === "touch" || !showsTips()) return;
   const button = event.currentTarget as HTMLElement;
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => showTip(button, true), TIP_DELAY_MS);
@@ -112,11 +118,11 @@ function onTipLeave(event: PointerEvent): void {
   hideTip(tip);
 }
 
-// Keyboard focus names the button on any device from 960px, one that cannot hover included: `:focus-visible` holds
-// for a key press and not for a tap.
+// Keyboard focus names the button on any device where the rail shows tooltips, one that cannot hover included:
+// `:focus-visible` holds for a key press and not for a tap.
 function onButtonFocus(event: FocusEvent): void {
   const button = event.currentTarget as HTMLElement;
-  if (narrowQuery?.matches !== false || !button.matches(":focus-visible")) return;
+  if (!showsTips() || !button.matches(":focus-visible")) return;
   // A hover still waiting on another button would open that button's tooltip over this one a moment later.
   clearTimeout(tipTimer);
   showTip(button, false);

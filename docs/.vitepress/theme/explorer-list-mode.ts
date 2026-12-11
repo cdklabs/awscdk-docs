@@ -21,8 +21,15 @@ function carryListAcross(phone: boolean): void {
   if (!focusMode.value || explorerPreview.value !== 'on') return;
   if (phone) {
     if (explorerCollapsed.value === 'on') return;
+    // Opening the drawer moves focus to its close button, as a press of the local bar's button does. A reader who was
+    // on a control in the list keeps it: focus goes back there once the drawer has opened and that move is done.
+    const active = document.activeElement;
+    const kept = active instanceof HTMLElement && active.closest('.VPSidebar') ? active : null;
     setExplorerCollapsed('on');
     openDrawer();
+    if (kept) setTimeout(() => {
+      if (kept.isConnected && isDrawerOpen()) kept.focus({ preventScroll: true });
+    });
   } else if (isDrawerOpen()) {
     closeDrawer();
     setExplorerCollapsed('off');
