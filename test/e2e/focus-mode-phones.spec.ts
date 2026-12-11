@@ -710,3 +710,37 @@ test.describe('focus mode below 960px: Reorder mode in Favorites ends when the l
     await expectReorderOff(page);
   });
 });
+
+test.describe('focus mode below 960px: Enter in the filter', () => {
+  const filter = (page: Page) => page.locator('.VPSidebar .nav-filter-input');
+
+  test('at 768px with the list column shown, Enter opens the match and focus returns to the filter', async ({
+    page,
+  }) => {
+    await open(page, 768);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    await filter(page).fill('Topic');
+    await filter(page).press('Enter');
+    await expect(page).toHaveURL(/aws-cdk-lib\.aws_sns\.Topic/);
+    // The column is still beside the page, so the next query can be typed at once.
+    await expect(sidebar(page)).toBeVisible();
+    await expect(filter(page)).toBeFocused();
+    await expect(filter(page)).toHaveValue('');
+  });
+
+  test('at 375px in the drawer, Enter opens the match and focus does not stay in the closed drawer', async ({
+    page,
+  }) => {
+    await open(page, 375);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await filter(page).fill('Topic');
+    await filter(page).press('Enter');
+    await expect(page).toHaveURL(/aws-cdk-lib\.aws_sns\.Topic/);
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expect(filter(page)).not.toBeFocused();
+  });
+});

@@ -7,6 +7,7 @@
 import { useData, useRouter, withBase } from "vitepress";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { apiSidebarAsset } from "./api-sidebar";
+import { initExplorerListMode, listIsColumn } from "./explorer-list-mode";
 import { explorerPreview, explorerView } from "./explorer-preview";
 import FilterSettings from "./FilterSettings.vue";
 import { filterResultStatus, openFilterSettings } from "./explorer-filter-settings";
@@ -24,6 +25,7 @@ const query = ref("");
 const mounted = ref(false);
 onMounted(() => {
   mounted.value = true;
+  initExplorerListMode();
   finePointer.value = window.matchMedia?.("(any-pointer: fine)").matches ?? true;
   historyCount.value = filterHistory.read().length;
   window.addEventListener("pagehide", onPageHide);
@@ -179,10 +181,13 @@ function onClear() {
   inputEl.value?.focus();
 }
 
-// Below 960px the sidebar is a drawer that VitePress closes on navigation, but it stays in the tab order (opacity and
-// transform only), so refocusing the input there would land focus on a control the reader cannot see.
+// Refocus the input only where the list is a column beside the page: from 960px, and with the Explorer preview on in
+// focus mode from 600px (`listIsColumn`, explorer-list-mode.ts). Where it is the drawer, VitePress closes it on
+// navigation but it stays in the tab order (opacity and transform only), so focus would land on a control the reader
+// cannot see. With the preview off, focus mode leaves the drawer as it is.
 function focusInput() {
-  if (window.matchMedia?.("(min-width: 960px)").matches === false) {
+  const column = explorerPreview.value === "on" ? listIsColumn.value : window.matchMedia?.("(min-width: 960px)").matches !== false;
+  if (!column) {
     return;
   }
   inputEl.value?.focus();
@@ -194,8 +199,8 @@ function focusInput() {
 // query is stale — drop the navigation rather than jump somewhere wrong.
 //
 // The jump clears the box and holds focus on the input while the page loads. After navigation, focus returns to the
-// input only where the sidebar is a fixed rail (960px and wider), so the next query can be typed straight away. In the
-// narrow drawer it stays where VitePress puts it on route change.
+// input only where the list is a column beside the page (`focusInput`), so the next query can be typed straight away.
+// In the drawer it stays where VitePress puts it on route change.
 async function onEnter() {
   const pressed = query.value;
   if (!isFilterActive(pressed)) {
