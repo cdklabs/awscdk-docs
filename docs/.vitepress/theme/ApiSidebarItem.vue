@@ -135,6 +135,11 @@ const libraryId = computed(() => {
 // line was scrolled to the top, so the browser scrolls it into view if needed; its `scroll-margin-top` keeps it
 // below the header. The button comes back where it was, so that focus keeps the scroll position.
 const titleEl = ref<HTMLElement | null>(null);
+// A package heading's fold button: a retry puts focus on it. The sticky `<h2>` stays `titleEl`, since its size and
+// pinned state are measured.
+const packageToggleEl = ref<HTMLElement | null>(null);
+// Where a retry puts focus: the heading's fold button.
+const headingControl = () => (props.node.packageHeading ? packageToggleEl.value : titleEl.value);
 const retryEl = ref<HTMLElement | null>(null);
 const retrying = ref(false);
 // The chunk a heading's rows wait for: a library's own chunk, or the chunk of a package's own rows.
@@ -147,7 +152,7 @@ function retryLibrary() {
   retrying.value = true;
   if (props.node.library) ctx.retryFrameworkChunks();
   else if (waitingChunk.value) ctx.retryChunk(waitingChunk.value);
-  nextTick(() => titleEl.value?.focus());
+  nextTick(() => headingControl()?.focus());
 }
 const libraryState = computed(() => {
   if (!props.node.library && !props.node.packageHeading) return "none";
@@ -166,7 +171,8 @@ watch(
     if (state === "loading" || !retrying.value) return;
     retrying.value = false;
     if (state === "failed") nextTick(() => retryEl.value?.focus({ preventScroll: true }));
-    if (state === "loaded" && titleEl.value && titleEl.value === document.activeElement) loadedNote.value = "List loaded.";
+    const control = headingControl();
+    if (state === "loaded" && control && control === document.activeElement) loadedNote.value = "List loaded.";
   },
 );
 // While filtering, a fold row whose chunk is not here is closed and a click fetches it. The row carries a line
@@ -614,8 +620,9 @@ onBeforeUnmount(() => {
     :data-package="node.text"
   >
     <!-- A real heading, so screen readers can move between packages by heading. -->
-    <h2 ref="titleEl" class="api-sidebar-package-title" tabindex="-1" @focusout="loadedNote = ''">
+    <h2 ref="titleEl" class="api-sidebar-package-title" @focusout="loadedNote = ''">
       <button
+        ref="packageToggleEl"
         :id="libraryId"
         type="button"
         class="api-sidebar-heading-toggle"

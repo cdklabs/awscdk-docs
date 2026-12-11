@@ -700,7 +700,12 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   border-radius: 4px;
 }
 
-/* The package heading pins under the header block, which paints over anything above it, so its ring is inset. */
+/* The package heading pins under the header block, which paints over anything above it, so its ring is inset. A
+   retry moves focus to the button; when the browser scrolls it into view, it stays below the sticky header. */
+.api-sidebar-package-title > .api-sidebar-heading-toggle {
+  scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
+}
+
 .api-sidebar-package-title > .api-sidebar-heading-toggle:focus-visible {
   outline-offset: -2px;
 }
@@ -920,11 +925,6 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   white-space: nowrap;
 }
 
-.api-sidebar-package-title:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
-  border-radius: 4px;
-}
 
 /* A module row: the module id without the package prefix, wrapping when long while the count stays
    on the first line. Open, it pins right under its package heading (the heading's measured height, 32px until

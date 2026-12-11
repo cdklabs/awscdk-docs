@@ -3479,14 +3479,15 @@ test.describe('explorer preview Packages view', () => {
     expect(scoped).toEqual([...scoped].sort());
     expect(shown).toContain('@aws-cdk/aws-codestar-alpha');
     expect(shown.some((id) => /\d+\.\d+/.test(id))).toBe(false);
-    // The heading: sans, 14px bold, pinned under the header block, not a tab stop, naming its list.
+    // The heading: sans, 14px bold, pinned under the header block, not a tab stop itself (its fold button is),
+    // naming its list.
     const title = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title');
     await expect(title).toHaveCSS('position', 'sticky');
     await expect(title).toHaveCSS('font-size', '14px');
     await expect(title).toHaveCSS('font-weight', '700');
     await expect(title).toHaveCSS('line-height', '20px');
     await expect(title).toHaveCSS('min-height', '32px');
-    await expect(title).toHaveAttribute('tabindex', '-1');
+    await expect(title).not.toHaveAttribute('tabindex');
     // A real heading, so a screen reader moves between packages by heading.
     await expect(list(page).getByRole('heading', { level: 2, name: /^aws-cdk-lib, \d+ types$/ })).toBeVisible();
     await expect(list(page).getByRole('heading', { name: /^@aws-cdk\/aws-codestar-alpha, / })).toHaveCount(1);
@@ -3649,9 +3650,11 @@ test.describe('explorer preview Packages view', () => {
     await expect(lib.locator(':scope > .api-sidebar-status')).toHaveAttribute('role', 'status');
     fail = false;
     await retry.click();
+    // Focus goes to the heading's fold button, so Enter or Space folds the package from there.
+    await expect(lib.locator('.api-sidebar-package-title > .api-sidebar-heading-toggle')).toBeFocused();
     await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
     await expect(retry).toHaveCount(0);
-    // The live line stays to say the list the reader asked for is here, while the heading holds focus.
+    // The live line stays to say the list the reader asked for is here, while the heading's button holds focus.
     const status = lib.locator(':scope > .api-sidebar-status');
     await expect(status).toHaveText('List loaded.');
     await page.keyboard.press('Tab');
