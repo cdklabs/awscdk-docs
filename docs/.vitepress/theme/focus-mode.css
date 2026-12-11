@@ -114,8 +114,8 @@
   }
 }
 
-/* Below 960px the top bar and the "On this page" bar already take 132px above the strip, so the content starts 16px
-   under the strip instead of the page's full top padding. */
+/* Below 960px, with Focus mode off, the top bar and the "On this page" bar already take 132px above the strip, so the
+   content starts 16px under the strip instead of the page's full top padding. */
 @media (max-width: 959px) {
   .focus-mode-strip {
     margin-bottom: 16px;

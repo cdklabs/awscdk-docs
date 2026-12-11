@@ -33,12 +33,18 @@
 
   /* The drawer starts at the page's left edge. Its rail takes the anchor only in the open drawer, where
      explorer-preview.css drops the drawer's transform: the closed drawer keeps its slide-out transform and is the
-     rail's containing block, so the rail keeps `left: 0` inside it and slides out with it. */
+     rail's containing block, so the rail keeps `left: 0` inside it and slides out with it. While the open drawer
+     still slides in, it is transformed and the anchor cannot apply, so the rail falls back to `0px`, the drawer's
+     left edge. */
   @media (max-width: 959px) {
-    .Layout .VPSidebar.VPSidebar,
-    .Layout .VPSidebar.open .ExplorerRail.ExplorerRail {
+    .Layout .VPSidebar.VPSidebar {
       position-anchor: --page-left;
       left: anchor(left);
+    }
+
+    .Layout .VPSidebar.open .ExplorerRail.ExplorerRail {
+      position-anchor: --page-left;
+      left: anchor(left, 0px);
     }
 
     /* The drawer ends at least 64px from the window's right edge, so under a push it stays in the window and keeps

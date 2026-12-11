@@ -115,6 +115,26 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
     });
   }
 
+  test('while the drawer slides in under a 24px push at 768px its rail stays at the drawer left edge', async ({ page }) => {
+    await open(page, 768);
+    // A slow slide, so the drawer is sampled while still transformed.
+    await page.addStyleTag({
+      content: 'html { margin-left: 24px; } .VPSidebar { transition: transform 4s linear, opacity 4s linear !important; }',
+    });
+    await page.locator('.copy-markdown[data-ready]').waitFor();
+    await page.locator('.VPLocalNav button.menu').click();
+    await page.waitForTimeout(1000);
+    const edges = await page.evaluate(() => ({
+      drawer: document.querySelector('.VPSidebar')!.getBoundingClientRect().left,
+      rail: document.querySelector('.ExplorerRail')!.getBoundingClientRect().left,
+      transform: getComputedStyle(document.querySelector('.VPSidebar')!).transform,
+    }));
+    // Still sliding: the drawer has not reached the push yet.
+    expect(edges.transform).not.toBe('none');
+    expect(edges.drawer).toBeLessThan(24);
+    expect(edges.rail).toBeCloseTo(edges.drawer, 0);
+  });
+
   test('a drawer closed under a 24px push at 375px keeps its rail at the drawer left edge', async ({ page }) => {
     await open(page, 375);
     await page.addStyleTag({ content: 'html { margin-left: 24px; } *, *::before, *::after { transition: none !important; }' });

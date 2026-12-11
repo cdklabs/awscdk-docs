@@ -31,7 +31,7 @@ line started at y = 204 or y = 220.
   room less 64px wide, at most VitePress's 320px (368px with the rail), and keeps the backdrop strip beside it. With no
   push its width is unchanged. Below 600px with the preview on it runs to the window's right edge instead.
 - **16px under the Focus mode strip below 960px.** `focus-mode.css` sets the strip's bottom margin to 16px below
-  960px, so the first content line starts at y = 188 at every width from 375px to 959px.
+  960px, so with Focus mode off the first content line starts at y = 188 at every width from 375px to 959px.
 
 ## Consequences
 
