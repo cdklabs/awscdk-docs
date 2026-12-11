@@ -116,7 +116,8 @@ export function groupWords(
   excluded: ReadonlySet<string> = NO_WORDS,
 ): Set<string> {
   const keys = new Set(groupNames.flatMap(nameKeys));
-  const short = new Set(groupNames.flatMap(shortKeys));
+  // A group whose own name is structural (a bare `mixins` module) is not named by a reading either.
+  const short = new Set(groupNames.filter((name) => !excluded.has(name.toLowerCase())).flatMap(shortKeys));
   return new Set(words.filter((word) => (keys.has(word) || short.has(readName(word))) && !excluded.has(word)));
 }
 

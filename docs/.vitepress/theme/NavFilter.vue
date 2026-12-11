@@ -7,7 +7,7 @@
 // Pagefind full-text search.
 import { useData, useRouter, withBase } from "vitepress";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { API_ROOT } from "../../../src/site-routes";
+import { API_DOCS_ROOT } from "../../../src/site-routes";
 import { apiSidebarAsset, loadApiSidebar } from "./api-sidebar";
 import { explorerPreview, explorerView } from "./explorer-preview";
 import FilterSettings from "./FilterSettings.vue";
@@ -147,25 +147,8 @@ watch(query, (value) => {
 // as a promise (not a boolean) so the Enter handler can await it: a fast
 // typist can press Enter before the fetch resolves. A failed load clears the
 // promise so a later focus or Enter retries; when the index is absent,
-// Enter-to-jump stays inert.
+// Enter opens no symbol (a module's Overview still works).
 let loadPromise: Promise<void> | undefined;
-let stemsPromise: Promise<void> | undefined;
-function loadStems(): Promise<void> {
-  if (!stemsPromise) {
-    const asset = apiSidebarAsset(theme.value.apiSidebarAsset ?? "");
-    stemsPromise = asset
-      ? loadApiSidebar(withBase(asset), "skeleton").then(
-          (nodes) => {
-            stems.value = moduleStems(nodes);
-          },
-          () => {
-            stemsPromise = undefined;
-          },
-        )
-      : Promise.resolve();
-  }
-  return stemsPromise;
-}
 function load(): Promise<void> {
   void loadStems();
   if (!loadPromise) {
@@ -186,10 +169,30 @@ function load(): Promise<void> {
   return loadPromise;
 }
 
+// The sidebar skeleton, for the module stems Enter's module rule reads. A failed load clears the promise so a later
+// focus or Enter retries; while it is absent, Enter keeps the symbol rule.
+let stemsPromise: Promise<void> | undefined;
+function loadStems(): Promise<void> {
+  if (!stemsPromise) {
+    const asset = apiSidebarAsset(theme.value.apiSidebarAsset ?? "");
+    stemsPromise = asset
+      ? loadApiSidebar(withBase(asset), "skeleton").then(
+          (nodes) => {
+            stems.value = moduleStems(nodes);
+          },
+          () => {
+            stemsPromise = undefined;
+          },
+        )
+      : Promise.resolve();
+  }
+  return stemsPromise;
+}
+
 // Outside the Related view, a text that is one module's name opens its Overview; any other text the best-ranked symbol.
 function enterTarget(text: string) {
   if (relatedOpen.value) return relatedEnterTarget.value;
-  return moduleEnterTarget(text, stems.value, API_ROOT) ?? filterSymbols(symbols.value, text, 1)[0];
+  return moduleEnterTarget(text, stems.value, API_DOCS_ROOT) ?? filterSymbols(symbols.value, text, 1)[0];
 }
 
 const best = computed(() => (isFilterActive(query.value) ? enterTarget(query.value) : undefined));
@@ -215,9 +218,9 @@ function focusInput() {
   inputEl.value?.focus();
 }
 
-// Enter jumps to the best-ranked symbol for the query as typed at press time:
-// capture the query synchronously, await the (possibly still in-flight) index
-// load, then rank. If the user kept typing while the index loaded, the captured
+// Enter opens the module Overview or the best-ranked symbol for the query as typed
+// at press time: capture the query synchronously, await the (possibly still
+// in-flight) index and skeleton loads, then pick. If the user kept typing while the index loaded, the captured
 // query is stale — drop the navigation rather than jump somewhere wrong.
 //
 // The jump clears the box and holds focus on the input while the page loads. After navigation, focus returns to the

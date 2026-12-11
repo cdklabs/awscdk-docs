@@ -14,7 +14,7 @@ const STEMS = [
   '@aws-cdk_aws-codestar-alpha',
   'constructs',
 ];
-const target = (text: string) => moduleEnterTarget(text, STEMS, '/v2/');
+const target = (text: string) => moduleEnterTarget(text, STEMS, '/v2/docs/');
 
 describe("Enter opens a module's Overview", () => {
   test('s3, aws-s3 and aws_s3 open the aws_s3 Overview', () => {
@@ -44,7 +44,7 @@ describe("Enter opens a module's Overview", () => {
     expect(target('s3_asset')).toBeUndefined();
     expect(target('aws')).toBeUndefined();
     // Two modules with one short name: neither.
-    expect(moduleEnterTarget('s3', [...STEMS, '@aws-cdk_aws-s3'], '/v2/')).toBeUndefined();
+    expect(moduleEnterTarget('s3', [...STEMS, '@aws-cdk_aws-s3'], '/v2/docs/')).toBeUndefined();
   });
 
   test('the stems come from every section of the skeleton', () => {

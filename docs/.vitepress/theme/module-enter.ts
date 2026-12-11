@@ -60,9 +60,10 @@ export function moduleStems(nodes: readonly ApiSidebarNode[]): string[] {
 
 /**
  * The module Overview Enter opens for this filter text: when the text is one word whose reading (`readName`) is the
- * short name of exactly one module. Otherwise none, and Enter keeps its symbol rule.
+ * short name of exactly one module. Otherwise none, and Enter keeps its symbol rule. `docsPrefix` is the prefix of
+ * every generated page (`API_DOCS_ROOT`).
  */
-export function moduleEnterTarget(text: string, stems: readonly string[], docsRoot: string): ModuleTarget | undefined {
+export function moduleEnterTarget(text: string, stems: readonly string[], docsPrefix: string): ModuleTarget | undefined {
   const words = filterWords(text);
   if (words.length !== 1) return undefined;
   const wanted = readName(words[0]);
@@ -74,5 +75,5 @@ export function moduleEnterTarget(text: string, stems: readonly string[], docsRo
   }
   if (found.size !== 1) return undefined;
   const [hit] = found.values();
-  return { name: `${hit.name} Overview`, link: `${docsRoot}docs/${hit.stem}-readme` };
+  return { name: `${hit.name} Overview`, link: `${docsPrefix}${hit.stem}-readme` };
 }
