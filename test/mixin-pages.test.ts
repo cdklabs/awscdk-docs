@@ -6,6 +6,7 @@ import * as spec from '@jsii/spec';
 import { buildTypeIndex, TypeIndex } from '../src/docgen/constructs.js';
 import { generateDocs, loadAssembly as loadCachedAssembly } from '../src/docgen/index.js';
 import {
+  buildMixinClassification,
   buildMixinClassIndex,
   buildMixinIndex,
   collectMethods,
@@ -33,8 +34,9 @@ describe('mixin detection', () => {
     mixins = buildMixinIndex(index);
   });
 
-  test('only types whose closure contains the IMixin marker are mixins', () => {
-    expect(mixins.has('constructs.IMixin')).toBe(true);
+  test('the IMixin marker is an interface, not a mixin', () => {
+    // Mixins implement it, as constructs implement IConstruct.
+    expect(mixins.has('constructs.IMixin')).toBe(false);
   });
 
   test('behavioral interfaces implemented by classes are NOT mixins', () => {
@@ -57,7 +59,7 @@ describe('mixin detection', () => {
     // aws-cdk-lib.Mixin implements constructs.IMixin directly; concrete
     // mixins like BucketVersioning extend Mixin, so they must be listed
     // as IMixin implementors through the base-class chain.
-    const implementors = mixins.get('constructs.IMixin')!;
+    const implementors = buildMixinClassification(index).implementors.get('constructs.IMixin')!;
     expect(implementors).toContain('aws-cdk-lib.Mixin');
     expect(implementors).toContain('aws-cdk-lib.aws_s3.mixins.BucketVersioning');
   });
@@ -80,7 +82,7 @@ describe('mixin detection', () => {
     expect(detected).toEqual(expect.arrayContaining(known));
 
     // A class is a mixin when its base implements the marker; the implementor index computes that separately.
-    const implementors = new Set(mixins.get('constructs.IMixin')!);
+    const implementors = new Set(buildMixinClassification(index).implementors.get('constructs.IMixin')!);
     const expected = [...implementors].filter((fqn) => {
       const type = index.get(fqn)!.type;
       return spec.isClassType(type) && type.base !== undefined && implementors.has(type.base);
@@ -299,10 +301,11 @@ describe('mixin page generation', () => {
     expect(page).not.toContain('class="header-tag"');
   });
 
-  test('mixin page has a kind chip, breadcrumb, methods, and implementors', () => {
+  test('the IMixin page has an Interface chip, breadcrumb, methods, and implementors', () => {
     const page = readFileSync(join(outDir, 'docs', 'constructs.IMixin.md'), 'utf-8');
     expect(page).toMatch(/^# <span data-pagefind-weight="10">IMixin<\/span> \{#/m);
-    expect(page).toContain('<span class="type-chip type-chip-kind api-badge-mixin">Mixin</span>');
+    expect(page).toContain('<span class="type-chip type-chip-kind api-badge-interface">Interface</span>');
+    expect(page).not.toContain('api-badge-mixin');
     // The breadcrumb carries what a metadata table would
     expect(page).toContain('<a href="/v2/docs/constructs-readme.html">constructs</a><span class="breadcrumb-dot">.</span><wbr><strong>IMixin</strong>');
     expect(page).not.toContain('| **Module** |');
@@ -321,7 +324,7 @@ describe('mixin page generation', () => {
     expect(page).toContain('<a class="chain-item" href="/v2/docs/aws-cdk-lib.Mixin.html">Mixin</a>');
   });
 
-  test('a mixin page lists the members that take it and the members that return it', () => {
+  test('the IMixin page lists the members that take it and the members that return it', () => {
     // IConstruct.with(mixin) takes an IMixin and Shims.asMixin returns one, so both usage rows render here too.
     // The entry names the interface that declares `with`, not every class that reimplements it.
     const page = readFileSync(join(outDir, 'docs', 'constructs.IMixin.md'), 'utf-8');
@@ -329,7 +332,7 @@ describe('mixin page generation', () => {
       /id="used-as-argument-in"[\s\S]*?<a class="chain-item" href="\/v2\/docs\/constructs\.IConstruct\.html#with">IConstruct\.<wbr>with<\/a>/,
     );
     expect(page).toMatch(
-      /id="returned-by"[\s\S]*?<a class="chain-item" href="\/v2\/docs\/aws-cdk-lib\.Shims\.html#asmixin">Shims\.<wbr>asMixin<\/a>/,
+      /id="obtainable-from"[\s\S]*?<a class="chain-item" href="\/v2\/docs\/aws-cdk-lib\.Shims\.html#asmixin">Shims\.<wbr>asMixin<\/a>/,
     );
   });
 
@@ -380,10 +383,6 @@ describe('mixin page generation', () => {
     );
     expect(page).toContain('<span class="type-chip type-chip-kind api-badge-mixin">Mixin</span>');
     expect(page).not.toContain('>Class<');
-    // Same badge COLOR as an interface mixin's page, or the sidebar's
-    // Mixins group renders one kind as two differently-colored badges.
-    const ifacePage = readFileSync(join(outDir, 'docs', 'constructs.IMixin.md'), 'utf-8');
-    expect(ifacePage).toContain('<span class="type-chip type-chip-kind api-badge-mixin">Mixin</span>');
     // Still the class template, not the interface-shaped mixin page.
     expect(page).not.toContain('implemented by');
 
@@ -395,7 +394,7 @@ describe('mixin page generation', () => {
 
   test('type lists link mixins with Mixin kind and structs with Struct kind', () => {
     const constructsPage = readFileSync(join(outDir, 'docs', 'constructs-readme.md'), 'utf-8');
-    expect(constructsPage).toContain('[<code>IMixin</code>](/v2/docs/constructs.IMixin) <span class="type-kind">Mixin</span>');
+    expect(constructsPage).toContain('[<code>IMixin</code>](/v2/docs/constructs.IMixin) <span class="type-kind">Interface</span>');
     const s3Page = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3-readme.md'), 'utf-8');
     expect(s3Page).toContain('(/v2/docs/aws-cdk-lib.aws_s3.IBucket) <span class="type-kind">Interface</span>');
     expect(s3Page).toContain('(/v2/docs/aws-cdk-lib.aws_s3.BucketProps) <span class="type-kind">Struct</span>');

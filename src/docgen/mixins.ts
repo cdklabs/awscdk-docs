@@ -213,6 +213,9 @@ export function buildMixinIndex(index: TypeIndex, context?: MixinRuleContext): M
     if (!isMixin(fqn)) {
       continue; // ordinary behavioral interfaces (IBucket, IRole, ...) are not mixins
     }
+    if (markers.has(fqn)) {
+      continue; // the marker that mixins implement is an interface, as IConstruct is not a construct
+    }
     mixins.set(fqn, [...classes].sort());
   }
   return mixins;
