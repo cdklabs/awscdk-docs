@@ -35,7 +35,8 @@ line started at y = 204 or y = 220.
 
 ## Consequences
 
-- With no push the drawer and the rail start at x = 0 and the drawer is full width below 600px, as before.
+- With no push the drawer and the rail start at x = 0 and, below 600px with the Explorer preview on, the drawer is
+  full width, as before (with it off, the window less 64px).
 - Under a push of N px the drawer and the rail start at x = N. Below 600px with the Explorer preview on the drawer is
   the window width less N wide and its close button stays inside the window.
 - Below 960px the content starts 16px higher below 768px and 32px higher from 768px, on every page with the strip.
