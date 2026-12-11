@@ -123,12 +123,23 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
     });
     await page.locator('.copy-markdown[data-ready]').waitFor();
     await page.locator('.VPLocalNav button.menu').click();
-    await page.waitForTimeout(1000);
-    const edges = await page.evaluate(() => ({
-      drawer: document.querySelector('.VPSidebar')!.getBoundingClientRect().left,
-      rail: document.querySelector('.ExplorerRail')!.getBoundingClientRect().left,
-      transform: getComputedStyle(document.querySelector('.VPSidebar')!).transform,
-    }));
+    // Freeze the slide 1s in, so a slow runner samples the same point.
+    const edges = await page.evaluate(async () => {
+      const drawer = document.querySelector('.VPSidebar')!;
+      let slide: Animation | undefined;
+      for (let frame = 0; frame < 60 && !slide; frame++) {
+        slide = drawer.getAnimations().find((a) => (a as CSSTransition).transitionProperty === 'transform');
+        if (!slide) await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      if (!slide) throw new Error('the drawer has no transform transition');
+      slide.pause();
+      slide.currentTime = 1000;
+      return {
+        drawer: drawer.getBoundingClientRect().left,
+        rail: document.querySelector('.ExplorerRail')!.getBoundingClientRect().left,
+        transform: getComputedStyle(drawer).transform,
+      };
+    });
     // Still sliding: the drawer has not reached the push yet.
     expect(edges.transform).not.toBe('none');
     expect(edges.drawer).toBeLessThan(24);
