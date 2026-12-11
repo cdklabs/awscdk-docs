@@ -448,9 +448,12 @@
   border-radius: 2px;
 }
 
-/* The Related view's line has no gap between its buttons, so `Show all` sets its own 12px. */
-.related-line .filter-status-show-all {
-  margin-left: 12px;
+/* The Related view's line with its two buttons lays them out like the status line: 12px apart. */
+.related-line:has(.filter-status-show-all) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
 }
 
 /* The end line after the last group: more results in Packages. */
@@ -462,7 +465,13 @@
 }
 
 @media (max-width: 959px) {
-  /* 44px touch areas around the two text buttons. */
+  /* When the two buttons of a line wrap, 24px between the rows keeps each touch area off the other button. */
+  .filter-status-line,
+  .related-line:has(.filter-status-show-all) {
+    row-gap: 24px;
+  }
+
+  /* 44px touch areas around the status line's and end line's text buttons. */
   .filter-status-hidden::before,
   .filter-end-line-button::before {
     content: "";

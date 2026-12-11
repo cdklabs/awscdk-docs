@@ -165,6 +165,9 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
           const button = document.querySelector('.VPSidebar .filter-settings-button')!.getBoundingClientRect();
           const show = [...document.querySelectorAll('.filter-status-line button')].find((el) => el.textContent?.trim() === 'Show all')!;
           const r = show.getBoundingClientRect();
+          const count = [...document.querySelectorAll('.filter-status-line button')]
+            .find((el) => /hidden by settings$/.test(el.textContent?.trim() ?? ''))!;
+          const c = count.getBoundingClientRect();
           const owner = (x: number, y: number) => {
             const el = document.elementFromPoint(x, y);
             if (el?.closest('.filter-settings-button')) return 'settings';
@@ -173,10 +176,11 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
           return {
             settingsBottom: owner(button.left + button.width / 2, button.bottom - 1),
             showAllBelow: owner(r.left + r.width / 2, r.bottom + 11),
+            countBottom: document.elementFromPoint(c.left + 8, c.bottom - 1)?.closest('button') === count ? 'count' : 'other',
           };
         });
         await expect(showAll).toBeVisible();
-        expect(hits).toEqual({ settingsBottom: 'settings', showAllBelow: 'show all' });
+        expect(hits).toEqual({ settingsBottom: 'settings', showAllBelow: 'show all', countBottom: 'count' });
       }
       await filter.fill('construct');
       await expect(page.getByRole('button', { name: /^\d+ more results? in Packages$/ })).toBeVisible({ timeout: 20_000 });

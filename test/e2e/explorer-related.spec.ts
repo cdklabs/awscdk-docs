@@ -550,6 +550,23 @@ test.describe('explorer related view below 960px', () => {
     await expect(page.locator('.explorer-view-name')).toBeVisible();
   }
 
+  test('in the drawer Show all keeps the count button its own box and moves focus to Filter settings', async ({ page }) => {
+    await open(page, L1_ONLY_PAGE, { constructs: 'l2' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const count = line(page).getByRole('button', { name: '2 hidden by settings' });
+    const showAll = line(page).getByRole('button', { name: 'Show all', exact: true });
+    await expect(showAll).toBeVisible();
+    // A tap on the count button's lower edge opens the menu; Show all's touch area does not cover it.
+    const owner = await count.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.left + 8, r.bottom - 1)?.closest('button') === el;
+    });
+    expect(owner).toBe(true);
+    await showAll.click();
+    await expect(line(page).getByRole('button')).toHaveCount(0);
+    await expect(page.locator('.VPSidebar .filter-settings-button')).toBeFocused();
+  });
+
   test('the name row reads Related, and the drawer rail lists Related after Packages with 44px hit areas', async ({
     page,
   }) => {
