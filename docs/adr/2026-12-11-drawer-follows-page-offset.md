@@ -21,7 +21,9 @@ line started at y = 204 or y = 220.
 - **The drawer and the rail follow the page below 960px too.** In `page-offset.css`, below 960px `.VPSidebar` and,
   in the open drawer, `.ExplorerRail` take `left: anchor(left)` with `position-anchor: --page-left`, the same rule
   they take from 960px. The closed drawer keeps VitePress's transform and is the rail's containing block, so there
-  the rail keeps `left: 0` inside the drawer and slides out with it.
+  the rail keeps `left: 0` inside the drawer and slides out with it. In the open drawer the rail's rule is
+  `anchor(left, 0px)`: while the drawer still slides in it is transformed, the anchor cannot apply, and the fallback
+  keeps the rail at the drawer's left edge.
   Below 600px, with the Explorer preview on, the drawer runs from that edge to the window's right edge
   (`right: 0; width: auto`) instead of being `100vw` wide. From 600px it is at most 368px wide. The rules stay inside
   `@supports (left: anchor(left))`, so browsers without anchor positioning keep the window-based drawer. The closed
@@ -31,12 +33,13 @@ line started at y = 204 or y = 220.
   room less 64px wide, at most VitePress's 320px (368px with the rail), and keeps the backdrop strip beside it. With no
   push its width is unchanged. Below 600px with the preview on it runs to the window's right edge instead.
 - **16px under the Focus mode strip below 960px.** `focus-mode.css` sets the strip's bottom margin to 16px below
-  960px (mobile first: 16px in the base and 768px rules, 48px from 960px), so with Focus mode off the first content line starts at y = 188 at every width from 375px to 959px.
+  960px (mobile first: 16px in the base and 768px rules, 48px from 960px), so with Focus mode off the first content
+  line starts at y = 188 at every width from 375px to 959px.
 
 ## Consequences
 
 - With no push the drawer and the rail start at x = 0 and, below 600px with the Explorer preview on, the drawer is
-  full width, as before (with it off, the window less 64px).
+  full width, as before (with it off, the window less 64px, at most 320px).
 - Under a push of N px the drawer and the rail start at x = N. Below 600px with the Explorer preview on the drawer is
   the window width less N wide and its close button stays inside the window.
 - Below 960px the content starts 16px higher below 768px and 32px higher from 768px, on every page with the strip.
