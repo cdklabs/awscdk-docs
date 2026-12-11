@@ -320,7 +320,8 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Each label stays in the button as its accessible name, clipped to one pixel. From 960px a tooltip shows the name
-   (ExplorerRail.vue); in the drawer, where a touch screen has no hover, the row above the list does. */
+   (ExplorerRail.vue), and below 960px in focus mode while the drawer is closed; in the open drawer, where a touch
+   screen has no hover, the row above the list does. */
 .explorer-rail-label {
   position: absolute;
   width: 1px;
@@ -407,8 +408,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   outline-offset: -1px;
 }
 
-/* Shown only while it is open, and only from 960px: the drawer below that names the view above the list and shows no
-   tooltip, also when the window narrows under an open one. */
+/* Shown only while it is open. From 960px, and below that only by the focus mode rule after this one: the open drawer
+   names the view above the list and shows no tooltip, also when the window narrows under an open one. */
 @media (min-width: 960px) {
   .explorer-rail-tooltip:popover-open {
     display: block;
@@ -551,6 +552,15 @@ html[data-explorer-preview="on"] .favorites-empty {
     .member-line
     > .lang-variant {
     white-space: normal;
+  }
+
+  /* A type name in the inheritance chain is one word too, and `ApplicationSignalsIntegration` is 195px. Its row lets
+     a name break anywhere, but the link inside it only breaks a word that would otherwise overflow, which does not
+     shrink the chain's flex box below the word. */
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"])
+    .inheritance-chain
+    a.chain-item {
+    overflow-wrap: anywhere;
   }
 
   html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .member-list .member-default {

@@ -31,6 +31,15 @@ function carryListAcross(phone: boolean): void {
       if (kept.isConnected && isDrawerOpen()) kept.focus({ preventScroll: true });
     });
   } else if (isDrawerOpen()) {
+    // The drawer's close button has no box from 600px. Focus on it moves to the selected view button here, before
+    // the drawer closes, whatever order the width listeners run in: the close button's own listener hands focus
+    // over only while the drawer is still open.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.matches('.explorer-close')) {
+      document
+        .querySelector<HTMLElement>('.ExplorerRail .explorer-rail-button.selected')
+        ?.focus({ preventScroll: true });
+    }
     closeDrawer();
     setExplorerCollapsed('off');
   }

@@ -35,9 +35,10 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   `aria-expanded`. In focus mode from 600px the list is a column, not the drawer, and the rail works there as it
   does from 960px.
 - **Names.** Each button keeps its name as its accessible name, clipped to one pixel, as on desktop. Hover tooltips
-  keep their rule (from 960px only). A touch screen cannot hover, so a 44px row at the top of the list column names
-  the selected view: Services, Framework, Packages or Related, 13px, weight 700, in the navigation text color, with
-  8px under it (`ExplorerViewName.vue`). The Favorites view has its own heading, `Favorites (N)`, which names it,
+  keep their rule (from 960px only). In focus mode the closed drawer's rail shows them too
+  ([focus mode below 960px](./2026-12-11-focus-mode-on-phones.md)). A touch screen cannot hover, so a 44px row at
+  the top of the list column names the selected view: Services, Framework, Packages or Related, 13px, weight 700,
+  in the navigation text color, with 8px under it (`ExplorerViewName.vue`). The Favorites view has its own heading, `Favorites (N)`, which names it,
   so the row is left out there. Like that heading the row is an `<h2>`, so a screen reader that moves by heading
   finds the list's name in every view.
 - **Widths.** The list column starts 16px right of the rail, at x = 64px, with a 16px gutter at the right edge. From
