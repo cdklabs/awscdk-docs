@@ -8,6 +8,8 @@
 
 .filter-settings-button {
   position: relative;
+  /* Below 960px the status line's touch areas reach 12px up into this row; the button keeps its own box. */
+  z-index: 1;
   flex: none;
   display: flex;
   align-items: center;

@@ -157,6 +157,27 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       await filter.fill('queue');
       await expect(page.getByRole('button', { name: /^\d+ hidden by settings$/ })).toBeVisible({ timeout: 20_000 });
       await scan('with the status line');
+      // In the drawer the status line's 44px touch areas reach 12px up into the filter row. The Filter settings
+      // button keeps its whole box, and Show all keeps its touch area below it and to the side of the button.
+      if (viewport.width < 960) {
+        const showAll = page.locator('.filter-status-line').getByRole('button', { name: 'Show all', exact: true });
+        const hits = await page.evaluate(() => {
+          const button = document.querySelector('.VPSidebar .filter-settings-button')!.getBoundingClientRect();
+          const show = [...document.querySelectorAll('.filter-status-line button')].find((el) => el.textContent?.trim() === 'Show all')!;
+          const r = show.getBoundingClientRect();
+          const owner = (x: number, y: number) => {
+            const el = document.elementFromPoint(x, y);
+            if (el?.closest('.filter-settings-button')) return 'settings';
+            return el?.closest('button') === show ? 'show all' : 'other';
+          };
+          return {
+            settingsBottom: owner(button.left + button.width / 2, button.bottom - 1),
+            showAllBelow: owner(r.left + r.width / 2, r.bottom + 11),
+          };
+        });
+        await expect(showAll).toBeVisible();
+        expect(hits).toEqual({ settingsBottom: 'settings', showAllBelow: 'show all' });
+      }
       await filter.fill('construct');
       await expect(page.getByRole('button', { name: /^\d+ more results? in Packages$/ })).toBeVisible({ timeout: 20_000 });
       await scan('with the end line');
