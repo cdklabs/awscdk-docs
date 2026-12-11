@@ -143,6 +143,13 @@ describe('the Related view tree', () => {
     expect(view.hidden).toBe(1960);
   });
 
+  test('a too-many line is content, so the settings hide all only when it is gone too', () => {
+    const only: RelatedPage = { name: 'CfnResource', namespace: 'aws-cdk-lib', extendedByCount: { lsn: 1946, csn: 10, ldn: 4 } };
+    const view = relatedViewTree(only, settings());
+    expect([view.shown, view.hidden, view.allHidden]).toEqual([0, 4, 0]);
+    expect(relatedViewTree(only, settings({ constructs: 'l2' })).allHidden).toBe(1960);
+  });
+
   test('a long Extended by list starts every Type hierarchy sub-heading closed, as any group over 12 rows does', () => {
     const base: RelatedPage = {
       name: 'Resource',
