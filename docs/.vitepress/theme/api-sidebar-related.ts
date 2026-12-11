@@ -1,6 +1,6 @@
 // The Explorer's Related view: the types related to the page a reader is on, as the tree the sidebar renders.
 // Framework-free (no Vue, no DOM, no fetch), so the tests read it in plain Node.
-import { levelRank, type ApiSidebarNode } from './api-sidebar';
+import { compareRowText, levelRank, type ApiSidebarNode } from './api-sidebar';
 import { filterWords } from './explorer-filter-results';
 import { keepsFact, keepsRow, type FilterSettings } from './explorer-filter-rules';
 import { isFilterActive } from './sidebar-filter';
@@ -47,7 +47,7 @@ interface SubHeading {
  */
 function byLevel(rows: readonly RelatedRow[]): RelatedRow[] {
   return [...rows].sort(
-    (a, b) => levelRank(a) - levelRank(b) || a.text.localeCompare(b.text, undefined, { sensitivity: 'base' }),
+    (a, b) => levelRank(a) - levelRank(b) || compareRowText(a.text, b.text),
   );
 }
 

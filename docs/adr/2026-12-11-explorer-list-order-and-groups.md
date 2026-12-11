@@ -31,8 +31,8 @@ further right than the same rows elsewhere.
   free for the ancestors the current page opens. `Related to <Name>` has the key `related:view`, so its fold holds on
   every page. Locate current page unfolds the headings around the page's row for the session, leaving the stored fold as
   it is. A package heading folded while pinned scrolls back under the header. While filtering, a heading fold lasts for
-  the filter session, as a fold row's does. Below 960px a heading button is a 44px touch target, as every control in the
-  drawer is.
+  the filter session, as a fold row's does. A part or package heading's vertical padding is on its button, so the whole
+  28px or 32px row folds. Below 960px a heading button is a 44px touch target, as every control in the drawer is.
 - **`Others` becomes four groups.** Wherever a list shows the generated `Others` kind group, the Explorer lists it as
   `Enums`, `Structs` (structs and CloudFormation property types), `Interfaces` and `Classes`, in that order after
   `Mixins`, `Facades`, `Traits` and `Events`. A `Type index` row goes to the last of these groups that has rows. The

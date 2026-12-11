@@ -392,7 +392,11 @@ describe('mixin page generation', () => {
     expect(duration).not.toContain('>Mixin<');
   });
 
-  test('type lists link mixins with Mixin kind and structs with Struct kind', () => {
+  test('type lists label mixins Mixin, the IMixin marker Interface, and structs Struct', () => {
+    const lambdaMixinsPage = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_lambda.mixins-readme.md'), 'utf-8');
+    expect(lambdaMixinsPage).toContain(
+      '(/v2/docs/aws-cdk-lib.aws_lambda.mixins.FunctionRuntimeConfig) <span class="type-kind">Mixin</span>',
+    );
     const constructsPage = readFileSync(join(outDir, 'docs', 'constructs-readme.md'), 'utf-8');
     expect(constructsPage).toContain('[<code>IMixin</code>](/v2/docs/constructs.IMixin) <span class="type-kind">Interface</span>');
     const s3Page = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3-readme.md'), 'utf-8');

@@ -666,9 +666,12 @@ export function byLevelThenText(rows: readonly ApiSidebarNode[]): ApiSidebarNode
   return [...rows].sort((a, b) => levelRank(a) - levelRank(b) || compareRowText(a.label ?? a.text, b.label ?? b.text));
 }
 
+/** One shared collator: `localeCompare` with options builds a new one per call, which sorts of large lists pay for. */
+const rowCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
+
 /** Case-insensitive A to Z, the order the generated Services section already uses. */
-function compareRowText(a: string, b: string): number {
-  return a.localeCompare(b, undefined, { sensitivity: 'base' });
+export function compareRowText(a: string, b: string): number {
+  return rowCollator.compare(a, b);
 }
 
 /** The page id of a generated link: its last path segment, less a readme's `-readme` suffix. */

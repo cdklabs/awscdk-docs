@@ -274,7 +274,7 @@ const tree = computed(() => {
 });
 // The style whose open set and stores the showing tree uses. The Services
 // view keys its services at the root (`S3`), the Framework view its libraries
-// (`AWS CDK Library` › `Core`), the Packages view its packages (`aws-cdk-lib` ›
+// (`AWS CDK Library` › `Modules` › `Core`), the Packages view its packages (`aws-cdk-lib` ›
 // `Modules` › `aws_s3`), the Related view its groups (`related:works`,
 // `related:works:Lambda`) and the preview-off tree keys them under `Framework`
 // and `Services`, so all five live in the service style's store without a
@@ -876,7 +876,7 @@ function initStyle(style: NavStyle) {
   const live = style === "package" ? groupKeys(styleTree) : retainedGroupKeys(styleTree, stored);
   // The service store also holds the Services view's keys (a service at the
   // root, its parts and their kind groups under it), the Framework view's (its
-  // libraries at the root, `AWS CDK Library` › `Core`) and the Packages view's
+  // libraries at the root, `AWS CDK Library` › `Modules` › `Core`) and the Packages view's
   // (its packages at the root, `aws-cdk-lib` › `Modules` › `aws_s3`), which the
   // preview-off tree does not have.
   if (style === "service") {

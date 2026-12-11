@@ -343,6 +343,18 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
         await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
         await audit(page, `the top of the Packages view in ${mode} mode`, true);
+        // A folded part and a folded package heading: their lists are gone, the buttons and headings stay.
+        const modules = lib.locator('.api-sidebar-part[data-part="Modules"] .api-sidebar-part-title > button').first();
+        await modules.click();
+        await expect(modules).toHaveAttribute('aria-expanded', 'false');
+        const constructsPkg = list.locator('.api-sidebar-package[data-package="constructs"]');
+        const pkgToggle = constructsPkg.getByRole('heading', { level: 2 }).getByRole('button');
+        await pkgToggle.click();
+        await expect(pkgToggle).toHaveAttribute('aria-expanded', 'false');
+        await audit(page, `the Packages view with a part and a package heading folded in ${mode} mode`, true);
+        await pkgToggle.click();
+        await modules.click();
+        await expect(modules).toHaveAttribute('aria-expanded', 'true');
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('queuepolicy');
         await expect(lib.getByRole('button', { name: /^aws_sqs, \d+ match/ })).toBeVisible();
         await audit(page, `the filtered Packages view in ${mode} mode`, true);

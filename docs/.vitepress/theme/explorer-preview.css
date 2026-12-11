@@ -704,12 +704,24 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   align-self: flex-start;
 }
 
+/* A part or package title's vertical padding is on its fold button, so the whole 28px or 32px row folds. */
+.api-sidebar-part-title > .api-sidebar-heading-toggle {
+  padding-top: 8px;
+  padding-bottom: 4px;
+}
+
+.api-sidebar-package-title > .api-sidebar-heading-toggle {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
 /* In the drawer below 960px every control is a 44px touch target (responsive.css); a heading's fold button is too,
-   with its caret and text centered in it. A part or package title gives up its own vertical padding, so its row is
-   44px. */
+   with its caret and text centered in it and no vertical padding, so a part or package row is 44px. */
 @media (max-width: 959px) {
   .VPSidebar .api-sidebar-heading-toggle {
     min-height: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
     align-items: center;
   }
 
@@ -717,11 +729,6 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
     align-self: center;
   }
 
-  .VPSidebar .api-sidebar-part-title,
-  .VPSidebar .api-sidebar-package-title {
-    padding-top: 0;
-    padding-bottom: 0;
-  }
 }
 
 /* The part title's line box is 16px, the library and package titles' 20px. */
@@ -742,12 +749,12 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
 
 /* Part sub-headings (Modules, Constructs, Types): fold buttons; their left edge is the indent of their depth
    (14px at the default density). The count follows the name at the regular weight. 8 + 16 + 4 = 28px, the height
-   of a row. */
+   of a row, from the fold button's padding. */
 .api-sidebar-part-title {
   display: flex;
   align-items: baseline;
   margin: 0;
-  padding: 8px 4px 4px;
+  padding: 0 4px;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent));
   font-size: 12px;
   font-weight: 700;
@@ -882,7 +889,8 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   box-sizing: border-box;
   min-height: 32px;
   margin: 0;
-  padding: 6px 4px;
+  /* The 6px above and below the name is the fold button's. */
+  padding: 0 4px;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
   background-color: var(--vp-sidebar-bg-color);
   font-family: var(--vp-font-family-base);

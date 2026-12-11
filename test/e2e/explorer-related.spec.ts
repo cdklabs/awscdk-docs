@@ -577,11 +577,12 @@ test.describe('explorer related view below 960px', () => {
     }
   });
 
-  test('rows and fold rows are at least 44px tall, and selecting a type closes the drawer', async ({ page }) => {
+  test('rows, fold rows and heading buttons are at least 44px tall, and selecting a type closes the drawer', async ({ page }) => {
     await openDrawer(page);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
+    await expect(list(page).locator('.api-sidebar-heading-toggle')).not.toHaveCount(0);
     const heights = await list(page)
-      .locator('.api-sidebar-group, .api-sidebar-link')
+      .locator('.api-sidebar-group, .api-sidebar-link, .api-sidebar-heading-toggle')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
     expect(heights.length).toBeGreaterThan(10);
     for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
