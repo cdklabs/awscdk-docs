@@ -75,7 +75,8 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
 - The drawer's rail needs 245px of height, and 237px below 400px of viewport height, where the divider keeps 4px
   above and below. That fits a 1280x1024 screen at 400% zoom (320x256). On a 1920x1080 screen at 500% zoom
   (384x216) the rail scrolls, as the desktop rail does below 358px, and a focused button scrolls into view.
-  *Superseded: with Close Explorer the drawer's rail needs 302px, and 294px below 400px of height
+  *Superseded: with Close Explorer the drawer's rail needs 302px, and 294px below 400px of height. At 320x256 the
+  five views still fit, and the rail scrolls to reach Close Explorer
   ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)).*
 - Removing the preview also deletes `ApiLocalNav.vue` with its alias in `config.mts`, `ExplorerViewName.vue` with
   its slot in `index.ts`, and `glyph-compass`.

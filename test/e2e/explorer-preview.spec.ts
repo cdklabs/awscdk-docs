@@ -4100,6 +4100,8 @@ test.describe('explorer rail on a short viewport', () => {
     test(`at ${viewport.width}x${viewport.height} all five view buttons fit without scrolling`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await showRail(page, viewport.width);
+      // Opening the drawer focused Close Explorer at the bottom; start from the top.
+      await rail(page).evaluate((el) => (el.scrollTop = 0));
       // The bottom group's button comes after the views and may sit below the fold.
       const buttons = rail(page).locator('.explorer-rail-button[data-view]');
       await expect(buttons).toHaveCount(5);
@@ -4108,6 +4110,7 @@ test.describe('explorer rail on a short viewport', () => {
         // A button is 40px with a 44px hit area, in the drawer as on desktop.
         const reach = await button.evaluate((el) => -2 * Number.parseFloat(getComputedStyle(el, '::after').top) || 0);
         expect(box.height + reach).toBeGreaterThanOrEqual(44);
+        expect(box.y).toBeGreaterThanOrEqual(0);
         expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       }
     });

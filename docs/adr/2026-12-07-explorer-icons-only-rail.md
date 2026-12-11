@@ -77,7 +77,8 @@ page width, and a touch screen has no hover to show a name another way. *Superse
   the same. The hover tooltip needs a device that can hover (`(hover: hover) and (pointer: fine)`), so a tap
   on a touch screen shows none. The focus tooltip needs only 960px of width: `:focus-visible` holds for a key
   press and not for a tap, so a keyboard on a touch-first device still gets the name. The drawer never shows
-  either.
+  either. *Superseded for Close Explorer — see [close button in the rail](./2026-12-11-explorer-close-in-rail.md):
+  no row names it, so it shows its tooltip below 960px, on hover with a fine pointer and on keyboard focus.*
 - **Placed once.** The tooltip's place comes from its button's box at the moment it shows. Focusing a
   button that was scrolled away scrolls it into view first, so its tooltip sits beside it. A scroll of the
   rail or a resize of the window while a tooltip shows does not move it; the next hover or focus places it
