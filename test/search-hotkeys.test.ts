@@ -102,6 +102,7 @@ describe('search hotkeys in the page', () => {
   let dom: ReturnType<typeof installFakeDocument>;
   let windowListeners: Listener[];
   let windowCapture: (boolean | undefined)[];
+  let documentCapture: (boolean | undefined)[];
   let button: FakeElement;
   let clicks: number;
 
@@ -111,8 +112,16 @@ describe('search hotkeys in the page', () => {
     button = el('button', 'nav-search-btn-wait');
     (button as FakeElement & { click(): void }).click = () => void clicks++;
     dom.body.append(button);
-    (globals.document as Record<string, unknown>).getElementById = (id: string) =>
-      dom.html.querySelector(`[data-id-${id}]`);
+    const doc = globals.document as Record<string, unknown>;
+    doc.getElementById = (id: string) => dom.html.querySelector(`[data-id-${id}]`);
+    const listen = doc.addEventListener as (type: string, listener: unknown) => void;
+    documentCapture = [];
+    doc.addEventListener = (type: string, listener: unknown, options?: { capture?: boolean }) => {
+      if (type === 'keydown') {
+        documentCapture.push(options?.capture);
+      }
+      listen(type, listener);
+    };
     windowListeners = [];
     windowCapture = [];
     // Only keydown listeners are kept, so one registered for another event never runs in press().
@@ -130,12 +139,14 @@ describe('search hotkeys in the page', () => {
 
   /** Run every keydown listener, window first as the capture phase does, and say if the default was prevented. */
   function press(overrides: Partial<HotkeyEvent> = {}): boolean {
-    let prevented = false;
-    const event = { ...keydown(overrides), preventDefault: () => void (prevented = true) };
+    const event: HotkeyEvent & { preventDefault(): void } = {
+      ...keydown(overrides),
+      preventDefault: () => void (event.defaultPrevented = true),
+    };
     for (const listener of [...windowListeners, ...(dom.listeners.get('keydown') ?? [])]) {
       (listener as Listener)(event);
     }
-    return prevented;
+    return event.defaultPrevented;
   }
 
   /** Mount the plugin's open dialog, with its query input. */
@@ -174,6 +185,12 @@ describe('search hotkeys in the page', () => {
     expect(clicks).toBe(0);
   });
 
+  test('a slash another listener already handled is left alone', () => {
+    installSearchHotkeys();
+    press({ defaultPrevented: true });
+    expect(clicks).toBe(0);
+  });
+
   test('a slash does nothing when the plugin has no button yet', () => {
     dom.body.replaceChildren();
     installSearchHotkeys();
@@ -183,6 +200,8 @@ describe('search hotkeys in the page', () => {
 
   test('Escape has its default prevented only while the dialog is open and not fading out', () => {
     installSearchHotkeys();
+    // The Escape guard listens in the capture phase, the slash handler in the bubble phase.
+    expect(documentCapture).toEqual([true, undefined]);
     expect(press({ key: 'Escape' })).toBe(false);
     const dialog = openDialog();
     expect(press({ key: 'Escape' })).toBe(true);
