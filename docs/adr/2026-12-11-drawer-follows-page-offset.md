@@ -23,12 +23,13 @@ line started at y = 204 or y = 220.
   they take from 960px. The closed drawer keeps VitePress's transform and is the rail's containing block, so there
   the rail keeps `left: 0` inside the drawer and slides out with it.
   Below 600px, with the Explorer preview on, the drawer runs from that edge to the window's right edge
-  (`right: 0; width: auto`) instead of being `100vw` wide. From 600px it keeps its 368px width. The rules stay inside
+  (`right: 0; width: auto`) instead of being `100vw` wide. From 600px it is at most 368px wide. The rules stay inside
   `@supports (left: anchor(left))`, so browsers without anchor positioning keep the window-based drawer. The closed
-  drawer keeps its slide-out transform and stays hidden.
-- **The preview-off drawer stays in the window.** With the Explorer preview off the drawer is VitePress's
-  (`calc(100vw - 64px)`, at most 320px). Below 960px it takes `right: 64px; width: auto`, so under a push it is the
-  room less 64px wide, at most 320px, and keeps the backdrop strip beside it. With no push its width is unchanged.
+  drawer keeps its slide-out transform and VitePress's `opacity: 0`, and takes `pointer-events: none`: under a push
+  its slid-out box overlaps the window by the push, and it must not take taps there.
+- **The drawer stays in the window.** Below 960px it takes `right: 64px; width: auto`, so under a push it is the
+  room less 64px wide, at most VitePress's 320px (368px with the rail), and keeps the backdrop strip beside it. With no
+  push its width is unchanged. Below 600px with the preview on it runs to the window's right edge instead.
 - **16px under the Focus mode strip below 960px.** `focus-mode.css` sets the strip's bottom margin to 16px below
   960px, so the first content line starts at y = 188 at every width from 375px to 959px.
 
@@ -41,5 +42,4 @@ line started at y = 204 or y = 220.
 - `test/e2e/drawer-page-offset.spec.ts` checks the drawer and rail boxes under `margin-left` and `width` pushes, the
   rail inside a drawer closed under a push, the preview-off drawer's right edge, and the space under the strip on a
   type page, a README page, the overview and the skills page.
-- Not covered: pushes with `html { transform: … }`, and the 600-959px drawer under a push that leaves less than 368px
-  beside the panel, where the drawer runs past the window's right edge.
+- Not covered: pushes with `html { transform: … }`.

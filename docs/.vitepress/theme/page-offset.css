@@ -41,11 +41,18 @@
       left: anchor(left);
     }
 
-    /* With the preview off the drawer is VitePress's: the window less 64px, at most 320px. Under a push it ends
-       64px from the window's right edge, so it stays in the window and keeps the backdrop strip beside it. */
-    html:not([data-explorer-preview="on"]) .Layout .VPSidebar.VPSidebar {
+    /* The drawer ends at least 64px from the window's right edge, so under a push it stays in the window and keeps
+       the backdrop strip beside it; with no push its width is VitePress's `100vw - 64px` under the same cap (320px,
+       or 368px with the rail). Below 600px the preview-on rule below runs it to the right edge instead. */
+    .Layout .VPSidebar.VPSidebar {
       right: 64px;
       width: auto;
+    }
+
+    /* VitePress hides the closed drawer with `opacity: 0` alone. Under a push its slid-out box overlaps the window
+       by the push, so it takes no taps or clicks there. */
+    .Layout .VPSidebar.VPSidebar:not(.open) {
+      pointer-events: none;
     }
   }
 
