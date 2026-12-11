@@ -208,6 +208,9 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
     expect(box.right).toBeGreaterThan(12);
     const inDrawer = await page.evaluate(() => !!document.elementFromPoint(12, 400)?.closest('.VPSidebar'));
     expect(inDrawer).toBe(false);
+    // Guards from before this change: the closed drawer stays hidden and its rail out of the tab order.
+    await expect(sidebar(page)).toHaveCSS('opacity', '0');
+    await expect(rail(page)).toHaveCSS('visibility', 'hidden');
   });
 
   test('with the preview off and no push at 375px the drawer is the window less 64px', async ({ page }) => {
@@ -219,13 +222,5 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
     await page.locator('.VPLocalNav button.menu').click();
     await expect.poll(async () => (await boxOf(sidebar(page))).x).toBe(0);
     expect((await boxOf(sidebar(page))).width).toBe(311);
-  });
-
-  test('a closed drawer under a 24px push at 375px is hidden and its rail is out of the tab order', async ({ page }) => {
-    await open(page, 375);
-    await page.addStyleTag({ content: 'html { margin-left: 24px; }' });
-    await expect(sidebar(page)).not.toHaveClass(/\bopen\b/);
-    await expect(sidebar(page)).toHaveCSS('opacity', '0');
-    await expect(rail(page)).toHaveCSS('visibility', 'hidden');
   });
 });
