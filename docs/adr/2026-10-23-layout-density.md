@@ -219,8 +219,7 @@ Added with the density picker step. The decisions above stand.
   21.4px line), with the text centered; a module link's name and count keep a
   20px line, so it stays 44px at every level. The padding goes through the
   token because the nesting guide cancels it with negative margins and stays
-  unbroken. The preview's caret
-  hides its text with `font-size: 0` and sizes its box from
+  unbroken. The preview's caret sizes its box from
   `calc(var(--density-sidebar-font) * var(--density-sidebar-line))`; the
   grouped Favorites carets pin it to their rows' fixed 20px line instead. The
   preview-off sidebar keeps the 1.4 line and the values above.

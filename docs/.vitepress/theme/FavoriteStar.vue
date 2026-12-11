@@ -10,6 +10,7 @@
 <script setup lang="ts">
 import { onContentUpdated, useData, useRoute } from "vitepress";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import starSvg from "lucide-static/icons/star.svg?raw";
 import { favoritesStore, pagePathFrom } from "./favorites";
 
 const route = useRoute();
@@ -81,9 +82,7 @@ function toggle(): void {
         :title="hoverText"
         @click="toggle"
       >
-        <span class="favorite-star-icon" aria-hidden="true">{{
-          starred ? "★" : "☆"
-        }}</span>
+        <span class="favorite-star-icon" aria-hidden="true" v-html="starSvg"></span>
       </button>
     </span>
   </Teleport>

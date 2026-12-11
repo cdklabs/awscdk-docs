@@ -49,8 +49,8 @@ our custom layer:
   would not bind. The type page's linking stability chip reaches the target
   through a positioned overlay instead of its own box, so the chip keeps the
   painted height it shares with the kind chip beside it. The type page's action
-  pills (Copy Markdown, its ▾ and the star) keep their 32px painted box and
-  reach 44px tall through the same kind of overlay; ▾ and the star are 32px
+  pills (Copy Markdown, its options button and the star) keep their 32px painted box and
+  reach 44px tall through the same kind of overlay; the options button and the star are 32px
   wide (see the [type page header ADR](./2026-11-26-type-page-header-chip-row.md)).
   *Later: the star and the Copy Markdown split button have no 44x44px box of
   their own any more. Every page with the page frame has them as those pills in

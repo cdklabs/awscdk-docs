@@ -1569,16 +1569,29 @@ test.describe('explorer preview Services view', () => {
   const serviceRow = (page: Page, name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
   const locate = (page: Page) => page.locator('button.sidebar-jump-current');
 
+  test('with the preview off, a row caret is the same Lucide chevron, with no text glyph', async ({ page }) => {
+    await open(page, {});
+    const caret = page.locator('.VPSidebar .api-sidebar-group .api-sidebar-caret').first();
+    await expect(caret).toBeVisible();
+    await expect(caret).toHaveText('');
+    const mark = await caret.evaluate((el) => {
+      const before = getComputedStyle(el, '::before');
+      return { mask: before.maskImage, width: before.width, height: before.height };
+    });
+    expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
+    expect([mark.width, mark.height]).toEqual(['16px', '16px']);
+  });
+
   test('a row caret is the Lucide chevron in a 16px box, with no text glyph painted', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     const caret = serviceRow(page, 'SQS').locator('.api-sidebar-caret');
     const mark = await caret.evaluate((el) => {
       const before = getComputedStyle(el, '::before');
-      return { mask: before.maskImage, width: before.width, height: before.height, font: getComputedStyle(el).fontSize };
+      return { mask: before.maskImage, width: before.width, height: before.height };
     });
     expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
     expect([mark.width, mark.height]).toEqual(['16px', '16px']);
-    expect(mark.font).toBe('0px');
+    await expect(caret).toHaveText('');
     // The caret box is the row's first 20px line, so the chevron centers on it (4px padding + 10px). Both boxes are
     // read in one evaluation: the load-time reveal scrolls the list, so two reads can land on different frames.
     const { rowTop, caretCenter } = await caret.evaluate((el) => {

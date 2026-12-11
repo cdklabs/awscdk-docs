@@ -180,7 +180,7 @@ onUnmounted(() => {
         @click="toggleMenu"
         @keydown.escape.prevent="closeMenu(true)"
       >
-        <span aria-hidden="true">▾</span>
+        <span class="glyph glyph-menu-open copy-markdown-caret" aria-hidden="true" />
       </button>
     </div>
     <div
@@ -201,7 +201,7 @@ onUnmounted(() => {
         @click="closeMenu(true)"
       >
         <span
-          >View as Markdown<span aria-hidden="true"> ↗</span
+          >View as Markdown<span class="glyph glyph-external copy-markdown-external" aria-hidden="true"></span
           ><span class="copy-markdown-sr-only"> (opens in a new tab)</span></span
         >
       </a>
@@ -278,6 +278,19 @@ onUnmounted(() => {
   height: 0;
   overflow: hidden;
   visibility: hidden;
+}
+
+.copy-markdown-caret {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+.copy-markdown-external {
+  width: 14px;
+  height: 14px;
+  margin-left: 3px;
+  vertical-align: -2px;
 }
 
 .copy-markdown-main:hover,

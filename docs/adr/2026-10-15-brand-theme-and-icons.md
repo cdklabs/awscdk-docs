@@ -166,13 +166,14 @@ visual review.
 
 Monochrome stroke glyphs in the chrome (theme, code, link, settings, clear,
 locate, back-to-top, density, API, favorites, Services, Framework and Packages controls, the
-Favorites reorder arrows and drag grip, the Filter settings button, the navigation filter's search icon, and the Explorer preview's disclosure caret) render as
+Favorites reorder arrows and drag grip, the Favorites remove, add-group, check, back and submenu marks, the Copy
+Markdown menu caret and new-tab arrow, the Filter settings button, the navigation filter's search icon, and the
+sidebar disclosure caret) render as
 CSS `mask-image`, not inline SVG. An empty `aria-hidden` span
 with class `.glyph .glyph-<name>` carries the mask; `background-color:
 currentColor` paints it, so each glyph follows the theme. The disclosure caret
-does not use the span: in the preview it is a `::before` mask declared in
-`glyphs.css` on the caret element, drawn over the `›` that the preview-off
-sidebar still shows (hidden in the preview with `font-size: 0`). The Filter
+does not use the span: it is a `::before` mask declared in `glyphs.css` on the
+empty caret element, with or without the Explorer preview. The Filter
 settings check mark is another pseudo-element mask, declared with its checkbox
 in `filter-settings.css`.
 `glyphs.css` declares
@@ -185,8 +186,12 @@ once with the CSS instead of riding inline on every one of the tens of
 thousands of pages, so there is no runtime fetch and no copied library
 geometry. As with the home page icons, a library release that redraws a glyph
 in use is accepted as shipped. A mask uses the image's alpha
-only, so a glyph needing more than one color cannot be a mask and would return
-to inline SVG. The landing-page Lucide icons (page content) and VitePress's own
+only, so a glyph needing more than one color, or a filled shape the icon only
+outlines, cannot be a mask and returns to inline SVG. The page's favorite star
+is that case: `FavoriteStar.vue` imports lucide's own `star.svg` as raw markup
+and renders it inline, and the starred state fills it with `currentColor` in
+CSS. The star renders only after hydration, so it adds no markup to the served
+pages. The landing-page Lucide icons (page content) and VitePress's own
 search-button glyph stay inline.
 
 The site ships no source maps. The theme bundle has no debugging audience and a
