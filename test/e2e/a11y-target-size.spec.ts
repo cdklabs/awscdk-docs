@@ -160,7 +160,7 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       // In the drawer the status line's 44px touch areas reach 12px up into the filter row. The Filter settings
       // button keeps its whole box, and Show all keeps its touch area below it and to the side of the button.
       if (viewport.width < 960) {
-        const showAll = page.locator('.filter-status-line').getByRole('button', { name: 'Show all', exact: true });
+        const showAll = page.locator('.filter-status-line').getByRole('button', { name: 'Show all hidden matches', exact: true });
         const hits = await page.evaluate(() => {
           const button = document.querySelector('.VPSidebar .filter-settings-button')!.getBoundingClientRect();
           const show = [...document.querySelectorAll('.filter-status-line button')].find((el) => el.textContent?.trim() === 'Show all')!;

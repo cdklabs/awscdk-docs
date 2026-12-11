@@ -288,7 +288,7 @@ test.describe('ranked filter results', () => {
     // The defaults hide helper types (BucketProps and the like) among the matches.
     const hidden = status(page).getByRole('button', { name: /^\d+ hidden by settings$/ });
     await expect(hidden).toBeVisible({ timeout: 20_000 });
-    const showAll = status(page).getByRole('button', { name: 'Show all', exact: true });
+    const showAll = status(page).getByRole('button', { name: 'Show all hidden matches', exact: true });
     await expect(showAll).toBeVisible();
     // The two links sit 12px apart.
     const [first, second] = await Promise.all([hidden.boundingBox(), showAll.boundingBox()]);

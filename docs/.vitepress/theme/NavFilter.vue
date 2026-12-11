@@ -305,8 +305,14 @@ function onKeydown(e: KeyboardEvent) {
           <button type="button" class="filter-status-hidden" @click="openFilterSettings(true)">
             {{ resultStatus.hidden }} hidden by settings
           </button>
-          <!-- Turns on every setting that hides one of the matches, and no other. -->
-          <button type="button" class="filter-status-hidden" @click="showAllHidden(resultStatus.hiddenFacts, $event)">
+          <!-- Turns on every setting that hides one of the matches, and no other. The name adds "hidden matches" so it
+               differs from the menu's Show all radio. -->
+          <button
+            type="button"
+            class="filter-status-hidden filter-status-show-all"
+            aria-label="Show all hidden matches"
+            @click="showAllHidden(resultStatus.hiddenFacts, $event)"
+          >
             Show all
           </button>
         </template>
