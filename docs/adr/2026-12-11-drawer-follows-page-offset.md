@@ -25,8 +25,9 @@ line started at y = 204 or y = 220.
   `anchor(left, 0px)`: while the drawer still slides in it is transformed, the anchor cannot apply, and the fallback
   keeps the rail at the drawer's left edge.
   Below 600px, with the Explorer preview on, the drawer runs from that edge to the window's right edge
-  (`right: 0; width: auto`) instead of being `100vw` wide. From 600px it is at most 368px wide. The rules stay inside
-  `@supports (left: anchor(left))`, so browsers without anchor positioning keep the window-based drawer. The closed
+  (`right: 0; width: auto`) instead of being `100vw` wide. From 600px it is at most 368px wide with the rail, 320px
+  without. The rules stay inside `@supports (left: anchor(left))`, so browsers without anchor positioning keep the
+  window-based drawer. The closed
   drawer keeps its slide-out transform and VitePress's `opacity: 0`, and takes `pointer-events: none`: under a push
   its slid-out box overlaps the window by the push, and it must not take taps there.
 - **The drawer stays in the window.** Below 960px it takes `right: 64px; width: auto`, so under a push it is the
