@@ -3587,8 +3587,10 @@ test.describe('explorer preview Packages view', () => {
     const lib = pkg(page, 'aws-cdk-lib');
     await scrollSidebarToTop(page);
     await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
-    // The row after Core, whose own rows land with the same chunk.
-    const first = lib.locator('.api-sidebar-part[data-part="Modules"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group').nth(1);
+    // A module row a few rows down. When the own rows land, the loading line goes and the Overview takes its place,
+    // which is shorter, so the sidebar is scrolled a little first: the correction can then scroll back up.
+    const first = lib.locator('.api-sidebar-part[data-part="Modules"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group').nth(4);
+    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 40));
     await first.focus();
     // Focus may scroll the row into view; read its place once that has settled.
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
