@@ -101,6 +101,7 @@ describe('search hotkeys in the page', () => {
   const globals = globalThis as Record<string, unknown>;
   let dom: ReturnType<typeof installFakeDocument>;
   let windowListeners: Listener[];
+  let windowCapture: (boolean | undefined)[];
   let button: FakeElement;
   let clicks: number;
 
@@ -113,7 +114,14 @@ describe('search hotkeys in the page', () => {
     (globals.document as Record<string, unknown>).getElementById = (id: string) =>
       dom.html.querySelector(`[data-id-${id}]`);
     windowListeners = [];
-    globals.addEventListener = (_type: string, listener: Listener) => void windowListeners.push(listener);
+    windowCapture = [];
+    // Only keydown listeners are kept, so one registered for another event never runs in press().
+    globals.addEventListener = (type: string, listener: Listener, options?: { capture?: boolean }) => {
+      if (type === 'keydown') {
+        windowListeners.push(listener);
+        windowCapture.push(options?.capture);
+      }
+    };
   });
   afterEach(() => {
     dom.uninstall();
@@ -184,6 +192,8 @@ describe('search hotkeys in the page', () => {
 
   test('Cmd+K and Ctrl+K have their default prevented without clicking the button', () => {
     installSearchHotkeys();
+    // In the capture phase on window, so it runs before the plugin's own window listener.
+    expect(windowCapture).toEqual([true]);
     expect(press({ key: 'k', metaKey: true })).toBe(true);
     expect(press({ key: 'k', ctrlKey: true })).toBe(true);
     expect(press({ key: 'k', ctrlKey: true, shiftKey: true })).toBe(false);
