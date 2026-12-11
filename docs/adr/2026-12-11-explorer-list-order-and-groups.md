@@ -24,8 +24,9 @@ further right than the same rows elsewhere.
   match decides only which group comes first. Lists with a meaning order keep it: Framework `Core`'s four groups,
   Related's `Same resource`, `Extends` and `Implements`, and Favorites.
 - **Every group heading folds.** A part heading, a library heading of Framework (and `Related to <Name>`) and a package
-  heading of Packages are one button each, with the fold rows' 16px caret at the left edge, `aria-expanded`, and the
-  count at the right edge inside its accessible name (`Types, 12 types`). A package heading stays an `<h2>` around its
+  heading of Packages are one button each, with the fold rows' 16px caret at the left edge, `aria-expanded`, and its
+  count inside its accessible name (`Types, 12 types`): after the name on a part heading, at the right edge on a
+  package heading. A package heading stays an `<h2>` around its
   button. Headings start open. A fold is remembered in the service style's store under the heading's fold key
   (`headingFoldKey`, the heading's key plus a suffix), held while the heading is folded, so the heading's own key stays
   free for the ancestors the current page opens. `Related to <Name>` has the key `related:view`, so its fold holds on

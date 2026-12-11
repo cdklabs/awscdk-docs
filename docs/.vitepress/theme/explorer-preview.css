@@ -789,7 +789,7 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
 }
 
 /*
- * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is not a control and never pins: the
+ * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is a fold button and never pins: the
  * name in the text color, the package id under it at 13px in the quieter ink. The first heading sits
  * 4px under the header block, the second 16px under the rows before it.
  */
@@ -812,9 +812,13 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
 
 /* A retry in the failure line moves focus to the title's fold button, so the reader lands on the heading of the list
    that is loading or just arrived; when the browser scrolls the button into view, it stays below the sticky header.
-   The button's focus ring is the heading toggle's. */
+   The header block paints over anything above the button, so its focus ring is inset. */
 .api-sidebar-library-title > .api-sidebar-heading-toggle {
   scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
+}
+
+.api-sidebar-library-title > .api-sidebar-heading-toggle:focus-visible {
+  outline-offset: -2px;
 }
 
 .api-sidebar-library + .api-sidebar-library > .api-sidebar-library-title {
@@ -868,10 +872,10 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
 }
 
 /*
- * Packages view. A package heading is not a control: the package id in bold, the count at the right,
+ * Packages view. A package heading is an `<h2>` around a fold button: the package id in bold, the count at the right,
  * pinned under the header block while its package scrolls (its `<li>` is the containing block, so the next heading
  * pushes it out). A long id wraps and the heading grows; the count stays on the first line. 8px separate one package
- * from the next. Below 960px it keeps this size, since it is no drawer row.
+ * from the next. Below 960px its button is a 44px drawer row.
  */
 .api-sidebar-package + .api-sidebar-package {
   margin-top: 8px;

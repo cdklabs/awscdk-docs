@@ -66,6 +66,11 @@ test('a library heading and a package heading fold their lists', async ({ page }
   const libToggle = lib.locator('.api-sidebar-library-title > button');
   await expect(libToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(lib.getByRole('list', { name: /Constructs library/ })).toBeVisible();
+  // Scrolled into view under the header block, which paints over anything above it: the focus ring is inset.
+  await page.keyboard.press('Shift');
+  await libToggle.focus();
+  expect(await libToggle.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+  expect(await libToggle.evaluate((el) => getComputedStyle(el).outlineOffset)).toBe('-2px');
   await libToggle.click();
   await expect(libToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(lib.getByRole('list', { name: /Constructs library/ })).toHaveCount(0);
