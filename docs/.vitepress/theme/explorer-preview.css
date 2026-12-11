@@ -700,17 +700,10 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 /* A construct row without a level tag keeps the tag's space (22px minimum tag width plus its 6px gap), so every
-   name in the Constructs list starts at the same x. In the Framework view the same holds for a part's own rows
-   (Core's groups mix tagged constructs with untagged types); rows nested deeper, in a kind group, have no tagged
-   neighbor and keep their indent. The filtered list is one flat list of rows with and without tags, so there
-   every untagged row keeps the space too. */
+   name in the Constructs list starts at the same x. Any other row without a tag, such as a type in one of
+   Framework Core's groups, starts at the row's own left edge, as a row in a kind group does. The filtered list is
+   one flat list of rows with and without tags, so there every untagged row keeps the space too. */
 .api-sidebar-part[data-part="Constructs"] .api-sidebar-link > .api-sidebar-name:first-child,
-.framework-view
-  .api-sidebar-part
-  > .api-sidebar-list
-  > .api-sidebar-item
-  > .api-sidebar-link
-  > .api-sidebar-name:first-child,
 .list-view.filtering .api-sidebar-link > .api-sidebar-name:first-child {
   margin-left: 28px;
 }
