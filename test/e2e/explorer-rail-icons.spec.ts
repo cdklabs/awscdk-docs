@@ -482,7 +482,7 @@ test.describe('explorer rail from 960px on a touch screen', () => {
 test.describe('explorer rail below 960px', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the drawer rail has the desktop 40px icon buttons, names them only to assistive tech, and shows no tooltip', async ({
+  test('the drawer rail has the desktop 40px icon buttons, names them only to assistive tech, and its view buttons show no tooltip', async ({
     page,
   }) => {
     await open(page);

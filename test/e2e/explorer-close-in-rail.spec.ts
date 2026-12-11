@@ -121,6 +121,22 @@ test.describe('Close Explorer in the drawer rail below 960px', () => {
       await page.mouse.move(width - 10, 300);
       await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
     });
+
+    test(`at ${width}px a click on Close Explorer as the pointer reaches it shows no tooltip later`, async ({ page }) => {
+      await open(page, width);
+      await openDrawer(page);
+      // Chromium reports the pointer leaving as soon as the drawer starts to slide away. A browser that waits for
+      // the pointer to move reports nothing, so the click itself has to end the hover: no leave reaches the button.
+      await page.evaluate(() => {
+        window.addEventListener('pointerleave', (event) => event.stopImmediatePropagation(), { capture: true });
+      });
+      await closeButton(page).hover();
+      await closeButton(page).click();
+      await expect(drawer(page)).not.toHaveClass(/\bopen\b/);
+      // Longer than the 400ms a hover waits before its tooltip shows.
+      await page.waitForTimeout(700);
+      await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
+    });
   }
 
   for (const width of [375, 600]) {

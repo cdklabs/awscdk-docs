@@ -173,6 +173,15 @@ function onButtonBlur(event: FocusEvent): void {
   hideTip(tipOf(event.currentTarget as HTMLElement));
 }
 
+// A click on Close Explorer slides the drawer away under the pointer, with no pointer event to end a hover. A hover
+// still waiting would open the tooltip over the page a moment later, and an open one would stay.
+function onClose(): void {
+  clearTimeout(tipTimer);
+  endSlideWait?.();
+  if (closeButton.value) hideTip(tipOf(closeButton.value));
+  close();
+}
+
 onMounted(() => {
   mounted.value = true;
   narrow.value = Boolean(narrowQuery?.matches);
@@ -241,7 +250,7 @@ onBeforeUnmount(() => {
           type="button"
           class="explorer-rail-button explorer-rail-close"
           aria-controls="VPSidebarNav"
-          @click="close"
+          @click="onClose"
           @pointerenter="onButtonEnter"
           @pointerleave="onButtonLeave"
           @focus="onButtonFocus"

@@ -72,7 +72,9 @@ page width, and a touch screen has no hover to show a name another way. *Superse
   Popover API at all shows no tooltip: the CSS shows the element only while it matches `:popover-open`,
   and the component leaves an element without `showPopover` alone. The buttons keep their names.
 - **Not below 960px.** The same CSS rule applies from 960px only, so a tooltip that is open when the window
-  narrows is not shown in the drawer's range.
+  narrows is not shown in the drawer's range. *Superseded for Close Explorer — see
+  [close button in the rail](./2026-12-11-explorer-close-in-rail.md): that button has its box below 960px only,
+  so its tooltip shows there and never from 960px.*
 - **Not announced, not on a tap.** The tooltip is `aria-hidden`: the button's accessible name already says
   the same. The hover tooltip needs a device that can hover (`(hover: hover) and (pointer: fine)`), so a tap
   on a touch screen shows none. The focus tooltip needs only 960px of width: `:focus-visible` holds for a key
@@ -90,7 +92,7 @@ page width, and a touch screen has no hover to show a name another way. *Superse
   scrolls below that. The step that shrinks the buttons to 46px below 400px of height now applies to the
   drawer only. *Superseded for the heights — see [rail order](./2026-12-07-explorer-rail-order.md): with
   the divider under Favorites the desktop rail needs 258px, or 250px below 400px of height, and fits down
-  to 314px.* *Superseded again — see [Related view](./2026-12-08-explorer-related-view.md): with five views the desktop rail needs 302px, or 294px below 400px of height, and fits down to 358px.* *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the 46px step is gone; the drawer shows the 40px buttons and needs 245px, or 237px below 400px of height.*
+  to 314px.* *Superseded again — see [Related view](./2026-12-08-explorer-related-view.md): with five views the desktop rail needs 302px, or 294px below 400px of height, and fits down to 358px.* *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the 46px step is gone; the drawer shows the 40px buttons and needs 245px, or 237px below 400px of height.* *Superseded again for the drawer — see [close button in the rail](./2026-12-11-explorer-close-in-rail.md): with Close Explorer in the bottom group the drawer rail needs 302px, or 294px below 400px of height.*
 - **Rejected.** A setting to show the labels: one more control for a choice the tooltip covers. `title`
   attributes, for the reason above. Showing the tooltip in the drawer, where the labels are there and
   nothing hovers. Dismissal rules of the page's own: an Escape listener at the window that kept the key from

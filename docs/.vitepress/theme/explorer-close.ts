@@ -16,25 +16,19 @@ function drawer(): HTMLElement | null {
   return document.querySelector<HTMLElement>(".VPSidebar");
 }
 
-// Focus for a control of the drawer. A rail button is focused without scrolling the drawer: while the drawer slides
-// in, its transform makes it the fixed rail's containing block, so the rail sits where the list is scrolled to and
-// the browser would scroll the list to the top to reach it. Only the rail scrolls, when it is too short for the
-// button. Any other control already in view is focused without scrolling, since the browser would otherwise scroll
-// the list to clear the header's scroll padding; one that has scrolled away is scrolled back into view.
-function focusInView(control: HTMLElement | null | undefined): void {
-  if (!control) return;
-  const rail = control.closest<HTMLElement>(".ExplorerRail");
-  if (rail) {
-    control.focus({ preventScroll: true });
-    const top = control.getBoundingClientRect().top - rail.getBoundingClientRect().top + rail.scrollTop;
-    const bottom = top + control.offsetHeight;
-    // The rail's 8px padding at either end stays in view with the button.
-    if (top - 8 < rail.scrollTop) rail.scrollTop = top - 8;
-    else if (bottom + 8 > rail.scrollTop + rail.clientHeight) rail.scrollTop = bottom + 8 - rail.clientHeight;
-    return;
-  }
-  const box = control.getBoundingClientRect();
-  control.focus({ preventScroll: box.top >= 0 && box.bottom <= window.innerHeight });
+// Focus for a rail button, without scrolling the drawer: while the drawer slides in, its transform makes it the
+// fixed rail's containing block, so the rail sits where the list is scrolled to and the browser would scroll the
+// list to the top to reach it. Only the rail scrolls, when it is too short for the button.
+function focusRailButton(button: HTMLElement | null | undefined): void {
+  if (!button) return;
+  button.focus({ preventScroll: true });
+  const rail = button.closest<HTMLElement>(".ExplorerRail");
+  if (!rail) return;
+  const top = button.getBoundingClientRect().top - rail.getBoundingClientRect().top + rail.scrollTop;
+  const bottom = top + button.offsetHeight;
+  // The rail's 8px padding at either end stays in view with the button.
+  if (top - 8 < rail.scrollTop) rail.scrollTop = top - 8;
+  else if (bottom + 8 > rail.scrollTop + rail.clientHeight) rail.scrollTop = bottom + 8 - rail.clientHeight;
 }
 
 // The first or the last control of the drawer that Tab reaches. The list can hold thousands of rows, so the last
@@ -113,7 +107,7 @@ export function useExplorerClose(
   }
 
   function focusButton(): void {
-    focusInView(button.value);
+    focusRailButton(button.value);
   }
 
   // The browser may drop focus from the hidden button before the media query reports, so `held` remembers that the
@@ -143,7 +137,7 @@ export function useExplorerClose(
     if (event.matches || !drawer()?.classList.contains("open")) return;
     const active = document.activeElement;
     if (active !== button.value && !(held && (!active || active === document.body))) return;
-    focusInView(document.querySelector<HTMLElement>(".ExplorerRail .explorer-rail-button.selected"));
+    focusRailButton(document.querySelector<HTMLElement>(".ExplorerRail .explorer-rail-button.selected"));
   }
 
   // Below 600px Tab stays in the drawer. The drawer and its `<nav>` take focus without being Tab stops (VitePress
@@ -166,7 +160,8 @@ export function useExplorerClose(
       const after = last.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING;
       if (active !== last && !after) return;
       event.preventDefault();
-      focusInView(first);
+      // The drawer's first control is a rail button: the rail comes first in the drawer.
+      focusRailButton(first);
     }
   }
 
