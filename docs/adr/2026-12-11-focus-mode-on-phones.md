@@ -61,9 +61,10 @@ scrim, and the whole of a 375px window.
 - **Turning focus mode on and off.** Turning it on while the drawer is open closes the drawer, so no scrim and no
   scroll lock are left over the new layout. Turning it off puts the sidebar back as the closed drawer at once,
   without the drawer's slide, so a hidden list does not flash by.
-- **One rule for the layout.** `explorer-list-mode.ts` says whether the list is a column: from 960px, or in focus
-  mode from 600px. The rail, the local bar's button, the filter's refocus after Enter and the Favorites view's Undo
-  shortcut and Reorder mode read that one value.
+- **One rule for the layout.** `explorer-list-mode.ts` says whether the list is a column: from 960px, or with the
+  Explorer preview on in focus mode from 600px. The rail, the local bar's button, the filter's refocus after Enter
+  and the Favorites view's Undo shortcut and Reorder mode read that one value. With the preview off, focus mode
+  leaves the drawer below 960px as it is, and the value says so.
 - **Member rows beside the list.** With the list shown the text is 184px wide at 600px and stays under 244px up to
   659px, narrower than on a phone. The phone layout of the member rows keys on the window and stops at 641px, so
   beside the shown column the rows take it at every width up to 959px: each line stacks and its language spellings

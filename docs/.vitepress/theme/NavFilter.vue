@@ -184,10 +184,9 @@ function onClear() {
 // Refocus the input only where the list is a column beside the page: from 960px, and with the Explorer preview on in
 // focus mode from 600px (`listIsColumn`, explorer-list-mode.ts). Where it is the drawer, VitePress closes it on
 // navigation but it stays in the tab order (opacity and transform only), so focus would land on a control the reader
-// cannot see. With the preview off, focus mode leaves the drawer as it is.
+// cannot see.
 function focusInput() {
-  const column = explorerPreview.value === "on" ? listIsColumn.value : window.matchMedia?.("(min-width: 960px)").matches !== false;
-  if (!column) {
+  if (!listIsColumn.value) {
     return;
   }
   inputEl.value?.focus();

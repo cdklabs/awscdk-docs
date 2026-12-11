@@ -12,8 +12,13 @@ import { focusMode } from './focus-mode';
 const below960 = ref(false);
 const below600 = ref(false);
 
-/** Whether the list is a column beside the page. SSR-safe default: the desktop layout. */
-export const listIsColumn = computed(() => !below960.value || (focusMode.value && !below600.value));
+/**
+ * Whether the list is a column beside the page: from 960px, or with the Explorer preview on in focus mode from 600px.
+ * With the preview off, focus mode leaves the drawer below 960px as it is. SSR-safe default: the desktop layout.
+ */
+export const listIsColumn = computed(
+  () => !below960.value || (focusMode.value && explorerPreview.value === 'on' && !below600.value),
+);
 
 // In focus mode a list that is shown stays shown when the window crosses 600px (a phone turned on its side): the
 // column becomes the open drawer and the open drawer becomes the column.
