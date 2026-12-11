@@ -13,7 +13,6 @@ import ApiSidebar from "./ApiSidebar.vue";
 import { initCodeTheme } from "./code-theme";
 import CopyMarkdown from "./CopyMarkdown.vue";
 import { applyFoldoutsAfterNavigation, initDensity } from "./density";
-import ExplorerCloseButton from "./ExplorerCloseButton.vue";
 import ExplorerPreviewPicker from "./ExplorerPreviewPicker.vue";
 import ExplorerRail from "./ExplorerRail.vue";
 import ExplorerViewName from "./ExplorerViewName.vue";
@@ -84,7 +83,6 @@ const theme: Theme = {
       // view's name (below 960px); all three render nothing while the preview is off.
       "sidebar-nav-before": () => [
         h("div", { class: "sidebar-header" }, [
-          h(ExplorerCloseButton),
           h(ExplorerRail),
           h(ExplorerViewName),
           h(NavFilter, null, { "status-actions": () => h(JumpToCurrent) }),
