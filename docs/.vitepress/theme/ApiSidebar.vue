@@ -41,7 +41,13 @@ import { pageHref } from "./page-href";
 import { activeLanguage, initLanguageState } from "./language-state";
 import { initNavStyle, navStyle, styleStorageKey, type NavStyle } from "./nav-style";
 import { explorerPreview, explorerView, setExplorerView } from "./explorer-preview";
-import { filterResultStatus, filterSettings, initFilterSettings, openFilterSettings } from "./explorer-filter-settings";
+import {
+  filterResultStatus,
+  filterSettings,
+  initFilterSettings,
+  openFilterSettings,
+  showAllHidden,
+} from "./explorer-filter-settings";
 import { filterWords, moreResults } from "./explorer-filter-results";
 import { sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
 import { jumpToCurrentRequest, jumpToCurrentSwitchNote, SHOWN_IN_PACKAGES } from "./sidebar-jump";
@@ -583,8 +589,14 @@ const relatedFiltered = computed(() => (filtering.value ? relatedResult.value : 
 watch(
   [rankedList, morePackageResults, filterChunksSettled, relatedFiltered],
   ([ranked, more, settled, related]) => {
-    if (related) filterResultStatus.value = { shown: related.shown, hidden: related.hidden, more: 0, settled: true };
-    else filterResultStatus.value = ranked ? { shown: ranked.shown, hidden: ranked.hidden, more, settled } : undefined;
+    if (related) {
+      const { shown, hidden, hiddenFacts } = related;
+      filterResultStatus.value = { shown, hidden, hiddenFacts, more: 0, settled: true };
+    } else {
+      filterResultStatus.value = ranked
+        ? { shown: ranked.shown, hidden: ranked.hidden, hiddenFacts: ranked.hiddenFacts, more, settled }
+        : undefined;
+    }
   },
   { immediate: true },
 );
@@ -1319,10 +1331,11 @@ watch(activePath, (next, prev) => {
       </ul>
     </nav>
     <!-- The Related view's one line in place of its rows: nothing related to the type, no type on the page, the
-         rows still loading or not loaded, or every row hidden by the Filter settings, which the button opens. A
-         status line like `No matching entries`, so it takes that line's style. It is one element that stays
-         mounted while the view is open and changes only its words, so each change is announced and a retry has
-         a place to put focus; with nothing to say it is clipped. -->
+         rows still loading or not loaded, or every row hidden by the Filter settings, which the first button opens
+         and `Show all` brings back by turning on the settings that hide them. A status line like
+         `No matching entries`, so it takes that line's style. It is one element that stays mounted while the view
+         is open and changes only its words, so each change is announced and a retry has a place to put focus;
+         with nothing to say it is clipped. -->
     <p
       v-if="relatedView && status === 'ready'"
       ref="relatedLineEl"
@@ -1338,14 +1351,19 @@ watch(activePath, (next, prev) => {
           Try again
         </button></template
       >
-      <button
-        v-else-if="relatedAllHidden > 0"
-        type="button"
-        class="filter-status-hidden"
-        @click="openFilterSettings(true)"
-      >
-        {{ relatedAllHidden }} hidden by filter settings
-      </button>
+      <template v-else-if="relatedAllHidden > 0">
+        <button type="button" class="filter-status-hidden" @click="openFilterSettings(true)">
+          {{ relatedAllHidden }} hidden by settings
+        </button>
+        <button
+          type="button"
+          class="filter-status-hidden filter-status-show-all"
+          aria-label="Show all hidden related rows"
+          @click="showAllHidden(relatedResult?.hiddenFacts ?? [], $event)"
+        >
+          Show all
+        </button>
+      </template>
     </p>
     <!-- The end line: the same text has more results in Packages. Pressing it shows them there. -->
     <div v-if="status === 'ready' && morePackageResults > 0" class="filter-end-line">

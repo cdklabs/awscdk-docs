@@ -9,7 +9,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { apiSidebarAsset } from "./api-sidebar";
 import { explorerPreview, explorerView } from "./explorer-preview";
 import FilterSettings from "./FilterSettings.vue";
-import { filterResultStatus, openFilterSettings } from "./explorer-filter-settings";
+import { filterResultStatus, openFilterSettings, showAllHidden } from "./explorer-filter-settings";
 import { relatedEnterTarget } from "./related-state";
 import { filterHistory, type HistoryNav, stepHistory } from "./filter-history";
 import { filterSymbols, type SymbolEntry } from "./filterSymbols";
@@ -289,9 +289,10 @@ function onKeydown(e: KeyboardEvent) {
       <FilterSettings v-if="showsFilterSettings" />
     </div>
     <!-- The list views' filter result: the rows shown and, as a button that opens the menu, the matches the
-         Filter settings hide. Live, so a change of text or settings is announced; the region is mounted empty
-         beforehand, since one inserted with its text already in it is not reliably read. Busy while chunks still
-         land, so the count is announced once it is final. -->
+         Filter settings hide, then `Show all`, which turns those settings on. Live, so a change of text or
+         settings is announced; the region is mounted empty beforehand, since one inserted with its text
+         already in it is not reliably read. Busy while chunks still land, so the count is announced once it
+         is final. -->
     <p
       v-if="showsFilterSettings"
       class="filter-status-line"
@@ -300,14 +301,21 @@ function onKeydown(e: KeyboardEvent) {
     >
       <template v-if="resultStatus">
         <span>{{ resultStatus.shown }} {{ resultStatus.shown === 1 ? "match" : "matches" }}</span>
-        <button
-          v-if="resultStatus.hidden > 0"
-          type="button"
-          class="filter-status-hidden"
-          @click="openFilterSettings(true)"
-        >
-          {{ resultStatus.hidden }} hidden by filter settings
-        </button>
+        <template v-if="resultStatus.hidden > 0">
+          <button type="button" class="filter-status-hidden" @click="openFilterSettings(true)">
+            {{ resultStatus.hidden }} hidden by settings
+          </button>
+          <!-- Turns on every setting that hides one of the matches, and no other. The name adds "hidden matches" so it
+               differs from the menu's Show all radio. -->
+          <button
+            type="button"
+            class="filter-status-hidden filter-status-show-all"
+            aria-label="Show all hidden matches"
+            @click="showAllHidden(resultStatus.hiddenFacts, $event)"
+          >
+            Show all
+          </button>
+        </template>
       </template>
     </p>
     <div class="nav-filter-status">

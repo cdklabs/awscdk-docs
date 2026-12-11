@@ -384,7 +384,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
           RELATED_HIDDEN_PAGE,
         );
         if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
-        await expect(page.locator('.related-line').getByRole('button', { name: /hidden by filter settings$/ })).toBeVisible();
+        await expect(page.locator('.related-line').getByRole('button', { name: /hidden by settings$/ })).toBeVisible();
         await audit(page, `the Related view with every row hidden in ${mode} mode`, true);
         await page.route('**/api-sidebar/related/**', (route) => route.fulfill({ status: 500 }));
         await page.goto(QUEUE_PAGE);
@@ -448,7 +448,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await expect(menu).toBeHidden();
         const status = page.locator('.filter-status-line');
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('queue');
-        await expect(status.getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible();
+        await expect(status.getByRole('button', { name: /^\d+ hidden by settings$/ })).toBeVisible();
         await audit(page, `the filter results with the status line in ${mode} mode`, true);
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('construct');
         await expect(page.getByRole('button', { name: /^\d+ more results? in Packages$/ })).toBeVisible();
@@ -533,7 +533,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await sheet.getByRole('button', { name: 'Done' }).click();
         await expect(sheet).toBeHidden();
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('queue');
-        await expect(page.locator('.filter-status-line').getByRole('button', { name: /hidden by filter settings$/ })).toBeVisible();
+        await expect(page.locator('.filter-status-line').getByRole('button', { name: /hidden by settings$/ })).toBeVisible();
         await audit(page, `the filter results with the status line in the drawer in ${mode} mode`, true);
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('construct');
         await expect(page.getByRole('button', { name: /^\d+ more results? in Packages$/ })).toBeVisible();
