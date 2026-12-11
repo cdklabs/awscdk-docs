@@ -515,9 +515,9 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Below 600px the drawer covers the page and VitePress's backdrop, so no dimmed strip is left to close it by:
-   the close button takes the right end of the view's name row (in the Favorites view, of its heading row). From
-   600px up the drawer keeps VitePress's width, widened by the rail. Browsers with anchor positioning run it from the
-   page's left edge to the window's right edge instead (page-offset.css). */
+   the close button takes the right end of the view's name row (in the Favorites view, of its heading row). Browsers
+   with anchor positioning run it from the page's left edge to the window's right edge instead (page-offset.css).
+   From 600px up the drawer keeps VitePress's width, widened by the rail. */
 @media (max-width: 599px) {
   html[data-explorer-preview="on"] .VPSidebar,
   html[data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {

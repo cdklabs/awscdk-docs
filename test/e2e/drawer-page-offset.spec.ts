@@ -157,6 +157,13 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
     await open(page, 375);
     await page.addStyleTag({ content: 'html { margin-left: 24px; }' });
     await expect(sidebar(page)).not.toHaveClass(/\bopen\b/);
+    // The closed drawer does overlap the point, so the check below tests something.
+    const box = await page.evaluate(() => {
+      const r = document.querySelector('.VPSidebar')!.getBoundingClientRect();
+      return { left: r.left, right: r.right };
+    });
+    expect(box.left).toBeLessThan(12);
+    expect(box.right).toBeGreaterThan(12);
     const inDrawer = await page.evaluate(() => !!document.elementFromPoint(12, 400)?.closest('.VPSidebar'));
     expect(inDrawer).toBe(false);
   });
