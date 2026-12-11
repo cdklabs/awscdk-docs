@@ -5,6 +5,7 @@ import {
   displayLabel,
   groupKey,
   groupModulesPart,
+  headingFoldKey,
   isActiveLink,
   isUnloadedChunk,
   linkRowCount,
@@ -112,7 +113,7 @@ const count = computed(() => {
 // then the count with hidden text around it) rather than an `aria-label`: an
 // override would have to repeat the visible text exactly, count included, to
 // keep label-in-name (WCAG 2.5.3), and the count is itself part of the
-// visible text. Part sub-headings are not controls and keep their text.
+// visible text. Part sub-headings name their count with `partNoun`.
 const countNoun = computed(() => {
   if (count.value === undefined || props.node.part) return undefined;
   if (props.node.key !== undefined && ctx.filtering.value) return count.value === 1 ? " match" : " matches";
@@ -273,6 +274,25 @@ const open = computed(() =>
 const active = computed(() =>
   isActiveLink(props.node.link, ctx.activePath.value, ctx.base.value),
 );
+// A heading of a list view (a part, a library or a package heading) is a fold control too. It starts open: the
+// expansion state (or, while filtering, the filter session's fold set) holds its fold key while it is folded.
+const headingKey = computed(() => headingFoldKey(key.value));
+const headingOpen = computed(() =>
+  ctx.filtering.value
+    ? isOpenWhileFiltering(ctx.filterCollapsed.value, headingKey.value)
+    : !ctx.expanded.value.has(headingKey.value),
+);
+function onHeadingToggle() {
+  ctx.toggle(headingKey.value);
+}
+// A part's count is part of its button's name, as a fold row's is: `Constructs, 40 constructs`.
+const partNoun = computed(() => {
+  if (count.value === undefined) return undefined;
+  const one = count.value === 1;
+  if (props.node.text === "Constructs") return one ? " construct" : " constructs";
+  if (props.node.text === "Modules") return one ? " module" : " modules";
+  return one ? " type" : " types";
+});
 // An open group whose own child list holds the active page link. The
 // stylesheet accents this group's nesting guide line, so only the innermost
 // group around the current page is marked. A part (Services view) adds a
@@ -563,7 +583,7 @@ onBeforeUnmount(() => {
       />
     </ul>
   </li>
-  <!-- A package heading of the Packages view: not a control, pinned while its
+  <!-- A package heading of the Packages view: a heading over a fold button, pinned while its
        package scrolls, over one list of every row of the package, named by it.
        The count is part of the list's name (`aws-cdk-lib, 23390 types`). Until
        the package's own rows are here a loading line (or a failure line with a
@@ -576,12 +596,21 @@ onBeforeUnmount(() => {
     :data-package="node.text"
   >
     <!-- A real heading, so screen readers can move between packages by heading. -->
-    <h2 ref="titleEl" :id="libraryId" class="api-sidebar-package-title" tabindex="-1" @focusout="loadedNote = ''">
-      <span class="api-sidebar-package-name"
-        >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
-      ><span v-if="countNoun !== undefined" class="api-sidebar-count"
-        >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
+    <h2 ref="titleEl" class="api-sidebar-package-title" tabindex="-1" @focusout="loadedNote = ''">
+      <button
+        :id="libraryId"
+        type="button"
+        class="api-sidebar-heading-toggle"
+        :aria-expanded="headingOpen"
+        @click="onHeadingToggle"
       >
+        <span class="api-sidebar-caret" :class="{ open: headingOpen }" aria-hidden="true">›</span>
+        <span class="api-sidebar-package-name"
+          >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
+        ><span v-if="countNoun !== undefined" class="api-sidebar-count"
+          >{{ count }}<span class="api-sidebar-hidden">{{ countNoun }}</span></span
+        >
+      </button>
     </h2>
     <!-- Stays mounted after a retry the reader asked for lands, to say `List loaded.` while the title has focus. -->
     <p
@@ -606,7 +635,7 @@ onBeforeUnmount(() => {
       <template v-else-if="libraryState === 'loading'">Loading…</template>
       <template v-else>{{ loadedNote }}</template>
     </p>
-    <ul v-if="node.items?.length" class="api-sidebar-list" :aria-labelledby="libraryId">
+    <ul v-if="node.items?.length && headingOpen" class="api-sidebar-list" :aria-labelledby="libraryId">
       <ApiSidebarItem
         v-for="child in node.items"
         :key="child.text + (child.link || '')"
@@ -617,12 +646,12 @@ onBeforeUnmount(() => {
     </ul>
   </li>
   <!-- A library heading of the Framework view (AWS CDK Library, Constructs
-       library): not a control, over a list named by it. The package id sits
+       library, Related to <Name>): a fold button over a list named by it. The package id sits
        under the name on its own line. Its rows are one level in. While the
        library's own chunk (`aws-cdk-lib`, `constructs`) is still in flight the
        heading shows the sidebar's loading line rather than an empty list; once
        its fetch has failed, a failure line with a retry, since the heading
-       itself is no control that would fetch again. The line is live and stays
+       itself only folds and does not fetch again. The line is live and stays
        mounted with the list, so a retry the reader asked for is announced when
        the list lands while the library's title still holds focus. -->
   <li
@@ -631,9 +660,22 @@ onBeforeUnmount(() => {
     :style="{ '--api-sidebar-depth': depth }"
     :data-library="node.library"
   >
-    <p ref="titleEl" :id="libraryId" class="api-sidebar-library-title" tabindex="-1" @focusout="loadedNote = ''">
-      <span class="api-sidebar-library-name">{{ label }}</span>
-      <span class="api-sidebar-library-id">{{ node.library }}</span>
+    <p class="api-sidebar-library-title">
+      <button
+        ref="titleEl"
+        :id="libraryId"
+        type="button"
+        class="api-sidebar-heading-toggle"
+        :aria-expanded="headingOpen"
+        @click="onHeadingToggle"
+        @focusout="loadedNote = ''"
+      >
+        <span class="api-sidebar-caret" :class="{ open: headingOpen }" aria-hidden="true">›</span>
+        <span class="api-sidebar-library-text">
+          <span class="api-sidebar-library-name">{{ label }}</span>
+          <span class="api-sidebar-library-id">{{ node.library }}</span>
+        </span>
+      </button>
     </p>
     <p
       class="api-sidebar-status"
@@ -649,7 +691,7 @@ onBeforeUnmount(() => {
       <template v-else-if="libraryState === 'loading'">Loading…</template>
       <template v-else>{{ loadedNote }}</template>
     </p>
-    <ul v-if="libraryState === 'loaded'" class="api-sidebar-list" :aria-labelledby="libraryId">
+    <ul v-if="libraryState === 'loaded' && headingOpen" class="api-sidebar-list" :aria-labelledby="libraryId">
       <ApiSidebarItem
         v-for="child in node.items"
         :key="child.text + (child.link || '')"
@@ -661,7 +703,7 @@ onBeforeUnmount(() => {
   </li>
   <!-- A part of an open service in the Services view (Modules, Constructs,
        Types), or a group of Core in the Framework view: a sub-heading that is
-       not a control, over a list named by it.
+       a fold button, over a list named by it.
        Its rows sit at the part's own depth, under the service's row, so the
        part adds a heading but no indent. -->
   <li
@@ -671,10 +713,16 @@ onBeforeUnmount(() => {
     :data-part="node.text"
   >
     <p class="api-sidebar-part-title">
-      <span class="api-sidebar-part-name">{{ label }}</span>
-      <span v-if="count !== undefined" class="api-sidebar-count">{{ count }}</span>
+      <button type="button" class="api-sidebar-heading-toggle" :aria-expanded="headingOpen" @click="onHeadingToggle">
+        <span class="api-sidebar-caret" :class="{ open: headingOpen }" aria-hidden="true">›</span>
+        <span class="api-sidebar-part-name"
+          >{{ label }}<span v-if="partNoun !== undefined" class="api-sidebar-hidden">,</span></span
+        ><span v-if="count !== undefined" class="api-sidebar-count"
+          >{{ count }}<span class="api-sidebar-hidden">{{ partNoun }}</span></span
+        >
+      </button>
     </p>
-    <ul class="api-sidebar-list" :aria-label="label">
+    <ul v-if="headingOpen" class="api-sidebar-list" :aria-label="label">
       <ApiSidebarItem
         v-for="child in node.items"
         :key="child.text + (child.link || '')"

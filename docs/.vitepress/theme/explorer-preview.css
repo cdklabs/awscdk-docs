@@ -672,9 +672,57 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   color: inherit;
 }
 
-/* Part sub-headings (Modules, Constructs, Types): not controls, so no hover and no caret; their left edge is the
-   indent of their depth (14px at the default density), so the text starts under the caret of the rows below.
-   The count follows the name at the regular weight. 8 + 16 + 4 = 28px, the height of a row. */
+/* A heading's fold button (a part, a library or package heading): the heading's whole row, in the heading's own
+   text style, with the fold rows' 16px caret at its left edge, so the text starts 16px further right. The caret
+   rotates 90deg when open. */
+.api-sidebar-heading-toggle {
+  display: flex;
+  align-items: inherit;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.api-sidebar-heading-toggle:hover {
+  color: var(--vp-c-brand-1);
+}
+
+.api-sidebar-heading-toggle:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.api-sidebar-heading-toggle > .api-sidebar-caret {
+  align-self: flex-start;
+}
+
+/* The part title's line box is 16px, the library and package titles' 20px. */
+.api-sidebar-part-title .api-sidebar-caret {
+  height: 16px;
+}
+
+.api-sidebar-library-title .api-sidebar-caret,
+.api-sidebar-package-title .api-sidebar-caret {
+  height: 20px;
+}
+
+.api-sidebar-library-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Part sub-headings (Modules, Constructs, Types): fold buttons; their left edge is the indent of their depth
+   (14px at the default density). The count follows the name at the regular weight. 8 + 16 + 4 = 28px, the height
+   of a row. */
 .api-sidebar-part-title {
   display: flex;
   align-items: baseline;

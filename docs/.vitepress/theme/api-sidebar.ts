@@ -278,6 +278,18 @@ export function groupKey(parentKey: string, text: string): string {
   return parentKey ? `${parentKey}${KEY_SEP}${text}` : text;
 }
 
+/** The suffix of a heading's fold key. */
+const HEADING_FOLD = `${KEY_SEP}\u0001fold`;
+
+/**
+ * The key a group heading (a part, a library or package heading) is folded by. A heading starts open, so the
+ * expansion state holds this key while the heading is folded, and the heading's own key stays free for the
+ * ancestors the current page opens.
+ */
+export function headingFoldKey(key: string): string {
+  return `${key}${HEADING_FOLD}`;
+}
+
 function isLeaf(node: ApiSidebarNode): boolean {
   return !node.chunk && (!node.items || node.items.length === 0);
 }
@@ -363,10 +375,13 @@ export function retainedGroupKeys(
     }
   };
   walk(nodes, '');
+  const groups = new Set(keys);
   for (const stored of storedKeys) {
     const underUnloaded = unloaded.some((prefix) => stored.startsWith(prefix));
     const underOwnRows = ownRows.some(({ prefix, modules }) => stored.startsWith(prefix) && !stored.startsWith(modules));
-    if (underUnloaded || underOwnRows) keys.add(stored);
+    // A heading's fold is kept while the heading is a group of the tree.
+    const heading = stored.endsWith(HEADING_FOLD) && groups.has(stored.slice(0, -HEADING_FOLD.length));
+    if (underUnloaded || underOwnRows || heading) keys.add(stored);
   }
   return keys;
 }
