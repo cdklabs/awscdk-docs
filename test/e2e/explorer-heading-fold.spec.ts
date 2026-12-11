@@ -79,6 +79,7 @@ test('a library heading and a package heading fold their lists', async ({ page }
   const pkg = list(page).locator('.api-sidebar-package[data-package="constructs"]');
   const pkgToggle = pkg.getByRole('heading', { level: 2 }).getByRole('button');
   await expect(pkgToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(pkg.locator(':scope > .api-sidebar-list')).toHaveCount(1);
   await pkgToggle.click();
   await expect(pkgToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(pkg.locator(':scope > .api-sidebar-list')).toHaveCount(0);
@@ -192,4 +193,26 @@ test('in the phone drawer a part and a library fold button are 44px rows', async
   expect((await libToggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await libToggle.click();
   await expect(libToggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('Try again under a folded package heading unfolds it before the list loads', async ({ page }) => {
+  let fail = true;
+  await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, (route) =>
+    fail ? route.abort() : route.continue(),
+  );
+  await open(page, 'packages');
+  const lib = list(page).locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
+  const toggle = lib.locator('.api-sidebar-package-title > .api-sidebar-heading-toggle');
+  const retry = lib.getByRole('button', { name: 'Try again' });
+  // The package's own rows are fetched once its heading is in view.
+  await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+  await expect(retry).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fail = false;
+  await retry.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toBeFocused();
+  await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
+  await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('List loaded.');
 });

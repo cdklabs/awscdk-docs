@@ -2,6 +2,8 @@ import {
   activeAncestorKeys,
   chunkForPath,
   filterSidebarTree,
+  groupKey,
+  headingFoldKey,
   isUnloadedChunk,
   namesModule,
   packageDisplayId,
@@ -392,6 +394,16 @@ describe('packagesViewTree', () => {
     const loadedKept = retainedGroupKeys(packagesViewTree(loaded(...ALL)), stored);
     expect(loadedKept.has(core)).toBe(true);
     expect(loadedKept.has('constructs\u0000Types\u0000Mixins')).toBe(false);
+  });
+
+  test('a stored heading fold is kept while its heading is a group of the tree', () => {
+    const pkgFold = headingFoldKey('aws-cdk-lib');
+    const partFold = headingFoldKey(groupKey('aws-cdk-lib', 'Modules'));
+    const gone = headingFoldKey(groupKey('aws-cdk-lib', 'Gone'));
+    const kept = retainedGroupKeys(packagesViewTree(loaded(...ALL)), [pkgFold, partFold, gone]);
+    expect(kept.has(pkgFold)).toBe(true);
+    expect(kept.has(partFold)).toBe(true);
+    expect(kept.has(gone)).toBe(false);
   });
 
   test('treeHasLink says whether Locate current page has a target once the page chunk is here', () => {

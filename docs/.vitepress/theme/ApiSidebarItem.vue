@@ -150,6 +150,8 @@ const waitingChunk = computed(() => {
 const libraryFailed = computed(() => !!waitingChunk.value && ctx.failedChunks.value.has(waitingChunk.value));
 function retryLibrary() {
   retrying.value = true;
+  // A retry unfolds a folded heading, so `List loaded.` speaks of a list the reader can reach.
+  if (!headingOpen.value) ctx.toggle(headingKey.value);
   if (props.node.library) ctx.retryFrameworkChunks();
   else if (waitingChunk.value) ctx.retryChunk(waitingChunk.value);
   nextTick(() => headingControl()?.focus());

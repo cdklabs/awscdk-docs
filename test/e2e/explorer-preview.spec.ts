@@ -2146,7 +2146,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(locate(page)).toBeVisible();
     await expect(page.locator('.api-sidebar.framework-view')).toBeVisible();
     await expect(page.locator('.api-sidebar-section-title')).toHaveCount(0);
-    // Two library headings: name and package id, not controls, each naming the list under it.
+    // Two library headings, each a fold button: name and package id, naming the list under it.
     const headings = list(page).locator('.api-sidebar-library-title');
     await expect(headings.locator('.api-sidebar-library-name')).toHaveText(['AWS CDK Library', 'Constructs library']);
     await expect(headings.locator('.api-sidebar-library-id')).toHaveText(['aws-cdk-lib', 'constructs']);
@@ -2159,7 +2159,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(list(page).getByRole('list', { name: 'AWS CDK Library' })).toBeVisible();
     await expect(list(page).getByRole('list', { name: 'Constructs library' })).toBeVisible();
 
-    // `aws-cdk-lib`: Overview, a closed Core row with its count, a Modules sub-heading and eight module rows.
+    // `aws-cdk-lib`: Overview, then a Modules sub-heading whose nine rows start with a closed Core row with its count.
     const lib = library(page, 'aws-cdk-lib');
     await expect(lib.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', /aws-cdk-lib-readme/);
     const core = foldRow(page, 'Core');
