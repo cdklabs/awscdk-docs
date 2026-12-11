@@ -29,7 +29,8 @@ true with no push.
   take `left: anchor(left)` with `position-anchor: --page-left`; the top bar also takes `width: auto; right: 0` and keeps at least
   768px of width. The rules live in their own `page-offset.css` inside `@supports (left: anchor(left))`, so browsers
   without anchor positioning keep the window-based layout. Below 960px the sidebar and the rail are drawers and stay
-  fixed to the window.
+  fixed to the window. *Superseded — see [drawer follows the page offset](./2026-12-11-drawer-follows-page-offset.md):
+  below 960px the drawer and the rail follow the page too.*
 - **Lay the top bar out for its own width.** From 960px `.VPNav` is an inline-size container (`topbar`), and
   `nav-controls.css` repeats the width-dependent top bar rules as container queries: the centering inset and title lane
   (with `--bar-max` for `--vp-layout-max-width`, 1440px and 1920px), and each compaction step. Every container query is

@@ -112,6 +112,14 @@
   }
 }
 
+/* Below 960px the top bar and the "On this page" bar already take 132px above the strip, so the content starts 16px
+   under the strip instead of the page's full top padding. */
+@media (max-width: 959px) {
+  .focus-mode-strip {
+    margin-bottom: 16px;
+  }
+}
+
 /* Below 960px in focus mode the strip is pinned under the "On this page" bar, so the way out stays in view. Off, it
    scrolls away, so readers who never use focus mode get no second pinned bar. From 960px it always scrolls away:
    pinned under the top bar and the "On this page" bar, it would cover the top of every heading a link jumps to. A

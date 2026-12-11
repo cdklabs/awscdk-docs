@@ -1,0 +1,125 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { API_OVERVIEW, QUEUE_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE } from './fixture.js';
+
+/**
+ * Below 960px: the content starts 16px under the Focus mode strip, and the Explorer drawer and its rail follow the
+ * page when something pushes it right, as a browser extension with a side panel does.
+ *
+ * The push is a style sheet added after load, the way such an extension adds it.
+ */
+const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+
+const sidebar = (page: Page) => page.locator('.VPSidebar');
+const rail = (page: Page) => page.locator('.ExplorerRail');
+const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
+
+async function open(page: Page, width: number, path = QUEUE_PAGE) {
+  await page.setViewportSize({ width, height: 800 });
+  await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
+  await page.goto(path);
+  const accept = page.getByRole('button', { name: 'Accept' });
+  if (await accept.count()) await accept.first().click();
+}
+
+/** Opens the Explorer with the compass button in the local bar and waits for the slide-in to end at `x`. */
+async function openDrawer(page: Page, x: number) {
+  // The button is server-rendered, so a click before hydration hits no handler. Copy Markdown sets `data-ready` in
+  // onMounted, which marks the page as hydrated.
+  await page.locator('.copy-markdown[data-ready]').waitFor();
+  await page.locator('.VPLocalNav button.menu').click();
+  await expect(rail(page)).toBeVisible();
+  await expect.poll(async () => (await boxOf(sidebar(page))).x).toBe(x);
+}
+
+test.describe('the space under the Focus mode strip below 960px', () => {
+  const PAGES = [
+    { name: 'a type page', path: QUEUE_PAGE, first: '.type-breadcrumb' },
+    { name: 'a README page', path: SQS_OVERVIEW_PAGE, first: '.vp-doc > div > :first-child' },
+    { name: 'the overview', path: API_OVERVIEW, first: '.vp-doc > div > :first-child' },
+    { name: 'the skills page', path: SKILLS_PAGE, first: '.vp-doc > div > :first-child' },
+  ];
+
+  for (const width of [375, 390, 430, 600, 768]) {
+    for (const { name, path, first } of PAGES) {
+      test(`on ${name} at ${width}px the content starts 16px under the strip`, async ({ page }) => {
+        await open(page, width, path);
+        const strip = await boxOf(page.locator('.focus-mode-strip'));
+        const content = await boxOf(page.locator(first).first());
+        expect(strip.y + strip.height).toBe(172);
+        expect(content.y).toBe(188);
+      });
+    }
+  }
+
+  test('at 375px with Focus mode on the strip stays pinned and the breadcrumb starts 16px under it', async ({
+    page,
+  }) => {
+    await open(page, 375);
+    await page.locator('.copy-markdown[data-ready]').waitFor();
+    await page.getByRole('switch', { name: 'Focus mode' }).locator('visible=true').click();
+    await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+    const strip = page.locator('.focus-mode-strip');
+    await expect(strip).toHaveCSS('position', 'sticky');
+    const box = await boxOf(strip);
+    expect((await boxOf(page.locator('.type-breadcrumb'))).y).toBe(box.y + box.height + 16);
+  });
+});
+
+test.describe('the Explorer drawer under a page push below 960px', () => {
+  const PUSHES = [
+    { width: 375, push: 24 },
+    { width: 390, push: 24 },
+    { width: 430, push: 24 },
+    { width: 600, push: 120 },
+    { width: 768, push: 200 },
+  ];
+
+  for (const { width, push } of PUSHES) {
+    test(`html margin-left ${push}px at ${width}px: the drawer and rail start at the push`, async ({ page }) => {
+      await open(page, width);
+      await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
+      await openDrawer(page, push);
+      const drawer = await boxOf(sidebar(page));
+      expect(drawer.width).toBe(width < 600 ? width - push : 368);
+      const r = await boxOf(rail(page));
+      expect([r.x, r.width]).toEqual([push, 48]);
+      if (width < 600) {
+        const close = await boxOf(page.locator('.explorer-close'));
+        expect(close.x + close.width).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+
+  for (const { width, push } of [
+    { width: 375, push: 24 },
+    { width: 768, push: 200 },
+  ]) {
+    test(`html width and margin-left auto with ${push}px at ${width}px: the drawer and rail start at the push`, async ({
+      page,
+    }) => {
+      await open(page, width);
+      await page.addStyleTag({ content: `html { width: calc(100% - ${push}px); margin-left: auto; }` });
+      await openDrawer(page, push);
+      expect((await boxOf(sidebar(page))).width).toBe(width < 600 ? width - push : 368);
+      const r = await boxOf(rail(page));
+      expect([r.x, r.width]).toEqual([push, 48]);
+    });
+  }
+
+  for (const width of [375, 390, 430, 600, 768]) {
+    test(`with no push at ${width}px the drawer and rail start at x=0`, async ({ page }) => {
+      await open(page, width);
+      await openDrawer(page, 0);
+      expect((await boxOf(sidebar(page))).width).toBe(width < 600 ? width : 368);
+      expect((await boxOf(rail(page))).x).toBe(0);
+    });
+  }
+
+  test('a closed drawer under a 24px push at 375px is hidden and its rail is out of the tab order', async ({ page }) => {
+    await open(page, 375);
+    await page.addStyleTag({ content: 'html { margin-left: 24px; }' });
+    await expect(sidebar(page)).not.toHaveClass(/\bopen\b/);
+    await expect(sidebar(page)).toHaveCSS('opacity', '0');
+    await expect(rail(page)).toHaveCSS('visibility', 'hidden');
+  });
+});
