@@ -13,9 +13,13 @@ export function isDrawerOpen(): boolean {
   return typeof document !== 'undefined' && document.querySelector('.VPSidebar.open') !== null;
 }
 
-/** Open the drawer. Focus moves into it, as it does on a press of the local bar's button. */
+/**
+ * Open the drawer. Focus moves into it, as it does on a press of the local bar's button. A page without a sidebar
+ * has no drawer: VitePress would still show its backdrop over the whole window, with nothing on it to close it by.
+ */
 export function openDrawer(): void {
-  if (!isDrawerOpen()) opener?.();
+  if (typeof document === 'undefined' || !document.querySelector('.VPSidebar') || isDrawerOpen()) return;
+  opener?.();
 }
 
 /**

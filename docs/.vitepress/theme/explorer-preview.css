@@ -507,6 +507,13 @@ html[data-explorer-preview="on"] .favorites-empty {
   html[data-focus-mode="on"][data-explorer-preview="on"] .VPLocalNav.has-sidebar {
     padding-left: 48px;
   }
+
+  /* The "On this page" panel is positioned 16px from the edges of its containing block. That is the bar itself, whose
+     box still starts at the window's edge, so the panel would lie under the rail or the list. The bar's padded
+     container takes that role here, and the panel starts beside the rail or the list as the bar's content does. */
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPLocalNav.has-sidebar > .container {
+    position: relative;
+  }
 }
 
 /* From 600px the list is a column beside the rail while it is not collapsed, as from 960px: the sidebar is 368px
@@ -522,9 +529,11 @@ html[data-explorer-preview="on"] .favorites-empty {
     padding-left: 368px;
   }
 
-  /* At 600px that leaves the text 184px. A member's default value is one word as long as
-     `= DeduplicationScope.QUEUE` (244px), so it breaks inside the word rather than widening the page. */
+  /* That leaves the text 184px at 600px and under 244px up to 659px. A member's default value is one word as long as
+     `= DeduplicationScope.QUEUE` (244px), so it breaks inside the word rather than widening the page. From 641px
+     api-layout.css keeps a default on one line, and a word can only break where the text may wrap. */
   html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .member-list .member-default {
+    white-space: normal;
     overflow-wrap: anywhere;
   }
 }

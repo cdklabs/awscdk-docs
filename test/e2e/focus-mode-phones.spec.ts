@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { QUEUE_PAGE } from './fixture.js';
+import { QUEUE_PAGE, SKILLS_PAGE } from './fixture.js';
 
 // Focus mode below 960px: the rail stays at the window's edge, the page starts at its right edge, from 600px the
 // list is a column that pushes the page, and below 600px it is the drawer that covers the window.
@@ -7,6 +7,7 @@ import { QUEUE_PAGE } from './fixture.js';
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
 const VIEW_KEY = 'cdk-docs-explorer-view';
+const FAVORITES_KEY = 'cdk-docs:favourites';
 const HEIGHT = 800;
 const VIEWS = ['favorites', 'services', 'framework', 'packages', 'related'];
 
@@ -38,6 +39,10 @@ const title = (page: Page) => page.locator('.vp-doc h1').first();
 const html = (page: Page) => page.locator('html');
 const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
 const stored = (page: Page, key: string) => page.evaluate((name) => window.localStorage.getItem(name), key);
+
+async function expectNoSidewaysScroll(page: Page, width: number) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+}
 
 async function turnOn(page: Page) {
   await focusSwitch(page).click();
@@ -107,7 +112,9 @@ test.describe('focus mode below 960px keeps the rail beside the page', () => {
 });
 
 test.describe('focus mode from 600px to 959px: the list is a column that pushes the page', () => {
-  for (const width of [600, 768, 959]) {
+  // 650px: from 641px a member's default value stays on one line unless the column's rule lets it wrap, and up to
+  // 659px the text beside the list is narrower than the page's longest default.
+  for (const width of [600, 650, 768, 959]) {
     test(`at ${width}px the Explorer button shows the list beside the rail, without a scrim, and hides it again`, async ({
       page,
     }) => {
@@ -157,6 +164,45 @@ test.describe('focus mode from 600px to 959px: the list is a column that pushes 
     await expect(railButton(page, 'packages')).toHaveAttribute('aria-expanded', 'false');
     await expectRailBesidePage(page);
     await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
+  });
+
+  test('at 768px the Undo shortcut of a removed favorite works while the list column is shown, and not once it is collapsed', async ({
+    page,
+  }) => {
+    const favorites = [
+      { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
+      { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
+      { path: '/v2/docs/constructs.Construct', title: 'Construct' },
+    ];
+    await open(page, 768, { [VIEW_KEY]: 'favorites', [FAVORITES_KEY]: JSON.stringify(favorites) });
+    await turnOn(page);
+    await explorerButton(page).click();
+    const view = page.locator('.favorites-section');
+    const links = view.locator('.favorites-link');
+    await expect(links).toHaveCount(3);
+    // Below 960px a row's remove control is in its actions menu.
+    const removeFirst = async () => {
+      const row = view.locator('.favorites-item').first();
+      await row.getByRole('button', { name: /^Actions for / }).click();
+      await row.getByRole('menuitem', { name: 'Remove from Favorites' }).click();
+      await expect(view.locator('.favorites-toast')).toBeVisible();
+      await expect(links).toHaveCount(2);
+    };
+    // The list is a column beside the page, not a drawer that is closed: the key the toast names is taken from
+    // anywhere on the page, here from the Explorer button in the local bar.
+    await removeFirst();
+    await explorerButton(page).focus();
+    await page.keyboard.press('Control+z');
+    await expect(links).toHaveCount(3);
+    await expect(view.locator('.favorites-toast')).toHaveCount(0);
+    // Collapsing the column hides the toast, so its offer and its key go with it.
+    await removeFirst();
+    await explorerButton(page).click();
+    await expect(html(page)).toHaveAttribute('data-explorer-collapsed', 'on');
+    await page.keyboard.press('Control+z');
+    await explorerButton(page).click();
+    await expect(view.locator('.favorites-toast')).toHaveCount(0);
+    await expect(links).toHaveCount(2);
   });
 
   test('at 768px a link in the list keeps focus mode on and the list shown; a reload turns it off', async ({ page }) => {
@@ -278,6 +324,30 @@ test.describe('focus mode below 960px: turning it off and changing the width', (
     await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
   });
 
+  test('on a page without a sidebar, crossing 600px with the list shown opens no drawer and no scrim', async ({ page }) => {
+    await open(page, 768);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    // Follow an in-site link to a page that has no sidebar, as a client-side navigation: focus mode stays on.
+    await page.evaluate((target) => {
+      const link = document.createElement('a');
+      link.href = target;
+      link.id = 'to-page-without-sidebar';
+      link.textContent = 'Skills';
+      document.querySelector('.vp-doc')!.prepend(link);
+    }, SKILLS_PAGE);
+    await page.locator('#to-page-without-sidebar').click();
+    await expect(page).toHaveURL(new RegExp(`${SKILLS_PAGE.replace(/\./g, '\\.')}$`));
+    await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
+    await expect(sidebar(page)).toHaveCount(0);
+    await page.setViewportSize({ width: 375, height: HEIGHT });
+    // The list's state follows the width as on any page; there is no drawer here to open for it.
+    await expect(html(page)).toHaveAttribute('data-explorer-collapsed', 'on');
+    await expect(page.locator('.VPBackdrop')).toHaveCount(0);
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe('hidden');
+  });
+
   test('at 768px turning focus mode on from the keyboard with the drawer open closes the drawer', async ({ page }) => {
     await open(page, 768);
     await explorerButton(page).click();
@@ -291,4 +361,33 @@ test.describe('focus mode below 960px: turning it off and changing the width', (
     expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe('hidden');
     await expectRailBesidePage(page);
   });
+});
+
+test.describe('focus mode below 960px: the "On this page" panel', () => {
+  for (const [width, shown, start] of [
+    [375, false, 48],
+    [768, false, 48],
+    [768, true, 368],
+  ] as const) {
+    test(`at ${width}px the panel starts 16px right of the ${shown ? 'shown list' : 'rail'}, and nothing covers it`, async ({
+      page,
+    }) => {
+      await open(page, width);
+      await turnOn(page);
+      if (shown) await explorerButton(page).click();
+      await page.locator('.VPLocalNavOutlineDropdown > button').click();
+      const panel = page.locator('.VPLocalNavOutlineDropdown .items');
+      await expect(panel).toBeVisible();
+      const box = await boxOf(panel);
+      expect(box.x).toBe(start + 16);
+      expect(box.x + box.width).toBe(width - 16);
+      // The rail and the list are fixed above the bar: a press at the panel's left edge must still reach the panel.
+      const hit = await page.evaluate(
+        ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.VPLocalNavOutlineDropdown .items')),
+        [box.x + 2, box.y + box.height / 2],
+      );
+      expect(hit).toBe(true);
+      await expectNoSidewaysScroll(page, width);
+    });
+  }
 });

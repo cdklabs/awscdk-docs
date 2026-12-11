@@ -2,9 +2,11 @@
 
 ## Status
 
-Accepted. Amends, for focus mode only, the Explorer paragraph of [Focus mode](./2026-12-08-focus-mode.md) and the
+Accepted. Amends, for focus mode only, the Explorer paragraph of [Focus mode](./2026-12-08-focus-mode.md), the
 closed drawer, Switching and Explorer button paragraphs of
-[one pane for the phone drawer](./2026-12-09-explorer-one-pane-drawer.md).
+[one pane for the phone drawer](./2026-12-09-explorer-one-pane-drawer.md), and the "desktop only" scope of the
+collapsed layout and of the selected view button's `aria-expanded` in
+[collapse the list column](./2026-12-05-explorer-collapse-list-column.md).
 
 ## Context
 
@@ -44,9 +46,15 @@ scrim, and the whole of a 375px window.
   without the drawer's slide, so a hidden list does not flash by.
 - **One rule for the layout.** `explorer-list-mode.ts` says whether the list is a column: from 960px, or in focus
   mode from 600px. The rail, the local bar's button and the Favorites view's Undo shortcut read that one value.
-- **A long default value.** At 600px with the list shown the text is 184px wide. A member's default value is one
-  word and can be wider (`= DeduplicationScope.QUEUE` is 244px), so beside the shown column it breaks inside the
-  word instead of making the page scroll sideways.
+- **A long default value.** With the list shown the text is 184px wide at 600px and stays under 244px up to 659px.
+  A member's default value is one word and can be that wide (`= DeduplicationScope.QUEUE` is 244px), so beside the
+  shown column it may wrap and breaks inside the word instead of making the page scroll sideways. From 641px a
+  default otherwise stays on one line, so the rule lifts that too.
+- **The "On this page" panel.** VitePress positions the panel 16px from the edges of the local bar, whose box still
+  starts at the window's edge. In focus mode below 960px the bar's padded container is the panel's containing block
+  instead, so the panel starts 16px right of the rail, or of the shown list, and neither covers it.
+- **No drawer without a sidebar.** Focus mode outlives navigation, so the window can cross 600px on a page that has
+  no sidebar. Nothing opens there: VitePress would show its backdrop over the whole window with no drawer on it.
 
 ## Consequences
 

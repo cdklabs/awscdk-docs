@@ -145,4 +145,26 @@ test.describe('accessibility audit (axe-core) @a11y', () => {
       await audit(page, `${TOPIC_PAGE} in focus mode at ${viewport.width}px`);
     });
   }
+
+  // With the Explorer preview on, focus mode below 960px keeps the rail beside the page. From 600px the list is a
+  // column beside the rail; below 600px it is the drawer that covers the window beside the rail. The scans above run
+  // with the preview off, so they see no rail.
+  for (const [width, list] of [
+    [768, 'the list column shown'],
+    [375, 'the drawer open'],
+  ] as const) {
+    test(`a type page passes in focus mode at ${width}px with the Explorer rail, and with ${list}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript(() => localStorage.setItem('cdk-docs-explorer-preview', 'on'));
+      await page.goto(TOPIC_PAGE);
+      await page.locator('.copy-markdown[data-ready]').waitFor();
+      await page.getByRole('switch', { name: 'Focus mode' }).locator('visible=true').click();
+      await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+      await expect(page.getByRole('navigation', { name: 'Sidebar views' })).toBeVisible();
+      await audit(page, `${TOPIC_PAGE} in focus mode at ${width}px with the rail beside the page`);
+      await page.locator('.VPLocalNav .menu').click();
+      await expect(page.locator('.VPSidebar .api-sidebar-link.active')).toBeVisible();
+      await audit(page, `${TOPIC_PAGE} in focus mode at ${width}px with ${list}`);
+    });
+  }
 });
