@@ -578,3 +578,135 @@ test.describe('focus mode below 960px names the rail buttons and keeps focus', (
     await expect(link).toBeFocused();
   });
 });
+
+test.describe('focus mode below 960px: crossing 600px with focus on the page', () => {
+  test('narrowing from 768px to 375px with focus on a link of the page opens no drawer and keeps the focus', async ({
+    page,
+  }) => {
+    await open(page, 768);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    const link = page.locator('.vp-doc a[href]:visible').first();
+    await link.focus();
+    await expect(link).toBeFocused();
+    await page.setViewportSize({ width: 375, height: HEIGHT });
+    // The list closes to the rail: nothing covers the page the reader is on.
+    await expect(html(page)).toHaveAttribute('data-explorer-collapsed', 'on');
+    await expectRailBesidePage(page);
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe('hidden');
+    await expect(link).toBeFocused();
+    // The Explorer button still opens the drawer.
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+  });
+
+  test('narrowing from 768px to 375px with focus on the Explorer button still carries the list into the drawer', async ({
+    page,
+  }) => {
+    await open(page, 768);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    await expect(explorerButton(page)).toBeFocused();
+    await page.setViewportSize({ width: 375, height: HEIGHT });
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+  });
+});
+
+test.describe('focus mode below 960px: Reorder mode in Favorites ends when the list is hidden', () => {
+  const seeded = {
+    [VIEW_KEY]: 'favorites',
+    [FAVORITES_KEY]: JSON.stringify([
+      { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
+      { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
+      { path: '/v2/docs/constructs.Construct', title: 'Construct' },
+    ]),
+  };
+  const reorderButton = (page: Page) => sidebar(page).getByRole('button', { name: 'Reorder' });
+  const reorderBar = (page: Page) => sidebar(page).getByRole('group', { name: 'Reorder favorites' });
+  const enterReorder = async (page: Page) => {
+    await reorderButton(page).click();
+    await expect(reorderBar(page)).toBeVisible();
+  };
+  const expectReorderOff = async (page: Page) => {
+    await expect(reorderBar(page)).toHaveCount(0);
+    await expect(reorderButton(page)).toBeVisible();
+  };
+
+  test('at 768px turning focus mode on over the open drawer ends Reorder mode', async ({ page }) => {
+    await open(page, 768, seeded);
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await enterReorder(page);
+    // The scrim covers the switch for a pointer; the keyboard still reaches it.
+    await focusSwitch(page).focus();
+    await page.keyboard.press('Space');
+    await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
+    await expectRailBesidePage(page);
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    await expectReorderOff(page);
+  });
+
+  test('at 768px collapsing the list column ends Reorder mode', async ({ page }) => {
+    await open(page, 768, seeded);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    await enterReorder(page);
+    await explorerButton(page).click();
+    await expectRailBesidePage(page);
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    await expectReorderOff(page);
+  });
+
+  test('at 375px closing the drawer ends Reorder mode', async ({ page }) => {
+    await open(page, 375, seeded);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await enterReorder(page);
+    // Escape belongs to the mode while it is on, so the drawer is closed with its button.
+    await page.getByRole('button', { name: 'Close sidebar' }).click();
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await expectReorderOff(page);
+  });
+
+  test('Reorder mode stays on when the shown list crosses 600px, wider and narrower', async ({ page }) => {
+    await open(page, 375, seeded);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await enterReorder(page);
+    // Wider: the open drawer becomes the column.
+    await page.setViewportSize({ width: 768, height: HEIGHT });
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expect(sidebar(page)).toBeVisible();
+    await expect(reorderBar(page)).toBeVisible();
+    // Narrower: the column becomes the open drawer. Focus is in the list, so the drawer opens.
+    await reorderBar(page).getByRole('button').first().focus();
+    await page.setViewportSize({ width: 375, height: HEIGHT });
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(reorderBar(page)).toBeVisible();
+  });
+
+  test('narrowing below 600px with focus on the page hides the list and ends Reorder mode', async ({ page }) => {
+    await open(page, 768, seeded);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    await enterReorder(page);
+    await page.locator('.vp-doc a[href]:visible').first().focus();
+    await page.setViewportSize({ width: 375, height: HEIGHT });
+    await expectRailBesidePage(page);
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await expectReorderOff(page);
+  });
+});

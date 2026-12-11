@@ -46,7 +46,13 @@ scrim, and the whole of a 375px window.
 - **Crossing 600px.** A list that is shown stays shown when the window crosses 600px, for example when a phone is
   turned: the column becomes the open drawer and the open drawer becomes the column. Focus keeps its place. Narrowing,
   a control in the list that had focus gets it back once the drawer has opened. Widening, focus on the drawer's close
-  button, which has no box from 600px, moves to the selected view button before the drawer closes.
+  button, which has no box from 600px, moves to the selected view button before the drawer closes. One exception:
+  narrowing while focus is on the page itself, on a link or a member's permalink, opens no drawer. The drawer would
+  cover the page the reader is on, take focus and make the page `inert`, so the list closes to the rail and focus
+  stays where it is.
+- **Reorder mode in Favorites.** Below 960px hiding the list ends Reorder mode, as closing the drawer always did.
+  Where the list is a column, collapsing it ends the mode, and so does turning focus mode on over an open drawer. A
+  list that only changes form at the 600px crossing stays shown, and the mode stays on.
 - **Turning focus mode on and off.** Turning it on while the drawer is open closes the drawer, so no scrim and no
   scroll lock are left over the new layout. Turning it off puts the sidebar back as the closed drawer at once,
   without the drawer's slide, so a hidden list does not flash by.
@@ -71,7 +77,7 @@ scrim, and the whole of a 375px window.
   the ones from before, which the browser tests assert at 375, 600, 768 and 959px.
 - `ApiLocalNav.vue` now differs from VitePress's `VPLocalNav.vue` in the drawer button's click handler and
   `aria-expanded` as well as its icon and label. The unit test that compares the two names all four.
-- At 600px with the list shown the content column is 232px wide. It is narrow but readable, and the button that
+- At 600px with the list shown the text column is 184px wide. It is narrow but readable, and the button that
   showed the list hides it again.
 - Out of scope: a collapse toggle below 960px, and any change to the drawer outside focus mode.
 

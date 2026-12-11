@@ -722,9 +722,13 @@ watch(
 );
 
 /**
- * The drawer closing ends the mode. A reader who reopened it would otherwise
- * meet a list whose titles are plain text, with nothing on the screen saying
- * why they no longer open.
+ * Below 960px, hiding the list ends the mode. A reader who showed it again
+ * would otherwise meet a list whose titles are plain text, with nothing on the
+ * screen saying why they no longer open. Where the list is the drawer, it is
+ * hidden when the drawer closes: this observer. Where it is a column (focus
+ * mode from 600px), it is hidden when the column collapses: the watcher below.
+ * A list that only changes form when the window crosses 600px stays shown, and
+ * the mode stays on.
  */
 function watchDrawer(): void {
   const sidebar = document.querySelector(".VPSidebar");
@@ -732,14 +736,34 @@ function watchDrawer(): void {
     return;
   }
   drawerWatch = new MutationObserver(() => {
-    // Only the drawer closes: in focus mode from 600px the list is a column, never `open`, and a class change on it
-    // is not the drawer closing.
+    // The column is never `open`, so a class change on it is not the drawer closing.
     if (reordering.value && !listIsColumn.value && !sidebar.classList.contains("open")) {
       reordering.value = false;
     }
   });
   drawerWatch.observe(sidebar, { attributes: true, attributeFilter: ["class"] });
 }
+
+// Turning focus mode on over an open drawer from 600px lands here too: the list becomes a column and collapses in
+// the same step, before the drawer has lost its `open` class.
+watch([listIsColumn, explorerCollapsed], ([column, collapsed]) => {
+  if (!reordering.value || !narrowWidth?.matches) {
+    return;
+  }
+  if (column) {
+    if (collapsed === "on") {
+      reordering.value = false;
+    }
+    return;
+  }
+  // The column became the drawer (the window narrowed past 600px). A drawer that is opening has its `open` class
+  // a moment later; one that did not open (the reader's focus was on the page) has hidden the list.
+  setTimeout(() => {
+    if (reordering.value && !listIsColumn.value && !document.querySelector(".VPSidebar.open")) {
+      reordering.value = false;
+    }
+  });
+});
 
 /**
  * The mode belongs to a screen with no hover, at any width, and to a narrow

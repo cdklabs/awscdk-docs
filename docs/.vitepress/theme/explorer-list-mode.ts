@@ -25,7 +25,13 @@ function carryListAcross(phone: boolean): void {
     // on a control in the list keeps it: focus goes back there once the drawer has opened and that move is done.
     const active = document.activeElement;
     const kept = active instanceof HTMLElement && active.closest('.VPSidebar') ? active : null;
+    // A reader whose focus is on the page is reading the page. The drawer would cover it, take focus and make the
+    // page inert, so for them the list closes to the rail and focus stays. The local bar's button is the control that
+    // shows the list, so focus on it does not count as the page.
+    const onPage =
+      active instanceof HTMLElement && active !== document.body && !kept && !active.closest('.VPLocalNav .menu');
     setExplorerCollapsed('on');
+    if (onPage) return;
     openDrawer();
     if (kept) setTimeout(() => {
       if (kept.isConnected && isDrawerOpen()) kept.focus({ preventScroll: true });
