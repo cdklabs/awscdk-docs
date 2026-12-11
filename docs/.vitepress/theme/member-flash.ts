@@ -13,8 +13,6 @@ import { prefersReducedMotion } from './smooth-scroll.js';
 export const FLASH_CLASS = 'member-row-flash';
 /** Set on `<html>` once the flash is installed; the stylesheet then leaves `:target` to the no-JS case. */
 export const READY_CLASS = 'member-flash-ready';
-/** Length of the fade, matched by the keyframes in api-layout.css. */
-export const FLASH_DURATION_MS = 1500;
 /** A repeat click within this window is the same click arriving by another event, not a new jump. */
 export const SAME_JUMP_MS = 250;
 

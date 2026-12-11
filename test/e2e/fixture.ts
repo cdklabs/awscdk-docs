@@ -74,12 +74,12 @@ export const CONSTRUCT_LIBRARY_PAGE = '/v2/docs/aws-construct-library.html';
 export const CONSTRUCT_PAGE = '/v2/docs/constructs.Construct.html';
 export const IMIXIN_PAGE = '/v2/docs/constructs.IMixin.html';
 /** A `returned by` row with no `obtainable from` row above it: `Node.findChild` and its siblings hand out an `IConstruct`. */
-export const ICONSTRUCT_PAGE = '/v2/docs/constructs.IConstruct.html';
+const ICONSTRUCT_PAGE = '/v2/docs/constructs.IConstruct.html';
 /**
  * An enum page. Its block comes from the enum path (`renderUsageBar`) and holds member rows alone — `Node.findAll`
  * takes the enum — so the landmark reads `Type relations`.
  */
-export const CONSTRUCT_ORDER_PAGE = '/v2/docs/constructs.ConstructOrder.html';
+const CONSTRUCT_ORDER_PAGE = '/v2/docs/constructs.ConstructOrder.html';
 
 // A spec cannot spell out a content hash, so both helpers below read the emitted directory. Lazily, so importing
 // the constants above does not need a built site.

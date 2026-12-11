@@ -120,4 +120,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { measure, check, BUDGET_BYTES, COUNTED };
+module.exports = { measure, check, BUDGET_BYTES };
