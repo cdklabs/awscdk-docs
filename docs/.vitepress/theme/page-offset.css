@@ -62,8 +62,9 @@
     }
   }
 
-  /* Below 600px the drawer is as wide as the window. Under a push it fills the room the page has instead, so its
-     close button stays inside the window. */
+  /* Below 600px with the Explorer preview on, explorer-preview.css makes the drawer 100vw wide. Here it runs from
+     the page's left edge to the window's right edge instead, so under a push its close button stays inside the
+     window. With the preview off the drawer keeps the 64px gap above. */
   @media (max-width: 599px) {
     html[data-explorer-preview="on"] .Layout .VPSidebar.VPSidebar,
     html[data-explorer-preview="on"] .Layout .VPSidebar.VPSidebar:has(.ExplorerRail) {
