@@ -67,9 +67,10 @@
 }
 
 /* The drawer below 960px: the rail at its left edge and the list beside it, 16px from the rail and from the right
-   edge. From 600px the drawer grows by the rail's 48px, so the list keeps the 288px it had without the rail; below
-   600px the drawer is the full viewport (see the close button below) and the list gives up the rail's width. A
-   drawer without the rail (a page outside the API reference) keeps 16px on both sides. */
+   edge. With no push, from 600px the drawer grows by the rail's 48px, so the list keeps the 288px it had without the
+   rail; under a push it ends at least 64px from the window's right edge (page-offset.css). Below 600px the drawer
+   runs to the window's right edge (see the close button below and page-offset.css) and the list gives up the rail's
+   width. A drawer without the rail (a page outside the API reference) keeps 16px on both sides. */
 @media (max-width: 959px) {
   html[data-explorer-preview="on"] .VPSidebar {
     padding-left: 16px;
@@ -166,9 +167,9 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* From 960px the rail sits at the page's left edge (the window's edge unless something pushes the page; see
-   page-offset.css); below 960px it is the left column of the drawer, on the window's edge. It does not follow the
-   centered layout. It is 48px wide with its border: 40px buttons, 4px apart and 4px from the left edge, where the
-   selected marker and the focus ring sit. */
+   page-offset.css); below 960px it is the left column of the drawer, at the page's left edge (see page-offset.css).
+   It does not follow the centered layout. It is 48px wide with its border: 40px buttons, 4px apart and 4px from the
+   left edge, where the selected marker and the focus ring sit. */
 .ExplorerRail {
   position: fixed;
   top: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height));
@@ -513,8 +514,10 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Below 600px the drawer covers the page and VitePress's backdrop, so no dimmed strip is left to close it by:
-   the close button takes the right end of the view's name row (in the Favorites view, of its heading row). From
-   600px up the drawer keeps VitePress's width, widened by the rail. */
+   the close button takes the right end of the view's name row (in the Favorites view, of its heading row). Browsers
+   with anchor positioning run the drawer from the page's left edge to the window's right edge instead
+   (page-offset.css). From 600px up, with no push, the drawer keeps VitePress's width, widened by the rail; under a
+   push it ends at least 64px from the window's right edge (page-offset.css). */
 @media (max-width: 599px) {
   html[data-explorer-preview="on"] .VPSidebar,
   html[data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {

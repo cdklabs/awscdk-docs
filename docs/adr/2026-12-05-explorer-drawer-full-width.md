@@ -27,6 +27,8 @@ forced-colors ink are unkeyed, since the button renders only with the preview on
 
 - **Width.** Inside `@media (max-width: 599px)`, `.VPSidebar` has `width: 100vw` and `max-width: none`. It covers the
   page and VitePress's backdrop. At 375px the list column is 343px.
+  *Superseded under a page push — see [drawer follows the page offset](./2026-12-11-drawer-follows-page-offset.md):
+  below 600px the drawer runs from the page's left edge to the window's right edge.*
 - **The 600px line.** The site and VitePress split at 768px and 960px; 600px is new. The 320px cap already holds from
   390px, so the strip grows with the viewport: at 600px it is 280px, wide enough that the drawer reads as a sheet over
   a visible page, and a tap there closes it. Below that the strip is mostly cost. From 600px up nothing changes, which
