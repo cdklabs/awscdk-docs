@@ -351,7 +351,10 @@ export function loadedGroupKeys(nodes: readonly ApiSidebarNode[]): Set<string> {
   return keys;
 }
 
-/** Keys a disclosure store may keep: every loaded group, plus stored keys under sections still unloaded. */
+/**
+ * Keys a disclosure store may keep: every loaded group, stored keys under sections still unloaded, and the fold key
+ * of each heading that is still a group of the tree.
+ */
 export function retainedGroupKeys(
   nodes: readonly ApiSidebarNode[],
   storedKeys: Iterable<string>,

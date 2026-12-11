@@ -108,7 +108,7 @@ const count = computed(() => {
   return props.node.count;
 });
 // A row with a count reads as one name with it: `S3, 16 constructs` (or
-// `S3, 5 matches` while filtering), `Others, 12 types`, `aws_s3_assets, 3
+// `S3, 5 matches` while filtering), `Structs, 12 types`, `aws_s3_assets, 3
 // types`, `Core, 329 types`. The name is composed from the row's own content (the visible name,
 // then the count with hidden text around it) rather than an `aria-label`: an
 // override would have to repeat the visible text exactly, count included, to
