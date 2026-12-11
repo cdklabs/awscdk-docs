@@ -501,7 +501,10 @@ test.describe('explorer rail below 960px', () => {
     await view(page, 'Framework').hover();
     await page.waitForTimeout(600);
     await expect(tooltip(page)).toHaveCount(0);
-    await page.keyboard.press('Tab');
+    // Keyboard focus on a view button opens none either. Opening the drawer put focus on Close Explorer, the rail's
+    // last button, so Shift+Tab reaches the last view.
+    await page.keyboard.press('Shift+Tab');
+    await expect(view(page, 'Related')).toBeFocused();
     await expect(rail(page).locator('.explorer-rail-button:focus-visible')).toHaveCount(1);
     await expect(tooltip(page)).toHaveCount(0);
   });
