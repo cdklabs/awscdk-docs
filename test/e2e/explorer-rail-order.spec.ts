@@ -27,14 +27,17 @@ const toggle = (page: Page) => rail(page).locator('.explorer-rail-toggle');
 const divider = (page: Page) => rail(page).locator('.explorer-rail-divider');
 const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
 
-// The rail's children in document order: each button by its name, each divider as `divider`.
+// The rail's shown children in document order: each button by its name, each divider as `divider`. The bottom group
+// holds the collapse toggle from 960px and Close Explorer below that; the other one has no box.
 const order = (page: Page) =>
   rail(page).evaluate((el) =>
-    [...el.querySelectorAll('.explorer-rail-button, .explorer-rail-divider, .explorer-rail-end')].map((node) => {
-      if (node.classList.contains('explorer-rail-divider')) return 'divider';
-      if (node.classList.contains('explorer-rail-end')) return 'end';
-      return node.querySelector('.explorer-rail-label')!.textContent!.trim();
-    }),
+    [...el.querySelectorAll('.explorer-rail-button, .explorer-rail-divider, .explorer-rail-end')]
+      .filter((node) => node.getClientRects().length > 0)
+      .map((node) => {
+        if (node.classList.contains('explorer-rail-divider')) return 'divider';
+        if (node.classList.contains('explorer-rail-end')) return 'end';
+        return node.querySelector('.explorer-rail-label')!.textContent!.trim();
+      }),
   );
 
 // The space between the divider's line and the buttons above and below it.
@@ -55,7 +58,7 @@ test.describe('explorer rail order from 960px', () => {
     expect(await order(page)).toEqual([
       'Favorites', 'divider', 'Services', 'Framework', 'Packages', 'Related', 'end', 'Collapse',
     ]);
-    await expect(rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)')).toHaveCount(5);
+    await expect(rail(page).locator('.explorer-rail-button[data-view]')).toHaveCount(5);
 
     const tops: Record<string, number> = {};
     for (const name of VIEWS) tops[name] = (await boxOf(view(page, name))).y;
@@ -191,7 +194,7 @@ test.describe('explorer rail order from 960px', () => {
     // Each button holds its icon and its name, and nothing else.
     const contents = () =>
       rail(page).evaluate((el) =>
-        [...el.querySelectorAll('.explorer-rail-button')].map((button) => ({
+        [...el.querySelectorAll('.explorer-rail-button')].filter((button) => button.getClientRects().length > 0).map((button) => ({
           text: button.textContent!.trim(),
           children: [...button.children].map((child) => child.className.replace(/\s*glyph-\S+/, '')),
         })),
@@ -233,12 +236,12 @@ test.describe('explorer rail order from 960px', () => {
 test.describe('explorer rail order below 960px', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the drawer rail reads Favorites, a divider, Services, Framework, Packages, Related, with no Collapse', async ({
+  test('the drawer rail reads Favorites, a divider, Services, Framework, Packages, Related, and Close Explorer', async ({
     page,
   }) => {
     await openDrawerRail(page);
-    expect((await order(page)).slice(0, 6)).toEqual([
-      'Favorites', 'divider', 'Services', 'Framework', 'Packages', 'Related',
+    expect(await order(page)).toEqual([
+      'Favorites', 'divider', 'Services', 'Framework', 'Packages', 'Related', 'end', 'Close Explorer',
     ]);
     await expect(toggle(page)).toBeHidden();
     const top = (await boxOf(rail(page))).y;
@@ -256,10 +259,12 @@ test.describe('explorer rail order below 960px', () => {
     expect(await spaceAround(page)).toEqual({ above: 8, below: 8 });
   });
 
-  test('in the drawer Tab runs from Favorites to Related in rail order, then on to the filter', async ({ page }) => {
+  test('in the drawer Tab runs from Favorites to Related in rail order, then Close Explorer and the filter', async ({
+    page,
+  }) => {
     await openDrawerRail(page);
     await view(page, 'Favorites').focus();
-    for (const name of VIEWS.slice(1)) {
+    for (const name of [...VIEWS.slice(1), 'Close Explorer']) {
       await page.keyboard.press('Tab');
       await expect(view(page, name)).toBeFocused();
     }
@@ -267,19 +272,19 @@ test.describe('explorer rail order below 960px', () => {
     await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
   });
 
-  test('below 400px of height the divider keeps 4px above and below, and the five views fit down to 237px', async ({
+  test('below 400px of height the divider keeps 4px above and below, and the rail fits down to 294px', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 384, height: 237 });
+    await page.setViewportSize({ width: 384, height: 294 });
     await openDrawerRail(page);
     expect(await spaceAround(page)).toEqual({ above: 4, below: 4 });
     for (const name of VIEWS) expect((await boxOf(view(page, name))).height, name).toBe(40);
     expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
-    // One pixel less and the rail scrolls: five 40px buttons and the divider need 237px.
-    await page.setViewportSize({ width: 384, height: 236 });
+    // One pixel less and the rail scrolls: five 40px buttons, the divider and Close Explorer under its line need 294px.
+    await page.setViewportSize({ width: 384, height: 293 });
     expect(await rail(page).evaluate((el) => ({ needs: el.scrollHeight, has: el.clientHeight }))).toEqual({
-      needs: 237,
-      has: 236,
+      needs: 294,
+      has: 293,
     });
   });
 });

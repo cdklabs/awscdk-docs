@@ -186,8 +186,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   background-color: var(--vp-sidebar-bg-color);
   /* The rail holds five 40px buttons, the divider under Favorites, and under a separator one more button: the collapse
      toggle from 960px, Close Explorer in the drawer. It needs 302px, and 294px below 400px of viewport height, so the
-     desktop rail fits down to 358px. On a viewport shorter still the rail scrolls, and a focused button scrolls into
-     view.
+     desktop rail fits down to 358px of viewport height and the drawer's, which has no nav bar above it, down to 294px.
+     On a viewport shorter still the rail scrolls, and a focused button scrolls into view.
      No scrollbar is drawn, since a classic one would eat into the narrow column: a shadow at the clipped edge shows
      there is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
      shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so they are

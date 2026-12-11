@@ -16,11 +16,23 @@ function drawer(): HTMLElement | null {
   return document.querySelector<HTMLElement>(".VPSidebar");
 }
 
-// Focus for a control of the drawer. One already in view is focused without scrolling: the browser would otherwise
-// scroll the list to clear the header's scroll padding, which moves the current page's row out of view. One that
-// has scrolled away is scrolled back into view.
+// Focus for a control of the drawer. A rail button is focused without scrolling the drawer: while the drawer slides
+// in, its transform makes it the fixed rail's containing block, so the rail sits where the list is scrolled to and
+// the browser would scroll the list to the top to reach it. Only the rail scrolls, when it is too short for the
+// button. Any other control already in view is focused without scrolling, since the browser would otherwise scroll
+// the list to clear the header's scroll padding; one that has scrolled away is scrolled back into view.
 function focusInView(control: HTMLElement | null | undefined): void {
   if (!control) return;
+  const rail = control.closest<HTMLElement>(".ExplorerRail");
+  if (rail) {
+    control.focus({ preventScroll: true });
+    const top = control.getBoundingClientRect().top - rail.getBoundingClientRect().top + rail.scrollTop;
+    const bottom = top + control.offsetHeight;
+    // The rail's 8px padding at either end stays in view with the button.
+    if (top - 8 < rail.scrollTop) rail.scrollTop = top - 8;
+    else if (bottom + 8 > rail.scrollTop + rail.clientHeight) rail.scrollTop = bottom + 8 - rail.clientHeight;
+    return;
+  }
   const box = control.getBoundingClientRect();
   control.focus({ preventScroll: box.top >= 0 && box.bottom <= window.innerHeight });
 }
