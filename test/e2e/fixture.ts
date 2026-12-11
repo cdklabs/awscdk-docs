@@ -73,6 +73,8 @@ export const CONSTRUCT_LIBRARY_PAGE = '/v2/docs/aws-construct-library.html';
 // exercise the overflow disclosure.
 export const CONSTRUCT_PAGE = '/v2/docs/constructs.Construct.html';
 export const IMIXIN_PAGE = '/v2/docs/constructs.IMixin.html';
+/** A mixin class page the fixture serves: its page chip and its link preview read `Mixin`. */
+export const MIXIN_CLASS_PAGE = '/v2/docs/aws-cdk-lib.aws_lambda.mixins.FunctionRuntimeConfig.html';
 /** A `returned by` row with no `obtainable from` row above it: `Node.findChild` and its siblings hand out an `IConstruct`. */
 export const ICONSTRUCT_PAGE = '/v2/docs/constructs.IConstruct.html';
 /**

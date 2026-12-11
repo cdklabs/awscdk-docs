@@ -120,6 +120,10 @@ test('Locate current page unfolds a folded heading around the page row', async (
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(row).toBeFocused();
   await expect(row).toHaveAttribute('aria-current', 'page');
+  // The unfold lasts for this session; the stored fold comes back on reload.
+  await page.reload();
+  await page.locator('.copy-markdown[data-ready]').waitFor();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('a folded Related heading stays folded on another page', async ({ page }) => {
