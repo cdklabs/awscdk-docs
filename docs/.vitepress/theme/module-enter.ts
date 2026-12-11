@@ -6,6 +6,7 @@
  */
 import { filterWords, readName, STRUCTURAL_WORDS } from './explorer-filter-results';
 import type { ApiSidebarNode } from './api-sidebar';
+import { decodePackageModules } from './api-sidebar-package';
 
 /**
  * What Enter opens: the module's name, the word the hint shows after it (`Overview`, kept whole while a long name
@@ -44,13 +45,20 @@ function candidate(stem: string): Candidate | undefined {
   }
   const pkg = stem.slice(0, dot);
   const rest = stem.slice(dot + 1);
-  // A bare structural submodule (`aws-cdk-lib.mixins`) has no Overview page of its own.
+  // A bare structural submodule (`aws-cdk-lib.mixins`) is no Overview a reader means; `moduleStems` already drops
+  // the stems docgen wrote no Overview for.
   if (pkg !== LIBRARY || rest.includes('.') || STRUCTURAL_WORDS.has(rest)) return undefined;
   const short = readName(rest);
   return short ? { short, name: rest, stem } : undefined;
 }
 
-/** The page-id stems of every module the served sidebar skeleton lists, from its sections' `modules`. */
+/**
+ * The page-id stems of every module the served sidebar skeleton lists (its sections' `modules`) that has an Overview
+ * page. The skeleton's package-module data (`decodePackageModules`) flags each module with types by whether docgen
+ * wrote its `-readme` page; a module it flags without one (a synthetic mixins-only or `events` submodule,
+ * `isSyntheticSubmodule` in `src/docgen/index.ts`) is left out. A module with no types has no record there and keeps
+ * its page.
+ */
 export function moduleStems(nodes: readonly ApiSidebarNode[]): string[] {
   const out = new Set<string>();
   const walk = (list: readonly ApiSidebarNode[]): void => {
@@ -60,6 +68,12 @@ export function moduleStems(nodes: readonly ApiSidebarNode[]): string[] {
     }
   };
   walk(nodes);
+  const data = nodes[0]?.packageModules;
+  if (data) {
+    for (const module of decodePackageModules(data, nodes, '/')) {
+      if (!module.overview) for (const stem of module.sectionStems) out.delete(stem);
+    }
+  }
   return [...out];
 }
 

@@ -53,6 +53,21 @@ describe("Enter opens a module's Overview", () => {
     expect(moduleEnterTarget('s3', [...STEMS, '@aws-cdk_aws-s3'], '/v2/docs/')).toBeUndefined();
   });
 
+  test('a module the skeleton flags as having no Overview page is left out', () => {
+    // One flag per stem: 2 has an Overview, 0 has types and no Overview (a synthetic mixins-only module), 8 no record.
+    const nodes: ApiSidebarNode[] = [
+      {
+        text: 'Services',
+        packageModules: ['208', []],
+        items: [{ text: 'S3', modules: ['aws-cdk-lib.aws_s3', 'aws-cdk-lib.shared_mixins', 'aws-cdk-lib.pipelines'] }],
+      },
+    ];
+    const stems = moduleStems(nodes);
+    expect(stems).toEqual(['aws-cdk-lib.aws_s3', 'aws-cdk-lib.pipelines']);
+    expect(moduleEnterTarget('shared_mixins', stems, '/v2/docs/')).toBeUndefined();
+    expect(moduleEnterTarget('pipelines', stems, '/v2/docs/')?.link).toBe('/v2/docs/aws-cdk-lib.pipelines-readme');
+  });
+
   test('the stems come from every section of the skeleton', () => {
     const nodes: ApiSidebarNode[] = [
       { text: 'S3', section: true, modules: ['aws-cdk-lib.aws_s3', 'aws-cdk-lib.interfaces.aws_s3'] },
