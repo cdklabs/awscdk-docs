@@ -31,7 +31,7 @@ async function openDrawer(page: Page, x: number) {
   await expect.poll(async () => (await boxOf(sidebar(page))).x).toBe(x);
 }
 
-test.describe('the space under the Focus mode strip below 960px', () => {
+test.describe('the space under the Focus mode strip', () => {
   const PAGES = [
     { name: 'a type page', path: QUEUE_PAGE, first: '.type-breadcrumb' },
     { name: 'a README page', path: SQS_OVERVIEW_PAGE, first: '.vp-doc > div > :first-child' },
@@ -47,6 +47,17 @@ test.describe('the space under the Focus mode strip below 960px', () => {
         const content = await boxOf(page.locator(first).first());
         expect(strip.y + strip.height).toBe(172);
         expect(content.y).toBe(188);
+      });
+    }
+  }
+
+  // From 960px to 1279px the strip keeps the page's full 48px under it.
+  for (const width of [1024, 1100]) {
+    for (const { name, path, first } of PAGES) {
+      test(`on ${name} at ${width}px the content starts 48px under the strip`, async ({ page }) => {
+        await open(page, width, path);
+        const strip = await boxOf(page.locator('.focus-mode-strip'));
+        expect((await boxOf(page.locator(first).first())).y).toBe(strip.y + strip.height + 48);
       });
     }
   }
