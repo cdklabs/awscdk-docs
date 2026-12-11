@@ -1,8 +1,9 @@
 <script lang="ts" setup>
 // The default theme's local nav bar, with the drawer's button reading "Explorer" with a compass on an API page while
-// the Explorer preview is on: there the drawer holds the Explorer's rail and list. Swapped in for VPLocalNav by the
+// the Explorer preview is on: there the drawer holds the Explorer's rail and list. In focus mode from 600px the button
+// shows and hides the Explorer list as a column instead (explorer-list-mode.ts). Swapped in for VPLocalNav by the
 // alias in config.mts; the rest of the markup and the styling are the default theme's own (VitePress 1.6), so a
-// VitePress upgrade that changes VPLocalNav.vue needs the same change here.
+// VitePress upgrade that changes VPLocalNav.vue needs the same change here (test/api-local-nav.test.ts).
 import { useWindowScroll } from '@vueuse/core'
 import { onContentUpdated, useData, useRoute } from 'vitepress'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
