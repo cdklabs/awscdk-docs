@@ -318,11 +318,19 @@ test.describe('explorer related view from 960px', () => {
     await open(page, L1_ONLY_PAGE, { constructs: 'l2' });
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to CfnQueueInlinePolicyProps');
     await expect(list(page).locator('.api-sidebar-group')).toHaveCount(0);
-    const hidden = line(page).getByRole('button', { name: '2 hidden by filter settings' });
+    const hidden = line(page).getByRole('button', { name: '2 hidden by settings' });
     await expect(hidden).toBeVisible();
     await expect(line(page)).not.toContainText('Nothing related');
     await hidden.click();
     await expect(page.locator('#filter-settings-menu')).toBeVisible();
+  });
+
+  test('Show all on the Related line brings the hidden rows back', async ({ page }) => {
+    await open(page, L1_ONLY_PAGE, { constructs: 'l2' });
+    await expect(line(page)).toHaveText(/^2 hidden by settings\s*Show all$/);
+    await line(page).getByRole('button', { name: 'Show all', exact: true }).click();
+    await expect(line(page).getByRole('button')).toHaveCount(0);
+    await expect(list(page).locator('.api-sidebar-group')).not.toHaveCount(0);
   });
 
   test('Locate current page is not shown in Related, and is shown in Services', async ({ page }) => {

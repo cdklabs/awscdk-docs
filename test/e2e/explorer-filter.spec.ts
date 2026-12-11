@@ -263,7 +263,7 @@ test.describe('ranked filter results', () => {
       }, { timeout: 20_000 })
       .toBe(0);
     // The defaults hide QueueProps, so a match is hidden.
-    const hidden = status(page).getByRole('button', { name: /^\d+ hidden by filter settings$/ });
+    const hidden = status(page).getByRole('button', { name: /^\d+ hidden by settings$/ });
     await hidden.click();
     await expect(menu(page)).toBeVisible();
     await expect(menu(page).getByRole('radio', { name: /^Show all/ })).toBeFocused();
@@ -280,6 +280,31 @@ test.describe('ranked filter results', () => {
     await expect(page.getByRole('navigation', { name: 'Services', exact: true }).getByRole('link', { name: 'QueueProps', exact: true })).toBeVisible();
     // Matched text is marked.
     await expect(page.getByRole('navigation', { name: 'Services', exact: true }).locator('mark.api-sidebar-mark').first()).toHaveText(/queue/i);
+  });
+
+  test('Show all turns on only the settings that hide a match', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await filter(page).fill('bucket');
+    // The defaults hide helper types (BucketProps and the like) among the matches.
+    const hidden = status(page).getByRole('button', { name: /^\d+ hidden by settings$/ });
+    await expect(hidden).toBeVisible({ timeout: 20_000 });
+    const showAll = status(page).getByRole('button', { name: 'Show all', exact: true });
+    await expect(showAll).toBeVisible();
+    // The two links sit 12px apart.
+    const [first, second] = await Promise.all([hidden.boundingBox(), showAll.boundingBox()]);
+    expect(Math.round(second!.x - (first!.x + first!.width))).toBe(12);
+    await expect(status(page)).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
+    const before = Number.parseInt((await status(page).textContent()) ?? '', 10);
+    const hiddenCount = Number.parseInt((await hidden.textContent()) ?? '', 10);
+    await showAll.click();
+    // Helper types turn on and nothing else; the change is stored as a menu change is.
+    await expect
+      .poll(async () => JSON.parse((await page.evaluate((key) => window.localStorage.getItem(key), SETTINGS_KEY)) ?? '{}'))
+      .toEqual({ constructs: 'all', deprecated: false, experimental: true, helperTypes: true });
+    await expect(status(page)).toHaveText(`${before + hiddenCount} matches`);
+    await expect(button(page)).toHaveAccessibleName('Filter settings, 1 changed');
+    // The pressed button is gone with the hidden rows, so focus is on the Filter settings button.
+    await expect(button(page)).toBeFocused();
   });
 
   test('the status line stays busy until every chunk the filter needs is in', async ({ page }) => {
@@ -301,7 +326,7 @@ test.describe('ranked filter results', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     // QueueEncryption is an enum, a helper type the defaults hide, and no other row holds the word.
     await filter(page).fill('queueencryption');
-    await expect(status(page).getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible({ timeout: 20_000 });
+    await expect(status(page).getByRole('button', { name: /^\d+ hidden by settings$/ })).toBeVisible({ timeout: 20_000 });
     await expect(status(page)).toContainText('0 matches');
     await expect(page.locator('.VPSidebar').getByText('No matching entries')).toHaveCount(0);
   });
@@ -419,7 +444,7 @@ test.describe('Filter settings on a phone', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     await page.locator('.VPLocalNav button.menu').click();
     await filter(page).fill('queue');
-    await expect(page.getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: /^\d+ hidden by settings$/ })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.VPSidebar .nav-filter-hint-button')).toBeVisible();
     const lands = await page.evaluate(() => {
       const hint = document.querySelector<HTMLElement>('.VPSidebar .nav-filter-hint-button')!;

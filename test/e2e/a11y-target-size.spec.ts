@@ -155,7 +155,7 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
       await expect(page.getByRole('dialog', { name: 'Filter settings' })).toBeHidden();
       const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
       await filter.fill('queue');
-      await expect(page.getByRole('button', { name: /^\d+ hidden by filter settings$/ })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('button', { name: /^\d+ hidden by settings$/ })).toBeVisible({ timeout: 20_000 });
       await scan('with the status line');
       await filter.fill('construct');
       await expect(page.getByRole('button', { name: /^\d+ more results? in Packages$/ })).toBeVisible({ timeout: 20_000 });

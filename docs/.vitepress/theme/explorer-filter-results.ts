@@ -8,6 +8,8 @@ export interface ResultRow {
   readonly deprecated?: boolean;
   /** Whether the filter settings show the row. A match they hide is counted, not shown. */
   readonly kept: boolean;
+  /** The row's filter facts (`rowFact`), so a hidden match can say which settings hide it. */
+  readonly fact?: string;
 }
 
 export interface ResultGroup<R extends ResultRow> {
@@ -31,6 +33,8 @@ interface FilterResult<R extends ResultRow> {
   readonly shown: number;
   /** The matching rows the filter settings hide. */
   readonly hidden: number;
+  /** The filter facts of those rows, for `Show all` (`showAllSettings`). */
+  readonly hiddenFacts: ReadonlySet<string>;
 }
 
 // One collator for every comparison: `localeCompare` with options builds one per call.
@@ -126,7 +130,7 @@ export function rankResults<R extends ResultRow>(
   excluded: ReadonlySet<string> = NO_WORDS,
 ): FilterResult<R> {
   const words = filterWords(text);
-  if (words.length === 0) return { groups: [], shown: 0, hidden: 0 };
+  if (words.length === 0) return { groups: [], shown: 0, hidden: 0, hiddenFacts: new Set() };
   const named = viewGroupWords
     ? new Set(words.filter((word) => viewGroupWords.has(word)))
     : groupWords(words, groups.flatMap((group) => [group.name, ...(group.aliases ?? [])]), excluded);
@@ -143,6 +147,7 @@ export function rankResults<R extends ResultRow>(
 
   let shown = 0;
   let hidden = 0;
+  const hiddenFacts = new Set<string>();
   const ranked: RankedGroup<R>[] = [];
   for (const group of groups) {
     const names = [group.name, ...(group.aliases ?? [])];
@@ -154,6 +159,7 @@ export function rankResults<R extends ResultRow>(
     });
     const kept = matches.filter((row) => row.kept);
     hidden += matches.length - kept.length;
+    for (const row of matches) if (!row.kept && row.fact !== undefined) hiddenFacts.add(row.fact);
     if (kept.length === 0) continue;
     shown += kept.length;
     const rows = [...kept].sort((a, b) => rowRank(a) - rowRank(b) || compare(a.name, b.name));
@@ -161,7 +167,7 @@ export function rankResults<R extends ResultRow>(
     ranked.push({ name: group.name, rows, rank: groupRank(names, named, holdsExact) });
   }
   ranked.sort((a, b) => a.rank - b.rank || compare(a.name, b.name));
-  return { groups: ranked, shown, hidden };
+  return { groups: ranked, shown, hidden, hiddenFacts };
 }
 
 /** A piece of text and whether the filter matched it, for drawing `<mark>`. */

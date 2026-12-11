@@ -79,7 +79,7 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   matches the rows the menu marks. Hidden rows are not counted.
 - **Nothing to show.** A type with no related row shows the heading and `Nothing related to <Name>.`. A page
   that is not a class, interface or struct shows `Open a type to see what's related.` and no heading. When
-  the filter settings hide every row the view shows the heading and the `N hidden by filter settings` button.
+  the filter settings hide every row the view shows the heading and the `N hidden by settings` button.
   Each is a status line, styled like `No matching entries`.
 - **Following a row.** From 960px the view stays open and shows the new page's relations. Below 960px the
   drawer closes, as for the other views.

@@ -402,7 +402,7 @@
   text-decoration: line-through;
 }
 
-/* The status line under the filter box while a list view filters: `N matches` and `M hidden by filter settings`. */
+/* The status line under the filter box while a list view filters: `N matches`, `M hidden by settings` and `Show all`. */
 .filter-status-line {
   display: flex;
   flex-wrap: wrap;
@@ -444,6 +444,11 @@
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 2px;
   border-radius: 2px;
+}
+
+/* The Related view's line has no gap between its buttons, so `Show all` sets its own 12px. */
+.related-line .filter-status-show-all {
+  margin-left: 12px;
 }
 
 /* The end line after the last group: more results in Packages. */

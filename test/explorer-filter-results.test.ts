@@ -60,6 +60,15 @@ describe('ranked filter results', () => {
     expect([result.shown, result.hidden]).toEqual([9, 1]);
   });
 
+  test('a hidden match gives its filter facts, so Show all knows which settings hide it', () => {
+    const result = rankResults('bucket', [
+      group('S3', row('Bucket', { fact: 'osn' }), row('BucketProps', { kept: false, fact: 'osy' }), row('CfnBucket', { kept: false, fact: 'csn' })),
+      group('S3 Tables', row('TableBucket', { kept: false, fact: 'osy' })),
+    ]);
+    expect(result.hidden).toBe(3);
+    expect([...result.hiddenFacts].sort()).toEqual(['csn', 'osy']);
+  });
+
   test('with group words only, every row of a named group matches; elsewhere a row must hold the words', () => {
     const result = rankResults('eks', [
       group('EKS (legacy)', row('Cluster'), row('Nodegroup')),
@@ -133,7 +142,7 @@ describe('ranked filter results', () => {
   });
 
   test('no words means no result; a group with no row shown is left out', () => {
-    expect(rankResults(' ', services)).toEqual({ groups: [], shown: 0, hidden: 0 });
+    expect(rankResults(' ', services)).toEqual({ groups: [], shown: 0, hidden: 0, hiddenFacts: new Set() });
     expect(rankResults('zzz', services).groups).toEqual([]);
   });
 });

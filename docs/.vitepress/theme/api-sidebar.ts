@@ -1625,6 +1625,8 @@ interface RankedListView {
   readonly shown: number;
   /** The matching rows the filter settings hide. */
   readonly hidden: number;
+  /** The filter facts of those rows, for `Show all` (`showAllSettings`). */
+  readonly hiddenFacts: ReadonlySet<string>;
   /** The links of the rows shown, for the end line's count of rows another view adds. */
   readonly links: ReadonlySet<string>;
 }
@@ -1688,6 +1690,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
   );
   let shown = 0;
   let hidden = 0;
+  const hiddenFacts = new Set<string>();
   const links = new Set<string>();
   // A result row shows its full owner-qualified name, which it is matched and ranked by.
   const show = (rows: readonly RankedRow[]): ApiSidebarNode[] =>
@@ -1710,6 +1713,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     );
     shown += result.shown;
     hidden += result.hidden;
+    for (const fact of result.hiddenFacts) hiddenFacts.add(fact);
     const byName = new Map(loaded.map((fold) => [groupName(fold), fold]));
     const ranked = result.groups.map((group) => {
       const fold = byName.get(group.name)!;
@@ -1727,12 +1731,13 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     const result = rankResults(query, [{ name: groupName(heading), rows: rowsOf(heading.items ?? []) }], named);
     shown += result.shown;
     hidden += result.hidden;
+    for (const fact of result.hiddenFacts) hiddenFacts.add(fact);
     return show(result.groups[0]?.rows ?? []);
   };
 
   if (headings.length === 0) {
     const ranked = rankFolds(nodes);
-    return { nodes: ranked, shown, hidden, links };
+    return { nodes: ranked, shown, hidden, hiddenFacts, links };
   }
   // A word that names a package keeps every row of it, as in the unfiltered Packages view (`namesPackage`): every
   // row the settings keep, in the view's order with deprecated rows last, its own rows first and then its modules.
@@ -1745,12 +1750,14 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     const kept = notDeprecatedFirst(own.filter((row) => row.kept));
     shown += kept.length;
     hidden += own.length - kept.length;
+    for (const row of own) if (!row.kept) hiddenFacts.add(row.fact);
     const folds = (heading.items ?? []).filter(isFold).flatMap((fold) => {
       if (fold.items === undefined) return [fold];
       const rows = rowsOf(fold.items);
       const keep = notDeprecatedFirst(rows.filter((row) => row.kept));
       shown += keep.length;
       hidden += rows.length - keep.length;
+      for (const row of rows) if (!row.kept) hiddenFacts.add(row.fact);
       return keep.length > 0 ? [{ ...fold, items: show(keep), count: keep.length }] : [];
     });
     return [...show(kept), ...folds];
@@ -1770,5 +1777,5 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     if (items.length === 0 && !heading.ownChunk && !isUnloadedChunk(heading)) continue;
     out.push({ ...heading, items, ...(heading.count !== undefined ? { count: shown - before } : {}) });
   }
-  return { nodes: out, shown, hidden, links };
+  return { nodes: out, shown, hidden, hiddenFacts, links };
 }
