@@ -389,18 +389,23 @@ test.describe('focus mode on a desktop', () => {
 });
 
 test.describe('focus mode below 1280px', () => {
-  test('the Menu button still opens the drawer with focus mode on and off', async ({ page }) => {
-    await page.setViewportSize({ width: 600, height: 800 });
-    await open(page);
-    const menu = page.locator('.VPLocalNav .menu');
-    for (const on of [false, true]) {
+  // From 600px in focus mode the button shows the list as a column instead (focus-mode-phones.spec.ts).
+  for (const [width, on] of [
+    [600, false],
+    [599, true],
+  ] as const) {
+    test(`at ${width}px with focus mode ${on ? 'on' : 'off'} the Menu button opens the drawer and Escape closes it`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page);
       if (on) await focusSwitch(page).click();
-      await menu.click();
+      await page.locator('.VPLocalNav .menu').click();
       await expect(page.locator('.VPSidebar.open')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
-    }
-  });
+    });
+  }
 
   // Jump to a heading and check its text starts below every pinned bar.
   async function jumpClearsBars(page: Page) {

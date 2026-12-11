@@ -21,6 +21,7 @@ import { useData, useRoute, withBase } from "vitepress";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
 import { apiSidebarAsset, loadApiSidebar, type ApiSidebarNode } from "./api-sidebar";
+import { initExplorerListMode, listIsColumn } from "./explorer-list-mode";
 import { explorerCollapsed, explorerPreview, explorerView } from "./explorer-preview";
 import {
   favoritesStore,
@@ -226,6 +227,7 @@ function refresh(): void {
 
 onMounted(() => {
   mounted.value = true;
+  initExplorerListMode();
   refresh();
   collapsed.value = readCollapsed(
     typeof localStorage === "undefined" ? undefined : localStorage,
@@ -1675,14 +1677,12 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
 }
 
 /**
- * The collapsed layout hides the sidebar, toast included, from 960px up, wherever the offer was made (a drawer widened
- * past 960px keeps its toast), so the Undo shortcut is ignored there, in the view's own handler and the page's.
+ * The collapsed layout hides the sidebar, toast included, wherever the list is a column (from 960px, and from 600px
+ * in focus mode) and wherever the offer was made (a drawer widened past 960px keeps its toast), so the Undo shortcut
+ * is ignored there, in the view's own handler and the page's.
  */
 function collapsedHidesView(): boolean {
-  return (
-    document.documentElement.getAttribute("data-explorer-collapsed") === "on" &&
-    window.matchMedia("(min-width: 960px)").matches
-  );
+  return document.documentElement.getAttribute("data-explorer-collapsed") === "on" && listIsColumn.value;
 }
 
 /**
@@ -1695,13 +1695,10 @@ function onDocumentKey(event: KeyboardEvent): void {
   if (!toast.value || !viewShown.value || event.defaultPrevented) {
     return;
   }
-  // Below 960px the view sits in a drawer that can be closed over it, and undo
-  // puts focus on a row, so a closed drawer counts as a hidden view.
+  // Where the list is not a column the view sits in a drawer that can be closed over it, and undo puts focus on a
+  // row, so a closed drawer counts as a hidden view.
   const sidebar = document.querySelector(".VPSidebar");
-  if (
-    window.matchMedia("(max-width: 959px)").matches &&
-    !sidebar?.classList.contains("open")
-  ) {
+  if (!listIsColumn.value && !sidebar?.classList.contains("open")) {
     return;
   }
   if (collapsedHidesView()) {

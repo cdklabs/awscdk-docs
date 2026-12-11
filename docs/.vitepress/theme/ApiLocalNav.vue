@@ -5,19 +5,22 @@
 // VitePress upgrade that changes VPLocalNav.vue needs the same change here.
 import { useWindowScroll } from '@vueuse/core'
 import { onContentUpdated, useData, useRoute } from 'vitepress'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useLocalNav } from 'vitepress/dist/client/theme-default/composables/local-nav.js'
 import { getHeaders } from 'vitepress/dist/client/theme-default/composables/outline.js'
 import { useSidebar } from 'vitepress/dist/client/theme-default/composables/sidebar.js'
 import VPLocalNavOutlineDropdown from 'vitepress/dist/client/theme-default/components/VPLocalNavOutlineDropdown.vue'
 import { API_ROOT } from '../../../src/site-routes'
-import { explorerPreview } from './explorer-preview'
+import { registerDrawerOpener } from './explorer-drawer'
+import { initExplorerListMode, listIsColumn } from './explorer-list-mode'
+import { explorerCollapsed, explorerPreview, setExplorerCollapsed } from './explorer-preview'
+import { focusMode } from './focus-mode'
 
 defineProps<{
   open: boolean
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'open-menu'): void
 }>()
 
@@ -35,8 +38,22 @@ const explorer = computed(
   () => mounted.value && explorerPreview.value === 'on' && route.path.includes(API_ROOT)
 )
 
+// In focus mode from 600px the Explorer list is a column beside the page, not the drawer (explorer-list-mode.ts):
+// the button shows and hides that column, and says which through `aria-expanded`.
+const column = computed(() => explorer.value && focusMode.value && listIsColumn.value)
+
+function onMenu(): void {
+  if (column.value) setExplorerCollapsed(explorerCollapsed.value === 'on' ? 'off' : 'on')
+  else emit('open-menu')
+}
+
+onBeforeUnmount(() => registerDrawerOpener(undefined))
+
 onMounted(() => {
   mounted.value = true
+  // The rail opens the drawer through this event too.
+  registerDrawerOpener(() => emit('open-menu'))
+  initExplorerListMode()
   navHeight.value = parseInt(
     getComputedStyle(document.documentElement).getPropertyValue(
       '--vp-nav-height'
@@ -75,9 +92,9 @@ const classes = computed(() => {
       <button
         v-if="hasSidebar"
         class="menu"
-        :aria-expanded="open"
+        :aria-expanded="column ? explorerCollapsed === 'off' : open"
         aria-controls="VPSidebarNav"
-        @click="$emit('open-menu')"
+        @click="onMenu"
       >
         <span v-if="explorer" class="glyph glyph-compass menu-icon menu-glyph" aria-hidden="true"></span>
         <span v-else class="vpi-align-left menu-icon"></span>

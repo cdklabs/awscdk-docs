@@ -486,6 +486,57 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
+/* Focus mode below 960px keeps the rail at the window's edge, as the collapsed state does from 960px. The sidebar
+   stays in place without the drawer's slide, fade and shadow, hidden like the collapsed sidebar, and the rail in it
+   shows itself. The page and the "On this page" bar start at the rail's right edge. */
+@media (max-width: 959px) {
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {
+    visibility: hidden;
+    opacity: 1;
+    box-shadow: none;
+    transform: none;
+    transition: none;
+  }
+
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar .ExplorerRail {
+    visibility: visible;
+    transition: none;
+  }
+
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPContent.has-sidebar,
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPLocalNav.has-sidebar {
+    padding-left: 48px;
+  }
+}
+
+/* From 600px the list is a column beside the rail while it is not collapsed, as from 960px: the sidebar is 368px
+   wide, so the page and the bar start there. Nothing covers the page, so it has no scrim and still scrolls. */
+@media (min-width: 600px) and (max-width: 959px) {
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"])
+    .VPSidebar:has(.ExplorerRail) {
+    visibility: visible;
+  }
+
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .VPContent.has-sidebar,
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .VPLocalNav.has-sidebar {
+    padding-left: 368px;
+  }
+
+  /* At 600px that leaves the text 184px. A member's default value is one word as long as
+     `= DeduplicationScope.QUEUE` (244px), so it breaks inside the word rather than widening the page. */
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .member-list .member-default {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Below 600px a 368px column would leave the page 7px of a 375px window, so there the list is still the drawer: open,
+   it covers the window beside the rail, and its close button returns to the page. */
+@media (max-width: 599px) {
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar.open:has(.ExplorerRail) {
+    visibility: visible;
+  }
+}
+
 /* The view's name: a 44px row at the top of the drawer's list column, with 8px under it. The type is the Favorites
    heading's, which names the Favorites view in its place. */
 .explorer-view-name {

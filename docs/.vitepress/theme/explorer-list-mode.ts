@@ -1,0 +1,49 @@
+// How the Explorer list is laid out: a column beside the page, which the collapsed state shows and hides, or the
+// drawer over the page.
+//
+// From 960px it is a column. Below that it is the drawer, except in focus mode from 600px: there the rail stays at
+// the window's edge and the list is a column again, so the page beside it can be read and scrolled. Below 600px a
+// 368px column would leave the page 7px of a 375px window, so the list stays the drawer that covers the window.
+import { computed, ref } from 'vue';
+import { closeDrawer, isDrawerOpen, openDrawer } from './explorer-drawer';
+import { explorerCollapsed, explorerPreview, setExplorerCollapsed } from './explorer-preview';
+import { focusMode } from './focus-mode';
+
+const below960 = ref(false);
+const below600 = ref(false);
+
+/** Whether the list is a column beside the page. SSR-safe default: the desktop layout. */
+export const listIsColumn = computed(() => !below960.value || (focusMode.value && !below600.value));
+
+// In focus mode a list that is shown stays shown when the window crosses 600px (a phone turned on its side): the
+// column becomes the open drawer and the open drawer becomes the column.
+function carryListAcross(phone: boolean): void {
+  if (!focusMode.value || explorerPreview.value !== 'on') return;
+  if (phone) {
+    if (explorerCollapsed.value === 'on') return;
+    setExplorerCollapsed('on');
+    openDrawer();
+  } else if (isDrawerOpen()) {
+    closeDrawer();
+    setExplorerCollapsed('off');
+  }
+}
+
+let initialized = false;
+
+/** Start following the window's width. Client-only, idempotent; called from onMounted, after hydration. */
+export function initExplorerListMode(): void {
+  if (initialized || typeof window === 'undefined' || !window.matchMedia) return;
+  initialized = true;
+  const narrow = window.matchMedia('(max-width: 959px)');
+  const phone = window.matchMedia('(max-width: 599px)');
+  below960.value = narrow.matches;
+  below600.value = phone.matches;
+  narrow.addEventListener('change', (event) => {
+    below960.value = event.matches;
+  });
+  phone.addEventListener('change', (event) => {
+    below600.value = event.matches;
+    carryListAcross(event.matches);
+  });
+}

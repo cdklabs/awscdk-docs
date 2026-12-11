@@ -1,0 +1,294 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { QUEUE_PAGE } from './fixture.js';
+
+// Focus mode below 960px: the rail stays at the window's edge, the page starts at its right edge, from 600px the
+// list is a column that pushes the page, and below 600px it is the drawer that covers the window.
+
+const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+const COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
+const VIEW_KEY = 'cdk-docs-explorer-view';
+const HEIGHT = 800;
+const VIEWS = ['favorites', 'services', 'framework', 'packages', 'related'];
+
+async function open(page: Page, width: number, stored: Record<string, string> = {}) {
+  await page.setViewportSize({ width, height: HEIGHT });
+  await page.addInitScript(
+    (items) => {
+      // Only on the first load, so a reload keeps what the page itself stored.
+      if (window.sessionStorage.getItem('seeded')) return;
+      window.sessionStorage.setItem('seeded', '1');
+      for (const [key, value] of items) window.localStorage.setItem(key, value);
+    },
+    Object.entries({ [PREVIEW_KEY]: 'on', ...stored }),
+  );
+  await page.goto(QUEUE_PAGE);
+  // Copy Markdown sets `data-ready` in onMounted, which marks the page as hydrated.
+  await page.locator('.copy-markdown[data-ready]').waitFor();
+  const accept = page.getByRole('button', { name: 'Accept' });
+  if (await accept.count()) await accept.first().click();
+}
+
+const focusSwitch = (page: Page) => page.getByRole('switch', { name: 'Focus mode' }).locator('visible=true');
+const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
+const railButton = (page: Page, view: string) => rail(page).locator(`button[data-view="${view}"]`);
+const explorerButton = (page: Page) => page.locator('.VPLocalNav .menu');
+const sidebar = (page: Page) => page.locator('.VPSidebar');
+const strip = (page: Page) => page.locator('.focus-mode-strip');
+const title = (page: Page) => page.locator('.vp-doc h1').first();
+const html = (page: Page) => page.locator('html');
+const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
+const stored = (page: Page, key: string) => page.evaluate((name) => window.localStorage.getItem(name), key);
+
+async function turnOn(page: Page) {
+  await focusSwitch(page).click();
+  await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
+}
+
+// The rail alone at the window's left edge, with the page beside it.
+async function expectRailBesidePage(page: Page) {
+  await expect(rail(page)).toBeVisible();
+  expect(await boxOf(rail(page))).toEqual({ x: 0, y: 0, width: 48, height: HEIGHT });
+  await expect(sidebar(page)).toBeHidden();
+  await expect(page.locator('.VPBackdrop')).toHaveCount(0);
+  expect((await boxOf(explorerButton(page))).x).toBe(48);
+  expect((await boxOf(strip(page))).x).toBe(48);
+  expect((await boxOf(title(page))).x).toBeGreaterThanOrEqual(48);
+}
+
+// What the page and the drawer are with focus mode off: the layout this change must leave alone.
+async function expectPlainDrawerLayout(page: Page, width: number) {
+  await expect(html(page)).not.toHaveAttribute('data-focus-mode', 'on');
+  await expect(page.locator('.VPNav')).toBeVisible();
+  await expect(rail(page)).toBeHidden();
+  const drawerWidth = width < 600 ? width : 368;
+  expect(await boxOf(sidebar(page))).toEqual({ x: -drawerWidth, y: 0, width: drawerWidth, height: HEIGHT });
+  expect((await boxOf(explorerButton(page))).x).toBe(0);
+  expect((await boxOf(strip(page))).x).toBe(0);
+  for (const selector of ['.VPContent', '.VPLocalNav']) {
+    expect(await page.locator(selector).evaluate((el) => getComputedStyle(el).paddingLeft), selector).toBe('0px');
+  }
+}
+
+test.describe('focus mode below 960px keeps the rail beside the page', () => {
+  for (const width of [375, 600, 768, 959]) {
+    test(`at ${width}px the rail is at the window's edge and the page starts at its right edge`, async ({ page }) => {
+      await open(page, width);
+      await turnOn(page);
+      await expect(page.locator('.VPNav')).toBeHidden();
+      await expect(page.locator('.site-footer')).toBeHidden();
+      await expectRailBesidePage(page);
+      // The five views in the drawer's order, and no collapse toggle.
+      const buttons = rail(page).getByRole('button');
+      await expect(buttons).toHaveCount(5);
+      expect(await buttons.evaluateAll((all) => all.map((button) => button.getAttribute('data-view')))).toEqual(VIEWS);
+      for (const view of VIEWS) expect((await boxOf(railButton(page, view))).x).toBeLessThan(48);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    });
+
+    test(`at ${width}px with focus mode off the page and the drawer are the plain ones, also after a round trip`, async ({
+      page,
+    }) => {
+      await open(page, width);
+      await expectPlainDrawerLayout(page, width);
+      await turnOn(page);
+      await focusSwitch(page).click();
+      await expectPlainDrawerLayout(page, width);
+      // The drawer still slides in over the page, with the scrim, and locks the page's scroll.
+      await explorerButton(page).click();
+      const drawer = page.locator('.VPSidebar.open');
+      await expect(drawer).toBeVisible();
+      await expect.poll(async () => (await boxOf(drawer)).x).toBe(0);
+      expect((await boxOf(drawer)).width).toBe(width < 600 ? width : 368);
+      await expect(page.locator('.VPBackdrop')).toHaveCount(1);
+      expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe('hidden');
+      expect((await boxOf(strip(page))).x).toBe(0);
+    });
+  }
+});
+
+test.describe('focus mode from 600px to 959px: the list is a column that pushes the page', () => {
+  for (const width of [600, 768, 959]) {
+    test(`at ${width}px the Explorer button shows the list beside the rail, without a scrim, and hides it again`, async ({
+      page,
+    }) => {
+      await open(page, width);
+      await turnOn(page);
+      await expect(explorerButton(page)).toHaveAttribute('aria-expanded', 'false');
+      await explorerButton(page).click();
+      await expect(sidebar(page)).toBeVisible();
+      expect(await boxOf(sidebar(page))).toEqual({ x: 0, y: 0, width: 368, height: HEIGHT });
+      expect(await boxOf(rail(page))).toEqual({ x: 0, y: 0, width: 48, height: HEIGHT });
+      await expect(explorerButton(page)).toHaveAttribute('aria-expanded', 'true');
+      // The page starts where the list ends: nothing of it lies under the list.
+      expect((await boxOf(explorerButton(page))).x).toBe(368);
+      expect((await boxOf(strip(page))).x).toBe(368);
+      expect((await boxOf(title(page))).x).toBeGreaterThanOrEqual(368);
+      expect(await page.locator('.VPContent').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('368px');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      // It is not the drawer: no scrim, no shadow over the page, and the page beside it still scrolls.
+      await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+      await expect(page.locator('.VPBackdrop')).toHaveCount(0);
+      expect(await sidebar(page).evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none');
+      await page.evaluate(() => window.scrollTo(0, 300));
+      expect(await page.evaluate(() => window.scrollY)).toBe(300);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await explorerButton(page).click();
+      await expect(explorerButton(page)).toHaveAttribute('aria-expanded', 'false');
+      await expectRailBesidePage(page);
+    });
+  }
+
+  test('at 768px a rail view button opens the list on that view; the selected one closes it', async ({ page }) => {
+    await open(page, 768);
+    await turnOn(page);
+    await railButton(page, 'framework').click();
+    await expect(sidebar(page)).toBeVisible();
+    await expect(html(page)).toHaveAttribute('data-explorer-view', 'framework');
+    await expect(page.locator('.explorer-view-name')).toHaveText('Framework');
+    await expect(railButton(page, 'framework')).toHaveAttribute('aria-pressed', 'true');
+    await expect(railButton(page, 'framework')).toHaveAttribute('aria-expanded', 'true');
+    expect((await boxOf(strip(page))).x).toBe(368);
+    // Another view switches the list and keeps it shown.
+    await railButton(page, 'packages').click();
+    await expect(page.locator('.explorer-view-name')).toHaveText('Packages');
+    await expect(sidebar(page)).toBeVisible();
+    // The selected view closes the list, as on the desktop rail.
+    await railButton(page, 'packages').click();
+    await expect(railButton(page, 'packages')).toHaveAttribute('aria-expanded', 'false');
+    await expectRailBesidePage(page);
+    await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
+  });
+
+  test('at 768px a link in the list keeps focus mode on and the list shown; a reload turns it off', async ({ page }) => {
+    await open(page, 768);
+    await turnOn(page);
+    await explorerButton(page).click();
+    const link = sidebar(page).locator('.api-sidebar-link:not(.active)').locator('visible=true').first();
+    const href = (await link.getAttribute('href'))!;
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+    await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
+    await expect(sidebar(page)).toBeVisible();
+    expect((await boxOf(strip(page))).x).toBe(368);
+    await page.reload();
+    await page.locator('.copy-markdown[data-ready]').waitFor();
+    await expectPlainDrawerLayout(page, 768);
+  });
+});
+
+test.describe('focus mode below 600px: the list is the drawer that covers the window', () => {
+  test('at 375px the Explorer button opens the list over the window beside the rail; the close button returns to the page', async ({
+    page,
+  }) => {
+    await open(page, 375);
+    await turnOn(page);
+    await explorerButton(page).click();
+    const drawer = page.locator('.VPSidebar.open');
+    await expect(drawer).toBeVisible();
+    expect(await boxOf(drawer)).toEqual({ x: 0, y: 0, width: 375, height: HEIGHT });
+    expect(await boxOf(rail(page))).toEqual({ x: 0, y: 0, width: 48, height: HEIGHT });
+    // The list is beside the rail, not under it.
+    expect((await boxOf(page.locator('.explorer-view-name'))).x).toBeGreaterThanOrEqual(48);
+    const close = page.getByRole('button', { name: 'Close sidebar' });
+    await expect(close).toBeVisible();
+    await expect(close).toBeFocused();
+    await close.click();
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
+    await expectRailBesidePage(page);
+  });
+
+  test('at 375px a rail view button opens the list on that view; in the open list it switches the view', async ({ page }) => {
+    await open(page, 375);
+    await turnOn(page);
+    await railButton(page, 'packages').click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await expect(html(page)).toHaveAttribute('data-explorer-view', 'packages');
+    await expect(page.locator('.explorer-view-name')).toHaveText('Packages');
+    await railButton(page, 'framework').click();
+    await expect(page.locator('.explorer-view-name')).toHaveText('Framework');
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    // Escape closes the drawer and returns focus to the rail button that opened it.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expect(railButton(page, 'packages')).toBeFocused();
+    await expectRailBesidePage(page);
+  });
+
+  test('at 375px a link in the list keeps focus mode on and returns to the page; a reload turns it off', async ({ page }) => {
+    await open(page, 375);
+    await turnOn(page);
+    await explorerButton(page).click();
+    const link = sidebar(page).locator('.api-sidebar-link:not(.active)').locator('visible=true').first();
+    const href = (await link.getAttribute('href'))!;
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+    await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expectRailBesidePage(page);
+    await page.reload();
+    await page.locator('.copy-markdown[data-ready]').waitFor();
+    await expectPlainDrawerLayout(page, 375);
+  });
+});
+
+test.describe('focus mode below 960px: turning it off and changing the width', () => {
+  for (const width of [375, 768]) {
+    test(`at ${width}px turning it off restores the top bar, the footer, the view and the list`, async ({ page }) => {
+      await open(page, width, { [VIEW_KEY]: 'packages' });
+      const before = { title: await boxOf(title(page)), button: await boxOf(explorerButton(page)) };
+      await turnOn(page);
+      // Pick another view from the rail. From 600px the list stays shown; below, the drawer is closed again so the
+      // switch can be reached.
+      await railButton(page, 'framework').click();
+      await expect(page.locator('.explorer-view-name')).toHaveText('Framework');
+      if (width < 600) await page.getByRole('button', { name: 'Close sidebar' }).click();
+      else await expect(sidebar(page)).toBeVisible();
+      await focusSwitch(page).click();
+      await expect(page.locator('.site-footer')).toBeVisible();
+      await expectPlainDrawerLayout(page, width);
+      await expect(html(page)).toHaveAttribute('data-explorer-view', 'packages');
+      expect(await boxOf(title(page))).toEqual(before.title);
+      expect(await boxOf(explorerButton(page))).toEqual(before.button);
+      // Nothing picked in focus mode was stored.
+      expect(await stored(page, VIEW_KEY)).toBe('packages');
+      expect(await stored(page, COLLAPSED_KEY)).toBeNull();
+    });
+  }
+
+  test('a list that is shown stays shown when the window crosses 600px', async ({ page }) => {
+    await open(page, 375);
+    await turnOn(page);
+    await railButton(page, 'framework').click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    // Wider: the open drawer becomes the column, with no scrim and no scroll lock left behind.
+    await page.setViewportSize({ width: 768, height: HEIGHT });
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expect(page.locator('.VPBackdrop')).toHaveCount(0);
+    await expect(sidebar(page)).toBeVisible();
+    await expect(page.locator('.explorer-view-name')).toHaveText('Framework');
+    expect((await boxOf(strip(page))).x).toBe(368);
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe('hidden');
+    // Narrower: the column becomes the open drawer.
+    await page.setViewportSize({ width: 375, height: HEIGHT });
+    const drawer = page.locator('.VPSidebar.open');
+    await expect(drawer).toBeVisible();
+    expect((await boxOf(drawer)).width).toBe(375);
+    await expect(page.getByRole('button', { name: 'Close sidebar' })).toBeFocused();
+    await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
+  });
+
+  test('at 768px turning focus mode on from the keyboard with the drawer open closes the drawer', async ({ page }) => {
+    await open(page, 768);
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    // The scrim covers the switch for a pointer; the keyboard still reaches it.
+    await focusSwitch(page).focus();
+    await page.keyboard.press('Space');
+    await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expect(page.locator('.VPBackdrop')).toHaveCount(0);
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe('hidden');
+    await expectRailBesidePage(page);
+  });
+});

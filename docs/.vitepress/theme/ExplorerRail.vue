@@ -5,9 +5,12 @@
 // and is not shown below 960px). It renders only while the Explorer preview is on and the page has the API sidebar,
 // and it is a plain disclosure of views, not a tablist: each view is a <button> with aria-pressed. Below 960px the
 // rail and the list share the drawer: a press on a view switches the list beside it, and the drawer stays open.
+// Focus mode keeps the rail beside the page below 960px too (explorer-list-mode.ts).
 import { useRoute } from "vitepress";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
+import { openDrawer } from "./explorer-drawer";
+import { initExplorerListMode, listIsColumn } from "./explorer-list-mode";
 import {
   EXPLORER_VIEWS,
   explorerCollapsed,
@@ -17,6 +20,7 @@ import {
   setExplorerView,
   type ExplorerView,
 } from "./explorer-preview";
+import { focusMode } from "./focus-mode";
 
 const route = useRoute();
 const mounted = ref(false);
@@ -26,26 +30,24 @@ const enabled = computed(
 
 const narrowQuery =
   typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia("(max-width: 959px)");
-// Whether the rail is in the drawer. The list column cannot collapse there.
-const narrow = ref(false);
-
-function onNarrowChange(event: MediaQueryListEvent): void {
-  narrow.value = event.matches;
-}
 
 function pick(view: ExplorerView): void {
-  // Pressing a view on the desktop rail while the list column is collapsed expands it and selects that view. Focus
-  // stays on the pressed button, which is not re-rendered. In the drawer the stored collapsed value has no effect,
-  // so a press there must not overwrite the reader's desktop choice. Pressing the selected view on the desktop rail
-  // while the list is shown collapses the list, the same as the toggle. So the selected view button also carries
-  // `aria-expanded` on the desktop rail: a screen reader hears the list close on the button that closed it, not
-  // only on the toggle.
-  if (!narrowQuery?.matches) {
+  // Where the list is a column (the desktop rail, and from 600px in focus mode), pressing a view while the list is
+  // collapsed expands it and selects that view. Focus stays on the pressed button, which is not re-rendered.
+  // Pressing the selected view while the list is shown collapses the list, the same as the toggle. So the selected
+  // view button also carries `aria-expanded` there: a screen reader hears the list close on the button that closed
+  // it, not only on the toggle. In the drawer the stored collapsed value has no effect, so a press there must not
+  // overwrite the reader's desktop choice.
+  if (listIsColumn.value) {
     if (explorerCollapsed.value === "on") setExplorerCollapsed("off");
     else if (view === explorerView.value) {
       setExplorerCollapsed("on");
       return;
     }
+  } else if (focusMode.value) {
+    // Below 600px in focus mode the rail stays beside the page while the drawer is closed: a press opens the drawer
+    // on that view. An open drawer only switches its list.
+    openDrawer();
   }
   setExplorerView(view);
 }
@@ -126,12 +128,10 @@ function onButtonBlur(event: FocusEvent): void {
 
 onMounted(() => {
   mounted.value = true;
-  narrow.value = Boolean(narrowQuery?.matches);
-  narrowQuery?.addEventListener("change", onNarrowChange);
+  initExplorerListMode();
 });
 
 onBeforeUnmount(() => {
-  narrowQuery?.removeEventListener("change", onNarrowChange);
   clearTimeout(tipTimer);
 });
 </script>
@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
           class="explorer-rail-button"
           :class="{ selected: explorerView === view.value }"
           :aria-pressed="explorerView === view.value"
-          :aria-expanded="explorerView === view.value && !narrow ? explorerCollapsed === 'off' : undefined"
+          :aria-expanded="explorerView === view.value && listIsColumn ? explorerCollapsed === 'off' : undefined"
           :data-view="view.value"
           @click="pick(view.value)"
           @pointerenter="onButtonEnter"
