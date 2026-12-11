@@ -587,8 +587,69 @@ const SERVICES_SECTION = 'Services';
 /** The main library's module prefix in page ids, dropped from module row text. */
 const CDK_LIB_PREFIX = 'aws-cdk-lib.';
 
-/** The kind groups of an open service's `Types` part, in the order they are listed; any other kind follows them. */
-const SERVICE_KIND_ORDER: readonly string[] = ['Mixins', 'Facades', 'Traits', 'Events', 'Others'];
+/**
+ * The kind groups of an open service's `Types` part, in the order they are listed; any other kind follows them. The
+ * generated `Others` group is split by row kind into the last four (`OTHERS_SPLIT`).
+ */
+const SERVICE_KIND_ORDER: readonly string[] = [
+  'Mixins', 'Facades', 'Traits', 'Events', 'Enums', 'Structs', 'Interfaces', 'Classes',
+];
+
+/** The generated kind group that the Explorer lists as four groups by row kind. */
+const OTHERS_KIND = 'Others';
+
+/** The group each row kind of `Others` goes to; a kind not listed here goes to `Classes`. */
+const OTHERS_SPLIT: Readonly<Record<string, string>> = {
+  enum: 'Enums',
+  struct: 'Structs',
+  'cfn-property': 'Structs',
+  interface: 'Interfaces',
+  class: 'Classes',
+};
+
+/**
+ * The kind groups with `Others` split into `Enums`, `Structs`, `Interfaces` and `Classes` by row kind. Its kind-less
+ * `Type index` rows go to the last of those groups that has a row, or to `Classes` when none has.
+ */
+function splitOthers(kinds: ReadonlyMap<string, readonly ApiSidebarNode[]>): Map<string, ApiSidebarNode[]> {
+  const out = new Map<string, ApiSidebarNode[]>();
+  for (const [kind, rows] of kinds) {
+    if (kind !== OTHERS_KIND) {
+      out.set(kind, [...(out.get(kind) ?? []), ...rows]);
+      continue;
+    }
+    const index: ApiSidebarNode[] = [];
+    for (const row of rows) {
+      if (!isTypeRow(row)) {
+        index.push(row);
+        continue;
+      }
+      const group = OTHERS_SPLIT[row.kind!] ?? 'Classes';
+      const list = out.get(group);
+      if (list) list.push(row);
+      else out.set(group, [row]);
+    }
+    if (index.length > 0) {
+      const split = ['Classes', 'Interfaces', 'Structs', 'Enums'];
+      const last = split.find((group) => out.has(group)) ?? 'Classes';
+      out.set(last, [...(out.get(last) ?? []), ...index]);
+    }
+  }
+  return out;
+}
+
+/** Construct rows by level: L3, then L2, then L1, then rows without a level. */
+const LEVEL_ORDER: readonly string[] = ['L3', 'L2', 'L1'];
+
+function levelRank(row: ApiSidebarNode): number {
+  const rank = row.level ? LEVEL_ORDER.indexOf(row.level) : -1;
+  return rank === -1 ? LEVEL_ORDER.length : rank;
+}
+
+/** Construct rows in level order (`levelRank`), A to Z by display label inside each level. */
+export function byLevelThenText(rows: readonly ApiSidebarNode[]): ApiSidebarNode[] {
+  return [...rows].sort((a, b) => levelRank(a) - levelRank(b) || compareRowText(a.label ?? a.text, b.label ?? b.text));
+}
 
 /** Case-insensitive A to Z, the order the generated Services section already uses. */
 function compareRowText(a: string, b: string): number {
@@ -670,7 +731,8 @@ function isTypeRow(row: ApiSidebarNode): boolean {
  * later in tree order, each holding its type rows A to Z by display label (owner-qualified when two share a short
  * label) and then its kind-less `Type index` rows. The count is the type rows.
  */
-function kindGroupNodes(kinds: ReadonlyMap<string, readonly ApiSidebarNode[]>): ApiSidebarNode[] {
+function kindGroupNodes(generated: ReadonlyMap<string, readonly ApiSidebarNode[]>): ApiSidebarNode[] {
+  const kinds = splitOthers(generated);
   const kindNames = [
     ...SERVICE_KIND_ORDER.filter((kind) => kinds.has(kind)),
     ...[...kinds.keys()].filter((kind) => !SERVICE_KIND_ORDER.includes(kind)),
@@ -693,7 +755,7 @@ function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
  * The rows of one open service, as the Services view lists them. In order, each part only when it has rows:
  * `Overview` (the main module's overview page), `Modules` (the other overview pages, named by module id with
  * the generated per-language labels, each counting the type rows of its module), `Constructs` (every construct,
- * flat, in the order of the generated service tree) and `Types` (one closed kind group per kind the service
+ * flat, in level order: L3, L2, L1, then rows without a level, A to Z inside each) and `Types` (one closed kind group per kind the service
  * has, merged across its resources, rows A to Z by display label; two nested types that share a short label show
  * their owner-qualified text). A kind group's `Type index` row (a kind-less leaf docgen adds
  * for types without a page of their own) is listed after the sorted type rows and left out of the type and
@@ -726,11 +788,12 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false)
   // The known kinds in their fixed order, then any kind group the generator adds later, in tree order, so no
   // row is ever dropped.
   const kinds = kindGroupNodes(rows.kinds);
-  if (flat) return [...overview, ...modules, ...rows.constructs, ...kinds.flatMap((kind) => kind.items ?? [])];
+  const constructs = byLevelThenText(rows.constructs);
+  if (flat) return [...overview, ...modules, ...constructs, ...kinds.flatMap((kind) => kind.items ?? [])];
   const parts: ApiSidebarNode[] = [];
   if (modules.length > 0) parts.push({ text: 'Modules', part: true, items: modules });
-  if (rows.constructs.length > 0) {
-    parts.push({ text: 'Constructs', part: true, count: rows.constructs.length, items: [...rows.constructs] });
+  if (constructs.length > 0) {
+    parts.push({ text: 'Constructs', part: true, count: constructs.length, items: constructs });
   }
   if (kinds.length > 0) parts.push(typesPart(kinds));
   return [...overview, ...parts];
@@ -740,7 +803,7 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false)
  * The Services view's tree: the generated Services section's nodes, A to Z, each loaded one carrying the rows of
  * `serviceViewItems` and each unloaded one kept as the skeleton node (its `chunk` names the file to fetch) with the
  * `count` its skeleton `facts` give. The service nodes are the roots, so a service's group key is its text and
- * the keys of its parts and their kind groups nest under it (`S3` › `Types` › `Others`), apart from the preview-off
+ * the keys of its parts and their kind groups nest under it (`S3` › `Types` › `Classes`), apart from the preview-off
  * tree's keys under `Services`.
  */
 export function servicesViewTree(nodes: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
@@ -888,7 +951,7 @@ export function unlistedFrameworkModules(
 /**
  * The rows of the main library's own types (`Core`), from its chunk's top-level rows (its modules and the scoped
  * packages left aside). In order: the groups of `groups`, each a sub-heading with the members the build documents
- * in the listed order; `Constructs`, the other construct rows in tree order; `Types`, closed kind groups of the
+ * in the listed order; `Constructs`, the other construct rows in level order; `Types`, closed kind groups of the
  * other type rows. Each page appears once: a row a group lists is not repeated. With `flat` set the same rows come
  * back as one list, group members first, then constructs, then types kind by kind.
  */
@@ -913,7 +976,7 @@ export function frameworkCoreItems(
     const members = found.map((row) => (row.helper ? (({ helper: _helper, ...rest }) => rest)(row) : row));
     groupNodes.push({ text: group.title, part: true, count: members.length, items: members });
   }
-  const constructs = rows.constructs.filter((row) => !grouped.has(row));
+  const constructs = byLevelThenText(rows.constructs.filter((row) => !grouped.has(row)));
   const kinds = new Map<string, ApiSidebarNode[]>();
   for (const [kind, list] of rows.kinds) {
     const left = list.filter((row) => !grouped.has(row));
@@ -985,12 +1048,12 @@ function foldRow(
 }
 
 /**
- * The Framework view's tree: the `AWS CDK Library` heading over `Overview`, the `Core` fold row, and a `Modules`
- * sub-heading with one fold row per entry of `modules` in that order (a module the build does not document is
+ * The Framework view's tree: the `AWS CDK Library` heading over `Overview` and a `Modules` sub-heading with the
+ * `Core` fold row first, then one fold row per entry of `modules` in that order (a module the build does not document is
  * skipped); then the `Constructs library` heading over its Overview, constructs and types. Every row comes from
  * the Framework section's five chunks; a library heading whose chunk is not here yet names it and lists nothing,
  * and a module row whose own chunk is not here yet is a closed row naming it, fetched when opened. The
- * library headings are the roots, so `Core` keys as `AWS CDK Library` › `Core` and a module under `Modules`. With
+ * library headings are the roots, so `Core` keys as `AWS CDK Library` › `Modules` › `Core`, as a module does. With
  * `flat` set (the filter is active) each fold row holds one flat list of its rows, the `Modules` sub-heading is
  * gone and the module rows sit under the library heading, so the filter prunes rows and keeps the list order.
  * Empty before the skeleton is loaded.
@@ -1046,8 +1109,10 @@ function buildFrameworkViewTree(
   const libRows: ApiSidebarNode[] = [];
   const overview = libItems.find((node) => isLeaf(node) && node.kind === undefined && node.link);
   if (overview) libRows.push({ text: 'Overview', link: overview.link });
-  libRows.push(foldRow(FRAMEWORK_CORE, FRAMEWORK_CORE, frameworkCoreItems(libItems, groups, flat), undefined));
-  const moduleRows: ApiSidebarNode[] = [];
+  // `Core` is the first module row.
+  const moduleRows: ApiSidebarNode[] = [
+    foldRow(FRAMEWORK_CORE, FRAMEWORK_CORE, frameworkCoreItems(libItems, groups, flat), undefined),
+  ];
   for (const module of modules) {
     // A module is a section of its own (its chunk, fetched when the row is opened) or a node inside the main
     // library's chunk; one the build does not document is skipped.
@@ -1114,14 +1179,6 @@ export function treeHasLink(nodes: readonly ApiSidebarNode[], activePath: string
 /** The sub-heading over a package's module rows. */
 const PACKAGE_MODULES_PART = 'Modules';
 
-/** Construct rows of the Packages view by level: L2, then L1, then L3, then rows without a level. */
-const PACKAGE_LEVEL_ORDER: readonly string[] = ['L2', 'L1', 'L3'];
-
-function levelRank(row: ApiSidebarNode): number {
-  const rank = row.level ? PACKAGE_LEVEL_ORDER.indexOf(row.level) : -1;
-  return rank === -1 ? PACKAGE_LEVEL_ORDER.length : rank;
-}
-
 /** Code point order, which the Packages view sorts packages and modules by. */
 function compareCodePoints(a: string, b: string): number {
   if (a === b) return 0;
@@ -1187,7 +1244,7 @@ function sectionModuleLeaves(items: readonly ApiSidebarNode[], ids: ReadonlySet<
 
 /**
  * The rows of one module (or of a package's own module) as the Packages view lists them, each part only when it has
- * rows: `Overview`, `Constructs` (L2, then L1, then L3, then rows without a level, A to Z inside each) and `Types`
+ * rows: `Overview`, `Constructs` (L3, then L2, then L1, then rows without a level, A to Z inside each) and `Types`
  * (closed kind groups as in the Services view). With `flat` set (the filter is active) the same rows come back as
  * one list: the overview, the constructs, then the types kind by kind.
  */
@@ -1197,9 +1254,7 @@ function packageModuleItems(rows: ModuleLeaves | undefined, flat: boolean, flagg
     ? [{ text: 'Overview', link: rows.overview.link }]
     : flaggedOverview ? [flaggedOverview] : [];
   if (!rows) return overview;
-  const constructs = [...rows.constructs].sort(
-    (a, b) => levelRank(a) - levelRank(b) || compareRowText(a.label ?? a.text, b.label ?? b.text),
-  );
+  const constructs = byLevelThenText(rows.constructs);
   const kinds = kindGroupNodes(rows.kinds);
   if (flat) return [...overview, ...constructs, ...kinds.flatMap((kind) => kind.items ?? [])];
   const parts: ApiSidebarNode[] = [...overview];
@@ -1393,11 +1448,43 @@ function flaggedOverviewOf(id: string): ApiSidebarNode {
   return row;
 }
 
+/** The Packages view's module row of the main library's own module. */
+const PACKAGE_CORE = 'Core';
+
+// One `Core` row per set of parts, so the row keeps its identity while its rows do.
+const coreRows = new WeakMap<ApiSidebarNode, ApiSidebarNode>();
+
+/**
+ * The `Core` module row of the main library: a closed fold row in the module row style over the own module's
+ * `Constructs` and `Types` parts, counting as the module does. While its chunk is not here it names that chunk.
+ * Undefined when the own module has no row besides its Overview.
+ */
+function coreModuleRow(root: PackageModuleRef, own: readonly ApiSidebarNode[], loaded: boolean): ApiSidebarNode | undefined {
+  const base = {
+    text: PACKAGE_CORE,
+    collapsed: true,
+    typeCount: true,
+    packageModule: true,
+    count: root.count,
+    facts: root.facts,
+  };
+  if (!loaded) return root.count > 0 ? { ...base, chunk: root.section.chunk } : undefined;
+  const parts = own.filter((row) => row.part);
+  if (parts.length === 0) return undefined;
+  let row = coreRows.get(parts[0]);
+  if (!row || row.count !== root.count || row.items?.length !== parts.length) {
+    row = { ...base, items: parts };
+    coreRows.set(parts[0], row);
+  }
+  return row;
+}
+
 /**
  * The Packages view's tree: one package heading per package of the skeleton's module ids (a package is a module
  * id's first segment), the ones without a scope first, then the `@` ones, each in code point order of the shown
  * id. Under a heading: the package's own rows (`packageModuleItems` of the module whose id is the package id), then
- * the `Modules` sub-heading with one closed fold row per other module, in code point order of its id without the
+ * the `Modules` sub-heading with one closed fold row per other module (for `aws-cdk-lib`, its own rows but the
+ * Overview are the first module row, `Core`; `coreModuleRow`), in code point order of its id without the
  * package prefix (`aws_s3`). Every heading, module row and count comes from the skeleton (`moduleFacts`); a module
  * whose chunk is not here yet is a closed row naming it, fetched when opened, and a package whose own rows are not
  * here yet names their chunk in `ownChunk`. A module, or a package's own module, that the skeleton completes (a
@@ -1448,6 +1535,12 @@ export function packagesViewTree(nodes: readonly ApiSidebarNode[], flat = false)
             .sort((a, b) => compareCodePoints(a.name, b.name))
             .map(({ module, name }) => moduleRowOf(module, name, ids, true))
         : groupedModuleRows(pkg, named, ids);
+      if (!flat && pkg === CDK_LIB && root !== undefined) {
+        // The main library's own rows, but its Overview, are the first module row, `Core`.
+        const core = coreModuleRow(root, own, rootLoaded);
+        own = own.filter((row) => !row.part);
+        if (core) moduleRows.unshift(core);
+      }
       const items = [...own];
       if (flat) items.push(...moduleRows);
       else if (moduleRows.length > 0) {
