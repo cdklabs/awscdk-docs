@@ -314,7 +314,8 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Each label stays in the button as its accessible name, clipped to one pixel. From 960px a tooltip shows the name
-   (ExplorerRail.vue); in the drawer, where a touch screen has no hover, the row above the list does. */
+   (ExplorerRail.vue); in the drawer the row above the list names the selected view, and Close Explorer keeps its
+   tooltip. */
 .explorer-rail-label {
   position: absolute;
   width: 1px;
@@ -418,10 +419,16 @@ html[data-explorer-preview="on"] .favorites-empty {
   .explorer-rail-tooltip:popover-open {
     display: block;
   }
+
+  /* Close Explorer has no box from 960px, so its tooltip never paints there, also when the window widens under an
+     open one: the pointer can rest where the button was, and then nothing closes the tooltip but the component's
+     own width listener. */
+  .explorer-rail-close + .explorer-rail-tooltip:popover-open {
+    display: none;
+  }
 }
 
-/* Close Explorer is not a view, so the drawer shows its tooltip. From 960px the button is gone and so is the tooltip,
-   also when the window widens under an open one. */
+/* Close Explorer is not a view, so the drawer shows its tooltip. */
 @media (max-width: 959px) {
   .explorer-rail-close + .explorer-rail-tooltip:popover-open {
     display: block;

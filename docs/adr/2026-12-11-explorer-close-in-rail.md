@@ -29,7 +29,9 @@ separator, and the drawer hid that group.
 - **Name and tooltip.** Its accessible name is `Close Explorer`, from the clipped label the other rail buttons use,
   and it keeps `aria-controls="VPSidebarNav"`. It has the rail's `popover="hint"` tooltip. The view buttons still
   show no tooltip in the drawer, where the row above the list names the selected view. Nothing else names Close
-  Explorer, so below 960px its tooltip shows on hover with a fine pointer and on keyboard focus.
+  Explorer, so below 960px its tooltip shows on hover with a fine pointer and on keyboard focus. The tooltip is
+  placed from the button's box, so when the drawer opens from the keyboard below 600px it waits until the drawer has
+  slid in. From 960px the button has no box and its tooltip never paints: widening the window closes an open one.
 - **Closing.** Unchanged: the button dispatches the Escape release VitePress closes the drawer on, so focus returns
   to the control that opened the drawer. The dimmed page from 600px and Escape still close it too.
 - **The view's name row.** It holds only the view's title and spans the list column. The `x`, the 52px reserved for

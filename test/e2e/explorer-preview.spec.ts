@@ -4079,8 +4079,9 @@ test.describe('explorer preview Packages view on a phone', () => {
 test.describe('explorer rail on a short viewport', () => {
   // Five 40px buttons, the divider under Favorites, and one more button under a separator (the collapse toggle from
   // 960px, Close Explorer in the drawer) need 302px, and 294px below 400px of height, where the divider keeps 4px
-  // above and below. The rail fits down to 358px of viewport height and scrolls below that. The five views still fit
-  // 320x256 (a 1280x1024 screen at 400% zoom) and 384x237; 160px of height clips Related.
+  // above and below. The desktop rail fits down to 358px of viewport height and the drawer's, with no nav bar above
+  // it, down to 294px; each scrolls below that. The five views still fit 320x256 (a 1280x1024 screen at 400% zoom) and
+  // 384x237; 160px of height clips Related.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {

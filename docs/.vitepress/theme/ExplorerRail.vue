@@ -33,6 +33,12 @@ const narrow = ref(false);
 
 function onNarrowChange(event: MediaQueryListEvent): void {
   narrow.value = event.matches;
+  // Close Explorer has no box from 960px, so a tooltip it had open goes with it. The pointer may still rest where
+  // the button was, and no pointer or focus event would close it.
+  if (!event.matches && closeButton.value) {
+    clearTimeout(tipTimer);
+    hideTip(tipOf(closeButton.value));
+  }
 }
 
 const closeButton = ref<HTMLButtonElement | null>(null);
@@ -128,10 +134,42 @@ function onButtonFocus(event: FocusEvent): void {
   if (!hasTip(button) || !button.matches(":focus-visible")) return;
   // A hover still waiting on another button would open that button's tooltip over this one a moment later.
   clearTimeout(tipTimer);
-  showTip(button, false);
+  afterDrawerSlide(button, () => {
+    if (document.activeElement === button) showTip(button, false);
+  });
+}
+
+// Opening the drawer below 600px focuses Close Explorer at once, while the drawer is still sliding in from the left
+// edge. The tooltip is placed from the button's box and drawn in the top layer, so one placed mid-slide would stay
+// off the screen: it waits until the drawer has come to rest. VitePress slides the drawer in over 0.5s.
+const SLIDE_LIMIT_MS = 700;
+let slideTimer: ReturnType<typeof setTimeout> | undefined;
+let endSlideWait: (() => void) | undefined;
+
+function afterDrawerSlide(button: HTMLElement, show: () => void): void {
+  endSlideWait?.();
+  const sidebar = button.closest<HTMLElement>(".VPSidebar");
+  if (!narrowQuery?.matches || !sidebar || sidebar.getBoundingClientRect().left > -0.5) {
+    show();
+    return;
+  }
+  const onEnd = (event: TransitionEvent): void => {
+    if (event.target === sidebar && event.propertyName === "transform") finish(true);
+  };
+  const finish = (run: boolean): void => {
+    sidebar.removeEventListener("transitionend", onEnd);
+    clearTimeout(slideTimer);
+    endSlideWait = undefined;
+    if (run) show();
+  };
+  endSlideWait = () => finish(false);
+  sidebar.addEventListener("transitionend", onEnd);
+  // A slide that never reports its end (the transition was cut short) must not leave the button without its name.
+  slideTimer = setTimeout(() => finish(true), SLIDE_LIMIT_MS);
 }
 
 function onButtonBlur(event: FocusEvent): void {
+  endSlideWait?.();
   hideTip(tipOf(event.currentTarget as HTMLElement));
 }
 
@@ -144,6 +182,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   narrowQuery?.removeEventListener("change", onNarrowChange);
   clearTimeout(tipTimer);
+  endSlideWait?.();
 });
 </script>
 

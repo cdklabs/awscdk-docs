@@ -135,7 +135,7 @@ test.describe('Close Explorer in the drawer rail below 960px', () => {
     });
   }
 
-  test('at 375px the Favorites heading row spans the column with no margin for the old button', async ({ page }) => {
+  test('at 375px the Favorites heading row spans the list column, with no right margin', async ({ page }) => {
     await open(page, 375, {
       [VIEW_KEY]: 'favorites',
       [FAVORITES_KEY]: JSON.stringify([{ path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' }]),
@@ -203,6 +203,67 @@ test.describe('the rail from 960px keeps its collapse toggle', () => {
     await page.setViewportSize({ width: 960, height: HEIGHT });
     await expect(closeButton(page)).toBeHidden();
     await expect(toggle(page)).toBeVisible();
+    await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
+  });
+
+  // A tooltip opened by hover takes the pointer, so the pointer can rest on the tooltip itself. Then the button
+  // losing its box sends no pointer event, and only the width change closes the tooltip.
+  test('widening from 959px to 960px closes a Close Explorer tooltip the pointer rests on', async ({ page }) => {
+    await open(page, 959);
+    await openDrawer(page);
+    await closeButton(page).hover();
+    const tip = page.locator('.explorer-rail-tooltip:popover-open', { hasText: 'Close Explorer' });
+    await expect(tip).toBeVisible();
+    const box = await boxOf(tip);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+    await expect(tip, 'the tooltip stays while the pointer is on it').toBeVisible();
+    await page.setViewportSize({ width: 960, height: HEIGHT });
+    await expect(toggle(page)).toBeVisible();
+    await expect(page.locator('.explorer-rail-tooltip:visible', { hasText: 'Close Explorer' })).toHaveCount(0);
+    await expect(tip).toHaveCount(0);
+  });
+
+  test('widening from 959px to 960px closes a Close Explorer tooltip opened by keyboard focus', async ({ page }) => {
+    await open(page, 959);
+    await openDrawer(page);
+    await rail(page).getByRole('button', { name: 'Related' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(closeButton(page)).toBeFocused();
+    const tip = page.locator('.explorer-rail-tooltip:popover-open', { hasText: 'Close Explorer' });
+    await expect(tip).toBeVisible();
+    await page.setViewportSize({ width: 960, height: HEIGHT });
+    await expect(toggle(page)).toBeVisible();
+    await expect(tip).toHaveCount(0);
+  });
+});
+
+test.describe('Close Explorer after the drawer opens from the keyboard', () => {
+  // Below 600px opening the drawer focuses the button while the drawer is still sliding in.
+  test('at 375px the tooltip sits beside the button once the drawer has slid in', async ({ page }) => {
+    await open(page, 375);
+    await menuButton(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(drawer(page)).toHaveClass(/\bopen\b/);
+    await expect(closeButton(page)).toBeFocused();
+    await expect.poll(async () => (await boxOf(drawer(page))).x).toBe(0);
+    const tip = page.locator('.explorer-rail-tooltip:popover-open');
+    await expect(tip).toBeVisible();
+    await expect(tip).toHaveText('Close Explorer');
+    const button = await boxOf(closeButton(page));
+    const tipBox = await boxOf(tip);
+    expect(tipBox.x).toBe(button.x + button.width + 8);
+    expect(Math.round(tipBox.y + tipBox.height / 2)).toBe(Math.round(button.y + button.height / 2));
+    // Closing the drawer takes the tooltip with it.
+    await page.keyboard.press('Escape');
+    await expect(drawer(page)).not.toHaveClass(/\bopen\b/);
+    await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
+  });
+
+  test('at 375px a tap on the Explorer button opens the drawer with no tooltip', async ({ page }) => {
+    await open(page, 375);
+    await openDrawer(page);
+    await expect(closeButton(page)).toBeFocused();
+    await page.waitForTimeout(500);
     await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
   });
 });
