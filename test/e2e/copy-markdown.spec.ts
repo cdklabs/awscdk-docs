@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { API_OVERVIEW, SKILLS_PAGE, SQS_OVERVIEW_PAGE, TOPIC_PAGE } from './fixture.js';
+import { API_OVERVIEW, glyphIcon, SKILLS_PAGE, SQS_OVERVIEW_PAGE, TOPIC_PAGE } from './fixture.js';
 
 // The Copy Markdown split button at the top of the page: the main button copies the page's Markdown twin, the
 // options button opens a menu that links the file. Clipboard contents and focus movement are only observable in a
@@ -262,6 +262,22 @@ test.describe('Copy Markdown control', () => {
 
     await page.getByRole('button', { name: 'More Markdown options' }).click();
     await expect(page.getByRole('menuitem', { name: 'View as Markdown' })).toBeVisible();
+  });
+
+  test('the options caret and the new-tab arrow are lucide icons, with the names unchanged', async ({ page }) => {
+    await open(page);
+    const options = page.getByRole('button', { name: 'More Markdown options' });
+    const caret = options.locator('.glyph');
+    expect(await glyphIcon(caret)).toBe('chevron-down');
+    expect(await caret.boundingBox()).toMatchObject({ width: 16, height: 16 });
+    await expect(options).toHaveText('');
+
+    await options.click();
+    const item = page.getByRole('menuitem', { name: 'View as Markdown (opens in a new tab)', exact: true });
+    await expect(item).toBeVisible();
+    const arrow = item.locator('.glyph');
+    expect(await glyphIcon(arrow)).toBe('arrow-up-right');
+    expect(await arrow.boundingBox()).toMatchObject({ width: 14, height: 14 });
   });
 
   for (const [mode, stored, width] of [

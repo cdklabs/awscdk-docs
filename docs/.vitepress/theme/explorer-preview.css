@@ -614,13 +614,9 @@ html[data-explorer-preview="on"] {
   }
 }
 
-/* The caret is the Lucide `chevron-right`, painted by CSS only in the preview: the `›` stays in the markup
-   (aria-hidden) for the preview-off sidebar and is hidden here with a 0 font size. The box keeps the first text
-   line's height, its 16px width, the open rotation and its transition. The chevron itself is declared in
-   glyphs.css. */
+/* In the preview the caret box takes the first text line's height at the density font. The box keeps its 16px
+   width, the open rotation and its transition. The chevron itself is declared in glyphs.css. */
 html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
-  font-size: 0;
-  line-height: 0;
   height: calc(var(--density-sidebar-font) * var(--density-sidebar-line));
 }
 

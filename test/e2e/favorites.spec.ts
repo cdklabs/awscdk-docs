@@ -34,14 +34,26 @@ test.describe('favorite pages', () => {
     await expect(page.locator('.favorites-section .favorites-link')).toContainText('Topic');
   });
 
+  /** The star's icon: lucide's own star, its box, and whether its shape is filled. */
+  const starIcon = (button: Locator) =>
+    button.locator('.favorite-star-icon svg').evaluate((svg) => {
+      const box = svg.getBoundingClientRect();
+      const style = getComputedStyle(svg);
+      return {
+        lucide: svg.classList.contains('lucide-star'),
+        width: box.width,
+        height: box.height,
+        filled: style.fill !== 'none' && style.fill === style.stroke,
+      };
+    });
+
   test('the star uses a larger glyph without crowding either placement', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(TOPIC_PAGE);
 
     const inRowButton = page.locator('.type-header-row .favorite-star-button');
-    const inRowIcon = inRowButton.locator('.favorite-star-icon');
-    await expect(inRowIcon).toHaveCSS('font-size', '20px');
-    await expect(inRowIcon).toHaveText('☆');
+    await expect(inRowButton.locator('.favorite-star-icon')).toHaveText('');
+    expect(await starIcon(inRowButton)).toEqual({ lucide: true, width: 20, height: 20, filled: false });
 
     // The star sits in the chip row, which is below the trail rather than at
     // its trailing edge.
@@ -51,63 +63,43 @@ test.describe('favorite pages', () => {
     expect(buttonBox).not.toBeNull();
     expect(buttonBox!.y).toBeGreaterThanOrEqual(trailBox!.y + trailBox!.height);
 
+    // Starring fills the same star.
     await inRowButton.click();
-    await expect(inRowIcon).toHaveText('★');
-    await expect(inRowIcon).toHaveCSS('font-size', '20px');
+    await expect(inRowButton).toHaveAttribute('aria-pressed', 'true');
+    expect(await starIcon(inRowButton)).toEqual({ lucide: true, width: 20, height: 20, filled: true });
 
     // The API overview has a row of no chips, and its star is the same pill in it.
     await page.goto('/v2/');
     const overviewButton = page.locator('.type-header-row .favorite-star-button');
-    const overviewIcon = overviewButton.locator('.favorite-star-icon');
-    await expect(overviewIcon).toBeVisible();
-    await expect(overviewIcon).toHaveCSS('font-size', '20px');
-    await expect(overviewIcon).toHaveText('☆');
+    await expect(overviewButton.locator('.favorite-star-icon')).toBeVisible();
+    expect(await starIcon(overviewButton)).toEqual({ lucide: true, width: 20, height: 20, filled: false });
 
     await overviewButton.click();
-    await expect(overviewIcon).toHaveText('★');
-    await expect(overviewIcon).toHaveCSS('font-size', '20px');
+    await expect(overviewButton).toHaveAttribute('aria-pressed', 'true');
+    expect(await starIcon(overviewButton)).toEqual({ lucide: true, width: 20, height: 20, filled: true });
   });
 
-  // Measured rather than declared: font-size alone does not determine the
-  // rendered glyph, so these read the box, the resolved family and the ink.
+  // Measured rather than declared: the button and icon boxes as rendered.
   const starMetrics = (page: Page) =>
     page.evaluate(() => {
-      const button = document.querySelector(
-        '.favorite-star-button',
-      ) as HTMLElement;
-      const icon = button.querySelector('.favorite-star-icon') as HTMLElement;
-      const style = getComputedStyle(icon);
-      const context = document
-        .createElement('canvas')
-        .getContext('2d') as CanvasRenderingContext2D;
-      context.font = `${style.fontSize} ${style.fontFamily}`;
-      const glyph = context.measureText((icon.textContent ?? '').trim());
-      const lineBox = icon.getBoundingClientRect().height;
-      const baseline =
-        (lineBox -
-          (glyph.fontBoundingBoxAscent + glyph.fontBoundingBoxDescent)) /
-          2 +
-        glyph.fontBoundingBoxAscent;
-      const inkCenter =
-        baseline + (glyph.actualBoundingBoxDescent - glyph.actualBoundingBoxAscent) / 2;
+      const button = document.querySelector('.favorite-star-button') as HTMLElement;
+      const icon = button.querySelector('.favorite-star-icon svg') as SVGElement;
       const buttonBox = button.getBoundingClientRect();
       const iconBox = icon.getBoundingClientRect();
       return {
         width: buttonBox.width,
         height: buttonBox.height,
-        fontFamily: style.fontFamily,
-        inkHeight:
-          glyph.actualBoundingBoxAscent + glyph.actualBoundingBoxDescent,
-        inkOffset:
-          iconBox.y - buttonBox.y + inkCenter - buttonBox.height / 2,
+        iconWidth: iconBox.width,
+        iconHeight: iconBox.height,
+        offsetX: iconBox.x + iconBox.width / 2 - (buttonBox.x + buttonBox.width / 2),
+        offsetY: iconBox.y + iconBox.height / 2 - (buttonBox.y + buttonBox.height / 2),
       };
     });
 
-  test('the star renders the same glyph, square and centered, on every page', async ({ page }) => {
+  test('the star renders the same icon, square and centered, on every page', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
 
-    // Every page has the row, so the star is the same pill everywhere: one typeface, one ink height, one box,
-    // centered in it.
+    // Every page has the row, so the star is the same pill everywhere: one icon box, one button box, centered in it.
     await page.goto(TOPIC_PAGE);
     const inRow = await starMetrics(page);
 
@@ -120,8 +112,8 @@ test.describe('favorite pages', () => {
     const apiOverview = await starMetrics(page);
 
     for (const metrics of [overview, apiOverview]) {
-      expect(metrics.fontFamily).toBe(inRow.fontFamily);
-      expect(metrics.inkHeight).toBeCloseTo(inRow.inkHeight, 1);
+      expect(metrics.iconWidth).toBeCloseTo(inRow.iconWidth, 1);
+      expect(metrics.iconHeight).toBeCloseTo(inRow.iconHeight, 1);
       expect(metrics.width).toBeCloseTo(inRow.width, 1);
       expect(metrics.height).toBeCloseTo(inRow.height, 1);
     }
@@ -130,7 +122,8 @@ test.describe('favorite pages', () => {
       expect(metrics.width).toBeGreaterThanOrEqual(24);
       expect(metrics.height).toBeGreaterThanOrEqual(24);
       expect(metrics.width).toBeCloseTo(metrics.height, 1);
-      expect(Math.abs(metrics.inkOffset)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(metrics.offsetX)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(metrics.offsetY)).toBeLessThanOrEqual(0.5);
     }
   });
 
@@ -283,6 +276,24 @@ test.describe('favorite pages', () => {
     await page.reload();
     await expect(page.locator('.favorites-toggle')).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#favorites-list')).toBeHidden();
+  });
+
+  test('the section caret, heading star and x are lucide icons', async ({ page }) => {
+    await page.goto(TOPIC_PAGE);
+    await page.locator('.favorite-star-button').click();
+    const toggle = page.locator('.favorites-toggle');
+    await toggle.click();
+
+    const caret = toggle.locator('.favorites-caret');
+    await expect(caret).toHaveText('');
+    const mask = await caret.evaluate((el) => getComputedStyle(el, '::before').maskImage);
+    expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mask)?.[1]).toBe('chevron-right');
+    expect(await glyphIcon(toggle.locator('.favorites-heading-star'))).toBe('star');
+    await expect(toggle).toHaveText('Favorites (1)');
+
+    const remove = page.getByRole('button', { name: /^Remove .*Topic.* from favorites$/ });
+    await expect(remove).toHaveText('');
+    expect(await glyphIcon(remove.locator('.glyph'))).toBe('x');
   });
 
   // The preview-off section is the default. It reads the same stored array as
@@ -749,10 +760,17 @@ test.describe('grouped favorites view', () => {
 
       // The current group is checked, and Ungrouped is the last group offered.
       await expect(row.getByRole('menuitemradio')).toHaveText([
-        '✓Application integration',
+        'Application integration',
         'Framework',
         'Ungrouped',
       ]);
+      // Only the current group carries the check, and it is the lucide check.
+      const checks = row.locator('.glyph-check');
+      await expect(checks).toHaveCount(1);
+      expect(await glyphIcon(checks)).toBe('check');
+      await expect(
+        row.getByRole('menuitemradio', { name: 'Application integration' }).locator('.glyph-check'),
+      ).toHaveCount(1);
       await expect(
         row.getByRole('menuitemradio', { name: 'Application integration' }),
       ).toHaveAttribute('aria-checked', 'true');
@@ -1271,15 +1289,34 @@ test.describe('grouped favorites view', () => {
       const caret = view(page).locator('.favorites-group-toggle .favorites-caret').first();
       const mark = await caret.evaluate((el) => {
         const before = getComputedStyle(el, '::before');
-        return { mask: before.maskImage, width: before.width, height: before.height, font: getComputedStyle(el).fontSize };
+        return { mask: before.maskImage, width: before.width, height: before.height };
       });
       expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
       expect([mark.width, mark.height]).toEqual(['16px', '16px']);
-      expect(mark.font).toBe('0px');
+      await expect(caret).toHaveText('');
       const star = page.locator('.favorites-static-star');
       expect(await glyphIcon(star)).toBe('star');
       await expect(star).toHaveText('');
       expect((await star.boundingBox())!.width).toBeCloseTo(14, 0);
+    });
+
+    test('the row x, the New group plus and the menu marks are lucide icons', async ({ page }) => {
+      await openView(page);
+      expect(await glyphIcon(view(page).getByRole('button', { name: 'New group' }).locator('.glyph'))).toBe('plus');
+
+      const row = view(page).locator('.favorites-item').first();
+      await row.hover();
+      const remove = row.getByRole('button', { name: /^Remove .* from Favorites$/ });
+      await expect(remove).toHaveText('');
+      expect(await glyphIcon(remove.locator('.glyph'))).toBe('x');
+      expect(await remove.locator('.glyph').boundingBox()).toMatchObject({ width: 16, height: 16 });
+
+      await row.getByRole('button', { name: /^Actions for / }).click();
+      const more = row.getByRole('menuitem', { name: 'Move to group…' });
+      expect(await glyphIcon(more.locator('.glyph'))).toBe('chevron-right');
+      await more.click();
+      const back = row.getByRole('menuitem', { name: 'Back', exact: true });
+      expect(await glyphIcon(back.locator('.glyph'))).toBe('chevron-left');
     });
 
     test('on desktop the heading is 32px and entry and group rows are 28px', async ({ page }) => {
@@ -2269,7 +2306,7 @@ test.describe('grouped favorites view', () => {
       // The groups read as the view reads them, not A to Z.
       await expect(row.getByRole('menuitemradio')).toHaveText([
         'Framework',
-        '✓Application integration',
+        'Application integration',
         'Ungrouped',
       ]);
     });

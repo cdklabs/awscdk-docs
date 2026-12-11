@@ -1574,11 +1574,11 @@ test.describe('explorer preview Services view', () => {
     const caret = serviceRow(page, 'SQS').locator('.api-sidebar-caret');
     const mark = await caret.evaluate((el) => {
       const before = getComputedStyle(el, '::before');
-      return { mask: before.maskImage, width: before.width, height: before.height, font: getComputedStyle(el).fontSize };
+      return { mask: before.maskImage, width: before.width, height: before.height };
     });
     expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
     expect([mark.width, mark.height]).toEqual(['16px', '16px']);
-    expect(mark.font).toBe('0px');
+    await expect(caret).toHaveText('');
     // The caret box is the row's first 20px line, so the chevron centers on it (4px padding + 10px). Both boxes are
     // read in one evaluation: the load-time reveal scrolls the list, so two reads can land on different frames.
     const { rowTop, caretCenter } = await caret.evaluate((el) => {

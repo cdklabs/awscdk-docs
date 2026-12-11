@@ -51,7 +51,7 @@ const folds = (page: Page) =>
   list(page)
     .locator('.api-sidebar-group')
     .evaluateAll((els) =>
-      els.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').replace(/^› ?/, '').replace(/,(?=\d)/, ', ').trim()),
+      els.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').replace(/,(?=\d)/, ', ').trim()),
     );
 const rowsUnder = (page: Page, name: string | RegExp) =>
   fold(page, name).locator('xpath=..').locator('.api-sidebar-link .api-sidebar-name').allInnerTexts();

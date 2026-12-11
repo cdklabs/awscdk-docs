@@ -1768,7 +1768,7 @@ function cssEscape(value: string): string {
           class="favorites-new-group"
           @click="startCreate()"
         >
-          <span class="favorites-plus" aria-hidden="true">+</span>New group
+          <span class="glyph glyph-plus favorites-plus" aria-hidden="true" />New group
         </button>
         <button
           v-if="entries.length > 0 && !reordering"
@@ -1857,8 +1857,7 @@ function cssEscape(value: string): string {
                   class="favorites-caret"
                   :class="{ open: !isCollapsed(group.name) }"
                   aria-hidden="true"
-                  >›</span
-                >
+                ></span>
                 <span class="favorites-group-name">{{ group.name }}</span>
                 <span class="favorites-group-count">({{ group.entries.length }})</span>
               </button>
@@ -2034,7 +2033,7 @@ function cssEscape(value: string): string {
                 @click="removeEntry(entry)"
                 @keydown="onViewKey($event, entry)"
               >
-                <span aria-hidden="true">✕</span>
+                <span class="glyph glyph-remove favorites-remove-glyph" aria-hidden="true" />
               </button>
               <div
                 v-if="menuOpen('row', entry.path)"
@@ -2076,7 +2075,7 @@ function cssEscape(value: string): string {
                     @click="showGroupLevel"
                     @keydown.right.prevent="showGroupLevel"
                   >
-                    Move to group…<span class="favorites-menu-more" aria-hidden="true">›</span>
+                    Move to group…<span class="glyph glyph-submenu favorites-menu-more" aria-hidden="true" />
                   </button>
                   <button type="button" role="menuitem" class="favorites-menu-item" @click="removeEntry(entry)">
                     Remove from Favorites
@@ -2093,9 +2092,9 @@ function cssEscape(value: string): string {
                     :aria-checked="groupOf(entry) === name"
                     @click="moveEntry(entry, name)"
                   >
-                    <span class="favorites-menu-check" aria-hidden="true">{{
-                      groupOf(entry) === name ? "✓" : ""
-                    }}</span>{{ name }}
+                    <span class="favorites-menu-check" aria-hidden="true"
+                      ><span v-if="groupOf(entry) === name" class="glyph glyph-check favorites-menu-glyph" /></span
+                    >{{ name }}
                   </button>
                   <button
                     type="button"
@@ -2104,16 +2103,18 @@ function cssEscape(value: string): string {
                     :aria-checked="groupOf(entry) === UNGROUPED"
                     @click="moveEntry(entry, null)"
                   >
-                    <span class="favorites-menu-check" aria-hidden="true">{{
-                      groupOf(entry) === UNGROUPED ? "✓" : ""
-                    }}</span>{{ UNGROUPED }}
+                    <span class="favorites-menu-check" aria-hidden="true"
+                      ><span v-if="groupOf(entry) === UNGROUPED" class="glyph glyph-check favorites-menu-glyph" /></span
+                    >{{ UNGROUPED }}
                   </button>
                   <hr class="favorites-menu-divider" />
                   <button type="button" role="menuitem" class="favorites-menu-item" @click="startCreate(entry.path)">
                     New group…
                   </button>
                   <button type="button" role="menuitem" class="favorites-menu-item" @click="showMenuLevel">
-                    <span class="favorites-menu-check" aria-hidden="true">‹</span>Back
+                    <span class="favorites-menu-check" aria-hidden="true"
+                      ><span class="glyph glyph-back favorites-menu-glyph" /></span
+                    >Back
                   </button>
                 </template>
               </div>
@@ -2173,9 +2174,12 @@ function cssEscape(value: string): string {
           class="favorites-caret"
           :class="{ open: !collapsed }"
           aria-hidden="true"
-          >›</span
+        ></span>
+        <span class="favorites-heading"
+          ><span class="glyph glyph-star favorites-heading-star" aria-hidden="true" />Favorites ({{
+            entries.length
+          }})</span
         >
-        <span class="favorites-heading">★ Favorites ({{ entries.length }})</span>
       </button>
       <ul v-show="!collapsed" id="favorites-list" class="favorites-list">
         <li v-for="entry in entries" :key="entry.path" class="favorites-item">
@@ -2187,7 +2191,7 @@ function cssEscape(value: string): string {
             :aria-label="`Remove ${entry.title} from favorites`"
             @click="unstar(entry)"
           >
-            ✕
+            <span class="glyph glyph-remove favorites-remove-glyph" aria-hidden="true" />
           </button>
         </li>
       </ul>
