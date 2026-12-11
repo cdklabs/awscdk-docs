@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. *The drawer from 600px, the list widths and the Views row are superseded — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer holds the 48px rail, is up to 368px wide from 600px, and the close button sits at the end of the view's name row.* *The button's place, name and focus handover are superseded: it is Close Explorer at the bottom of the rail below 960px ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)). Closing, the covered page and the Tab wrap stand.*
+Accepted. *The drawer from 600px, the list widths and the Views row are superseded — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer holds the 48px rail, is up to 368px wide from 600px, and the close button sits at the end of the view's name row.* *The button's place, name and focus handover are superseded: it is Close Explorer at the bottom of the rail below 960px ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)). Closing and the covered page stand; the Tab wrap stands with its first control now the Favorites rail button. The Favorites view and Forced colors paragraphs no longer apply: the positioned header and the button's forced-colors rule are removed.*
 
 ## Context
 

@@ -259,11 +259,42 @@ test.describe('Close Explorer after the drawer opens from the keyboard', () => {
     await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
   });
 
-  test('at 375px a tap on the Explorer button opens the drawer with no tooltip', async ({ page }) => {
+  test('at 375px opening the drawer with a click focuses Close Explorer with no tooltip', async ({ page }) => {
     await open(page, 375);
     await openDrawer(page);
     await expect(closeButton(page)).toBeFocused();
     await page.waitForTimeout(500);
     await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
   });
+});
+
+test.describe('Close Explorer ink', () => {
+  // Like the collapse toggle it is not a view, so it takes the quieter ink. In dark mode that ink is too weak on the
+  // hover fill, so on hover it takes the ink the list rows take.
+  for (const mode of ['light', 'dark'] as const) {
+    test(`in ${mode} mode Close Explorer takes the quieter ink, and the list rows' hover ink on hover`, async ({
+      page,
+    }) => {
+      await open(page, 375, { 'vitepress-theme-appearance': mode });
+      await openDrawer(page);
+      const ink = (token: string) =>
+        page.evaluate((name) => {
+          const probe = document.createElement('span');
+          probe.style.color = `var(${name})`;
+          document.body.append(probe);
+          const color = getComputedStyle(probe).color;
+          probe.remove();
+          return color;
+        }, token);
+      const close = closeButton(page);
+      // The pointer starts away from the button, and the color eases over 0.25s.
+      await page.mouse.move(300, 300);
+      await expect.poll(() => close.evaluate((el) => getComputedStyle(el).color)).toBe(await ink('--explorer-sub'));
+      expect(await ink('--explorer-sub')).not.toBe(await ink('--vp-c-text-1'));
+      await close.hover();
+      await expect
+        .poll(() => close.evaluate((el) => getComputedStyle(el).color))
+        .toBe(await ink('--explorer-sub-hover'));
+    });
+  }
 });
