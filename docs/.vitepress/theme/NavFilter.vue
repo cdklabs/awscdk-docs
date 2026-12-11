@@ -289,9 +289,10 @@ function onKeydown(e: KeyboardEvent) {
       <FilterSettings v-if="showsFilterSettings" />
     </div>
     <!-- The list views' filter result: the rows shown and, as a button that opens the menu, the matches the
-         Filter settings hide, then `Show all`, which turns those settings on. Live, so a change of text or settings is announced; the region is mounted empty
-         beforehand, since one inserted with its text already in it is not reliably read. Busy while chunks still
-         land, so the count is announced once it is final. -->
+         Filter settings hide, then `Show all`, which turns those settings on. Live, so a change of text or
+         settings is announced; the region is mounted empty beforehand, since one inserted with its text
+         already in it is not reliably read. Busy while chunks still land, so the count is announced once it
+         is final. -->
     <p
       v-if="showsFilterSettings"
       class="filter-status-line"

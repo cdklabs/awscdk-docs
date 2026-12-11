@@ -402,7 +402,7 @@
   text-decoration: line-through;
 }
 
-/* The status line under the filter box while a list view filters: `N matches`, `M hidden by settings` and `Show all`. */
+/* The list views' filter status line: `N matches`, `M hidden by settings` and `Show all`. */
 .filter-status-line {
   display: flex;
   flex-wrap: wrap;

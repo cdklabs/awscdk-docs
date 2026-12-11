@@ -327,10 +327,16 @@ test.describe('explorer related view from 960px', () => {
 
   test('Show all on the Related line brings the hidden rows back', async ({ page }) => {
     await open(page, L1_ONLY_PAGE, { constructs: 'l2' });
-    await expect(line(page)).toHaveText(/^2 hidden by settings\s*Show all$/);
-    await line(page).getByRole('button', { name: 'Show all', exact: true }).click();
+    await expect(line(page)).toHaveText(/^2 hidden by settings\s+Show all\s*$/);
+    const hidden = line(page).getByRole('button', { name: '2 hidden by settings' });
+    const showAll = line(page).getByRole('button', { name: 'Show all', exact: true });
+    // The line is no flex row, so the 12px comes from the button's own margin.
+    const [first, second] = await Promise.all([hidden.boundingBox(), showAll.boundingBox()]);
+    expect(Math.round(second!.x - (first!.x + first!.width))).toBe(12);
+    await showAll.click();
     await expect(line(page).getByRole('button')).toHaveCount(0);
     await expect(list(page).locator('.api-sidebar-group')).not.toHaveCount(0);
+    await expect(page.locator('.VPSidebar .filter-settings-button')).toBeFocused();
   });
 
   test('Locate current page is not shown in Related, and is shown in Services', async ({ page }) => {

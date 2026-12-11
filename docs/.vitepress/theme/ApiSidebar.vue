@@ -1332,10 +1332,10 @@ watch(activePath, (next, prev) => {
     </nav>
     <!-- The Related view's one line in place of its rows: nothing related to the type, no type on the page, the
          rows still loading or not loaded, or every row hidden by the Filter settings, which the first button opens
-         and `Show all` turns off for those rows. A
-         status line like `No matching entries`, so it takes that line's style. It is one element that stays
-         mounted while the view is open and changes only its words, so each change is announced and a retry has
-         a place to put focus; with nothing to say it is clipped. -->
+         and `Show all` brings back by turning on the settings that hide them. A status line like
+         `No matching entries`, so it takes that line's style. It is one element that stays mounted while the view
+         is open and changes only its words, so each change is announced and a retry has a place to put focus;
+         with nothing to say it is clipped. -->
     <p
       v-if="relatedView && status === 'ready'"
       ref="relatedLineEl"
