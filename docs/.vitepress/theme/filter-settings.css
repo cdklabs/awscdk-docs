@@ -8,8 +8,6 @@
 
 .filter-settings-button {
   position: relative;
-  /* Below 960px the status line's touch areas reach 12px up into this row; the button keeps its own box. */
-  z-index: 1;
   flex: none;
   display: flex;
   align-items: center;
@@ -316,7 +314,8 @@
 
 @media (max-width: 959px) {
   /* A 44px touch area around the 40px button: `inset` counts from the padding box, 1px inside each border. The
-     button paints above the line under the filter row, so the area's lower edge is not covered by it. */
+     button paints above the line under the filter row, so neither its lower edge nor that line's touch areas,
+     which reach 12px up into this row, cover it. */
   .filter-settings-button {
     z-index: 1;
   }

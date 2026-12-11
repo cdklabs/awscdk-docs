@@ -330,7 +330,7 @@ test.describe('explorer related view from 960px', () => {
     await expect(line(page)).toHaveText(/^2 hidden by settings\s+Show all\s*$/);
     const hidden = line(page).getByRole('button', { name: '2 hidden by settings' });
     const showAll = line(page).getByRole('button', { name: 'Show all', exact: true });
-    // The line is no flex row, so the 12px comes from the button's own margin.
+    // The line is a flex row with a 12px column gap, as the status line under the filter box is.
     const [first, second] = await Promise.all([hidden.boundingBox(), showAll.boundingBox()]);
     expect(Math.round(second!.x - (first!.x + first!.width))).toBe(12);
     await showAll.click();
