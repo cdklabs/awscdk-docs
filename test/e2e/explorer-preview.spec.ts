@@ -1592,9 +1592,9 @@ test.describe('explorer preview Services view', () => {
     // The 28px row: a 20px line and 4px padding. Measured on a row with no count, because a count's fixed 20px
     // line would hold a row at 28px whatever the line token is; precision 1 tells a 28px row from a 1.4 line's 27.6px.
     // The row under Queue: L2 rows come first, A to Z.
-    const cfnQueue = list(page).getByRole('link', { name: 'QueueBase (L2 construct)' });
-    await cfnQueue.scrollIntoViewIfNeeded();
-    expect((await cfnQueue.boundingBox())!.height).toBeCloseTo(28, 1);
+    const queueBase = list(page).getByRole('link', { name: 'QueueBase (L2 construct)' });
+    await queueBase.scrollIntoViewIfNeeded();
+    expect((await queueBase.boundingBox())!.height).toBeCloseTo(28, 1);
   });
 
   test('in forced colors a row caret keeps the system text color', async ({ page }) => {
@@ -2066,24 +2066,24 @@ test.describe('explorer preview Services view on a phone', () => {
     expect(sqsBox.height).toBeGreaterThanOrEqual(44);
     const queue = list(page).getByRole('link', { name: 'Queue (L2 construct)' });
     // The row under Queue: L2 rows come first, A to Z.
-    const cfnQueue = list(page).getByRole('link', { name: 'QueueBase (L2 construct)' });
+    const queueBase = list(page).getByRole('link', { name: 'QueueBase (L2 construct)' });
     await queue.scrollIntoViewIfNeeded();
     const queueBox = (await queue.boundingBox())!;
-    const cfnBox = (await cfnQueue.boundingBox())!;
+    const queueBaseBox = (await queueBase.boundingBox())!;
     expect(queueBox.height).toBeCloseTo(44, 1);
     await expect(queue).toHaveCSS('padding-top', '12px');
     await expect(queue).toHaveCSS('padding-bottom', '12px');
     // The guide line cancels the padding through the same token, so it stays unbroken.
     expect(await queue.evaluate((el) => getComputedStyle(el, '::before').marginTop)).toBe('-12px');
-    expect(cfnBox.y).toBeGreaterThanOrEqual(queueBox.y + queueBox.height);
+    expect(queueBaseBox.y).toBeGreaterThanOrEqual(queueBox.y + queueBox.height);
     const hitAt = (x: number, y: number) =>
       page.evaluate(
         ([px, py]) => document.elementFromPoint(px, py)?.closest('a.api-sidebar-link')?.getAttribute('href') ?? null,
         [x, y] as const,
       );
     expect(await hitAt(queueBox.x + queueBox.width / 2, queueBox.y + queueBox.height - 3)).toContain('aws_sqs.Queue.html');
-    expect(await hitAt(queueBox.x + queueBox.width / 2, cfnBox.y - 1)).toContain('aws_sqs.Queue.html');
-    expect(await hitAt(cfnBox.x + cfnBox.width / 2, cfnBox.y + 3)).toContain('aws_sqs.QueueBase.html');
+    expect(await hitAt(queueBox.x + queueBox.width / 2, queueBaseBox.y - 1)).toContain('aws_sqs.Queue.html');
+    expect(await hitAt(queueBaseBox.x + queueBaseBox.width / 2, queueBaseBox.y + 3)).toContain('aws_sqs.QueueBase.html');
   });
 });
 

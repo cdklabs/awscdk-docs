@@ -756,6 +756,21 @@ describe('Services view', () => {
     expect(types.count).toBe(7);
   });
 
+  test('a Type index row goes to the last split group that has rows, or to Classes when none has', () => {
+    const index: ApiSidebarNode = { text: 'Type index', link: `${D}aws-cdk-lib.aws_x-readme` };
+    const noClasses = serviceViewItems([
+      kindGroup('Others', [
+        type('Mode', 'aws-cdk-lib.aws_x.Mode', 'enum'),
+        type('ThingProps', 'aws-cdk-lib.aws_x.ThingProps', 'struct'),
+        index,
+      ]),
+    ]).find((n) => n.text === 'Types')!;
+    expect(noClasses.items!.map((k) => k.text)).toEqual(['Enums', 'Structs']);
+    expect(noClasses.items![1].items!.map((r) => r.text)).toEqual(['ThingProps', 'Type index']);
+    const onlyIndex = serviceViewItems([kindGroup('Others', [index])]).find((n) => n.text === 'Types')!;
+    expect(onlyIndex.items!.map((k) => [k.text, k.count])).toEqual([['Classes', 0]]);
+  });
+
   test('parts a service lacks are left out; a lone scoped overview is the Overview', () => {
     expect(serviceViewItems(polly).map((n) => n.text)).toEqual(['Overview', 'Constructs', 'Types']);
     expect(serviceViewItems(amplify).map((n) => n.text)).toEqual(['Overview', 'Constructs']);
