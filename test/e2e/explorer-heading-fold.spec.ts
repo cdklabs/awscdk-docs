@@ -41,6 +41,11 @@ test('a part heading folds with the fold rows caret, and the fold is remembered 
   await expect(toggle.locator('.api-sidebar-caret')).toHaveClass(/\bopen\b/);
   await expect(types.getByRole('list', { name: 'Types' })).toBeVisible();
   // The caret is the fold rows' 16px box, and the text starts 16px right of the heading's edge.
+  // Its focus ring is inset, so a pinned row above it cannot paint over the top edge.
+  await page.keyboard.press('Shift');
+  await toggle.focus();
+  expect(await toggle.evaluate((el) => getComputedStyle(el).outlineOffset)).toBe('-2px');
+  await page.mouse.move(0, 0);
   const caret = (await toggle.locator('.api-sidebar-caret').boundingBox())!;
   const name = (await toggle.locator('.api-sidebar-part-name').boundingBox())!;
   expect(caret.width).toBe(16);

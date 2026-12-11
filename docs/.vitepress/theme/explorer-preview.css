@@ -694,20 +694,17 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   color: var(--vp-c-brand-1);
 }
 
+/* The ring is inset: a heading sits under the header block or a pinned row, which paints over anything above it. */
 .api-sidebar-heading-toggle:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: 2px;
+  outline-offset: -2px;
   border-radius: 4px;
 }
 
-/* The package heading pins under the header block, which paints over anything above it, so its ring is inset. A
-   retry moves focus to the button; when the browser scrolls it into view, it stays below the sticky header. */
+/* A retry moves focus to a package heading's button; when the browser scrolls it into view, it stays below the
+   sticky header. */
 .api-sidebar-package-title > .api-sidebar-heading-toggle {
   scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
-}
-
-.api-sidebar-package-title > .api-sidebar-heading-toggle:focus-visible {
-  outline-offset: -2px;
 }
 
 .api-sidebar-heading-toggle > .api-sidebar-caret {
@@ -822,15 +819,10 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
 }
 
 /* A retry in the failure line moves focus to the title's fold button, so the reader lands on the heading of the list
-   that is loading or just arrived; when the browser scrolls the button into view, it stays below the sticky header.
-   The header block paints over anything above the button, so its focus ring is inset. */
+   that is loading or just arrived; when the browser scrolls the button into view, it stays below the sticky header. */
 .api-sidebar-library-title > .api-sidebar-heading-toggle {
   scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
   padding-bottom: 2px;
-}
-
-.api-sidebar-library-title > .api-sidebar-heading-toggle:focus-visible {
-  outline-offset: -2px;
 }
 
 .api-sidebar-library + .api-sidebar-library > .api-sidebar-library-title {

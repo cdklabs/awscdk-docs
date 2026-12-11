@@ -137,8 +137,8 @@ export interface ApiSidebarNode {
   /**
    * A part of an open service in the Services view (`Modules`, `Constructs`, `Types`), a Core group or the
    * `Modules` sub-heading of the Framework view, or a `Constructs`, `Types` or `Modules` sub-heading of a package or
-   * an open module in the Packages view: a non-interactive sub-heading whose rows are always visible and sit at the
-   * part's own depth. Client-derived only.
+   * an open module in the Packages view: a sub-heading over a fold button (folded by `headingFoldKey(key)`); its
+   * rows sit at the part's own depth and are hidden while it is folded. Client-derived only.
    */
   readonly part?: boolean;
   /** A line of text where rows would be, drawn like a row but no link: the Related view's too-many line. */
@@ -146,11 +146,11 @@ export interface ApiSidebarNode {
   /** A module row of the Services view: the overview link of a service's other module, named by its id. */
   readonly moduleRow?: boolean;
   /**
-   * A library heading of the Framework view (`AWS CDK Library`, `Constructs library`): a non-interactive heading
-   * over its rows, carrying the package id (`aws-cdk-lib`, `constructs`) shown under the name. Not a fold (no caret,
-   * never toggled), but its text is the first segment of every row key beneath it (`AWS CDK Library` › `Core`), so
-   * renaming it drops the stored folds. The filter never matches its name: a term matches a row or the fold row
-   * that holds it. Client-derived only.
+   * A library heading of the Framework view (`AWS CDK Library`, `Constructs library`): a heading over a fold button,
+   * carrying the package id (`aws-cdk-lib`, `constructs`) shown under the name. It folds by `headingFoldKey(key)`,
+   * so its own key stays free for the active page's ancestors. Its text is the first segment of every row key
+   * beneath it (`AWS CDK Library` › `Modules` › `Core`), so renaming it drops the stored folds. The filter never
+   * matches its name: a term matches a row or the fold row that holds it. Client-derived only.
    */
   readonly library?: string;
   /**
@@ -183,10 +183,11 @@ export interface ApiSidebarNode {
    */
   readonly facts?: string;
   /**
-   * A package heading of the Packages view (`aws-cdk-lib`, `@aws-cdk/aws-amplify-alpha`): a non-interactive heading
-   * that pins while its rows scroll, over every row of the package. Its text is the package id, and it is the first
-   * segment of every row key beneath it (`aws-cdk-lib` › `Modules` › `aws_s3`). Unlike a library heading, the filter
-   * matches its name (`namesPackage`), so a term naming the package keeps every row of it. Client-derived only.
+   * A package heading of the Packages view (`aws-cdk-lib`, `@aws-cdk/aws-amplify-alpha`): an `<h2>` around a fold
+   * button, folded by `headingFoldKey(key)`, that pins while its rows scroll, over every row of the package. Its
+   * text is the package id, and it is the first segment of every row key beneath it (`aws-cdk-lib` › `Modules` ›
+   * `aws_s3`). Unlike a library heading, the filter matches its name (`namesPackage`), so a term naming the package
+   * keeps every row of it. Client-derived only.
    */
   readonly packageHeading?: boolean;
   /**
@@ -209,8 +210,9 @@ export interface ApiSidebarNode {
    */
   readonly rowsPending?: boolean;
   /**
-   * A fold row of the Related view: its whole key, in place of the path of its ancestors' texts, so the fold is
-   * the same on every page (`related:works`, `related:works:Lambda`). The view sets the row's `count` itself, also
+   * A fold row of the Related view, or its `Related to <Name>` heading (`related:view`): its whole key, in place of
+   * the path of its ancestors' texts, so the fold is the same on every page (`related:works`,
+   * `related:works:Lambda`). The view sets the row's `count` itself, also
    * while filtering, when it is the number of matches under the row. Client-derived only.
    */
   readonly key?: string;
