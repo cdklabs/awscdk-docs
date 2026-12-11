@@ -1569,6 +1569,19 @@ test.describe('explorer preview Services view', () => {
   const serviceRow = (page: Page, name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
   const locate = (page: Page) => page.locator('button.sidebar-jump-current');
 
+  test('with the preview off, a row caret is the same Lucide chevron, with no text glyph', async ({ page }) => {
+    await open(page, {});
+    const caret = page.locator('.VPSidebar .api-sidebar-group .api-sidebar-caret').first();
+    await expect(caret).toBeVisible();
+    await expect(caret).toHaveText('');
+    const mark = await caret.evaluate((el) => {
+      const before = getComputedStyle(el, '::before');
+      return { mask: before.maskImage, width: before.width, height: before.height };
+    });
+    expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
+    expect([mark.width, mark.height]).toEqual(['16px', '16px']);
+  });
+
   test('a row caret is the Lucide chevron in a 16px box, with no text glyph painted', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     const caret = serviceRow(page, 'SQS').locator('.api-sidebar-caret');

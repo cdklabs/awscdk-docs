@@ -8,6 +8,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* The icon has no text baseline, so the line box would follow the font's descent. Top alignment holds it at the
+     button's height. */
+  vertical-align: top;
 }
 
 .favorite-star-button {

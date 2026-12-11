@@ -2,6 +2,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { QUEUE_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+const VIEW_KEY = 'cdk-docs-explorer-view';
+const FAVORITES_KEY = 'cdk-docs:favourites';
+const QUEUE_PATH = '/v2/docs/aws-cdk-lib.aws_sqs.Queue';
 
 async function dismissConsent(page: Page) {
   const accept = page.getByRole('button', { name: 'Accept' });
@@ -18,7 +21,7 @@ async function open(page: Page, stored: Record<string, string> = {}) {
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views' });
 
-const systemInk = (page: Page, name: 'ButtonText' | 'CanvasText') =>
+const systemInk = (page: Page, name: 'ButtonText' | 'CanvasText' | 'LinkText') =>
   page.evaluate((color) => {
     const probe = document.createElement('span');
     probe.style.color = color;
@@ -28,7 +31,12 @@ const systemInk = (page: Page, name: 'ButtonText' | 'CanvasText') =>
     return value;
   }, name);
 
-const expectSystemInk = async (page: Page, locator: Locator, system: 'ButtonText' | 'CanvasText', what: string) => {
+const expectSystemInk = async (
+  page: Page,
+  locator: Locator,
+  system: 'ButtonText' | 'CanvasText' | 'LinkText',
+  what: string,
+) => {
   const [ink, expected] = await Promise.all([
     locator.evaluate((el) => getComputedStyle(el).backgroundColor),
     systemInk(page, system),
@@ -155,5 +163,45 @@ test.describe('Explorer icons in forced colors', () => {
     await expectSystemInk(page, page.locator('.nav-filter-icon'), 'CanvasText', 'the search icon with the preview off');
     await expect(page.locator('.jump-to-current-glyph'), 'the Locate icon renders with the preview off').toBeVisible();
     await expectSystemInk(page, page.locator('.jump-to-current-glyph'), 'ButtonText', 'the Locate icon with the preview off');
+  });
+
+  test('the sidebar caret, Copy Markdown and Favorites icons keep their ink with the preview off', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, { [FAVORITES_KEY]: JSON.stringify([{ path: QUEUE_PATH, title: 'Queue' }]) });
+    const caretInk = await page
+      .locator('.api-sidebar-group .api-sidebar-caret')
+      .first()
+      .evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
+    expect(caretInk, 'the sidebar caret paints in CanvasText').toBe(await systemInk(page, 'CanvasText'));
+
+    const options = page.getByRole('button', { name: 'More Markdown options' });
+    await expectSystemInk(page, options.locator('.glyph'), 'ButtonText', 'the Copy Markdown caret');
+    await options.click();
+    await expectSystemInk(page, page.locator('.copy-markdown-external'), 'LinkText', 'the new-tab arrow');
+    await page.keyboard.press('Escape');
+
+    const toggle = page.locator('.favorites-toggle');
+    await toggle.click();
+    await expectSystemInk(page, toggle.locator('.favorites-heading-star'), 'ButtonText', 'the Favorites heading star');
+    await expectSystemInk(page, page.locator('.favorites-section .glyph-remove'), 'ButtonText', 'the remove x');
+  });
+
+  test('the Favorites view plus, x and menu marks keep their ink', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, {
+      [PREVIEW_KEY]: 'on',
+      [VIEW_KEY]: 'favorites',
+      [FAVORITES_KEY]: JSON.stringify([{ path: QUEUE_PATH, title: 'Queue' }]),
+    });
+    const view = page.locator('.favorites-section');
+    await expectSystemInk(page, view.locator('.glyph-plus'), 'ButtonText', 'the New group plus');
+    const row = view.locator('.favorites-item').first();
+    await row.hover();
+    await expectSystemInk(page, row.locator('.glyph-remove'), 'ButtonText', 'the row x');
+    await row.getByRole('button', { name: /^Actions for / }).click();
+    await expectSystemInk(page, row.locator('.glyph-submenu'), 'ButtonText', 'the Move to group chevron');
+    await row.getByRole('menuitem', { name: 'Move to group…' }).click();
+    await expectSystemInk(page, row.locator('.glyph-check'), 'ButtonText', 'the current group check');
+    await expectSystemInk(page, row.locator('.glyph-back'), 'ButtonText', 'the Back chevron');
   });
 });
