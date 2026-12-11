@@ -700,6 +700,11 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   border-radius: 4px;
 }
 
+/* The package heading pins under the header block, which paints over anything above it, so its ring is inset. */
+.api-sidebar-package-title > .api-sidebar-heading-toggle:focus-visible {
+  outline-offset: -2px;
+}
+
 .api-sidebar-heading-toggle > .api-sidebar-caret {
   align-self: flex-start;
 }

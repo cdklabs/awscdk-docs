@@ -51,7 +51,8 @@ further right than the same rows elsewhere.
 ## Consequences
 
 - Stored folds keyed by the old paths (`aws-cdk-lib` › `Types` › `Others`, `AWS CDK Library` › `Core`) no longer match
-  a group and are pruned on the next load.
+  a group. They are pruned on a load whose start-up has the owning root chunk (`aws-cdk-lib`); until then the
+  unloaded-section and own-rows rules keep them, as they keep any key under an unloaded section.
 - Status lines under a library or package heading start 20px in (its 4px padding and the 16px caret), under the
   heading's text.
 - Tests: `test/api-sidebar.test.ts`, `test/framework-view.test.ts`, `test/packages-view.test.ts`,

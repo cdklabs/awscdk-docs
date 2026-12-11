@@ -134,6 +134,11 @@ test('folding a pinned package heading brings the heading back under the header'
   // The package's top is above the viewport while its heading is pinned in it.
   expect((await lib.boundingBox())!.y).toBeLessThan(0);
   await expect(title).toBeInViewport();
+  // The header block paints over anything above a pinned heading, so its focus ring is drawn inside the button.
+  await page.keyboard.press('Shift');
+  await toggle.focus();
+  expect(await toggle.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+  expect(await toggle.evaluate((el) => getComputedStyle(el).outlineOffset)).toBe('-2px');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(title).toBeInViewport();

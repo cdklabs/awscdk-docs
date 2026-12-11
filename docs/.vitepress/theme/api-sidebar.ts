@@ -773,9 +773,9 @@ function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
  * The rows of one open service, as the Services view lists them. In order, each part only when it has rows:
  * `Overview` (the main module's overview page), `Modules` (the other overview pages, named by module id with
  * the generated per-language labels, each counting the type rows of its module), `Constructs` (every construct,
- * flat, in level order: L3, L2, L1, then rows without a level, A to Z inside each) and `Types` (one closed kind group per kind the service
- * has, merged across its resources, rows A to Z by display label; two nested types that share a short label show
- * their owner-qualified text). A kind group's `Type index` row (a kind-less leaf docgen adds
+ * flat, in level order: L3, L2, L1, then rows without a level, A to Z inside each) and `Types` (one closed kind
+ * group per kind the service has, merged across its resources, rows A to Z by display label; two nested types
+ * that share a short label show their owner-qualified text). A kind group's `Type index` row (a kind-less leaf docgen adds
  * for types without a page of their own) is listed after the sorted type rows and left out of the type and
  * construct counts; while filtering, a service's count is its visible rows, this one included. With `flat` set
  * (the filter is active) the same rows come back as one flat list without parts or kind groups: overview,
@@ -1067,8 +1067,8 @@ function foldRow(
 
 /**
  * The Framework view's tree: the `AWS CDK Library` heading over `Overview` and a `Modules` sub-heading with the
- * `Core` fold row first, then one fold row per entry of `modules` in that order (a module the build does not document is
- * skipped); then the `Constructs library` heading over its Overview, constructs and types. Every row comes from
+ * `Core` fold row first, then one fold row per entry of `modules` in that order (a module the build does not
+ * document is skipped); then the `Constructs library` heading over its Overview, constructs and types. Every row comes from
  * the Framework section's five chunks; a library heading whose chunk is not here yet names it and lists nothing,
  * and a module row whose own chunk is not here yet is a closed row naming it, fetched when opened. The
  * library headings are the roots, so `Core` keys as `AWS CDK Library` › `Modules` › `Core`, as a module does. With
@@ -1763,8 +1763,8 @@ function isFold(node: ApiSidebarNode): boolean {
  * the view's flat tree (each fold row one flat list), before the filter settings apply: a match they hide is
  * counted for the status line, not shown. A row matches by its full name (`rankResults`); Overview and module rows
  * never do. Each group is one fold row of the view (a service, a framework module, a package's module) holding its
- * matches in level order, its count the rows shown. Library and package headings keep their order; a package's own matches
- * come first under its heading, then its modules ranked. A fold row whose chunk is not here yet stays, after the
+ * matches in level order, its count the rows shown. Library and package headings keep their order; a package's own
+ * matches come first under its heading, then its modules ranked. A fold row whose chunk is not here yet stays, after the
  * ranked groups, when a word names it or it is a Framework fold row, so its loading or failure line can show.
  */
 export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, settings: FilterSettings): RankedListView {
