@@ -208,7 +208,7 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
     expect(box.right).toBeGreaterThan(12);
     const inDrawer = await page.evaluate(() => !!document.elementFromPoint(12, 400)?.closest('.VPSidebar'));
     expect(inDrawer).toBe(false);
-    // Guards from before this change: the closed drawer stays hidden and its rail out of the tab order.
+    // The closed drawer stays hidden and its rail stays out of the tab order.
     await expect(sidebar(page)).toHaveCSS('opacity', '0');
     await expect(rail(page)).toHaveCSS('visibility', 'hidden');
   });
