@@ -371,7 +371,7 @@ test.describe('explorer related view from 960px', () => {
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
     await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
     await expect(line(page)).toHaveText('');
-    await expect(list(page).locator('.api-sidebar-library-title')).toBeFocused();
+    await expect(list(page).locator('.api-sidebar-library-title > button')).toBeFocused();
   });
 
   test('Try again keeps focus on the line while it loads, and moves it to the new Try again when it fails again', async ({

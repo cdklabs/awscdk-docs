@@ -704,13 +704,33 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   align-self: flex-start;
 }
 
+/* In the drawer below 960px every control is a 44px touch target (responsive.css); a heading's fold button is too,
+   with its caret and text centered in it. A part or package title gives up its own vertical padding, so its row is
+   44px. */
+@media (max-width: 959px) {
+  .VPSidebar .api-sidebar-heading-toggle {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .VPSidebar .api-sidebar-heading-toggle > .api-sidebar-caret {
+    align-self: center;
+  }
+
+  .VPSidebar .api-sidebar-part-title,
+  .VPSidebar .api-sidebar-package-title {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
 /* The part title's line box is 16px, the library and package titles' 20px. */
-.api-sidebar-part-title .api-sidebar-caret {
+html[data-explorer-preview="on"] .api-sidebar-part-title .api-sidebar-caret {
   height: 16px;
 }
 
-.api-sidebar-library-title .api-sidebar-caret,
-.api-sidebar-package-title .api-sidebar-caret {
+html[data-explorer-preview="on"] .api-sidebar-library-title .api-sidebar-caret,
+html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   height: 20px;
 }
 
@@ -808,7 +828,8 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
    rule's 0 padding. */
 .api-sidebar-library > .api-sidebar-status:not(.api-sidebar-status-quiet) {
   padding: 6px 0;
-  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
+  /* Under the heading's text: its 4px padding and the 16px caret. */
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 20px);
   color: var(--explorer-sub);
 }
 
@@ -956,14 +977,15 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 /* The Packages view's loading/failure lines start under the text above them and use the view's `--explorer-sub`
-   ink (7:1 or more in both modes). A package's own rows line takes the package heading's left padding; an open
+   ink (7:1 or more in both modes). A package's own rows line starts under the package name; an open
    module row's line takes the 16px a fold row's line has, so it starts under the row's label and not under the
    caret and guide line. The clipped live lines (`.api-sidebar-status-quiet`) keep their 0 padding. These rules set
    only the left padding and ink: the vertical padding comes from `.api-sidebar-status` (6px) and the rule above
    (12px below 960px). A fold row's line, in every list view (Services, Framework and Packages), takes its start
    from `.api-sidebar-row-status`, so `.list-view .api-sidebar-row-status` sets only its ink. */
 .list-view .api-sidebar-package > .api-sidebar-status:not(.api-sidebar-status-quiet) {
-  padding-left: calc(max(var(--api-sidebar-depth, 0) - 1, 0) * var(--density-sidebar-indent) + 4px);
+  /* Under the package name: the heading's 4px padding and the 16px caret. */
+  padding-left: calc(max(var(--api-sidebar-depth, 0) - 1, 0) * var(--density-sidebar-indent) + 20px);
   color: var(--explorer-sub);
 }
 

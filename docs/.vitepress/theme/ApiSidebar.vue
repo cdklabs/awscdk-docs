@@ -251,7 +251,7 @@ watch(relatedState, (state) => {
   relatedRetried = undefined;
   if (!asked || document.activeElement !== relatedLineEl.value) return;
   nextTick(() => {
-    const heading = rootEl.value?.querySelector<HTMLElement>(".api-sidebar-library-title");
+    const heading = rootEl.value?.querySelector<HTMLElement>(".api-sidebar-library-title > button");
     (relatedRetryEl.value ?? heading)?.focus({ preventScroll: true });
   });
 });
