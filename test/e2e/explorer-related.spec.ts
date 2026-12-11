@@ -329,7 +329,7 @@ test.describe('explorer related view from 960px', () => {
     await open(page, L1_ONLY_PAGE, { constructs: 'l2' });
     await expect(line(page)).toHaveText(/^2 hidden by settings\s+Show all\s*$/);
     const hidden = line(page).getByRole('button', { name: '2 hidden by settings' });
-    const showAll = line(page).getByRole('button', { name: 'Show all hidden matches', exact: true });
+    const showAll = line(page).getByRole('button', { name: 'Show all hidden related rows', exact: true });
     // The line is a flex row with a 12px column gap, as the status line under the filter box is.
     const [first, second] = await Promise.all([hidden.boundingBox(), showAll.boundingBox()]);
     expect(Math.round(second!.x - (first!.x + first!.width))).toBe(12);
@@ -555,7 +555,7 @@ test.describe('explorer related view below 960px', () => {
     await page.locator('.VPLocalNav button.menu').click();
     await expect(page.locator('.explorer-view-name')).toBeVisible();
     const count = line(page).getByRole('button', { name: '2 hidden by settings' });
-    const showAll = line(page).getByRole('button', { name: 'Show all hidden matches', exact: true });
+    const showAll = line(page).getByRole('button', { name: 'Show all hidden related rows', exact: true });
     await expect(showAll).toBeVisible();
     // A tap on the count button's lower edge opens the menu; Show all's touch area does not cover it. Polled, as
     // the drawer may still be sliding in; the value names what the tap would hit.

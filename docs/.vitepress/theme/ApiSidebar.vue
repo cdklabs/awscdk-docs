@@ -1358,7 +1358,7 @@ watch(activePath, (next, prev) => {
         <button
           type="button"
           class="filter-status-hidden filter-status-show-all"
-          aria-label="Show all hidden matches"
+          aria-label="Show all hidden related rows"
           @click="showAllHidden(relatedResult?.hiddenFacts ?? [], $event)"
         >
           Show all
