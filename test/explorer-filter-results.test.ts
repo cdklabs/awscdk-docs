@@ -5,6 +5,7 @@ import {
   markWords,
   moreResults,
   rankResults,
+  readName,
   ResultGroup,
   ResultRow,
   STRUCTURAL_WORDS,
@@ -122,6 +123,34 @@ describe('ranked filter results', () => {
     const bare = [group('mixins', row('CfnAgentMixin')), group('aws_s3', row('Bucket'))];
     // `mixins` is a name word there, so the bare module keeps only rows whose names hold it: none here.
     expect(rankResults('mixins', bare, undefined, STRUCTURAL_WORDS).groups).toEqual([]);
+  });
+
+  test('a module name reads the same with or without aws- and aws_, in any case', () => {
+    expect(['s3', 'aws-s3', 'aws_s3', 'AWS-S3'].map(readName)).toEqual(['s3', 's3', 's3', 's3']);
+    expect(readName('aws-codestar-alpha')).toBe('codestar_alpha');
+    expect(readName('pipelines')).toBe('pipelines');
+  });
+
+  test('aws-s3 names what aws_s3 names in Packages, and the S3 service in Services; rows match as typed', () => {
+    const modules = [
+      group('aws_s3', row('Bucket'), row('BucketPolicy')),
+      group('interfaces.aws_s3', row('IBucketRef')),
+      group('aws_s3.mixins', row('CfnBucketMixin')),
+      group('aws_s3_assets', row('Asset')),
+      group('aws_sqs', row('Queue')),
+    ];
+    const shape = (text: string) =>
+      rankResults(text, modules, undefined, STRUCTURAL_WORDS).groups.map((g) => [g.name, g.rank, names(g.rows)]);
+    expect(shape('aws-s3')).toEqual([['aws_s3', 1, ['Bucket', 'BucketPolicy']]]);
+    expect(shape('AWS-S3')).toEqual(shape('aws_s3'));
+    const sections = [group('S3', row('Bucket')), group('S3 Express', row('CfnDirectoryBucket')), group('SQS', row('Queue'))];
+    expect(rankResults('aws-s3', sections).groups.map((g) => [g.name, g.rank])).toEqual([
+      ['S3', 1],
+      ['S3 Express', 2],
+    ]);
+    // A row is matched by its name as typed: no row name holds `aws-s3`.
+    expect(rankResults('aws-s3', [group('SQS', row('Queue'))]).groups).toEqual([]);
+    expect(names(rankResults('aws-s3 policy', modules, undefined, STRUCTURAL_WORDS).groups[0].rows)).toEqual(['BucketPolicy']);
   });
 
   test('outside Packages a structural word still names its group: `events` is the Events service', () => {

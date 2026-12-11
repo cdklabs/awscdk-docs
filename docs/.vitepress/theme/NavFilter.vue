@@ -2,17 +2,20 @@
 // Navbar symbol filter. Typing narrows the API sidebar in place — the query is
 // published into the shared `sidebarFilterQuery` state consumed by ApiSidebar.vue;
 // there is no popup. Enter jumps to the best-ranked symbol match from the
-// generated symbol index, fetched lazily on first focus. Distinct from
+// generated symbol index, fetched lazily on first focus, or, when the text is
+// one module's name (`aws-s3`), to that module's Overview. Distinct from
 // Pagefind full-text search.
 import { useData, useRouter, withBase } from "vitepress";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { apiSidebarAsset } from "./api-sidebar";
+import { API_ROOT } from "../../../src/site-routes";
+import { apiSidebarAsset, loadApiSidebar } from "./api-sidebar";
 import { explorerPreview, explorerView } from "./explorer-preview";
 import FilterSettings from "./FilterSettings.vue";
 import { filterResultStatus, openFilterSettings } from "./explorer-filter-settings";
 import { relatedEnterTarget } from "./related-state";
 import { filterHistory, type HistoryNav, stepHistory } from "./filter-history";
 import { filterSymbols, type SymbolEntry } from "./filterSymbols";
+import { moduleEnterTarget, moduleStems } from "./module-enter";
 import { pageHref } from "./page-href";
 import { isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
 
@@ -127,6 +130,9 @@ const relatedOpen = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "related",
 );
 const symbols = ref<SymbolEntry[]>([]);
+// The page-id stems of every module, read from the sidebar skeleton (`loadApiSidebar` memoizes it, so this costs no
+// request when the Explorer has it), for Enter's module rule.
+const stems = ref<string[]>([]);
 const inputEl = ref<HTMLInputElement | null>(null);
 const router = useRouter();
 const { theme } = useData();
@@ -143,7 +149,25 @@ watch(query, (value) => {
 // promise so a later focus or Enter retries; when the index is absent,
 // Enter-to-jump stays inert.
 let loadPromise: Promise<void> | undefined;
+let stemsPromise: Promise<void> | undefined;
+function loadStems(): Promise<void> {
+  if (!stemsPromise) {
+    const asset = apiSidebarAsset(theme.value.apiSidebarAsset ?? "");
+    stemsPromise = asset
+      ? loadApiSidebar(withBase(asset), "skeleton").then(
+          (nodes) => {
+            stems.value = moduleStems(nodes);
+          },
+          () => {
+            stemsPromise = undefined;
+          },
+        )
+      : Promise.resolve();
+  }
+  return stemsPromise;
+}
 function load(): Promise<void> {
+  void loadStems();
   if (!loadPromise) {
     loadPromise = (async () => {
       try {
@@ -162,10 +186,13 @@ function load(): Promise<void> {
   return loadPromise;
 }
 
-const best = computed(() => {
-  if (!isFilterActive(query.value)) return undefined;
-  return relatedOpen.value ? relatedEnterTarget.value : filterSymbols(symbols.value, query.value, 1)[0];
-});
+// Outside the Related view, a text that is one module's name opens its Overview; any other text the best-ranked symbol.
+function enterTarget(text: string) {
+  if (relatedOpen.value) return relatedEnterTarget.value;
+  return moduleEnterTarget(text, stems.value, API_ROOT) ?? filterSymbols(symbols.value, text, 1)[0];
+}
+
+const best = computed(() => (isFilterActive(query.value) ? enterTarget(query.value) : undefined));
 
 function clear() {
   query.value = "";
@@ -201,11 +228,11 @@ async function onEnter() {
   if (!isFilterActive(pressed)) {
     return;
   }
-  if (!relatedOpen.value) await load();
+  if (!relatedOpen.value) await Promise.all([load(), loadStems()]);
   if (query.value !== pressed) {
     return;
   }
-  const target = relatedOpen.value ? relatedEnterTarget.value : filterSymbols(symbols.value, pressed, 1)[0];
+  const target = enterTarget(pressed);
   if (target) {
     record(pressed);
     // Activated from the hint button, the focused element unmounts with the hint: hold focus on the input while the

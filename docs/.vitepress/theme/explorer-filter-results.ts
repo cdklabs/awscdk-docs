@@ -74,19 +74,41 @@ export function groupNameParts(name: string): string[] {
 export const STRUCTURAL_WORDS: ReadonlySet<string> = new Set(['interfaces', 'mixins', 'events']);
 const NO_WORDS: ReadonlySet<string> = new Set();
 
+/**
+ * A typed word or a module's name as the filter reads it: lowercased, `-` read as `_`, a leading `aws_` dropped. So
+ * `s3`, `aws-s3`, `aws_s3` and `AWS-S3` all read `s3`, and `aws-codestar-alpha` reads `codestar_alpha`.
+ */
+export function readName(text: string): string {
+  return text.toLowerCase().replace(/-/g, '_').replace(/^aws_/, '');
+}
+
 /** The words a group name answers to: its whole lowercased name (`aws_s3`, `interfaces.aws_s3`) and its first part. */
 function nameKeys(name: string): string[] {
   return [name.toLowerCase(), groupNameParts(name)[0]].filter((key): key is string => !!key);
 }
 
-/** Whether one of the named words names a group by this name: its whole name or its first part. */
+/** A group's short name (`readName`: `s3` for `aws_s3` and `S3`) and the first word of it (`s3` for `S3 Express`). */
+function shortKeys(name: string): string[] {
+  const short = readName(name);
+  return [short, short.split(/\s+/)[0]].filter((key): key is string => !!key);
+}
+
+/** Whether one of the named words names a group by this name: its whole name or its first part, as typed or read. */
 export function namesGroup(name: string, named: ReadonlySet<string>): boolean {
-  return nameKeys(name).some((key) => named.has(key));
+  if (nameKeys(name).some((key) => named.has(key))) return true;
+  const read = readings(named);
+  return shortKeys(name).some((key) => read.has(key));
+}
+
+/** The readings (`readName`) of the named words. */
+function readings(named: ReadonlySet<string>): Set<string> {
+  return new Set([...named].map(readName));
 }
 
 /**
- * The words that name a group of the view: its whole name (`s3` for `S3`) or the first part of it (`S3 Express`).
- * A word in `excluded` names no group (the Packages view passes `STRUCTURAL_WORDS`).
+ * The words that name a group of the view: its whole name (`s3` for `S3`) or the first part of it (`S3 Express`),
+ * or a word whose reading (`readName`) is the group's short name or its first word, so `aws-s3` names `aws_s3` and
+ * the `S3` service. A word in `excluded` names no group (the Packages view passes `STRUCTURAL_WORDS`).
  */
 export function groupWords(
   words: readonly string[],
@@ -94,16 +116,19 @@ export function groupWords(
   excluded: ReadonlySet<string> = NO_WORDS,
 ): Set<string> {
   const keys = new Set(groupNames.flatMap(nameKeys));
-  return new Set(words.filter((word) => keys.has(word) && !excluded.has(word)));
+  const short = new Set(groupNames.flatMap(shortKeys));
+  return new Set(words.filter((word) => (keys.has(word) || short.has(readName(word))) && !excluded.has(word)));
 }
 
 function groupRank(names: readonly string[], named: ReadonlySet<string>, holdsExact: boolean): 1 | 2 | 3 | 4 {
+  const read = readings(named);
   const whole = (name: string) => {
     const parts = groupNameParts(name);
-    return named.has(name.toLowerCase()) || (parts.length === 1 && named.has(parts[0]));
+    return named.has(name.toLowerCase()) || (parts.length === 1 && named.has(parts[0])) || read.has(readName(name));
   };
   if (names.some(whole)) return 1;
-  if (names.some((name) => named.has(groupNameParts(name)[0] ?? ''))) return 2;
+  const first = (name: string) => named.has(groupNameParts(name)[0] ?? '') || read.has(shortKeys(name)[1] ?? '');
+  if (names.some(first)) return 2;
   return holdsExact ? 3 : 4;
 }
 

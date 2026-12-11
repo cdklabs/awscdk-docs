@@ -101,6 +101,23 @@ test.describe('in-sidebar symbol filter', () => {
     await expect(page.locator('h1').first()).toContainText('Queue');
   });
 
+  test("a module's name, with or without aws- and aws_, opens its Overview", async ({ page }) => {
+    await page.goto(TOPIC_PAGE);
+    await waitForSidebar(page);
+
+    const input = filterInput(page);
+    for (const text of ['sqs', 'aws-sqs', 'aws_sqs']) {
+      await input.fill(text);
+      await expect(page.locator('.nav-filter-hint-button')).toHaveAccessibleName('Enter opens aws_sqs Overview');
+    }
+    await input.press('Enter');
+    await expect(page).toHaveURL(/\/v2\/docs\/aws-cdk-lib\.aws_sqs-readme/);
+
+    // Two words keep the symbol rule.
+    await input.fill('sqs queue');
+    await expect(page.locator('.nav-filter-hint-button')).not.toHaveAccessibleName(/Overview$/);
+  });
+
   test('an l1/l2/l3 term selects the construct of that level', async ({ page }) => {
     // The level term is a filter on the symbol index, not a substring of the name: `queue` alone is ambiguous
     // between the L2 `Queue` and the L1 `CfnQueue`, and the level term decides which one Enter resolves to.

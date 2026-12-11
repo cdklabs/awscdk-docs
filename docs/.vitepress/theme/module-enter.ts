@@ -1,0 +1,78 @@
+/**
+ * The module Enter opens when the filter text is a module's name: `s3`, `aws-s3` or `aws_s3` open the `aws_s3`
+ * Overview, `pipelines` the `aws-cdk-lib.pipelines` one, `aws-codestar-alpha` the `@aws-cdk/aws-codestar-alpha` one.
+ *
+ * Pure functions, no Vue dependency, so the rule is unit-testable with Jest.
+ */
+import { filterWords, readName } from './explorer-filter-results';
+import type { ApiSidebarNode } from './api-sidebar';
+
+/** What Enter opens: the name the hint shows and the page's link. */
+export interface ModuleTarget {
+  readonly name: string;
+  readonly link: string;
+}
+
+/** The library whose submodules are candidates; a submodule of another package is not one. */
+const LIBRARY = 'aws-cdk-lib';
+
+interface Candidate {
+  /** The module's short name (`readName`): `s3`, `pipelines`, `codestar_alpha`. */
+  readonly short: string;
+  readonly name: string;
+  readonly stem: string;
+}
+
+/**
+ * The module a page-id stem (`aws-cdk-lib.aws_s3`, `@aws-cdk_aws-codestar-alpha`) is, when it is a candidate: a
+ * package of its own, or a module of `aws-cdk-lib` one level down. A structural submodule (`interfaces.aws_s3`,
+ * `aws_s3.mixins`) and a submodule of another package (`@aws-cdk/cfn-property-mixins.aws_s3`) are not.
+ */
+function candidate(stem: string): Candidate | undefined {
+  const dot = stem.indexOf('.');
+  if (dot === -1) {
+    // A package: its id with `/` flattened to `_` (`@aws-cdk_aws-codestar-alpha`); the short name is read from its
+    // name after the scope.
+    const scoped = stem.startsWith('@') && stem.includes('_');
+    const name = scoped ? stem.replace('_', '/') : stem;
+    const short = readName(scoped ? stem.slice(stem.indexOf('_') + 1) : stem);
+    return short ? { short, name, stem } : undefined;
+  }
+  const pkg = stem.slice(0, dot);
+  const rest = stem.slice(dot + 1);
+  if (pkg !== LIBRARY || rest.includes('.')) return undefined;
+  const short = readName(rest);
+  return short ? { short, name: rest, stem } : undefined;
+}
+
+/** The page-id stems of every module the served sidebar skeleton lists, from its sections' `modules`. */
+export function moduleStems(nodes: readonly ApiSidebarNode[]): string[] {
+  const out = new Set<string>();
+  const walk = (list: readonly ApiSidebarNode[]): void => {
+    for (const node of list) {
+      for (const stem of node.modules ?? []) out.add(stem);
+      if (node.items) walk(node.items);
+    }
+  };
+  walk(nodes);
+  return [...out];
+}
+
+/**
+ * The module Overview Enter opens for this filter text: when the text is one word whose reading (`readName`) is the
+ * short name of exactly one module. Otherwise none, and Enter keeps its symbol rule.
+ */
+export function moduleEnterTarget(text: string, stems: readonly string[], docsRoot: string): ModuleTarget | undefined {
+  const words = filterWords(text);
+  if (words.length !== 1) return undefined;
+  const wanted = readName(words[0]);
+  if (!wanted) return undefined;
+  const found = new Map<string, Candidate>();
+  for (const stem of stems) {
+    const hit = candidate(stem);
+    if (hit?.short === wanted) found.set(hit.stem, hit);
+  }
+  if (found.size !== 1) return undefined;
+  const [hit] = found.values();
+  return { name: `${hit.name} Overview`, link: `${docsRoot}docs/${hit.stem}-readme` };
+}
