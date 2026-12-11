@@ -912,8 +912,6 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   font-weight: 700;
   line-height: 20px;
   color: var(--vp-c-text-1);
-  /* Below the header block when the browser scrolls it into view for a retry's focus. */
-  scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
 }
 
 .api-sidebar-package-name {

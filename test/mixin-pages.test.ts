@@ -290,10 +290,22 @@ describe('mixin page generation', () => {
   });
 
   test('a mixin page carries a metadata block whose only row is Source', () => {
-    // The sixth and last call site of the block. The H1 pin here is
-    // `toContain`, which holds whether or not a source chip sits in the title
-    // row, so deleting the renderer line has to fail something else.
-    const page = readFileSync(join(outDir, 'docs', 'constructs.IMixin.md'), 'utf-8');
+    // The sixth and last call site of the block, on an interface mixin built by the mixin renderer (the corpus has
+    // none: its one marker-extending interface is the marker itself, which is an interface page).
+    const index = buildIndex([
+      iface('fixture.IMixin', { methods: ['applyTo'] }),
+      { ...iface('fixture.IWithOrigins', { interfaces: ['fixture.IMixin'] }), locationInModule: { filename: 'lib/origins.ts', line: 7 } },
+      klass('fixture.Origins', { interfaces: ['fixture.IWithOrigins'] }),
+    ]);
+    const page = renderMixinPage({
+      type: index.get('fixture.IWithOrigins')!.type as spec.InterfaceType,
+      assembly: { ...fixtureAssembly, version: '1.2.3', repository: { type: 'git', url: 'https://github.com/fixture/fixture.git' } },
+      index,
+      mixins: buildMixinIndex(index),
+      linkFor: () => undefined,
+      languages: ['ts'],
+    });
+    expect(page).toContain('href="https://github.com/fixture/fixture/blob/v1.2.3/lib/origins.ts#L7"');
     const block = /<table class="type-metadata"[^>]*>([\s\S]*?)<\/table>/.exec(page);
     expect(block).not.toBeNull();
     expect([...block![1].matchAll(/class="type-metadata-label" scope="row">([^<]*)</g)].map((m) => m[1]))
@@ -336,8 +348,9 @@ describe('mixin page generation', () => {
     );
   });
 
-  test('the usage rows on a mixin page follow the page language', () => {
-    // The member names in these rows are language variants, so the enabled languages have to reach the bar; with
+  test('the mixin renderer writes usage rows in the page language, run on the IMixin marker', () => {
+    // The marker is an interface page in the build, but it is the corpus type with usage rows of both kinds, so it
+    // drives the mixin renderer here. The member names in these rows are language variants, so the enabled languages have to reach the bar; with
     // one language the output is identical either way, which is what makes this its own case.
     const index = buildTypeIndex([loadAssembly('aws-cdk-lib'), loadAssembly('constructs')]);
     const assembly = loadAssembly('constructs');

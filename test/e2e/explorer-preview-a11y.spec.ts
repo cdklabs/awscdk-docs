@@ -261,7 +261,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
       ['dark', { 'vitepress-theme-appearance': 'dark' }],
     ] as const) {
       test(`the Services view in ${mode} mode has no critical or serious violations`, async ({ page }) => {
-        // Helper types shown, so the Others kind group is there (the default filter settings hide it).
+        // Helper types shown, so the Structs kind group is there (the default filter settings hide it).
         await open(page, { ...stored, [VIEW_KEY]: 'services', [FILTER_SETTINGS_KEY]: JSON.stringify({ helperTypes: true }) });
         if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
         const list = page.getByRole('navigation', { name: 'Services', exact: true });
@@ -274,9 +274,9 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await expect(list.locator('.api-sidebar-part[data-part="Modules"]').getByRole('link').first()).toBeVisible();
         await audit(page, `the Services view with S3 open in ${mode} mode`, true);
         await s3.click();
-        const others = list.locator('.api-sidebar-part[data-part="Types"] [data-kind-group] > .api-sidebar-group').filter({ hasText: 'Structs' });
-        await others.click();
-        await expect(others).toHaveAttribute('aria-expanded', 'true');
+        const structs = list.locator('.api-sidebar-part[data-part="Types"] [data-kind-group] > .api-sidebar-group').filter({ hasText: 'Structs' });
+        await structs.click();
+        await expect(structs).toHaveAttribute('aria-expanded', 'true');
         await audit(page, `the Services view with a kind group open in ${mode} mode`, true);
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('queue');
         await expect(list.getByRole('button', { name: /^SQS, \d+ match/ })).toBeVisible();
