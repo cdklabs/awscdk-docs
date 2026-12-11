@@ -153,12 +153,18 @@ describe('ranked filter results', () => {
     expect(names(rankResults('aws-s3 policy', modules, undefined, STRUCTURAL_WORDS).groups[0].rows)).toEqual(['BucketPolicy']);
   });
 
-  test('in Packages, aws-mixins names no bare mixins module, as mixins does not; aws-events names aws_events', () => {
-    const bare = [group('mixins', row('CfnAgentMixin')), group('aws_events', row('Rule'))];
+  test('in Packages, aws-mixins names no bare mixins module, and aws-events names aws_events, not a bare events', () => {
+    const bare = [
+      group('mixins', row('CfnAgentMixin')),
+      group('events', row('EventPattern')),
+      group('aws_events', row('Rule')),
+    ];
     expect(rankResults('aws-mixins', bare, undefined, STRUCTURAL_WORDS).groups).toEqual([]);
-    expect(rankResults('aws-events', bare, undefined, STRUCTURAL_WORDS).groups.map((g) => [g.name, g.rank])).toEqual([
-      ['aws_events', 1],
-    ]);
+    for (const text of ['aws-events', 'aws_events']) {
+      expect(rankResults(text, bare, undefined, STRUCTURAL_WORDS).groups.map((g) => [g.name, g.rank])).toEqual([
+        ['aws_events', 1],
+      ]);
+    }
   });
 
   test('outside Packages a structural word still names its group: `events` is the Events service', () => {

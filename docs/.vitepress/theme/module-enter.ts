@@ -4,12 +4,16 @@
  *
  * Pure functions, no Vue dependency, so the rule is unit-testable with Jest.
  */
-import { filterWords, readName } from './explorer-filter-results';
+import { filterWords, readName, STRUCTURAL_WORDS } from './explorer-filter-results';
 import type { ApiSidebarNode } from './api-sidebar';
 
-/** What Enter opens: the name the hint shows and the page's link. */
+/**
+ * What Enter opens: the module's name, the word the hint shows after it (`Overview`, kept whole while a long name
+ * is cut short) and the page's link.
+ */
 export interface ModuleTarget {
   readonly name: string;
+  readonly suffix: string;
   readonly link: string;
 }
 
@@ -26,7 +30,7 @@ interface Candidate {
 /**
  * The module a page-id stem (`aws-cdk-lib.aws_s3`, `@aws-cdk_aws-codestar-alpha`) is, when it is a candidate: a
  * package of its own, or a module of `aws-cdk-lib` one level down. A structural submodule (`interfaces.aws_s3`,
- * `aws_s3.mixins`) and a submodule of another package (`@aws-cdk/cfn-property-mixins.aws_s3`) are not.
+ * `aws_s3.mixins`, a bare `mixins`) and a submodule of another package (`@aws-cdk/cfn-property-mixins.aws_s3`) are not.
  */
 function candidate(stem: string): Candidate | undefined {
   const dot = stem.indexOf('.');
@@ -40,7 +44,8 @@ function candidate(stem: string): Candidate | undefined {
   }
   const pkg = stem.slice(0, dot);
   const rest = stem.slice(dot + 1);
-  if (pkg !== LIBRARY || rest.includes('.')) return undefined;
+  // A bare structural submodule (`aws-cdk-lib.mixins`) has no Overview page of its own.
+  if (pkg !== LIBRARY || rest.includes('.') || STRUCTURAL_WORDS.has(rest)) return undefined;
   const short = readName(rest);
   return short ? { short, name: rest, stem } : undefined;
 }
@@ -75,5 +80,5 @@ export function moduleEnterTarget(text: string, stems: readonly string[], docsPr
   }
   if (found.size !== 1) return undefined;
   const [hit] = found.values();
-  return { name: `${hit.name} Overview`, link: `${docsPrefix}${hit.stem}-readme` };
+  return { name: hit.name, suffix: 'Overview', link: `${docsPrefix}${hit.stem}-readme` };
 }

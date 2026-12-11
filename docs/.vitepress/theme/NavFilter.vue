@@ -133,6 +133,8 @@ const symbols = ref<SymbolEntry[]>([]);
 // The page-id stems of every module, read from the sidebar skeleton (`loadApiSidebar` memoizes it, so this costs no
 // request when the Explorer has it), for Enter's module rule.
 const stems = ref<string[]>([]);
+// Set once the skeleton load has settled either way, so the hint never names a symbol that Enter would not open.
+const stemsReady = ref(false);
 const inputEl = ref<HTMLInputElement | null>(null);
 const router = useRouter();
 const { theme } = useData();
@@ -179,12 +181,16 @@ function loadStems(): Promise<void> {
       ? loadApiSidebar(withBase(asset), "skeleton").then(
           (nodes) => {
             stems.value = moduleStems(nodes);
+            stemsReady.value = true;
           },
           () => {
             stemsPromise = undefined;
+            stemsReady.value = true;
           },
         )
-      : Promise.resolve();
+      : Promise.resolve().then(() => {
+          stemsReady.value = true;
+        });
   }
   return stemsPromise;
 }
@@ -195,7 +201,11 @@ function enterTarget(text: string) {
   return moduleEnterTarget(text, stems.value, API_DOCS_ROOT) ?? filterSymbols(symbols.value, text, 1)[0];
 }
 
-const best = computed(() => (isFilterActive(query.value) ? enterTarget(query.value) : undefined));
+const best = computed(() =>
+  isFilterActive(query.value) && (relatedOpen.value || stemsReady.value) ? enterTarget(query.value) : undefined,
+);
+// The word after a module's name (`Overview`), kept whole beside the name when the name is cut short.
+const bestSuffix = computed(() => (best.value && "suffix" in best.value ? best.value.suffix : undefined));
 
 function clear() {
   query.value = "";
@@ -346,7 +356,8 @@ function onKeydown(e: KeyboardEvent) {
         <button v-if="best" type="button" class="nav-filter-hint-button" @click="onEnter">
           <kbd class="nav-filter-key">Enter</kbd>{{ ' ' }}
           <span>opens</span>{{ ' ' }}
-          <span class="nav-filter-best" :title="best.name">{{ best.name }}</span>
+          <span class="nav-filter-best" :title="best.name">{{ best.name }}</span
+          ><template v-if="bestSuffix">{{ ' ' }}<span class="nav-filter-best-suffix">{{ bestSuffix }}</span></template>
         </button>
       </p>
       <!-- Withheld while filtering: the row is too narrow for both, and the
@@ -555,6 +566,12 @@ function onKeydown(e: KeyboardEvent) {
   font-family: var(--vp-font-family-mono);
   line-height: 18px;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The word after a module's name stays whole: it is what tells a module hint from a symbol hint. */
+.nav-filter-best-suffix {
+  flex: none;
   white-space: nowrap;
 }
 

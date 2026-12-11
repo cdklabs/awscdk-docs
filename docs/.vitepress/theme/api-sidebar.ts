@@ -1681,11 +1681,8 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
   ];
   const words = filterWords(text);
   // Structural words name no Packages module; in Services `events` still names the Events service.
-  const named = groupWords(
-    words,
-    viewGroupNames,
-    headings.some((node) => node.packageHeading) ? STRUCTURAL_WORDS : undefined,
-  );
+  const excluded = headings.some((node) => node.packageHeading) ? STRUCTURAL_WORDS : undefined;
+  const named = groupWords(words, viewGroupNames, excluded);
   let shown = 0;
   let hidden = 0;
   const links = new Set<string>();
@@ -1707,6 +1704,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
         rows: rowsOf(fold.items!),
       })),
       named,
+      excluded,
     );
     shown += result.shown;
     hidden += result.hidden;
@@ -1719,12 +1717,12 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
       (fold) =>
         fold.items === undefined &&
         ((fold.typeCount && !fold.packageModule) ||
-          [groupName(fold), ...(fold.subtext ? [fold.subtext] : [])].some((name) => namesGroup(name, named))),
+          [groupName(fold), ...(fold.subtext ? [fold.subtext] : [])].some((name) => namesGroup(name, named, excluded))),
     );
     return [...ranked, ...waiting];
   };
   const rankOwn = (heading: ApiSidebarNode, query = text): ApiSidebarNode[] => {
-    const result = rankResults(query, [{ name: groupName(heading), rows: rowsOf(heading.items ?? []) }], named);
+    const result = rankResults(query, [{ name: groupName(heading), rows: rowsOf(heading.items ?? []) }], named, excluded);
     shown += result.shown;
     hidden += result.hidden;
     return show(result.groups[0]?.rows ?? []);

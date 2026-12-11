@@ -93,9 +93,13 @@ function shortKeys(name: string): string[] {
   return [short, short.split(/\s+/)[0]].filter((key): key is string => !!key);
 }
 
-/** Whether one of the named words names a group by this name: its whole name or its first part, as typed or read. */
-export function namesGroup(name: string, named: ReadonlySet<string>): boolean {
+/**
+ * Whether one of the named words names a group by this name: its whole name or its first part, as typed or read. A
+ * group whose own name is in `excluded` (a bare `events` module in Packages) is never named by a reading.
+ */
+export function namesGroup(name: string, named: ReadonlySet<string>, excluded: ReadonlySet<string> = NO_WORDS): boolean {
   if (nameKeys(name).some((key) => named.has(key))) return true;
+  if (excluded.has(name.toLowerCase())) return false;
   const read = readings(named);
   return shortKeys(name).some((key) => read.has(key));
 }
@@ -121,14 +125,21 @@ export function groupWords(
   return new Set(words.filter((word) => (keys.has(word) || short.has(readName(word))) && !excluded.has(word)));
 }
 
-function groupRank(names: readonly string[], named: ReadonlySet<string>, holdsExact: boolean): 1 | 2 | 3 | 4 {
+function groupRank(
+  names: readonly string[],
+  named: ReadonlySet<string>,
+  holdsExact: boolean,
+  excluded: ReadonlySet<string>,
+): 1 | 2 | 3 | 4 {
   const read = readings(named);
+  // A group whose own name is structural is not ranked by a reading either (`namesGroup`).
+  const reads = (name: string, key: string) => !excluded.has(name.toLowerCase()) && read.has(key);
   const whole = (name: string) => {
     const parts = groupNameParts(name);
-    return named.has(name.toLowerCase()) || (parts.length === 1 && named.has(parts[0])) || read.has(readName(name));
+    return named.has(name.toLowerCase()) || (parts.length === 1 && named.has(parts[0])) || reads(name, readName(name));
   };
   if (names.some(whole)) return 1;
-  const first = (name: string) => named.has(groupNameParts(name)[0] ?? '') || read.has(shortKeys(name)[1] ?? '');
+  const first = (name: string) => named.has(groupNameParts(name)[0] ?? '') || reads(name, shortKeys(name)[1] ?? '');
   if (names.some(first)) return 2;
   return holdsExact ? 3 : 4;
 }
@@ -148,7 +159,10 @@ export function rankResults<R extends ResultRow>(
    * group of the view, not only one of these.
    */
   viewGroupWords?: ReadonlySet<string>,
-  /** Words that name no group here (`STRUCTURAL_WORDS` in the Packages view); used when `viewGroupWords` is not given. */
+  /**
+   * Words that name no group here (`STRUCTURAL_WORDS` in the Packages view), and the group names no reading names;
+   * pass it with `viewGroupWords` too.
+   */
   excluded: ReadonlySet<string> = NO_WORDS,
 ): FilterResult<R> {
   const words = filterWords(text);
@@ -172,7 +186,7 @@ export function rankResults<R extends ResultRow>(
   const ranked: RankedGroup<R>[] = [];
   for (const group of groups) {
     const names = [group.name, ...(group.aliases ?? [])];
-    const groupNamed = names.some((name) => namesGroup(name, named));
+    const groupNamed = names.some((name) => namesGroup(name, named, excluded));
     const matches = group.rows.filter((row) => {
       const name = lower(row);
       if (nameWords.length > 0) return holdsAll(name, nameWords);
@@ -184,7 +198,7 @@ export function rankResults<R extends ResultRow>(
     shown += kept.length;
     const rows = [...kept].sort((a, b) => rowRank(a) - rowRank(b) || compare(a.name, b.name));
     const holdsExact = rows.some((row) => lower(row) === exact);
-    ranked.push({ name: group.name, rows, rank: groupRank(names, named, holdsExact) });
+    ranked.push({ name: group.name, rows, rank: groupRank(names, named, holdsExact, excluded) });
   }
   ranked.sort((a, b) => a.rank - b.rank || compare(a.name, b.name));
   return { groups: ranked, shown, hidden };

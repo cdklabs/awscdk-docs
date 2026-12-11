@@ -115,6 +115,7 @@ test.describe('in-sidebar symbol filter', () => {
 
     // Two words keep the symbol rule.
     await input.fill('sqs queue');
+    await expect(page.locator('.nav-filter-best')).toBeVisible();
     await expect(page.locator('.nav-filter-hint-button')).not.toHaveAccessibleName(/Overview$/);
   });
 
