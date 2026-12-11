@@ -461,6 +461,23 @@ describe('API page layout', () => {
           }
         });
 
+        test('Packages: the rows of a result group read L3, L2, L1, then untagged, A to Z inside each', () => {
+          const view = rankedListView(packagesViewTree(loadedTree(), true), 'aws_s3', DEFAULT_FILTER_SETTINGS);
+          const s3 = view.nodes.find((node) => node.text === 'aws-cdk-lib')!.items!.find((node) => node.text === 'aws_s3')!;
+          const levels = s3.items!.map((row) => row.level ?? '-');
+          const rank = (level: string) => ['L3', 'L2', 'L1', '-'].indexOf(level);
+          expect(levels.map(rank)).toEqual([...levels.map(rank)].sort((a, b) => a - b));
+          expect(s3.items!.filter((row) => row.level === 'L2').map((row) => row.text).slice(0, 3)).toEqual([
+            'Bucket',
+            'BucketBase',
+            'BucketPolicy',
+          ]);
+          for (const level of ['L2', 'L1', '-']) {
+            const names = s3.items!.filter((row) => (row.level ?? '-') === level).map((row) => row.text);
+            expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+          }
+        });
+
         test("Packages: a package's own matches come first under its heading; a word that names a package keeps it whole", () => {
           const tree = loadedTree();
           const view = rankedListView(packagesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);

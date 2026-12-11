@@ -41,6 +41,19 @@ interface SubHeading {
   readonly tooMany?: Readonly<Record<string, number>>;
 }
 
+const LEVEL_ORDER: readonly string[] = ['L3', 'L2', 'L1'];
+
+/** Rows in level order: L3, L2, L1, then rows without a level, A to Z inside each, case-insensitive. */
+function byLevel(rows: readonly RelatedRow[]): RelatedRow[] {
+  const rank = (row: RelatedRow): number => {
+    const index = row.level ? LEVEL_ORDER.indexOf(row.level) : -1;
+    return index === -1 ? LEVEL_ORDER.length : index;
+  };
+  return [...rows].sort(
+    (a, b) => rank(a) - rank(b) || a.text.localeCompare(b.text, undefined, { sensitivity: 'base' }),
+  );
+}
+
 /** The heading of the view on a type page: the name over the namespace. */
 function relatedHeading(page: RelatedPage): string {
   return `Related to ${page.name}`;
@@ -139,13 +152,13 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     ...flatGroup(SAME, page.same ?? []),
     ...nestedGroup(
       WORKS,
-      (page.works ?? []).map((service) => ({ text: service.text, rows: service.items, searched: true })),
+      (page.works ?? []).map((service) => ({ text: service.text, rows: byLevel(service.items), searched: true })),
     ),
     ...nestedGroup(HIERARCHY, [
       { text: 'Extends', rows: page.extends ?? [], searched: false },
       { text: 'Implements', rows: page.implements ?? [], searched: false },
-      { text: 'Extended by', rows: page.extendedBy ?? [], searched: false, tooMany: page.extendedByCount },
-      { text: 'Used as props by', rows: page.propsUsers ?? [], searched: false },
+      { text: 'Extended by', rows: byLevel(page.extendedBy ?? []), searched: false, tooMany: page.extendedByCount },
+      { text: 'Used as props by', rows: byLevel(page.propsUsers ?? []), searched: false },
     ]),
   ];
   return {

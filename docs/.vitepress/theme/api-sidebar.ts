@@ -1745,7 +1745,7 @@ function isFold(node: ApiSidebarNode): boolean {
  * the view's flat tree (each fold row one flat list), before the filter settings apply: a match they hide is
  * counted for the status line, not shown. A row matches by its full name (`rankResults`); Overview and module rows
  * never do. Each group is one fold row of the view (a service, a framework module, a package's module) holding its
- * matches ranked, its count the rows shown. Library and package headings keep their order; a package's own matches
+ * matches in level order, its count the rows shown. Library and package headings keep their order; a package's own matches
  * come first under its heading, then its modules ranked. A fold row whose chunk is not here yet stays, after the
  * ranked groups, when a word names it or it is a Framework fold row, so its loading or failure line can show.
  */
@@ -1782,7 +1782,15 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
   let shown = 0;
   let hidden = 0;
   const links = new Set<string>();
-  // A result row shows its full owner-qualified name, which it is matched and ranked by.
+  // A result row shows its full owner-qualified name, which it is matched by. Inside a group the rows read in level
+  // order, A to Z inside each level, with deprecated rows last; the match decides only which group comes first.
+  const inLevelOrder = (rows: readonly RankedRow[]): RankedRow[] =>
+    [...rows].sort(
+      (a, b) =>
+        Number(a.deprecated) - Number(b.deprecated) ||
+        levelRank(a.node) - levelRank(b.node) ||
+        compareRowText(a.name, b.name),
+    );
   const show = (rows: readonly RankedRow[]): ApiSidebarNode[] =>
     rows.map((row) => {
       if (row.node.link) links.add(row.node.link);
@@ -1806,7 +1814,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     const byName = new Map(loaded.map((fold) => [groupName(fold), fold]));
     const ranked = result.groups.map((group) => {
       const fold = byName.get(group.name)!;
-      return { ...fold, items: show(group.rows), count: group.rows.length };
+      return { ...fold, items: show(inLevelOrder(group.rows)), count: group.rows.length };
     });
     const waiting = list.filter(
       (fold) =>
@@ -1820,7 +1828,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     const result = rankResults(query, [{ name: groupName(heading), rows: rowsOf(heading.items ?? []) }], named);
     shown += result.shown;
     hidden += result.hidden;
-    return show(result.groups[0]?.rows ?? []);
+    return show(inLevelOrder(result.groups[0]?.rows ?? []));
   };
 
   if (headings.length === 0) {
