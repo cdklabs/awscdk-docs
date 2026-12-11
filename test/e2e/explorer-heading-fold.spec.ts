@@ -168,6 +168,10 @@ test('on desktop a part or package fold button fills its 28px or 32px heading ro
   const pkgToggle = pkgTitle.getByRole('button');
   expect((await pkgTitle.boundingBox())!.height).toBe(32);
   expect((await pkgToggle.boundingBox())!.height).toBe(32);
+  // The inset focus ring (2px in, 2px wide) clears the count: it ends 4px inside the button.
+  const pkgCount = (await pkgTitle.locator('.api-sidebar-count').boundingBox())!;
+  const pkgBox = (await pkgToggle.boundingBox())!;
+  expect(pkgBox.x + pkgBox.width - (pkgCount.x + pkgCount.width)).toBeGreaterThanOrEqual(4);
   // A click in the band above the name folds the package; it does not just focus the heading.
   const box = (await pkgToggle.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + 2);
@@ -215,4 +219,18 @@ test('Try again under a folded package heading unfolds it before the list loads'
   await expect(toggle).toBeFocused();
   await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
   await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('List loaded.');
+});
+
+test('on desktop a library fold button keeps 2px under its package id, clear of the inset focus ring', async ({
+  page,
+}) => {
+  await open(page, 'framework');
+  const title = list(page).locator('.api-sidebar-library[data-library="constructs"] .api-sidebar-library-title');
+  const toggle = title.locator('> .api-sidebar-heading-toggle');
+  const id = (await title.locator('.api-sidebar-library-id').boundingBox())!;
+  const box = (await toggle.boundingBox())!;
+  expect(box.y + box.height - (id.y + id.height)).toBeGreaterThanOrEqual(2);
+  // The title adds nothing under the button.
+  const titleBox = (await title.boundingBox())!;
+  expect(titleBox.y + titleBox.height).toBeCloseTo(box.y + box.height, 0);
 });

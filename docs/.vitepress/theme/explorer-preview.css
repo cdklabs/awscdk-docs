@@ -714,7 +714,8 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   align-self: flex-start;
 }
 
-/* A part or package title's vertical padding is on its fold button, so the whole 28px or 32px row folds. */
+/* A part or package title's vertical padding is on its fold button, so the whole 28px or 32px row folds. A package
+   title's right padding is the button's too, so the inset focus ring clears the count. */
 .api-sidebar-part-title > .api-sidebar-heading-toggle {
   padding-top: 8px;
   padding-bottom: 4px;
@@ -722,6 +723,7 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 
 .api-sidebar-package-title > .api-sidebar-heading-toggle {
   padding-top: 6px;
+  padding-right: 4px;
   padding-bottom: 6px;
 }
 
@@ -739,6 +741,9 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
     align-self: center;
   }
 
+  .VPSidebar .api-sidebar-library-title > .api-sidebar-heading-toggle {
+    padding-bottom: 0;
+  }
 }
 
 /* The part title's line box is 16px, the library and package titles' 20px. */
@@ -802,8 +807,9 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding: 12px 4px 2px;
-  /* 4px of left padding at the depth's indent, so the focus ring (inset 2px) clears the first letter. */
+  /* The 2px under the package id is the fold button's, so the inset focus ring clears its descenders. */
+  padding: 12px 4px 0;
+  /* 4px of left padding at the depth's indent. */
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
   font-size: 14px;
   font-weight: 700;
@@ -820,6 +826,7 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
    The header block paints over anything above the button, so its focus ring is inset. */
 .api-sidebar-library-title > .api-sidebar-heading-toggle {
   scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
+  padding-bottom: 2px;
 }
 
 .api-sidebar-library-title > .api-sidebar-heading-toggle:focus-visible {
@@ -903,8 +910,8 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   box-sizing: border-box;
   min-height: 32px;
   margin: 0;
-  /* The 6px above and below the name is the fold button's. */
-  padding: 0 4px;
+  /* The 6px above and below the name and the 4px after the count are the fold button's. */
+  padding: 0;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
   background-color: var(--vp-sidebar-bg-color);
   font-family: var(--vp-font-family-base);
