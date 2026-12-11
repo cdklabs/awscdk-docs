@@ -4,6 +4,7 @@ import { useData, useRoute, withBase } from "vitepress";
 import ApiSidebarItem from "./ApiSidebarItem.vue";
 import {
   activeAncestorKeys,
+  headingFoldKey,
   apiSidebarAsset,
   chunkAsset,
   chunkForPath,
@@ -1214,6 +1215,14 @@ function locateActive() {
   }
   loadActiveChunk().then(() => {
     syncActive();
+    // A heading the reader folded hides the page's row; Locate unfolds the headings around it for this session
+    // (the stored fold is left as it is).
+    const folds = [...activeAncestorKeys(tree.value, activePath.value, base.value)].map(headingFoldKey);
+    if (folds.some((key) => expanded.value.has(key))) {
+      const next = new Set(expanded.value);
+      for (const key of folds) next.delete(key);
+      setExpanded(next);
+    }
     nextTick(() => {
       const nextContainer = findScrollContainer();
       if (!nextContainer) return;

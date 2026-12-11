@@ -656,7 +656,7 @@ function splitOthers(kinds: ReadonlyMap<string, readonly ApiSidebarNode[]>): Map
 /** Construct rows by level: L3, then L2, then L1, then rows without a level. */
 const LEVEL_ORDER: readonly string[] = ['L3', 'L2', 'L1'];
 
-function levelRank(row: ApiSidebarNode): number {
+export function levelRank(row: { readonly level?: string }): number {
   const rank = row.level ? LEVEL_ORDER.indexOf(row.level) : -1;
   return rank === -1 ? LEVEL_ORDER.length : rank;
 }

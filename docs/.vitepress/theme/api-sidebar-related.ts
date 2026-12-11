@@ -1,6 +1,6 @@
 // The Explorer's Related view: the types related to the page a reader is on, as the tree the sidebar renders.
 // Framework-free (no Vue, no DOM, no fetch), so the tests read it in plain Node.
-import type { ApiSidebarNode } from './api-sidebar';
+import { levelRank, type ApiSidebarNode } from './api-sidebar';
 import { filterWords } from './explorer-filter-results';
 import { keepsFact, keepsRow, type FilterSettings } from './explorer-filter-rules';
 import { isFilterActive } from './sidebar-filter';
@@ -41,16 +41,13 @@ interface SubHeading {
   readonly tooMany?: Readonly<Record<string, number>>;
 }
 
-const LEVEL_ORDER: readonly string[] = ['L3', 'L2', 'L1'];
-
-/** Rows in level order: L3, L2, L1, then rows without a level, A to Z inside each, case-insensitive. */
+/**
+ * Rows in level order (`levelRank`, as in the other list views): L3, L2, L1, then rows without a level, A to Z inside
+ * each.
+ */
 function byLevel(rows: readonly RelatedRow[]): RelatedRow[] {
-  const rank = (row: RelatedRow): number => {
-    const index = row.level ? LEVEL_ORDER.indexOf(row.level) : -1;
-    return index === -1 ? LEVEL_ORDER.length : index;
-  };
   return [...rows].sort(
-    (a, b) => rank(a) - rank(b) || a.text.localeCompare(b.text, undefined, { sensitivity: 'base' }),
+    (a, b) => levelRank(a) - levelRank(b) || a.text.localeCompare(b.text, undefined, { sensitivity: 'base' }),
   );
 }
 
@@ -162,7 +159,10 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     ]),
   ];
   return {
-    nodes: [{ text: relatedHeading(page), library: page.namespace, items: groups }],
+    // The heading's key names the view, not the page, so a fold of it holds on every page.
+    nodes: [
+      { text: relatedHeading(page), key: `${RELATED_KEY_PREFIX}view`, library: page.namespace, items: groups },
+    ],
     shown,
     hidden,
     allHidden: shown + lines === 0 ? hidden : 0,

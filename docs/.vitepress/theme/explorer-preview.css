@@ -798,16 +798,11 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   padding-top: 4px;
 }
 
-/* The title takes focus only from a retry in its failure line, so the reader lands on the heading of the list that
-   is loading or just arrived; when the browser scrolls it into view, it stays below the sticky header. */
-.api-sidebar-library-title {
+/* A retry in the failure line moves focus to the title's fold button, so the reader lands on the heading of the list
+   that is loading or just arrived; when the browser scrolls the button into view, it stays below the sticky header.
+   The button's focus ring is the heading toggle's. */
+.api-sidebar-library-title > .api-sidebar-heading-toggle {
   scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
-}
-
-.api-sidebar-library-title:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
-  border-radius: 4px;
 }
 
 .api-sidebar-library + .api-sidebar-library > .api-sidebar-library-title {

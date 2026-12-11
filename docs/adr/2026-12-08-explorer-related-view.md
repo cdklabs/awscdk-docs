@@ -44,12 +44,16 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   name or a Framework section's name, A to Z, with the types A to Z under each. A Framework module the sidebar
   nests under a library (`aws-cdk-lib.pipelines` under `aws-cdk-lib`) is a section of its own, so its types are
   not counted as the library's core. Two types with one name under one sub-heading carry their namespace after
-  the name, with a space between the two.
+  the name, with a space between the two. (*Superseded — see
+  [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md): the types under a
+  service read in level order.*)
 - **Type hierarchy**, always last: `Extends` (a class's base classes, nearest first; the interfaces an
   interface or struct extends), `Implements` (every interface a class implements, as the hierarchy box lists
   them), `Extended by` (a class's direct subclasses, A to Z; a name that repeats carries its namespace, as
   under a service) and `Used as props by` (the classes whose initializer takes a struct). A deeper subclass is
-  a row of its own base, not of every ancestor. A class with more than 500 direct subclasses
+  a row of its own base, not of every ancestor. (*Superseded — see
+  [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md): `Extended by` and
+  `Used as props by` read in level order.*) A class with more than 500 direct subclasses
   (`EXTENDED_BY_LIMIT` in `src/docgen/related.ts`) gets their count instead of their rows: its `Extended by`
   sub-heading carries the count and holds one line, `Too many to list (<count> subclasses)`, drawn like a row
   but no link, which a filter text leaves out. Docgen counts them by filter fact (`rowFact`), so the count is

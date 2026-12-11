@@ -93,3 +93,46 @@ test('while filtering a heading fold lasts for the filter session only', async (
   await filter.fill('');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 });
+
+test('Locate current page unfolds a folded heading around the page row', async ({ page }) => {
+  await open(page, 'services');
+  const sqs = list(page)
+    .locator('.api-sidebar-item')
+    .filter({ has: page.getByRole('button', { name: /^SQS, / }) })
+    .first();
+  const toggle = sqs.locator('.api-sidebar-part[data-part="Constructs"] .api-sidebar-part-title > button');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const row = list(page).getByRole('link', { name: 'Queue (L2 construct)' });
+  await expect(row).toHaveCount(0);
+  await page.getByRole('button', { name: 'Locate current page' }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(row).toBeFocused();
+  await expect(row).toHaveAttribute('aria-current', 'page');
+});
+
+test('a folded Related heading stays folded on another page', async ({ page }) => {
+  await open(page, 'related');
+  const heading = list(page).locator('.api-sidebar-library-title > button');
+  await expect(heading).toHaveAccessibleName(/^Related to Queue/);
+  await expect(heading).toHaveAttribute('aria-expanded', 'true');
+  await heading.click();
+  await expect(heading).toHaveAttribute('aria-expanded', 'false');
+  await page.goto('/v2/docs/aws-cdk-lib.aws_sns.Topic.html');
+  await page.locator('.copy-markdown[data-ready]').waitFor();
+  await expect(heading).toHaveAccessibleName(/^Related to Topic/);
+  await expect(heading).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('folding a pinned package heading brings the heading back under the header', async ({ page }) => {
+  await open(page, 'packages');
+  const lib = list(page).locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
+  const title = lib.locator('.api-sidebar-package-title');
+  // Scroll well into aws-cdk-lib's module rows, so its heading is pinned far below its own place.
+  await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 3000));
+  const toggle = title.getByRole('button');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(title).toBeInViewport();
+  await expect(toggle).toBeInViewport();
+});

@@ -17,19 +17,22 @@ further right than the same rows elsewhere.
 
 ## Decision
 
-- **Level order.** Every list of construct rows reads L3, L2, L1, then rows without a level, A to Z case-insensitive
-  by the name shown inside each (`byLevelThenText` in `api-sidebar.ts`): a service's, module's or package's
-  `Constructs`, Framework `Core`'s `Constructs`, and Related's rows under a service, `Extended by` and `Used as props
-  by`. While filtering, each result group lists its rows in the same order, deprecated rows last; the match decides
-  only which group comes first. Lists with a meaning order keep it: Framework `Core`'s four groups, Related's `Same
-  resource`, `Extends` and `Implements`, and Favorites.
+- **Level order.** Every list of construct rows reads L3, L2, L1, then rows without a level, A to Z case-insensitive by
+  the name shown inside each, ranked by one `levelRank` in `api-sidebar.ts` that every view uses: a service's, module's
+  or package's `Constructs`, Framework `Core`'s `Constructs`, and Related's rows under a service, `Extended by` and
+  `Used as props by`. While filtering, each result group lists its rows in the same order, deprecated rows last; the
+  match decides only which group comes first. Lists with a meaning order keep it: Framework `Core`'s four groups,
+  Related's `Same resource`, `Extends` and `Implements`, and Favorites.
 - **Every group heading folds.** A part heading, a library heading of Framework (and `Related to <Name>`) and a package
   heading of Packages are one button each, with the fold rows' 16px caret at the left edge, `aria-expanded`, and the
   count at the right edge inside its accessible name (`Types, 12 types`). A package heading stays an `<h2>` around its
   button. Headings start open. A fold is remembered in the service style's store under the heading's fold key
   (`headingFoldKey`, the heading's key plus a suffix), held while the heading is folded, so the heading's own key stays
-  free for the ancestors the current page opens. While filtering, a heading fold lasts for the filter session, as a
-  fold row's does. Below 960px a heading button is a 44px touch target, as every control in the drawer is.
+  free for the ancestors the current page opens. `Related to <Name>` has the key `related:view`, so its fold holds on
+  every page. Locate current page unfolds the headings around the page's row for the session, leaving the stored fold as
+  it is. A package heading folded while pinned scrolls back under the header. While filtering, a heading fold lasts for
+  the filter session, as a fold row's does. Below 960px a heading button is a 44px touch target, as every control in the
+  drawer is.
 - **`Others` becomes four groups.** Wherever a list shows the generated `Others` kind group, the Explorer lists it as
   `Enums`, `Structs` (structs and CloudFormation property types), `Interfaces` and `Classes`, in that order after
   `Mixins`, `Facades`, `Traits` and `Events`. A `Type index` row goes to the last of these groups that has rows. The

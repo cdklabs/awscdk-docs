@@ -283,7 +283,25 @@ const headingOpen = computed(() =>
     : !ctx.expanded.value.has(headingKey.value),
 );
 function onHeadingToggle() {
+  // A package heading folded while pinned is far below its natural place. Folding shrinks the package to its
+  // heading, so bring that heading back under the header block, as a pinned fold row does.
+  const group = packageEl.value;
+  const title = titleEl.value;
+  const wasPinned =
+    !!props.node.packageHeading &&
+    headingOpen.value &&
+    !!group &&
+    !!title &&
+    isStuck(title.getBoundingClientRect().top, group.getBoundingClientRect().top);
   ctx.toggle(headingKey.value);
+  if (!wasPinned) return;
+  nextTick(() => {
+    const container = ctx.findScrollContainer();
+    if (!container || !group) return;
+    const header = container.querySelector<HTMLElement>(".sidebar-header");
+    const headerBottom = header ? header.getBoundingClientRect().bottom : container.getBoundingClientRect().top;
+    container.scrollTop += collapseScrollDelta(group.getBoundingClientRect().top, headerBottom);
+  });
 }
 // A part's count is part of its button's name, as a fold row's is: `Constructs, 40 constructs`.
 const partNoun = computed(() => {
