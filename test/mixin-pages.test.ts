@@ -350,8 +350,9 @@ describe('mixin page generation', () => {
 
   test('the mixin renderer writes usage rows in the page language, run on the IMixin marker', () => {
     // The marker is an interface page in the build, but it is the corpus type with usage rows of both kinds, so it
-    // drives the mixin renderer here. The member names in these rows are language variants, so the enabled languages have to reach the bar; with
-    // one language the output is identical either way, which is what makes this its own case.
+    // drives the mixin renderer here. The member names in these rows are language variants, so the enabled
+    // languages have to reach the bar; with one language the output is identical either way, which is what makes
+    // this its own case.
     const index = buildTypeIndex([loadAssembly('aws-cdk-lib'), loadAssembly('constructs')]);
     const assembly = loadAssembly('constructs');
     const page = renderMixinPage({
