@@ -96,7 +96,7 @@ page width, and a touch screen has no hover to show a name another way. *Superse
   nothing hovers. Dismissal rules of the page's own: an Escape listener at the window that kept the key from
   everything else, and listeners that closed or moved the tooltip on a rail scroll, a window resize, a route
   change and a change of what the device can hover. They repeated what a hint popover does, or covered rare
-  cases, with code and tests the rail has to carry. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's labels are clipped too, and the row above the list names the selected view; tooltips still show from 960px only.*
+  cases, with code and tests the rail has to carry. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's labels are clipped too, and the row above the list names the selected view; tooltips still show from 960px only.* *Superseded for Close Explorer — see [close button in the rail](./2026-12-11-explorer-close-in-rail.md): below 960px it shows its tooltip, and the rail's width listener closes an open one when the window widens to 960px.*
 
 ## Consequences
 

@@ -6,9 +6,12 @@ Accepted. Supersedes the Close button, Focus and Crossing 600px paragraphs of
 [full-width drawer](./2026-12-05-explorer-drawer-full-width.md) where they place the button and name the control
 focus moves to, and the Close button and Tab order paragraphs and the drawer rail's height in
 [one pane for the phone drawer](./2026-12-09-explorer-one-pane-drawer.md). Amends its Names paragraph for one
-button, and for the same button the rule in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md) that the
-drawer shows no tooltip. Amends the drawer's Tab order in [rail order](./2026-12-07-explorer-rail-order.md): Tab
-runs from the last view to Close Explorer, then the filter.
+button, and for the same button two rules in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md): that the
+drawer shows no tooltip ("Not announced, not on a tap"), and, in its Rejected bullet, that the drawer shows none
+and that no listener closes a tooltip on a window resize. Amends the drawer's Tab order in
+[rail order](./2026-12-07-explorer-rail-order.md) and in the Keyboard bullet of
+[Related view](./2026-12-08-explorer-related-view.md): Tab runs from the last view to Close Explorer, then the
+filter. Supersedes the drawer rail's height in the Related view ADR's Status.
 
 ## Context
 
