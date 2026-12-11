@@ -2,17 +2,20 @@
 // Navbar symbol filter. Typing narrows the API sidebar in place — the query is
 // published into the shared `sidebarFilterQuery` state consumed by ApiSidebar.vue;
 // there is no popup. Enter jumps to the best-ranked symbol match from the
-// generated symbol index, fetched lazily on first focus. Distinct from
+// generated symbol index, fetched lazily on first focus, or, when the text is
+// one module's name (`aws-s3`), to that module's Overview. Distinct from
 // Pagefind full-text search.
 import { useData, useRouter, withBase } from "vitepress";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { apiSidebarAsset } from "./api-sidebar";
+import { API_DOCS_ROOT } from "../../../src/site-routes";
+import { apiSidebarAsset, loadApiSidebar } from "./api-sidebar";
 import { explorerPreview, explorerView } from "./explorer-preview";
 import FilterSettings from "./FilterSettings.vue";
 import { filterResultStatus, openFilterSettings } from "./explorer-filter-settings";
 import { relatedEnterTarget } from "./related-state";
 import { filterHistory, type HistoryNav, stepHistory } from "./filter-history";
 import { filterSymbols, type SymbolEntry } from "./filterSymbols";
+import { moduleEnterTarget, moduleStems } from "./module-enter";
 import { pageHref } from "./page-href";
 import { isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
 
@@ -127,6 +130,11 @@ const relatedOpen = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "related",
 );
 const symbols = ref<SymbolEntry[]>([]);
+// The page-id stems of every module, read from the sidebar skeleton (`loadApiSidebar` memoizes it, so this costs no
+// request when the Explorer has it), for Enter's module rule.
+const stems = ref<string[]>([]);
+// Set once the skeleton load has settled either way, so the hint never names a symbol that Enter would not open.
+const stemsReady = ref(false);
 const inputEl = ref<HTMLInputElement | null>(null);
 const router = useRouter();
 const { theme } = useData();
@@ -141,9 +149,10 @@ watch(query, (value) => {
 // as a promise (not a boolean) so the Enter handler can await it: a fast
 // typist can press Enter before the fetch resolves. A failed load clears the
 // promise so a later focus or Enter retries; when the index is absent,
-// Enter-to-jump stays inert.
+// Enter opens no symbol (a module's Overview still works).
 let loadPromise: Promise<void> | undefined;
 function load(): Promise<void> {
+  void loadStems();
   if (!loadPromise) {
     loadPromise = (async () => {
       try {
@@ -162,10 +171,41 @@ function load(): Promise<void> {
   return loadPromise;
 }
 
-const best = computed(() => {
-  if (!isFilterActive(query.value)) return undefined;
-  return relatedOpen.value ? relatedEnterTarget.value : filterSymbols(symbols.value, query.value, 1)[0];
-});
+// The sidebar skeleton, for the module stems Enter's module rule reads. A failed load clears the promise so a later
+// focus or Enter retries; while it is absent, Enter keeps the symbol rule.
+let stemsPromise: Promise<void> | undefined;
+function loadStems(): Promise<void> {
+  if (!stemsPromise) {
+    const asset = apiSidebarAsset(theme.value.apiSidebarAsset ?? "");
+    stemsPromise = asset
+      ? loadApiSidebar(withBase(asset), "skeleton").then(
+          (nodes) => {
+            stems.value = moduleStems(nodes);
+            stemsReady.value = true;
+          },
+          () => {
+            stemsPromise = undefined;
+            stemsReady.value = true;
+          },
+        )
+      : Promise.resolve().then(() => {
+          stemsReady.value = true;
+        });
+  }
+  return stemsPromise;
+}
+
+// Outside the Related view, a text that is one module's name opens its Overview; any other text the best-ranked symbol.
+function enterTarget(text: string) {
+  if (relatedOpen.value) return relatedEnterTarget.value;
+  return moduleEnterTarget(text, stems.value, API_DOCS_ROOT) ?? filterSymbols(symbols.value, text, 1)[0];
+}
+
+const best = computed(() =>
+  isFilterActive(query.value) && (relatedOpen.value || stemsReady.value) ? enterTarget(query.value) : undefined,
+);
+// The word after a module's name (`Overview`), kept whole beside the name when the name is cut short.
+const bestSuffix = computed(() => (best.value && "suffix" in best.value ? best.value.suffix : undefined));
 
 function clear() {
   query.value = "";
@@ -188,9 +228,9 @@ function focusInput() {
   inputEl.value?.focus();
 }
 
-// Enter jumps to the best-ranked symbol for the query as typed at press time:
-// capture the query synchronously, await the (possibly still in-flight) index
-// load, then rank. If the user kept typing while the index loaded, the captured
+// Enter opens the module Overview or the best-ranked symbol for the query as typed
+// at press time: capture the query synchronously, await the (possibly still
+// in-flight) index and skeleton loads, then pick. If the user kept typing while the index loaded, the captured
 // query is stale — drop the navigation rather than jump somewhere wrong.
 //
 // The jump clears the box and holds focus on the input while the page loads. After navigation, focus returns to the
@@ -201,11 +241,11 @@ async function onEnter() {
   if (!isFilterActive(pressed)) {
     return;
   }
-  if (!relatedOpen.value) await load();
+  if (!relatedOpen.value) await Promise.all([load(), loadStems()]);
   if (query.value !== pressed) {
     return;
   }
-  const target = relatedOpen.value ? relatedEnterTarget.value : filterSymbols(symbols.value, pressed, 1)[0];
+  const target = enterTarget(pressed);
   if (target) {
     record(pressed);
     // Activated from the hint button, the focused element unmounts with the hint: hold focus on the input while the
@@ -316,7 +356,8 @@ function onKeydown(e: KeyboardEvent) {
         <button v-if="best" type="button" class="nav-filter-hint-button" @click="onEnter">
           <kbd class="nav-filter-key">Enter</kbd>{{ ' ' }}
           <span>opens</span>{{ ' ' }}
-          <span class="nav-filter-best" :title="best.name">{{ best.name }}</span>
+          <span class="nav-filter-best" :title="best.name">{{ best.name }}</span
+          ><template v-if="bestSuffix">{{ ' ' }}<span class="nav-filter-best-suffix">{{ bestSuffix }}</span></template>
         </button>
       </p>
       <!-- Withheld while filtering: the row is too narrow for both, and the
@@ -525,6 +566,12 @@ function onKeydown(e: KeyboardEvent) {
   font-family: var(--vp-font-family-mono);
   line-height: 18px;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The word after a module's name stays whole: it is what tells a module hint from a symbol hint. */
+.nav-filter-best-suffix {
+  flex: none;
   white-space: nowrap;
 }
 

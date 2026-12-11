@@ -497,6 +497,23 @@ describe('API page layout', () => {
           );
         });
 
+        test('aws-events and aws_events name aws_events in Packages, not a bare events module beside it', () => {
+          const fold = (text: string, row: string): ApiSidebarNode => ({
+            text,
+            packageModule: true,
+            items: [{ text: row, link: `/v2/docs/x.${text}.${row}`, kind: 'class' }],
+          });
+          const view: ApiSidebarNode[] = [
+            { text: '@aws-cdk/x', packageHeading: true, items: [fold('events', 'EventPattern'), fold('aws_events', 'Rule')] },
+          ];
+          for (const text of ['aws-events', 'aws_events']) {
+            const heading = rankedListView(view, text, everything).nodes[0];
+            expect(heading.items!.map((node) => [node.text, (node.items ?? []).map((row) => row.text)])).toEqual([
+              ['aws_events', ['Rule']],
+            ]);
+          }
+        });
+
         test('events names no Packages module, so every result row holds the word', () => {
           const tree = loadedTree();
           const view = rankedListView(packagesViewTree(tree, true), 'events', everything);

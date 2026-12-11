@@ -101,6 +101,43 @@ test.describe('in-sidebar symbol filter', () => {
     await expect(page.locator('h1').first()).toContainText('Queue');
   });
 
+  test("a module's name, with or without aws- and aws_, opens its Overview", async ({ page }) => {
+    await page.goto(TOPIC_PAGE);
+    await waitForSidebar(page);
+
+    const input = filterInput(page);
+    for (const text of ['sqs', 'aws-sqs', 'aws_sqs']) {
+      await input.fill(text);
+      await expect(page.locator('.nav-filter-hint-button')).toHaveAccessibleName('Enter opens aws_sqs Overview');
+    }
+    await input.press('Enter');
+    await expect(page).toHaveURL(/\/v2\/docs\/aws-cdk-lib\.aws_sqs-readme/);
+
+    // Two words keep the symbol rule.
+    await input.fill('sqs queue');
+    await expect(page.locator('.nav-filter-best')).toBeVisible();
+    await expect(page.locator('.nav-filter-hint-button')).not.toHaveAccessibleName(/Overview$/);
+  });
+
+  test('a module hint cut short keeps Overview whole after the name', async ({ page }) => {
+    await page.goto(TOPIC_PAGE);
+    await waitForSidebar(page);
+    await filterInput(page).fill('aws-sqs');
+    const button = page.locator('.nav-filter-hint-button');
+    await expect(button).toHaveAccessibleName('Enter opens aws_sqs Overview');
+    // Narrow the hint row to 24px less than the hint needs, so only the module's name has to give way.
+    await button.evaluate((el) => {
+      el.style.maxWidth = `${el.scrollWidth - 24}px`;
+    });
+    const best = page.locator('.nav-filter-best');
+    const suffix = page.locator('.nav-filter-best-suffix');
+    expect(await best.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await suffix.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const [buttonBox, suffixBox] = await Promise.all([button.boundingBox(), suffix.boundingBox()]);
+    expect(suffixBox!.width).toBeGreaterThan(0);
+    expect(suffixBox!.x + suffixBox!.width).toBeLessThanOrEqual(buttonBox!.x + buttonBox!.width + 0.5);
+  });
+
   test('an l1/l2/l3 term selects the construct of that level', async ({ page }) => {
     // The level term is a filter on the symbol index, not a substring of the name: `queue` alone is ambiguous
     // between the L2 `Queue` and the L1 `CfnQueue`, and the level term decides which one Enter resolves to.

@@ -260,7 +260,7 @@ floating listbox:
   emptied when the filter ends or the navigation style switches) and are never
   saved. The user's own expansion state is never written, so clearing the input
   restores the exact pre-filter sidebar.
-- **Enter-to-jump** (*Extended — see [explorer filter history](./2026-12-07-explorer-filter-history.md)*) navigates to the best-ranked `filterSymbols` match from the
+- **Enter-to-jump** (*Extended — see [explorer filter history](./2026-12-07-explorer-filter-history.md) and [explorer filter settings](./2026-12-04-explorer-filter-settings.md)*) navigates to the best-ranked `filterSymbols` match from the
   lazily fetched index, with an inline `aria-live` hint naming the target while
   typing; Escape clears. The hint is a `<button>` whose name is its visible
   text, so a click does what Enter does. At 960px and wider focus returns to
@@ -269,7 +269,10 @@ floating listbox:
   input and the drawer open), because the closed drawer stays in the tab order
   (it is only transparent and translated off-screen). On non-`/v2/` pages the
   sidebar does not render but Enter-to-jump still works, so the input is not
-  dead weight.
+  dead weight. One-word text that is a module's name (`aws-s3`) opens that
+  module's Overview before any symbol, with the preview on or off and outside
+  `/v2/` too; only the Related view keeps its own rule (see [explorer filter
+  settings](./2026-12-04-explorer-filter-settings.md)).
 - The input is a plain labeled text field plus a polite live region — no
   `role="combobox"`/`role="listbox"` overlay. Colors use VitePress theme
   variables so the brand theme applies in both modes.
