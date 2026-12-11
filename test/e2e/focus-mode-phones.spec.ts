@@ -319,6 +319,42 @@ test.describe('focus mode below 600px: the list is the drawer that covers the wi
   });
 });
 
+// 320px is the width the page must reflow at. The rail takes 48px of it, so the text is narrower than with focus mode
+// off.
+test.describe('focus mode at 320px: the page beside the rail does not scroll sideways', () => {
+  for (const path of [QUEUE_PAGE, LONG_TITLE_PAGE, NESTED_TYPE_PAGE, CONSTRUCT_PAGE]) {
+    test(`${path} fits the window`, async ({ page }) => {
+      await open(page, 320, {}, path);
+      await turnOn(page);
+      await expect(rail(page)).toBeVisible();
+      expect((await boxOf(title(page))).x).toBeGreaterThanOrEqual(48);
+      await expectNoSidewaysScroll(page, 320);
+    });
+  }
+
+  // The fixture's longest default and type name happen to fit 224px. The full library has longer ones, so the test
+  // makes one of each longer than the column: a single word must break inside the word.
+  test('a default value and a type name wider than the text break inside the word', async ({ page }) => {
+    await open(page, 320);
+    await turnOn(page);
+    const widths = await page.evaluate(() => {
+      const value = document.querySelector<HTMLElement>('.member-list .member-default')!;
+      value.textContent = '= DeduplicationScope.MESSAGE_GROUP_AND_EVERYTHING_ELSE';
+      const name = document.querySelector<HTMLElement>('.inheritance-chain a.chain-item')!;
+      name.textContent = 'ApplicationSignalsIntegrationWithAVeryLongTypeName';
+      const column = document.querySelector('.vp-doc')!.getBoundingClientRect();
+      return {
+        column: column.width,
+        value: value.getBoundingClientRect().right <= column.right + 0.5,
+        name: name.getBoundingClientRect().right <= column.right + 0.5,
+      };
+    });
+    expect(widths.column).toBeLessThanOrEqual(224);
+    expect(widths, 'both stay inside the text column').toMatchObject({ value: true, name: true });
+    await expectNoSidewaysScroll(page, 320);
+  });
+});
+
 test.describe('focus mode below 960px: turning it off and changing the width', () => {
   for (const width of [375, 768]) {
     test(`at ${width}px turning it off restores the top bar, the footer, the view and the list`, async ({ page }) => {
@@ -453,6 +489,21 @@ test.describe('focus mode below 960px names the rail buttons and keeps focus', (
       expect((await boxOf(tip)).x).toBe(button.x + button.width + 8);
       await page.keyboard.press('Tab');
       await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveText('Packages');
+    });
+  }
+
+  for (const width of [375, 768]) {
+    test(`at ${width}px with the list closed a rail button shows its tooltip on hover`, async ({ page }) => {
+      await open(page, width);
+      await turnOn(page);
+      await expectRailBesidePage(page);
+      await railButton(page, 'related').hover();
+      const tip = page.locator('.explorer-rail-tooltip:popover-open');
+      await expect(tip).toBeVisible();
+      await expect(tip).toHaveText('Related');
+      // The pointer leaves the button and the tooltip closes.
+      await page.mouse.move(width - 10, 400);
+      await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
     });
   }
 

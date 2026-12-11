@@ -416,8 +416,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-/* In focus mode below 960px the rail sits beside the page while the drawer is closed, where no row names the views:
-   there it shows its tooltips as from 960px (ExplorerRail.vue). */
+/* In focus mode below 960px, while the drawer is not open (the rail alone, or the list as a column from 600px), the
+   rail shows its tooltips as from 960px (ExplorerRail.vue). */
 @media (max-width: 959px) {
   html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar:not(.open) .explorer-rail-tooltip:popover-open {
     display: block;
@@ -576,6 +576,13 @@ html[data-explorer-preview="on"] .favorites-empty {
 @media (max-width: 599px) {
   html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar.open:has(.ExplorerRail) {
     visibility: visible;
+  }
+
+  /* The rail takes 48px of a phone's width too: at 320px the text is 224px wide. A long default value or type name
+     breaks inside the word, as beside the shown list from 600px. */
+  html[data-focus-mode="on"][data-explorer-preview="on"] .member-list .member-default,
+  html[data-focus-mode="on"][data-explorer-preview="on"] .inheritance-chain a.chain-item {
+    overflow-wrap: anywhere;
   }
 }
 

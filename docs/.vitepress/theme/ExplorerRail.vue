@@ -59,8 +59,8 @@ function pick(view: ExplorerView): void {
 // press elsewhere (Safari treats `hint` as manual, see the icons-only rail ADR). The button's accessible name already
 // says the same, so the tooltip is aria-hidden. A touch screen cannot hover, so a tap shows none. The open drawer
 // below 960px shows none either, and names the selected view in the row above the list (ExplorerViewName.vue). In
-// focus mode below 960px the rail also sits beside the page while the drawer is closed, with no row naming a view:
-// there the buttons show their tooltips as from 960px.
+// focus mode below 960px, while the drawer is not open (the rail alone, or the list as a column from 600px), the
+// buttons show their tooltips as from 960px.
 const TIP_DELAY_MS = 400;
 let tipTimer: ReturnType<typeof setTimeout> | undefined;
 

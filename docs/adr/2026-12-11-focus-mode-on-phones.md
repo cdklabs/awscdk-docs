@@ -39,9 +39,10 @@ scrim, and the whole of a 375px window.
 - **Opening the drawer from the rail.** VitePress keeps the drawer's open state in a ref of its Layout that nothing
   exports. `ApiLocalNav.vue` holds the event the Layout opens the drawer on and registers it in
   `explorer-drawer.ts`, where the rail calls it. A press on the backdrop closes the drawer without moving focus.
-- **Names on the rail.** While the drawer is closed the rail sits beside the page and no row names the views, so its
-  buttons show their hover and keyboard-focus tooltips as from 960px. The open drawer names the view in its top row
-  and shows none, as outside focus mode.
+- **Names on the rail.** While the drawer is not open, the rail's buttons show their hover and keyboard-focus
+  tooltips as from 960px. That covers the rail alone beside the page, where no row names the views, and the list as
+  a column from 600px, where the rail works as it does from 960px. The open drawer names the view in its top row and
+  shows none, as outside focus mode.
 - **Crossing 600px.** A list that is shown stays shown when the window crosses 600px, for example when a phone is
   turned: the column becomes the open drawer and the open drawer becomes the column. Focus keeps its place. Narrowing,
   a control in the list that had focus gets it back once the drawer has opened. Widening, focus on the drawer's close
@@ -55,7 +56,9 @@ scrim, and the whole of a 375px window.
   659px, narrower than on a phone. The phone layout of the member rows keys on the window and stops at 641px, so
   beside the shown column the rows take it at every width up to 959px: each line stacks and its language spellings
   wrap. A member's default value is one word and can be 244px wide (`= DeduplicationScope.QUEUE`), so there it may
-  wrap and breaks inside the word instead of making the page scroll sideways.
+  wrap and breaks inside the word instead of making the page scroll sideways. A type name in the inheritance chain
+  breaks inside the word too. Below 600px the rail takes 48px of the window, which leaves the text 224px at 320px,
+  so both break inside the word there as well.
 - **The "On this page" panel.** VitePress positions the panel 16px from the edges of the local bar, whose box still
   starts at the window's edge. In focus mode below 960px the bar's padded container is the panel's containing block
   instead, so the panel starts 16px right of the rail, or of the shown list, and neither covers it.
