@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T06:07:36.254Z",
+  "generatedAt": "2026-12-11T06:07:09.482Z",
   "packages": {
     "aws-cdk-lib": {
       "dist-tags": {
@@ -11,18 +11,18 @@
     },
     "aws-cdk": {
       "dist-tags": {
-        "latest": "2.1149.0"
+        "latest": "2.1150.0"
       },
       "time": {
-        "2.1149.0": "2026-11-19T04:13:32.447Z"
+        "2.1150.0": "2026-12-10T16:05:30.618Z"
       }
     },
     "@aws-cdk/toolkit-lib": {
       "dist-tags": {
-        "latest": "1.46.2"
+        "latest": "1.47.0"
       },
       "time": {
-        "1.46.2": "2026-11-19T04:07:22.751Z"
+        "1.47.0": "2026-12-10T15:58:58.485Z"
       }
     },
     "@aws-cdk/cloud-assembly-schema": {
