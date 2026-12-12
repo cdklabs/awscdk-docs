@@ -43,7 +43,8 @@ const LIB_ITEMS: ApiSidebarNode[] = [
   kindGroup('Constructs', [
     construct('aws-cdk-lib.CfnOutput', 'L1'),
     construct('aws-cdk-lib.Stack', 'L2'),
-    construct('aws-cdk-lib.App', 'L2'),
+    construct('aws-cdk-lib.App', 'L3'),
+    construct('aws-cdk-lib.Resource'),
   ]),
   kindGroup('Others', [leaf('aws-cdk-lib.Token'), leaf('aws-cdk-lib.Arn')]),
   {
@@ -93,7 +94,7 @@ function skeleton(): ApiSidebarNode[] {
           text: 'aws-cdk-lib',
           chunk: 'lib.json',
           modules: ['aws-cdk-lib', 'aws-cdk-lib.pipelines'],
-          moduleFacts: ['osn5', 'osn1'],
+          moduleFacts: ['osn6', 'osn1'],
         },
         { text: 'constructs', chunk: 'constructs.json', modules: ['constructs'], moduleFacts: ['osn1'] },
       ],
@@ -160,7 +161,7 @@ describe('moduleOf and moduleRowCounts', () => {
       [...LIB_ITEMS, kindGroup('Others', [{ text: 'Type index', link: `${DOCS}aws-cdk-lib` }])],
       new Set(['aws-cdk-lib', 'aws-cdk-lib.pipelines']),
     );
-    expect(Object.fromEntries(lib)).toEqual({ 'aws-cdk-lib': 5, 'aws-cdk-lib.pipelines': 1 });
+    expect(Object.fromEntries(lib)).toEqual({ 'aws-cdk-lib': 6, 'aws-cdk-lib.pipelines': 1 });
   });
 });
 
@@ -201,7 +202,7 @@ describe('packagesViewTree', () => {
     const view = packagesViewTree(skeleton());
     expect(texts(view)).toEqual(['aws-cdk-lib', 'constructs', '@aws-cdk/aws-s3tables-alpha']);
     expect(view.every((pkg) => pkg.packageHeading)).toBe(true);
-    expect(view.map((pkg) => pkg.count)).toEqual([13, 1, 1]);
+    expect(view.map((pkg) => pkg.count)).toEqual([14, 1, 1]);
     // The own rows wait for the chunk of the package's own module.
     expect(view.map((pkg) => pkg.ownChunk)).toEqual(['lib.json', 'constructs.json', 's3.json']);
     const modules = find(view[0].items, 'Modules');
@@ -211,7 +212,7 @@ describe('packagesViewTree', () => {
     // in code point order; each is closed and shows the skeleton's count. A module names its chunk; `interfaces` is
     // the group row of `interfaces.aws_s3` and names none.
     expect(modules.items!.map((row) => [row.text, row.count, row.chunk, row.collapsed])).toEqual([
-      ['Core', 5, 'lib.json', true],
+      ['Core', 6, 'lib.json', true],
       ['aws_s3', 6, 's3.json', true],
       ['interfaces', 1, undefined, true],
       ['pipelines', 1, 'lib.json', true],
@@ -232,12 +233,12 @@ describe('packagesViewTree', () => {
     expect(texts(lib.items)).toEqual(['Overview', 'Modules']);
     expect(find(lib.items, 'Overview').link).toBe(`${DOCS}aws-cdk-lib-readme`);
     const core = find(lib.items, 'Modules').items![0];
-    expect(core).toMatchObject({ text: 'Core', collapsed: true, typeCount: true, packageModule: true, count: 5 });
+    expect(core).toMatchObject({ text: 'Core', collapsed: true, typeCount: true, packageModule: true, count: 6 });
     expect(core.chunk).toBeUndefined();
     expect(texts(core.items)).toEqual(['Constructs', 'Types']);
     const constructs = find(core.items, 'Constructs');
-    expect(constructs.count).toBe(3);
-    expect(texts(constructs.items)).toEqual(['App', 'Stack', 'CfnOutput']);
+    expect(constructs.count).toBe(4);
+    expect(texts(constructs.items)).toEqual(['App', 'Stack', 'CfnOutput', 'Resource']);
     const types = find(core.items, 'Types');
     expect(types.count).toBe(2);
     expect(texts(types.items)).toEqual(['Classes']);
@@ -295,6 +296,7 @@ describe('packagesViewTree', () => {
       'App',
       'Stack',
       'CfnOutput',
+      'Resource',
       'Arn',
       'Token',
       'aws_s3',
@@ -439,7 +441,7 @@ describe('Overview rows the skeleton flags (moduleOverviews)', () => {
           {
             ...lib,
             modules: ['@aws-cdk_metrics-facade-alpha', '@aws-cdk_mixins-preview', 'aws-cdk-lib', 'aws-cdk-lib.pipelines'],
-            moduleFacts: ['', '', 'osn5', 'osn1'],
+            moduleFacts: ['', '', 'osn6', 'osn1'],
             moduleOverviews: '1100',
           },
           { ...constructs, moduleOverviews: '0' },
@@ -657,7 +659,7 @@ describe('Overview rows the skeleton flags (moduleOverviews)', () => {
       expect(texts(loadedS3.items)).toEqual(['Overview', 'Constructs', 'Types', 'Modules']);
       expect(loadedS3.count).toBe(8);
       // The package counts every module once, grouped or not.
-      expect(find(packagesViewTree(tree), 'aws-cdk-lib').count).toBe(15);
+      expect(find(packagesViewTree(tree), 'aws-cdk-lib').count).toBe(16);
     });
 
     test('a group with no module of its own is a row with no page', () => {

@@ -69,7 +69,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   group's sub-headings start open while the group holds at most 12 rows and closed above that, counted on
   the rows the filter settings keep. A reader's own toggles are stored in the store the other list views use
   (`cdk-docs:sidebar-expanded:v1`), under keys that name the group and not the page: `related:same`,
-  `related:works`, `related:hier` and `related:<group>:<sub-heading>` (`related:works:Lambda`). A folded
+  `related:works`, `related:hier` and `related:<group>:<sub-heading>` (`related:works:Lambda`) (*superseded — see
+  [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md): the `Related to <Name>` heading
+  folds under `related:view`*). A folded
   Lambda stays folded on every page. The store's pruning keeps these keys, since no tree lists them.
 - **Filter.** The shared filter box filters the view in place. A row matches when its name holds every word
   of the text; a service sub-heading whose name holds every word keeps all its rows; the fixed names are not
