@@ -243,3 +243,27 @@ test('on desktop a library fold button keeps 2px under its package id, clear of 
   const titleBox = (await title.boundingBox())!;
   expect(titleBox.y + titleBox.height).toBeCloseTo(box.y + box.height, 0);
 });
+
+test('Try again in a failed Related view unfolds a folded Related heading for the session', async ({ page }) => {
+  let fail = false;
+  await page.route('**/api-sidebar/related/**', (route) => (fail ? route.fulfill({ status: 500 }) : route.fallback()));
+  await open(page, 'related');
+  const heading = list(page).locator('.api-sidebar-library-title > button');
+  await expect(heading).toHaveAttribute('aria-expanded', 'true');
+  await heading.click();
+  await expect(heading).toHaveAttribute('aria-expanded', 'false');
+  fail = true;
+  await page.goto(TOPIC_PAGE);
+  await page.locator('.copy-markdown[data-ready]').waitFor();
+  const retry = page.locator('.VPSidebar').getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  fail = false;
+  await retry.click();
+  await expect(heading).toHaveAccessibleName(/^Related to Topic/);
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveAttribute('aria-expanded', 'true');
+  // The stored fold is left as it is: on reload the heading is folded again.
+  await page.reload();
+  await page.locator('.copy-markdown[data-ready]').waitFor();
+  await expect(heading).toHaveAttribute('aria-expanded', 'false');
+});

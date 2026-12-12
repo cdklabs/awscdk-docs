@@ -11,6 +11,8 @@ const RELATED_OPEN_LIMIT = 12;
 
 /** The prefix of every fold key of the view. The keys name a group, not a page, so a fold holds on every page. */
 export const RELATED_KEY_PREFIX = 'related:';
+/** The `Related to <Name>` heading's key: the same on every page, so its fold holds on every page. */
+export const RELATED_HEADING_KEY = `${RELATED_KEY_PREFIX}view`;
 
 const SAME = { key: 'related:same', label: 'Same resource' };
 const WORKS = { key: 'related:works', label: 'Works with other services' };
@@ -161,7 +163,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
   return {
     // The heading's key names the view, not the page, so a fold of it holds on every page.
     nodes: [
-      { text: relatedHeading(page), key: `${RELATED_KEY_PREFIX}view`, library: page.namespace, items: groups },
+      { text: relatedHeading(page), key: RELATED_HEADING_KEY, library: page.namespace, items: groups },
     ],
     shown,
     hidden,

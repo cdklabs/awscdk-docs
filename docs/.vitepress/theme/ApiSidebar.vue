@@ -31,7 +31,7 @@ import {
   withFilterSettings,
 } from "./api-sidebar";
 import { buildPackageSidebar, decodePackageModules } from "./api-sidebar-package";
-import { hasRelatedRows, RELATED_KEY_PREFIX, relatedViewTree } from "./api-sidebar-related";
+import { hasRelatedRows, RELATED_HEADING_KEY, RELATED_KEY_PREFIX, relatedViewTree } from "./api-sidebar-related";
 import { relatedAsset, type RelatedPage } from "../../../src/related-rows";
 import { moduleOf, rowPageId } from "../../../src/sidebar-rows";
 import { relatedEnterTarget } from "./related-state";
@@ -252,6 +252,14 @@ watch(relatedState, (state) => {
   relatedRetried = undefined;
   if (!asked || document.activeElement !== relatedLineEl.value) return;
   nextTick(() => {
+    // The rows the reader asked for are not left behind a folded `Related to <Name>` heading: it unfolds for this
+    // session, after the folds watcher has rebuilt the open set for the page (the stored fold is left as it is).
+    const fold = headingFoldKey(RELATED_HEADING_KEY);
+    if (state.status === "ready" && expandedByStyle.value.service.has(fold)) {
+      const next = new Set(expandedByStyle.value.service);
+      next.delete(fold);
+      expandedByStyle.value = { ...expandedByStyle.value, service: next };
+    }
     const heading = rootEl.value?.querySelector<HTMLElement>(".api-sidebar-library-title > button");
     (relatedRetryEl.value ?? heading)?.focus({ preventScroll: true });
   });

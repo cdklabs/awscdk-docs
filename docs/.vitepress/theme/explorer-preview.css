@@ -741,6 +741,18 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   .VPSidebar .api-sidebar-library-title > .api-sidebar-heading-toggle {
     padding-bottom: 0;
   }
+
+  /* A package or library button can run to two lines (a wrapped id, the name over the package id): its caret and
+     count stay on the first line, as on desktop, and a one-line package row is still 12 + 20 + 12 = 44px. */
+  .VPSidebar .api-sidebar-package-title > .api-sidebar-heading-toggle {
+    align-items: flex-start;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .VPSidebar :is(.api-sidebar-package-title, .api-sidebar-library-title) > .api-sidebar-heading-toggle > .api-sidebar-caret {
+    align-self: flex-start;
+  }
 }
 
 /* The part title's line box is 16px, the library and package titles' 20px. */
