@@ -1498,9 +1498,11 @@ watch(viewShown, (shown) => {
   }
 });
 
-// A collapsed list column hides the toast, so its offer and shortcut go with it.
+// A collapsed list column hides the toast, so its offer and shortcut go with it. Where the list is the drawer the
+// collapsed state hides nothing: in focus mode it turns on when the window narrows past 600px and the shown column
+// becomes the open drawer, toast and all.
 watch(explorerCollapsed, (collapsed) => {
-  if (collapsed === "on") {
+  if (collapsed === "on" && listIsColumn.value) {
     dismissToast();
   }
 });

@@ -58,6 +58,14 @@ async function expectRailBesidePage(page: Page) {
   expect((await boxOf(explorerButton(page))).x).toBe(48);
   expect((await boxOf(strip(page))).x).toBe(48);
   expect((await boxOf(title(page))).x).toBeGreaterThanOrEqual(48);
+  await expectPermalinkBetween(page, 48);
+}
+
+// The title's permalink sits left of the title, in the page's own padding. It has a box while it is transparent.
+async function expectPermalinkBetween(page: Page, edge: number) {
+  const permalink = await boxOf(page.locator('.vp-doc h1 .header-anchor').first());
+  expect(permalink.x).toBeGreaterThanOrEqual(edge);
+  expect(permalink.x + permalink.width).toBeLessThanOrEqual((await boxOf(title(page))).x);
 }
 
 // What the page and the drawer are with focus mode off: the layout this change must leave alone.
@@ -130,6 +138,7 @@ test.describe('focus mode from 600px to 959px: the list is a column that pushes 
       expect((await boxOf(explorerButton(page))).x).toBe(368);
       expect((await boxOf(strip(page))).x).toBe(368);
       expect((await boxOf(title(page))).x).toBeGreaterThanOrEqual(368);
+      await expectPermalinkBetween(page, 368);
       expect(await page.locator('.VPContent').evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('368px');
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       // It is not the drawer: no scrim, no shadow over the page, and the page beside it still scrolls.
@@ -244,6 +253,36 @@ test.describe('focus mode from 600px to 959px: the list is a column that pushes 
     await explorerButton(page).click();
     await expect(view.locator('.favorites-toast')).toHaveCount(0);
     await expect(links).toHaveCount(2);
+  });
+
+  // Narrowing past 600px carries the shown list into the open drawer, and the Undo offer with it.
+  test('the Undo offer of a removed favorite stays when the shown column becomes the drawer at 375px', async ({
+    page,
+  }) => {
+    const favorites = [
+      { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
+      { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
+      { path: '/v2/docs/constructs.Construct', title: 'Construct' },
+    ];
+    await open(page, 768, { [VIEW_KEY]: 'favorites', [FAVORITES_KEY]: JSON.stringify(favorites) });
+    await turnOn(page);
+    await explorerButton(page).click();
+    const view = page.locator('.favorites-section');
+    const links = view.locator('.favorites-link');
+    await expect(links).toHaveCount(3);
+    const row = view.locator('.favorites-item').first();
+    await row.getByRole('button', { name: /^Actions for / }).click();
+    await row.getByRole('menuitem', { name: 'Remove from Favorites' }).click();
+    await expect(view.locator('.favorites-toast')).toBeVisible();
+    await expect(links).toHaveCount(2);
+    // Focus in the list, so the drawer opens for it.
+    await links.first().focus();
+    await page.setViewportSize({ width: 375, height: HEIGHT });
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await expect(view.locator('.favorites-toast')).toBeVisible();
+    await page.keyboard.press('Control+z');
+    await expect(links).toHaveCount(3);
+    await expect(view.locator('.favorites-toast')).toHaveCount(0);
   });
 
   // A drawer that closes keeps its Undo offer, and widening past 600px turns that closed drawer into the collapsed
@@ -531,6 +570,7 @@ test.describe('focus mode below 960px in forced colors', () => {
       expect((await boxOf(explorerButton(page))).x).toBeGreaterThanOrEqual(edge);
       expect((await boxOf(strip(page))).x).toBeGreaterThanOrEqual(edge);
       expect((await boxOf(title(page))).x).toBeGreaterThanOrEqual(edge);
+      await expectPermalinkBetween(page, edge);
     });
   }
 });

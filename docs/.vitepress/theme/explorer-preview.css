@@ -519,13 +519,23 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 
   /* In forced colors the rail grows by its scrollbar gutter (see `.ExplorerRail` above). The local bar's button
-     starts at the bar's padding edge and would lie under the rail, and below 768px so would the title's permalink,
-     in the page's 24px of padding. The page and the bar start 64px in, the width the drawer's list allows the rail
+     starts at the bar's padding edge and would lie under the rail, and so would the title's permalink, which sits
+     in the page's own padding. The page and the bar start 64px in, the width the drawer's list allows the rail
      there. */
   @media (forced-colors: active) {
     html[data-focus-mode="on"][data-explorer-preview="on"] .VPContent.has-sidebar,
     html[data-focus-mode="on"][data-explorer-preview="on"] .VPLocalNav.has-sidebar {
       padding-left: 64px;
+    }
+  }
+
+  /* From 768px VitePress pulls the type page title's permalink 36.5px left (0.87em of the 42px title), and here the
+     title starts 32px right of the rail or the shown list. The glyph would start 4.5px under them, where a press
+     lands on the rail. It is pinned to those 32px, as it is pinned below 768px (responsive.css), and still ends
+     before the title's first letter. */
+  @media (min-width: 768px) {
+    html[data-focus-mode="on"][data-explorer-preview="on"] .vp-doc h1:has(+ .type-header) .header-anchor {
+      margin-left: -32px;
     }
   }
 

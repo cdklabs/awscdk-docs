@@ -25,8 +25,10 @@ scrim, and the whole of a 375px window.
 - **The rail stays.** In focus mode below 960px the 48px rail is at the window's left edge from top to bottom while
   the list is closed, with the five view buttons in the drawer's order and no collapse toggle. The page, the "On
   this page" bar and the Focus mode strip start at x = 48, as they do beside the collapsed list from 960px. In
-  forced colors the rail is wider by its scrollbar gutter. The local bar's button would lie under it, and below
-  768px the title's permalink too, so there they start at x = 64, the width the drawer's list allows the rail.
+  forced colors the rail is wider by its scrollbar gutter. The local bar's button and the title's permalink would
+  lie under it, so there they start at x = 64, the width the drawer's list allows the rail. From 768px the title's
+  permalink is pulled 36.5px left of a title that starts 32px from the rail or the shown list, so in focus mode it
+  is pinned to those 32px and starts at their edge, not 4.5px under it.
 - **From 600px the list is a column.** Shown, it sits beside the rail in the 368px sidebar and the page starts at
   x = 368. It is the collapsed state of the desktop list (`data-explorer-collapsed`) that shows and hides it, and as
   from 960px nothing of it is stored in focus mode. The local bar's Explorer button shows and hides the column and
@@ -63,6 +65,10 @@ scrim, and the whole of a 375px window.
   narrowing while focus is on the page itself, on a link or a member's permalink, opens no drawer. The drawer would
   cover the page the reader is on, take focus and make the page `inert`, so the list closes to the rail and focus
   stays where it is.
+- **The Undo offer in Favorites.** A removed favorite's Undo toast and its shortcut are withdrawn when the list
+  column collapses, since the toast is hidden with it. Narrowing past 600px turns the collapsed state on to carry
+  the shown column into the open drawer, and the offer stays: the list and its toast are still in front of the
+  reader. Beside a collapsed column the shortcut is ignored, also when that column was a closed drawer before.
 - **Reorder mode in Favorites.** Below 960px hiding the list ends Reorder mode, as closing the drawer always did.
   Where the list is a column, collapsing it ends the mode, and so does turning focus mode on over an open drawer, or
   off while the column is shown: the sidebar goes back to being the closed drawer. A list that only changes form at
