@@ -2,7 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { glyphIcon, QUEUE_PAGE } from './fixture.js';
 
 // Below 960px the Explorer drawer is closed from the rail: Close Explorer sits at the very bottom of the rail, under
-// the separator, in the place the collapse toggle takes from 960px. From 960px the rail is unchanged.
+// the separator, in the place the collapse toggle takes from 960px. From 960px the bottom group holds the collapse
+// toggle alone.
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -104,7 +105,7 @@ test.describe('Close Explorer in the drawer rail below 960px', () => {
       expect(Math.round(tipBox.y + tipBox.height / 2)).toBe(Math.round(button.y + button.height / 2));
       await page.keyboard.press('Tab');
       await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
-      // The view buttons in the drawer still show none: the row above the list names the view.
+      // The view buttons in the drawer show none: the row above the list names the view.
       await rail(page).getByRole('button', { name: 'Related' }).focus();
       await page.keyboard.press('Shift+Tab');
       await expect(rail(page).getByRole('button', { name: 'Packages' })).toBeFocused();
@@ -165,7 +166,7 @@ test.describe('Close Explorer in the drawer rail below 960px', () => {
     expect(headBox.x + headBox.width).toBe(section.x + section.width);
   });
 
-  test('at 768px Escape and a tap on the page still close the drawer, and Close Explorer closes it from the keyboard', async ({
+  test('at 768px Escape, a tap on the page and Enter on Close Explorer each close the drawer', async ({
     page,
   }) => {
     await open(page, 768);
@@ -185,7 +186,7 @@ test.describe('Close Explorer in the drawer rail below 960px', () => {
   });
 });
 
-test.describe('the rail from 960px keeps its collapse toggle', () => {
+test.describe('the rail from 960px has the collapse toggle in its bottom group', () => {
   for (const width of [960, 1280]) {
     test(`at ${width}px the bottom group holds the collapse toggle only, in Close Explorer's place`, async ({
       page,

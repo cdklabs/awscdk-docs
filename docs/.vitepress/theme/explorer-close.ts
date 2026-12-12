@@ -118,7 +118,7 @@ export function useExplorerClose(
     held = event.target === button.value;
   }
 
-  // Narrowing below 600px: the drawer now covers the page. Focus left on the page, or on the drawer rather than a
+  // Narrowing below 600px: the drawer comes to cover the page. Focus left on the page, or on the drawer rather than a
   // control in it, moves to the button, as it does when the drawer opens at that width. Focus leaves the page
   // before the page turns inert.
   function onFullWidthChange(event: MediaQueryListEvent): void {

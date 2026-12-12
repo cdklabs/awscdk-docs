@@ -314,8 +314,8 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Each label stays in the button as its accessible name, clipped to one pixel. From 960px a tooltip shows the name
-   (ExplorerRail.vue); in the drawer the row above the list names the selected view, and Close Explorer keeps its
-   tooltip. */
+   (ExplorerRail.vue); in the drawer the row above the list names the selected view, and Close Explorer shows
+   a tooltip. */
 .explorer-rail-label {
   position: absolute;
   width: 1px;

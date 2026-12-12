@@ -68,7 +68,7 @@ function pick(view: ExplorerView): void {
 // press elsewhere (Safari treats `hint` as manual, see the icons-only rail ADR). The button's accessible name already
 // says the same, so the tooltip is aria-hidden. A touch screen cannot hover, so a tap shows none. In the drawer
 // below 960px the view buttons show none either: the row above the list names the selected view
-// (ExplorerViewName.vue). Close Explorer is not a view and nothing else names it, so it keeps its tooltip there.
+// (ExplorerViewName.vue). Close Explorer is not a view and nothing else names it, so it shows its tooltip there.
 const TIP_DELAY_MS = 400;
 let tipTimer: ReturnType<typeof setTimeout> | undefined;
 
