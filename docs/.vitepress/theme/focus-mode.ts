@@ -8,6 +8,7 @@ import { ref } from 'vue';
 import { closeDrawer, isDrawerOpen, withoutDrawerTransition } from './explorer-drawer';
 import {
   explorerCollapsed,
+  explorerPreview,
   explorerView,
   setExplorerCollapsed,
   setExplorerTransient,
@@ -27,9 +28,10 @@ export function setFocusMode(on: boolean): void {
   if (typeof window === 'undefined') return;
   const root = document.documentElement;
   if (on) {
-    // Below 960px focus mode shows the rail beside the page and the list as a column or as the drawer that covers
-    // the window (explorer-list-mode.ts). A drawer left open over the page would keep its scrim and its scroll lock.
-    if (isDrawerOpen()) closeDrawer();
+    // With the Explorer preview on, below 960px focus mode shows the rail beside the page and the list as a column or
+    // as the drawer that covers the window (explorer-list-mode.ts). A drawer left open over the page would keep its
+    // scrim and its scroll lock. With the preview off the layout below 960px stays as it is, and so does the drawer.
+    if (explorerPreview.value === 'on' && isDrawerOpen()) closeDrawer();
     collapsedBefore = explorerCollapsed.value;
     viewBefore = explorerView.value;
     setExplorerTransient(true);

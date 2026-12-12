@@ -555,3 +555,18 @@ test.describe('with the Explorer off at 768px focus mode keeps the plain drawer'
     await expect(filter).not.toBeFocused();
   });
 });
+
+test('with the Explorer off at 768px turning focus mode on from the keyboard leaves the open drawer open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 800 });
+  await open(page, QUEUE_PAGE, false);
+  await page.locator('.VPLocalNav .menu').click();
+  await expect(page.locator('.VPSidebar.open')).toBeVisible();
+  // The scrim covers the switch for a pointer; the keyboard still reaches it.
+  await focusSwitch(page).focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+  await expect(page.locator('.VPSidebar.open')).toBeVisible();
+  await expect(page.locator('.VPBackdrop')).toHaveCount(1);
+});

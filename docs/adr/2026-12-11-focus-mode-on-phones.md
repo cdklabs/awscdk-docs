@@ -58,8 +58,9 @@ scrim, and the whole of a 375px window.
 - **Reorder mode in Favorites.** Below 960px hiding the list ends Reorder mode, as closing the drawer always did.
   Where the list is a column, collapsing it ends the mode, and so does turning focus mode on over an open drawer. A
   list that only changes form at the 600px crossing stays shown, and the mode stays on.
-- **Turning focus mode on and off.** Turning it on while the drawer is open closes the drawer, so no scrim and no
-  scroll lock are left over the new layout. Turning it off puts the sidebar back as the closed drawer at once,
+- **Turning focus mode on and off.** With the Explorer preview on, turning it on while the drawer is open closes the
+  drawer, so no scrim and no scroll lock are left over the new layout. With the preview off the layout below 960px
+  does not change, so an open drawer stays open. Turning it off puts the sidebar back as the closed drawer at once,
   without the drawer's slide, so a hidden list does not flash by.
 - **One rule for the layout.** `explorer-list-mode.ts` says whether the list is a column: from 960px, or with the
   Explorer preview on in focus mode from 600px. The rail, the local bar's button, the filter's refocus after Enter
