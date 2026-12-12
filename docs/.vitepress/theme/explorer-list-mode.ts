@@ -14,6 +14,8 @@ import { focusMode } from './focus-mode';
 // layout, and the focus mode column of explorer-preview.css.
 const DESKTOP = '(min-width: 960px)';
 const FOCUS_COLUMN = '(min-width: 600px) and (max-width: 959px)';
+/** Every width under 600px, a fraction of a pixel under included: the query of the CSS's two drawer blocks. */
+export const PHONE = 'not all and (min-width: 600px)';
 
 const desktop = ref(true);
 const focusColumn = ref(false);
@@ -77,10 +79,10 @@ export function initExplorerListMode(): void {
   initialized = true;
   const wide = window.matchMedia(DESKTOP);
   const column = window.matchMedia(FOCUS_COLUMN);
-  // Everything under the column's `min-width: 600px` counts as the phone: here, in the CSS's two drawer blocks
-  // (focus mode and full width) and in the close button's script. At 599.5px the list is the full-width drawer in
-  // all four.
-  const phone = window.matchMedia('(max-width: 599.98px)');
+  // The phone is the column's `min-width: 600px` negated, so every width is on one side: here, in the CSS's two
+  // drawer blocks (focus mode and full width) and in the close button's script. At 599.5px and at 599.99px the list
+  // is the full-width drawer in all four.
+  const phone = window.matchMedia(PHONE);
   let wasPhone = phone.matches;
   // One step for all three queries. A crossing of 600px changes two of them, and their listeners run one after the
   // other with the watchers of `listIsColumn` in between: a column that is still collapsed, as the drawer's list

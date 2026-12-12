@@ -594,10 +594,10 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Below 600px a 368px column would leave the page 7px of a 375px window, so there the list is still the drawer: open,
-   it covers the window beside the rail, and its close button returns to the page. The block ends at 599.98px, as the
-   script's query does (explorer-list-mode.ts): a zoomed window can be a fraction of a pixel wide, and one between
-   599px and 600px must fall on one side of the column's `min-width: 600px`, not between the two. */
-@media (max-width: 599.98px) {
+   it covers the window beside the rail, and its close button returns to the page. The query is the column's
+   `min-width: 600px` negated, as the script's is (explorer-list-mode.ts): a zoomed window can be a fraction of a
+   pixel wide, and every width is then the drawer or the column, with none between the two. */
+@media not all and (min-width: 600px) {
   html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar.open:has(.ExplorerRail) {
     visibility: visible;
   }
@@ -638,10 +638,10 @@ html[data-explorer-preview="on"] .favorites-empty {
 
 /* Below 600px the drawer covers the page and VitePress's backdrop, so no dimmed strip is left to close it by:
    the close button takes the right end of the view's name row (in the Favorites view, of its heading row). From
-   600px up the drawer keeps VitePress's width, widened by the rail. The block ends at 599.98px, as the focus mode
-   drawer block above and the close button's script do: a zoomed window between 599px and 600px wide gets the
-   full-width drawer with its close button. */
-@media (max-width: 599.98px) {
+   600px up the drawer keeps VitePress's width, widened by the rail. The query is `min-width: 600px` negated, as in
+   the focus mode drawer block above and in the close button's script: a zoomed window of any width under 600px
+   gets the full-width drawer with its close button. */
+@media not all and (min-width: 600px) {
   html[data-explorer-preview="on"] .VPSidebar,
   html[data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {
     width: 100vw;

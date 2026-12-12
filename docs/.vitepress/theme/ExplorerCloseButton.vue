@@ -7,6 +7,7 @@
 import { useRoute } from "vitepress";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
+import { PHONE } from "./explorer-list-mode";
 import { explorerPreview } from "./explorer-preview";
 
 const TAB_STOPS = "a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]";
@@ -18,10 +19,9 @@ const enabled = computed(
 );
 const button = ref<HTMLButtonElement | null>(null);
 
-// The query of the CSS's full-width drawer block. It ends at 599.98px, so a zoomed window between 599px and 600px
-// wide gets the full-width drawer and this button's focus, inert page and Tab wrap together.
-const fullWidth =
-  typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia("(max-width: 599.98px)");
+// The query of the CSS's full-width drawer block: every width under 600px. A zoomed window a fraction of a pixel
+// under 600px gets the full-width drawer and this button's focus, inert page and Tab wrap together.
+const fullWidth = typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia(PHONE);
 
 function drawer(): HTMLElement | null {
   return document.querySelector<HTMLElement>(".VPSidebar");

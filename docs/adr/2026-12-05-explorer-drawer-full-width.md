@@ -26,7 +26,7 @@ keys on `html[data-explorer-preview="on"]` in `explorer-preview.css`. The button
 forced-colors ink are unkeyed, since the button renders only with the preview on.
 
 - **Width.** Inside `@media (max-width: 599px)`, `.VPSidebar` has `width: 100vw` and `max-width: none`. It covers the
-  page and VitePress's backdrop. At 375px the list column is 343px. *Amended — see [focus mode below 960px](./2026-12-11-focus-mode-on-phones.md): the block and the close button's script end at `max-width: 599.98px`, so a zoomed window between 599px and 600px wide gets the full-width drawer and its close button.*
+  page and VitePress's backdrop. At 375px the list column is 343px. *Amended — see [focus mode below 960px](./2026-12-11-focus-mode-on-phones.md): the block and the close button's script read `not all and (min-width: 600px)`, so a zoomed window between 599px and 600px wide gets the full-width drawer and its close button.*
 - **The 600px line.** The site and VitePress split at 768px and 960px; 600px is new. The 320px cap already holds from
   390px, so the strip grows with the viewport: at 600px it is 280px, wide enough that the drawer reads as a sheet over
   a visible page, and a tap there closes it. Below that the strip is mostly cost. From 600px up nothing changes, which

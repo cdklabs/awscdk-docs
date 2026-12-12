@@ -84,11 +84,12 @@ scrim, and the whole of a 375px window.
   and the Favorites view's Undo shortcut and Reorder mode read that one value. With the preview off, focus mode
   leaves the drawer below 960px as it is, and the value says so. A zoomed window can be a fraction of a pixel wide,
   so the script reads the very queries the CSS uses: `min-width: 960px` for the desktop column, and `min-width:
-  600px` with `max-width: 959px` for the focus mode column. The drawer's side of 600px ends at `max-width:
-  599.98px` in both, and so do the full-width drawer's rules and the query its close button's script reads. So the
-  script never calls the list a column where the CSS shows the drawer, and between 599px and 600px the drawer is
-  full width with its close button, focus on it and the page inert. Between 959px and 960px neither column applies
-  and the list is the drawer, as it is there outside focus mode.
+  600px` with `max-width: 959px` for the focus mode column. The drawer's side of 600px is that
+  `min-width: 600px` negated, `not all and (min-width: 600px)`, in both, in the full-width drawer's rules and in
+  the query its close button's script reads. So every width is on one side of 600px: the script never calls the
+  list a column where the CSS shows the drawer, and at any width under 600px the drawer is full width with its
+  close button, focus on it and the page inert. Between 959px and 960px neither column applies and the list is the
+  drawer, as it is there outside focus mode.
 - **Member rows beside the list.** With the list shown the text is 184px wide at 600px and stays under 244px up to
   659px, narrower than on a phone. The phone layout of the member rows keys on the window and stops at 641px, so
   beside the shown column the rows take it at every width up to 959px: each line stacks and its language spellings
@@ -104,13 +105,15 @@ scrim, and the whole of a 375px window.
 
 ## Consequences
 
-- With focus mode off nothing changes below 960px: the page, the closed drawer, the open drawer and its scrim are
-  the ones from before, which the browser tests assert at 375, 600, 768 and 959px.
+- With focus mode off nothing changes at whole-pixel widths below 960px: the page, the closed drawer, the open
+  drawer and its scrim are the ones from before, which the browser tests assert at 375, 600, 768 and 959px. One
+  thing changes for every reader: the full-width drawer and its close button reach up to 600px, where they ended
+  at `max-width: 599px`, so a zoomed window between 599px and 600px wide gets them.
 - `ApiLocalNav.vue` now differs from VitePress's `VPLocalNav.vue` in the drawer button's click handler and
   `aria-expanded` as well as its icon and label. The unit test that compares the two names all four.
 - At 600px with the list shown the text column is 184px wide. It is narrow but readable, and the button that
   showed the list hides it again.
-- Out of scope: a collapse toggle below 960px, and any change to the drawer outside focus mode.
+- Out of scope: a collapse toggle below 960px, and any other change to the drawer outside focus mode.
 
 ## Alternatives considered
 

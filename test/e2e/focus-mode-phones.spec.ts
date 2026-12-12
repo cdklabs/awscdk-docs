@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Frame, type Locator, type Page } from '@playwright/test';
 import { CONSTRUCT_PAGE, LONG_TITLE_PAGE, NESTED_TYPE_PAGE, QUEUE_PAGE, SKILLS_PAGE } from './fixture.js';
 
 // Focus mode below 960px: the rail stays at the window's edge, the page starts at its right edge, from 600px the
@@ -932,5 +932,71 @@ test.describe('focus mode below 960px: Enter in the filter', () => {
     await expect(page).toHaveURL(/aws-cdk-lib\.aws_sns\.Topic/);
     await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
     await expect(filter(page)).not.toBeFocused();
+  });
+});
+
+// A zoomed browser window can be a fraction of a pixel wide, and a test viewport is set in whole pixels. So the page
+// runs in a frame under CSS zoom, whose own window is the frame's width: 599.5px at zoom 2. A pointer does not land
+// where it aims under that zoom, so the tests press Enter on each control.
+test.describe('a window 599.5px wide gets the full-width drawer', () => {
+  const WIDTH = 599.5;
+
+  async function openInFrame(page: Page): Promise<Frame> {
+    await open(page, 1280);
+    await page.evaluate(
+      ([path, width]) => {
+        const frame = document.createElement('iframe');
+        frame.title = 'Zoomed window';
+        frame.src = new URL(path as string, window.location.origin).href;
+        frame.style.cssText = `display:block;border:0;max-width:none;zoom:2;width:${width}px;height:600px`;
+        document.body.replaceChildren(frame);
+      },
+      [QUEUE_PAGE, WIDTH] as const,
+    );
+    const frame = (await (await page.locator('iframe').elementHandle())!.contentFrame())!;
+    await frame.locator('.copy-markdown[data-ready]').waitFor();
+    // The frame's window is between the two whole pixels: neither `max-width: 599px` nor `min-width: 600px`.
+    expect(
+      await frame.evaluate(() => [
+        window.matchMedia('(max-width: 599px)').matches,
+        window.matchMedia('(min-width: 600px)').matches,
+      ]),
+    ).toEqual([false, false]);
+    return frame;
+  }
+
+  // The drawer covers the frame's window, its close button has focus, and Enter on it closes the drawer.
+  async function expectFullWidthDrawer(frame: Frame) {
+    const drawer = frame.locator('.VPSidebar.open');
+    await expect(drawer).toBeVisible();
+    // Outside focus mode the drawer slides in, so its left edge reaches 0 a moment after it opens.
+    await expect
+      .poll(() =>
+        drawer.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return { x: rect.x, width: rect.width };
+        }),
+      )
+      .toEqual({ x: 0, width: WIDTH });
+    const close = frame.getByRole('button', { name: 'Close sidebar' });
+    await expect(close).toBeVisible();
+    await expect(close).toBeFocused();
+    await close.press('Enter');
+    await expect(frame.locator('.VPSidebar.open')).toHaveCount(0);
+  }
+
+  test('in focus mode the Explorer button opens the drawer over the window, with its close button', async ({ page }) => {
+    const frame = await openInFrame(page);
+    await frame.getByRole('switch', { name: 'Focus mode' }).locator('visible=true').press('Enter');
+    await expect(frame.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+    await frame.locator('.VPLocalNav .menu').press('Enter');
+    await expectFullWidthDrawer(frame);
+    await expect(frame.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+  });
+
+  test('with focus mode off the Menu button opens the drawer over the window, with its close button', async ({ page }) => {
+    const frame = await openInFrame(page);
+    await frame.locator('.VPLocalNav .menu').press('Enter');
+    await expectFullWidthDrawer(frame);
   });
 });
