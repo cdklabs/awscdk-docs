@@ -1,16 +1,19 @@
 // The Explorer's Related view: the types related to the page a reader is on, as the tree the sidebar renders.
 // Framework-free (no Vue, no DOM, no fetch), so the tests read it in plain Node.
-import type { ApiSidebarNode } from './api-sidebar';
+import { compareRowText, type ApiSidebarNode } from './api-sidebar';
 import { filterWords } from './explorer-filter-results';
 import { keepsFact, keepsRow, type FilterSettings } from './explorer-filter-rules';
 import { isFilterActive } from './sidebar-filter';
 import type { RelatedPage, RelatedRow } from '../../../src/related-rows';
+import { levelRank } from '../../../src/sidebar-rows';
 
 /** A group's sub-headings start open while the group holds at most this many rows. */
 const RELATED_OPEN_LIMIT = 12;
 
 /** The prefix of every fold key of the view. The keys name a group, not a page, so a fold holds on every page. */
 export const RELATED_KEY_PREFIX = 'related:';
+/** The `Related to <Name>` heading's key: the same on every page, so its fold holds on every page. */
+export const RELATED_HEADING_KEY = `${RELATED_KEY_PREFIX}view`;
 
 const SAME = { key: 'related:same', label: 'Same resource' };
 const WORKS = { key: 'related:works', label: 'Works with other services' };
@@ -39,6 +42,14 @@ interface SubHeading {
   readonly searched: boolean;
   /** The types too many to list, counted by filter fact: the sub-heading holds one line that says so instead. */
   readonly tooMany?: Readonly<Record<string, number>>;
+}
+
+/**
+ * Rows in level order (`levelRank`, as in the other list views): L3, L2, L1, then rows without a level, A to Z inside
+ * each.
+ */
+function byLevel(rows: readonly RelatedRow[]): RelatedRow[] {
+  return [...rows].sort((a, b) => levelRank(a.level) - levelRank(b.level) || compareRowText(a.text, b.text));
 }
 
 /** The heading of the view on a type page: the name over the namespace. */
@@ -139,17 +150,20 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     ...flatGroup(SAME, page.same ?? []),
     ...nestedGroup(
       WORKS,
-      (page.works ?? []).map((service) => ({ text: service.text, rows: service.items, searched: true })),
+      (page.works ?? []).map((service) => ({ text: service.text, rows: byLevel(service.items), searched: true })),
     ),
     ...nestedGroup(HIERARCHY, [
       { text: 'Extends', rows: page.extends ?? [], searched: false },
       { text: 'Implements', rows: page.implements ?? [], searched: false },
-      { text: 'Extended by', rows: page.extendedBy ?? [], searched: false, tooMany: page.extendedByCount },
-      { text: 'Used as props by', rows: page.propsUsers ?? [], searched: false },
+      { text: 'Extended by', rows: byLevel(page.extendedBy ?? []), searched: false, tooMany: page.extendedByCount },
+      { text: 'Used as props by', rows: byLevel(page.propsUsers ?? []), searched: false },
     ]),
   ];
   return {
-    nodes: [{ text: relatedHeading(page), library: page.namespace, items: groups }],
+    // The heading's key names the view, not the page, so a fold of it holds on every page.
+    nodes: [
+      { text: relatedHeading(page), key: RELATED_HEADING_KEY, library: page.namespace, items: groups },
+    ],
     shown,
     hidden,
     allHidden: shown + lines === 0 ? hidden : 0,

@@ -194,15 +194,17 @@ describe('API page layout', () => {
 
       test('every Core group member and every module of the data file exists in the generated tree', () => {
         const tree = frameworkViewTree(loadedTree(), FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
-        const core = tree[0].items!.find((node) => node.text === 'Core')!;
+        const modules = tree[0].items!.find((node) => node.text === 'Modules')!;
+        // Core is the first module row.
+        const [core, ...moduleRows] = modules.items!;
+        expect(core.text).toBe('Core');
         for (const group of FRAMEWORK_CORE_GROUPS) {
           const part = core.items!.find((node) => node.text === group.title);
           expect(part?.items?.map((row) => row.text)).toEqual([...group.members]);
           expect(part?.count).toBe(group.members.length);
         }
-        const modules = tree[0].items!.find((node) => node.text === 'Modules')!;
-        expect(modules.items!.map((node) => node.text)).toEqual(FRAMEWORK_MODULES.map((module) => module.section));
-        for (const row of modules.items!) {
+        expect(moduleRows.map((node) => node.text)).toEqual(FRAMEWORK_MODULES.map((module) => module.section));
+        for (const row of moduleRows) {
           expect(row.chunk).toBeUndefined();
           expect(row.count).toBeGreaterThan(0);
           expect(row.items![0]).toMatchObject({ text: 'Overview' });
@@ -212,7 +214,7 @@ describe('API page layout', () => {
       test('under the default settings Values and tools keeps every member, RemovalPolicy included', () => {
         const tree = frameworkViewTree(loadedTree(), FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
         const view = withFilterSettings(tree, DEFAULT_FILTER_SETTINGS, '/none');
-        const core = view[0].items!.find((node) => node.text === 'Core')!;
+        const core = view[0].items!.find((node) => node.text === 'Modules')!.items![0];
         const values = core.items!.find((node) => node.text === 'Values and tools')!;
         const group = FRAMEWORK_CORE_GROUPS.find((g) => g.title === 'Values and tools')!;
         expect(values.items!.map((row) => row.text)).toEqual([...group.members]);
@@ -240,7 +242,8 @@ describe('API page layout', () => {
         expect([...rows].sort()).toEqual([...pages].sort());
         // Core's count and a module's count are their type rows; Core has a few hundred of them.
         const lib = view[0].items!;
-        const core = lib.find((node) => node.text === 'Core')!;
+        const core = lib.find((node) => node.text === 'Modules')!.items![0];
+        expect(core.text).toBe('Core');
         expect(core.count).toBe(typeRows(core.items!));
         expect(core.count).toBeGreaterThan(200);
         for (const row of lib.find((node) => node.text === 'Modules')!.items!) {
@@ -292,6 +295,23 @@ describe('API page layout', () => {
         expect(names).toContain('aws_s3');
         expect(names.some((name) => name.startsWith('aws-cdk-lib'))).toBe(false);
         expect(modules.items!.every((row) => typeof row.chunk === 'string' && typeof row.count === 'number')).toBe(true);
+      });
+
+      test('aws-cdk-lib holds Overview and Modules, and its own module is the first module row, Core', () => {
+        const view = packagesViewTree(loadedTree());
+        const lib = view[0];
+        expect(lib.items!.map((node) => node.text)).toEqual(['Overview', 'Modules']);
+        const core = lib.items![1].items![0];
+        expect(core).toMatchObject({ text: 'Core', packageModule: true, collapsed: true });
+        expect(core.items!.map((node) => node.text)).toEqual(['Constructs', 'Types']);
+        // Its constructs read L3, L2, L1, then rows without a level.
+        const ranks = core.items![0].items!.map((row) => ['L3', 'L2', 'L1'].indexOf(row.level ?? '') + 4 * Number(!row.level));
+        expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+        // No kind group of any list is `Others`.
+        const kindGroups = (nodes: readonly ApiSidebarNode[]): string[] =>
+          nodes.flatMap((node) => [...(node.kindGroup ? [node.text] : []), ...kindGroups(node.items ?? [])]);
+        expect(kindGroups(view)).not.toContain('Others');
+        expect(kindGroups(core.items!)).toEqual(expect.arrayContaining(['Enums', 'Structs', 'Interfaces', 'Classes']));
       });
 
       test('every page of the tree is a row once, and every count equals the rows inside', () => {
@@ -380,11 +400,11 @@ describe('API page layout', () => {
         const rows = leaves(view);
         expect(rows.some(({ node }) => node.stability === 'deprecated')).toBe(false);
         expect(
-          rows.some(({ node, group }) => group === 'Others' && ['struct', 'interface', 'enum', 'cfn-property'].includes(node.kind!)),
+          rows.some(({ group }) => group === 'Enums' || group === 'Structs' || group === 'Interfaces'),
         ).toBe(false);
         expect(rows.some(({ group }) => group === 'Mixins')).toBe(true);
         // A struct page the defaults hide still shows in its open service, tagged.
-        const hidden = leaves(servicesViewTree(tree)).find(({ node, group }) => group === 'Others' && node.kind === 'struct' && node.link)!;
+        const hidden = leaves(servicesViewTree(tree)).find(({ node, group }) => group === 'Structs' && node.kind === 'struct' && node.link)!;
         const current = leaves(withFilterSettings(servicesViewTree(tree), DEFAULT_FILTER_SETTINGS, normalizePath(hidden.node.link!, '/')))
           .filter(({ node }) => node.link === hidden.node.link);
         expect(current.map(({ node }) => node.filteredOut)).toEqual([true]);
@@ -438,6 +458,23 @@ describe('API page layout', () => {
           for (const group of view.nodes) {
             const deprecated = group.items!.map((row) => row.stability === 'deprecated');
             expect(deprecated).toEqual([...deprecated].sort((a, b) => Number(a) - Number(b)));
+          }
+        });
+
+        test('Packages: the rows of a result group read L3, L2, L1, then untagged, A to Z inside each', () => {
+          const view = rankedListView(packagesViewTree(loadedTree(), true), 'aws_s3', DEFAULT_FILTER_SETTINGS);
+          const s3 = view.nodes.find((node) => node.text === 'aws-cdk-lib')!.items!.find((node) => node.text === 'aws_s3')!;
+          const levels = s3.items!.map((row) => row.level ?? '-');
+          const rank = (level: string) => ['L3', 'L2', 'L1', '-'].indexOf(level);
+          expect(levels.map(rank)).toEqual([...levels.map(rank)].sort((a, b) => a - b));
+          expect(s3.items!.filter((row) => row.level === 'L2').map((row) => row.text).slice(0, 3)).toEqual([
+            'Bucket',
+            'BucketBase',
+            'BucketPolicy',
+          ]);
+          for (const level of ['L2', 'L1', '-']) {
+            const names = s3.items!.filter((row) => (row.level ?? '-') === level).map((row) => row.text);
+            expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
           }
         });
 

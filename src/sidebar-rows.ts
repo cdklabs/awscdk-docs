@@ -274,3 +274,20 @@ export function addFactCounts(list: readonly FactCounts[]): FactCounts {
   for (const counts of list) for (const [key, n] of Object.entries(counts)) sum[key] = (sum[key] ?? 0) + n;
   return Object.fromEntries(Object.entries(sum).sort(([a], [b]) => a.localeCompare(b)));
 }
+
+/**
+ * Construct levels in reading order: the highest-level, most opinionated construct first and the raw CloudFormation
+ * resource last, because an L3 pattern is the answer for most callers and an L1 is the escape hatch.
+ */
+const LEVEL_ORDER: readonly string[] = ['L3', 'L2', 'L1'];
+
+/**
+ * A construct level's place in reading order: L3, L2, L1, then everything without a level (types that are not
+ * constructs, and constructs the heuristics could not place), which share the last rank. The one order of construct
+ * rows: docgen's `byLevelThenName` (the generated sidebar's leaf lists and the overview pages' type lists) and every
+ * list view of the Explorer rank by it.
+ */
+export function levelRank(level?: string): number {
+  const rank = level ? LEVEL_ORDER.indexOf(level) : -1;
+  return rank === -1 ? LEVEL_ORDER.length : rank;
+}

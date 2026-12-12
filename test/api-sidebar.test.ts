@@ -634,13 +634,13 @@ describe('Services view', () => {
     // The per-language labels travel with the row, so a language switch renames it as in the preview-off tree.
     expect(modules.items![0].labels).toEqual({ python: 'aws_cdk.aws_s3_assets', go: 'awss3assets' });
     expect(modules.items![1].labels).toBeUndefined();
-    // Constructs: flat, resource by resource, the L2 before its L1, with their level tags; the count is the rows.
+    // Constructs: flat, L3, L2, L1, then rows without a level, A to Z inside each; the count is the rows.
     expect(constructs.part).toBe(true);
     expect(constructs.count).toBe(4);
     expect(constructs.items!.map((c) => [c.text, c.level])).toEqual([
-      ['Asset', undefined],
       ['Bucket', 'L2'],
       ['CfnBucket', 'L1'],
+      ['Asset', undefined],
       ['BucketDeployment', undefined],
     ]);
     // Types: kind groups merged across resources, in the fixed order, each closed, rows A to Z by display label.
@@ -650,11 +650,14 @@ describe('Services view', () => {
       ['Mixins', true, true, 1],
       ['Facades', true, true, 1],
       ['Events', true, true, 1],
-      ['Others', true, true, 4],
+      ['Structs', true, true, 3],
+      ['Interfaces', true, true, 1],
     ]);
-    expect(types.items![3].items!.map((r) => r.label ?? r.text)).toEqual(['AssetProps', 'BucketProps', 'IBucketRef', 'PolicyProperty']);
+    // The generated `Others` group is split by row kind; a property type is a struct.
+    expect(types.items![3].items!.map((r) => r.label ?? r.text)).toEqual(['AssetProps', 'BucketProps', 'PolicyProperty']);
+    expect(types.items![4].items!.map((r) => r.label ?? r.text)).toEqual(['IBucketRef']);
     // The nested type keeps its owner-qualified text as identity and its short label for display.
-    expect(types.items![3].items![3]).toMatchObject({ text: 'CfnBucket.PolicyProperty', label: 'PolicyProperty' });
+    expect(types.items![3].items![2]).toMatchObject({ text: 'CfnBucket.PolicyProperty', label: 'PolicyProperty' });
   });
 
   test('two nested types sharing a short label show their owner-qualified text in a merged kind group', () => {
@@ -719,10 +722,53 @@ describe('Services view', () => {
       kindGroup('Mixins', [type('ThingMixin', 'aws-cdk-lib.aws_x.mixins.ThingMixin', 'mixin')]),
     ];
     const types = serviceViewItems(items).find((n) => n.text === 'Types')!;
-    expect(types.items!.map((k) => k.text)).toEqual(['Mixins', 'Others', 'Widgets']);
+    expect(types.items!.map((k) => k.text)).toEqual(['Mixins', 'Structs', 'Widgets']);
     expect(types.count).toBe(4);
     expect(types.items![2].items!.map((r) => r.text)).toEqual(['AWidget', 'ZWidget']);
     expect(serviceViewItems(items, true).map((n) => n.text)).toEqual(['Thing', 'ThingMixin', 'ThingProps', 'AWidget', 'ZWidget']);
+  });
+
+  test('the generated Others group is listed as Enums, Structs, Interfaces and Classes, after the other kinds', () => {
+    const index: ApiSidebarNode = { text: 'Type index', link: `${D}aws-cdk-lib.aws_x-readme` };
+    const items: ApiSidebarNode[] = [
+      kindGroup('Others', [
+        type('ZClass', 'aws-cdk-lib.aws_x.ZClass', 'class'),
+        type('IThing', 'aws-cdk-lib.aws_x.IThing', 'interface'),
+        type('Mode', 'aws-cdk-lib.aws_x.Mode', 'enum'),
+        type('ThingProps', 'aws-cdk-lib.aws_x.ThingProps', 'struct'),
+        type('CfnThing.TagProperty', 'aws-cdk-lib.aws_x.CfnThing.TagProperty', 'cfn-property', undefined, 'TagProperty'),
+        type('AClass', 'aws-cdk-lib.aws_x.AClass', 'class'),
+        index,
+      ]),
+      kindGroup('Events', [type('ThingEvents', 'aws-cdk-lib.aws_x.events.ThingEvents', 'class')]),
+    ];
+    const types = serviceViewItems(items).find((n) => n.text === 'Types')!;
+    expect(types.items!.map((k) => [k.text, k.count])).toEqual([
+      ['Events', 1],
+      ['Enums', 1],
+      ['Structs', 2],
+      ['Interfaces', 1],
+      ['Classes', 2],
+    ]);
+    // Each group lists its rows A to Z; a Type index row goes to the last group, after its type rows.
+    expect(types.items![2].items!.map((r) => r.label ?? r.text)).toEqual(['TagProperty', 'ThingProps']);
+    expect(types.items![4].items!.map((r) => r.text)).toEqual(['AClass', 'ZClass', 'Type index']);
+    expect(types.count).toBe(7);
+  });
+
+  test('a Type index row goes to the last split group that has rows, or to Classes when none has', () => {
+    const index: ApiSidebarNode = { text: 'Type index', link: `${D}aws-cdk-lib.aws_x-readme` };
+    const noClasses = serviceViewItems([
+      kindGroup('Others', [
+        type('Mode', 'aws-cdk-lib.aws_x.Mode', 'enum'),
+        type('ThingProps', 'aws-cdk-lib.aws_x.ThingProps', 'struct'),
+        index,
+      ]),
+    ]).find((n) => n.text === 'Types')!;
+    expect(noClasses.items!.map((k) => k.text)).toEqual(['Enums', 'Structs']);
+    expect(noClasses.items![1].items!.map((r) => r.text)).toEqual(['ThingProps', 'Type index']);
+    const onlyIndex = serviceViewItems([kindGroup('Others', [index])]).find((n) => n.text === 'Types')!;
+    expect(onlyIndex.items!.map((k) => [k.text, k.count])).toEqual([['Classes', 0]]);
   });
 
   test('parts a service lacks are left out; a lone scoped overview is the Overview', () => {
@@ -739,15 +785,15 @@ describe('Services view', () => {
     expect(flat.every((n) => !n.part && !n.kindGroup)).toBe(true);
     expect(flat.map((n) => n.text)).toEqual([
       'Overview', 'aws_s3_assets', 'aws_s3_deployment', 'aws_s3_notifications',
-      'Asset', 'Bucket', 'CfnBucket', 'BucketDeployment',
-      'BucketMixin', 'BucketFacade', 'BucketEvents', 'AssetProps', 'BucketProps', 'IBucketRef', 'CfnBucket.PolicyProperty',
+      'Bucket', 'CfnBucket', 'Asset', 'BucketDeployment',
+      'BucketMixin', 'BucketFacade', 'BucketEvents', 'AssetProps', 'BucketProps', 'CfnBucket.PolicyProperty', 'IBucketRef',
     ]);
     const matches = (text: string, term: string) => termRank(text, term) !== undefined;
     const filtered = filterSidebarTree(servicesViewTree(skeleton, true), ['bucket'], matches);
     // S3 stays with its matching rows only; a service whose name matches keeps every row; the rest leave.
     expect(filtered.map((s) => s.text)).toEqual(['S3']);
     expect(filtered[0].items!.map((n) => n.text)).toEqual([
-      'Bucket', 'CfnBucket', 'BucketDeployment', 'BucketMixin', 'BucketFacade', 'BucketEvents', 'BucketProps', 'IBucketRef', 'CfnBucket.PolicyProperty',
+      'Bucket', 'CfnBucket', 'BucketDeployment', 'BucketMixin', 'BucketFacade', 'BucketEvents', 'BucketProps', 'CfnBucket.PolicyProperty', 'IBucketRef',
     ]);
     const byName = filterSidebarTree(servicesViewTree(skeleton, true), ['polly'], matches);
     expect(byName[0].items!.length).toBe(serviceViewItems(polly, true).length);
@@ -789,7 +835,7 @@ describe('Services view', () => {
     const tree = servicesViewTree(skeleton);
     expect(activeAncestorKeys(tree, 'v2/docs/aws-cdk-lib.aws_s3.Bucket')).toEqual(new Set(['S3', groupKey('S3', 'Constructs')]));
     expect(activeAncestorKeys(tree, 'v2/docs/aws-cdk-lib.aws_s3.BucketProps')).toEqual(
-      new Set(['S3', groupKey('S3', 'Types'), groupKey(groupKey('S3', 'Types'), 'Others')]),
+      new Set(['S3', groupKey('S3', 'Types'), groupKey(groupKey('S3', 'Types'), 'Structs')]),
     );
   });
 });

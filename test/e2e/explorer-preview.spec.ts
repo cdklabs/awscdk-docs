@@ -1591,9 +1591,10 @@ test.describe('explorer preview Services view', () => {
     expect(caretCenter).toBeCloseTo(rowTop + 14, 0);
     // The 28px row: a 20px line and 4px padding. Measured on a row with no count, because a count's fixed 20px
     // line would hold a row at 28px whatever the line token is; precision 1 tells a 28px row from a 1.4 line's 27.6px.
-    const cfnQueue = list(page).getByRole('link', { name: 'CfnQueue (L1 construct)' });
-    await cfnQueue.scrollIntoViewIfNeeded();
-    expect((await cfnQueue.boundingBox())!.height).toBeCloseTo(28, 1);
+    // The row under Queue: L2 rows come first, A to Z.
+    const queueBase = list(page).getByRole('link', { name: 'QueueBase (L2 construct)' });
+    await queueBase.scrollIntoViewIfNeeded();
+    expect((await queueBase.boundingBox())!.height).toBeCloseTo(28, 1);
   });
 
   test('in forced colors a row caret keeps the system text color', async ({ page }) => {
@@ -1661,14 +1662,14 @@ test.describe('explorer preview Services view', () => {
     const sqs = serviceItem(page, 'SQS');
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     const parts = sqs.locator('.api-sidebar-part');
-    await expect(parts.locator('.api-sidebar-part-name')).toHaveText(['Constructs', 'Types']);
+    await expect(parts.locator('.api-sidebar-part-name')).toHaveText([/^Constructs/, /^Types/]);
     await expect(sqs.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', new RegExp(SQS_OVERVIEW_PAGE.replace('.html', '')));
     const constructs = sqs.locator('.api-sidebar-part[data-part="Constructs"]');
     await expect(constructs.getByRole('list', { name: 'Constructs' })).toBeVisible();
     const rows = constructs.getByRole('link');
     const count = await countOf(serviceRow(page, 'SQS'));
     await expect(rows).toHaveCount(count);
-    await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(String(count));
+    await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${String(count)}\\b`));
     // The L2 before its L1, the current page selected, tags on leveled rows, and an untagged row keeps the tag's space.
     const texts = await rows.locator('.api-sidebar-name').allTextContents();
     expect(texts.indexOf('Queue')).toBeLessThan(texts.indexOf('CfnQueue'));
@@ -1706,14 +1707,15 @@ test.describe('explorer preview Services view', () => {
     const types = sqs.locator('.api-sidebar-part[data-part="Types"]');
     const kinds = types.locator('[data-kind-group] > .api-sidebar-group');
     const kindNames = (await kinds.locator('.api-sidebar-text').allTextContents()).map((t) => t.replace(/,$/, ''));
-    expect(kindNames).toContain('Others');
-    const order = ['Mixins', 'Facades', 'Traits', 'Events', 'Others'];
+    expect(kindNames).toContain('Structs');
+    expect(kindNames).not.toContain('Others');
+    const order = ['Mixins', 'Facades', 'Traits', 'Events', 'Enums', 'Structs', 'Interfaces', 'Classes'];
     expect(kindNames.map((k) => order.indexOf(k))).toEqual([...kindNames.map((k) => order.indexOf(k))].sort((a, b) => a - b));
     for (const kind of await kinds.all()) await expect(kind).toHaveAttribute('aria-expanded', 'false');
-    const othersItem = types.locator('[data-kind-group]').filter({ hasText: 'Others' });
+    const othersItem = types.locator('[data-kind-group]').filter({ hasText: 'Structs' });
     const others = othersItem.locator('> .api-sidebar-group');
     const othersCount = await countOf(others);
-    await expect(others).toHaveAccessibleName(`Others, ${othersCount} types`);
+    await expect(others).toHaveAccessibleName(`Structs, ${othersCount} types`);
     await others.click();
     await expect(others).toHaveAttribute('aria-expanded', 'true');
     const otherRows = othersItem.getByRole('link');
@@ -1887,7 +1889,7 @@ test.describe('explorer preview Services view', () => {
     // SQS is open for the active page: its full row count is Overview plus its constructs and its types.
     const sqs = serviceItem(page, 'SQS');
     const sqsConstructs = await countOf(serviceRow(page, 'SQS'));
-    const sqsTypes = Number(await sqs.locator('.api-sidebar-part[data-part="Types"] .api-sidebar-part-title .api-sidebar-count').textContent());
+    const sqsTypes = parseInt((await sqs.locator('.api-sidebar-part[data-part="Types"] .api-sidebar-part-title .api-sidebar-count').textContent())!, 10);
     await filter.fill('queueprops');
     // Only services with a matching row stay, each open, flat (no parts, no kind groups), and the count on each is
     // its matching rows. SQS holds the exact name, so it ranks first; the rest follow A to Z.
@@ -1920,7 +1922,14 @@ test.describe('explorer preview Services view', () => {
     expect(untaggedX).toBeCloseTo(taggedX, 0);
     await expect(sqs.getByRole('link', { name: 'Overview' })).toHaveCount(0);
     const texts = await rows.locator('.api-sidebar-name').allTextContents();
-    expect(texts).toEqual([...texts].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+    // Level order: the tagged constructs L3, L2, L1, then the untagged rows, A to Z inside each.
+    const levels = await rows.evaluateAll((els) => els.map((el) => el.querySelector('.api-sidebar-level')?.getAttribute('data-level') ?? '-'));
+    const rank = (level: string) => ['L3', 'L2', 'L1', '-'].indexOf(level);
+    expect(levels.map(rank)).toEqual([...levels.map(rank)].sort((a, b) => a - b));
+    for (const level of ['L2', 'L1', '-']) {
+      const inLevel = texts.filter((_, index) => levels[index] === level);
+      expect(inLevel).toEqual([...inLevel].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+    }
     expect(await countOf(serviceRow(page, 'SQS'))).toBe(texts.length);
     expect(await paintedNames(page)).toContain('Lambda');
     for (const text of await serviceItem(page, 'Lambda').getByRole('link').locator('.api-sidebar-name').allTextContents()) {
@@ -2056,24 +2065,25 @@ test.describe('explorer preview Services view on a phone', () => {
     const sqsBox = (await sqs.boundingBox())!;
     expect(sqsBox.height).toBeGreaterThanOrEqual(44);
     const queue = list(page).getByRole('link', { name: 'Queue (L2 construct)' });
-    const cfnQueue = list(page).getByRole('link', { name: 'CfnQueue (L1 construct)' });
+    // The row under Queue: L2 rows come first, A to Z.
+    const queueBase = list(page).getByRole('link', { name: 'QueueBase (L2 construct)' });
     await queue.scrollIntoViewIfNeeded();
     const queueBox = (await queue.boundingBox())!;
-    const cfnBox = (await cfnQueue.boundingBox())!;
+    const queueBaseBox = (await queueBase.boundingBox())!;
     expect(queueBox.height).toBeCloseTo(44, 1);
     await expect(queue).toHaveCSS('padding-top', '12px');
     await expect(queue).toHaveCSS('padding-bottom', '12px');
     // The guide line cancels the padding through the same token, so it stays unbroken.
     expect(await queue.evaluate((el) => getComputedStyle(el, '::before').marginTop)).toBe('-12px');
-    expect(cfnBox.y).toBeGreaterThanOrEqual(queueBox.y + queueBox.height);
+    expect(queueBaseBox.y).toBeGreaterThanOrEqual(queueBox.y + queueBox.height);
     const hitAt = (x: number, y: number) =>
       page.evaluate(
         ([px, py]) => document.elementFromPoint(px, py)?.closest('a.api-sidebar-link')?.getAttribute('href') ?? null,
         [x, y] as const,
       );
     expect(await hitAt(queueBox.x + queueBox.width / 2, queueBox.y + queueBox.height - 3)).toContain('aws_sqs.Queue.html');
-    expect(await hitAt(queueBox.x + queueBox.width / 2, cfnBox.y - 1)).toContain('aws_sqs.Queue.html');
-    expect(await hitAt(cfnBox.x + cfnBox.width / 2, cfnBox.y + 3)).toContain('aws_sqs.CfnQueue.html');
+    expect(await hitAt(queueBox.x + queueBox.width / 2, queueBaseBox.y - 1)).toContain('aws_sqs.Queue.html');
+    expect(await hitAt(queueBaseBox.x + queueBaseBox.width / 2, queueBaseBox.y + 3)).toContain('aws_sqs.QueueBase.html');
   });
 });
 
@@ -2136,7 +2146,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(locate(page)).toBeVisible();
     await expect(page.locator('.api-sidebar.framework-view')).toBeVisible();
     await expect(page.locator('.api-sidebar-section-title')).toHaveCount(0);
-    // Two library headings: name and package id, not controls, each naming the list under it.
+    // Two library headings, each a fold button: name and package id, naming the list under it.
     const headings = list(page).locator('.api-sidebar-library-title');
     await expect(headings.locator('.api-sidebar-library-name')).toHaveText(['AWS CDK Library', 'Constructs library']);
     await expect(headings.locator('.api-sidebar-library-id')).toHaveText(['aws-cdk-lib', 'constructs']);
@@ -2149,7 +2159,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(list(page).getByRole('list', { name: 'AWS CDK Library' })).toBeVisible();
     await expect(list(page).getByRole('list', { name: 'Constructs library' })).toBeVisible();
 
-    // `aws-cdk-lib`: Overview, a closed Core row with its count, a Modules sub-heading and eight module rows.
+    // `aws-cdk-lib`: Overview, then a Modules sub-heading whose nine rows start with a closed Core row with its count.
     const lib = library(page, 'aws-cdk-lib');
     await expect(lib.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', /aws-cdk-lib-readme/);
     const core = foldRow(page, 'Core');
@@ -2160,9 +2170,11 @@ test.describe('explorer preview Framework view', () => {
     await expect(core.locator('.api-sidebar-text')).toHaveCSS('font-size', '14px');
     await expect(core.locator('.api-sidebar-text')).toHaveCSS('font-weight', '600');
     const modules = lib.locator('.api-sidebar-part[data-part="Modules"]');
-    await expect(modules.locator('.api-sidebar-part-title')).toHaveText(/^Modules\s*8$/);
+    // Core is the first of the 9 module rows.
+    await expect(modules.locator('.api-sidebar-part-title > button')).toHaveAccessibleName('Modules, 9 modules');
     const moduleRows = modules.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
     await expect(moduleRows.locator('.api-sidebar-text')).toHaveText([
+      /^Core/,
       /^Custom Resources/,
       /^Testing/,
       /^Triggers/,
@@ -2187,7 +2199,8 @@ test.describe('explorer preview Framework view', () => {
     await expect(moduleRows.locator('.api-sidebar-subtext').first()).toHaveCSS('font-weight', '400');
     expect(await fontOf(moduleRows.locator('.api-sidebar-subtext').first())).toMatch(SANS);
     // A two-line module row: the 20px name line, the 16px id line and 4px padding above and below.
-    expect((await moduleRows.first().boundingBox())!.height).toBeCloseTo(44, 1);
+    // A module row after Core: two lines, the label and the module id.
+    expect((await moduleRows.nth(1).boundingBox())!.height).toBeCloseTo(44, 1);
     for (const row of await moduleRows.all()) {
       await expect(row).toHaveAttribute('aria-expanded', 'false');
       expect(await countOf(row)).toBeGreaterThan(0);
@@ -2203,7 +2216,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(constructs.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', /constructs-readme/);
     expect(await names(constructs.locator('.api-sidebar-part[data-part="Constructs"]').getByRole('link'))).toEqual(['Construct', 'RootConstruct']);
     const kinds = constructs.locator('.api-sidebar-part[data-part="Types"] .api-sidebar-item[data-kind-group] > .api-sidebar-group');
-    await expect(kinds.locator('.api-sidebar-text')).toHaveText([/^Mixins/, /^Others/]);
+    await expect(kinds.locator('.api-sidebar-text')).toHaveText([/^Enums/, /^Structs/, /^Interfaces/, /^Classes/]);
     await expect(kinds.first()).toHaveAttribute('aria-expanded', 'false');
     // Quiet ink on the rows and counts; a construct row without a tag keeps the tag's space.
     const construct = constructs.getByRole('link', { name: 'Construct', exact: true });
@@ -2219,7 +2232,7 @@ test.describe('explorer preview Framework view', () => {
     await core.click();
     await expect(core).toHaveAttribute('aria-expanded', 'true');
     const coreItem = foldItem(page, 'Core');
-    await expect(childNames(coreItem)).toHaveText(['App structure', 'Resources', 'CloudFormation', 'Values and tools', 'Constructs', 'Types']);
+    await expect(childNames(coreItem)).toHaveText([/^App structure/, /^Resources/, /^CloudFormation/, /^Values and tools/, /^Constructs/, /^Types/]);
     const group = (name: string) => coreItem.locator(`:scope > .api-sidebar-list > .api-sidebar-part[data-part="${name}"]`);
     // The groups list their members in the listed order, not A to Z, with the level tags.
     expect(await names(group('App structure').getByRole('link'))).toEqual(['App', 'Stage', 'Stack', 'NestedStack']);
@@ -2230,19 +2243,19 @@ test.describe('explorer preview Framework view', () => {
     ]);
     await expect(group('App structure').getByRole('link', { name: 'Stack (L2 construct)', exact: true })).toBeVisible();
     await expect(group('Resources').getByRole('link', { name: 'CfnResource (L1 construct)', exact: true })).toBeVisible();
-    await expect(group('App structure').locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText('4');
+    await expect(group('App structure').locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${'4'}\\b`));
     await expect(group('App structure').getByRole('list', { name: 'App structure' })).toBeVisible();
-    // A row without a tag lines up with the tagged ones.
+    // A type row without a tag starts at the row's left edge, where a tagged row starts its 22px tag and 6px gap.
     const tagged = (await group('App structure').getByRole('link').first().locator('.api-sidebar-name').boundingBox())!;
     const untagged = (await group('Values and tools').getByRole('link').first().locator('.api-sidebar-name').boundingBox())!;
-    expect(untagged.x).toBeCloseTo(tagged.x, 0);
+    expect(untagged.x).toBeCloseTo(tagged.x - 28, 0);
     // The other constructs, flat, none of them grouped; the other types as closed kind groups, none grouped.
     const otherConstructs = await names(group('Constructs').getByRole('link'));
     expect(otherConstructs.length).toBeGreaterThan(20);
     expect(otherConstructs).not.toContain('Stack');
     expect(otherConstructs).not.toContain('CfnResource');
-    await expect(group('Constructs').locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(String(otherConstructs.length));
-    const others = group('Types').getByRole('button', { name: /^Others, / });
+    await expect(group('Constructs').locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${String(otherConstructs.length)}\\b`));
+    const others = group('Types').getByRole('button', { name: /^Classes, / });
     await expect(others).toHaveAttribute('aria-expanded', 'false');
     await others.click();
     const otherTypes = await names(group('Types').getByRole('link'));
@@ -2256,7 +2269,7 @@ test.describe('explorer preview Framework view', () => {
     // Every row inside Core once, and the count on the row is their number.
     const inside = await coreItem.locator('a.api-sidebar-link').evaluateAll((els) => els.map((el) => el.getAttribute('href')));
     expect(new Set(inside).size).toBe(inside.length);
-    const typeCount = Number(await group('Types').locator('.api-sidebar-part-title .api-sidebar-count').textContent());
+    const typeCount = parseInt((await group('Types').locator('.api-sidebar-part-title .api-sidebar-count').textContent())!, 10);
     expect(coreCount).toBe(11 + 8 + otherConstructs.length + typeCount);
     // Closing Core hides its rows again.
     await core.click();
@@ -2266,11 +2279,11 @@ test.describe('explorer preview Framework view', () => {
     // A module with constructs: Overview, Constructs, Types. One without: Overview and Types.
     await foldRow(page, 'Triggers').click();
     const triggersItem = foldItem(page, 'Triggers');
-    await expect(childNames(triggersItem)).toHaveText(['Overview', 'Constructs', 'Types']);
+    await expect(childNames(triggersItem)).toHaveText([/^Overview,?$/, /^Constructs,?$/, /^Types,?$/]);
     await expect(triggersItem.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', /aws-cdk-lib\.triggers-readme/);
     await expect(triggersItem.getByRole('link', { name: 'Trigger', exact: true })).toBeVisible();
     await foldRow(page, 'Testing').click();
-    await expect(childNames(foldItem(page, 'Testing'))).toHaveText(['Overview', 'Types']);
+    await expect(childNames(foldItem(page, 'Testing'))).toHaveText([/^Overview,?$/, /^Types,?$/]);
     // The folds survive a reload; so does the view.
     await page.reload();
     await dismissConsent(page);
@@ -2304,7 +2317,7 @@ test.describe('explorer preview Framework view', () => {
     // A page in a kind group of the constructs library opens the kind group.
     await page.goto(IMIXIN_PAGE);
     await dismissConsent(page);
-    await expect(library(page, 'constructs').getByRole('button', { name: /^Mixins, / })).toHaveAttribute('aria-expanded', 'true');
+    await expect(library(page, 'constructs').getByRole('button', { name: /^Interfaces, / })).toHaveAttribute('aria-expanded', 'true');
     await expect(list(page).getByRole('link', { name: 'IMixin' })).toHaveAttribute('aria-current', 'page');
 
     // A service page is in no part of the view: the control is live, with no tooltip, and Locate goes to Packages.
@@ -2353,10 +2366,13 @@ test.describe('explorer preview Framework view', () => {
     // Core's rows flat, no sub-headings, group members first; the count is the matches.
     await expect(coreItem.locator('.api-sidebar-part')).toHaveCount(0);
     const rows = await names(coreItem.getByRole('link'));
-    // The exact name first, then the names that start with the word, then the rest.
-    expect(rows[0]).toBe('Stack');
-    const starting = rows.findIndex((name) => !name.toLowerCase().startsWith('stack'));
-    expect(rows.slice(starting).some((name) => name.toLowerCase().startsWith('stack'))).toBe(false);
+    // In level order: L3, L2, L1, then rows without a level, A to Z inside each.
+    const levels = await coreItem.getByRole('link').evaluateAll((els) =>
+      els.map((el) => el.querySelector('.api-sidebar-level')?.getAttribute('data-level') ?? '-'),
+    );
+    const rank = (level: string) => ['L3', 'L2', 'L1', '-'].indexOf(level);
+    expect(levels.map(rank)).toEqual([...levels.map(rank)].sort((a, b) => a - b));
+    expect(rows).toContain('Stack');
     // A term matches a row's canonical text: a nested type shows its short label and matches on its owner-qualified
     // name (`CfnStackSet.AutoDeploymentProperty`), kept in the link's title as in the preview-off tree.
     const matched = await coreItem.getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''));
@@ -2445,7 +2461,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(status).toHaveText('Loading…');
     // The button is gone with the failure line, so focus is on the library's title while the fetch is in flight,
     // scrolled into view below the header.
-    const title = constructs.locator('.api-sidebar-library-title');
+    const title = constructs.locator('.api-sidebar-library-title > button');
     await expect(title).toBeFocused();
     await expect(title).toBeInViewport();
     const headerBottom = (await page.locator('.VPSidebar .sidebar-header').boundingBox())!;
@@ -2457,13 +2473,13 @@ test.describe('explorer preview Framework view', () => {
     // The retry fetches the chunk again; the list replaces the line and focus stays on the library's title.
     held = false;
     await page.keyboard.press('Enter');
-    await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
+    await expect(childNames(constructs)).toHaveText([/^Overview,?$/, /^Constructs,?$/, /^Types,?$/]);
     // The live line stays with the list and says the retry landed, out of sight and taking no room.
     await expect(status).toHaveText('List loaded.');
     expect((await status.boundingBox())!.height).toBeLessThanOrEqual(1);
-    await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
+    await expect(constructs.locator('.api-sidebar-library-title > button')).toBeFocused();
     // Once focus leaves the title the note is gone, so it is not read later as current news.
-    await constructs.locator('.api-sidebar-library-title').blur();
+    await constructs.locator('.api-sidebar-library-title > button').blur();
     await expect(status).toBeEmpty();
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
   });
@@ -2663,12 +2679,13 @@ test.describe('explorer preview Framework view', () => {
       await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
       const constructs = library(page, 'constructs');
       const status = constructs.getByRole('status');
-      const title = constructs.locator('.api-sidebar-library-title');
+      const title = constructs.locator('.api-sidebar-library-title > button');
       await expect(status).toHaveText('Loading…');
       if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
       // The line's text starts at the heading's text x.
-      expect(Math.abs((await textLeft(status)) - (await textLeft(title)))).toBeLessThanOrEqual(0.5);
-      await expect(status).toHaveCSS('padding-left', '4px');
+      expect(Math.abs((await textLeft(status)) - (await textLeft(title.locator('.api-sidebar-library-name'))))).toBeLessThanOrEqual(0.5);
+      // The heading's 4px padding and its 16px caret.
+      await expect(status).toHaveCSS('padding-left', '20px');
       await expect(status).toHaveCSS('color', mode === 'dark' ? 'rgb(164, 164, 173)' : 'rgb(66, 70, 80)');
       expect(release).toBeDefined();
       release!(true);
@@ -2703,13 +2720,13 @@ test.describe('explorer preview Framework view', () => {
     mode = 'hold';
     await status.getByRole('button', { name: 'Try again' }).click();
     await expect(status).toHaveText('Loading…');
-    await expect(constructs.locator('.api-sidebar-library-title')).toBeFocused();
+    await expect(constructs.locator('.api-sidebar-library-title > button')).toBeFocused();
     // The reader tabs on to the filter before the list lands: the title no longer holds focus, so the landing
     // writes no `List loaded.` that a later visit to the heading would read as news.
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).focus();
     await expect.poll(() => release !== undefined).toBe(true);
     release!();
-    await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
+    await expect(childNames(constructs)).toHaveText([/^Overview,?$/, /^Constructs,?$/, /^Types,?$/]);
     await expect(status).toBeEmpty();
   });
 
@@ -2728,9 +2745,9 @@ test.describe('explorer preview Framework view', () => {
     await status.getByRole('button', { name: 'Try again' }).click();
     await expect(lib.getByRole('link', { name: 'Overview' })).toBeVisible();
     await expect(foldRow(page, 'Core')).toHaveAttribute('aria-expanded', 'false');
-    await expect(lib.locator('.api-sidebar-part[data-part="Modules"] .api-sidebar-part-title')).toHaveText(/^Modules\s*8$/);
+    await expect(lib.locator('.api-sidebar-part[data-part="Modules"] .api-sidebar-part-title > button').first()).toHaveAccessibleName('Modules, 9 modules');
     await expect(lib.getByRole('status')).toHaveText('List loaded.');
-    await expect(lib.locator('.api-sidebar-library-title')).toBeFocused();
+    await expect(lib.locator('.api-sidebar-library-title > button')).toBeFocused();
   });
 
   test('a page of a module with its own chunk is revealed once the aws-cdk-lib chunk lands', async ({ page }) => {
@@ -2787,7 +2804,7 @@ test.describe('explorer preview Framework view', () => {
     blocked = false;
     await retry.focus();
     await page.keyboard.press('Enter');
-    const title = constructs.locator('.api-sidebar-library-title');
+    const title = constructs.locator('.api-sidebar-library-title > button');
     await expect(title).toBeFocused();
     await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(title).toBeInViewport();
@@ -3115,7 +3132,7 @@ test.describe('explorer preview Framework view', () => {
     const texts = () => page.evaluate(() => (window as unknown as { __statusTexts: string[] }).__statusTexts);
     // A route change retries the chunk in the background: the line never goes back to "Loading…".
     await foldRow(page, 'Region information').click();
-    await foldItem(page, 'Region information').getByRole('button', { name: /^Others, / }).click();
+    await foldItem(page, 'Region information').getByRole('button', { name: /^Classes, / }).click();
     await list(page).getByRole('link', { name: 'Default, deprecated', exact: true }).click();
     await expect(page).toHaveURL(/region_info\.Default/);
     await page.waitForTimeout(500);
@@ -3251,10 +3268,10 @@ test.describe('explorer preview Framework view', () => {
     await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
     blocked = false;
     await foldRow(page, 'Region information').click();
-    await foldItem(page, 'Region information').getByRole('button', { name: /^Others, / }).click();
+    await foldItem(page, 'Region information').getByRole('button', { name: /^Classes, / }).click();
     await list(page).getByRole('link', { name: 'Default, deprecated', exact: true }).click();
     await expect(page).toHaveURL(/region_info\.Default/);
-    await expect(childNames(constructs)).toHaveText(['Overview', 'Constructs', 'Types']);
+    await expect(childNames(constructs)).toHaveText([/^Overview,?$/, /^Constructs,?$/, /^Types,?$/]);
     // The list came on its own, not from the reader's retry: the live line stays, empty.
     await expect(constructs.getByRole('status')).toBeEmpty();
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
@@ -3374,10 +3391,10 @@ test.describe('explorer preview Framework view on a phone', () => {
       const constructs = list.locator('.api-sidebar-library[data-library="constructs"]');
       const status = constructs.getByRole('status');
       await expect(status).toContainText('Could not load this list.');
-      const title = constructs.locator('.api-sidebar-library-title');
+      const title = constructs.locator('.api-sidebar-library-title > button');
       // The drawer slides in, so poll until both measurements are taken at rest.
       await expect
-        .poll(async () => Math.abs((await textLeft(status)) - (await textLeft(title))))
+        .poll(async () => Math.abs((await textLeft(status)) - (await textLeft(title.locator('.api-sidebar-library-name')))))
         .toBeLessThanOrEqual(0.5);
       if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
       await expect(status).toHaveCSS('color', mode === 'dark' ? 'rgb(164, 164, 173)' : 'rgb(66, 70, 80)');
@@ -3462,14 +3479,15 @@ test.describe('explorer preview Packages view', () => {
     expect(scoped).toEqual([...scoped].sort());
     expect(shown).toContain('@aws-cdk/aws-codestar-alpha');
     expect(shown.some((id) => /\d+\.\d+/.test(id))).toBe(false);
-    // The heading: sans, 14px bold, pinned under the header block, not a tab stop, naming its list.
+    // The heading: sans, 14px bold, pinned under the header block, not a tab stop itself (its fold button is),
+    // naming its list.
     const title = pkg(page, 'aws-cdk-lib').locator('.api-sidebar-package-title');
     await expect(title).toHaveCSS('position', 'sticky');
     await expect(title).toHaveCSS('font-size', '14px');
     await expect(title).toHaveCSS('font-weight', '700');
     await expect(title).toHaveCSS('line-height', '20px');
     await expect(title).toHaveCSS('min-height', '32px');
-    await expect(title).toHaveAttribute('tabindex', '-1');
+    await expect(title).not.toHaveAttribute('tabindex');
     // A real heading, so a screen reader moves between packages by heading.
     await expect(list(page).getByRole('heading', { level: 2, name: /^aws-cdk-lib, \d+ types$/ })).toBeVisible();
     await expect(list(page).getByRole('heading', { name: /^@aws-cdk\/aws-codestar-alpha, / })).toHaveCount(1);
@@ -3506,7 +3524,7 @@ test.describe('explorer preview Packages view', () => {
     // all. With the reader at `aws_sqs`, the pinned
     // `aws-cdk-lib` heading fetched nothing: its own rows load only when their place is in view.
     expect(chunks).toContain('sqs');
-    expect(chunks.every((name) => name === 'sqs')).toBe(true);
+    expect([...new Set(chunks)]).toEqual(['sqs']);
     expect(chunks).not.toContain('aws-cdk-lib');
   });
 
@@ -3523,7 +3541,7 @@ test.describe('explorer preview Packages view', () => {
     const item = moduleItem(page, 'aws_sns');
     await expect(item.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', /aws-cdk-lib\.aws_sns-readme/);
     const parts = item.locator(':scope > .api-sidebar-list > .api-sidebar-part > .api-sidebar-part-title .api-sidebar-part-name');
-    await expect(parts).toHaveText(['Constructs', 'Types']);
+    await expect(parts).toHaveText([/^Constructs/, /^Types/]);
     await expect(item.getByRole('list', { name: 'Constructs' })).toBeVisible();
     // Constructs: L2 before L1.
     const levels = await item
@@ -3553,10 +3571,10 @@ test.describe('explorer preview Packages view', () => {
     await expect(lib.getByRole('link', { name: 'Overview' }).first()).toHaveAttribute('href', /aws-cdk-lib-readme/);
     await expect(lib.locator(':scope > .api-sidebar-status')).toHaveCount(0);
     const parts = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part > .api-sidebar-part-title .api-sidebar-part-name');
-    await expect(parts).toHaveText(['Constructs', 'Types', 'Modules']);
-    // The package's own constructs: L2 first.
-    const first = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Constructs"] .api-sidebar-level').first();
-    await expect(first).toHaveAttribute('data-level', 'L2');
+    await expect(parts).toHaveText([/^Modules/]);
+    // The package's own constructs and types are the first module row, Core.
+    const first = lib.locator('.api-sidebar-part[data-part="Modules"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group').first();
+    await expect(first.locator('.api-sidebar-text')).toHaveText(/^Core/);
   });
 
   test('a focused module row stays in place when the package own rows land above it', async ({ page }) => {
@@ -3570,7 +3588,10 @@ test.describe('explorer preview Packages view', () => {
     const lib = pkg(page, 'aws-cdk-lib');
     await scrollSidebarToTop(page);
     await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
-    const first = lib.locator('.api-sidebar-part[data-part="Modules"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group').first();
+    // A module row a few rows down. When the own rows land, the loading line goes and the Overview takes its place,
+    // which is shorter, so the sidebar is scrolled a little first: the correction can then scroll back up.
+    const first = lib.locator('.api-sidebar-part[data-part="Modules"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group').nth(4);
+    await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 40));
     await first.focus();
     // Focus may scroll the row into view; read its place once that has settled.
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -3629,9 +3650,11 @@ test.describe('explorer preview Packages view', () => {
     await expect(lib.locator(':scope > .api-sidebar-status')).toHaveAttribute('role', 'status');
     fail = false;
     await retry.click();
+    // Focus goes to the heading's fold button, so Enter or Space folds the package from there.
+    await expect(lib.locator('.api-sidebar-package-title > .api-sidebar-heading-toggle')).toBeFocused();
     await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
     await expect(retry).toHaveCount(0);
-    // The live line stays to say the list the reader asked for is here, while the heading holds focus.
+    // The live line stays to say the list the reader asked for is here, while the heading's button holds focus.
     const status = lib.locator(':scope > .api-sidebar-status');
     await expect(status).toHaveText('List loaded.');
     await page.keyboard.press('Tab');
@@ -4031,7 +4054,7 @@ test.describe('explorer preview Packages view', () => {
     await expect(title).toBeVisible();
     await expect(codestar.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
     await expect(title.locator('.api-sidebar-count')).toHaveCount(0);
-    await expect(title).toHaveText('@aws-cdk/aws-codestar-alpha');
+    await expect(title.locator('.api-sidebar-package-name')).toHaveText('@aws-cdk/aws-codestar-alpha');
     release();
     await expect(codestar.getByRole('link', { name: 'GitHubRepository (L2 construct), preview' })).toBeVisible();
     const listed = await codestar.locator('.api-sidebar-link').count();
@@ -4067,9 +4090,9 @@ test.describe('explorer preview Packages view on a phone', () => {
     await queue.scrollIntoViewIfNeeded();
     expect((await queue.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(queue).toHaveAttribute('aria-current', 'page');
-    // The package heading is no drawer row and keeps its desktop size.
+    // The package heading's fold button is a 44px drawer row; the heading adds no padding around it.
     const title = list.locator('.api-sidebar-package-title').first();
-    expect((await title.boundingBox())!.height).toBeLessThan(44);
+    expect((await title.boundingBox())!.height).toBe(44);
   });
 
   test('an open module row failure line holds the retry touch area inside it', async ({ page }) => {

@@ -4,6 +4,7 @@ import { useData, useRoute, withBase } from "vitepress";
 import ApiSidebarItem from "./ApiSidebarItem.vue";
 import {
   activeAncestorKeys,
+  headingFoldKey,
   apiSidebarAsset,
   chunkAsset,
   chunkForPath,
@@ -30,7 +31,7 @@ import {
   withFilterSettings,
 } from "./api-sidebar";
 import { buildPackageSidebar, decodePackageModules } from "./api-sidebar-package";
-import { hasRelatedRows, RELATED_KEY_PREFIX, relatedViewTree } from "./api-sidebar-related";
+import { hasRelatedRows, RELATED_HEADING_KEY, RELATED_KEY_PREFIX, relatedViewTree } from "./api-sidebar-related";
 import { relatedAsset, type RelatedPage } from "../../../src/related-rows";
 import { moduleOf, rowPageId } from "../../../src/sidebar-rows";
 import { relatedEnterTarget } from "./related-state";
@@ -251,7 +252,15 @@ watch(relatedState, (state) => {
   relatedRetried = undefined;
   if (!asked || document.activeElement !== relatedLineEl.value) return;
   nextTick(() => {
-    const heading = rootEl.value?.querySelector<HTMLElement>(".api-sidebar-library-title");
+    // The rows the reader asked for are not left behind a folded `Related to <Name>` heading: it unfolds for this
+    // session, after the folds watcher has rebuilt the open set for the page (the stored fold is left as it is).
+    const fold = headingFoldKey(RELATED_HEADING_KEY);
+    if (state.status === "ready" && expandedByStyle.value.service.has(fold)) {
+      const next = new Set(expandedByStyle.value.service);
+      next.delete(fold);
+      expandedByStyle.value = { ...expandedByStyle.value, service: next };
+    }
+    const heading = rootEl.value?.querySelector<HTMLElement>(".api-sidebar-library-title > button");
     (relatedRetryEl.value ?? heading)?.focus({ preventScroll: true });
   });
 });
@@ -273,7 +282,7 @@ const tree = computed(() => {
 });
 // The style whose open set and stores the showing tree uses. The Services
 // view keys its services at the root (`S3`), the Framework view its libraries
-// (`AWS CDK Library` › `Core`), the Packages view its packages (`aws-cdk-lib` ›
+// (`AWS CDK Library` › `Modules` › `Core`), the Packages view its packages (`aws-cdk-lib` ›
 // `Modules` › `aws_s3`), the Related view its groups (`related:works`,
 // `related:works:Lambda`) and the preview-off tree keys them under `Framework`
 // and `Services`, so all five live in the service style's store without a
@@ -875,7 +884,7 @@ function initStyle(style: NavStyle) {
   const live = style === "package" ? groupKeys(styleTree) : retainedGroupKeys(styleTree, stored);
   // The service store also holds the Services view's keys (a service at the
   // root, its parts and their kind groups under it), the Framework view's (its
-  // libraries at the root, `AWS CDK Library` › `Core`) and the Packages view's
+  // libraries at the root, `AWS CDK Library` › `Modules` › `Core`) and the Packages view's
   // (its packages at the root, `aws-cdk-lib` › `Modules` › `aws_s3`), which the
   // preview-off tree does not have.
   if (style === "service") {
@@ -1041,6 +1050,19 @@ function toggle(key: string) {
   for (const name of unloadedChunks(key, true)) loadChunk(name).catch(() => undefined);
 }
 
+// Unfolds a folded heading for this session, as Locate does: `collapseMemory` is not written, so the stored fold
+// comes back on reload. While filtering, a fold lasts for the filter session only, so `toggle` is already that.
+function unfoldHeading(foldKey: string) {
+  if (filtering.value) {
+    toggle(foldKey);
+    return;
+  }
+  if (!expanded.value.has(foldKey)) return;
+  const next = new Set(expanded.value);
+  next.delete(foldKey);
+  setExpanded(next);
+}
+
 // A style or view switch regroups the data already here: no new skeleton, no
 // new status. The new style gets its defaults and stored choices on first
 // use, the active page is revealed in it, and the packages it has open fetch
@@ -1082,6 +1104,7 @@ provide("apiSidebar", {
   activePath,
   base,
   toggle,
+  unfoldHeading,
   watchHeading,
   unwatchHeading,
   filtering,
@@ -1214,6 +1237,14 @@ function locateActive() {
   }
   loadActiveChunk().then(() => {
     syncActive();
+    // A heading the reader folded hides the page's row; Locate unfolds the headings around it for this session
+    // (the stored fold is left as it is).
+    const folds = [...activeAncestorKeys(tree.value, activePath.value, base.value)].map(headingFoldKey);
+    if (folds.some((key) => expanded.value.has(key))) {
+      const next = new Set(expanded.value);
+      for (const key of folds) next.delete(key);
+      setExpanded(next);
+    }
     nextTick(() => {
       const nextContainer = findScrollContainer();
       if (!nextContainer) return;

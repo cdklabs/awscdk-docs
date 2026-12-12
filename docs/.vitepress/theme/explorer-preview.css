@@ -672,14 +672,113 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   color: inherit;
 }
 
-/* Part sub-headings (Modules, Constructs, Types): not controls, so no hover and no caret; their left edge is the
-   indent of their depth (14px at the default density), so the text starts under the caret of the rows below.
-   The count follows the name at the regular weight. 8 + 16 + 4 = 28px, the height of a row. */
+/* A heading's fold button (a part, a library or package heading): the heading's whole row, in the heading's own
+   text style, with the fold rows' 16px caret at its left edge, so the text starts 16px further right. The caret
+   rotates 90deg when open. */
+.api-sidebar-heading-toggle {
+  display: flex;
+  align-items: inherit;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.api-sidebar-heading-toggle:hover {
+  color: var(--vp-c-brand-1);
+}
+
+/* The ring is inset: a heading sits under the header block or a pinned row, which paints over anything above it. */
+.api-sidebar-heading-toggle:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+/* A retry moves focus to a package heading's button; when the browser scrolls it into view, it stays below the
+   sticky header. */
+.api-sidebar-package-title > .api-sidebar-heading-toggle {
+  scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
+}
+
+.api-sidebar-heading-toggle > .api-sidebar-caret {
+  align-self: flex-start;
+}
+
+/* A part or package title's vertical padding is on its fold button, so the whole 28px or 32px row folds. A package
+   title's right padding is the button's too, so the inset focus ring clears the count. */
+.api-sidebar-part-title > .api-sidebar-heading-toggle {
+  padding-top: 8px;
+  padding-bottom: 4px;
+}
+
+.api-sidebar-package-title > .api-sidebar-heading-toggle {
+  padding-top: 6px;
+  padding-right: 4px;
+  padding-bottom: 6px;
+}
+
+/* In the drawer below 960px every control is a 44px touch target (responsive.css); a heading's fold button is too,
+   with its caret and text centered in it and no vertical padding, so a part or package row is 44px. */
+@media (max-width: 959px) {
+  .VPSidebar .api-sidebar-heading-toggle {
+    min-height: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+    align-items: center;
+  }
+
+  .VPSidebar .api-sidebar-heading-toggle > .api-sidebar-caret {
+    align-self: center;
+  }
+
+  .VPSidebar .api-sidebar-library-title > .api-sidebar-heading-toggle {
+    padding-bottom: 0;
+  }
+
+  /* A package or library button can run to two lines (a wrapped id, the name over the package id): its caret and
+     count stay on the first line, as on desktop, and a one-line package row is still 12 + 20 + 12 = 44px. */
+  .VPSidebar .api-sidebar-package-title > .api-sidebar-heading-toggle {
+    align-items: flex-start;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .VPSidebar :is(.api-sidebar-package-title, .api-sidebar-library-title) > .api-sidebar-heading-toggle > .api-sidebar-caret {
+    align-self: flex-start;
+  }
+}
+
+/* The part title's line box is 16px, the library and package titles' 20px. */
+html[data-explorer-preview="on"] .api-sidebar-part-title .api-sidebar-caret {
+  height: 16px;
+}
+
+html[data-explorer-preview="on"] .api-sidebar-library-title .api-sidebar-caret,
+html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
+  height: 20px;
+}
+
+.api-sidebar-library-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Part sub-headings (Modules, Constructs, Types): fold buttons; their left edge is the indent of their depth
+   (14px at the default density). The count follows the name at the regular weight. 8 + 16 + 4 = 28px, the height
+   of a row, from the fold button's padding. */
 .api-sidebar-part-title {
   display: flex;
   align-items: baseline;
   margin: 0;
-  padding: 8px 4px 4px;
+  padding: 0 4px;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent));
   font-size: 12px;
   font-weight: 700;
@@ -700,23 +799,16 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 /* A construct row without a level tag keeps the tag's space (22px minimum tag width plus its 6px gap), so every
-   name in the Constructs list starts at the same x. In the Framework view the same holds for a part's own rows
-   (Core's groups mix tagged constructs with untagged types); rows nested deeper, in a kind group, have no tagged
-   neighbor and keep their indent. The filtered list is one flat list of rows with and without tags, so there
-   every untagged row keeps the space too. */
+   name in the Constructs list starts at the same x. Any other row without a tag, such as a type in one of
+   Framework Core's groups, starts at the row's own left edge, as a row in a kind group does. The filtered list is
+   one flat list of rows with and without tags, so there every untagged row keeps the space too. */
 .api-sidebar-part[data-part="Constructs"] .api-sidebar-link > .api-sidebar-name:first-child,
-.framework-view
-  .api-sidebar-part
-  > .api-sidebar-list
-  > .api-sidebar-item
-  > .api-sidebar-link
-  > .api-sidebar-name:first-child,
 .list-view.filtering .api-sidebar-link > .api-sidebar-name:first-child {
   margin-left: 28px;
 }
 
 /*
- * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is not a control and never pins: the
+ * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is a fold button and never pins: the
  * name in the text color, the package id under it at 13px in the quieter ink. The first heading sits
  * 4px under the header block, the second 16px under the rows before it.
  */
@@ -724,8 +816,9 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding: 12px 4px 2px;
-  /* 4px of left padding at the depth's indent, so the focus ring (inset 2px) clears the first letter. */
+  /* The 2px under the package id is the fold button's, so the inset focus ring clears its descenders. */
+  padding: 12px 4px 0;
+  /* 4px of left padding at the depth's indent. */
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
   font-size: 14px;
   font-weight: 700;
@@ -737,16 +830,11 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   padding-top: 4px;
 }
 
-/* The title takes focus only from a retry in its failure line, so the reader lands on the heading of the list that
-   is loading or just arrived; when the browser scrolls it into view, it stays below the sticky header. */
-.api-sidebar-library-title {
+/* A retry in the failure line moves focus to the title's fold button, so the reader lands on the heading of the list
+   that is loading or just arrived; when the browser scrolls the button into view, it stays below the sticky header. */
+.api-sidebar-library-title > .api-sidebar-heading-toggle {
   scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
-}
-
-.api-sidebar-library-title:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
-  border-radius: 4px;
+  padding-bottom: 2px;
 }
 
 .api-sidebar-library + .api-sidebar-library > .api-sidebar-library-title {
@@ -767,7 +855,8 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
    rule's 0 padding. */
 .api-sidebar-library > .api-sidebar-status:not(.api-sidebar-status-quiet) {
   padding: 6px 0;
-  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
+  /* Under the heading's text: its 4px padding and the 16px caret. */
+  padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 20px);
   color: var(--explorer-sub);
 }
 
@@ -799,10 +888,10 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 /*
- * Packages view. A package heading is not a control: the package id in bold, the count at the right,
+ * Packages view. A package heading is an `<h2>` around a fold button: the package id in bold, the count at the right,
  * pinned under the header block while its package scrolls (its `<li>` is the containing block, so the next heading
  * pushes it out). A long id wraps and the heading grows; the count stays on the first line. 8px separate one package
- * from the next. Below 960px it keeps this size, since it is no drawer row.
+ * from the next. Below 960px its button is a 44px drawer row.
  */
 .api-sidebar-package + .api-sidebar-package {
   margin-top: 8px;
@@ -825,7 +914,8 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   box-sizing: border-box;
   min-height: 32px;
   margin: 0;
-  padding: 6px 4px;
+  /* The 6px above and below the name and the 4px after the count are the fold button's. */
+  padding: 0;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent) + 4px);
   background-color: var(--vp-sidebar-bg-color);
   font-family: var(--vp-font-family-base);
@@ -833,8 +923,6 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   font-weight: 700;
   line-height: 20px;
   color: var(--vp-c-text-1);
-  /* Below the header block when the browser scrolls it into view for a retry's focus. */
-  scroll-margin-top: var(--api-sidebar-sticky-top, 0px);
 }
 
 .api-sidebar-package-name {
@@ -846,11 +934,6 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   white-space: nowrap;
 }
 
-.api-sidebar-package-title:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
-  border-radius: 4px;
-}
 
 /* A module row: the module id without the package prefix, wrapping when long while the count stays
    on the first line. Open, it pins right under its package heading (the heading's measured height, 32px until
@@ -915,14 +998,15 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 /* The Packages view's loading/failure lines start under the text above them and use the view's `--explorer-sub`
-   ink (7:1 or more in both modes). A package's own rows line takes the package heading's left padding; an open
+   ink (7:1 or more in both modes). A package's own rows line starts under the package name; an open
    module row's line takes the 16px a fold row's line has, so it starts under the row's label and not under the
    caret and guide line. The clipped live lines (`.api-sidebar-status-quiet`) keep their 0 padding. These rules set
    only the left padding and ink: the vertical padding comes from `.api-sidebar-status` (6px) and the rule above
    (12px below 960px). A fold row's line, in every list view (Services, Framework and Packages), takes its start
    from `.api-sidebar-row-status`, so `.list-view .api-sidebar-row-status` sets only its ink. */
 .list-view .api-sidebar-package > .api-sidebar-status:not(.api-sidebar-status-quiet) {
-  padding-left: calc(max(var(--api-sidebar-depth, 0) - 1, 0) * var(--density-sidebar-indent) + 4px);
+  /* Under the package name: the heading's 4px padding and the 16px caret. */
+  padding-left: calc(max(var(--api-sidebar-depth, 0) - 1, 0) * var(--density-sidebar-indent) + 20px);
   color: var(--explorer-sub);
 }
 

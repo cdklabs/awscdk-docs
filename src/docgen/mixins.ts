@@ -25,9 +25,9 @@ import {
 /**
  * Mixin FQN -> FQNs of classes implementing it, sorted.
  *
- * A mixin is a non-datatype interface whose interface closure contains the CDK `IMixin` marker interface — directly
- * or transitively through interface inheritance — and that is implemented by at least one class, directly, through
- * interface inheritance, or via the base-class chain.
+ * A mixin is a non-datatype interface, other than the CDK `IMixin` marker itself, whose interface closure contains
+ * the marker — directly or transitively through interface inheritance — and that is implemented by at least one
+ * class, directly, through interface inheritance, or via the base-class chain.
  */
 export type MixinIndex = Map<string, string[]>;
 
@@ -212,6 +212,9 @@ export function buildMixinIndex(index: TypeIndex, context?: MixinRuleContext): M
     }
     if (!isMixin(fqn)) {
       continue; // ordinary behavioral interfaces (IBucket, IRole, ...) are not mixins
+    }
+    if (markers.has(fqn)) {
+      continue; // the marker that mixins implement is an interface, as IConstruct is not a construct
     }
     mixins.set(fqn, [...classes].sort());
   }

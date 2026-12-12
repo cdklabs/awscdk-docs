@@ -2,6 +2,8 @@ import {
   activeAncestorKeys,
   chunkForPath,
   filterSidebarTree,
+  groupKey,
+  headingFoldKey,
   isUnloadedChunk,
   namesModule,
   packageDisplayId,
@@ -41,7 +43,8 @@ const LIB_ITEMS: ApiSidebarNode[] = [
   kindGroup('Constructs', [
     construct('aws-cdk-lib.CfnOutput', 'L1'),
     construct('aws-cdk-lib.Stack', 'L2'),
-    construct('aws-cdk-lib.App', 'L2'),
+    construct('aws-cdk-lib.App', 'L3'),
+    construct('aws-cdk-lib.Resource'),
   ]),
   kindGroup('Others', [leaf('aws-cdk-lib.Token'), leaf('aws-cdk-lib.Arn')]),
   {
@@ -64,8 +67,8 @@ const S3_ITEMS: ApiSidebarNode[] = [
       construct('aws-cdk-lib.aws_s3.CfnBucket', 'L1'),
       kindGroup('Mixins', [leaf('aws-cdk-lib.aws_s3.BucketMixin', { kind: 'mixin' })]),
       kindGroup('Others', [
-        leaf('aws-cdk-lib.aws_s3.CfnBucket.PolicyProperty', { text: 'CfnBucket.PolicyProperty', label: 'PolicyProperty' }),
-        leaf('aws-cdk-lib.aws_s3.BucketProps'),
+        leaf('aws-cdk-lib.aws_s3.CfnBucket.PolicyProperty', { text: 'CfnBucket.PolicyProperty', label: 'PolicyProperty', kind: 'cfn-property' }),
+        leaf('aws-cdk-lib.aws_s3.BucketProps', { kind: 'struct' }),
       ]),
     ],
   },
@@ -91,7 +94,7 @@ function skeleton(): ApiSidebarNode[] {
           text: 'aws-cdk-lib',
           chunk: 'lib.json',
           modules: ['aws-cdk-lib', 'aws-cdk-lib.pipelines'],
-          moduleFacts: ['osn5', 'osn1'],
+          moduleFacts: ['osn6', 'osn1'],
         },
         { text: 'constructs', chunk: 'constructs.json', modules: ['constructs'], moduleFacts: ['osn1'] },
       ],
@@ -158,7 +161,7 @@ describe('moduleOf and moduleRowCounts', () => {
       [...LIB_ITEMS, kindGroup('Others', [{ text: 'Type index', link: `${DOCS}aws-cdk-lib` }])],
       new Set(['aws-cdk-lib', 'aws-cdk-lib.pipelines']),
     );
-    expect(Object.fromEntries(lib)).toEqual({ 'aws-cdk-lib': 5, 'aws-cdk-lib.pipelines': 1 });
+    expect(Object.fromEntries(lib)).toEqual({ 'aws-cdk-lib': 6, 'aws-cdk-lib.pipelines': 1 });
   });
 });
 
@@ -199,15 +202,17 @@ describe('packagesViewTree', () => {
     const view = packagesViewTree(skeleton());
     expect(texts(view)).toEqual(['aws-cdk-lib', 'constructs', '@aws-cdk/aws-s3tables-alpha']);
     expect(view.every((pkg) => pkg.packageHeading)).toBe(true);
-    expect(view.map((pkg) => pkg.count)).toEqual([13, 1, 1]);
+    expect(view.map((pkg) => pkg.count)).toEqual([14, 1, 1]);
     // The own rows wait for the chunk of the package's own module.
     expect(view.map((pkg) => pkg.ownChunk)).toEqual(['lib.json', 'constructs.json', 's3.json']);
     const modules = find(view[0].items, 'Modules');
     expect(modules.part).toBe(true);
-    expect(modules.count).toBe(3);
-    // Module rows drop the package prefix and sort in code point order; each is closed and shows the skeleton's
-    // count. A module names its chunk; `interfaces` is the group row of `interfaces.aws_s3` and names none.
+    expect(modules.count).toBe(4);
+    // The main library's own module is the first row, `Core`. The other module rows drop the package prefix and sort
+    // in code point order; each is closed and shows the skeleton's count. A module names its chunk; `interfaces` is
+    // the group row of `interfaces.aws_s3` and names none.
     expect(modules.items!.map((row) => [row.text, row.count, row.chunk, row.collapsed])).toEqual([
+      ['Core', 6, 'lib.json', true],
       ['aws_s3', 6, 's3.json', true],
       ['interfaces', 1, undefined, true],
       ['pipelines', 1, 'lib.json', true],
@@ -221,19 +226,23 @@ describe('packagesViewTree', () => {
     expect(view[1].items).toEqual([]);
   });
 
-  test('a package lists Overview, its own Constructs (L2, L1, L3, untagged) and Types, then Modules', () => {
+  test('aws-cdk-lib lists Overview and Modules; its own Constructs (L3, L2, L1, untagged) and Types are in Core', () => {
     const view = packagesViewTree(loaded('lib.json'));
     const lib = view[0];
     expect(lib.ownChunk).toBeUndefined();
-    expect(texts(lib.items)).toEqual(['Overview', 'Constructs', 'Types', 'Modules']);
+    expect(texts(lib.items)).toEqual(['Overview', 'Modules']);
     expect(find(lib.items, 'Overview').link).toBe(`${DOCS}aws-cdk-lib-readme`);
-    const constructs = find(lib.items, 'Constructs');
-    expect(constructs.count).toBe(3);
-    expect(texts(constructs.items)).toEqual(['App', 'Stack', 'CfnOutput']);
-    const types = find(lib.items, 'Types');
+    const core = find(lib.items, 'Modules').items![0];
+    expect(core).toMatchObject({ text: 'Core', collapsed: true, typeCount: true, packageModule: true, count: 6 });
+    expect(core.chunk).toBeUndefined();
+    expect(texts(core.items)).toEqual(['Constructs', 'Types']);
+    const constructs = find(core.items, 'Constructs');
+    expect(constructs.count).toBe(4);
+    expect(texts(constructs.items)).toEqual(['App', 'Stack', 'CfnOutput', 'Resource']);
+    const types = find(core.items, 'Types');
     expect(types.count).toBe(2);
-    expect(texts(types.items)).toEqual(['Others']);
-    expect(texts(find(types.items, 'Others').items)).toEqual(['Arn', 'Token']);
+    expect(texts(types.items)).toEqual(['Classes']);
+    expect(texts(find(types.items, 'Classes').items)).toEqual(['Arn', 'Token']);
     // The nested module's rows are not the package's own.
     expect(links(constructs.items!)).not.toContain(`${DOCS}aws-cdk-lib.pipelines.CodePipeline`);
     const pipelines = find(find(lib.items, 'Modules').items, 'pipelines');
@@ -253,8 +262,8 @@ describe('packagesViewTree', () => {
       '- BucketPolicy',
     ]);
     const types = find(s3.items, 'Types');
-    expect(texts(types.items)).toEqual(['Mixins', 'Others']);
-    expect(find(types.items, 'Others').items!.map((row) => row.label ?? row.text)).toEqual(['BucketProps', 'PolicyProperty']);
+    expect(texts(types.items)).toEqual(['Mixins', 'Structs']);
+    expect(find(types.items, 'Structs').items!.map((row) => row.label ?? row.text)).toEqual(['BucketProps', 'PolicyProperty']);
     // A module without an overview page has no Overview row.
     const interfaces = find(find(modules.items, 'interfaces').items, 'Modules');
     expect(texts(find(interfaces.items, 'aws_s3').items)).toEqual(['Types']);
@@ -287,6 +296,7 @@ describe('packagesViewTree', () => {
       'App',
       'Stack',
       'CfnOutput',
+      'Resource',
       'Arn',
       'Token',
       'aws_s3',
@@ -378,13 +388,27 @@ describe('packagesViewTree', () => {
   });
 
   test('stored folds under a package own rows are kept until those rows load', () => {
-    const stored = ['aws-cdk-lib\u0000Types\u0000Others', 'constructs\u0000Types\u0000Mixins'];
+    const core = 'aws-cdk-lib\u0000Modules\u0000Core\u0000Types\u0000Classes';
+    // A fold key that names no group of the tree once aws-cdk-lib's own rows are loaded.
+    const old = 'aws-cdk-lib\u0000Types\u0000Others';
+    const stored = [core, old, 'constructs\u0000Types\u0000Mixins'];
     const kept = retainedGroupKeys(packagesViewTree(skeleton()), stored);
     expect(stored.every((key) => kept.has(key))).toBe(true);
     // Once loaded, a key that no longer exists is pruned.
     const loadedKept = retainedGroupKeys(packagesViewTree(loaded(...ALL)), stored);
-    expect(loadedKept.has('aws-cdk-lib\u0000Types\u0000Others')).toBe(true);
+    expect(loadedKept.has(core)).toBe(true);
+    expect(loadedKept.has(old)).toBe(false);
     expect(loadedKept.has('constructs\u0000Types\u0000Mixins')).toBe(false);
+  });
+
+  test('a stored heading fold is kept while its heading is a group of the tree', () => {
+    const pkgFold = headingFoldKey('aws-cdk-lib');
+    const partFold = headingFoldKey(groupKey('aws-cdk-lib', 'Modules'));
+    const gone = headingFoldKey(groupKey('aws-cdk-lib', 'Gone'));
+    const kept = retainedGroupKeys(packagesViewTree(loaded(...ALL)), [pkgFold, partFold, gone]);
+    expect(kept.has(pkgFold)).toBe(true);
+    expect(kept.has(partFold)).toBe(true);
+    expect(kept.has(gone)).toBe(false);
   });
 
   test('treeHasLink says whether Locate current page has a target once the page chunk is here', () => {
@@ -417,7 +441,7 @@ describe('Overview rows the skeleton flags (moduleOverviews)', () => {
           {
             ...lib,
             modules: ['@aws-cdk_metrics-facade-alpha', '@aws-cdk_mixins-preview', 'aws-cdk-lib', 'aws-cdk-lib.pipelines'],
-            moduleFacts: ['', '', 'osn5', 'osn1'],
+            moduleFacts: ['', '', 'osn6', 'osn1'],
             moduleOverviews: '1100',
           },
           { ...constructs, moduleOverviews: '0' },
@@ -589,8 +613,8 @@ describe('Overview rows the skeleton flags (moduleOverviews)', () => {
 
     test('a module id with a dot is a row under its first segment, and the list is the first segments', () => {
       const lib = modulesOf(packagesViewTree(flagged()), 'aws-cdk-lib');
-      expect(texts(lib.items)).toEqual(['aws_s3', 'interfaces', 'pipelines']);
-      expect(lib.count).toBe(3);
+      expect(texts(lib.items)).toEqual(['Core', 'aws_s3', 'interfaces', 'pipelines']);
+      expect(lib.count).toBe(4);
       // No module is named `interfaces` here: the group has no page, waits for no chunk, and counts its children.
       const interfaces = find(lib.items, 'interfaces');
       expect(interfaces.packageModule).toBe(true);
@@ -619,7 +643,7 @@ describe('Overview rows the skeleton flags (moduleOverviews)', () => {
     test('a group that is a module keeps its own rows, then lists its children; its count is the sum', () => {
       const tree = withMixins();
       const lib = modulesOf(packagesViewTree(tree), 'aws-cdk-lib');
-      expect(texts(lib.items)).toEqual(['aws_s3', 'interfaces', 'pipelines']);
+      expect(texts(lib.items)).toEqual(['Core', 'aws_s3', 'interfaces', 'pipelines']);
       const s3 = find(lib.items, 'aws_s3');
       expect(s3.count).toBe(8);
       // Its own rows wait for its chunk; its children are here from the skeleton.
@@ -635,7 +659,7 @@ describe('Overview rows the skeleton flags (moduleOverviews)', () => {
       expect(texts(loadedS3.items)).toEqual(['Overview', 'Constructs', 'Types', 'Modules']);
       expect(loadedS3.count).toBe(8);
       // The package counts every module once, grouped or not.
-      expect(find(packagesViewTree(tree), 'aws-cdk-lib').count).toBe(15);
+      expect(find(packagesViewTree(tree), 'aws-cdk-lib').count).toBe(16);
     });
 
     test('a group with no module of its own is a row with no page', () => {

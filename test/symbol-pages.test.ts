@@ -585,7 +585,7 @@ describe('symbol page generation', () => {
   test('constructs and mixins keep their dedicated templates', () => {
     const construct = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3.Bucket.md'), 'utf-8');
     expect(construct).toContain('class="type-chip type-chip-kind api-badge-l2">L2 construct<');
-    const mixin = readFileSync(join(outDir, 'docs', 'constructs.IMixin.md'), 'utf-8');
+    const mixin = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3.mixins.BucketVersioning.md'), 'utf-8');
     expect(mixin).toContain('class="type-chip type-chip-kind api-badge-mixin">Mixin<');
   });
 
