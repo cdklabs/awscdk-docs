@@ -3,11 +3,16 @@
 // drawer below that, with the views of `EXPLORER_VIEWS` (Favorites, then a divider, then Services, Framework,
 // Packages and Related) and, at the bottom, a toggle that collapses the list column to the rail (it is not a view
 // and is not shown below 960px). It renders only while the Explorer preview is on and the page has the API sidebar,
-// and it is a plain disclosure of views, not a tablist: each view is a <button> with aria-pressed. Below 960px the
-// rail and the list share the drawer: a press on a view switches the list beside it, and the drawer stays open.
+// and it is a plain disclosure of views, not a tablist: each view is a <button> with aria-pressed. Outside focus mode
+// below 960px the rail and the list share the drawer: a press on a view switches the list beside it, and the drawer
+// stays open. In focus mode the rail stays beside the page instead (explorer-list-mode.ts): from 600px the list is a
+// column the rail shows and hides as from 960px, and below 600px a press opens the drawer, a press on another view
+// in the open drawer switches the list, and a press on the selected view closes it.
 import { useRoute } from "vitepress";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
+import { closeDrawer, drawerOpen, isDrawerOpen, openDrawer } from "./explorer-drawer";
+import { initExplorerListMode, listIsColumn, listIsRailDrawer } from "./explorer-list-mode";
 import {
   EXPLORER_VIEWS,
   explorerCollapsed,
@@ -17,6 +22,7 @@ import {
   setExplorerView,
   type ExplorerView,
 } from "./explorer-preview";
+import { focusMode } from "./focus-mode";
 
 const route = useRoute();
 const mounted = ref(false);
@@ -24,28 +30,45 @@ const enabled = computed(
   () => mounted.value && explorerPreview.value === "on" && route.path.includes(API_ROOT),
 );
 
+// The two queries the CSS shows a rail tooltip under (explorer-preview.css). A zoomed window between 959px and
+// 960px wide matches neither.
+const wideQuery =
+  typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia("(min-width: 960px)");
 const narrowQuery =
   typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia("(max-width: 959px)");
-// Whether the rail is in the drawer. The list column cannot collapse there.
-const narrow = ref(false);
 
-function onNarrowChange(event: MediaQueryListEvent): void {
-  narrow.value = event.matches;
-}
+// What the selected view button says through `aria-expanded`: whether the list is shown, wherever the rail has a
+// part in showing it. That is the column, and in focus mode below 600px the drawer, which a press on a rail button
+// opens. Elsewhere the rail is inside the drawer and has no such part, so the button carries no state: outside
+// focus mode, and in a zoomed window between 959px and 960px wide, where no focus mode rule of the CSS applies.
+const listShown = computed(() => {
+  if (listIsColumn.value) return explorerCollapsed.value === "off";
+  return listIsRailDrawer.value ? drawerOpen.value : undefined;
+});
 
 function pick(view: ExplorerView): void {
-  // Pressing a view on the desktop rail while the list column is collapsed expands it and selects that view. Focus
-  // stays on the pressed button, which is not re-rendered. In the drawer the stored collapsed value has no effect,
-  // so a press there must not overwrite the reader's desktop choice. Pressing the selected view on the desktop rail
-  // while the list is shown collapses the list, the same as the toggle. So the selected view button also carries
-  // `aria-expanded` on the desktop rail: a screen reader hears the list close on the button that closed it, not
-  // only on the toggle.
-  if (!narrowQuery?.matches) {
+  // Where the list is a column (the desktop rail, and from 600px in focus mode), pressing a view while the list is
+  // collapsed expands it and selects that view. Focus stays on the pressed button, which is not re-rendered.
+  // Pressing the selected view while the list is shown collapses the list, the same as the toggle. So the selected
+  // view button also carries `aria-expanded` there: a screen reader hears the list close on the button that closed
+  // it, not only on the toggle. In the drawer the stored collapsed value has no effect, so a press there must not
+  // overwrite the reader's desktop choice.
+  if (listIsColumn.value) {
     if (explorerCollapsed.value === "on") setExplorerCollapsed("off");
     else if (view === explorerView.value) {
       setExplorerCollapsed("on");
       return;
     }
+  } else if (listIsRailDrawer.value) {
+    // Below 600px in focus mode the rail stays beside the page while the drawer is closed: a press opens the drawer
+    // on that view. In the open drawer a press on another view switches the list. A press on the selected view
+    // closes the drawer, as it collapses the column: the button says `aria-expanded`, so it has to act on it. Focus
+    // stays on the button, which the rail keeps in view.
+    if (drawerOpen.value && view === explorerView.value) {
+      closeDrawer();
+      return;
+    }
+    openDrawer();
   }
   setExplorerView(view);
 }
@@ -55,15 +78,22 @@ function pick(view: ExplorerView): void {
 // once) and hides it when the pointer leaves and on blur. The browser draws it in the top layer, where the rail
 // cannot clip it; where it supports hint popovers it also keeps one open at a time and closes it on Escape and on a
 // press elsewhere (Safari treats `hint` as manual, see the icons-only rail ADR). The button's accessible name already
-// says the same, so the tooltip is aria-hidden. A touch screen cannot hover, so a tap shows none; the drawer below
-// 960px shows none either, and names the selected view in the row above the list (ExplorerViewName.vue).
+// says the same, so the tooltip is aria-hidden. A touch screen cannot hover, so a tap shows none. The open drawer
+// below 960px shows none either, and names the selected view in the row above the list (ExplorerViewName.vue). In
+// focus mode below 960px, while the drawer is not open (the rail alone, or the list as a column from 600px), the
+// buttons show their tooltips as from 960px.
 const TIP_DELAY_MS = 400;
 let tipTimer: ReturnType<typeof setTimeout> | undefined;
 
 const hoverable =
   typeof window === "undefined" || !window.matchMedia
     ? undefined
-    : window.matchMedia("(min-width: 960px) and (hover: hover) and (pointer: fine)");
+    : window.matchMedia("(hover: hover) and (pointer: fine)");
+
+// Where the CSS shows an open tooltip: from 960px, and up to 959px in focus mode while the drawer is not open.
+function showsTips(): boolean {
+  return wideQuery?.matches === true || (narrowQuery?.matches === true && focusMode.value && !isDrawerOpen());
+}
 
 // A browser without the Popover API has no tooltip to show or hide: the CSS keeps the element hidden there.
 function tipOf(button: HTMLElement): HTMLElement | null {
@@ -89,7 +119,7 @@ function hideTip(tip: HTMLElement | null): void {
 }
 
 function onButtonEnter(event: PointerEvent): void {
-  if (!hoverable?.matches || event.pointerType === "touch") return;
+  if (!hoverable?.matches || event.pointerType === "touch" || !showsTips()) return;
   const button = event.currentTarget as HTMLElement;
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => showTip(button, true), TIP_DELAY_MS);
@@ -110,14 +140,18 @@ function onTipLeave(event: PointerEvent): void {
   hideTip(tip);
 }
 
-// Keyboard focus names the button on any device from 960px, one that cannot hover included: `:focus-visible` holds
-// for a key press and not for a tap.
+// Keyboard focus names the button on any device where the rail shows tooltips, one that cannot hover included:
+// `:focus-visible` holds for a key press and not for a tap.
 function onButtonFocus(event: FocusEvent): void {
   const button = event.currentTarget as HTMLElement;
-  if (narrowQuery?.matches !== false || !button.matches(":focus-visible")) return;
+  if (!button.matches(":focus-visible")) return;
   // A hover still waiting on another button would open that button's tooltip over this one a moment later.
   clearTimeout(tipTimer);
-  showTip(button, false);
+  // Escape returns focus here in the same step that closes the drawer, before its `open` class is removed: whether
+  // the rail shows tooltips is read once that step has rendered.
+  void nextTick(() => {
+    if (document.activeElement === button && showsTips()) showTip(button, false);
+  });
 }
 
 function onButtonBlur(event: FocusEvent): void {
@@ -126,12 +160,10 @@ function onButtonBlur(event: FocusEvent): void {
 
 onMounted(() => {
   mounted.value = true;
-  narrow.value = Boolean(narrowQuery?.matches);
-  narrowQuery?.addEventListener("change", onNarrowChange);
+  initExplorerListMode();
 });
 
 onBeforeUnmount(() => {
-  narrowQuery?.removeEventListener("change", onNarrowChange);
   clearTimeout(tipTimer);
 });
 </script>
@@ -145,7 +177,7 @@ onBeforeUnmount(() => {
           class="explorer-rail-button"
           :class="{ selected: explorerView === view.value }"
           :aria-pressed="explorerView === view.value"
-          :aria-expanded="explorerView === view.value && !narrow ? explorerCollapsed === 'off' : undefined"
+          :aria-expanded="explorerView === view.value ? listShown : undefined"
           :data-view="view.value"
           @click="pick(view.value)"
           @pointerenter="onButtonEnter"

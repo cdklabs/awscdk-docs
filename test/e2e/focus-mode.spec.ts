@@ -389,18 +389,23 @@ test.describe('focus mode on a desktop', () => {
 });
 
 test.describe('focus mode below 1280px', () => {
-  test('the Menu button still opens the drawer with focus mode on and off', async ({ page }) => {
-    await page.setViewportSize({ width: 600, height: 800 });
-    await open(page);
-    const menu = page.locator('.VPLocalNav .menu');
-    for (const on of [false, true]) {
+  // From 600px in focus mode the button shows the list as a column instead (focus-mode-phones.spec.ts).
+  for (const [width, on] of [
+    [600, false],
+    [599, true],
+  ] as const) {
+    test(`at ${width}px with focus mode ${on ? 'on' : 'off'} the Menu button opens the drawer and Escape closes it`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page);
       if (on) await focusSwitch(page).click();
-      await menu.click();
+      await page.locator('.VPLocalNav .menu').click();
       await expect(page.locator('.VPSidebar.open')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
-    }
-  });
+    });
+  }
 
   // Jump to a heading and check its text starts below every pinned bar.
   async function jumpClearsBars(page: Page) {
@@ -515,4 +520,53 @@ test('with the Explorer off focus mode hides the top bar and the footer', async 
   await expect(page.locator('.VPNav')).toBeHidden();
   await expect(page.locator('.site-footer')).toBeHidden();
   await expect(page.locator('.VPSidebar')).toBeVisible();
+});
+
+// With the Explorer preview off, focus mode leaves the drawer below 960px as it is: the list is never a column there.
+test.describe('with the Explorer off at 768px focus mode keeps the plain drawer', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 800 });
+    await open(page, QUEUE_PAGE, false);
+    await focusSwitch(page).click();
+    await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+  });
+
+  test('the Menu button opens the drawer and Escape closes it', async ({ page }) => {
+    const menu = page.locator('.VPLocalNav .menu');
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await menu.click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await expect(page.locator('.VPBackdrop')).toHaveCount(1);
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expect(page.locator('.VPBackdrop')).toHaveCount(0);
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('Enter in the filter opens the match and focus does not stay in the closed drawer', async ({ page }) => {
+    await page.locator('.VPLocalNav .menu').click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    const filter = page.locator('.VPSidebar .nav-filter-input');
+    await filter.fill('Topic');
+    await filter.press('Enter');
+    await expect(page).toHaveURL(/aws-cdk-lib\.aws_sns\.Topic/);
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expect(filter).not.toBeFocused();
+  });
+});
+
+test('with the Explorer off at 768px turning focus mode on from the keyboard leaves the open drawer open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 800 });
+  await open(page, QUEUE_PAGE, false);
+  await page.locator('.VPLocalNav .menu').click();
+  await expect(page.locator('.VPSidebar.open')).toBeVisible();
+  // The scrim covers the switch for a pointer; the keyboard still reaches it.
+  await focusSwitch(page).focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+  await expect(page.locator('.VPSidebar.open')).toBeVisible();
+  await expect(page.locator('.VPBackdrop')).toHaveCount(1);
 });

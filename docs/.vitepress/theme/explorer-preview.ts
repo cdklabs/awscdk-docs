@@ -60,7 +60,10 @@ export const explorerPreview = ref<ExplorerPreview>(DEFAULT_EXPLORER_PREVIEW);
 /** The shared selected view. SSR-safe default (Services). */
 export const explorerView = ref<ExplorerView>(DEFAULT_EXPLORER_VIEW);
 
-/** Whether the list column is collapsed to the rail on desktop. SSR-safe default (expanded). */
+/**
+ * Whether the list column is collapsed to the rail where it is a column (from 960px, and in focus mode from 600px;
+ * explorer-list-mode.ts). SSR-safe default (expanded).
+ */
 export const explorerCollapsed = ref<'on' | 'off'>('off');
 
 export function isExplorerView(value: string | null): value is ExplorerView {

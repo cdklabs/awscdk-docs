@@ -28,14 +28,19 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   edge, the 32px divider under Favorites, the selected tint and the 3px marker. It runs from the drawer's top to its
   bottom, with no shadow. The collapse toggle is not shown below 960px. While the drawer is closed, the rail is
   `visibility: hidden` once the slide-out ends, so its buttons leave the tab order and the accessibility tree:
-  VitePress's closed drawer is only transparent and translated.
+  VitePress's closed drawer is only transparent and translated. In focus mode the rail stays visible beside the
+  page instead ([focus mode below 960px](./2026-12-11-focus-mode-on-phones.md)).
 - **Switching.** A press on a view button switches the list in place and the drawer stays open. Below 960px the
   press leaves the stored collapsed setting of the desktop list column untouched, and the selected button carries no
-  `aria-expanded`.
+  `aria-expanded`. In focus mode from 600px the list is a column, not the drawer, and the rail works there as it
+  does from 960px. Below 600px in focus mode a rail button opens the drawer, so the selected one says through
+  `aria-expanded` whether the drawer is open, and a press on it closes the open drawer
+  ([focus mode below 960px](./2026-12-11-focus-mode-on-phones.md)).
 - **Names.** Each button keeps its name as its accessible name, clipped to one pixel, as on desktop. Hover tooltips
-  keep their rule (from 960px only). A touch screen cannot hover, so a 44px row at the top of the list column names
-  the selected view: Services, Framework, Packages or Related, 13px, weight 700, in the navigation text color, with
-  8px under it (`ExplorerViewName.vue`). The Favorites view has its own heading, `Favorites (N)`, which names it,
+  keep their rule (from 960px only). In focus mode the closed drawer's rail shows them too
+  ([focus mode below 960px](./2026-12-11-focus-mode-on-phones.md)). A touch screen cannot hover, so a 44px row at
+  the top of the list column names the selected view: Services, Framework, Packages or Related, 13px, weight 700,
+  in the navigation text color, with 8px under it (`ExplorerViewName.vue`). The Favorites view has its own heading, `Favorites (N)`, which names it,
   so the row is left out there. Like that heading the row is an `<h2>`, so a screen reader that moves by heading
   finds the list's name in every view.
 - **Widths.** The list column starts 16px right of the rail, at x = 64px, with a 16px gutter at the right edge. From
@@ -46,7 +51,7 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   heading row, which leaves it the same 52px.
 - **Tab order.** The rail renders inside the pinned `.sidebar-header`, after the close button. It is
   `position: fixed`, so its place in the DOM sets only the tab order: close button, view buttons, filter. On desktop,
-  where the close button has no box, the order is unchanged. Widening past 599px while the close button has
+  where the close button has no box, the order is unchanged. Widening to 600px while the close button has
   focus moves focus to the selected view button, the next control of the header.
 - **Removed.** The Views button (`ExplorerViewsButton.vue`), the `railOpen` state and everything that served it:
   folding on Escape, focus out, route change, widening past 959px and turning the preview off; the `inert` toggle on
@@ -57,7 +62,8 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   shows the Lucide `compass` (20px, stroke 2, `glyph-compass` in `glyphs.css`) instead of "Menu" and its menu icon.
   VitePress renders that button in `VPLocalNav.vue` with no slot, so the component is swapped for
   `ApiLocalNav.vue` by an alias in `config.mts`, the seam the aside outline already uses. Only the button's icon and
-  label differ; the rest is the default theme's markup and styles. Like every Explorer control it switches after
+  label differ, and for focus mode its click handler and `aria-expanded`; the rest is the default theme's markup and
+  styles. Like every Explorer control it switches after
   mount, so the server render and the first client render agree on "Menu". Other pages, and every page with the
   preview off, keep "Menu".
 

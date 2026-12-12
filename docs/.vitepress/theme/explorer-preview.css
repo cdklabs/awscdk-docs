@@ -5,8 +5,9 @@
  * paint by the bootstrap script in config.mts, so a reload with it on never jumps by the rail's width. The
  * rail's own classes exist only while the preview is on, and the phone-menu switch row is styled in both
  * modes. The rail itself (ExplorerRail.vue) is position: fixed. `.VPSidebar` carries a transform that makes it
- * the containing block for fixed children. The preview drops it from 960px and on the open drawer; the closed
- * drawer keeps it, so the rail slides out with it.
+ * the containing block for fixed children. The preview drops it from 960px, on the open drawer, and in focus mode
+ * below 960px, where the rail stays at the window's edge. Outside focus mode the closed drawer keeps it, so the rail
+ * slides out with it.
  */
 
 /* Phone menu row for the preview switch. */
@@ -320,7 +321,8 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Each label stays in the button as its accessible name, clipped to one pixel. From 960px a tooltip shows the name
-   (ExplorerRail.vue); in the drawer, where a touch screen has no hover, the row above the list does. */
+   (ExplorerRail.vue), and below 960px in focus mode while the drawer is closed; in the open drawer, where a touch
+   screen has no hover, the row above the list does. */
 .explorer-rail-label {
   position: absolute;
   width: 1px;
@@ -407,10 +409,18 @@ html[data-explorer-preview="on"] .favorites-empty {
   outline-offset: -1px;
 }
 
-/* Shown only while it is open, and only from 960px: the drawer below that names the view above the list and shows no
-   tooltip, also when the window narrows under an open one. */
+/* Shown only while it is open. From 960px, and below that only by the focus mode rule after this one: the open drawer
+   names the view above the list and shows no tooltip, also when the window narrows under an open one. */
 @media (min-width: 960px) {
   .explorer-rail-tooltip:popover-open {
+    display: block;
+  }
+}
+
+/* In focus mode below 960px, while the drawer is not open (the rail alone, or the list as a column from 600px), the
+   rail shows its tooltips as from 960px (ExplorerRail.vue). */
+@media (max-width: 959px) {
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar:not(.open) .explorer-rail-tooltip:popover-open {
     display: block;
   }
 }
@@ -444,9 +454,10 @@ html[data-explorer-preview="on"] .favorites-empty {
   transform: translateY(-50%) rotate(45deg);
 }
 
-/* Collapsed (desktop only): the sidebar keeps its box, so the list's scroll position survives, and
-   `visibility: hidden` takes the list column out of the tab order and the accessibility tree. The rail lives in
-   the sidebar and shows itself again. The page starts at the rail's right edge. */
+/* Collapsed from 960px (in focus mode also from 600px, see the block further down): the sidebar keeps its box, so
+   the list's scroll position survives, and `visibility: hidden` takes the list column out of the tab order and the
+   accessibility tree. The rail lives in the sidebar and shows itself again. The page starts at the rail's right
+   edge. */
 @media (min-width: 960px) {
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPSidebar {
     visibility: hidden;
@@ -471,18 +482,132 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-/* In the drawer the rail runs from the drawer's top to its bottom. The closed drawer keeps VitePress's transform,
-   which makes it the rail's containing block, so the rail slides out with it. */
+/* In the drawer the rail runs from the drawer's top to its bottom. Outside focus mode the closed drawer keeps
+   VitePress's transform, which makes it the rail's containing block, so the rail slides out with it. */
 @media (max-width: 959px) {
   .ExplorerRail {
     top: var(--vp-layout-top-height, 0px);
   }
 
-  /* The closed drawer is only transparent and translated: keep its rail out of the tab order and the accessibility
-     tree once the 0.25s slide-out ends. */
+  /* Outside focus mode the closed drawer is only transparent and translated: keep its rail out of the tab order and
+     the accessibility tree once the 0.25s slide-out ends. */
   .VPSidebar:not(.open) .ExplorerRail {
     visibility: hidden;
     transition: visibility 0s 0.25s;
+  }
+}
+
+/* Focus mode below 960px keeps the rail at the window's edge, as the collapsed state does from 960px. The sidebar
+   stays in place without the drawer's slide, fade and shadow, hidden like the collapsed sidebar, and the rail in it
+   shows itself. The page and the "On this page" bar start at the rail's right edge. */
+@media (max-width: 959px) {
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {
+    visibility: hidden;
+    opacity: 1;
+    box-shadow: none;
+    transform: none;
+    transition: none;
+  }
+
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar .ExplorerRail {
+    visibility: visible;
+    transition: none;
+  }
+
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPContent.has-sidebar,
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPLocalNav.has-sidebar {
+    padding-left: 48px;
+  }
+
+  /* In forced colors the rail grows by its scrollbar gutter (see `.ExplorerRail` above). The local bar's button
+     starts at the bar's padding edge and would lie under the rail, and so would the title's permalink, which sits
+     in the page's own padding. The page and the bar start 64px in, the width the drawer's list allows the rail
+     there. */
+  @media (forced-colors: active) {
+    html[data-focus-mode="on"][data-explorer-preview="on"] .VPContent.has-sidebar,
+    html[data-focus-mode="on"][data-explorer-preview="on"] .VPLocalNav.has-sidebar {
+      padding-left: 64px;
+    }
+  }
+
+  /* From 768px VitePress pulls the type page title's permalink 36.5px left (0.87em of the 42px title), and here the
+     title starts 32px right of the rail or the shown list. The glyph would start 4.5px under them, where a press
+     lands on the rail. It is pinned to those 32px, as it is pinned below 768px (responsive.css), and still ends
+     before the title's first letter. */
+  @media (min-width: 768px) {
+    html[data-focus-mode="on"][data-explorer-preview="on"] .vp-doc h1:has(+ .type-header) .header-anchor {
+      margin-left: -32px;
+    }
+  }
+
+  /* The "On this page" panel is positioned 16px from the edges of its containing block. That is the bar itself, whose
+     box still starts at the window's edge, so the panel would lie under the rail or the list. The bar's padded
+     container takes that role here, and the panel starts beside the rail or the list as the bar's content does. */
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPLocalNav.has-sidebar > .container {
+    position: relative;
+  }
+}
+
+/* From 600px the list is a column beside the rail while it is not collapsed, as from 960px: the sidebar is 368px
+   wide, so the page and the bar start there. Nothing covers the page, so it has no scrim and still scrolls. */
+@media (min-width: 600px) and (max-width: 959px) {
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"])
+    .VPSidebar:has(.ExplorerRail) {
+    visibility: visible;
+  }
+
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .VPContent.has-sidebar,
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .VPLocalNav.has-sidebar {
+    padding-left: 368px;
+  }
+
+  /* That leaves the text 184px at 600px and under 244px up to 659px, narrower than on a phone. So the member rows take
+     the phone layout of api-layout.css's `max-width: 640px` block, which keys on the window and stops at 641px: the
+     line stacks and its language spellings wrap. A member's default value is one word as long as
+     `= DeduplicationScope.QUEUE` (244px), so it breaks inside the word rather than widening the page. */
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .member-list .member-line {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"])
+    .member-list
+    .member-line
+    > .lang-variant {
+    white-space: normal;
+  }
+
+  /* A type name in the inheritance chain is one word too, and `ApplicationSignalsIntegration` is 195px. Its row lets
+     a name break anywhere, but the link inside it only breaks a word that would otherwise overflow, which does not
+     shrink the chain's flex box below the word. */
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"])
+    .inheritance-chain
+    a.chain-item {
+    overflow-wrap: anywhere;
+  }
+
+  html[data-focus-mode="on"][data-explorer-preview="on"]:not([data-explorer-collapsed="on"]) .member-list .member-default {
+    white-space: normal;
+    overflow: visible;
+    max-width: none;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Below 600px a 368px column would leave the page 7px of a 375px window, so there the list is still the drawer: open,
+   it covers the window beside the rail, and its close button returns to the page. The query is the column's
+   `min-width: 600px` negated, as the script's is (explorer-list-mode.ts): a zoomed window can be a fraction of a
+   pixel wide, and every width is then the drawer or the column, with none between the two. */
+@media not all and (min-width: 600px) {
+  html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar.open:has(.ExplorerRail) {
+    visibility: visible;
+  }
+
+  /* The rail takes 48px of a phone's width too: at 320px the text is 224px wide. A long default value or type name
+     breaks inside the word, as beside the shown list from 600px. */
+  html[data-focus-mode="on"][data-explorer-preview="on"] .member-list .member-default,
+  html[data-focus-mode="on"][data-explorer-preview="on"] .inheritance-chain a.chain-item {
+    overflow-wrap: anywhere;
   }
 }
 
@@ -514,8 +639,10 @@ html[data-explorer-preview="on"] .favorites-empty {
 
 /* Below 600px the drawer covers the page and VitePress's backdrop, so no dimmed strip is left to close it by:
    the close button takes the right end of the view's name row (in the Favorites view, of its heading row). From
-   600px up the drawer keeps VitePress's width, widened by the rail. */
-@media (max-width: 599px) {
+   600px up the drawer keeps VitePress's width, widened by the rail. The query is `min-width: 600px` negated, as in
+   the focus mode drawer block above and in the close button's script: a zoomed window of any width under 600px
+   gets the full-width drawer with its close button. */
+@media not all and (min-width: 600px) {
   html[data-explorer-preview="on"] .VPSidebar,
   html[data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {
     width: 100vw;

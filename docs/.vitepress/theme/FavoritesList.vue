@@ -21,7 +21,9 @@ import { useData, useRoute, withBase } from "vitepress";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
 import { apiSidebarAsset, loadApiSidebar, type ApiSidebarNode } from "./api-sidebar";
+import { initExplorerListMode, listIsColumn } from "./explorer-list-mode";
 import { explorerCollapsed, explorerPreview, explorerView } from "./explorer-preview";
+import { focusMode } from "./focus-mode";
 import {
   favoritesStore,
   GROUP_NAME_MAX_LENGTH,
@@ -197,8 +199,11 @@ const noHover =
     ? undefined
     : window.matchMedia("(hover: none)");
 
-/** The width below which the sidebar is a drawer, and below which Reorder mode is offered whatever the input. */
-const drawerWidth =
+/**
+ * Below 960px, where Reorder mode is offered whatever the input. Whether the list is the drawer there is
+ * `listIsColumn` (explorer-list-mode.ts): in focus mode from 600px it is a column.
+ */
+const narrowWidth =
   typeof window === "undefined" || !window.matchMedia
     ? undefined
     : window.matchMedia("(max-width: 959px)");
@@ -208,7 +213,7 @@ function onHoverChange(event: MediaQueryListEvent): void {
   // A wide screen that gains a pointer, a 2-in-1 with a trackpad attached,
   // leaves the mode the way a widening pointer window does: the taller rows
   // and the finger-sized areas are gone there.
-  if (!event.matches && reordering.value && !drawerWidth?.matches) {
+  if (!event.matches && reordering.value && !narrowWidth?.matches) {
     leaveMode();
   }
 }
@@ -226,6 +231,7 @@ function refresh(): void {
 
 onMounted(() => {
   mounted.value = true;
+  initExplorerListMode();
   refresh();
   collapsed.value = readCollapsed(
     typeof localStorage === "undefined" ? undefined : localStorage,
@@ -237,7 +243,7 @@ onMounted(() => {
     navigator.platform || navigator.userAgent,
   );
   noHover?.addEventListener("change", onHoverChange);
-  drawerWidth?.addEventListener("change", onDrawerWidthChange);
+  narrowWidth?.addEventListener("change", onNarrowWidthChange);
   watchDrawer();
   document.addEventListener("pointerdown", onOutsidePointerDown);
   document.addEventListener("keydown", onDocumentKey);
@@ -265,7 +271,7 @@ onUnmounted(() => {
   // timer after the view has gone.
   endDrag();
   noHover?.removeEventListener("change", onHoverChange);
-  drawerWidth?.removeEventListener("change", onDrawerWidthChange);
+  narrowWidth?.removeEventListener("change", onNarrowWidthChange);
   drawerWatch?.disconnect();
   drawerWatch = undefined;
   if (typeof document !== "undefined") {
@@ -717,9 +723,14 @@ watch(
 );
 
 /**
- * The drawer closing ends the mode. A reader who reopened it would otherwise
- * meet a list whose titles are plain text, with nothing on the screen saying
- * why they no longer open.
+ * Below 960px, hiding the list ends the mode. A reader who showed it again
+ * would otherwise meet a list whose titles are plain text, with nothing on the
+ * screen saying why they no longer open. Where the list is the drawer, it is
+ * hidden when the drawer closes: this observer. Where it is a column (focus
+ * mode from 600px), it is hidden when the column collapses, and when focus
+ * mode is turned off: the watcher below. A list that only changes form when
+ * the window crosses 600px stays shown, and the mode stays on. Outside focus
+ * mode a window that narrows past 960px keeps the mode for its drawer.
  */
 function watchDrawer(): void {
   const sidebar = document.querySelector(".VPSidebar");
@@ -727,22 +738,50 @@ function watchDrawer(): void {
     return;
   }
   drawerWatch = new MutationObserver(() => {
-    if (reordering.value && drawerWidth?.matches && !sidebar.classList.contains("open")) {
+    // The column is never `open`, so a class change on it is not the drawer closing.
+    if (reordering.value && !listIsColumn.value && !sidebar.classList.contains("open")) {
       reordering.value = false;
     }
   });
   drawerWatch.observe(sidebar, { attributes: true, attributeFilter: ["class"] });
 }
 
+// Turning focus mode on over an open drawer from 600px lands here too: the list becomes a column and collapses in
+// the same step, before the drawer has lost its `open` class.
+watch([listIsColumn, explorerCollapsed, focusMode], ([column, collapsed], [wasColumn, , wasFocusMode]) => {
+  if (!reordering.value || !narrowWidth?.matches) {
+    return;
+  }
+  if (column) {
+    if (collapsed === "on") {
+      reordering.value = false;
+    }
+    return;
+  }
+  // Only the focus mode column counts here. A window that narrows past 960px outside focus mode also stops being a
+  // column, and the mode stays on in its drawer: a touch screen turned to portrait has no other way to reorder.
+  if (!wasColumn || !wasFocusMode) {
+    return;
+  }
+  // The focus mode column became the drawer: the window narrowed past 600px, or focus mode was turned off. A drawer
+  // that is opening has its `open` class a moment later; one that did not open (the reader's focus was on the page,
+  // or focus mode is off) has hidden the list.
+  setTimeout(() => {
+    if (reordering.value && !listIsColumn.value && !document.querySelector(".VPSidebar.open")) {
+      reordering.value = false;
+    }
+  });
+});
+
 /**
  * The mode belongs to a screen with no hover, at any width, and to a narrow
  * window where the Reorder button shows. A window with a pointer that grows
- * past the drawer width leaves the mode: there the handle, the keys and the
+ * to 960px leaves the mode: there the handle, the keys and the
  * menu items take over, and the taller rows and finger-sized areas go with it.
  * Focus goes to the row or heading the reader was on, since the control they
  * held is one the mode drew.
  */
-function onDrawerWidthChange(event: MediaQueryListEvent): void {
+function onNarrowWidthChange(event: MediaQueryListEvent): void {
   if (event.matches || !reordering.value || touchOnly.value) {
     return;
   }
@@ -1459,9 +1498,11 @@ watch(viewShown, (shown) => {
   }
 });
 
-// A collapsed list column hides the toast, so its offer and shortcut go with it.
+// A collapsed list column hides the toast, so its offer and shortcut go with it. Where the list is the drawer the
+// collapsed state hides nothing: in focus mode it turns on when the window narrows past 600px and the shown column
+// becomes the open drawer, toast and all.
 watch(explorerCollapsed, (collapsed) => {
-  if (collapsed === "on") {
+  if (collapsed === "on" && listIsColumn.value) {
     dismissToast();
   }
 });
@@ -1675,14 +1716,12 @@ function onViewKey(event: KeyboardEvent, entry?: FavoriteEntry): void {
 }
 
 /**
- * The collapsed layout hides the sidebar, toast included, from 960px up, wherever the offer was made (a drawer widened
- * past 960px keeps its toast), so the Undo shortcut is ignored there, in the view's own handler and the page's.
+ * The collapsed layout hides the sidebar, toast included, wherever the list is a column (from 960px, and from 600px
+ * in focus mode) and wherever the offer was made (a drawer widened past 960px keeps its toast), so the Undo shortcut
+ * is ignored there, in the view's own handler and the page's.
  */
 function collapsedHidesView(): boolean {
-  return (
-    document.documentElement.getAttribute("data-explorer-collapsed") === "on" &&
-    window.matchMedia("(min-width: 960px)").matches
-  );
+  return document.documentElement.getAttribute("data-explorer-collapsed") === "on" && listIsColumn.value;
 }
 
 /**
@@ -1695,13 +1734,10 @@ function onDocumentKey(event: KeyboardEvent): void {
   if (!toast.value || !viewShown.value || event.defaultPrevented) {
     return;
   }
-  // Below 960px the view sits in a drawer that can be closed over it, and undo
-  // puts focus on a row, so a closed drawer counts as a hidden view.
+  // Where the list is not a column the view sits in a drawer that can be closed over it, and undo puts focus on a
+  // row, so a closed drawer counts as a hidden view.
   const sidebar = document.querySelector(".VPSidebar");
-  if (
-    window.matchMedia("(max-width: 959px)").matches &&
-    !sidebar?.classList.contains("open")
-  ) {
+  if (!listIsColumn.value && !sidebar?.classList.contains("open")) {
     return;
   }
   if (collapsedHidesView()) {
