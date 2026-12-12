@@ -26,9 +26,9 @@ further right than the same rows elsewhere.
 - **Every group heading folds.** A part heading, a library heading of Framework (and `Related to <Name>`) and a package
   heading of Packages are one button each, with the fold rows' 16px caret at the left edge, `aria-expanded`, and its
   count inside its accessible name (`Types, 12 types`): after the name on a part heading, at the right edge on a
-  package heading. A package heading stays an `<h2>` around its
-  button; the `<h2>` is no longer focusable, and a retry under any heading unfolds it and moves focus to its button. Headings start
-  open. A fold is remembered in the service style's store under the heading's fold key
+  package heading. A package heading stays an `<h2>` around its button; the `<h2>` is no longer focusable. A retry
+  under any heading unfolds it for the session and moves focus to its button; the stored fold is left as it is, as
+  Locate leaves it, so the heading is folded again on reload. Headings start open. A fold is remembered in the service style's store under the heading's fold key
   (`headingFoldKey`, the heading's key plus a suffix), held while the heading is folded, so the heading's own key stays
   free for the ancestors the current page opens. `Related to <Name>` has the key `related:view`, so its fold holds on
   every page. Locate current page unfolds the headings around the page's row for the session, leaving the stored fold as

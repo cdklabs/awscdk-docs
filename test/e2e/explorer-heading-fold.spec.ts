@@ -208,7 +208,7 @@ test('in the phone drawer a part and a library fold button are 44px rows', async
   await expect(libToggle).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('Try again under a folded package heading unfolds it before the list loads', async ({ page }) => {
+test('Try again under a folded package heading unfolds it for the session before the list loads', async ({ page }) => {
   let fail = true;
   await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, (route) =>
     fail ? route.abort() : route.continue(),
@@ -228,6 +228,10 @@ test('Try again under a folded package heading unfolds it before the list loads'
   await expect(toggle).toBeFocused();
   await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
   await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('List loaded.');
+  // The stored fold is left as it is: on reload the heading is folded again.
+  await page.reload();
+  await page.locator('.copy-markdown[data-ready]').waitFor();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('on desktop a library fold button keeps 2px under its package id, clear of the inset focus ring', async ({

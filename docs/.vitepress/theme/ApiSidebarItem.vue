@@ -22,6 +22,8 @@ interface ApiSidebarContext {
   activePath: Ref<string>;
   base: Ref<string>;
   toggle: (key: string) => void;
+  /** Unfolds a folded heading (its fold key) for this session; the stored fold is left as it is. */
+  unfoldHeading: (foldKey: string) => void;
   /** Fetches a closed group's chunk once its heading has been in view for a moment. */
   watchHeading: (el: Element, key: string) => void;
   unwatchHeading: (el: Element) => void;
@@ -150,8 +152,9 @@ const waitingChunk = computed(() => {
 const libraryFailed = computed(() => !!waitingChunk.value && ctx.failedChunks.value.has(waitingChunk.value));
 function retryLibrary() {
   retrying.value = true;
-  // A retry unfolds a folded heading, so `List loaded.` speaks of a list the reader can reach.
-  if (!headingOpen.value) ctx.toggle(headingKey.value);
+  // A retry unfolds a folded heading for this session, so `List loaded.` speaks of a list the reader can reach
+  // (the stored fold is left as it is).
+  if (!headingOpen.value) ctx.unfoldHeading(headingKey.value);
   if (props.node.library) ctx.retryFrameworkChunks();
   else if (waitingChunk.value) ctx.retryChunk(waitingChunk.value);
   nextTick(() => headingControl()?.focus());

@@ -1050,6 +1050,19 @@ function toggle(key: string) {
   for (const name of unloadedChunks(key, true)) loadChunk(name).catch(() => undefined);
 }
 
+// Unfolds a folded heading for this session, as Locate does: `collapseMemory` is not written, so the stored fold
+// comes back on reload. While filtering, a fold lasts for the filter session only, so `toggle` is already that.
+function unfoldHeading(foldKey: string) {
+  if (filtering.value) {
+    toggle(foldKey);
+    return;
+  }
+  if (!expanded.value.has(foldKey)) return;
+  const next = new Set(expanded.value);
+  next.delete(foldKey);
+  setExpanded(next);
+}
+
 // A style or view switch regroups the data already here: no new skeleton, no
 // new status. The new style gets its defaults and stored choices on first
 // use, the active page is revealed in it, and the packages it has open fetch
@@ -1091,6 +1104,7 @@ provide("apiSidebar", {
   activePath,
   base,
   toggle,
+  unfoldHeading,
   watchHeading,
   unwatchHeading,
   filtering,
