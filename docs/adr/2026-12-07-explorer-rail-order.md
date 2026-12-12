@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. *The drawer rail's sizes, heights and Tab wrap are superseded — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer shows the 48px desktop rail, and Tab runs from the last view to the filter.* Supersedes the order of the rail's views in
+Accepted. *The drawer rail's sizes, heights and Tab wrap are superseded — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer shows the 48px desktop rail, and Tab runs from the last view to the filter.* *Superseded for Close Explorer — see [close button in the rail](./2026-12-11-explorer-close-in-rail.md): Tab runs from the last view to Close Explorer, then the filter.* Supersedes the order of the rail's views in
 [Explorer preview rail](./2026-11-26-explorer-preview-rail.md),
 [Services view](./2026-11-28-explorer-services-view.md),
 [Framework view](./2026-11-30-explorer-framework-view.md),
@@ -56,7 +56,7 @@ told the reader's own list apart from the three views that browse the library.
 - **Keyboard.** Tab follows the screen: Favorites, Services, Framework, Packages, then the toggle. In the
   drawer Tab wraps from Packages to Favorites and Shift+Tab the other way. *Extended — see [Related
   view](./2026-12-08-explorer-related-view.md): Related comes before the toggle, and the drawer wraps from
-  Related to Favorites.* *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's rail has no Tab wrap; Tab runs from the last view to the filter.*
+  Related to Favorites.* *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's rail has no Tab wrap; Tab runs from the last view to the filter.* *Superseded for Close Explorer — see [close button in the rail](./2026-12-11-explorer-close-in-rail.md): Tab runs from the last view to Close Explorer, then the filter.*
 - **No badges.** No rail button shows a badge or a count, in any view and with or without a typed filter.
   Favorites shows no total. The rail stays a set of icons.
 - **A later view.** A view that browses the library takes the slot after Packages, so the four buttons above
@@ -75,4 +75,4 @@ told the reader's own list apart from the three views that browse the library.
   [Related view](./2026-12-08-explorer-related-view.md): 358px with five views.*
 - Browser tests hold the order, the positions on both rails, the divider's size, line and place, both
   dividers in forced colors, the Tab order and the drawer's wrap, the short-viewport spacing, and that no
-  button holds anything but its icon and its name. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's rail has no Tab wrap; Tab runs from the last view to the filter.*
+  button holds anything but its icon and its name. *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's rail has no Tab wrap; Tab runs from the last view to the filter.* *Superseded for Close Explorer — see [close button in the rail](./2026-12-11-explorer-close-in-rail.md): Tab runs from the last view to Close Explorer, then the filter.*

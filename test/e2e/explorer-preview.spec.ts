@@ -46,7 +46,7 @@ const rail = (page: Page) => page.getByRole('navigation', { name: 'Sidebar views
 // of its own, which counts only while it is open.
 const tooltips = (page: Page) =>
   page.locator('[role="tooltip"]:not(.explorer-rail-tooltip), .explorer-rail-tooltip:popover-open');
-const closeButton = (page: Page) => page.getByRole('button', { name: 'Close sidebar' });
+const closeButton = (page: Page) => page.getByRole('button', { name: 'Close Explorer' });
 const menuButton = (page: Page) => page.locator('.VPLocalNav button.menu');
 
 // Whether the layout's children other than the drawer (the skip link, the nav bar, the local nav, the page and the
@@ -908,8 +908,10 @@ test.describe('explorer preview collapse toggle', () => {
     await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
     await expect(rail(page)).toBeVisible();
     await expect(toggle(page)).toBeHidden();
-    // Tab runs from the last view to the filter, past the hidden toggle.
+    // Tab runs from the last view past the hidden toggle to Close Explorer, then to the filter.
     await rail(page).getByRole('button', { name: 'Related' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(closeButton(page)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
     // Picking a view in the drawer must not overwrite the reader's desktop choice.
@@ -972,7 +974,7 @@ test.describe('explorer preview on a phone', () => {
     await expect(rail(page)).toHaveCSS('box-shadow', 'none');
 
     const names = ['Favorites', 'Services', 'Framework', 'Packages', 'Related'];
-    await expect(rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)')).toHaveText(names);
+    await expect(rail(page).locator('.explorer-rail-button[data-view]')).toHaveText(names);
     for (const name of names) {
       const button = rail(page).getByRole('button', { name, exact: true });
       const box = await boxOf(button);
@@ -1019,11 +1021,14 @@ test.describe('explorer preview on a phone', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
   });
 
-  test('the rail buttons sit in the tab order after the close button and before the filter', async ({ page }) => {
+  test('the rail buttons sit in the tab order with Close Explorer last, before the filter', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await menuButton(page).click();
     await expect(closeButton(page)).toBeFocused();
-    for (const name of ['Favorites', 'Services', 'Framework', 'Packages', 'Related']) {
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
+    await rail(page).getByRole('button', { name: 'Favorites' }).focus();
+    for (const name of ['Services', 'Framework', 'Packages', 'Related', 'Close Explorer']) {
       await page.keyboard.press('Tab');
       await expect(rail(page).getByRole('button', { name, exact: true })).toBeFocused();
     }
@@ -1116,7 +1121,7 @@ test.describe('explorer preview on a phone', () => {
     await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
     expect((await sidebar.boundingBox())!.width).toBe(311);
     expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.width).toBe(247);
-    await expect(page.locator('.explorer-close')).toHaveCount(0);
+    await expect(closeButton(page)).toHaveCount(0);
   });
 
   test('the drawer is the full viewport width below 600px and up to 368px wide from 600px up', async ({ page }) => {
@@ -1148,7 +1153,7 @@ test.describe('explorer preview on a phone', () => {
       await expect
         .poll(async () => (await list.boundingBox())!.width, `the list column at ${viewport.width}px`)
         .toBe(288);
-      await expect(page.locator('.explorer-close'), `the close button at ${viewport.width}px`).toBeHidden();
+      await expect(closeButton(page), `the close button at ${viewport.width}px`).toBeVisible();
     }
   });
 
@@ -1172,7 +1177,7 @@ test.describe('explorer preview on a phone', () => {
     await expect(sidebar).not.toHaveClass(/\bopen\b/);
   });
 
-  test('the close button is a 20px x with a 44px touch area, at the end of the view name row', async ({
+  test('Close Explorer is a 40px rail button with a 20px x and a 44px hit area, at the bottom of the rail', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
@@ -1182,41 +1187,24 @@ test.describe('explorer preview on a phone', () => {
     await expect(close).toHaveAttribute('aria-controls', 'VPSidebarNav');
     await expect(page.locator('.VPSidebar #VPSidebarNav')).toBeAttached();
 
-    await expect.poll(async () => (await close.boundingBox())!.x).toBe(329);
-    const header = (await page.locator('.VPSidebar .sidebar-header').boundingBox())!;
+    await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
     const box = (await close.boundingBox())!;
-    expect(box.width).toBe(20);
-    expect(box.height).toBe(20);
-    expect(box.y - header.y).toBe(12);
+    const railBox = (await rail(page).boundingBox())!;
+    // The rail's 8px bottom padding under the button.
+    expect([box.x, box.width, box.height, railBox.y + railBox.height - (box.y + box.height)]).toEqual([4, 40, 40, 8]);
     const glyph = close.locator('.glyph');
     expect(await glyphIcon(glyph)).toBe('x');
     const glyphBox = (await glyph.boundingBox())!;
     expect(glyphBox.width).toBe(20);
     expect(glyphBox.height).toBe(20);
-    // The ink is the navigation text color, in both themes.
-    const textInk = () =>
-      page.evaluate(() => {
-        const probe = document.createElement('span');
-        probe.style.color = 'var(--vp-c-text-1)';
-        document.body.appendChild(probe);
-        const value = getComputedStyle(probe).color;
-        probe.remove();
-        return value;
-      });
-    await expect(glyph).toHaveCSS('background-color', await textInk());
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await page.evaluate(() => document.documentElement.classList.add('dark'));
-    await expect(glyph).toHaveCSS('background-color', await textInk());
+    // A 44px hit area, as on every rail button.
+    expect(await close.evaluate((el) => getComputedStyle(el, '::after').inset)).toBe('-2px');
 
-    const area = await hitArea(close);
-    expect(area.right - area.left).toBe(44);
-    expect(area.bottom - area.top).toBe(44);
+    // The view name row spans the list column: nothing is reserved at its right end.
     const name = (await page.locator('.explorer-view-name').boundingBox())!;
-    expect(name.width).toBe(243);
-    expect(box.y + box.height / 2, 'the close button centers on the name row').toBe(name.y + name.height / 2);
-    expect(area.left - (name.x + name.width), 'the gap to the name row').toBeGreaterThanOrEqual(10);
-    const settings = await hitArea(page.locator('.VPSidebar .filter-settings-button'));
-    expect(settings.top - area.bottom, 'the gap to the Filter settings button').toBeGreaterThanOrEqual(5);
+    const list = (await page.locator('.VPSidebar .api-sidebar').boundingBox())!;
+    expect([name.x, name.width]).toEqual([list.x, list.width]);
+    await expect(page.locator('.explorer-close')).toHaveCount(0);
   });
 
   test('opening the drawer focuses the close button; Enter, Space, a tap and Escape close it from there', async ({
@@ -1226,7 +1214,7 @@ test.describe('explorer preview on a phone', () => {
     const menu = menuButton(page);
     const sidebar = page.locator('.VPSidebar');
     const close = closeButton(page);
-    await expect(page.locator('.explorer-close'), 'no close button while the drawer is closed').toBeHidden();
+    await expect(close, 'no close button while the drawer is closed').toBeHidden();
 
     for (const key of ['Enter', 'Space', 'Escape']) {
       await menu.focus();
@@ -1235,12 +1223,12 @@ test.describe('explorer preview on a phone', () => {
       await expect(close, `the close button takes focus before ${key}`).toBeFocused();
       await expect(close).toHaveCSS('outline-style', 'solid');
       await expect(close).toHaveCSS('outline-width', '2px');
-      await expect(close).toHaveCSS('outline-offset', '2px');
+      await expect(close).toHaveCSS('outline-offset', '0px');
       await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
       await page.keyboard.press(key);
       await expect(sidebar, `${key} closes the drawer`).not.toHaveClass(/\bopen\b/);
       await expect(menu, `${key} returns focus to the Menu button`).toBeFocused();
-      await expect(page.locator('.explorer-close')).toBeHidden();
+      await expect(close).toBeHidden();
       await expect(page.locator('body')).toHaveCSS('overflow', 'visible');
     }
 
@@ -1276,34 +1264,37 @@ test.describe('explorer preview on a phone', () => {
     await expect(active).toBeInViewport({ ratio: 1 });
     expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(before);
 
-    // The wrap from the last row moves focus to the pinned button without scrolling the list back up.
+    // The wrap from the last row moves focus to the rail, which is fixed, without scrolling the list back up.
+    await rail(page).getByRole('button', { name: 'Favorites' }).focus();
     await page.keyboard.press('Shift+Tab');
     const atEnd = await sidebar.evaluate((el) => el.scrollTop);
     expect(atEnd).toBeGreaterThan(before);
     await page.keyboard.press('Tab');
-    await expect(closeButton(page)).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
     expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(atEnd);
   });
 
-  test('Tab runs from the close button through the drawer and wraps there, below 600px only', async ({ page }) => {
+  test('Tab runs from the first rail button through the drawer and wraps there, below 600px only', async ({
+    page,
+  }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await menuButton(page).click();
     const close = closeButton(page);
+    const first = rail(page).getByRole('button', { name: 'Favorites' });
     const last = page.locator('.VPSidebar .api-sidebar a:visible, .VPSidebar .api-sidebar button:visible').last();
     await expect(close).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(rail(page).getByRole('button', { name: 'Related' })).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
-    await rail(page).getByRole('button', { name: 'Related' }).focus();
+    await expect(close).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
-    await rail(page).getByRole('button', { name: 'Favorites' }).focus();
-    await page.keyboard.press('Shift+Tab');
-    await expect(close).toBeFocused();
 
+    await first.focus();
     await page.keyboard.press('Shift+Tab');
-    await expect(last, 'Shift+Tab on the close button moves to the last row').toBeFocused();
+    await expect(last, 'Shift+Tab on the first rail button moves to the last row').toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(close, 'Tab on the last row moves to the close button').toBeFocused();
+    await expect(first, 'Tab on the last row moves to the first rail button').toBeFocused();
 
     // From 600px the page beside the drawer is visible, so Tab leaves the drawer for it.
     await page.setViewportSize({ width: 700, height: 760 });
@@ -1324,10 +1315,10 @@ test.describe('explorer preview on a phone', () => {
     await page.keyboard.press('Shift+Tab');
     await expect(last).toBeFocused();
 
-    // Forward from there, Tab reaches the close button first.
+    // Forward from there, Tab reaches the first rail button.
     await nav.focus();
     await page.keyboard.press('Tab');
-    await expect(closeButton(page)).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Favorites' })).toBeFocused();
   });
 
   test('narrowing below 600px with the drawer open moves focus from the covered page to the close button', async ({
@@ -1340,12 +1331,19 @@ test.describe('explorer preview on a phone', () => {
     await menu.focus();
     await page.keyboard.press('Enter');
     await expect(sidebar).toHaveClass(/\bopen\b/);
-    await expect(page.locator('.explorer-close'), 'no close button from 600px up').toBeHidden();
+    await expect(closeButton(page), 'the close button is in the rail from 600px up too').toBeVisible();
+    await expect(closeButton(page), 'but opening there does not focus it').not.toBeFocused();
 
     // Opened from 600px up, the drawer holds focus itself and no control in it does.
     await page.setViewportSize({ width: 375, height: 760 });
     await expect(closeButton(page)).toBeFocused();
     await expect(sidebar).toHaveClass(/\bopen\b/);
+    // The drawer placed that focus, so the button shows no tooltip, though a key press opened the drawer.
+    expect(await closeButton(page).evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
+    // Longer than the 700ms a tooltip waits at most for the drawer's slide.
+    await page.waitForTimeout(900);
+    await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
 
     // Focus on the page beside the drawer, which the narrowed drawer then covers.
     await page.setViewportSize({ width: 700, height: 760 });
@@ -1443,55 +1441,47 @@ test.describe('explorer preview on a phone', () => {
     expect(await behindDrawer(page)).toBe('reachable');
   });
 
-  test('in a scrolled Favorites view the Tab wrap brings the close button back into view', async ({ page }) => {
+  test('on a viewport too short for the rail, opening the drawer scrolls the rail to Close Explorer', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 260 });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
+    await open(page, { [PREVIEW_KEY]: 'on' });
     await menuButton(page).click();
     const close = closeButton(page);
     await expect(close).toBeFocused();
-    // The Favorites header is not pinned, so the button scrolls away with the list.
-    await page.keyboard.press('Shift+Tab');
-    await expect(close).not.toBeFocused();
-    await page.locator('.VPSidebar').evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    await expect(close).not.toBeInViewport();
-    await page.keyboard.press('Tab');
-    await expect(close).toBeFocused();
     await expect(close).toBeInViewport({ ratio: 1 });
+    // The wrap to the first rail button brings it back into view.
+    const first = rail(page).getByRole('button', { name: 'Favorites' });
+    await expect(first).not.toBeInViewport({ ratio: 1 });
+    await page.locator('.VPSidebar .api-sidebar a:visible, .VPSidebar .api-sidebar button:visible').last().focus();
+    await page.keyboard.press('Tab');
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport({ ratio: 1 });
   });
 
-  test('widening past 599px while the close button has focus moves focus to the selected view button', async ({ page }) => {
+  test('widening to 960px while Close Explorer has focus moves focus to the selected view button', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await menuButton(page).click();
     await expect(closeButton(page)).toBeFocused();
+    // From 600px the drawer stays open and the button stays in the rail, so focus stays on it.
     await page.setViewportSize({ width: 667, height: 375 });
-    await expect(page.locator('.explorer-close')).toBeHidden();
+    await expect(closeButton(page)).toBeFocused();
+    await page.setViewportSize({ width: 960, height: 760 });
+    await expect(closeButton(page)).toBeHidden();
     await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
-    await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
   });
 
-  test('in the Favorites view the close button sits 12px under the top of the header', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
-    await menuButton(page).click();
-    const close = closeButton(page);
-    await expect(close).toBeVisible();
-    const header = page.locator('.VPSidebar .sidebar-header');
-    await expect(header).toHaveCSS('position', 'relative');
-    await expect.poll(async () => (await close.boundingBox())!.x).toBe(329);
-    expect((await close.boundingBox())!.y - (await header.boundingBox())!.y).toBe(12);
-  });
-
-  test('in the Favorites view the heading row and its New group button stay clear of the close button', async ({
+  test('in the Favorites view the heading row spans the list column, with nothing reserved at its right end', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
     await menuButton(page).click();
-    const close = closeButton(page);
-    await expect.poll(async () => (await close.boundingBox())!.x).toBe(329);
-    const area = await hitArea(close);
-    const head = (await page.locator('.VPSidebar .favorites-view-head').boundingBox())!;
-    expect(area.left - (head.x + head.width), 'the gap to the heading row').toBeGreaterThanOrEqual(10);
-    const newGroup = (await page.locator('.VPSidebar .favorites-new-group').boundingBox())!;
-    expect(area.left - (newGroup.x + newGroup.width), 'the gap to New group').toBeGreaterThanOrEqual(10);
+    await expect(closeButton(page)).toBeVisible();
+    await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
+    const headRow = page.locator('.VPSidebar .favorites-view-head');
+    await expect(headRow).toHaveCSS('margin-right', '0px');
+    const head = (await headRow.boundingBox())!;
+    const list = (await page.locator('.VPSidebar .favorites-section').first().boundingBox())!;
+    expect(head.x + head.width).toBe(list.x + list.width);
+    await expect(page.locator('.VPSidebar .sidebar-header')).not.toHaveCSS('position', 'relative');
   });
 
   test('in forced colors the drawer list starts at 80px, clear of the rail and its scrollbar gutter', async ({ page }) => {
@@ -2042,7 +2032,7 @@ test.describe('explorer preview Services view on a phone', () => {
     await page.locator('.VPLocalNav button.menu').click();
     const views = page.locator('.explorer-view-name');
     await expect(views).toHaveText('Services');
-    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Close Explorer']);
     await rail(page).getByRole('button', { name: 'Services' }).click();
     await expect(rail(page)).toBeVisible();
     await expect(views).toHaveText('Services');
@@ -4055,7 +4045,7 @@ test.describe('explorer preview Packages view on a phone', () => {
   test('picking Packages switches the drawer list, the name row reads Packages, and rows are 44px drawer rows', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
-    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Close Explorer']);
     await rail(page).getByRole('button', { name: 'Packages' }).click();
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
     await expect(page.locator('.explorer-view-name')).toHaveText('Packages');
@@ -4093,10 +4083,11 @@ test.describe('explorer preview Packages view on a phone', () => {
 });
 
 test.describe('explorer rail on a short viewport', () => {
-  // In the drawer, five 40px buttons and the divider under Favorites need 245px, and 237px below 400px of height,
-  // where the divider keeps 4px above and below. That fits 320x256 (a 1280x1024 screen at 400% zoom) but not 384x216
-  // (a 1920x1080 screen at 500% zoom), so the rail scrolls there; 160px of height clips Related. With the collapse
-  // toggle the desktop rail needs 302px, and 294px below 400px of height: it fits down to 358px of viewport height.
+  // Five 40px buttons, the divider under Favorites, and one more button under a separator (the collapse toggle from
+  // 960px, Close Explorer in the drawer) need 302px, and 294px below 400px of height, where the divider keeps 4px
+  // above and below. The desktop rail fits down to 358px of viewport height and the drawer's, with no nav bar above
+  // it, down to 294px; each scrolls below that. The five views fit at 320x256 (a 1280x1024 screen at 400% zoom) and at
+  // 384x237; 160px of height clips Related.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {
@@ -4112,40 +4103,41 @@ test.describe('explorer rail on a short viewport', () => {
     { width: 1280, height: 358 },
     { width: 384, height: 237 },
   ]) {
-    test(`at ${viewport.width}x${viewport.height} all five view buttons fit without scrolling`, async ({ page }) => {
+    test(`at ${viewport.width}x${viewport.height} all five view buttons fit in the rail scrolled to its top`, async ({
+      page,
+    }) => {
       await page.setViewportSize(viewport);
       await showRail(page, viewport.width);
-      // The collapse toggle is the rail's sixth button on desktop; below 960px it is not shown.
-      const buttons = rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)');
+      // Opening the drawer focused Close Explorer at the bottom; start from the top.
+      await rail(page).evaluate((el) => (el.scrollTop = 0));
+      // The bottom group's button comes after the views and may sit below the fold.
+      const buttons = rail(page).locator('.explorer-rail-button[data-view]');
       await expect(buttons).toHaveCount(5);
       for (const button of await buttons.all()) {
         const box = (await button.boundingBox())!;
         // A button is 40px with a 44px hit area, in the drawer as on desktop.
         const reach = await button.evaluate((el) => -2 * Number.parseFloat(getComputedStyle(el, '::after').top) || 0);
         expect(box.height + reach).toBeGreaterThanOrEqual(44);
+        expect(box.y).toBeGreaterThanOrEqual(0);
         expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       }
-      // The desktop rail's 40px buttons leave room for the toggle too; on a phone it is not shown and the five views
-      // are all the rail holds.
-      const fit = await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight);
-      expect(fit).toBe(true);
     });
   }
 
   for (const viewport of [
-    { width: 320, height: 236 },
+    { width: 320, height: 256 },
     { width: 384, height: 216 },
   ]) {
-    test(`at ${viewport.width}x${viewport.height} the drawer rail needs 237px and scrolls to its last view`, async ({
+    test(`at ${viewport.width}x${viewport.height} the drawer rail needs 294px and scrolls to Close Explorer`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
       await showRail(page, viewport.width);
       expect(await rail(page).evaluate((el) => ({ needs: el.scrollHeight, has: el.clientHeight }))).toEqual({
-        needs: 237,
+        needs: 294,
         has: viewport.height,
       });
-      const last = rail(page).getByRole('button', { name: 'Related' });
+      const last = closeButton(page);
       await last.focus();
       await expect
         .poll(async () => {
@@ -4155,6 +4147,17 @@ test.describe('explorer rail on a short viewport', () => {
         .toBe(true);
     });
   }
+
+  // The drawer's rail runs the whole height of the window, without the nav bar above it.
+  test('at 375x294 the drawer rail with Close Explorer fits without scrolling, and at 375x293 it scrolls', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 294 });
+    await showRail(page, 375);
+    expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+    await page.setViewportSize({ width: 375, height: 293 });
+    expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  });
 
   test('at 1280x358 the desktop rail with the collapse toggle fits without scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 358 });
@@ -4179,6 +4182,8 @@ test.describe('explorer rail on a short viewport', () => {
       const box = (await last.boundingBox())!;
       return box.y >= 0 && box.y + box.height <= 160;
     };
+    // Opening the drawer focused Close Explorer at the bottom; start from the top.
+    await rail(page).evaluate((el) => (el.scrollTop = 0));
     expect(await inView()).toBe(false);
     // A pointer user: the wheel over the rail scrolls it.
     const railBox = (await rail(page).boundingBox())!;
@@ -4206,7 +4211,7 @@ test.describe('explorer rail on a short viewport', () => {
     const fit = await rail(page).evaluate((el) => {
       const box = el.getBoundingClientRect();
       const inner = { left: box.left + el.clientLeft, right: box.left + el.clientLeft + el.clientWidth };
-      return [...el.querySelectorAll<HTMLElement>('.explorer-rail-button:not(.explorer-rail-toggle)')].map((button) => {
+      return [...el.querySelectorAll<HTMLElement>('.explorer-rail-button[data-view]')].map((button) => {
         const b = button.getBoundingClientRect();
         const marker = button.classList.contains('selected')
           ? b.left + Number.parseFloat(getComputedStyle(button, '::before').left)

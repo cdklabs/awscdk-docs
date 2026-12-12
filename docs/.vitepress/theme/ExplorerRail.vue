@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // Explorer rail: a 48px column of icons at the sidebar's left edge, on the desktop sidebar from 960px and in the
 // drawer below that, with the views of `EXPLORER_VIEWS` (Favorites, then a divider, then Services, Framework,
-// Packages and Related) and, at the bottom, a toggle that collapses the list column to the rail (it is not a view
-// and is not shown below 960px). It renders only while the Explorer preview is on and the page has the API sidebar,
-// and it is a plain disclosure of views, not a tablist: each view is a <button> with aria-pressed. Below 960px the
-// rail and the list share the drawer: a press on a view switches the list beside it, and the drawer stays open.
+// Packages and Related) and, at the bottom under a separator, one more button that is not a view: from 960px a
+// toggle that collapses the list column to the rail, below 960px Close Explorer, which closes the drawer. It
+// renders only while the Explorer preview is on and the page has the API sidebar, and it is a plain disclosure of
+// views, not a tablist: each view is a <button> with aria-pressed. Below 960px the rail and the list share the
+// drawer: a press on a view switches the list beside it, and the drawer stays open.
 import { useRoute } from "vitepress";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
+import { useExplorerClose } from "./explorer-close";
 import {
   EXPLORER_VIEWS,
   explorerCollapsed,
@@ -31,7 +33,16 @@ const narrow = ref(false);
 
 function onNarrowChange(event: MediaQueryListEvent): void {
   narrow.value = event.matches;
+  // Close Explorer has no box from 960px, so a tooltip it had open goes with it. The pointer may still rest where
+  // the button was, and no pointer or focus event would close it.
+  if (!event.matches && closeButton.value) {
+    clearTimeout(tipTimer);
+    hideTip(tipOf(closeButton.value));
+  }
 }
+
+const closeButton = ref<HTMLButtonElement | null>(null);
+const { close, focusIsPlaced } = useExplorerClose(closeButton, enabled);
 
 function pick(view: ExplorerView): void {
   // Pressing a view on the desktop rail while the list column is collapsed expands it and selects that view. Focus
@@ -55,15 +66,21 @@ function pick(view: ExplorerView): void {
 // once) and hides it when the pointer leaves and on blur. The browser draws it in the top layer, where the rail
 // cannot clip it; where it supports hint popovers it also keeps one open at a time and closes it on Escape and on a
 // press elsewhere (Safari treats `hint` as manual, see the icons-only rail ADR). The button's accessible name already
-// says the same, so the tooltip is aria-hidden. A touch screen cannot hover, so a tap shows none; the drawer below
-// 960px shows none either, and names the selected view in the row above the list (ExplorerViewName.vue).
+// says the same, so the tooltip is aria-hidden. A touch screen cannot hover, so a tap shows none. In the drawer
+// below 960px the view buttons show none either: the row above the list names the selected view
+// (ExplorerViewName.vue). Close Explorer is not a view and nothing else names it, so it shows its tooltip there.
 const TIP_DELAY_MS = 400;
 let tipTimer: ReturnType<typeof setTimeout> | undefined;
 
 const hoverable =
   typeof window === "undefined" || !window.matchMedia
     ? undefined
-    : window.matchMedia("(min-width: 960px) and (hover: hover) and (pointer: fine)");
+    : window.matchMedia("(hover: hover) and (pointer: fine)");
+
+// Whether the button shows a tooltip at this width. Close Explorer has a box only below 960px.
+function hasTip(button: HTMLElement): boolean {
+  return button === closeButton.value || narrowQuery?.matches === false;
+}
 
 // A browser without the Popover API has no tooltip to show or hide: the CSS keeps the element hidden there.
 function tipOf(button: HTMLElement): HTMLElement | null {
@@ -89,8 +106,8 @@ function hideTip(tip: HTMLElement | null): void {
 }
 
 function onButtonEnter(event: PointerEvent): void {
-  if (!hoverable?.matches || event.pointerType === "touch") return;
   const button = event.currentTarget as HTMLElement;
+  if (!hoverable?.matches || event.pointerType === "touch" || !hasTip(button)) return;
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => showTip(button, true), TIP_DELAY_MS);
 }
@@ -110,18 +127,62 @@ function onTipLeave(event: PointerEvent): void {
   hideTip(tip);
 }
 
-// Keyboard focus names the button on any device from 960px, one that cannot hover included: `:focus-visible` holds
-// for a key press and not for a tap.
+// Keyboard focus names the button on any device, one that cannot hover included: `:focus-visible` holds for a key
+// press and not for a tap.
 function onButtonFocus(event: FocusEvent): void {
   const button = event.currentTarget as HTMLElement;
-  if (narrowQuery?.matches !== false || !button.matches(":focus-visible")) return;
+  if (!hasTip(button) || !button.matches(":focus-visible")) return;
   // A hover still waiting on another button would open that button's tooltip over this one a moment later.
   clearTimeout(tipTimer);
-  showTip(button, false);
+  // Below 600px the drawer moves focus to Close Explorer when it opens. The reader did not ask for the name there,
+  // and the tooltip would cover the lowest list rows: it shows once the reader moves focus to the button.
+  if (button === closeButton.value && focusIsPlaced()) return;
+  afterDrawerSlide(button, () => {
+    if (document.activeElement === button) showTip(button, false);
+  });
+}
+
+// A reader can move focus back to Close Explorer while the drawer is still sliding in from the left edge. The
+// tooltip is placed from the button's box and drawn in the top layer, so one placed mid-slide would stay off the
+// screen: it waits until the drawer has come to rest. VitePress slides the drawer in over 0.5s.
+const SLIDE_LIMIT_MS = 700;
+let slideTimer: ReturnType<typeof setTimeout> | undefined;
+let endSlideWait: (() => void) | undefined;
+
+function afterDrawerSlide(button: HTMLElement, show: () => void): void {
+  endSlideWait?.();
+  const sidebar = button.closest<HTMLElement>(".VPSidebar");
+  if (!narrowQuery?.matches || !sidebar || sidebar.getBoundingClientRect().left > -0.5) {
+    show();
+    return;
+  }
+  const onEnd = (event: TransitionEvent): void => {
+    if (event.target === sidebar && event.propertyName === "transform") finish(true);
+  };
+  const finish = (run: boolean): void => {
+    sidebar.removeEventListener("transitionend", onEnd);
+    clearTimeout(slideTimer);
+    endSlideWait = undefined;
+    if (run) show();
+  };
+  endSlideWait = () => finish(false);
+  sidebar.addEventListener("transitionend", onEnd);
+  // A slide that never reports its end (the transition was cut short) must not leave the button without its name.
+  slideTimer = setTimeout(() => finish(true), SLIDE_LIMIT_MS);
 }
 
 function onButtonBlur(event: FocusEvent): void {
+  endSlideWait?.();
   hideTip(tipOf(event.currentTarget as HTMLElement));
+}
+
+// A click on Close Explorer slides the drawer away under the pointer, with no pointer event to end a hover. A hover
+// still waiting would open the tooltip over the page a moment later, and an open one would stay.
+function onClose(): void {
+  clearTimeout(tipTimer);
+  endSlideWait?.();
+  if (closeButton.value) hideTip(tipOf(closeButton.value));
+  close();
 }
 
 onMounted(() => {
@@ -133,6 +194,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   narrowQuery?.removeEventListener("change", onNarrowChange);
   clearTimeout(tipTimer);
+  endSlideWait?.();
 });
 </script>
 
@@ -184,6 +246,24 @@ onBeforeUnmount(() => {
         </button>
         <div class="explorer-rail-tooltip" popover="hint" role="tooltip" aria-hidden="true" @pointerleave="onTipLeave">
           {{ explorerCollapsed === "on" ? "Expand sidebar" : "Collapse sidebar" }}
+        </div>
+        <!-- Below 960px, in the toggle's place (explorer-preview.css shows one of the two). -->
+        <button
+          ref="closeButton"
+          type="button"
+          class="explorer-rail-button explorer-rail-close"
+          aria-controls="VPSidebarNav"
+          @click="onClose"
+          @pointerenter="onButtonEnter"
+          @pointerleave="onButtonLeave"
+          @focus="onButtonFocus"
+          @blur="onButtonBlur"
+        >
+          <span class="glyph explorer-rail-icon glyph-clear" aria-hidden="true" />
+          <span class="explorer-rail-label">Close Explorer</span>
+        </button>
+        <div class="explorer-rail-tooltip" popover="hint" role="tooltip" aria-hidden="true" @pointerleave="onTipLeave">
+          Close Explorer
         </div>
       </div>
     </nav>

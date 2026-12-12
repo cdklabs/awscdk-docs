@@ -184,10 +184,10 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 3px 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
-  /* The desktop rail holds five 40px buttons, the divider under Favorites, the collapse toggle and its separator: it
-     needs 302px, and 294px below 400px of viewport height, so it fits down to 358px. The drawer's rail has no toggle
-     and needs 245px (237px below 400px of height). On a viewport shorter still the rail scrolls, and a focused button
-     scrolls into view.
+  /* The rail holds five 40px buttons, the divider under Favorites, and under a separator one more button: the collapse
+     toggle from 960px, Close Explorer in the drawer. It needs 302px, and 294px below 400px of viewport height, so the
+     desktop rail fits down to 358px of viewport height and the drawer's, which has no nav bar above it, down to 294px.
+     On a viewport shorter still the rail scrolls, and a focused button scrolls into view.
      No scrollbar is drawn, since a classic one would eat into the narrow column: a shadow at the clipped edge shows
      there is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
      shadows at either end). The marker and the focus ring sit in the 4px padding, inside the scroll box, so they are
@@ -300,15 +300,9 @@ html[data-explorer-preview="on"] .favorites-empty {
    color of their text. */
 @media (forced-colors: active) {
   .explorer-rail-icon,
-  .explorer-close-glyph,
   .filter-settings-glyph {
     forced-color-adjust: none;
     background-color: ButtonText !important;
-  }
-
-  /* `!important`: the phone rule that sets the button's ink is more specific. */
-  .explorer-close {
-    color: ButtonText !important;
   }
 }
 
@@ -320,7 +314,8 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Each label stays in the button as its accessible name, clipped to one pixel. From 960px a tooltip shows the name
-   (ExplorerRail.vue); in the drawer, where a touch screen has no hover, the row above the list does. */
+   (ExplorerRail.vue); in the drawer the row above the list names the selected view, and Close Explorer shows
+   a tooltip. */
 .explorer-rail-label {
   position: absolute;
   width: 1px;
@@ -342,9 +337,9 @@ html[data-explorer-preview="on"] .favorites-empty {
   border-top: 1px solid var(--vp-c-divider);
 }
 
-/* The collapse toggle: the last item of the rail, pinned to its bottom. It looks like a view button but is not a view,
-   so it has no selected state. The rail is the scroll box, so on a short viewport the toggle scrolls with the views and
-   never covers one. */
+/* The bottom group: the last item of the rail, pinned to its bottom. It holds the collapse toggle from 960px and
+   Close Explorer below that. Each looks like a view button but is not a view, so it has no selected state. The rail is
+   the scroll box, so on a short viewport the group scrolls with the views and never covers one. */
 .explorer-rail-end {
   display: flex;
   flex: none;
@@ -364,18 +359,29 @@ html[data-explorer-preview="on"] .favorites-empty {
   border-top: 1px solid var(--vp-c-divider);
 }
 
-.explorer-rail-toggle {
+.explorer-rail-toggle,
+.explorer-rail-close {
   color: var(--explorer-sub);
 }
 
-/* In dark mode the quieter ink is 6.34:1 on the hover fill, so the toggle takes the ink the list rows take on hover. */
-.explorer-rail-toggle:hover {
+/* In dark mode the quieter ink is 6.34:1 on the hover fill, so the button takes the ink the list rows take on hover. */
+.explorer-rail-toggle:hover,
+.explorer-rail-close:hover {
   color: var(--explorer-sub-hover);
 }
 
+/* One of the two has a box: Close Explorer in the drawer, the toggle from 960px. The other is out of the tab order. */
+.explorer-rail-close {
+  display: none;
+}
+
 @media (max-width: 959px) {
-  .explorer-rail-end {
+  .explorer-rail-toggle {
     display: none;
+  }
+
+  .explorer-rail-close {
+    display: flex;
   }
 }
 
@@ -408,9 +414,23 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Shown only while it is open, and only from 960px: the drawer below that names the view above the list and shows no
-   tooltip, also when the window narrows under an open one. */
+   tooltip for a view, also when the window narrows under an open one. */
 @media (min-width: 960px) {
   .explorer-rail-tooltip:popover-open {
+    display: block;
+  }
+
+  /* Close Explorer has no box from 960px, so its tooltip never paints there, also when the window widens under an
+     open one: the pointer can rest where the button was, and then nothing closes the tooltip but the component's
+     own width listener. */
+  .explorer-rail-close + .explorer-rail-tooltip:popover-open {
+    display: none;
+  }
+}
+
+/* Close Explorer is not a view, so the drawer shows its tooltip. */
+@media (max-width: 959px) {
+  .explorer-rail-close + .explorer-rail-tooltip:popover-open {
     display: block;
   }
 }
@@ -507,68 +527,13 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-/* Close button: only in the open drawer below 600px. Elsewhere it has no box and is out of the tab order. */
-.explorer-close {
-  display: none;
-}
-
-/* Below 600px the drawer covers the page and VitePress's backdrop, so no dimmed strip is left to close it by:
-   the close button takes the right end of the view's name row (in the Favorites view, of its heading row). From
-   600px up the drawer keeps VitePress's width, widened by the rail. */
+/* Below 600px the drawer covers the page and VitePress's backdrop, so no dimmed strip is left to close it by: the
+   rail's Close Explorer button closes it. From 600px up the drawer keeps VitePress's width, widened by the rail. */
 @media (max-width: 599px) {
   html[data-explorer-preview="on"] .VPSidebar,
   html[data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {
     width: 100vw;
     max-width: none;
-  }
-
-  /* 52px: the close button's 10px right offset, its 20px, 12px of touch area left of it and a 10px gap. In the
-     Favorites view the heading row leaves the same room, so its New group button stays clear of the close button. */
-  html[data-explorer-preview="on"] .explorer-view-name {
-    width: calc(100% - 52px);
-  }
-
-  html[data-explorer-preview="on"] .VPSidebar .favorites-view-head {
-    margin-right: 52px;
-  }
-
-  /* The Favorites header is not sticky, so it is positioned here for the button to anchor to it. */
-  html[data-explorer-preview="on"][data-explorer-view="favorites"] .VPSidebar .sidebar-header {
-    position: relative;
-  }
-
-  html[data-explorer-preview="on"] .VPSidebar.open .explorer-close {
-    position: absolute;
-    top: 12px;
-    right: 10px;
-    z-index: 1;
-    display: block;
-    box-sizing: border-box;
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--vp-c-text-1);
-  }
-
-  /* A 44px touch area; the visible control stays 20px. */
-  html[data-explorer-preview="on"] .explorer-close::before {
-    content: "";
-    position: absolute;
-    inset: -12px;
-  }
-
-  html[data-explorer-preview="on"] .explorer-close-glyph {
-    display: block;
-    width: 20px;
-    height: 20px;
-  }
-
-  html[data-explorer-preview="on"] .explorer-close:focus-visible {
-    outline: 2px solid var(--vp-c-brand-1);
-    outline-offset: 2px;
-    border-radius: 4px;
   }
 }
 

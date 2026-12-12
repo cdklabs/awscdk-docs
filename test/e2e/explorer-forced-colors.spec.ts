@@ -129,14 +129,14 @@ test.describe('Explorer icons in forced colors', () => {
     }
   });
 
-  test('the drawer close icon follows its button text and keeps its focus outline', async ({ page }) => {
+  test('the Close Explorer icon follows its button text and keeps its focus outline', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
     await page.setViewportSize({ width: 375, height: 800 });
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').focus();
     await page.keyboard.press('Enter');
-    const close = page.getByRole('button', { name: 'Close sidebar' });
-    const glyph = close.locator('.explorer-close-glyph');
+    const close = page.getByRole('button', { name: 'Close Explorer' });
+    const glyph = close.locator('.explorer-rail-icon');
     await expect(close).toBeFocused();
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ forcedColors: 'active', colorScheme });

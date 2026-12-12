@@ -33,7 +33,9 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   press leaves the stored collapsed setting of the desktop list column untouched, and the selected button carries no
   `aria-expanded`.
 - **Names.** Each button keeps its name as its accessible name, clipped to one pixel, as on desktop. Hover tooltips
-  keep their rule (from 960px only). A touch screen cannot hover, so a 44px row at the top of the list column names
+  keep their rule (from 960px only), except on Close Explorer, which no row names
+  ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)). A touch screen cannot hover, so a 44px row
+  at the top of the list column names
   the selected view: Services, Framework, Packages or Related, 13px, weight 700, in the navigation text color, with
   8px under it (`ExplorerViewName.vue`). The Favorites view has its own heading, `Favorites (N)`, which names it,
   so the row is left out there. Like that heading the row is an `<h2>`, so a screen reader that moves by heading
@@ -43,11 +45,15 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   drawer is already the full viewport, and the list gives up the rail's 48px: 295px at 375px, 310px at 390px. A
   drawer without the rail (a page outside the API reference) keeps its 16px gutters.
 - **Close button.** Below 600px it stays at the right end of the first row: the view's name row, or in Favorites the
-  heading row, which leaves it the same 52px.
+  heading row, which leaves it the same 52px. *Superseded: the button is Close Explorer at the bottom of the rail
+  below 960px, and the first row spans the column
+  ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)).*
 - **Tab order.** The rail renders inside the pinned `.sidebar-header`, after the close button. It is
   `position: fixed`, so its place in the DOM sets only the tab order: close button, view buttons, filter. On desktop,
   where the close button has no box, the order is unchanged. Widening past 599px while the close button has
-  focus moves focus to the selected view button, the next control of the header.
+  focus moves focus to the selected view button, the next control of the header. *Superseded: the order is view
+  buttons, Close Explorer, filter, and the handover happens at 960px
+  ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)).*
 - **Removed.** The Views button (`ExplorerViewsButton.vue`), the `railOpen` state and everything that served it:
   folding on Escape, focus out, route change, widening past 959px and turning the preview off; the `inert` toggle on
   the covered controls; the Tab wrap inside the rail; the scrim; and the drawer's labeled 64 x 56px buttons, 11px
@@ -69,6 +75,9 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
 - The drawer's rail needs 245px of height, and 237px below 400px of viewport height, where the divider keeps 4px
   above and below. That fits a 1280x1024 screen at 400% zoom (320x256). On a 1920x1080 screen at 500% zoom
   (384x216) the rail scrolls, as the desktop rail does below 358px, and a focused button scrolls into view.
+  *Superseded: with Close Explorer the drawer's rail needs 302px, and 294px below 400px of height. At 320x256 the
+  five views still fit, and the rail scrolls to reach Close Explorer
+  ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)).*
 - Removing the preview also deletes `ApiLocalNav.vue` with its alias in `config.mts`, `ExplorerViewName.vue` with
   its slot in `index.ts`, and `glyph-compass`.
 - `ApiLocalNav.vue` copies VitePress 1.6's `VPLocalNav.vue`. A VitePress upgrade that changes that component needs

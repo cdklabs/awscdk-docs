@@ -542,7 +542,7 @@ test.describe('explorer related view below 960px', () => {
     await openDrawer(page);
     await expect(page.locator('.explorer-view-name')).toHaveText('Related');
     await expect(rail(page)).toBeVisible();
-    const buttons = rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)');
+    const buttons = rail(page).locator('.explorer-rail-button[data-view]');
     expect((await buttons.locator('.explorer-rail-label').allInnerTexts()).map((name) => name.trim())).toEqual([
       'Favorites', 'Services', 'Framework', 'Packages', 'Related',
     ]);
