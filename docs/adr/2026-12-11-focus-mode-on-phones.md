@@ -25,8 +25,8 @@ scrim, and the whole of a 375px window.
 - **The rail stays.** In focus mode below 960px the 48px rail is at the window's left edge from top to bottom while
   the list is closed, with the five view buttons in the drawer's order and no collapse toggle. The page, the "On
   this page" bar and the Focus mode strip start at x = 48, as they do beside the collapsed list from 960px. In
-  forced colors the rail is wider by its scrollbar gutter, and the page's own padding is too small below 768px to
-  take that up, so there they start at x = 64, the width the drawer's list allows the rail.
+  forced colors the rail is wider by its scrollbar gutter. The local bar's button would lie under it, and below
+  768px the title's permalink too, so there they start at x = 64, the width the drawer's list allows the rail.
 - **From 600px the list is a column.** Shown, it sits beside the rail in the 368px sidebar and the page starts at
   x = 368. It is the collapsed state of the desktop list (`data-explorer-collapsed`) that shows and hides it, and as
   from 960px nothing of it is stored in focus mode. The local bar's Explorer button shows and hides the column and

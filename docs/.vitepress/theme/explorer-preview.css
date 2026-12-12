@@ -518,9 +518,10 @@ html[data-explorer-preview="on"] .favorites-empty {
     padding-left: 48px;
   }
 
-  /* In forced colors the rail grows by its scrollbar gutter (see `.ExplorerRail` above), and below 768px the page's
-     own padding is too small to take that up: the local bar's button and the title's permalink would lie under the
-     rail. The page and the bar start 64px in, the width the drawer's list allows the rail there. */
+  /* In forced colors the rail grows by its scrollbar gutter (see `.ExplorerRail` above). The local bar's button
+     starts at the bar's padding edge and would lie under the rail, and below 768px so would the title's permalink,
+     in the page's 24px of padding. The page and the bar start 64px in, the width the drawer's list allows the rail
+     there. */
   @media (forced-colors: active) {
     html[data-focus-mode="on"][data-explorer-preview="on"] .VPContent.has-sidebar,
     html[data-focus-mode="on"][data-explorer-preview="on"] .VPLocalNav.has-sidebar {
