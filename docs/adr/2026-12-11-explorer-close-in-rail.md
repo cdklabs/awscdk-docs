@@ -4,7 +4,8 @@
 
 Accepted. Supersedes the Close button, Focus and Crossing 600px paragraphs of
 [full-width drawer](./2026-12-05-explorer-drawer-full-width.md) where they place the button and name the control
-focus moves to, and the Close button and Tab order paragraphs and the drawer rail's height in
+focus moves to, its Focus and scrolling paragraph, and the consequence that the button appears or goes at 600px.
+Supersedes the Close button and Tab order paragraphs and the drawer rail's height in
 [one pane for the phone drawer](./2026-12-09-explorer-one-pane-drawer.md). Amends its Names paragraph for one
 button, and for the same button three rules in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md): that
 no tooltip shows below 960px ("Not below 960px"), that the drawer shows no tooltip ("Not announced, not on a

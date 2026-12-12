@@ -4097,7 +4097,9 @@ test.describe('explorer rail on a short viewport', () => {
     { width: 1280, height: 358 },
     { width: 384, height: 237 },
   ]) {
-    test(`at ${viewport.width}x${viewport.height} all five view buttons fit without scrolling`, async ({ page }) => {
+    test(`at ${viewport.width}x${viewport.height} all five view buttons fit in the rail scrolled to its top`, async ({
+      page,
+    }) => {
       await page.setViewportSize(viewport);
       await showRail(page, viewport.width);
       // Opening the drawer focused Close Explorer at the bottom; start from the top.
