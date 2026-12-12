@@ -387,12 +387,15 @@ describe('packagesViewTree', () => {
 
   test('stored folds under a package own rows are kept until those rows load', () => {
     const core = 'aws-cdk-lib\u0000Modules\u0000Core\u0000Types\u0000Classes';
-    const stored = [core, 'constructs\u0000Types\u0000Mixins'];
+    // A fold stored under the old path, before the package's own rows became its `Core` module row.
+    const old = 'aws-cdk-lib\u0000Types\u0000Others';
+    const stored = [core, old, 'constructs\u0000Types\u0000Mixins'];
     const kept = retainedGroupKeys(packagesViewTree(skeleton()), stored);
     expect(stored.every((key) => kept.has(key))).toBe(true);
     // Once loaded, a key that no longer exists is pruned.
     const loadedKept = retainedGroupKeys(packagesViewTree(loaded(...ALL)), stored);
     expect(loadedKept.has(core)).toBe(true);
+    expect(loadedKept.has(old)).toBe(false);
     expect(loadedKept.has('constructs\u0000Types\u0000Mixins')).toBe(false);
   });
 

@@ -217,7 +217,7 @@ test('Try again under a folded package heading unfolds it before the list loads'
   const lib = list(page).locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
   const toggle = lib.locator('.api-sidebar-package-title > .api-sidebar-heading-toggle');
   const retry = lib.getByRole('button', { name: 'Try again' });
-  // The package's own rows are fetched once its heading is in view.
+  // The package's own rows are fetched once the loading line under its heading is in view.
   await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
   await expect(retry).toBeVisible();
   await toggle.click();

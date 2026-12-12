@@ -42,7 +42,8 @@ further right than the same rows elsewhere.
   stay as they were: enums, structs and interfaces are helpers.
 - **Packages: `Core`.** The `aws-cdk-lib` heading holds `Overview` and `Modules`; the first module row is `Core`, in
   the module row style, holding the root module's `Constructs` and `Types` and counting as the module does. The
-  heading still fetches the root module's chunk when its place comes into view, so the Overview row loads as before.
+  loading line under the heading still fetches the root module's chunk once it is in view, as in the Packages view,
+  so the Overview row loads as before.
   While filtering, the root module's rows stay directly under the heading.
 - **Framework: `Core` in `Modules`.** `Core` is the first row of the `Modules` part, and the part counts it.
 - **`constructs.IMixin` is an interface.** `buildMixinIndex` skips the marker interfaces, so the page badge, the
@@ -55,6 +56,8 @@ further right than the same rows elsewhere.
 - Stored folds keyed by the old paths (`aws-cdk-lib` › `Types` › `Others`, `AWS CDK Library` › `Core`) no longer match
   a group. They are pruned on a load whose start-up has the owning root chunk (`aws-cdk-lib`); until then the
   unloaded-section and own-rows rules keep them, as they keep any key under an unloaded section.
+- On `constructs.IMixin`, `Shims.asMixin` moves from the `returned-by` row to `obtainable-from`, as on any interface
+  page, so a link to `#returned-by` there lands at the top of the page.
 - With default filter settings, `constructs.IMixin` no longer appears in the Framework and Packages lists: as an
   interface it is a helper type, so it shows only with Show helper types on, or as the current page's row.
 - Status lines under a library or package heading start 20px in (its 4px padding and the 16px caret), under the
