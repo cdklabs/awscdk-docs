@@ -51,7 +51,7 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   heading row, which leaves it the same 52px.
 - **Tab order.** The rail renders inside the pinned `.sidebar-header`, after the close button. It is
   `position: fixed`, so its place in the DOM sets only the tab order: close button, view buttons, filter. On desktop,
-  where the close button has no box, the order is unchanged. Widening past 599px while the close button has
+  where the close button has no box, the order is unchanged. Widening to 600px while the close button has
   focus moves focus to the selected view button, the next control of the header.
 - **Removed.** The Views button (`ExplorerViewsButton.vue`), the `railOpen` state and everything that served it:
   folding on Escape, focus out, route change, widening past 959px and turning the preview off; the `inert` toggle on

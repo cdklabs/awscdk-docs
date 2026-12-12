@@ -936,32 +936,42 @@ test.describe('focus mode below 960px: Enter in the filter', () => {
 });
 
 // A zoomed browser window can be a fraction of a pixel wide, and a test viewport is set in whole pixels. So the page
-// runs in a frame under CSS zoom, whose own window is the frame's width: 599.5px at zoom 2. A pointer does not land
-// where it aims under that zoom, so the tests press Enter on each control.
+// runs in a frame under CSS zoom, whose own window is the frame's width: 599.5px or 959.5px at zoom 2. A pointer does
+// not land where it aims under that zoom, so the tests use the keyboard on each control.
+async function openInFrame(page: Page, width: number): Promise<Frame> {
+  await open(page, 1280);
+  await page.evaluate(
+    ([path, frameWidth]) => {
+      const frame = document.createElement('iframe');
+      frame.title = 'Zoomed window';
+      frame.src = new URL(path as string, window.location.origin).href;
+      frame.style.cssText = `display:block;border:0;max-width:none;zoom:2;width:${frameWidth}px;height:600px`;
+      document.body.replaceChildren(frame);
+    },
+    [QUEUE_PAGE, width] as const,
+  );
+  const frame = (await (await page.locator('iframe').elementHandle())!.contentFrame())!;
+  await frame.locator('.copy-markdown[data-ready]').waitFor();
+  return frame;
+}
+
+// The frame's window is between two whole pixels when it matches neither the query that ends at the lower one nor
+// the query that starts at the upper one.
+async function expectBetween(frame: Frame, lower: number, upper: number) {
+  expect(
+    await frame.evaluate(
+      ([below, above]) => [window.matchMedia(below).matches, window.matchMedia(above).matches],
+      [`(max-width: ${lower}px)`, `(min-width: ${upper}px)`],
+    ),
+  ).toEqual([false, false]);
+}
+
 test.describe('a window 599.5px wide gets the full-width drawer', () => {
   const WIDTH = 599.5;
 
-  async function openInFrame(page: Page): Promise<Frame> {
-    await open(page, 1280);
-    await page.evaluate(
-      ([path, width]) => {
-        const frame = document.createElement('iframe');
-        frame.title = 'Zoomed window';
-        frame.src = new URL(path as string, window.location.origin).href;
-        frame.style.cssText = `display:block;border:0;max-width:none;zoom:2;width:${width}px;height:600px`;
-        document.body.replaceChildren(frame);
-      },
-      [QUEUE_PAGE, WIDTH] as const,
-    );
-    const frame = (await (await page.locator('iframe').elementHandle())!.contentFrame())!;
-    await frame.locator('.copy-markdown[data-ready]').waitFor();
-    // The frame's window is between the two whole pixels: neither `max-width: 599px` nor `min-width: 600px`.
-    expect(
-      await frame.evaluate(() => [
-        window.matchMedia('(max-width: 599px)').matches,
-        window.matchMedia('(min-width: 600px)').matches,
-      ]),
-    ).toEqual([false, false]);
+  async function openBetween(page: Page): Promise<Frame> {
+    const frame = await openInFrame(page, WIDTH);
+    await expectBetween(frame, 599, 600);
     return frame;
   }
 
@@ -986,7 +996,7 @@ test.describe('a window 599.5px wide gets the full-width drawer', () => {
   }
 
   test('in focus mode the Explorer button opens the drawer over the window, with its close button', async ({ page }) => {
-    const frame = await openInFrame(page);
+    const frame = await openBetween(page);
     await frame.getByRole('switch', { name: 'Focus mode' }).locator('visible=true').press('Enter');
     await expect(frame.locator('html')).toHaveAttribute('data-focus-mode', 'on');
     await frame.locator('.VPLocalNav .menu').press('Enter');
@@ -995,8 +1005,25 @@ test.describe('a window 599.5px wide gets the full-width drawer', () => {
   });
 
   test('with focus mode off the Menu button opens the drawer over the window, with its close button', async ({ page }) => {
-    const frame = await openInFrame(page);
+    const frame = await openBetween(page);
     await frame.locator('.VPLocalNav .menu').press('Enter');
     await expectFullWidthDrawer(frame);
+  });
+});
+
+// Between 959px and 960px the CSS shows a rail tooltip under neither of its two queries, so the rail opens none.
+test.describe('a window 959.5px wide shows no rail tooltip', () => {
+  test('keyboard focus on a rail button of the open drawer opens no tooltip', async ({ page }) => {
+    const frame = await openInFrame(page, 959.5);
+    await expectBetween(frame, 959, 960);
+    await frame.locator('.VPLocalNav .menu').press('Enter');
+    await expect(frame.locator('.VPSidebar.open')).toBeVisible();
+    const services = frame.locator('.ExplorerRail button[data-view="services"]');
+    await services.focus();
+    await services.press('Tab');
+    await expect(frame.locator('.ExplorerRail button[data-view="framework"]')).toBeFocused();
+    // Past the tick the rail waits before it reads whether it shows tooltips.
+    await page.waitForTimeout(200);
+    await expect(frame.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
   });
 });

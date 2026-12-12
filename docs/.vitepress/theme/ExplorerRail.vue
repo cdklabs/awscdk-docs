@@ -28,6 +28,10 @@ const enabled = computed(
   () => mounted.value && explorerPreview.value === "on" && route.path.includes(API_ROOT),
 );
 
+// The two queries the CSS shows a rail tooltip under (explorer-preview.css). A zoomed window between 959px and
+// 960px wide matches neither.
+const wideQuery =
+  typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia("(min-width: 960px)");
 const narrowQuery =
   typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia("(max-width: 959px)");
 
@@ -83,8 +87,9 @@ const hoverable =
     ? undefined
     : window.matchMedia("(hover: hover) and (pointer: fine)");
 
+// Where the CSS shows an open tooltip: from 960px, and up to 959px in focus mode while the drawer is not open.
 function showsTips(): boolean {
-  return narrowQuery?.matches === false || (focusMode.value && !isDrawerOpen());
+  return wideQuery?.matches === true || (narrowQuery?.matches === true && focusMode.value && !isDrawerOpen());
 }
 
 // A browser without the Popover API has no tooltip to show or hide: the CSS keeps the element hidden there.
