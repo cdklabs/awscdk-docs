@@ -34,7 +34,8 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   press leaves the stored collapsed setting of the desktop list column untouched, and the selected button carries no
   `aria-expanded`. In focus mode from 600px the list is a column, not the drawer, and the rail works there as it
   does from 960px. Below 600px in focus mode a rail button opens the drawer, so the selected one says through
-  `aria-expanded` whether the drawer is open ([focus mode below 960px](./2026-12-11-focus-mode-on-phones.md)).
+  `aria-expanded` whether the drawer is open, and a press on it closes the open drawer
+  ([focus mode below 960px](./2026-12-11-focus-mode-on-phones.md)).
 - **Names.** Each button keeps its name as its accessible name, clipped to one pixel, as on desktop. Hover tooltips
   keep their rule (from 960px only). In focus mode the closed drawer's rail shows them too
   ([focus mode below 960px](./2026-12-11-focus-mode-on-phones.md)). A touch screen cannot hover, so a 44px row at

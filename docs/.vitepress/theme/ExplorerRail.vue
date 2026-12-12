@@ -9,7 +9,7 @@
 import { useRoute } from "vitepress";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
-import { drawerOpen, isDrawerOpen, openDrawer } from "./explorer-drawer";
+import { closeDrawer, drawerOpen, isDrawerOpen, openDrawer } from "./explorer-drawer";
 import { initExplorerListMode, listIsColumn } from "./explorer-list-mode";
 import {
   EXPLORER_VIEWS,
@@ -54,7 +54,13 @@ function pick(view: ExplorerView): void {
     }
   } else if (focusMode.value) {
     // Below 600px in focus mode the rail stays beside the page while the drawer is closed: a press opens the drawer
-    // on that view. An open drawer only switches its list.
+    // on that view. In the open drawer a press on another view switches the list. A press on the selected view
+    // closes the drawer, as it collapses the column: the button says `aria-expanded`, so it has to act on it. Focus
+    // stays on the button, which the rail keeps in view.
+    if (drawerOpen.value && view === explorerView.value) {
+      closeDrawer();
+      return;
+    }
     openDrawer();
   }
   setExplorerView(view);

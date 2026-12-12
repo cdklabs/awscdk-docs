@@ -304,13 +304,17 @@ test.describe('focus mode below 600px: the list is the drawer that covers the wi
     await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveText('Packages');
   });
 
-  test('at 375px the selected rail button says whether the drawer is open, and only in focus mode', async ({ page }) => {
+  test('at 375px the selected rail button opens and closes the drawer and says which, and only in focus mode', async ({
+    page,
+  }) => {
     await open(page, 375);
-    // Outside focus mode the rail is inside the drawer and has no part in opening it.
+    // Outside focus mode the rail is inside the drawer and has no part in opening or closing it.
     await explorerButton(page).click();
     await expect(page.locator('.VPSidebar.open')).toBeVisible();
     await expect(railButton(page, 'services')).toHaveAttribute('aria-pressed', 'true');
     await expect(railButton(page, 'services')).not.toHaveAttribute('aria-expanded');
+    await railButton(page, 'services').click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
     await turnOn(page);
@@ -320,6 +324,16 @@ test.describe('focus mode below 600px: the list is the drawer that covers the wi
     await expect(page.locator('.VPSidebar.open')).toBeVisible();
     await expect(railButton(page, 'services')).toHaveAttribute('aria-expanded', 'true');
     await expect(railButton(page, 'packages')).not.toHaveAttribute('aria-expanded');
+    // In the open drawer a press on the selected view closes it, as it collapses the column from 600px.
+    await railButton(page, 'services').click();
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expect(page.locator('.VPBackdrop')).toHaveCount(0);
+    await expect(railButton(page, 'services')).toBeFocused();
+    await expect(railButton(page, 'services')).toHaveAttribute('aria-expanded', 'false');
+    await expectRailBesidePage(page);
+    // Opened again, Escape closes it and returns focus to the button.
+    await railButton(page, 'services').click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
     await expect(railButton(page, 'services')).toBeFocused();
@@ -444,6 +458,10 @@ test.describe('focus mode below 960px: turning it off and changing the width', (
     await expect(page).toHaveURL(new RegExp(`${SKILLS_PAGE.replace(/\./g, '\\.')}$`));
     await expect(html(page)).toHaveAttribute('data-focus-mode', 'on');
     await expect(sidebar(page)).toHaveCount(0);
+    // The navigation left focus on the skip link's target, which counts as the page, and narrowing with focus on the
+    // page opens no drawer on any page. With focus on nothing the list is carried into the drawer.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
     await page.setViewportSize({ width: 375, height: HEIGHT });
     // The list's state follows the width as on any page; there is no drawer here to open for it.
     await expect(html(page)).toHaveAttribute('data-explorer-collapsed', 'on');

@@ -5,9 +5,9 @@
 Accepted. Amends, for focus mode only, the Explorer paragraph and the out-of-scope line of
 [Focus mode](./2026-12-08-focus-mode.md), the closed drawer, Switching, Names and Explorer button paragraphs of
 [one pane for the phone drawer](./2026-12-09-explorer-one-pane-drawer.md), and the "desktop only" scope of the
-collapsed layout and of the selected view button's `aria-expanded` in
-[collapse the list column](./2026-12-05-explorer-collapse-list-column.md). Amends the "Not below 960px" and "Not
-announced, not on a tap" bullets and the Rejected bullet of
+collapsed layout, of the selected view button's `aria-expanded` and of the ignored Undo shortcut ("While
+collapsed") in [collapse the list column](./2026-12-05-explorer-collapse-list-column.md). Amends the "Not below
+960px" and "Not announced, not on a tap" bullets and the Rejected bullet of
 [icons-only rail](./2026-12-07-explorer-icons-only-rail.md), which keep rail tooltips to 960px and wider, and the
 Enter-to-jump paragraph of [search and filter](./2026-10-15-search-and-filter.md), which returns focus to the
 filter only from 960px.
@@ -41,8 +41,9 @@ scrim, and the whole of a 375px window.
   button, Escape or a link in the list returns to the page with the rail. A rail view button pressed while the
   drawer is closed opens it on that view, and Escape then returns focus to that button. The rail has a part in
   showing the list here, so the selected view button says through `aria-expanded` whether the drawer is open, and a
-  screen reader hears the list closed on the button focus returns to. In the open drawer a press on a view only
-  switches the list, as outside focus mode: the close button and Escape close it.
+  screen reader hears the list closed on the button focus returns to. In the open drawer a press on another view
+  switches the list, and a press on the selected view closes the drawer, as it collapses the column from 600px: a
+  button that says "expanded" has to close what it opened. Focus stays on that button, beside the page.
 - **Opening the drawer from the rail.** VitePress keeps the drawer's open state in a ref of its Layout that nothing
   exports. `ApiLocalNav.vue` holds the event the Layout opens the drawer on and registers it in
   `explorer-drawer.ts`, where the rail calls it. A press on the backdrop closes the drawer without moving focus.
