@@ -6,7 +6,8 @@ Accepted. Amends, for focus mode only, the Explorer paragraph and the out-of-sco
 [Focus mode](./2026-12-08-focus-mode.md), the closed drawer, Switching, Names and Explorer button paragraphs of
 [one pane for the phone drawer](./2026-12-09-explorer-one-pane-drawer.md), and the "desktop only" scope of the
 collapsed layout, of the selected view button's `aria-expanded` and of the ignored Undo shortcut ("While
-collapsed") in [collapse the list column](./2026-12-05-explorer-collapse-list-column.md). Amends the "Not below
+collapsed") in [collapse the list column](./2026-12-05-explorer-collapse-list-column.md), with its Phones bullet
+and its out-of-scope line on collapsing by viewport width. Amends the "Not below
 960px" and "Not announced, not on a tap" bullets and the Rejected bullet of
 [icons-only rail](./2026-12-07-explorer-icons-only-rail.md), which keep rail tooltips to 960px and wider, and the
 Enter-to-jump paragraph of [search and filter](./2026-10-15-search-and-filter.md), which returns focus to the
