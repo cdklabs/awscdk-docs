@@ -6,18 +6,18 @@
 // VitePress upgrade that changes VPLocalNav.vue needs the same change here (test/api-local-nav.test.ts).
 import { useWindowScroll } from '@vueuse/core'
 import { onContentUpdated, useData, useRoute } from 'vitepress'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useLocalNav } from 'vitepress/dist/client/theme-default/composables/local-nav.js'
 import { getHeaders } from 'vitepress/dist/client/theme-default/composables/outline.js'
 import { useSidebar } from 'vitepress/dist/client/theme-default/composables/sidebar.js'
 import VPLocalNavOutlineDropdown from 'vitepress/dist/client/theme-default/components/VPLocalNavOutlineDropdown.vue'
 import { API_ROOT } from '../../../src/site-routes'
-import { registerDrawerOpener } from './explorer-drawer'
+import { registerDrawerOpener, setDrawerOpen } from './explorer-drawer'
 import { initExplorerListMode, listIsColumn } from './explorer-list-mode'
 import { explorerCollapsed, explorerPreview, setExplorerCollapsed } from './explorer-preview'
 import { focusMode } from './focus-mode'
 
-defineProps<{
+const props = defineProps<{
   open: boolean
 }>()
 
@@ -48,7 +48,13 @@ function onMenu(): void {
   else emit('open-menu')
 }
 
-onBeforeUnmount(() => registerDrawerOpener(undefined))
+// The rail says whether the drawer is open too (ExplorerRail.vue), and only this component is told.
+watch(() => props.open, setDrawerOpen, { immediate: true })
+
+onBeforeUnmount(() => {
+  registerDrawerOpener(undefined)
+  setDrawerOpen(false)
+})
 
 onMounted(() => {
   mounted.value = true

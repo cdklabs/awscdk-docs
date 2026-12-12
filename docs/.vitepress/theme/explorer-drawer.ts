@@ -2,11 +2,23 @@
 // reaches it through the two controls the Layout wires to that ref: the local bar's button, which opens it, and the
 // backdrop, which closes it.
 
+import { ref } from 'vue';
+
 let opener: (() => void) | undefined;
 
 /** The local bar (ApiLocalNav.vue) owns the event that opens the drawer and registers it here while it is mounted. */
 export function registerDrawerOpener(open: (() => void) | undefined): void {
   opener = open;
+}
+
+/**
+ * Whether the Layout holds the drawer open, for templates that say so. The local bar receives that state as its
+ * `open` prop and publishes it here. SSR-safe default (closed).
+ */
+export const drawerOpen = ref(false);
+
+export function setDrawerOpen(open: boolean): void {
+  drawerOpen.value = open;
 }
 
 export function isDrawerOpen(): boolean {

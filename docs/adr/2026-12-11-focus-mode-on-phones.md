@@ -39,7 +39,10 @@ scrim, and the whole of a 375px window.
   button, or a rail view button, opens the drawer, which covers the window beside the rail as it does outside focus
   mode: full width, the close button in the first row, focus on the close button and the page `inert`. The close
   button, Escape or a link in the list returns to the page with the rail. A rail view button pressed while the
-  drawer is closed opens it on that view, and Escape then returns focus to that button.
+  drawer is closed opens it on that view, and Escape then returns focus to that button. The rail has a part in
+  showing the list here, so the selected view button says through `aria-expanded` whether the drawer is open, and a
+  screen reader hears the list closed on the button focus returns to. In the open drawer a press on a view only
+  switches the list, as outside focus mode: the close button and Escape close it.
 - **Opening the drawer from the rail.** VitePress keeps the drawer's open state in a ref of its Layout that nothing
   exports. `ApiLocalNav.vue` holds the event the Layout opens the drawer on and registers it in
   `explorer-drawer.ts`, where the rail calls it. A press on the backdrop closes the drawer without moving focus.

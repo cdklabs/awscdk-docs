@@ -9,7 +9,7 @@
 import { useRoute } from "vitepress";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
-import { isDrawerOpen, openDrawer } from "./explorer-drawer";
+import { drawerOpen, isDrawerOpen, openDrawer } from "./explorer-drawer";
 import { initExplorerListMode, listIsColumn } from "./explorer-list-mode";
 import {
   EXPLORER_VIEWS,
@@ -30,6 +30,14 @@ const enabled = computed(
 
 const narrowQuery =
   typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia("(max-width: 959px)");
+
+// What the selected view button says through `aria-expanded`: whether the list is shown, wherever the rail has a
+// part in showing it. That is the column, and in focus mode below 600px the drawer, which a press on a rail button
+// opens. Outside focus mode the rail is inside the drawer and has no such part, so the button carries no state.
+const listShown = computed(() => {
+  if (listIsColumn.value) return explorerCollapsed.value === "off";
+  return focusMode.value ? drawerOpen.value : undefined;
+});
 
 function pick(view: ExplorerView): void {
   // Where the list is a column (the desktop rail, and from 600px in focus mode), pressing a view while the list is
@@ -155,7 +163,7 @@ onBeforeUnmount(() => {
           class="explorer-rail-button"
           :class="{ selected: explorerView === view.value }"
           :aria-pressed="explorerView === view.value"
-          :aria-expanded="explorerView === view.value && listIsColumn ? explorerCollapsed === 'off' : undefined"
+          :aria-expanded="explorerView === view.value ? listShown : undefined"
           :data-view="view.value"
           @click="pick(view.value)"
           @pointerenter="onButtonEnter"

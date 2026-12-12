@@ -304,6 +304,28 @@ test.describe('focus mode below 600px: the list is the drawer that covers the wi
     await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveText('Packages');
   });
 
+  test('at 375px the selected rail button says whether the drawer is open, and only in focus mode', async ({ page }) => {
+    await open(page, 375);
+    // Outside focus mode the rail is inside the drawer and has no part in opening it.
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await expect(railButton(page, 'services')).toHaveAttribute('aria-pressed', 'true');
+    await expect(railButton(page, 'services')).not.toHaveAttribute('aria-expanded');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await turnOn(page);
+    await expect(railButton(page, 'services')).toHaveAttribute('aria-expanded', 'false');
+    await expect(railButton(page, 'packages')).not.toHaveAttribute('aria-expanded');
+    await railButton(page, 'services').click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await expect(railButton(page, 'services')).toHaveAttribute('aria-expanded', 'true');
+    await expect(railButton(page, 'packages')).not.toHaveAttribute('aria-expanded');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await expect(railButton(page, 'services')).toBeFocused();
+    await expect(railButton(page, 'services')).toHaveAttribute('aria-expanded', 'false');
+  });
+
   test('at 375px a link in the list keeps focus mode on and returns to the page; a reload turns it off', async ({ page }) => {
     await open(page, 375);
     await turnOn(page);
