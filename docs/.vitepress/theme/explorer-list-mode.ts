@@ -19,6 +19,7 @@ export const PHONE = 'not all and (min-width: 600px)';
 
 const desktop = ref(true);
 const focusColumn = ref(false);
+const phoneWidth = ref(false);
 
 /**
  * Whether the list is a column beside the page: from 960px, or with the Explorer preview on in focus mode from 600px.
@@ -26,6 +27,15 @@ const focusColumn = ref(false);
  */
 export const listIsColumn = computed(
   () => desktop.value || (focusMode.value && explorerPreview.value === 'on' && focusColumn.value),
+);
+
+/**
+ * Whether the list is the drawer that the rail opens and closes: under 600px in focus mode with the Explorer preview
+ * on, where the rail stays beside the page. Between 959px and 960px no focus mode rule of the CSS applies, so there
+ * the list is VitePress's drawer with the rail inside it, as outside focus mode. SSR-safe default: no.
+ */
+export const listIsRailDrawer = computed(
+  () => focusMode.value && explorerPreview.value === 'on' && phoneWidth.value,
 );
 
 // In focus mode a list that is shown stays shown when the window crosses 600px (a phone turned on its side): the
@@ -91,6 +101,7 @@ export function initExplorerListMode(): void {
     desktop.value = wide.matches;
     focusColumn.value = column.matches;
     const isPhone = phone.matches;
+    phoneWidth.value = isPhone;
     if (isPhone === wasPhone) return;
     wasPhone = isPhone;
     carryListAcross(isPhone);

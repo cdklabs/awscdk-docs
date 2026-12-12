@@ -1027,3 +1027,24 @@ test.describe('a window 959.5px wide shows no rail tooltip', () => {
     await expect(frame.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
   });
 });
+
+// Between 959px and 960px no focus mode rule of the CSS applies, so the list is the drawer with the rail inside it,
+// as outside focus mode: the selected rail button has no part in opening or closing it.
+test.describe('a window 959.5px wide in focus mode keeps the plain drawer', () => {
+  test('the selected rail button of the open drawer carries no aria-expanded and does not close the drawer', async ({
+    page,
+  }) => {
+    const frame = await openInFrame(page, 959.5);
+    await expectBetween(frame, 959, 960);
+    await frame.getByRole('switch', { name: 'Focus mode' }).locator('visible=true').press('Enter');
+    await expect(frame.locator('html')).toHaveAttribute('data-focus-mode', 'on');
+    await frame.locator('.VPLocalNav .menu').press('Enter');
+    await expect(frame.locator('.VPSidebar.open')).toBeVisible();
+    const services = frame.locator('.ExplorerRail button[data-view="services"]');
+    await expect(services).toHaveAttribute('aria-pressed', 'true');
+    await expect(services).not.toHaveAttribute('aria-expanded');
+    await services.press('Enter');
+    await expect(frame.locator('.VPSidebar.open')).toBeVisible();
+    await expect(services).not.toHaveAttribute('aria-expanded');
+  });
+});

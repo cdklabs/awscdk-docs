@@ -10,7 +10,7 @@ import { useRoute } from "vitepress";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
 import { closeDrawer, drawerOpen, isDrawerOpen, openDrawer } from "./explorer-drawer";
-import { initExplorerListMode, listIsColumn } from "./explorer-list-mode";
+import { initExplorerListMode, listIsColumn, listIsRailDrawer } from "./explorer-list-mode";
 import {
   EXPLORER_VIEWS,
   explorerCollapsed,
@@ -37,10 +37,11 @@ const narrowQuery =
 
 // What the selected view button says through `aria-expanded`: whether the list is shown, wherever the rail has a
 // part in showing it. That is the column, and in focus mode below 600px the drawer, which a press on a rail button
-// opens. Outside focus mode the rail is inside the drawer and has no such part, so the button carries no state.
+// opens. Elsewhere the rail is inside the drawer and has no such part, so the button carries no state: outside
+// focus mode, and in a zoomed window between 959px and 960px wide, where no focus mode rule of the CSS applies.
 const listShown = computed(() => {
   if (listIsColumn.value) return explorerCollapsed.value === "off";
-  return focusMode.value ? drawerOpen.value : undefined;
+  return listIsRailDrawer.value ? drawerOpen.value : undefined;
 });
 
 function pick(view: ExplorerView): void {
@@ -56,7 +57,7 @@ function pick(view: ExplorerView): void {
       setExplorerCollapsed("on");
       return;
     }
-  } else if (focusMode.value) {
+  } else if (listIsRailDrawer.value) {
     // Below 600px in focus mode the rail stays beside the page while the drawer is closed: a press opens the drawer
     // on that view. In the open drawer a press on another view switches the list. A press on the selected view
     // closes the drawer, as it collapses the column: the button says `aria-expanded`, so it has to act on it. Focus
