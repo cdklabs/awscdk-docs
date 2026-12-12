@@ -3,9 +3,11 @@
 // drawer below that, with the views of `EXPLORER_VIEWS` (Favorites, then a divider, then Services, Framework,
 // Packages and Related) and, at the bottom, a toggle that collapses the list column to the rail (it is not a view
 // and is not shown below 960px). It renders only while the Explorer preview is on and the page has the API sidebar,
-// and it is a plain disclosure of views, not a tablist: each view is a <button> with aria-pressed. Below 960px the
-// rail and the list share the drawer: a press on a view switches the list beside it, and the drawer stays open.
-// Focus mode keeps the rail beside the page below 960px too (explorer-list-mode.ts).
+// and it is a plain disclosure of views, not a tablist: each view is a <button> with aria-pressed. Outside focus mode
+// below 960px the rail and the list share the drawer: a press on a view switches the list beside it, and the drawer
+// stays open. In focus mode the rail stays beside the page instead (explorer-list-mode.ts): from 600px the list is a
+// column the rail shows and hides as from 960px, and below 600px a press opens the drawer, a press on another view
+// in the open drawer switches the list, and a press on the selected view closes it.
 import { useRoute } from "vitepress";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";

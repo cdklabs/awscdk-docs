@@ -454,9 +454,10 @@ html[data-explorer-preview="on"] .favorites-empty {
   transform: translateY(-50%) rotate(45deg);
 }
 
-/* Collapsed (desktop only): the sidebar keeps its box, so the list's scroll position survives, and
-   `visibility: hidden` takes the list column out of the tab order and the accessibility tree. The rail lives in
-   the sidebar and shows itself again. The page starts at the rail's right edge. */
+/* Collapsed from 960px (in focus mode also from 600px, see the block further down): the sidebar keeps its box, so
+   the list's scroll position survives, and `visibility: hidden` takes the list column out of the tab order and the
+   accessibility tree. The rail lives in the sidebar and shows itself again. The page starts at the rail's right
+   edge. */
 @media (min-width: 960px) {
   html[data-explorer-preview="on"][data-explorer-collapsed="on"] .VPSidebar {
     visibility: hidden;
