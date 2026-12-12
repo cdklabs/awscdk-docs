@@ -9,15 +9,21 @@ import { closeDrawer, isDrawerOpen, openDrawer } from './explorer-drawer';
 import { explorerCollapsed, explorerPreview, setExplorerCollapsed } from './explorer-preview';
 import { focusMode } from './focus-mode';
 
-const below960 = ref(false);
-const below600 = ref(false);
+// The two widths at which the CSS lays the list out as a column, each read through the CSS's own query, so the
+// script and the styles cannot disagree at a width between two whole pixels (a zoomed window): VitePress's desktop
+// layout, and the focus mode column of explorer-preview.css.
+const DESKTOP = '(min-width: 960px)';
+const FOCUS_COLUMN = '(min-width: 600px) and (max-width: 959px)';
+
+const desktop = ref(true);
+const focusColumn = ref(false);
 
 /**
  * Whether the list is a column beside the page: from 960px, or with the Explorer preview on in focus mode from 600px.
  * With the preview off, focus mode leaves the drawer below 960px as it is. SSR-safe default: the desktop layout.
  */
 export const listIsColumn = computed(
-  () => !below960.value || (focusMode.value && explorerPreview.value === 'on' && !below600.value),
+  () => desktop.value || (focusMode.value && explorerPreview.value === 'on' && focusColumn.value),
 );
 
 // In focus mode a list that is shown stays shown when the window crosses 600px (a phone turned on its side): the
@@ -69,17 +75,25 @@ let initialized = false;
 export function initExplorerListMode(): void {
   if (initialized || typeof window === 'undefined' || !window.matchMedia) return;
   initialized = true;
-  const narrow = window.matchMedia('(max-width: 959px)');
-  // A zoomed window can be a fraction of a pixel wide. The column's CSS starts at `min-width: 600px`, so everything
-  // under that counts as the phone here and in the CSS's drawer block: at 599.5px the list is the drawer in both.
+  const wide = window.matchMedia(DESKTOP);
+  const column = window.matchMedia(FOCUS_COLUMN);
+  // Everything under the column's `min-width: 600px` counts as the phone, here and in the CSS's drawer block: at
+  // 599.5px the list is the drawer in both.
   const phone = window.matchMedia('(max-width: 599.98px)');
-  below960.value = narrow.matches;
-  below600.value = phone.matches;
-  narrow.addEventListener('change', (event) => {
-    below960.value = event.matches;
-  });
-  phone.addEventListener('change', (event) => {
-    below600.value = event.matches;
-    carryListAcross(event.matches);
-  });
+  let wasPhone = phone.matches;
+  // One step for all three queries. A crossing of 600px changes two of them, and their listeners run one after the
+  // other with the watchers of `listIsColumn` in between: a column that is still collapsed, as the drawer's list
+  // was, would end Reorder mode before the list is carried across. Whichever listener runs first does it all.
+  const sync = (): void => {
+    desktop.value = wide.matches;
+    focusColumn.value = column.matches;
+    const isPhone = phone.matches;
+    if (isPhone === wasPhone) return;
+    wasPhone = isPhone;
+    carryListAcross(isPhone);
+  };
+  sync();
+  wide.addEventListener('change', sync);
+  column.addEventListener('change', sync);
+  phone.addEventListener('change', sync);
 }

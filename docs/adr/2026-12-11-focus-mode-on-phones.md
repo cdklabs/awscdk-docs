@@ -81,9 +81,11 @@ scrim, and the whole of a 375px window.
 - **One rule for the layout.** `explorer-list-mode.ts` says whether the list is a column: from 960px, or with the
   Explorer preview on in focus mode from 600px. The rail, the local bar's button, the filter's refocus after Enter
   and the Favorites view's Undo shortcut and Reorder mode read that one value. With the preview off, focus mode
-  leaves the drawer below 960px as it is, and the value says so. A zoomed window can be a fraction of a pixel wide:
-  the script and the CSS both count everything under 600px as the phone (`max-width: 599.98px` against the column's
-  `min-width: 600px`), so no width falls between the drawer and the column.
+  leaves the drawer below 960px as it is, and the value says so. A zoomed window can be a fraction of a pixel wide,
+  so the script reads the very queries the CSS uses: `min-width: 960px` for the desktop column, and `min-width:
+  600px` with `max-width: 959px` for the focus mode column. The drawer's side of 600px ends at `max-width:
+  599.98px` in both. So the script never calls the list a column where the CSS shows the drawer. Between 959px and
+  960px neither column applies and the list is the drawer, as it is there outside focus mode.
 - **Member rows beside the list.** With the list shown the text is 184px wide at 600px and stays under 244px up to
   659px, narrower than on a phone. The phone layout of the member rows keys on the window and stops at 641px, so
   beside the shown column the rows take it at every width up to 959px: each line stacks and its language spellings
