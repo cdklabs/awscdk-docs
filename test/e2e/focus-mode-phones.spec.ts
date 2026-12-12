@@ -737,6 +737,37 @@ test.describe('focus mode below 960px: Reorder mode in Favorites ends when the l
     await expect(page.locator('.VPSidebar.open')).toBeVisible();
     await expectReorderOff(page);
   });
+
+  test('at 768px turning focus mode off with the list column shown ends Reorder mode', async ({ page }) => {
+    await open(page, 768, seeded);
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    await enterReorder(page);
+    await focusSwitch(page).click();
+    await expect(html(page)).not.toHaveAttribute('data-focus-mode', 'on');
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await expectReorderOff(page);
+  });
+
+  // A tablet has no hover, so Reorder mode is offered from 960px too. Turned to portrait with focus mode off, its
+  // list becomes the closed drawer, and the mode is on in the drawer when it opens.
+  test.describe('on a touch screen with focus mode off', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test('narrowing from 1024px to 768px keeps Reorder mode on for the drawer', async ({ page }) => {
+      await open(page, 1024, seeded);
+      await enterReorder(page);
+      await page.setViewportSize({ width: 768, height: HEIGHT });
+      await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+      // Past the moment at which a list hidden in focus mode ends the mode.
+      await page.waitForTimeout(300);
+      await explorerButton(page).click();
+      await expect(page.locator('.VPSidebar.open')).toBeVisible();
+      await expect(reorderBar(page)).toBeVisible();
+    });
+  });
 });
 
 test.describe('focus mode below 960px: Enter in the filter', () => {

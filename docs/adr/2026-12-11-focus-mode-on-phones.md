@@ -58,8 +58,10 @@ scrim, and the whole of a 375px window.
   cover the page the reader is on, take focus and make the page `inert`, so the list closes to the rail and focus
   stays where it is.
 - **Reorder mode in Favorites.** Below 960px hiding the list ends Reorder mode, as closing the drawer always did.
-  Where the list is a column, collapsing it ends the mode, and so does turning focus mode on over an open drawer. A
-  list that only changes form at the 600px crossing stays shown, and the mode stays on.
+  Where the list is a column, collapsing it ends the mode, and so does turning focus mode on over an open drawer, or
+  off while the column is shown: the sidebar goes back to being the closed drawer. A list that only changes form at
+  the 600px crossing stays shown, and the mode stays on. Outside focus mode a window that narrows past 960px keeps
+  the mode: a touch screen turned to portrait finds it on in the drawer.
 - **Turning focus mode on and off.** With the Explorer preview on, turning it on while the drawer is open closes the
   drawer, so no scrim and no scroll lock are left over the new layout. With the preview off the layout below 960px
   does not change, so an open drawer stays open. Turning it off puts the sidebar back as the closed drawer at once,

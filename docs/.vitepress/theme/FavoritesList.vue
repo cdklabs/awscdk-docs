@@ -23,6 +23,7 @@ import { API_ROOT } from "../../../src/site-routes";
 import { apiSidebarAsset, loadApiSidebar, type ApiSidebarNode } from "./api-sidebar";
 import { initExplorerListMode, listIsColumn } from "./explorer-list-mode";
 import { explorerCollapsed, explorerPreview, explorerView } from "./explorer-preview";
+import { focusMode } from "./focus-mode";
 import {
   favoritesStore,
   GROUP_NAME_MAX_LENGTH,
@@ -726,9 +727,10 @@ watch(
  * would otherwise meet a list whose titles are plain text, with nothing on the
  * screen saying why they no longer open. Where the list is the drawer, it is
  * hidden when the drawer closes: this observer. Where it is a column (focus
- * mode from 600px), it is hidden when the column collapses: the watcher below.
- * A list that only changes form when the window crosses 600px stays shown, and
- * the mode stays on.
+ * mode from 600px), it is hidden when the column collapses, and when focus
+ * mode is turned off: the watcher below. A list that only changes form when
+ * the window crosses 600px stays shown, and the mode stays on. Outside focus
+ * mode a window that narrows past 960px keeps the mode for its drawer.
  */
 function watchDrawer(): void {
   const sidebar = document.querySelector(".VPSidebar");
@@ -746,7 +748,7 @@ function watchDrawer(): void {
 
 // Turning focus mode on over an open drawer from 600px lands here too: the list becomes a column and collapses in
 // the same step, before the drawer has lost its `open` class.
-watch([listIsColumn, explorerCollapsed], ([column, collapsed]) => {
+watch([listIsColumn, explorerCollapsed, focusMode], ([column, collapsed], [wasColumn, , wasFocusMode]) => {
   if (!reordering.value || !narrowWidth?.matches) {
     return;
   }
@@ -756,8 +758,14 @@ watch([listIsColumn, explorerCollapsed], ([column, collapsed]) => {
     }
     return;
   }
-  // The column became the drawer (the window narrowed past 600px). A drawer that is opening has its `open` class
-  // a moment later; one that did not open (the reader's focus was on the page) has hidden the list.
+  // Only the focus mode column counts here. A window that narrows past 960px outside focus mode also stops being a
+  // column, and the mode stays on in its drawer: a touch screen turned to portrait has no other way to reorder.
+  if (!wasColumn || !wasFocusMode) {
+    return;
+  }
+  // The focus mode column became the drawer: the window narrowed past 600px, or focus mode was turned off. A drawer
+  // that is opening has its `open` class a moment later; one that did not open (the reader's focus was on the page,
+  // or focus mode is off) has hidden the list.
   setTimeout(() => {
     if (reordering.value && !listIsColumn.value && !document.querySelector(".VPSidebar.open")) {
       reordering.value = false;
