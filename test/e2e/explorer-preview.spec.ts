@@ -1338,6 +1338,12 @@ test.describe('explorer preview on a phone', () => {
     await page.setViewportSize({ width: 375, height: 760 });
     await expect(closeButton(page)).toBeFocused();
     await expect(sidebar).toHaveClass(/\bopen\b/);
+    // The drawer placed that focus, so the button shows no tooltip, though a key press opened the drawer.
+    expect(await closeButton(page).evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
+    // Longer than the 700ms a tooltip waits at most for the drawer's slide.
+    await page.waitForTimeout(900);
+    await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
 
     // Focus on the page beside the drawer, which the narrowed drawer then covers.
     await page.setViewportSize({ width: 700, height: 760 });

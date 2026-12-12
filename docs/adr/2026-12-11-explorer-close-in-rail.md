@@ -67,6 +67,10 @@ separator, and the drawer hid that group.
   1280x1024 screen at 400% zoom (320x256) the five views fit and Close Explorer is reached by scrolling the rail.
   Opening the drawer there focuses the button, so the rail starts scrolled to it.
 - From 600px to 959px the drawer gains a visible close control and one more Tab stop.
+- Below 600px the focus placed on Close Explorer when the drawer opens sits on the rail's last control. Forward Tab
+  from there goes to the filter and the list; the five views are reached with Shift+Tab, Related first, or through
+  the wrap after the last list row. With the button in the name row it came first, and Tab from it ran through the
+  views. The Tab order follows the rail from top to bottom, so the button's place decides it.
 - Below 600px a drawer opened from the keyboard focuses Close Explorer with no tooltip: a sighted keyboard reader
   sees the focus ring on the `x` and gets the name by moving focus away and back, or by hovering.
 - With the tooltip open on keyboard focus, it lies 8px right of the button, over the lowest list rows. One Escape
@@ -85,6 +89,9 @@ separator, and the drawer hid that group.
   row stays 52px short.
 - **Show the rail button only below 600px.** From 600px to 959px a keyboard or switch user would still have only
   Escape, and the bottom of the rail would be empty there.
+- **Place the opening focus on the selected view button below 600px.** Forward Tab would run through the remaining
+  views to Close Explorer. But the drawer covers the page there, and the full-width drawer ADR moves focus to the
+  way out; a screen reader would land on a view and not on the control that closes what just covered the page.
 - **Escape closes only the tooltip while it is open.** It needs a listener at the window that keeps the key from
   VitePress, which the icons-only rail ADR rejects for the rail's tooltips, and closing the drawer would take two
   presses whenever the button has keyboard focus.
