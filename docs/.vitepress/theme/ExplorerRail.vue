@@ -42,7 +42,7 @@ function onNarrowChange(event: MediaQueryListEvent): void {
 }
 
 const closeButton = ref<HTMLButtonElement | null>(null);
-const { close } = useExplorerClose(closeButton, enabled);
+const { close, focusIsPlaced } = useExplorerClose(closeButton, enabled);
 
 function pick(view: ExplorerView): void {
   // Pressing a view on the desktop rail while the list column is collapsed expands it and selects that view. Focus
@@ -134,14 +134,17 @@ function onButtonFocus(event: FocusEvent): void {
   if (!hasTip(button) || !button.matches(":focus-visible")) return;
   // A hover still waiting on another button would open that button's tooltip over this one a moment later.
   clearTimeout(tipTimer);
+  // Below 600px the drawer moves focus to Close Explorer when it opens. The reader did not ask for the name there,
+  // and the tooltip would cover the lowest list rows: it shows once the reader moves focus to the button.
+  if (button === closeButton.value && focusIsPlaced()) return;
   afterDrawerSlide(button, () => {
     if (document.activeElement === button) showTip(button, false);
   });
 }
 
-// Opening the drawer below 600px focuses Close Explorer at once, while the drawer is still sliding in from the left
-// edge. The tooltip is placed from the button's box and drawn in the top layer, so one placed mid-slide would stay
-// off the screen: it waits until the drawer has come to rest. VitePress slides the drawer in over 0.5s.
+// A reader can move focus back to Close Explorer while the drawer is still sliding in from the left edge. The
+// tooltip is placed from the button's box and drawn in the top layer, so one placed mid-slide would stay off the
+// screen: it waits until the drawer has come to rest. VitePress slides the drawer in over 0.5s.
 const SLIDE_LIMIT_MS = 700;
 let slideTimer: ReturnType<typeof setTimeout> | undefined;
 let endSlideWait: (() => void) | undefined;

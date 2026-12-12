@@ -257,14 +257,7 @@ test.describe('the rail from 960px has the collapse toggle in its bottom group',
 });
 
 test.describe('Close Explorer after the drawer opens from the keyboard', () => {
-  // Below 600px opening the drawer focuses the button while the drawer is still sliding in.
-  test('at 375px the tooltip sits beside the button once the drawer has slid in', async ({ page }) => {
-    await open(page, 375);
-    await menuButton(page).focus();
-    await page.keyboard.press('Enter');
-    await expect(drawer(page)).toHaveClass(/\bopen\b/);
-    await expect(closeButton(page)).toBeFocused();
-    await expect.poll(async () => (await boxOf(drawer(page))).x).toBe(0);
+  const expectTipBesideButton = async (page: Page) => {
     const tip = page.locator('.explorer-rail-tooltip:popover-open');
     await expect(tip).toBeVisible();
     await expect(tip).toHaveText('Close Explorer');
@@ -272,11 +265,45 @@ test.describe('Close Explorer after the drawer opens from the keyboard', () => {
     const tipBox = await boxOf(tip);
     expect(tipBox.x).toBe(button.x + button.width + 8);
     expect(Math.round(tipBox.y + tipBox.height / 2)).toBe(Math.round(button.y + button.height / 2));
+  };
+
+  // Below 600px opening the drawer moves focus to the button. The reader did not ask for its name there.
+  test('at 375px the focus the drawer places on Close Explorer shows no tooltip; Tab back to it shows one', async ({
+    page,
+  }) => {
+    await open(page, 375);
+    await menuButton(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(drawer(page)).toHaveClass(/\bopen\b/);
+    await expect(closeButton(page)).toBeFocused();
+    await expect.poll(async () => (await boxOf(drawer(page))).x).toBe(0);
+    // Longer than the 700ms a tooltip waits at most for the drawer's slide.
+    await page.waitForTimeout(900);
+    await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
+    await page.keyboard.press('Shift+Tab');
+    await expect(rail(page).getByRole('button', { name: 'Related' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(closeButton(page)).toBeFocused();
+    await expectTipBesideButton(page);
     // One Escape closes the tooltip and the drawer, and focus returns to the button that opened the drawer.
     await page.keyboard.press('Escape');
     await expect(drawer(page)).not.toHaveClass(/\bopen\b/);
     await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
     await expect(menuButton(page)).toBeFocused();
+  });
+
+  // The tooltip is placed from the button's box, and the drawer carries the button with it while it slides in.
+  test('at 375px a tooltip asked for while the drawer slides in sits beside the button once it has', async ({ page }) => {
+    await open(page, 375);
+    await menuButton(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(drawer(page)).toHaveClass(/\bopen\b/);
+    await expect(closeButton(page)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(closeButton(page)).toBeFocused();
+    await expect.poll(async () => (await boxOf(drawer(page))).x).toBe(0);
+    await expectTipBesideButton(page);
   });
 
   test('at 375px opening the drawer with a click focuses Close Explorer with no tooltip', async ({ page }) => {

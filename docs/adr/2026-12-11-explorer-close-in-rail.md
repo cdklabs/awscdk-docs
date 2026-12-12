@@ -36,9 +36,12 @@ separator, and the drawer hid that group.
 - **Name and tooltip.** Its accessible name is `Close Explorer`, from the clipped label the other rail buttons use,
   and it keeps `aria-controls="VPSidebarNav"`. It has the rail's `popover="hint"` tooltip. The view buttons still
   show no tooltip in the drawer, where the row above the list names the selected view. Nothing else names Close
-  Explorer, so below 960px its tooltip shows on hover with a fine pointer and on keyboard focus. The tooltip is
-  placed from the button's box, so when the drawer opens from the keyboard below 600px it waits until the drawer has
-  slid in. From 960px the button has no box and its tooltip never paints: widening the window closes an open one.
+  Explorer, so below 960px its tooltip shows on hover with a fine pointer and on keyboard focus the reader moves
+  to it. Focus the drawer itself places on the button, when it opens below 600px or the window narrows below 600px
+  with the drawer open, shows none: the reader did not ask for the name, the tooltip would lie over the lowest list
+  rows, and a screen reader announces the name either way. The tooltip is placed from the button's box, so one asked
+  for while the drawer is still sliding in waits until the drawer has come to rest. From 960px the button has no box
+  and its tooltip never paints: widening the window closes an open one.
 - **Closing.** Unchanged: the button dispatches the Escape release VitePress closes the drawer on, so focus returns
   to the control that opened the drawer. The dimmed page from 600px and Escape still close it too.
 - **The view's name row.** It holds only the view's title and spans the list column. The `x`, the 52px reserved for
@@ -64,10 +67,11 @@ separator, and the drawer hid that group.
   1280x1024 screen at 400% zoom (320x256) the five views fit and Close Explorer is reached by scrolling the rail.
   Opening the drawer there focuses the button, so the rail starts scrolled to it.
 - From 600px to 959px the drawer gains a visible close control and one more Tab stop.
-- Below 600px a drawer opened from the keyboard focuses Close Explorer, so its tooltip shows without the reader
-  asking for it, 8px right of the button and over the lowest list rows. One Escape closes the tooltip and the
-  drawer, and focus returns to the control that opened the drawer: the page has no Escape listener for the
-  tooltip, and the key reaches whatever else listens for it
+- Below 600px a drawer opened from the keyboard focuses Close Explorer with no tooltip: a sighted keyboard reader
+  sees the focus ring on the `x` and gets the name by moving focus away and back, or by hovering.
+- With the tooltip open on keyboard focus, it lies 8px right of the button, over the lowest list rows. One Escape
+  closes the tooltip and the drawer, and focus returns to the control that opened the drawer: the page has no
+  Escape listener for the tooltip, and the key reaches whatever else listens for it
   ([icons-only rail](./2026-12-07-explorer-icons-only-rail.md)). A reader who wants the tooltip gone and the drawer
   open moves focus: Tab goes on to the filter, and the tooltip hides on blur.
 - At 375px the name row is 295px wide, 52px wider than before, so longer view names and the Favorites heading row

@@ -49,12 +49,13 @@ function edgeTabStop(root: HTMLElement, last: boolean): HTMLElement | undefined 
  *
  * @param button the rail's Close Explorer button
  * @param enabled whether the Explorer rail is rendered
- * @returns `close`, which closes the drawer and returns focus to the control that opened it
+ * @returns `close`, which closes the drawer and returns focus to the control that opened it, and `focusIsPlaced`,
+ *   which holds while the drawer itself is moving focus to the button
  */
 export function useExplorerClose(
   button: Ref<HTMLButtonElement | null>,
   enabled: Ref<boolean>,
-): { close: () => void } {
+): { close: () => void; focusIsPlaced: () => boolean } {
   const route = useRoute();
   const fullWidth = query("(max-width: 599px)");
   const inDrawer = query("(max-width: 959px)");
@@ -106,8 +107,14 @@ export function useExplorerClose(
     window.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape" }));
   }
 
+  // Focus the drawer places on the button is not the reader asking for its name, so the rail shows no tooltip for
+  // it. The button's focus event runs inside the `focus()` call, so the mark is up for that event alone.
+  let placing = false;
+
   function focusButton(): void {
+    placing = true;
     focusRailButton(button.value);
+    placing = false;
   }
 
   // The browser may drop focus from the hidden button before the media query reports, so `held` remembers that the
@@ -209,5 +216,5 @@ export function useExplorerClose(
     setPageInert(false);
   });
 
-  return { close };
+  return { close, focusIsPlaced: () => placing };
 }
