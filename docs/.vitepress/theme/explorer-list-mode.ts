@@ -37,6 +37,13 @@ function carryListAcross(phone: boolean): void {
       active instanceof HTMLElement && active !== document.body && !kept && !active.closest('.VPLocalNav .menu');
     setExplorerCollapsed('on');
     if (onPage) return;
+    // VitePress returns focus to the control that had it when the drawer opened, once the drawer closes. A control in
+    // the list is hidden with the closed drawer, so the selected view button takes that part: it stays in view.
+    if (kept) {
+      document
+        .querySelector<HTMLElement>('.ExplorerRail .explorer-rail-button.selected')
+        ?.focus({ preventScroll: true });
+    }
     openDrawer();
     if (kept) setTimeout(() => {
       if (kept.isConnected && isDrawerOpen()) kept.focus({ preventScroll: true });

@@ -5,8 +5,9 @@
  * paint by the bootstrap script in config.mts, so a reload with it on never jumps by the rail's width. The
  * rail's own classes exist only while the preview is on, and the phone-menu switch row is styled in both
  * modes. The rail itself (ExplorerRail.vue) is position: fixed. `.VPSidebar` carries a transform that makes it
- * the containing block for fixed children. The preview drops it from 960px and on the open drawer; the closed
- * drawer keeps it, so the rail slides out with it.
+ * the containing block for fixed children. The preview drops it from 960px, on the open drawer, and in focus mode
+ * below 960px, where the rail stays at the window's edge. Outside focus mode the closed drawer keeps it, so the rail
+ * slides out with it.
  */
 
 /* Phone menu row for the preview switch. */
@@ -480,15 +481,15 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-/* In the drawer the rail runs from the drawer's top to its bottom. The closed drawer keeps VitePress's transform,
-   which makes it the rail's containing block, so the rail slides out with it. */
+/* In the drawer the rail runs from the drawer's top to its bottom. Outside focus mode the closed drawer keeps
+   VitePress's transform, which makes it the rail's containing block, so the rail slides out with it. */
 @media (max-width: 959px) {
   .ExplorerRail {
     top: var(--vp-layout-top-height, 0px);
   }
 
-  /* The closed drawer is only transparent and translated: keep its rail out of the tab order and the accessibility
-     tree once the 0.25s slide-out ends. */
+  /* Outside focus mode the closed drawer is only transparent and translated: keep its rail out of the tab order and
+     the accessibility tree once the 0.25s slide-out ends. */
   .VPSidebar:not(.open) .ExplorerRail {
     visibility: hidden;
     transition: visibility 0s 0.25s;

@@ -579,6 +579,32 @@ test.describe('focus mode below 960px names the rail buttons and keeps focus', (
     await page.waitForTimeout(300);
     await expect(link).toBeFocused();
   });
+
+  // The closed drawer hides the list, so focus must not go back to the list control that had it before the drawer
+  // opened: it goes to the selected view button, which stays in view.
+  for (const [way, close] of [
+    ['Escape', (page: Page) => page.keyboard.press('Escape')],
+    ['Close sidebar', (page: Page) => page.getByRole('button', { name: 'Close sidebar' }).click()],
+  ] as const) {
+    test(`closing a drawer that opened on narrowing with ${way} moves focus from the list to the rail`, async ({
+      page,
+    }) => {
+      await open(page, 768);
+      await turnOn(page);
+      await explorerButton(page).click();
+      await expect(sidebar(page)).toBeVisible();
+      const link = page.locator('.VPSidebar .api-sidebar-link.active');
+      await link.focus();
+      await page.setViewportSize({ width: 375, height: HEIGHT });
+      await expect(page.locator('.VPSidebar.open')).toBeVisible();
+      await page.waitForTimeout(300);
+      await expect(link).toBeFocused();
+      await close(page);
+      await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+      await expect(link).toBeHidden();
+      await expect(railButton(page, 'services')).toBeFocused();
+    });
+  }
 });
 
 test.describe('focus mode below 960px: crossing 600px with focus on the page', () => {

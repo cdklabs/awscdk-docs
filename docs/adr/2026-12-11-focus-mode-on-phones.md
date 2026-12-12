@@ -50,8 +50,10 @@ scrim, and the whole of a 375px window.
   that closes it, so the button reads whether tooltips show one render later and shows its name.
 - **Crossing 600px.** A list that is shown stays shown when the window crosses 600px, for example when a phone is
   turned: the column becomes the open drawer and the open drawer becomes the column. Focus keeps its place. Narrowing,
-  a control in the list that had focus gets it back once the drawer has opened. Widening, focus on the drawer's close
-  button, which has no box from 600px, moves to the selected view button before the drawer closes. One exception:
+  a control in the list that had focus gets it back once the drawer has opened. Closing that drawer hides the list,
+  so focus then goes to the selected view button and not back to the hidden control. Widening, focus on the
+  drawer's close button, which has no box from 600px, moves to the selected view button before the drawer closes.
+  One exception:
   narrowing while focus is on the page itself, on a link or a member's permalink, opens no drawer. The drawer would
   cover the page the reader is on, take focus and make the page `inert`, so the list closes to the rail and focus
   stays where it is.
