@@ -64,6 +64,12 @@ separator, and the drawer hid that group.
   1280x1024 screen at 400% zoom (320x256) the five views fit and Close Explorer is reached by scrolling the rail.
   Opening the drawer there focuses the button, so the rail starts scrolled to it.
 - From 600px to 959px the drawer gains a visible close control and one more Tab stop.
+- Below 600px a drawer opened from the keyboard focuses Close Explorer, so its tooltip shows without the reader
+  asking for it, 8px right of the button and over the lowest list rows. One Escape closes the tooltip and the
+  drawer, and focus returns to the control that opened the drawer: the page has no Escape listener for the
+  tooltip, and the key reaches whatever else listens for it
+  ([icons-only rail](./2026-12-07-explorer-icons-only-rail.md)). A reader who wants the tooltip gone and the drawer
+  open moves focus: Tab goes on to the filter, and the tooltip hides on blur.
 - At 375px the name row is 295px wide, 52px wider than before, so longer view names and the Favorites heading row
   have the whole column.
 - From 960px nothing changes: the bottom group holds the collapse toggle alone, in the same place.
@@ -75,3 +81,8 @@ separator, and the drawer hid that group.
   row stays 52px short.
 - **Show the rail button only below 600px.** From 600px to 959px a keyboard or switch user would still have only
   Escape, and the bottom of the rail would be empty there.
+- **Escape closes only the tooltip while it is open.** It needs a listener at the window that keeps the key from
+  VitePress, which the icons-only rail ADR rejects for the rail's tooltips, and closing the drawer would take two
+  presses whenever the button has keyboard focus.
+- **Show the tooltip on hover only below 960px.** A keyboard user would get no visible name for a button that shows
+  an icon alone.

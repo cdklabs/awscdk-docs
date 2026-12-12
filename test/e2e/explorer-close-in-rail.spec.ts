@@ -206,10 +206,12 @@ test.describe('the rail from 960px has the collapse toggle in its bottom group',
         fromBottom: 48,
         line: { width: '32px', top: '1px', style: 'solid' },
       });
-      // Tab runs from the last view to the toggle, past the hidden button.
+      // Tab runs from the last view to the toggle, then past the hidden Close Explorer to the filter.
       await rail(page).getByRole('button', { name: 'Related' }).focus();
       await page.keyboard.press('Tab');
       await expect(toggle(page)).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
     });
   }
 
@@ -270,10 +272,11 @@ test.describe('Close Explorer after the drawer opens from the keyboard', () => {
     const tipBox = await boxOf(tip);
     expect(tipBox.x).toBe(button.x + button.width + 8);
     expect(Math.round(tipBox.y + tipBox.height / 2)).toBe(Math.round(button.y + button.height / 2));
-    // Closing the drawer takes the tooltip with it.
+    // One Escape closes the tooltip and the drawer, and focus returns to the button that opened the drawer.
     await page.keyboard.press('Escape');
     await expect(drawer(page)).not.toHaveClass(/\bopen\b/);
     await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
+    await expect(menuButton(page)).toBeFocused();
   });
 
   test('at 375px opening the drawer with a click focuses Close Explorer with no tooltip', async ({ page }) => {
