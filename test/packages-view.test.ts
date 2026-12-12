@@ -387,7 +387,7 @@ describe('packagesViewTree', () => {
 
   test('stored folds under a package own rows are kept until those rows load', () => {
     const core = 'aws-cdk-lib\u0000Modules\u0000Core\u0000Types\u0000Classes';
-    // A fold stored under the old path, before the package's own rows became its `Core` module row.
+    // A fold key that names no group of the tree once aws-cdk-lib's own rows are loaded.
     const old = 'aws-cdk-lib\u0000Types\u0000Others';
     const stored = [core, old, 'constructs\u0000Types\u0000Mixins'];
     const kept = retainedGroupKeys(packagesViewTree(skeleton()), stored);

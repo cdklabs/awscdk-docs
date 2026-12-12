@@ -26,6 +26,7 @@ import {
   addFactCounts,
   decodeFactCounts,
   encodeFactCounts,
+  levelRank,
   moduleOf,
   rowFact,
   rowPageId,
@@ -658,17 +659,11 @@ function splitOthers(kinds: ReadonlyMap<string, readonly ApiSidebarNode[]>): Map
   return out;
 }
 
-/** Construct rows by level: L3, then L2, then L1, then rows without a level. */
-const LEVEL_ORDER: readonly string[] = ['L3', 'L2', 'L1'];
-
-export function levelRank(row: { readonly level?: string }): number {
-  const rank = row.level ? LEVEL_ORDER.indexOf(row.level) : -1;
-  return rank === -1 ? LEVEL_ORDER.length : rank;
-}
-
 /** Construct rows in level order (`levelRank`), A to Z by display label inside each level. */
 export function byLevelThenText(rows: readonly ApiSidebarNode[]): ApiSidebarNode[] {
-  return [...rows].sort((a, b) => levelRank(a) - levelRank(b) || compareRowText(a.label ?? a.text, b.label ?? b.text));
+  return [...rows].sort(
+    (a, b) => levelRank(a.level) - levelRank(b.level) || compareRowText(a.label ?? a.text, b.label ?? b.text),
+  );
 }
 
 /** One shared collator: `localeCompare` with options builds a new one per call, which sorts of large lists pay for. */
@@ -1811,7 +1806,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     [...rows].sort(
       (a, b) =>
         Number(a.deprecated) - Number(b.deprecated) ||
-        levelRank(a.node) - levelRank(b.node) ||
+        levelRank(a.node.level) - levelRank(b.node.level) ||
         compareRowText(a.name, b.name),
     );
   const show = (rows: readonly RankedRow[]): ApiSidebarNode[] =>

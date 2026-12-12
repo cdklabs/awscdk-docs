@@ -1,10 +1,11 @@
 // The Explorer's Related view: the types related to the page a reader is on, as the tree the sidebar renders.
 // Framework-free (no Vue, no DOM, no fetch), so the tests read it in plain Node.
-import { compareRowText, levelRank, type ApiSidebarNode } from './api-sidebar';
+import { compareRowText, type ApiSidebarNode } from './api-sidebar';
 import { filterWords } from './explorer-filter-results';
 import { keepsFact, keepsRow, type FilterSettings } from './explorer-filter-rules';
 import { isFilterActive } from './sidebar-filter';
 import type { RelatedPage, RelatedRow } from '../../../src/related-rows';
+import { levelRank } from '../../../src/sidebar-rows';
 
 /** A group's sub-headings start open while the group holds at most this many rows. */
 const RELATED_OPEN_LIMIT = 12;
@@ -48,9 +49,7 @@ interface SubHeading {
  * each.
  */
 function byLevel(rows: readonly RelatedRow[]): RelatedRow[] {
-  return [...rows].sort(
-    (a, b) => levelRank(a) - levelRank(b) || compareRowText(a.text, b.text),
-  );
+  return [...rows].sort((a, b) => levelRank(a.level) - levelRank(b.level) || compareRowText(a.text, b.text));
 }
 
 /** The heading of the view on a type page: the name over the namespace. */
