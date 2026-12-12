@@ -518,6 +518,16 @@ html[data-explorer-preview="on"] .favorites-empty {
     padding-left: 48px;
   }
 
+  /* In forced colors the rail grows by its scrollbar gutter (see `.ExplorerRail` above), and below 768px the page's
+     own padding is too small to take that up: the local bar's button and the title's permalink would lie under the
+     rail. The page and the bar start 64px in, the width the drawer's list allows the rail there. */
+  @media (forced-colors: active) {
+    html[data-focus-mode="on"][data-explorer-preview="on"] .VPContent.has-sidebar,
+    html[data-focus-mode="on"][data-explorer-preview="on"] .VPLocalNav.has-sidebar {
+      padding-left: 64px;
+    }
+  }
+
   /* The "On this page" panel is positioned 16px from the edges of its containing block. That is the bar itself, whose
      box still starts at the window's edge, so the panel would lie under the rail or the list. The bar's padded
      container takes that role here, and the panel starts beside the rail or the list as the bar's content does. */

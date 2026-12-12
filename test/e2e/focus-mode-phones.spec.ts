@@ -246,6 +246,40 @@ test.describe('focus mode from 600px to 959px: the list is a column that pushes 
     await expect(links).toHaveCount(2);
   });
 
+  // A drawer that closes keeps its Undo offer, and widening past 600px turns that closed drawer into the collapsed
+  // column without a change of the collapsed state. The key is refused there because the column hides the toast.
+  test('the Undo shortcut is ignored beside the collapsed column that a closed drawer became at 768px', async ({
+    page,
+  }) => {
+    const favorites = [
+      { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
+      { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
+      { path: '/v2/docs/constructs.Construct', title: 'Construct' },
+    ];
+    await open(page, 375, { [VIEW_KEY]: 'favorites', [FAVORITES_KEY]: JSON.stringify(favorites) });
+    await turnOn(page);
+    await explorerButton(page).click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    const view = page.locator('.favorites-section');
+    const links = view.locator('.favorites-link');
+    await expect(links).toHaveCount(3);
+    const row = view.locator('.favorites-item').first();
+    await row.getByRole('button', { name: /^Actions for / }).click();
+    await row.getByRole('menuitem', { name: 'Remove from Favorites' }).click();
+    await expect(view.locator('.favorites-toast')).toBeVisible();
+    await expect(links).toHaveCount(2);
+    await page.getByRole('button', { name: 'Close sidebar' }).click();
+    await expect(page.locator('.VPSidebar.open')).toHaveCount(0);
+    await page.setViewportSize({ width: 768, height: HEIGHT });
+    await expect(html(page)).toHaveAttribute('data-explorer-collapsed', 'on');
+    await expectRailBesidePage(page);
+    await explorerButton(page).focus();
+    await page.keyboard.press('Control+z');
+    await explorerButton(page).click();
+    await expect(sidebar(page)).toBeVisible();
+    await expect(links).toHaveCount(2);
+  });
+
   test('at 768px a link in the list keeps focus mode on and the list shown; a reload turns it off', async ({ page }) => {
     await open(page, 768);
     await turnOn(page);
@@ -482,6 +516,23 @@ test.describe('focus mode below 960px: turning it off and changing the width', (
     expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe('hidden');
     await expectRailBesidePage(page);
   });
+});
+
+test.describe('focus mode below 960px in forced colors', () => {
+  // The rail reserves its scrollbar's gutter in forced colors, so it is wider than its 48px.
+  for (const width of [375, 768]) {
+    test(`at ${width}px the page and the local bar start right of the wider rail`, async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await open(page, width);
+      await turnOn(page);
+      const railBox = await boxOf(rail(page));
+      expect(railBox.width).toBeGreaterThan(48);
+      const edge = railBox.x + railBox.width;
+      expect((await boxOf(explorerButton(page))).x).toBeGreaterThanOrEqual(edge);
+      expect((await boxOf(strip(page))).x).toBeGreaterThanOrEqual(edge);
+      expect((await boxOf(title(page))).x).toBeGreaterThanOrEqual(edge);
+    });
+  }
 });
 
 test.describe('focus mode below 960px: the "On this page" panel', () => {
