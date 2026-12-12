@@ -594,8 +594,10 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Below 600px a 368px column would leave the page 7px of a 375px window, so there the list is still the drawer: open,
-   it covers the window beside the rail, and its close button returns to the page. */
-@media (max-width: 599px) {
+   it covers the window beside the rail, and its close button returns to the page. The block ends at 599.98px, as the
+   script's query does (explorer-list-mode.ts): a zoomed window can be a fraction of a pixel wide, and one between
+   599px and 600px must fall on one side of the column's `min-width: 600px`, not between the two. */
+@media (max-width: 599.98px) {
   html[data-focus-mode="on"][data-explorer-preview="on"] .VPSidebar.open:has(.ExplorerRail) {
     visibility: visible;
   }

@@ -70,7 +70,9 @@ export function initExplorerListMode(): void {
   if (initialized || typeof window === 'undefined' || !window.matchMedia) return;
   initialized = true;
   const narrow = window.matchMedia('(max-width: 959px)');
-  const phone = window.matchMedia('(max-width: 599px)');
+  // A zoomed window can be a fraction of a pixel wide. The column's CSS starts at `min-width: 600px`, so everything
+  // under that counts as the phone here and in the CSS's drawer block: at 599.5px the list is the drawer in both.
+  const phone = window.matchMedia('(max-width: 599.98px)');
   below960.value = narrow.matches;
   below600.value = phone.matches;
   narrow.addEventListener('change', (event) => {
