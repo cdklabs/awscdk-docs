@@ -3,7 +3,7 @@
 // page, so the dimmed strip a tap would close it by is gone (CSS shows the button only there, and only while the
 // drawer is open). Opening the drawer moves focus here. Nothing behind the drawer is visible, so the rest of the
 // layout is `inert` while the drawer covers it, and Tab wraps between this button and the drawer's last control.
-// Widening past 599px hands its focus to the selected view button of the rail.
+// Widening out of that range hands its focus to the selected view button of the rail.
 import { useRoute } from "vitepress";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
@@ -18,8 +18,10 @@ const enabled = computed(
 );
 const button = ref<HTMLButtonElement | null>(null);
 
+// The query of the CSS's full-width drawer block. It ends at 599.98px, so a zoomed window between 599px and 600px
+// wide gets the full-width drawer and this button's focus, inert page and Tab wrap together.
 const fullWidth =
-  typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia("(max-width: 599px)");
+  typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia("(max-width: 599.98px)");
 
 function drawer(): HTMLElement | null {
   return document.querySelector<HTMLElement>(".VPSidebar");

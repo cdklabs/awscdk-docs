@@ -638,8 +638,10 @@ html[data-explorer-preview="on"] .favorites-empty {
 
 /* Below 600px the drawer covers the page and VitePress's backdrop, so no dimmed strip is left to close it by:
    the close button takes the right end of the view's name row (in the Favorites view, of its heading row). From
-   600px up the drawer keeps VitePress's width, widened by the rail. */
-@media (max-width: 599px) {
+   600px up the drawer keeps VitePress's width, widened by the rail. The block ends at 599.98px, as the focus mode
+   drawer block above and the close button's script do: a zoomed window between 599px and 600px wide gets the
+   full-width drawer with its close button. */
+@media (max-width: 599.98px) {
   html[data-explorer-preview="on"] .VPSidebar,
   html[data-explorer-preview="on"] .VPSidebar:has(.ExplorerRail) {
     width: 100vw;

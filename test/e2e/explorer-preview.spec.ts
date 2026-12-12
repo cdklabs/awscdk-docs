@@ -1459,7 +1459,9 @@ test.describe('explorer preview on a phone', () => {
     await expect(close).toBeInViewport({ ratio: 1 });
   });
 
-  test('widening past 599px while the close button has focus moves focus to the selected view button', async ({ page }) => {
+  test('widening out of the full-width range while the close button has focus moves focus to the selected view button', async ({
+    page,
+  }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await menuButton(page).click();
     await expect(closeButton(page)).toBeFocused();

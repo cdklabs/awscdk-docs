@@ -77,8 +77,9 @@ export function initExplorerListMode(): void {
   initialized = true;
   const wide = window.matchMedia(DESKTOP);
   const column = window.matchMedia(FOCUS_COLUMN);
-  // Everything under the column's `min-width: 600px` counts as the phone, here and in the CSS's drawer block: at
-  // 599.5px the list is the drawer in both.
+  // Everything under the column's `min-width: 600px` counts as the phone: here, in the CSS's two drawer blocks
+  // (focus mode and full width) and in the close button's script. At 599.5px the list is the full-width drawer in
+  // all four.
   const phone = window.matchMedia('(max-width: 599.98px)');
   let wasPhone = phone.matches;
   // One step for all three queries. A crossing of 600px changes two of them, and their listeners run one after the

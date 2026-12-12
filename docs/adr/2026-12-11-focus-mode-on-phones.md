@@ -10,7 +10,8 @@ collapsed") in [collapse the list column](./2026-12-05-explorer-collapse-list-co
 960px" and "Not announced, not on a tap" bullets and the Rejected bullet of
 [icons-only rail](./2026-12-07-explorer-icons-only-rail.md), which keep rail tooltips to 960px and wider, and the
 Enter-to-jump paragraph of [search and filter](./2026-10-15-search-and-filter.md), which returns focus to the
-filter only from 960px.
+filter only from 960px. Amends the Width bullet of
+[a full-width drawer below 600px](./2026-12-05-explorer-drawer-full-width.md), whose query ended at 599px.
 
 ## Context
 
@@ -84,8 +85,10 @@ scrim, and the whole of a 375px window.
   leaves the drawer below 960px as it is, and the value says so. A zoomed window can be a fraction of a pixel wide,
   so the script reads the very queries the CSS uses: `min-width: 960px` for the desktop column, and `min-width:
   600px` with `max-width: 959px` for the focus mode column. The drawer's side of 600px ends at `max-width:
-  599.98px` in both. So the script never calls the list a column where the CSS shows the drawer. Between 959px and
-  960px neither column applies and the list is the drawer, as it is there outside focus mode.
+  599.98px` in both, and so do the full-width drawer's rules and the query its close button's script reads. So the
+  script never calls the list a column where the CSS shows the drawer, and between 599px and 600px the drawer is
+  full width with its close button, focus on it and the page inert. Between 959px and 960px neither column applies
+  and the list is the drawer, as it is there outside focus mode.
 - **Member rows beside the list.** With the list shown the text is 184px wide at 600px and stays under 244px up to
   659px, narrower than on a phone. The phone layout of the member rows keys on the window and stops at 641px, so
   beside the shown column the rows take it at every width up to 959px: each line stacks and its language spellings
