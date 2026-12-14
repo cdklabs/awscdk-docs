@@ -181,15 +181,16 @@ test.describe('explorer related view from 960px', () => {
     page,
   }) => {
     const related = queueRelated();
-    await open(page);
-    // Each service row shows its count, and is closed while the services hold more than 12 rows.
     const expanded = String(startsOpen(related));
-    await expect(fold(page, serviceFold(related, 'Lambda'))).toHaveAttribute('aria-expanded', expanded);
-    await expect(fold(page, serviceFold(related, 'SNS'))).toHaveAttribute('aria-expanded', expanded);
-    await expect(row(page, 'SqsEventSource')).toHaveCount(startsOpen(related) ? 1 : 0);
     // Hierarchy sub-headings are open while the hierarchy holds 12 rows or fewer: Queue has only Extends and Implements.
     expect([related.extendedBy, related.extendedByCount, related.propsUsers]).toEqual([undefined, undefined, undefined]);
     const hierarchyOpen = String(shown(related.extends).length + shown(related.implements).length <= 12);
+    test.skip(expanded === hierarchyOpen, "Queue's service and hierarchy groups no longer sit on opposite sides of 12 rows");
+    await open(page);
+    // Each service row shows its count, and is closed while the services hold more than 12 rows.
+    await expect(fold(page, serviceFold(related, 'Lambda'))).toHaveAttribute('aria-expanded', expanded);
+    await expect(fold(page, serviceFold(related, 'SNS'))).toHaveAttribute('aria-expanded', expanded);
+    await expect(row(page, 'SqsEventSource')).toHaveCount(startsOpen(related) ? 1 : 0);
     await expect(fold(page, 'Extends, 3 types')).toHaveAttribute('aria-expanded', hierarchyOpen);
     await expect(fold(page, /^Implements, /)).toHaveAttribute('aria-expanded', hierarchyOpen);
   });
@@ -256,7 +257,11 @@ test.describe('explorer related view from 960px', () => {
   test('a filter text keeps the rows that hold it, marks it, counts matches and stores no fold', async ({ page }) => {
     const related = queueRelated();
     const lambda = matchFolds(related, 'sqs').find((name) => name.startsWith('Lambda, '))!;
+    // Lambda starts closed, as a reader left it, whatever the release's row count opens it to.
+    const folded = [['related:works:Lambda', false]];
+    await page.addInitScript(([key, stored]) => window.localStorage.setItem(key!, stored!), [EXPANDED_KEY, JSON.stringify(folded)]);
     await open(page);
+    await expect(fold(page, serviceFold(related, 'Lambda'))).toHaveAttribute('aria-expanded', 'false');
     await filter(page).fill('sqs');
     await expect(page.locator('.filter-status-line')).toHaveText(matchCount(related, 'sqs'));
     expect(await folds(page)).toEqual(matchFolds(related, 'sqs'));
@@ -266,10 +271,10 @@ test.describe('explorer related view from 960px', () => {
     // A fold made while filtering lasts until the filter ends and is not stored.
     await fold(page, lambda).click();
     await expect(fold(page, lambda)).toHaveAttribute('aria-expanded', 'false');
-    expect(await page.evaluate((key) => window.localStorage.getItem(key) ?? '', EXPANDED_KEY)).not.toContain('related:');
+    expect(await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? '[]'), EXPANDED_KEY)).toEqual(folded);
     await filter(page).fill('');
     await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
-    await expect(fold(page, serviceFold(related, 'Lambda'))).toHaveAttribute('aria-expanded', String(startsOpen(related)));
+    await expect(fold(page, serviceFold(related, 'Lambda'))).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('a service name keeps all its rows, the fixed names are not searched, and one letter does not filter', async ({
