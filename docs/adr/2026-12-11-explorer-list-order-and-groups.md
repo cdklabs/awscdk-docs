@@ -21,9 +21,10 @@ further right than the same rows elsewhere.
   the name shown inside each, ranked by one `levelRank` in `src/sidebar-rows.ts` that every view uses (docgen's
   `byLevelThenName` ranks by it too, for the generated sidebar and the overview pages' type lists): a service's,
   module's or package's `Constructs`, Framework `Core`'s `Constructs`, and Related's rows under a service, `Extended by` and
-  `Used as props by`. While filtering, each result group lists its rows in the same order, deprecated rows last; the
-  match decides only which group comes first. Lists with a meaning order keep it: Framework `Core`'s four groups,
-  Related's `Same resource`, `Extends` and `Implements`, and Favorites.
+  `Used as props by`. While filtering, each ranked result group lists its rows in the same order, deprecated rows last;
+  the match decides only which group comes first. A word that names a whole package keeps the view's order instead:
+  its constructs in level order, then its types kind by kind, deprecated rows last. Lists with a meaning order keep it:
+  Framework `Core`'s four groups, Related's `Same resource`, `Extends` and `Implements`, and Favorites.
 - **Every group heading folds.** A part heading, a library heading of Framework (and `Related to <Name>`) and a package
   heading of Packages are one button each, with the fold rows' 16px caret at the left edge, `aria-expanded`, and its
   count inside its accessible name (`Types, 12 types`): after the name on a part heading, at the right edge on a
