@@ -213,7 +213,7 @@ test.describe('focus mode on a desktop', () => {
     await expect(focusSwitch(page)).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('.VPNav')).toBeHidden();
 
-    await page.locator('button.sidebar-jump-current').click();
+    await page.locator('.ExplorerRail .explorer-rail-locate').click();
     await expect(page.locator('.locate-flash')).not.toHaveCount(0);
 
     await rail(page).getByRole('button', { name: 'Collapse sidebar' }).click();

@@ -433,9 +433,9 @@ test.describe('explorer related view from 960px', () => {
   test('Locate current page is not shown in Related, and is shown in Services', async ({ page }) => {
     await open(page);
     await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
-    await expect(page.locator('.VPSidebar .sidebar-jump-current')).toHaveCount(0);
+    await expect(rail(page).getByRole('button', { name: 'Locate current page' })).toHaveCount(0);
     await rail(page).getByRole('button', { name: 'Services', exact: true }).click();
-    await expect(page.locator('.VPSidebar .sidebar-jump-current')).toBeVisible();
+    await expect(rail(page).getByRole('button', { name: 'Locate current page' })).toBeVisible();
   });
 
   test('a reader who never opens Related fetches no related file', async ({ page }) => {

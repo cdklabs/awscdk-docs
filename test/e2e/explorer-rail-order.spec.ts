@@ -51,12 +51,12 @@ async function spaceAround(page: Page) {
 test.describe('explorer rail order from 960px', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('the rail reads Favorites, a divider, Services, Framework, Packages, Related, and Collapse at the bottom', async ({
+  test('the rail reads Favorites, a divider, Services, Framework, Packages, Related, then Locate current page and Collapse at the bottom', async ({
     page,
   }) => {
     await open(page);
     expect(await order(page)).toEqual([
-      'Favorites', 'divider', 'Services', 'Framework', 'Packages', 'Related', 'end', 'Collapse',
+      'Favorites', 'divider', 'Services', 'Framework', 'Packages', 'Related', 'end', 'Locate current page', 'Collapse',
     ]);
     await expect(rail(page).locator('.explorer-rail-button[data-view]')).toHaveCount(5);
 
@@ -64,6 +64,11 @@ test.describe('explorer rail order from 960px', () => {
     for (const name of VIEWS) tops[name] = (await boxOf(view(page, name))).y;
     expect(tops).toEqual({ Favorites: 72, Services: 129, Framework: 173, Packages: 217, Related: 261 });
     expect(await boxOf(toggle(page))).toMatchObject({ y: 752, width: 40, height: 40 });
+    expect(await boxOf(rail(page).getByRole('button', { name: 'Locate current page' }))).toMatchObject({
+      y: 704,
+      width: 40,
+      height: 40,
+    });
     for (const name of VIEWS) expect(await boxOf(view(page, name)), name).toMatchObject({ width: 40, height: 40 });
   });
 
@@ -102,7 +107,7 @@ test.describe('explorer rail order from 960px', () => {
     expect(lines.lower).toBe(lines.token);
     expect(lines.lowerWidth).toBe('32px');
     expect(lines.lowerLine).toBe('1px solid');
-    expect(lines.lowerY).toBe(743);
+    expect(lines.lowerY).toBe(695);
   });
 
   test('in forced colors both dividers keep their 1px line', async ({ page }) => {
@@ -160,17 +165,18 @@ test.describe('explorer rail order from 960px', () => {
     expect(await tip.evaluate((el) => el.nextElementSibling?.className)).toBe('explorer-rail-divider');
   });
 
-  test('Tab goes Favorites, Services, Framework, Packages, Related, Collapse, and never stops on the divider', async ({
+  test('Tab goes Favorites, Services, Framework, Packages, Related, Locate, Collapse, and never stops on the divider', async ({
     page,
   }) => {
     await open(page);
     await view(page, 'Favorites').focus();
-    for (const name of VIEWS.slice(1)) {
+    for (const name of [...VIEWS.slice(1), 'Locate current page']) {
       await page.keyboard.press('Tab');
       await expect(view(page, name)).toBeFocused();
     }
     await page.keyboard.press('Tab');
     await expect(toggle(page)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     for (const name of [...VIEWS].reverse()) {
       await page.keyboard.press('Shift+Tab');
       await expect(view(page, name)).toBeFocused();
@@ -199,7 +205,7 @@ test.describe('explorer rail order from 960px', () => {
           children: [...button.children].map((child) => child.className.replace(/\s*glyph-\S+/, '')),
         })),
       );
-    const plain = [...VIEWS, 'Collapse'].map((text) => ({
+    const plain = [...VIEWS, 'Locate current page', 'Collapse'].map((text) => ({
       text,
       children: ['glyph explorer-rail-icon', 'explorer-rail-label'],
     }));
@@ -211,37 +217,39 @@ test.describe('explorer rail order from 960px', () => {
     for (const name of VIEWS.slice(1)) {
       await view(page, name).click();
       await expect(view(page, name)).toHaveAttribute('aria-pressed', 'true');
-      expect(await contents(), name).toEqual(plain);
+      // The Related view lists no row of the page, so it has no Locate button.
+      const shown = name === 'Related' ? plain.filter((button) => button.text !== 'Locate current page') : plain;
+      expect(await contents(), name).toEqual(shown);
       await filter.fill('queue');
       await expect(filter).toHaveValue('queue');
-      expect(await contents(), `${name}, filtered`).toEqual(plain);
+      expect(await contents(), `${name}, filtered`).toEqual(shown);
       await filter.fill('');
     }
   });
 
-  test('below 400px of height the divider keeps 4px above and below, and the rail fits at 1280x358', async ({
+  test('below 400px of height the divider keeps 4px above and below, and the rail fits at 1280x414', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 358 });
+    await page.setViewportSize({ width: 1280, height: 414 });
     await open(page);
-    expect(await spaceAround(page)).toEqual({ above: 4, below: 4 });
-    expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
-    await page.setViewportSize({ width: 1280, height: 357 });
-    expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-    await page.setViewportSize({ width: 1280, height: 400 });
     expect(await spaceAround(page)).toEqual({ above: 8, below: 8 });
+    expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 413 });
+    expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 399 });
+    expect(await spaceAround(page)).toEqual({ above: 4, below: 4 });
   });
 });
 
 test.describe('explorer rail order below 960px', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the drawer rail reads Favorites, a divider, Services, Framework, Packages, Related, and Close Explorer', async ({
+  test('the drawer rail reads Favorites, a divider, Services, Framework, Packages, Related, then Locate current page and Close Explorer', async ({
     page,
   }) => {
     await openDrawerRail(page);
     expect(await order(page)).toEqual([
-      'Favorites', 'divider', 'Services', 'Framework', 'Packages', 'Related', 'end', 'Close Explorer',
+      'Favorites', 'divider', 'Services', 'Framework', 'Packages', 'Related', 'end', 'Locate current page', 'Close Explorer',
     ]);
     await expect(toggle(page)).toBeHidden();
     const top = (await boxOf(rail(page))).y;
@@ -259,12 +267,12 @@ test.describe('explorer rail order below 960px', () => {
     expect(await spaceAround(page)).toEqual({ above: 8, below: 8 });
   });
 
-  test('in the drawer Tab runs from Favorites to Related in rail order, then Close Explorer and the filter', async ({
+  test('in the drawer Tab runs from Favorites to Related in rail order, then Locate current page, Close Explorer and the filter', async ({
     page,
   }) => {
     await openDrawerRail(page);
     await view(page, 'Favorites').focus();
-    for (const name of [...VIEWS.slice(1), 'Close Explorer']) {
+    for (const name of [...VIEWS.slice(1), 'Locate current page', 'Close Explorer']) {
       await page.keyboard.press('Tab');
       await expect(view(page, name)).toBeFocused();
     }
@@ -275,16 +283,16 @@ test.describe('explorer rail order below 960px', () => {
   test('below 400px of height the divider keeps 4px above and below, and the rail fits down to 294px', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 384, height: 294 });
+    await page.setViewportSize({ width: 384, height: 342 });
     await openDrawerRail(page);
     expect(await spaceAround(page)).toEqual({ above: 4, below: 4 });
     for (const name of VIEWS) expect((await boxOf(view(page, name))).height, name).toBe(40);
     expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
-    // One pixel less and the rail scrolls: five 40px buttons, the divider and Close Explorer under its line need 294px.
-    await page.setViewportSize({ width: 384, height: 293 });
+    // One pixel less and the rail scrolls: five 40px buttons, the divider, Locate current page and Close Explorer under its line need 342px.
+    await page.setViewportSize({ width: 384, height: 341 });
     expect(await rail(page).evaluate((el) => ({ needs: el.scrollHeight, has: el.clientHeight }))).toEqual({
-      needs: 294,
-      has: 293,
+      needs: 342,
+      has: 341,
     });
   });
 });

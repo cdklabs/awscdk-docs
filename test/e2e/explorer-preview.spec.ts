@@ -124,7 +124,7 @@ test.describe('explorer preview on desktop', () => {
     await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
     await expect(rail(page)).toBeVisible();
     await expect(rail(page).getByRole('button')).toHaveText([
-      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Collapse',
+      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Collapse',
     ]);
     await expect(rail(page).getByRole('button', { name: 'Settings' })).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'API' })).toHaveCount(0);
@@ -817,7 +817,7 @@ test.describe('explorer preview collapse toggle', () => {
     await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
   });
 
-  test('Tab goes through the five views, then the toggle, then the page; collapsed, no list control takes focus', async ({
+  test('Tab goes through the five views, Locate, then the toggle, then the page; collapsed, no list control takes focus', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
@@ -826,6 +826,8 @@ test.describe('explorer preview collapse toggle', () => {
       await page.keyboard.press('Tab');
       await expect(rail(page).getByRole('button', { name })).toBeFocused();
     }
+    await page.keyboard.press('Tab');
+    await expect(rail(page).getByRole('button', { name: 'Locate current page' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(toggle(page)).toBeFocused();
     await page.keyboard.press('Tab');
@@ -895,8 +897,10 @@ test.describe('explorer preview collapse toggle', () => {
     await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
     await expect(rail(page)).toBeVisible();
     await expect(toggle(page)).toBeHidden();
-    // Tab runs from the last view past the hidden toggle to Close Explorer, then to the filter.
+    // Tab runs from the last view to Locate, past the hidden toggle to Close Explorer, then to the filter.
     await rail(page).getByRole('button', { name: 'Related' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(rail(page).getByRole('button', { name: 'Locate current page' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(closeButton(page)).toBeFocused();
     await page.keyboard.press('Tab');
@@ -1015,7 +1019,7 @@ test.describe('explorer preview on a phone', () => {
     await page.keyboard.press('Tab');
     await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
     await rail(page).getByRole('button', { name: 'Favorites' }).focus();
-    for (const name of ['Services', 'Framework', 'Packages', 'Related', 'Close Explorer']) {
+    for (const name of ['Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Close Explorer']) {
       await page.keyboard.press('Tab');
       await expect(rail(page).getByRole('button', { name, exact: true })).toBeFocused();
     }
@@ -1271,7 +1275,7 @@ test.describe('explorer preview on a phone', () => {
     const last = page.locator('.VPSidebar .api-sidebar a:visible, .VPSidebar .api-sidebar button:visible').last();
     await expect(close).toBeFocused();
     await page.keyboard.press('Shift+Tab');
-    await expect(rail(page).getByRole('button', { name: 'Related' })).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Locate current page' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(close).toBeFocused();
     await page.keyboard.press('Tab');
@@ -1547,7 +1551,7 @@ test.describe('explorer preview Services view', () => {
   const serviceItem = (page: Page, name: string) =>
     rootItems(page).filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) });
   const serviceRow = (page: Page, name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
-  const locate = (page: Page) => page.locator('button.sidebar-jump-current');
+  const locate = (page: Page) => page.locator('.ExplorerRail .explorer-rail-locate');
 
   test('with the preview off, a row caret is the same Lucide chevron, with no text glyph', async ({ page }) => {
     await open(page, {});
@@ -1607,7 +1611,7 @@ test.describe('explorer preview Services view', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' });
     const services = rail(page).getByRole('button', { name: 'Services' });
     await expect(rail(page).getByRole('button')).toHaveText([
-      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Collapse',
+      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Collapse',
     ]);
     await expect(services).toHaveAttribute('aria-pressed', 'false');
     const box = await services.boundingBox();
@@ -1767,20 +1771,20 @@ test.describe('explorer preview Services view', () => {
     // The label at rest (the pointer moved off it) takes the list views' quiet ink; the Framework view checks the
     // same.
     await page.mouse.move(0, 0);
-    await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('color', 'rgb(66, 70, 80)');
+    await expect(locate(page)).toHaveCSS('color', 'rgb(66, 70, 80)');
 
     // A page in a service stays in the view and says nothing.
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
 
     // A page in no service: the control is live, with no dimming and no tooltip, and Locate goes to Packages.
     await page.goto(CONSTRUCT_PAGE);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled', /.*/);
     await expect(locate(page)).not.toHaveAttribute('aria-describedby', /.*/);
     await expect(locate(page)).toHaveCSS('cursor', 'pointer');
-    await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('opacity', '1');
+    await expect(locate(page)).toHaveCSS('opacity', '1');
     await expect(tooltips(page)).toHaveCount(0);
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
     await locate(page).click();
     // The switch is a normal one: the rail button is selected, the choice is stored, and the page's row is selected
     // and has focus in the Packages list.
@@ -1792,39 +1796,103 @@ test.describe('explorer preview Services view', () => {
     await expect(located).toBeFocused();
     await expect(located).toBeInViewport();
     // The polite line says where the page went, and a reload stays on Packages.
-    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
     // `open` stores the view again on every load of this page, so the reload is checked in a second page of the
     // same context, which shares the storage.
     const again = await page.context().newPage();
     await again.goto(CONSTRUCT_PAGE);
     await dismissConsent(again);
     await expect(rail(again).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(again.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(again.locator('.explorer-rail-live')).toBeEmpty();
     await again.close();
     // Every press clears the line first: Locate again, now in Packages where the page has a row, says nothing.
     await locate(page).click();
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
     // A view picked on the rail clears the note left by Locate's own switch.
     await rail(page).getByRole('button', { name: 'Services' }).click();
     await locate(page).click();
-    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
     await rail(page).getByRole('button', { name: 'Services' }).click();
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
-    // The control unmounts while a filter is active. After a switch, a filter and its clearing mount it again with an
-    // empty line, so the old note does not come back inside a new live region.
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
+    // The button stays while a filter is active.
     await locate(page).click();
-    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('construct');
-    await expect(locate(page)).toHaveCount(0);
-    await filter.fill('');
     await expect(locate(page)).toHaveCount(1);
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
-    // The preview-off tree has no dimmed state on the same page.
+    await filter.fill('');
+    // The preview-off tree has the text row, with no dimmed state on the same page.
     await page.locator('.VPNavBar .settings-trigger').click();
     await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
-    await expect(locate(page)).not.toHaveAttribute('aria-disabled', /.*/);
+    await expect(locate(page)).toHaveCount(0);
+    const textRow = page.locator('button.sidebar-jump-current');
+    await expect(textRow).not.toHaveAttribute('aria-disabled', /.*/);
     await expect(tooltips(page)).toHaveCount(0);
+  });
+
+  test('Locate current page is a rail button above the collapse toggle, and the filter box has no Locate row', async ({
+    page,
+  }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
+    const button = rail(page).getByRole('button', { name: 'Locate current page' });
+    await expect(button).toBeVisible();
+    await expect(page.locator('.VPSidebar .sidebar-jump-current')).toHaveCount(0);
+    expect(await glyphIcon(button.locator('.glyph'))).toBe('locate');
+    const [box, glyph, above] = await Promise.all([
+      button.boundingBox(),
+      button.locator('.glyph').boundingBox(),
+      toggle(page).boundingBox(),
+    ]);
+    expect([box!.width, box!.height, glyph!.width, glyph!.height]).toEqual([40, 40, 20, 20]);
+    expect(box!.y + box!.height).toBeLessThan(above!.y);
+    // The group's separator lies above both buttons.
+    await expect(rail(page).locator('.explorer-rail-end > .explorer-rail-locate')).toHaveCount(1);
+    // Hover shows the tooltip with its name.
+    await button.hover();
+    await expect(page.locator('.explorer-rail-locate + .explorer-rail-tooltip')).toBeVisible();
+    await expect(page.locator('.explorer-rail-locate + .explorer-rail-tooltip')).toHaveText('Locate current page');
+  });
+
+  test('Locate current page from the keyboard shows the tooltip', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
+    await toggle(page).focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(locate(page)).toBeFocused();
+    await expect(page.locator('.explorer-rail-locate + .explorer-rail-tooltip')).toBeVisible();
+  });
+
+  test('Locate current page clears a filter, then reveals and flashes the page row', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
+    const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
+    await filter.fill('topic');
+    await expect(locate(page)).toBeVisible();
+    await expect(list(page).getByRole('link', { name: 'QueueProps', exact: true })).toHaveCount(0);
+    await locate(page).click();
+    await expect(filter).toHaveValue('');
+    const row = list(page).getByRole('link', { name: 'QueueProps', exact: true });
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport();
+    await expect(row).toHaveClass(/locate-flash/);
+  });
+
+  test('Locate current page without a filter flashes the page row', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
+    await locate(page).click();
+    const row = list(page).getByRole('link', { name: 'QueueProps', exact: true });
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await expect(row).toBeFocused();
+    await expect(row).toHaveClass(/locate-flash/);
+  });
+
+  test('Locate current page is in the rail with the list column collapsed, and opens the list', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', [COLLAPSED_KEY]: 'on' }, false, QUEUE_PROPS_PAGE);
+    await expect(locate(page)).toBeVisible();
+    await locate(page).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed', 'on');
+    const row = list(page).getByRole('link', { name: 'QueueProps', exact: true });
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await expect(row).toBeFocused();
   });
 
   test('Locate current page shows a row the Filter settings hide, tagged Filtered out, and changes no setting', async ({
@@ -1851,20 +1919,19 @@ test.describe('explorer preview Services view', () => {
     await page.waitForTimeout(400);
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
-    await expect(tooltips(page)).toHaveCount(0);
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
   });
 
-  test('Locate current page is offered with one typed character and withheld from two', async ({ page }) => {
+  test('Locate current page is offered with one typed character and with two, and a press empties the filter', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('q');
     await expect(locate(page)).toHaveCount(1);
     await locate(page).click();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(filter).toHaveValue('q');
+    await expect(filter).toHaveValue('');
     await filter.fill('qu');
-    await expect(locate(page)).toHaveCount(0);
+    await expect(locate(page)).toHaveCount(1);
   });
 
   test('the filter keeps the services with matches, open and flat, with the match count; a name match keeps every row', async ({
@@ -2002,7 +2069,7 @@ test.describe('explorer preview Services view with touch', () => {
 
   test('a tap on Locate current page on a page in no service switches to Packages, with no tooltip', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
-    const locate = page.locator('button.sidebar-jump-current');
+    const locate = page.locator('.ExplorerRail .explorer-rail-locate');
     await expect(locate).not.toHaveAttribute('aria-disabled', /.*/);
     await locate.tap();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
@@ -2023,17 +2090,16 @@ test.describe('explorer preview Services view on a phone', () => {
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
     const views = page.locator('.explorer-view-name');
     await expect(views).toHaveText('Services');
-    const locate = page.locator('button.sidebar-jump-current');
+    const locate = page.locator('.ExplorerRail .explorer-rail-locate');
     await expect(locate).not.toHaveAttribute('aria-disabled', /.*/);
     await locate.click();
     await expect(views).toHaveText('Packages');
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
-    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
     const row = page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active');
     await expect(row).toHaveAttribute('aria-current', 'page');
     await expect(row).toBeFocused();
-    await expect(tooltips(page)).toHaveCount(0);
   });
 
   test('the name row reads Services, picking it keeps the drawer open, and rows are 44px drawer rows', async ({ page }) => {
@@ -2041,7 +2107,7 @@ test.describe('explorer preview Services view on a phone', () => {
     await page.locator('.VPLocalNav button.menu').click();
     const views = page.locator('.explorer-view-name');
     await expect(views).toHaveText('Services');
-    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Close Explorer']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Close Explorer']);
     await rail(page).getByRole('button', { name: 'Services' }).click();
     await expect(rail(page)).toBeVisible();
     await expect(views).toHaveText('Services');
@@ -2092,7 +2158,7 @@ test.describe('explorer preview Framework view', () => {
     list(page).locator('.api-sidebar-item').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) }).last();
   const countOf = async (row: ReturnType<Page['locator']>) =>
     Number.parseInt((await row.locator('.api-sidebar-count').first().textContent()) ?? '', 10);
-  const locate = (page: Page) => page.locator('button.sidebar-jump-current');
+  const locate = (page: Page) => page.locator('.ExplorerRail .explorer-rail-locate');
   const names = async (rows: ReturnType<Page['locator']>) =>
     (await rows.locator('.api-sidebar-name').allTextContents()).map((t) => t.replace(/,$/, ''));
   // The direct children of a fold row's list: link rows and part sub-headings, in order.
@@ -2297,7 +2363,7 @@ test.describe('explorer preview Framework view', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
     await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
-    await expect(locate(page).locator('.sidebar-jump-current-text')).toHaveCSS('color', 'rgb(66, 70, 80)');
+    await expect(locate(page)).toHaveCSS('color', 'rgb(66, 70, 80)');
     // A page inside a kind group of a module: the module and the kind group open for it on load, and Locate
     // brings the row back after the module was closed.
     await page.goto(DEPRECATED_TYPE_PAGE);
@@ -2328,7 +2394,7 @@ test.describe('explorer preview Framework view', () => {
     await live.click();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
     const queueRow = page.getByRole('navigation', { name: 'Packages', exact: true }).getByRole('link', { name: 'Queue (L2 construct)' });
     await expect(queueRow).toHaveAttribute('aria-current', 'page');
     await expect(queueRow).toBeFocused();
@@ -2339,7 +2405,7 @@ test.describe('explorer preview Framework view', () => {
     // The note goes with the next navigation, so it is not read again.
     await page.getByRole('navigation', { name: 'Packages', exact: true }).getByRole('link', { name: 'CfnQueue (L1 construct)' }).click();
     await expect(page).toHaveURL(/aws_sqs\.CfnQueue/);
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
     // Back in the Framework view on a Framework page, Locate stays and says nothing.
     await rail(page).getByRole('button', { name: 'Framework' }).click();
     await page.goto(CONSTRUCT_PAGE);
@@ -2348,7 +2414,7 @@ test.describe('explorer preview Framework view', () => {
     await locate(page).click();
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
     await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toBeFocused();
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
   });
 
   test('the filter keeps the fold rows with matches, open and flat, with the match count; a name match keeps every row', async ({
@@ -2522,7 +2588,7 @@ test.describe('explorer preview Framework view', () => {
     // The press stops once it sees the view changed, so the page (in no service) is not sent on to Packages.
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
   });
 
   test('a filter started while Locate waits for a Framework list ends the press, and focus stays in the filter', async ({
@@ -2610,7 +2676,7 @@ test.describe('explorer preview Framework view', () => {
     // Without the check, the press would go on with the new page, which is in no part of Framework, and switch.
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('framework');
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
   });
 
   test('Locate waits only for Framework lists still on their way: a failed one is not fetched again', async ({ page }) => {
@@ -2653,7 +2719,7 @@ test.describe('explorer preview Framework view', () => {
     // No Framework chunk owns a service page, so there is nothing to wait for: Locate goes to Packages at once.
     await locate(page).click();
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+    await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
     release?.();
   });
 
@@ -3191,7 +3257,7 @@ test.describe('explorer preview Framework view', () => {
     await ended;
     await page.waitForTimeout(400);
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
     // A page of a module with a chunk of its own: that chunk loads, but its Framework row sits under the library
     // heading, whose rows come with the failed chunk. Its Packages row is in its own chunk, so it goes to Packages.
     await page.goto(TRIGGER_PAGE);
@@ -3210,7 +3276,7 @@ test.describe('explorer preview Framework view', () => {
     await locate(page).click();
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
     await expect(list(page).getByRole('link', { name: 'Default, deprecated', exact: true })).toBeFocused();
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
   });
 
   test('Locate after a failed chunk loads on the press stays in Framework, since the fetch brought the row', async ({ page }) => {
@@ -3224,7 +3290,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(list(page).getByRole('link', { name: 'Default, deprecated', exact: true })).toBeFocused();
     await expect(rail(page).getByRole('button', { name: 'Framework' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('framework');
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
   });
 
   test('a view picked while Locate waits for a fetch is kept, and no note lands afterwards', async ({ page }) => {
@@ -3254,7 +3320,7 @@ test.describe('explorer preview Framework view', () => {
     await page.waitForTimeout(400);
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
   });
 
   test('a failed Framework chunk is fetched again on the next client-side route change', async ({ page }) => {
@@ -3421,7 +3487,7 @@ test.describe('explorer preview Packages view', () => {
       .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) });
   const countOf = async (row: ReturnType<Page['locator']>) =>
     Number.parseInt((await row.locator('.api-sidebar-count').first().textContent()) ?? '', 10);
-  const locate = (page: Page) => page.locator('button.sidebar-jump-current');
+  const locate = (page: Page) => page.locator('.ExplorerRail .explorer-rail-locate');
   // Scrolls the sidebar to its top once the load-time reveal of the page's row is over: the reveal animates
   // scrollTop frame by frame, so a scroll made during it is undone on its next frame.
   const scrollSidebarToTop = (page: Page) =>
@@ -3449,7 +3515,7 @@ test.describe('explorer preview Packages view', () => {
     const chunks = recordChunks(page);
     await open(page, { [PREVIEW_KEY]: 'on' });
     await expect(rail(page).getByRole('button')).toHaveText([
-      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Collapse',
+      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Collapse',
     ]);
     const button = rail(page).getByRole('button', { name: 'Packages' });
     await expect(button).toHaveAttribute('aria-pressed', 'false');
@@ -3996,7 +4062,7 @@ test.describe('explorer preview Packages view', () => {
     await expect(rail(page).getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
     await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);
     await page.waitForTimeout(400);
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
     await page.goto(QUEUE_PAGE);
     await dismissConsent(page);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
@@ -4075,7 +4141,7 @@ test.describe('explorer preview Packages view on a phone', () => {
   test('picking Packages switches the drawer list, the name row reads Packages, and rows are 44px drawer rows', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
-    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Close Explorer']);
+    await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Close Explorer']);
     await rail(page).getByRole('button', { name: 'Packages' }).click();
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
     await expect(page.locator('.explorer-view-name')).toHaveText('Packages');
@@ -4113,11 +4179,11 @@ test.describe('explorer preview Packages view on a phone', () => {
 });
 
 test.describe('explorer rail on a short viewport', () => {
-  // Five 40px buttons, the divider under Favorites, and one more button under a separator (the collapse toggle from
-  // 960px, Close Explorer in the drawer) need 302px, and 294px below 400px of height, where the divider keeps 4px
-  // above and below. The desktop rail fits down to 358px of viewport height and the drawer's, with no nav bar above
-  // it, down to 294px; each scrolls below that. The five views fit at 320x256 (a 1280x1024 screen at 400% zoom) and at
-  // 384x237; 160px of height clips Related.
+  // Five 40px buttons, the divider under Favorites, and under a separator Locate current page and one more button (the
+  // collapse toggle from 960px, Close Explorer in the drawer) need 350px, and 342px below 400px of height, where the
+  // divider keeps 4px above and below. The desktop rail has a 64px nav bar above it and fits down to 414px of viewport
+  // height; the drawer's, with no nav bar, fits down to 342px. Each scrolls below that. The five views fit at 320x256
+  // (a 1280x1024 screen at 400% zoom) and at 384x237; 160px of height clips Related.
   const showRail = async (page: Page, width: number) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     if (width < 960) {
@@ -4158,13 +4224,13 @@ test.describe('explorer rail on a short viewport', () => {
     { width: 320, height: 256 },
     { width: 384, height: 216 },
   ]) {
-    test(`at ${viewport.width}x${viewport.height} the drawer rail needs 294px and scrolls to Close Explorer`, async ({
+    test(`at ${viewport.width}x${viewport.height} the drawer rail needs 342px and scrolls to Close Explorer`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
       await showRail(page, viewport.width);
       expect(await rail(page).evaluate((el) => ({ needs: el.scrollHeight, has: el.clientHeight }))).toEqual({
-        needs: 294,
+        needs: 342,
         has: viewport.height,
       });
       const last = closeButton(page);
@@ -4179,25 +4245,25 @@ test.describe('explorer rail on a short viewport', () => {
   }
 
   // The drawer's rail runs the whole height of the window, without the nav bar above it.
-  test('at 375x294 the drawer rail with Close Explorer fits without scrolling, and at 375x293 it scrolls', async ({
+  test('at 375x342 the drawer rail with Close Explorer fits without scrolling, and at 375x341 it scrolls', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 375, height: 294 });
+    await page.setViewportSize({ width: 375, height: 342 });
     await showRail(page, 375);
     expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
-    await page.setViewportSize({ width: 375, height: 293 });
+    await page.setViewportSize({ width: 375, height: 341 });
     expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   });
 
-  test('at 1280x358 the desktop rail with the collapse toggle fits without scrolling', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 358 });
+  test('at 1280x414 the desktop rail with the collapse toggle fits without scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 414 });
     await showRail(page, 1280);
     await expect(toggle(page)).toHaveCSS('height', '40px');
     expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
   });
 
-  test('at 1280x357 the desktop rail with the collapse toggle scrolls', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 357 });
+  test('at 1280x413 the desktop rail with the collapse toggle scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 413 });
     await showRail(page, 1280);
     expect(await rail(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   });
@@ -4330,7 +4396,7 @@ test.describe('explorer preview Packages view on a short viewport', () => {
       // Locate brings the page's row back below the package heading alone, the only band that pins here, and the
       // scroll padding it sets counts that heading and the header, not the unpinned module row.
       await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
-      await page.locator('button.sidebar-jump-current').click();
+      await page.locator('.ExplorerRail .explorer-rail-locate').click();
       const queue = lib.getByRole('link', { name: 'Queue (L2 construct)' });
       await expect(queue).toBeFocused();
       await expect.poll(() => belowBand(queue)).toBe(true);

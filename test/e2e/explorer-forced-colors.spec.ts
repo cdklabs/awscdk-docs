@@ -69,11 +69,8 @@ test.describe('Explorer icons in forced colors', () => {
     await expectInkOf(page.locator('.nav-filter-icon'), page.locator('.nav-filter-input'), 'the search icon');
     await expectSystemInk(page, page.locator('.nav-filter-icon'), 'CanvasText', 'the search icon');
     await expectSystemInk(page, page.locator('.filter-settings-glyph'), 'ButtonText', 'the Filter settings icon');
-    await expectInkOf(
-      page.locator('.jump-to-current-glyph'),
-      page.locator('.sidebar-jump-current-text'),
-      'the Locate current page icon',
-    );
+    const locate = rail(page).getByRole('button', { name: 'Locate current page' });
+    await expectSystemInk(page, locate.locator('.explorer-rail-icon'), 'ButtonText', 'the Locate current page icon');
 
     // The clear glyph only renders once the filter has text.
     await page.locator('.nav-filter-input').fill('queue');

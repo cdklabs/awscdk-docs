@@ -17,7 +17,7 @@ import { filterHistory, type HistoryNav, stepHistory } from "./filter-history";
 import { filterSymbols, type SymbolEntry } from "./filterSymbols";
 import { moduleEnterTarget, moduleStems } from "./module-enter";
 import { pageHref } from "./page-href";
-import { isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
+import { filterClearRequest, isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
 
 const query = ref("");
 // The Filter settings decide what the four list views show; the Favorites and API views and the preview-off
@@ -212,6 +212,9 @@ function clear() {
   endRecall();
 }
 
+// The Explorer rail's Locate button empties the filter before it locates the page.
+watch(filterClearRequest, clear);
+
 // The visible "×" affordance: clearing via the button returns focus to the input
 // so the user can type a new query immediately. (Escape needs no refocus.)
 function onClear() {
@@ -369,7 +372,7 @@ function onKeydown(e: KeyboardEvent) {
         </button>
       </p>
       <!-- Withheld while filtering: the row is too narrow for both, and the
-           hint describes what Enter does instead. -->
+           hint describes what Enter does instead. The Explorer's Locate is a rail button. -->
       <slot v-if="!isFilterActive(query)" name="status-actions" />
     </div>
   </div>

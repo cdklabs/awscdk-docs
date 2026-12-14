@@ -73,7 +73,7 @@ test.describe('Close Explorer in the drawer rail below 960px', () => {
       const names = await rail(page).getByRole('button').evaluateAll((all) =>
         all.filter((el) => el.getClientRects().length > 0).map((el) => el.textContent!.trim()),
       );
-      expect(names).toEqual(['Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Close Explorer']);
+      expect(names).toEqual(['Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Close Explorer']);
       // Lucide `x` at 20px, scaled from its 24px viewBox at stroke 2 like every rail glyph.
       const glyph = close.locator('.glyph');
       expect(await glyphIcon(glyph)).toBe('x');
@@ -92,7 +92,7 @@ test.describe('Close Explorer in the drawer rail below 960px', () => {
     test(`at ${width}px keyboard focus on Close Explorer shows its tooltip`, async ({ page }) => {
       await open(page, width);
       await openDrawer(page);
-      await rail(page).getByRole('button', { name: 'Related' }).focus();
+      await rail(page).getByRole('button', { name: 'Locate current page' }).focus();
       await page.keyboard.press('Tab');
       await expect(closeButton(page)).toBeFocused();
       const tip = page.locator('.explorer-rail-tooltip:popover-open');
@@ -188,7 +188,7 @@ test.describe('Close Explorer in the drawer rail below 960px', () => {
 
 test.describe('the rail from 960px has the collapse toggle in its bottom group', () => {
   for (const width of [960, 1280]) {
-    test(`at ${width}px the bottom group holds the collapse toggle only, in Close Explorer's place`, async ({
+    test(`at ${width}px the bottom group holds Locate and the collapse toggle, in Close Explorer's place`, async ({
       page,
     }) => {
       await open(page, width);
@@ -206,8 +206,10 @@ test.describe('the rail from 960px has the collapse toggle in its bottom group',
         fromBottom: 48,
         line: { width: '32px', top: '1px', style: 'solid' },
       });
-      // Tab runs from the last view to the toggle, then past the hidden Close Explorer to the filter.
+      // Tab runs from the last view to Locate and the toggle, then past the hidden Close Explorer to the filter.
       await rail(page).getByRole('button', { name: 'Related' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(rail(page).getByRole('button', { name: 'Locate current page' })).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(toggle(page)).toBeFocused();
       await page.keyboard.press('Tab');
@@ -245,7 +247,7 @@ test.describe('the rail from 960px has the collapse toggle in its bottom group',
   test('widening from 959px to 960px closes a Close Explorer tooltip opened by keyboard focus', async ({ page }) => {
     await open(page, 959);
     await openDrawer(page);
-    await rail(page).getByRole('button', { name: 'Related' }).focus();
+    await rail(page).getByRole('button', { name: 'Locate current page' }).focus();
     await page.keyboard.press('Tab');
     await expect(closeButton(page)).toBeFocused();
     const tip = page.locator('.explorer-rail-tooltip:popover-open', { hasText: 'Close Explorer' });
@@ -281,7 +283,7 @@ test.describe('Close Explorer after the drawer opens from the keyboard', () => {
     await page.waitForTimeout(900);
     await expect(page.locator('.explorer-rail-tooltip:popover-open')).toHaveCount(0);
     await page.keyboard.press('Shift+Tab');
-    await expect(rail(page).getByRole('button', { name: 'Related' })).toBeFocused();
+    await expect(rail(page).getByRole('button', { name: 'Locate current page' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(closeButton(page)).toBeFocused();
     await expectTipBesideButton(page);

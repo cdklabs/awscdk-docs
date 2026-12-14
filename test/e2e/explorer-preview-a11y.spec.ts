@@ -283,10 +283,10 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await audit(page, `the filtered Services view in ${mode} mode`, true);
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('');
         await page.goto(CONSTRUCT_PAGE);
-        const locate = page.locator('button.sidebar-jump-current');
+        const locate = page.locator('.ExplorerRail .explorer-rail-locate');
         await expect(locate).not.toHaveAttribute('aria-disabled');
         await locate.click();
-        await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+        await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
         await expect(page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active')).toBeFocused();
         await audit(page, `the Packages view after Locate current page switched to it from Services in ${mode} mode`, true);
       });
@@ -318,10 +318,10 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await audit(page, `the filtered Framework view in ${mode} mode`, true);
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('');
         await page.goto(QUEUE_PAGE);
-        const locate = page.locator('button.sidebar-jump-current');
+        const locate = page.locator('.ExplorerRail .explorer-rail-locate');
         await expect(locate).not.toHaveAttribute('aria-disabled');
         await locate.click();
-        await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+        await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
         await expect(page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active')).toBeFocused();
         await audit(page, `the Packages view after Locate current page switched to it from Framework in ${mode} mode`, true);
       });
@@ -360,7 +360,7 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await audit(page, `the filtered Packages view in ${mode} mode`, true);
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('');
         await page.goto(CONSTRUCT_LIBRARY_PAGE);
-        const locate = page.locator('button.sidebar-jump-current');
+        const locate = page.locator('.ExplorerRail .explorer-rail-locate');
         await expect(locate).not.toHaveAttribute('aria-disabled');
         await locate.click();
         await audit(page, `the Packages view after Locate current page on a page no row lists in ${mode} mode`, true);
@@ -517,11 +517,11 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await audit(page, `the Services view in the drawer in ${mode} mode`, true);
         await page.goto(CONSTRUCT_PAGE);
         await page.locator('.VPLocalNav button.menu').click();
-        const locate = page.locator('button.sidebar-jump-current');
+        const locate = page.locator('.ExplorerRail .explorer-rail-locate');
         await expect(locate).not.toHaveAttribute('aria-disabled');
         await locate.tap();
         await expect(page.locator('.explorer-view-name')).toHaveText('Packages');
-        await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+        await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
         await audit(page, `the drawer after Locate current page switched to Packages in ${mode} mode`, true);
       });
     }

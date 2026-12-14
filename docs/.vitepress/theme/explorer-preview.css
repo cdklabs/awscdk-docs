@@ -185,9 +185,10 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 3px 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
-  /* The rail holds five 40px buttons, the divider under Favorites, and under a separator one more button: the collapse
-     toggle from 960px, Close Explorer in the drawer. It needs 302px, and 294px below 400px of viewport height, so the
-     desktop rail fits down to 358px of viewport height and the drawer's, which has no nav bar above it, down to 294px.
+  /* The rail holds five 40px buttons, the divider under Favorites, and under a separator Locate current page and one more
+     button: the collapse toggle from 960px, Close Explorer in the drawer. It needs 350px, and 342px below 400px of viewport height. The
+     desktop rail has the nav bar above it and fits down to 414px of viewport height; the drawer's, which has none,
+     down to 342px.
      On a viewport shorter still the rail scrolls, and a focused button scrolls into view.
      No scrollbar is drawn, since a classic one would eat into the narrow column: a shadow at the clipped edge shows
      there is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
@@ -360,15 +361,27 @@ html[data-explorer-preview="on"] .favorites-empty {
   border-top: 1px solid var(--vp-c-divider);
 }
 
+.explorer-rail-locate,
 .explorer-rail-toggle,
 .explorer-rail-close {
   color: var(--explorer-sub);
 }
 
 /* In dark mode the quieter ink is 6.34:1 on the hover fill, so the button takes the ink the list rows take on hover. */
+.explorer-rail-locate:hover,
 .explorer-rail-toggle:hover,
 .explorer-rail-close:hover {
   color: var(--explorer-sub-hover);
+}
+
+/* Polite live line, read by a screen reader and never painted. */
+.explorer-rail-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* One of the two has a box: Close Explorer in the drawer, the toggle from 960px. The other is out of the tab order. */
@@ -429,8 +442,9 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-/* Close Explorer is not a view, so the drawer shows its tooltip. */
+/* Close Explorer and Locate current page are not views, so the drawer shows their tooltips. */
 @media (max-width: 959px) {
+  .explorer-rail-locate + .explorer-rail-tooltip:popover-open,
   .explorer-rail-close + .explorer-rail-tooltip:popover-open {
     display: block;
   }
@@ -551,19 +565,9 @@ html[data-explorer-preview="on"] .favorites-empty {
  * phone rule below around the text line, with responsive.css's 44px minimum as the floor.
  */
 
-/* The Locate current page label at rest takes the same quiet ink in every list view (8.76:1 light, 7.48:1 dark on
-   the sidebar surface, where `--vp-c-text-2` is 5.21 and 6.45); hover keeps its color. The control sits in the
-   sidebar header, outside the list's root, so the rule keys on the view attribute the head script sets. */
-html[data-explorer-view="services"] .sidebar-jump-current,
-html[data-explorer-view="framework"] .sidebar-jump-current,
-html[data-explorer-view="packages"] .sidebar-jump-current {
-  color: var(--explorer-sub);
-}
-
-html[data-explorer-view="services"] .sidebar-jump-current:hover,
-html[data-explorer-view="framework"] .sidebar-jump-current:hover,
-html[data-explorer-view="packages"] .sidebar-jump-current:hover {
-  color: var(--vp-c-brand-1);
+/* Locate current page is a rail button with the preview on, so the row under the filter box is not drawn. */
+html[data-explorer-preview="on"] .sidebar-jump-current-root {
+  display: none;
 }
 
 /* Rows on a 28px grid: at the default density a 14px row has a 20px line and 4px padding. Only the preview takes
@@ -938,7 +942,7 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
    under it. The two conditions exclude each other and meet at 400px with no height between them, so neither rule
    depends on its place in this file and a fractional height (browser zoom) matches one of them. A browser without
    range queries reads neither and keeps the base 6px margin: the divider then has 10px above and below at every
-   height, and the desktop rail needs 306px. */
+   height, and the desktop rail needs 354px. */
 @media (height >= 400px) {
   .explorer-rail-divider {
     margin: 4px 0;

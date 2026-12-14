@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// "Locate current page" asks the API sidebar to reveal the active entry or flash it when already visible. When
-// the page is not in the showing Explorer view and Packages has a row for it, the sidebar switches to Packages
-// first, and a visually hidden live line says so.
+// The preview-off sidebar's "Locate current page" row: it asks the API sidebar to reveal the active entry or flash
+// it when already visible. With the Explorer preview on, Locate is a button in the rail (ExplorerRail.vue) and this
+// row is not drawn.
 import { computed, onMounted, ref } from "vue";
 import { useData, useRoute } from "vitepress";
 import { API_ROOT } from "../../../src/site-routes";
 import { normalizePath } from "./api-sidebar";
-import { explorerPreview, explorerView } from "./explorer-preview";
+import { explorerPreview } from "./explorer-preview";
 import { jumpToCurrentSwitchNote, requestJumpToCurrent } from "./sidebar-jump";
 
 const route = useRoute();
@@ -15,11 +15,10 @@ const { site } = useData();
 const mounted = ref(false);
 const base = computed(() => site.value.base || "/");
 const activePath = computed(() => normalizePath(route.path, base.value));
-// The Related view lists the types around the page, not the page itself, so there is no row to locate.
-const inRelated = computed(
-  () => mounted.value && explorerPreview.value === "on" && explorerView.value === "related",
-);
-const show = computed(() => activePath.value.startsWith(API_ROOT.replace(/^\//, "")) && !inRelated.value);
+// Server and first client render draw the row; the Explorer's readers lose it on mount, and explorer-preview.css
+// hides it before that.
+const explorerOn = computed(() => mounted.value && explorerPreview.value === "on");
+const show = computed(() => activePath.value.startsWith(API_ROOT.replace(/^\//, "")) && !explorerOn.value);
 // The live line is mounted on the client only, so the server render of every API page carries no extra node. The
 // control unmounts while the filter is active, so a note left from before is cleared here: the line is in place,
 // empty, before a press writes to it.

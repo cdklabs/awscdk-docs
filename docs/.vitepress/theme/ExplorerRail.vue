@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // Explorer rail: a 48px column of icons at the sidebar's left edge, on the desktop sidebar from 960px and in the
 // drawer below that, with the views of `EXPLORER_VIEWS` (Favorites, then a divider, then Services, Framework,
-// Packages and Related) and, at the bottom under a separator, one more button that is not a view: from 960px a
-// toggle that collapses the list column to the rail, below 960px Close Explorer, which closes the drawer. It
+// Packages and Related) and, at the bottom under a separator, buttons that are not views: Locate current page, then
+// from 960px a toggle that collapses the list column to the rail, below 960px Close Explorer, which closes the drawer. It
 // renders only while the Explorer preview is on and the page has the API sidebar, and it is a plain disclosure of
 // views, not a tablist: each view is a <button> with aria-pressed. Below 960px the rail and the list share the
 // drawer: a press on a view switches the list beside it, and the drawer stays open.
 import { useRoute } from "vitepress";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
 import { useExplorerClose } from "./explorer-close";
 import {
@@ -19,6 +19,8 @@ import {
   setExplorerView,
   type ExplorerView,
 } from "./explorer-preview";
+import { sidebarFilterQuery, requestFilterClear } from "./sidebar-filter";
+import { jumpToCurrentSwitchNote, requestJumpToCurrent } from "./sidebar-jump";
 
 const route = useRoute();
 const mounted = ref(false);
@@ -41,7 +43,11 @@ function onNarrowChange(event: MediaQueryListEvent): void {
   }
 }
 
+// The Related view lists the types around the page, not the page itself, so there is no row to locate.
+const locateShown = computed(() => explorerView.value !== "related");
+
 const closeButton = ref<HTMLButtonElement | null>(null);
+const locateButton = ref<HTMLButtonElement | null>(null);
 const { close, focusIsPlaced } = useExplorerClose(closeButton, enabled);
 
 function pick(view: ExplorerView): void {
@@ -77,9 +83,10 @@ const hoverable =
     ? undefined
     : window.matchMedia("(hover: hover) and (pointer: fine)");
 
-// Whether the button shows a tooltip at this width. Close Explorer has a box only below 960px.
+// Whether the button shows a tooltip at this width. Close Explorer has a box only below 960px. Locate is not a view
+// and nothing else names it, so it shows its tooltip in the drawer too.
 function hasTip(button: HTMLElement): boolean {
-  return button === closeButton.value || narrowQuery?.matches === false;
+  return button === closeButton.value || button === locateButton.value || narrowQuery?.matches === false;
 }
 
 // A browser without the Popover API has no tooltip to show or hide: the CSS keeps the element hidden there.
@@ -177,6 +184,19 @@ function onButtonBlur(event: FocusEvent): void {
   hideTip(tipOf(event.currentTarget as HTMLElement));
 }
 
+// Locate current page: the page's own row is often not in a filtered list, so the filter is emptied first, and a
+// list column collapsed to the rail is opened, so there is a row to reveal. The press waits one tick for the list to
+// render before it asks the sidebar to locate.
+async function onLocate(): Promise<void> {
+  // A query under the minimum length filters nothing but still sits in the input, so it is emptied as well.
+  const emptied = sidebarFilterQuery.value !== "";
+  const opened = !narrowQuery?.matches && explorerCollapsed.value === "on";
+  requestFilterClear();
+  if (opened) setExplorerCollapsed("off");
+  if (emptied || opened) await nextTick();
+  requestJumpToCurrent();
+}
+
 // A click on Close Explorer slides the drawer away under the pointer, with no pointer event to end a hover. A hover
 // still waiting would open the tooltip over the page a moment later, and an open one would stay.
 function onClose(): void {
@@ -227,6 +247,24 @@ onBeforeUnmount(() => {
         <div v-if="view.value === 'favorites'" class="explorer-rail-divider" aria-hidden="true" />
       </template>
       <div class="explorer-rail-end">
+        <template v-if="locateShown">
+          <button
+            ref="locateButton"
+            type="button"
+            class="explorer-rail-button explorer-rail-locate"
+            @click="onLocate"
+            @pointerenter="onButtonEnter"
+            @pointerleave="onButtonLeave"
+            @focus="onButtonFocus"
+            @blur="onButtonBlur"
+          >
+            <span class="glyph explorer-rail-icon glyph-locate" aria-hidden="true" />
+            <span class="explorer-rail-label">Locate current page</span>
+          </button>
+          <div class="explorer-rail-tooltip" popover="hint" role="tooltip" aria-hidden="true" @pointerleave="onTipLeave">
+            Locate current page
+          </div>
+        </template>
         <button
           type="button"
           class="explorer-rail-button explorer-rail-toggle"
@@ -268,5 +306,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </nav>
+    <!-- Read by a screen reader after Locate current page switches to Packages, never painted. -->
+    <span class="explorer-rail-live" role="status" aria-live="polite">{{ jumpToCurrentSwitchNote }}</span>
   </div>
 </template>
