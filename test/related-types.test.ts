@@ -42,8 +42,12 @@ describe('related types of a page', () => {
   // The entries of a list that a test names, in the list's order. A CDK release can add an integration, an interface
   // or a subclass to real data, so a test of real data names long-lived entries and checks their order.
   const known = (list: readonly string[], named: readonly string[]) => list.filter((entry) => named.includes(entry));
+  // A to Z as the generator sorts: lowercased by code unit, then the text itself.
   const caseless = (texts: readonly string[]) =>
-    [...texts].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), 'en'));
+    [...texts].sort((a, b) => {
+      const [x, y] = [a.toLowerCase(), b.toLowerCase()];
+      return x < y ? -1 : x > y ? 1 : a < b ? -1 : a > b ? 1 : 0;
+    });
   // Every named service with its named rows, in order, and every sub-heading and its rows A to Z.
   const expectServices = (related: RelatedPage, named: readonly (readonly [string, readonly string[]])[]) => {
     const actual = new Map(services(related));
@@ -190,7 +194,7 @@ describe('related types of a page', () => {
     expect(rows.map((row) => row.link)).not.toContain(link(`${SQS}.Queue`));
     // The index is FQN-sorted, so a name order differs from it only when the rows span namespaces.
     const texts = rows.map((row) => row.text);
-    expect(texts).toEqual([...texts].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), 'en')));
+    expect(texts).toEqual(caseless(texts));
     expect(texts).not.toEqual(rows.map((row) => row.link).sort().map((l) => l.split('.').pop()));
   });
 

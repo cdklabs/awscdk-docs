@@ -75,7 +75,9 @@ the counts it expects from the fixture's generated data (`relatedPage` in
 **A list or count read from the installed CDK is not pinned whole.** A release adds
 service integrations, interfaces and subclasses, so an exact row count or list of real
 data breaks on the next refresh. A Jest test of real data names long-lived entries and
-checks their order, and checks the rule that orders the rest, such as A to Z. An exact
+checks their order, and checks the rule that orders the rest, such as A to Z. A list
+with fixed slots, such as the Same resource group, or one that changes only with a
+breaking change, such as a class's base-class lineage, may stay exact. Any other exact
 list or count belongs on a small hand-built input. An e2e spec reads the rows and counts
 it expects from the fixture's generated data.
 

@@ -185,9 +185,10 @@ test.describe('explorer related view from 960px', () => {
     await expect(fold(page, serviceFold(related, 'Lambda'))).toHaveAttribute('aria-expanded', expanded);
     await expect(fold(page, serviceFold(related, 'SNS'))).toHaveAttribute('aria-expanded', expanded);
     await expect(row(page, 'SqsEventSource')).toHaveCount(startsOpen(related) ? 1 : 0);
-    // The hierarchy holds 12 rows or fewer, so its sub-headings are open.
-    await expect(fold(page, 'Extends, 3 types')).toHaveAttribute('aria-expanded', 'true');
-    await expect(fold(page, /^Implements, /)).toHaveAttribute('aria-expanded', 'true');
+    // Hierarchy sub-headings are open while the hierarchy holds 12 rows or fewer.
+    const hierarchyOpen = String(shown(related.extends).length + shown(related.implements).length <= 12);
+    await expect(fold(page, 'Extends, 3 types')).toHaveAttribute('aria-expanded', hierarchyOpen);
+    await expect(fold(page, /^Implements, /)).toHaveAttribute('aria-expanded', hierarchyOpen);
   });
 
   test('with Show experimental off the counts leave out experimental rows and the service rows follow them', async ({
