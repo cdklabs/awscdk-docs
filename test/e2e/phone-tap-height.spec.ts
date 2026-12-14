@@ -89,7 +89,13 @@ test.describe('phone tap height', () => {
     await page.evaluate((hash) => {
       window.location.hash = hash;
     }, id!);
-    await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(81);
+    // The heading lands just under the pinned bars, not merely somewhere below them.
+    await expect
+      .poll(async () => {
+        const y = (await heading.boundingBox())!.y;
+        return y >= 81 && y < 81 + 16;
+      })
+      .toBe(true);
   });
 
   test('menu rows are 40px and the pickers are 32px high at 375px', async ({ page }) => {
@@ -102,7 +108,8 @@ test.describe('phone tap height', () => {
       .toBe(true);
     expect(await height(page.locator('.VPNavScreen .VPLink.link'))).toBe(40);
     const language = page.locator('.VPNavScreen .language-option');
-    if (await language.count()) expect(await height(language)).toBe(40);
+    await expect(language.first()).toBeVisible();
+    expect(await height(language)).toBe(40);
     for (const picker of ['.theme-picker-option', '.nav-style-option', '.explorer-preview-option']) {
       expect(await height(page.locator(`.VPNavScreen ${picker}`)), picker).toBe(32);
     }

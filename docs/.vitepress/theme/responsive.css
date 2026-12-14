@@ -115,9 +115,9 @@ pre.signature {
     padding-bottom: 0;
   }
 
-  /* Sidebar drawer links with the Explorer preview off: VitePress's own sidebar keeps 44px rows. Its rows have no
-     density token to shrink, and the 32px standard belongs to the Explorer (the rule after this). Height only: these
-     are block-level rows whose width is the drawer's, so a 44px min-width would never bind. */
+  /* Sidebar drawer links with the Explorer preview off keep 44px rows: the 32px standard belongs to the Explorer (the
+     rule after this). Height only: these are block-level rows whose width is the drawer's, so a 44px min-width would
+     never bind. */
   .VPSidebar .VPSidebarItem .item,
   .VPSidebar .api-sidebar-group,
   .VPSidebar .api-sidebar-link {
@@ -272,8 +272,8 @@ pre.signature {
 /* ------------------------------------------------------------------ *
  * Phone tap height
  *
- * The rest of the 32px standard below 960px: the bars, the drawer's view
- * name and filter field, and the menu rows. Some sizes are set in
+ * The rest of the 32px standard below 960px: the bars, the drawer's filter
+ * field, and the menu rows. Some sizes are set in
  * explorer-preview.css, focus-mode.css, filter-settings.css and
  * nav-controls.css, which load after this file.
  * ------------------------------------------------------------------ */
@@ -290,10 +290,6 @@ pre.signature {
   .focus-mode-switch {
     height: 32px;
     min-height: 0;
-  }
-
-  html[data-explorer-preview="on"] .VPSidebar .explorer-view-name {
-    height: 32px;
   }
 
   /* The painted field is the box around the input, whose own height follows it. Three classes outrank the

@@ -17,8 +17,7 @@ touches the next row, so its height is the whole touch area, and 44px is more th
   filter field (with the Explorer preview on), the filter settings button, the "On this page" buttons, the Focus mode
   strip and switch, breadcrumb links, the version badge and the menu pickers. The top bar is 52px, the "On this page"
   bar 49px, and menu link and language rows 40px.
-- **VitePress's own sidebar keeps 44px rows** with the Explorer preview off: its rows have no density token to shrink,
-  and the standard belongs to the Explorer.
+- **The sidebar keeps 44px rows with the Explorer preview off**: the standard belongs to the Explorer.
 - **The Explorer rail keeps its 44px touch areas**, as do the Copy Markdown buttons, the star, the close button and the
   filter settings button, which reach 44px with an overlay outside the painted box.
 - **The minimum the repository's gate checks stays 24px**, the WCAG 2.5.8 minimum. Every target meets it.

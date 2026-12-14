@@ -328,6 +328,11 @@
     inset: -7px;
   }
 
+  /* "Locate current page" starts 2px under the button, inside the bottom of its touch area, and keeps its own box. */
+  .VPSidebar .sidebar-jump-current-root {
+    z-index: 2;
+  }
+
   .filter-settings-scrim {
     position: fixed;
     inset: 0;
