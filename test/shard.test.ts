@@ -1,8 +1,8 @@
-import { execFileSync } from 'child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
+import { jest } from '@jest/globals';
 import { runCli } from './cli-run.js';
 const require = createRequire(import.meta.url);
 
@@ -12,7 +12,8 @@ const MERGE = join(ROOT, 'scripts', 'merge-shards.cjs');
 const VERIFY = join(ROOT, 'scripts', 'shard-verify.cjs');
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { assignShards, unitFor, splitOversized } = require(PRUNE) as {
+const { main: pruneMain, assignShards, unitFor, splitOversized } = require(PRUNE) as {
+  main: (options: { env: Record<string, string>; argv: string[]; cwd: string }) => void;
   assignShards: (services: { name: string; pages: number }[], total: number) => number[];
   unitFor: (fileName: string) => string | null;
   splitOversized: (units: { name: string; files: string[] }[], cap: number) => { name: string; files: string[] }[];
@@ -47,6 +48,18 @@ function fakeDocs(root: string, serviceCount: number): string[] {
   writeFileSync(join(base, 'constructs.Construct.md'), '# constructs.Construct\n');
   writeFileSync(join(base, 'constructs-readme.md'), '# constructs\n');
   return units;
+}
+
+/** Prune `root` to one shard in this process and return what the script printed. */
+function prune(root: string, env: Record<string, string>, argv: string[] = []): string {
+  const lines: string[] = [];
+  const log = jest.spyOn(console, 'log').mockImplementation((...line) => void lines.push(line.join(' ')));
+  try {
+    pruneMain({ env, argv: ['node', PRUNE, ...argv], cwd: root });
+  } finally {
+    log.mockRestore();
+  }
+  return lines.join('\n');
 }
 
 /** Prune units still present in the flat docs dir, derived via unitFor. */
@@ -95,11 +108,9 @@ describe('shard-prune', () => {
     for (let index = 0; index < total; index++) {
       const dir = mkdtempSync(join(tmpdir(), `shard-${index}-`));
       fakeDocs(dir, 37);
-      execFileSync('node', [PRUNE], {
-        cwd: dir,
-        env: { ...process.env, SHARD_INDEX: String(index), SHARD_TOTAL: String(total) },
-      });
+      const log = prune(dir, { SHARD_INDEX: String(index), SHARD_TOTAL: String(total) });
       const kept = unitsPresent(dir);
+      expect(log).toMatch(new RegExp(`^shard ${index}/${total}: kept ${kept.length} of 38 prune units \\(\\d+ pages\\)$`));
       const base = join(dir, 'docs/v2/docs');
       // The package overview stays in every shard (kept, not a prune unit).
       expect(existsSync(join(base, 'aws-cdk-lib-readme.md'))).toBe(true);
@@ -120,13 +131,36 @@ describe('shard-prune', () => {
   test('rejects an out-of-range shard index', () => {
     const dir = mkdtempSync(join(tmpdir(), 'shard-bad-'));
     fakeDocs(dir, 3);
-    expect(() =>
-      execFileSync('node', [PRUNE], {
-        cwd: dir,
-        env: { ...process.env, SHARD_INDEX: '5', SHARD_TOTAL: '4' },
-        stdio: 'pipe',
-      }),
-    ).toThrow();
+    expect(() => prune(dir, { SHARD_INDEX: '5', SHARD_TOTAL: '4' })).toThrow('Invalid SHARD_INDEX=5 / SHARD_TOTAL=4');
+    expect(() => prune(dir, { SHARD_INDEX: '-1', SHARD_TOTAL: '4' })).toThrow('Invalid SHARD_INDEX=-1');
+    expect(() => prune(dir, { SHARD_TOTAL: '4' })).toThrow('Invalid SHARD_INDEX=undefined');
+    expect(unitsPresent(dir)).toHaveLength(4);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('rejects a missing or non-positive shard total', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'shard-bad-total-'));
+    fakeDocs(dir, 3);
+    expect(() => prune(dir, { SHARD_INDEX: '0' })).toThrow('Invalid SHARD_TOTAL=undefined');
+    expect(() => prune(dir, { SHARD_INDEX: '0', SHARD_TOTAL: '0' })).toThrow('Invalid SHARD_TOTAL=0');
+    expect(() => prune(dir, { SHARD_TOTAL: '1.5' }, ['--dispatch-order'])).toThrow('Invalid SHARD_TOTAL=1.5');
+    expect(unitsPresent(dir)).toHaveLength(4);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('fails before deleting anything when the docs are not generated', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'shard-nodocs-'));
+    expect(() => prune(dir, { SHARD_INDEX: '0', SHARD_TOTAL: '2' })).toThrow(/Generated docs not found at .*run docs:generate first/);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('--dispatch-order prints every shard once and deletes nothing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'shard-order-'));
+    fakeDocs(dir, 9);
+    const before = readdirSync(join(dir, 'docs/v2/docs')).sort();
+    const out = prune(dir, { SHARD_TOTAL: '3' }, ['--dispatch-order']);
+    expect(out.split('\n').map(Number).sort()).toEqual([0, 1, 2]);
+    expect(readdirSync(join(dir, 'docs/v2/docs')).sort()).toEqual(before);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -173,10 +207,7 @@ describe('shard-prune', () => {
     for (let index = 0; index < total; index++) {
       const dir = mkdtempSync(join(tmpdir(), `shard-split-${index}-`));
       makeTree(dir);
-      execFileSync('node', [PRUNE], {
-        cwd: dir,
-        env: { ...process.env, SHARD_INDEX: String(index), SHARD_TOTAL: String(total) },
-      });
+      prune(dir, { SHARD_INDEX: String(index), SHARD_TOTAL: String(total) });
       const base = join(dir, 'docs/v2/docs');
       const kept = readdirSync(base).filter((f) => f.endsWith('.md') && unitFor(f) !== null);
       loads.push(kept.length);

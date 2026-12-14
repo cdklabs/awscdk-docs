@@ -93,8 +93,11 @@ function kb(bytes) {
   return `${(bytes / 1024).toFixed(1)}KB`;
 }
 
-function main() {
-  const dir = path.resolve(__dirname, '..', '.lighthouseci');
+/**
+ * @param {string} [dir] the Lighthouse report dir
+ * @returns {number} exit code
+ */
+function main(dir = path.resolve(__dirname, '..', '.lighthouseci')) {
   const { measurements, violations } = check(readReports(dir));
 
   for (const m of measurements) {
@@ -110,14 +113,15 @@ function main() {
     console.error(
       `\n${violations.length} page(s) over the ${kb(BUDGET_BYTES)} gzipped JS+CSS budget`,
     );
-    process.exit(1);
+    return 1;
   }
   // eslint-disable-next-line no-console
   console.log(`\nAll ${measurements.length} page(s) within the ${kb(BUDGET_BYTES)} budget`);
+  return 0;
 }
 
 if (require.main === module) {
-  main();
+  process.exitCode = main();
 }
 
-module.exports = { measure, check, BUDGET_BYTES };
+module.exports = { main, measure, check, BUDGET_BYTES };

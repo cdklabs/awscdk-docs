@@ -14,13 +14,12 @@ const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const REPORT_DIR = path.join(ROOT, '.lighthouseci');
 const READY = /e2e static server: http:\/\/127\.0\.0\.1:(\d+)/;
 const READY_TIMEOUT_MS = 30_000;
 
-function readConfig() {
+function readConfig(root) {
   const config = JSON.parse(
-    fs.readFileSync(path.join(ROOT, 'lighthouse.config.json'), 'utf-8'),
+    fs.readFileSync(path.join(root, 'lighthouse.config.json'), 'utf-8'),
   );
   if (!Array.isArray(config.urls) || config.urls.length === 0) {
     throw new Error('lighthouse.config.json defines no urls');
@@ -39,10 +38,11 @@ function readConfig() {
  * always covers exactly the configured pages.
  *
  * @param {number} port
+ * @param {string} [root]
  * @returns {string[]}
  */
-function urlsForPort(port) {
-  return readConfig().urls.map((raw) => {
+function urlsForPort(port, root = ROOT) {
+  return readConfig(root).urls.map((raw) => {
     const url = new URL(raw);
     url.port = String(port);
     return url.toString();
@@ -114,10 +114,10 @@ function lighthouseArgs(url, outputBase, asRoot = process.getuid?.() === 0) {
 }
 
 /** Filesystem-safe report basename for a URL, unique per run. */
-function reportBase(url, run) {
+function reportBase(url, run, reportDir) {
   const { pathname } = new URL(url);
   const slug = pathname.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_|_$/g, '') || 'home';
-  return path.join(REPORT_DIR, `${slug}-${run}`);
+  return path.join(reportDir, `${slug}-${run}`);
 }
 
 /**
@@ -191,9 +191,9 @@ function agenticSummary(report) {
   return lines;
 }
 
-function startServer() {
-  const child = spawn(process.execPath, [path.join('scripts', 'e2e-serve.cjs'), '0'], {
-    cwd: ROOT,
+function startServer(root) {
+  const child = spawn(process.execPath, [path.join(__dirname, 'e2e-serve.cjs'), '0'], {
+    cwd: root,
     env: { ...process.env, E2E_SERVE_GZIP: '1' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
@@ -220,12 +220,12 @@ function startServer() {
 }
 
 /** Run Lighthouse once and return the parsed JSON report. */
-function collectOne(url, run) {
-  const base = reportBase(url, run);
+function collectOne(url, run, root) {
+  const base = reportBase(url, run, path.join(root, '.lighthouseci'));
   const result = spawnSync(
-    path.join(ROOT, 'node_modules', '.bin', 'lighthouse'),
+    path.join(root, 'node_modules', '.bin', 'lighthouse'),
     lighthouseArgs(url, base),
-    { cwd: ROOT, stdio: 'inherit' },
+    { cwd: root, stdio: 'inherit' },
   );
   if (result.status !== 0) {
     throw new Error(`lighthouse exited with ${result.status} for ${url}`);
@@ -237,20 +237,28 @@ function collectOne(url, run) {
   return JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
 }
 
-async function main() {
-  const config = readConfig();
-  const { child, ready } = startServer();
+/**
+ * Run the gate. `root` holds the config, the lighthouse binary and the report dir.
+ *
+ * @param {string} [root]
+ * @returns {Promise<number>} exit code
+ */
+async function main(root = ROOT) {
+  const config = readConfig(root);
+  const reportDir = path.join(root, '.lighthouseci');
+  const { child, ready } = startServer(root);
   const stop = () => {
     if (!child.killed) child.kill('SIGTERM');
   };
-  process.on('SIGINT', () => {
+  const onSigint = () => {
     stop();
     process.exit(130);
-  });
+  };
+  process.on('SIGINT', onSigint);
 
   try {
     const port = await ready;
-    const urls = urlsForPort(port);
+    const urls = urlsForPort(port, root);
 
     const bad = await checkUrls(urls);
     if (bad.length > 0) {
@@ -264,13 +272,13 @@ async function main() {
     }
 
     // After the preflight, before collecting.
-    clearReports(REPORT_DIR);
-    fs.mkdirSync(REPORT_DIR, { recursive: true });
+    clearReports(reportDir);
+    fs.mkdirSync(reportDir, { recursive: true });
 
     const reports = [];
     for (const url of urls) {
       for (let run = 1; run <= config.numberOfRuns; run++) {
-        const report = collectOne(url, run);
+        const report = collectOne(url, run, root);
         // eslint-disable-next-line no-console
         for (const line of agenticSummary(report)) console.log(line);
         reports.push(report);
@@ -292,6 +300,7 @@ async function main() {
     }
     return 0;
   } finally {
+    process.off('SIGINT', onSigint);
     stop();
   }
 }
@@ -308,5 +317,5 @@ if (require.main === module) {
 }
 
 module.exports = {
-  urlsForPort, clearReports, checkUrls, lighthouseArgs, median, assertScores, agenticSummary,
+  main, urlsForPort, clearReports, checkUrls, lighthouseArgs, median, assertScores, agenticSummary,
 };
