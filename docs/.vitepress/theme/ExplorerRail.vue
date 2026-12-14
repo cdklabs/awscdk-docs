@@ -7,7 +7,7 @@
 // disclosure of views, not a tablist: each view is a <button> with aria-pressed. Below 960px the rail and the list
 // share the drawer: a press on a view switches the list beside it, and the drawer stays open.
 import { useRoute } from "vitepress";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
 import { useExplorerClose } from "./explorer-close";
 import {
@@ -27,6 +27,11 @@ const mounted = ref(false);
 const enabled = computed(
   () => mounted.value && explorerPreview.value === "on" && route.path.includes(API_ROOT),
 );
+
+// The live line goes with the rail, so the preview-off row's line does not inherit its note.
+watch(enabled, () => {
+  jumpToCurrentSwitchNote.value = "";
+});
 
 const narrowQuery =
   typeof window === "undefined" || !window.matchMedia ? undefined : window.matchMedia("(max-width: 959px)");

@@ -38,7 +38,7 @@ told the reader's own list apart from the three views that browse the library.
   above and below on both rails: the rail's gap plus a margin (4px and 4px on the 48px rail, 2px and 6px in
   the drawer). The line takes 17px between Favorites and Services.
 - **Positions.** At 1280 x 800 the buttons of the 48px rail start at y=72 (Favorites), 129 (Services), 173
-  (Framework) and 217 (Packages); the divider is at y=120, the lower divider at y=743 and the toggle at y=752.
+  (Framework) and 217 (Packages); the divider is at y=120, the lower divider at y=743 and the toggle at y=752. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): the lower divider is at y=695, Locate at y=704 and the toggle at y=752.*
   In the drawer, measured from the rail's top: 8, 81, 139 and 197, with the divider at 72. *Extended — see
   [Related view](./2026-12-08-explorer-related-view.md): Related starts at y=261 on the 48px rail and 255px
   down the drawer's rail.*
@@ -53,7 +53,7 @@ told the reader's own list apart from the three views that browse the library.
   [Related view](./2026-12-08-explorer-related-view.md): with five views the drawer's rail needs 261px below
   400px of viewport height and scrolls at 384 x 216, and the desktop rail needs 302px, or 294px, and fits down
   to 358px; without range queries it needs 306px.*
-- **Keyboard.** Tab follows the screen: Favorites, Services, Framework, Packages, then the toggle. In the
+- **Keyboard.** Tab follows the screen: Favorites, Services, Framework, Packages, then the toggle. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views Locate current page sits between Related and the toggle.* In the
   drawer Tab wraps from Packages to Favorites and Shift+Tab the other way. *Extended — see [Related
   view](./2026-12-08-explorer-related-view.md): Related comes before the toggle, and the drawer wraps from
   Related to Favorites.* *Superseded for the drawer — see [one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md): the drawer's rail has no Tab wrap; Tab runs from the last view to the filter.* *Superseded for Close Explorer — see [close button in the rail](./2026-12-11-explorer-close-in-rail.md): Tab runs from the last view to Close Explorer, then the filter.*

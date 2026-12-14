@@ -5,7 +5,9 @@
 Accepted. Supersedes the place of the Locate current page control in the Explorer: the text row in the status area
 under the filter box, and the rule in [collapse the list column](./2026-12-05-explorer-collapse-list-column.md) that
 Locate is not shown while the list column is collapsed. Supersedes the heights the rail needs in
-[close button in the rail](./2026-12-11-explorer-close-in-rail.md) (302px, 294px below 400px of viewport height) and
+[close button in the rail](./2026-12-11-explorer-close-in-rail.md) (302px, 294px below 400px of viewport height),
+[Related view](./2026-12-08-explorer-related-view.md), [rail order](./2026-12-07-explorer-rail-order.md) (heights, the lower
+divider's place and Tab order) and
 in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md), and that ADR's rules that the drawer shows no tooltip
 (its "Not below 960px", "Not announced, not on a tap" and "Rejected" bullets) for this button. What Locate does to the
 list (reveal, unfold, flash,

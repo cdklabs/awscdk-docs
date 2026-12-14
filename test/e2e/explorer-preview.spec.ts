@@ -1833,6 +1833,7 @@ test.describe('explorer preview Services view', () => {
     await expect(locate(page)).toHaveCount(0);
     const textRow = page.locator('button.sidebar-jump-current');
     await expect(textRow).not.toHaveAttribute('aria-disabled', /.*/);
+    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
     await expect(tooltips(page)).toHaveCount(0);
   });
 

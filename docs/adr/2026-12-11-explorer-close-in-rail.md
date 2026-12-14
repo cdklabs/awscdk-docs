@@ -69,7 +69,7 @@ separator, and the drawer hid that group.
 - From 600px to 959px the drawer gains a visible close control and one more Tab stop.
 - Below 600px the focus placed on Close Explorer when the drawer opens sits on the rail's last control. Forward Tab
   from there goes to the filter and the list; the five views are reached with Shift+Tab, Related first, or through
-  the wrap after the last list row. With the button in the name row it came first, and Tab from it ran through the
+  the wrap after the last list row. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views Shift+Tab reaches Locate current page first, then Related.* With the button in the name row it came first, and Tab from it ran through the
   views. The Tab order follows the rail from top to bottom, so the button's place decides it.
 - Below 600px a drawer opened from the keyboard focuses Close Explorer with no tooltip: a sighted keyboard reader
   sees the focus ring on the `x` and gets the name by moving focus away and back, or by hovering.
