@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_OVERVIEW, EXPERIMENTAL_TYPE_PAGE, TOPIC_PAGE } from './fixture.js';
 
-// Below 960px each tap control checked here must reach its height: 32px for bars, links and menu pickers (WCAG 2.5.8)
-// and 44px for the rest. Some controls grow their painted box;
+// Below 960px each tap control checked here must reach its height: 32px for the "On this page" buttons, breadcrumb
+// links and menu pickers (WCAG 2.5.8), and 44px for the rest. Some controls grow their painted box;
 // others keep it and take a transparent overlay outside it. So this measures the area a tap actually lands on: how
 // far from the control's center the browser's hit test still returns the control, in each direction.
 const STEP = 0.25;

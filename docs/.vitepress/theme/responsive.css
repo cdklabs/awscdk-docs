@@ -99,8 +99,10 @@ pre.signature {
 /* ------------------------------------------------------------------ *
  * Touch targets (WCAG 2.5.8: >= 24px; the standard height below 960px is 32px)
  *
- * Bars, links and pickers are 32px high, and so are the Explorer's rows with
- * the Explorer preview on; the Explorer rail keeps its 44px touch areas.
+ * The "On this page" buttons, breadcrumb links and pickers are 32px high, and
+ * so are the Explorer's rows with the Explorer preview on; the top bar is 52px,
+ * the "On this page" bar 49px and menu link rows 40px. The Explorer rail keeps
+ * its 44px touch areas.
  * Applied only below 960px so desktop pointer users keep the compact default
  * styling.
  * ------------------------------------------------------------------ */
@@ -272,8 +274,9 @@ pre.signature {
 /* ------------------------------------------------------------------ *
  * Phone tap height
  *
- * The rest of the 32px standard below 960px: the bars, the drawer's filter
- * field, and the menu rows. Some sizes are set in
+ * The rest of the phone sizes below 960px: the 52px top bar, the 49px "On this
+ * page" bar, the drawer's 32px filter field, and the 40px menu rows. Some sizes
+ * are set in
  * explorer-preview.css, focus-mode.css, filter-settings.css and
  * nav-controls.css, which load after this file.
  * ------------------------------------------------------------------ */
