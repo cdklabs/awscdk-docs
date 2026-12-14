@@ -307,7 +307,8 @@ test.describe('Close Explorer after the drawer opens from the keyboard', () => {
   });
 
   // Under a push the drawer comes to rest at the push, so its left edge crosses the window's edge mid-slide. The
-  // slide is made long and held part way, so the tooltip is asked for mid-slide however slow the runner is.
+  // slide is made long and held part way. Focus then returns to the button, the open tooltips are counted and the
+  // slide is ended in one step in the page, so none of the rail's timers can run in between.
   test('at 375px under a 120px push a tooltip asked for mid-slide sits beside the button at rest', async ({
     page,
   }) => {
@@ -337,14 +338,18 @@ test.describe('Close Explorer after the drawer opens from the keyboard', () => {
     // Past the window's left edge and short of the push.
     expect(held).toBeGreaterThan(0);
     expect(held).toBeLessThan(120);
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Tab');
-    const shownMidSlide = await page.evaluate(() => {
-      const shown = document.querySelectorAll('.explorer-rail-tooltip:popover-open').length;
+    const midSlide = await closeButton(page).evaluate((button: HTMLElement) => {
+      // The drawer was opened with a key press, so focus moved by script still counts as keyboard focus.
+      button.blur();
+      button.focus();
+      const state = {
+        keyboardFocus: button.matches(':focus-visible'),
+        tooltips: document.querySelectorAll('.explorer-rail-tooltip:popover-open').length,
+      };
       for (const animation of document.querySelector('.VPSidebar')!.getAnimations()) animation.finish();
-      return shown;
+      return state;
     });
-    expect(shownMidSlide).toBe(0);
+    expect(midSlide).toEqual({ keyboardFocus: true, tooltips: 0 });
     await expect(closeButton(page)).toBeFocused();
     await expect.poll(async () => (await boxOf(drawer(page))).x).toBe(120);
     await expectTipBesideButton(page);
