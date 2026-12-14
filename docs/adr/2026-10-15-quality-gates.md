@@ -76,10 +76,11 @@ the counts it expects from the fixture's generated data (`relatedPage` in
 service integrations, interfaces and subclasses, so an exact row count or list of real
 data breaks on the next refresh. A Jest test of real data names long-lived entries and
 checks their order, and checks the rule that orders the rest, such as A to Z. A list
-with fixed slots, such as the Same resource group, or one that changes only with a
-breaking change, such as a class's base-class lineage, may stay exact. Any other exact
-list or count belongs on a small hand-built input. An e2e spec reads the rows and counts
-it expects from the fixture's generated data.
+no release can plausibly grow may stay exact: a group with fixed slots such as Same
+resource, a class's base-class lineage, or the classes that take a resource's own
+props. So may a list a test is built on, such as the entries whose widths a budget
+test measures. Any other exact list or count belongs on a small hand-built input. An
+e2e spec reads the rows and counts it expects from the fixture's generated data.
 
 **The suite owns its server; never reuses one.** Playwright boots
 `scripts/e2e-serve.cjs`, a plain localhost static server over the built `dist`, and

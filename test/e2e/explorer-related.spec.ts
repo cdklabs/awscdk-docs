@@ -122,6 +122,8 @@ test.describe('explorer related view from 960px', () => {
   test('on Queue the view shows the name over the namespace and three groups with their counts', async ({ page }) => {
     const related = queueRelated();
     const implemented = shown(related.implements).map((item) => item.text);
+    // The hierarchy count below sums Extends and Implements, the only hierarchy sub-headings Queue has.
+    expect([related.extendedBy, related.extendedByCount, related.propsUsers]).toEqual([undefined, undefined, undefined]);
     await open(page);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
     await expect(list(page).locator('.api-sidebar-library-id')).toHaveText('aws-cdk-lib.aws_sqs');
@@ -185,7 +187,8 @@ test.describe('explorer related view from 960px', () => {
     await expect(fold(page, serviceFold(related, 'Lambda'))).toHaveAttribute('aria-expanded', expanded);
     await expect(fold(page, serviceFold(related, 'SNS'))).toHaveAttribute('aria-expanded', expanded);
     await expect(row(page, 'SqsEventSource')).toHaveCount(startsOpen(related) ? 1 : 0);
-    // Hierarchy sub-headings are open while the hierarchy holds 12 rows or fewer.
+    // Hierarchy sub-headings are open while the hierarchy holds 12 rows or fewer: Queue has only Extends and Implements.
+    expect([related.extendedBy, related.extendedByCount, related.propsUsers]).toEqual([undefined, undefined, undefined]);
     const hierarchyOpen = String(shown(related.extends).length + shown(related.implements).length <= 12);
     await expect(fold(page, 'Extends, 3 types')).toHaveAttribute('aria-expanded', hierarchyOpen);
     await expect(fold(page, /^Implements, /)).toHaveAttribute('aria-expanded', hierarchyOpen);
