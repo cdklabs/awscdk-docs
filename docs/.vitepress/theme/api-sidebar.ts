@@ -29,6 +29,7 @@ import {
   encodeFactCounts,
   levelRank,
   moduleOf,
+  OTHERS_KIND,
   rowFact,
   rowPageId,
   type RowStability,
@@ -621,9 +622,6 @@ const CDK_LIB_PREFIX = 'aws-cdk-lib.';
 const SERVICE_KIND_ORDER: readonly string[] = [
   'Mixins', 'Facades', 'Traits', 'Events', 'Enums', 'Structs', 'Interfaces', 'Classes',
 ];
-
-/** The generated kind group that the Explorer lists as four groups by row kind. */
-const OTHERS_KIND = 'Others';
 
 /** The group each row kind of `Others` goes to; a kind not listed here goes to `Classes`. */
 const OTHERS_SPLIT: Readonly<Record<string, string>> = {

@@ -172,7 +172,7 @@ export function rowOwners(
 }
 
 /** The kind group whose structs, interfaces, enums and property types are helper types. */
-const OTHERS_KIND = 'Others';
+export const OTHERS_KIND = 'Others';
 const HELPER_KINDS: ReadonlySet<string> = new Set(['struct', 'interface', 'enum', 'cfn-property']);
 
 /** Whether a row is a helper type: a struct, interface, enum or property type in the `Others` kind group. */

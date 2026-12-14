@@ -1064,7 +1064,7 @@ function toggle(key: string) {
 // comes back on reload. While filtering, a fold lasts for the filter session only, so `toggle` is already that.
 function unfoldHeading(foldKey: string) {
   if (filtering.value) {
-    toggle(foldKey);
+    if (filterCollapsed.value.has(foldKey)) toggle(foldKey);
     return;
   }
   if (!expanded.value.has(foldKey)) return;
