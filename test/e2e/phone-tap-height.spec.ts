@@ -93,6 +93,10 @@ test.describe('phone tap height', () => {
     await open(page, 375);
     await page.locator('.VPNavBarHamburger').click();
     await expect(page.locator('.VPNavScreen')).toBeVisible();
+    // The menu fades in; measure it once the transition has finished.
+    await expect
+      .poll(() => page.locator('.VPNavScreen').evaluate((el) => el.getAnimations({ subtree: true }).length === 0))
+      .toBe(true);
     expect(await height(page.locator('.VPNavScreen .VPLink.link'))).toBe(40);
     const language = page.locator('.VPNavScreen .language-option');
     if (await language.count()) expect(await height(language)).toBe(40);
