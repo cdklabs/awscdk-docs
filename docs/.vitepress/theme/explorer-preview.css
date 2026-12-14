@@ -392,8 +392,8 @@ html[data-explorer-preview="on"] .favorites-empty {
    `border` and `overflow` declarations undo the browser's popover defaults, which center the box in the viewport, draw
    a border and clip what sticks out of it (here the arrow). */
 .explorer-rail-tooltip {
-  /* Hidden unless the rule after this one shows it. A browser without the Popover API never matches that rule, so
-     there the five tooltips stay out of the rail's column. */
+  /* Hidden unless a rule below shows it. A browser without the Popover API never matches those rules, so there the
+     tooltips stay out of the rail's column. */
   display: none;
   inset: auto;
   margin: 0;
@@ -414,8 +414,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   outline-offset: -1px;
 }
 
-/* Shown only while it is open, and only from 960px: the drawer below that names the view above the list and shows no
-   tooltip for a view, also when the window narrows under an open one. */
+/* A view's tooltip shows only while it is open, and only from 960px: the drawer below that names the view above the
+   list, also when the window narrows under an open one. Close Explorer's tooltip follows its own rules below. */
 @media (min-width: 960px) {
   .explorer-rail-tooltip:popover-open {
     display: block;
