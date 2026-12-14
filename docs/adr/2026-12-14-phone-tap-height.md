@@ -18,8 +18,9 @@ touches the next row, so its height is the whole touch area, and 44px is more th
   strip and switch, breadcrumb links, the version badge and the menu pickers. The top bar is 52px, the "On this page"
   bar 49px, and menu link and language rows 40px.
 - **The sidebar keeps 44px rows with the Explorer preview off**: the standard belongs to the Explorer.
-- **The Explorer rail keeps its 44px touch areas**, as do the Copy Markdown buttons, the star, the close button and the
-  filter settings button, which reach 44px with an overlay outside the painted box.
+- **The Explorer rail keeps its 44px touch areas**, as do the Copy Markdown buttons, the star and the close button,
+  which reach 44px with an overlay outside the painted box. The filter settings button's overlay reaches 44px on its left,
+  right and top; below it, "Locate current page" keeps its own box and takes the taps where the two overlap.
 - **The minimum the repository's gate checks stays 24px**, the WCAG 2.5.8 minimum. Every target meets it.
 - Sizes from 960px up do not change.
 

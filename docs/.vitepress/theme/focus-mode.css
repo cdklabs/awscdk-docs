@@ -120,6 +120,12 @@
   .focus-mode-switch::before {
     height: 100%;
   }
+
+  /* The 32px switch fills the strip, so its focus ring goes inside it: outside, the "On this page" bar would cover its
+     top. */
+  .focus-mode-switch:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 @media (min-width: 768px) {
