@@ -458,6 +458,12 @@ describe('API page layout', () => {
           expect(rows(codestar.items!).map((row) => row.link)).toEqual(
             rows(whole.items!).filter((row) => row.kind).map((row) => row.link),
           );
+          // The package's short name, read as `moduleEnterTarget` reads it, names it too.
+          for (const short of ['codestar-alpha', 'codestar_alpha', 'Codestar-Alpha']) {
+            const read = rankedListView(packagesViewTree(tree, true), short, DEFAULT_FILTER_SETTINGS);
+            expect(read.nodes.map((node) => node.text)).toEqual(['@aws-cdk/aws-codestar-alpha']);
+            expect([read.shown, read.hidden]).toEqual([named.shown, named.hidden]);
+          }
           // With deprecated rows shown, a named package's lists still put them last.
           const wholeLib = rankedListView(packagesViewTree(tree, true), 'aws-cdk-lib', everything).nodes
             .find((node) => node.text === 'aws-cdk-lib')!;
@@ -512,6 +518,23 @@ describe('API page layout', () => {
           expect(new Set(rows(events.items!).map((row) => row.link))).toEqual(
             new Set(rows(whole.items!).filter((row) => row.kind).map((row) => row.link)),
           );
+        });
+
+        test('aws-events and aws_events name aws_events in Packages, not a bare events module beside it', () => {
+          const fold = (text: string, row: string): ApiSidebarNode => ({
+            text,
+            packageModule: true,
+            items: [{ text: row, link: `/v2/docs/x.${text}.${row}`, kind: 'class' }],
+          });
+          const view: ApiSidebarNode[] = [
+            { text: '@aws-cdk/x', packageHeading: true, items: [fold('events', 'EventPattern'), fold('aws_events', 'Rule')] },
+          ];
+          for (const text of ['aws-events', 'aws_events']) {
+            const heading = rankedListView(view, text, everything).nodes[0];
+            expect(heading.items!.map((node) => [node.text, (node.items ?? []).map((row) => row.text)])).toEqual([
+              ['aws_events', ['Rule']],
+            ]);
+          }
         });
 
         test('events names no Packages module, so every result row holds the word', () => {
