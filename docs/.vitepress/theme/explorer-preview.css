@@ -771,6 +771,11 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   margin-left: 28px;
 }
 
+/* A type row in a resource fold's kind group starts at the row's own left edge, as in the Types part. */
+.api-sidebar-part[data-part="Constructs"] [data-kind-group] .api-sidebar-link > .api-sidebar-name:first-child {
+  margin-left: 0;
+}
+
 /*
  * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is a fold button and never pins: the
  * name in the text color, the package id under it at 13px in the quieter ink. The first heading sits

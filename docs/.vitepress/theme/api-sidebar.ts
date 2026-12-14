@@ -144,6 +144,11 @@ export interface ApiSidebarNode {
    * rows sit at the part's own depth and are hidden while it is folded. Client-derived only.
    */
   readonly part?: boolean;
+  /**
+   * A fold row of the `Constructs` part of an open service with several resources in the Services view: one resource,
+   * holding its construct rows and then its type kind groups. Its `count` is its construct rows. Client-derived only.
+   */
+  readonly resource?: boolean;
   /** A line of text where rows would be, drawn like a row but no link: the Related view's too-many line. */
   readonly line?: boolean;
   /** A module row of the Services view: the overview link of a service's other module, named by its id. */
@@ -767,6 +772,39 @@ function kindGroupNodes(generated: ReadonlyMap<string, readonly ApiSidebarNode[]
   });
 }
 
+/** The generated tree's group of the types that belong to no resource. */
+const GENERAL_GROUP = 'General';
+
+/** A resource group of the generated tree as a closed fold row: its constructs in level order, then its type kind groups. */
+function resourceFold(group: ApiSidebarNode): ApiSidebarNode {
+  const rows = serviceRows([group]);
+  const constructs = byLevelThenText(rows.constructs);
+  return {
+    text: group.text,
+    ...(group.label !== undefined ? { label: group.label } : {}),
+    ...(group.labels ? { labels: group.labels } : {}),
+    resource: true,
+    collapsed: true,
+    count: constructs.length,
+    items: [...constructs, ...kindGroupNodes(rows.kinds)],
+  };
+}
+
+// The resource folds of a service; a construct docgen routes to `General` (an event rule) is a fold of its own, so no
+// construct row is dropped from the list or the count.
+function generalConstructFold(resources: readonly ApiSidebarNode[], general: ApiSidebarNode | undefined): ApiSidebarNode[] {
+  const folds = resources.map(resourceFold);
+  const own = general ? serviceRows([general]).constructs : [];
+  if (own.length > 0) folds.push({ ...resourceFold({ text: GENERAL_GROUP, items: own }) });
+  return folds;
+}
+
+/** Resource folds in the order of their best construct level, A to Z by the name shown inside each. */
+function byBestLevelThenText(a: ApiSidebarNode, b: ApiSidebarNode): number {
+  const best = (fold: ApiSidebarNode) => Math.min(...(fold.items ?? []).filter(isLeaf).map((row) => levelRank(row.level)));
+  return best(a) - best(b) || compareRowText(a.label ?? a.text, b.label ?? b.text);
+}
+
 /** The `Types` part over a list of kind groups, counting their type rows. */
 function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
   const count = kinds.reduce((sum, kind) => sum + (kind.count ?? 0), 0);
@@ -776,16 +814,20 @@ function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
 /**
  * The rows of one open service, as the Services view lists them. In order, each part only when it has rows:
  * `Overview` (the main module's overview page), `Modules` (the other overview pages, named by module id with
- * the generated per-language labels, each counting the type rows of its module), `Constructs` (every construct,
- * flat, in level order: L3, L2, L1, then rows without a level, A to Z inside each) and `Types` (one closed kind
- * group per kind the service has, merged across its resources, rows A to Z by display label; two nested types
- * that share a short label show their owner-qualified text). A kind group's `Type index` row (a kind-less leaf
- * docgen adds for types without a page of their own) is listed after the sorted type rows and left out of the type
- * and construct counts; while filtering, a service's count is its visible rows, this one included. With `flat` set
- * (the filter is active) the same rows come back as one flat list without parts or kind groups: overview,
- * modules, constructs, then the types kind by kind, so the filter prunes rows rather than groups.
+ * the generated per-language labels, each counting the type rows of its module), `Constructs` and `Types`.
+ * `Constructs` lists every construct flat in level order (L3, L2, L1, then rows without a level, A to Z inside
+ * each), and `Types` holds one closed kind group per kind the service has, rows A to Z by display label; two nested
+ * types that share a short label show their owner-qualified text. With `byResource` set (the Services view) a
+ * service with several resources lists one fold row per resource under `Constructs` instead (see `resourceFold`),
+ * ordered by the best level among its constructs, then A to Z, and its `Types` part holds only the types of no
+ * resource (the generated `General` group). A kind group's `Type index` row (a kind-less leaf docgen adds for types
+ * without a page of their own) is listed after the sorted type rows and left out of the type and construct counts;
+ * while filtering, a service's count is its visible rows, this one included. With `flat` set (the filter is
+ * active) the same rows come back as one flat list without parts or kind groups: overview, modules, constructs,
+ * then the types kind by kind, so the filter prunes rows rather than groups. The Framework view lists a module and
+ * the constructs library without `byResource`.
  */
-export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
+export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false, byResource = false): ApiSidebarNode[] {
   const rows = serviceRows(items);
   const main = mainOverview(rows.overviews);
   const overview: ApiSidebarNode[] = main ? [{ text: 'Overview', link: main.link }] : [];
@@ -809,13 +851,20 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false)
     });
   // The known kinds in their fixed order, then any kind group the generator adds later, in tree order, so no
   // row is ever dropped.
-  const kinds = kindGroupNodes(rows.kinds);
   const constructs = byLevelThenText(rows.constructs);
-  if (flat) return [...overview, ...modules, ...constructs, ...kinds.flatMap((kind) => kind.items ?? [])];
+  if (flat) {
+    const kinds = kindGroupNodes(rows.kinds);
+    return [...overview, ...modules, ...constructs, ...kinds.flatMap((kind) => kind.items ?? [])];
+  }
+  const resources = items.filter((node) => !isLeaf(node) && !node.kindGroup && node.text !== GENERAL_GROUP);
+  const general = items.find((node) => node.text === GENERAL_GROUP && !isLeaf(node) && !node.kindGroup);
+  const grouped = byResource && resources.length > 0;
+  const kinds = kindGroupNodes(grouped ? serviceRows(general ? [general] : []).kinds : rows.kinds);
   const parts: ApiSidebarNode[] = [];
   if (modules.length > 0) parts.push({ text: 'Modules', part: true, items: modules });
   if (constructs.length > 0) {
-    parts.push({ text: 'Constructs', part: true, count: constructs.length, items: constructs });
+    const folds = grouped ? generalConstructFold(resources, general).sort(byBestLevelThenText) : constructs;
+    parts.push({ text: 'Constructs', part: true, count: constructs.length, items: folds });
   }
   if (kinds.length > 0) parts.push(typesPart(kinds));
   return [...overview, ...parts];
@@ -858,7 +907,7 @@ function serviceViewNode(service: ApiSidebarNode, flat: boolean): ApiSidebarNode
     serviceViewNodes.set(service, cached);
   }
   const key = flat ? 'flat' : 'parts';
-  cached[key] ??= { ...service, items: serviceViewItems(service.items ?? [], flat) };
+  cached[key] ??= { ...service, items: serviceViewItems(service.items ?? [], flat, true) };
   return cached[key];
 }
 
@@ -1689,17 +1738,20 @@ export function withFilterSettings(
       const inner = node.kindGroup ? node.text : kindGroup;
       const items = deprecatedLast(node.items.flatMap((child) => visit(child, inner) ?? []));
       const empty = node.kindGroup ? shownTypeRows(items) === 0 && !items.some((row) => row.filteredOut) : items.length === 0;
-      if ((node.kindGroup || node.part) && empty) {
+      // A resource fold with no construct left goes too, unless it holds the current page.
+      const noConstructs = node.resource && !fresh && !items.some(isLeaf);
+      if ((node.kindGroup || node.part || node.resource) && (empty || noConstructs)) {
         result = undefined;
       } else {
         let count = node.count;
         if (node.facts !== undefined) count = factCount(node.facts);
         else if (node.kindGroup) count = shownTypeRows(items);
         else if (node.part) {
-          count = items.every((child) => child.kindGroup)
+          count = items.every((child) => child.kindGroup || child.resource)
             ? items.reduce((sum, child) => sum + (child.count ?? 0), 0)
             : items.filter((child) => !child.filteredOut).length;
-        } else if (node.typeCount && count !== undefined) count = shownTypeRows(items);
+        } else if (node.resource) count = items.filter((child) => isLeaf(child) && !child.filteredOut).length;
+        else if (node.typeCount && count !== undefined) count = shownTypeRows(items);
         result = { ...node, items, ...(count !== undefined ? { count } : {}) };
       }
     }

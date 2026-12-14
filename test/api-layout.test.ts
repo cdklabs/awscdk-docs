@@ -360,7 +360,7 @@ describe('API page layout', () => {
           const closedServices = withFilterSettings(servicesViewTree(skeleton), settings, '/none');
           const openServices = withFilterSettings(servicesViewTree(tree), settings, '/none');
           openServices.forEach((service, index) => {
-            const constructs = service.items!.find((node) => node.text === 'Constructs')?.items?.length ?? 0;
+            const constructs = service.items!.find((node) => node.text === 'Constructs')?.count ?? 0;
             expect([label, service.text, closedServices[index].count]).toEqual([label, service.text, constructs]);
             expect(service.count).toBe(constructs);
           });

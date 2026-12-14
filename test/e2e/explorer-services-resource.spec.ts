@@ -1,0 +1,111 @@
+import { expect, test, type Page } from '@playwright/test';
+import { QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
+
+/**
+ * In an open service the Services view lists one fold row per resource under `Constructs`, each holding its constructs
+ * and its type kind groups. The fixture keeps the complete sidebar chunks, so any service lists its real rows; only
+ * SQS, SNS and Codestar have pages.
+ */
+const PREVIEW_KEY = 'cdk-docs-explorer-preview';
+const VIEW_KEY = 'cdk-docs-explorer-view';
+const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
+const HELPER_TYPES = JSON.stringify({ constructs: 'all', deprecated: false, experimental: true, helperTypes: true });
+
+test.describe.configure({ mode: 'parallel' });
+
+async function open(page: Page, path = QUEUE_PAGE, settings?: string, viewport = { width: 1280, height: 900 }) {
+  await page.addInitScript(
+    ([preview, view, key, value]) => {
+      window.localStorage.setItem(preview, 'on');
+      window.localStorage.setItem(view, 'services');
+      if (value) window.localStorage.setItem(key, value);
+    },
+    [PREVIEW_KEY, VIEW_KEY, SETTINGS_KEY, settings ?? ''] as const,
+  );
+  await page.setViewportSize(viewport);
+  await page.goto(path);
+  const accept = page.getByRole('button', { name: 'Accept' });
+  if (await accept.count()) await accept.first().click();
+}
+
+const list = (page: Page) => page.getByRole('navigation', { name: 'Services', exact: true });
+const service = (page: Page, name: string) =>
+  list(page)
+    .locator(':scope > .api-sidebar-list > .api-sidebar-item')
+    .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) });
+const part = (item: ReturnType<Page['locator']>, name: string) => item.locator(`.api-sidebar-part[data-part="${name}"]`);
+const folds = (constructs: ReturnType<Page['locator']>) =>
+  constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+const painted = async (rows: ReturnType<Page['locator']>) =>
+  (await rows.locator('.api-sidebar-text').allTextContents()).map((text) => text.replace(/,$/, ''));
+
+test('an open service lists a fold row per resource, the best level first, and the current page opens its fold', async ({ page }) => {
+  await open(page);
+  const constructs = part(service(page, 'SQS'), 'Constructs');
+  // L2 resources first, then the L1-only one, A to Z inside each.
+  expect(await painted(folds(constructs))).toEqual(['Queue', 'QueueBase', 'QueuePolicy', 'QueueInlinePolicy']);
+  const queue = folds(constructs).first();
+  await expect(queue).toHaveAccessibleName('Queue, 2 constructs');
+  await expect(folds(constructs).nth(1)).toHaveAccessibleName('QueueBase, 1 construct');
+  await expect(queue).toHaveAttribute('aria-expanded', 'true');
+  for (const fold of (await folds(constructs).all()).slice(1)) await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  // The part counts the constructs of the service, as the closed service row does.
+  await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(/^6\b/);
+  await expect(service(page, 'SQS').getByRole('button', { name: /^SQS, / })).toHaveAccessibleName('SQS, 6 constructs');
+
+  // The fold lists its constructs, L2 above L1, then its closed kind groups; the helper types are off by default.
+  const item = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item').first();
+  expect(await item.getByRole('link').locator('.api-sidebar-name').allTextContents()).toEqual(['Queue', 'CfnQueue']);
+  expect(await painted(item.locator('[data-kind-group] > .api-sidebar-group'))).toEqual(['Mixins', 'Facades']);
+  await expect(item.getByRole('link', { name: 'Queue (L2 construct)' })).toHaveAttribute('aria-current', 'page');
+  await expect(item.getByRole('button', { name: 'Mixins, 1 type' })).toHaveAttribute('aria-expanded', 'false');
+  // With the helper types hidden, no type of no resource is left, so the service has no Types part.
+  await expect(part(service(page, 'SQS'), 'Types')).toHaveCount(0);
+});
+
+test('a type page opens its resource fold and its kind group; the Types part holds the types of no resource', async ({ page }) => {
+  await open(page, QUEUE_PROPS_PAGE, HELPER_TYPES);
+  const sqs = service(page, 'SQS');
+  const queue = folds(part(sqs, 'Constructs')).first();
+  await expect(queue).toHaveAttribute('aria-expanded', 'true');
+  const structs = queue.locator('xpath=..').getByRole('button', { name: /^Structs, \d+ types$/ });
+  await expect(structs).toHaveAttribute('aria-expanded', 'true');
+  await expect(sqs.getByRole('link', { name: 'QueueProps', exact: true })).toHaveAttribute('aria-current', 'page');
+  // The types of the General group stay in the Types part, in their own closed kind groups, apart from the fold's.
+  const types = part(sqs, 'Types');
+  expect(await painted(types.locator('[data-kind-group] > .api-sidebar-group'))).toEqual(['Enums', 'Structs']);
+  await types.getByRole('button', { name: /^Structs, / }).click();
+  const general = await types.getByRole('link').locator('.api-sidebar-name').allTextContents();
+  expect(general).toEqual(['DeadLetterQueue', 'RedriveAllowPolicy']);
+  await expect(types.getByRole('link', { name: 'QueueProps', exact: true })).toHaveCount(0);
+});
+
+test('a fold made by the reader is remembered on reload', async ({ page }) => {
+  await open(page);
+  const constructs = part(service(page, 'SQS'), 'Constructs');
+  const policy = folds(constructs).filter({ hasText: /^QueuePolicy,/ });
+  await policy.click();
+  await expect(policy).toHaveAttribute('aria-expanded', 'true');
+  await expect(service(page, 'SQS').getByRole('link', { name: 'QueuePolicy (L2 construct)' })).toBeVisible();
+  await page.reload();
+  await expect(folds(part(service(page, 'SQS'), 'Constructs')).filter({ hasText: /^QueuePolicy,/ })).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a service with one resource lists its constructs without a fold row', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^Polly, / }).click();
+  const polly = service(page, 'Polly');
+  const constructs = part(polly, 'Constructs');
+  await expect(constructs.getByRole('link', { name: 'CfnLexicon (L1 construct)' })).toBeVisible();
+  await expect(folds(constructs)).toHaveCount(0);
+  // All its types are in the Types part.
+  expect(await painted(part(polly, 'Types').locator('[data-kind-group] > .api-sidebar-group'))).toEqual(['Mixins']);
+});
+
+test('on a phone the drawer lists the same folds', async ({ page }) => {
+  await open(page, QUEUE_PAGE, undefined, { width: 375, height: 800 });
+  await page.locator('.VPLocalNav button.menu').click();
+  const constructs = part(service(page, 'SQS'), 'Constructs');
+  expect(await painted(folds(constructs))).toEqual(['Queue', 'QueueBase', 'QueuePolicy', 'QueueInlinePolicy']);
+  await expect(folds(constructs).first()).toHaveAttribute('aria-expanded', 'true');
+});

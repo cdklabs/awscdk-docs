@@ -167,7 +167,8 @@ test.describe('what the Filter settings show', () => {
     // SQS, the current page's service, is the one open service.
     const constructs = list(page, 'Services').locator('.api-sidebar-part[data-part="Constructs"]');
     expect(await countOf(sqs)).toBeLessThan(openAll);
-    expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
+    expect(await countOf(sqs)).toBe(await countOf(constructs.locator('.api-sidebar-part-title')));
+    await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(/^\d+/);
   });
 
   test('Show L2s and L1s with no L2 hides only the L1s an L2 covers, and survives a reload', async ({ page }) => {
@@ -177,6 +178,7 @@ test.describe('what the Filter settings show', () => {
     const sns = services.getByRole('button', { name: /^SNS, / });
     const radio = (name: RegExp) => menu(page).getByRole('radio', { name });
     // Queue covers CfnQueue and QueuePolicy covers CfnQueuePolicy; no L2 covers CfnQueueInlinePolicy.
+    for (const fold of ['QueueBase', 'QueuePolicy', 'QueueInlinePolicy']) await services.getByRole('button', { name: new RegExp(`^${fold}, `) }).click();
     for (const name of ['CfnQueue', 'CfnQueuePolicy', 'CfnQueueInlinePolicy']) await expect(row(name)).toBeVisible();
     const closedAll = await countOf(sns);
     await button(page).click();
