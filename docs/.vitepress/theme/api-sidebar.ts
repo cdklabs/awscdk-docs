@@ -1794,7 +1794,7 @@ export function withFilterSettings(
         if (node.facts !== undefined) count = factCount(node.facts);
         else if (node.kindGroup) count = shownTypeRows(items);
         else if (node.part) {
-          // A fold counts its own construct rows; any other row counts once unless it is only the kept current page.
+          // A kind group or fold adds its own count; any other row adds one unless it is only the kept current page.
           count = items.reduce(
             (sum, child) => sum + (child.kindGroup || child.resourceFold ? (child.count ?? 0) : child.filteredOut ? 0 : 1),
             0,
