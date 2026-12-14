@@ -72,6 +72,13 @@ marked experimental, and generates from that copy. An e2e spec reads the subject
 the counts it expects from the fixture's generated data (`relatedPage` in
 `test/e2e/fixture.ts`), and skips with a message when the release has no such type.
 
+**A list or count read from the installed CDK is not pinned whole.** A release adds
+service integrations, interfaces and subclasses, so an exact row count or list of real
+data breaks on the next refresh. A Jest test of real data names long-lived entries and
+checks their order, and checks the rule that orders the rest, such as A to Z. An exact
+list or count belongs on a small hand-built input. An e2e spec reads the rows and counts
+it expects from the fixture's generated data.
+
 **The suite owns its server; never reuses one.** Playwright boots
 `scripts/e2e-serve.cjs`, a plain localhost static server over the built `dist`, and
 tears it down with the run. We deliberately do not use `vitepress preview`: its

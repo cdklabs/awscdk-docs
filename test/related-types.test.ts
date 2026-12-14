@@ -3,7 +3,7 @@ import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { hashedAssetPath } from './hashed-assets.js';
 import type { TypeIndex } from '../src/docgen/constructs.js';
-import { generateDocs } from '../src/docgen/index.js';
+import { generateDocs, loadAssembly } from '../src/docgen/index.js';
 import { EXTENDED_BY_LIMIT, relatedFacts, relatedTypes, type RelatedFacts } from '../src/docgen/related.js';
 import type { SidebarItem } from '../src/docgen/sidebar.js';
 import type { RelatedPage, RelatedRow } from '../src/related-rows.js';
@@ -38,8 +38,24 @@ describe('related types of a page', () => {
   const names = (rows: readonly RelatedRow[] = []) =>
     rows.map((row) => (row.level ? `${row.level} ${row.text}` : row.text));
   const services = (related: RelatedPage) =>
-    (related.works ?? []).map((service) => [service.text, names(service.items)]);
-  const QUEUE_SERVICES = [
+    (related.works ?? []).map((service): [string, string[]] => [service.text, names(service.items)]);
+  // The entries of a list that a test names, in the list's order. A CDK release can add an integration, an interface
+  // or a subclass to real data, so a test of real data names long-lived entries and checks their order.
+  const known = (list: readonly string[], named: readonly string[]) => list.filter((entry) => named.includes(entry));
+  const caseless = (texts: readonly string[]) =>
+    [...texts].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), 'en'));
+  // Every named service with its named rows, in order, and every sub-heading and its rows A to Z.
+  const expectServices = (related: RelatedPage, named: readonly (readonly [string, readonly string[]])[]) => {
+    const actual = new Map(services(related));
+    expect(known([...actual.keys()], named.map(([text]) => text))).toEqual(named.map(([text]) => text));
+    for (const [text, rows] of named) expect(known(actual.get(text)!, rows)).toEqual(rows);
+    expect([...actual.keys()]).toEqual(caseless([...actual.keys()]));
+    for (const service of related.works ?? []) {
+      const texts = service.items.map((row) => row.text.toLowerCase());
+      expect(texts).toEqual([...texts].sort());
+    }
+  };
+  const QUEUE_SERVICES: [string, string[]][] = [
     ['AppConfig', ['SqsDestination']],
     ['Auto Scaling', ['QueueHook']],
     ['Events', ['SqsQueue']],
@@ -57,20 +73,22 @@ describe('related types of a page', () => {
       { text: 'QueueProps', link: link(`${SQS}.QueueProps`) },
       { text: 'IQueue', link: link(`${SQS}.IQueue`) },
     ]);
-    expect(services(queue)).toEqual(QUEUE_SERVICES);
+    expectServices(queue, QUEUE_SERVICES);
     // Base classes nearest first, then every interface the class implements.
     expect(names(queue.extends)).toEqual(['L2 QueueBase', 'L2 Resource', 'Construct']);
-    expect(names(queue.implements)).toEqual([
+    const IMPLEMENTS = [
       'IResource', 'IEncryptedResource', 'IQueue', 'IEnvironmentAware', 'IQueueRef', 'IConstruct', 'IDependable',
-    ]);
+    ];
+    expect(known(names(queue.implements), IMPLEMENTS)).toEqual(IMPLEMENTS);
     expect(queue.propsUsers).toBeUndefined();
   });
 
   test('IQueue lists the class, the L1 and the props, the services Queue lists, and the interfaces it extends', () => {
     const iqueue = page(`${SQS}.IQueue`, SQS);
     expect(names(iqueue.same)).toEqual(['L2 Queue', 'L1 CfnQueue', 'QueueProps']);
-    expect(services(iqueue)).toEqual(QUEUE_SERVICES);
-    expect(names(iqueue.extends)).toEqual(['IResource', 'IQueueRef']);
+    expect(services(iqueue)).toEqual(services(page(`${SQS}.Queue`, SQS)));
+    expectServices(iqueue, QUEUE_SERVICES);
+    expect(known(names(iqueue.extends), ['IResource', 'IQueueRef'])).toEqual(['IResource', 'IQueueRef']);
     expect(iqueue.implements).toBeUndefined();
   });
 
@@ -116,41 +134,49 @@ describe('related types of a page', () => {
     expect(links(`${EKS}.Cluster`)[0]).toBe(link('aws-cdk-lib.aws_eks.CfnCluster'));
   });
 
-  test('IBucket has 14 sub-headings A to Z and 35 rows, one of them deprecated', () => {
-    const works = page('aws-cdk-lib.aws_s3.IBucket', 'aws-cdk-lib.aws_s3').works!;
-    const headings = works.map((service) => service.text);
-    expect(headings).toHaveLength(14);
-    expect(headings).toEqual([...headings].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), 'en')));
-    expect(headings).not.toContain('S3');
-    const rows = works.flatMap((service) => service.items.map((row) => ({ ...row, service: service.text })));
-    expect(rows).toHaveLength(35);
-    expect(rows.filter((row) => row.stability === 'deprecated').map((row) => [row.service, row.text]))
-      .toEqual([['CloudFront', 'S3Origin']]);
-    expect(works.find((service) => service.text === 'Lambda')!.items).toHaveLength(8);
-    for (const service of works) {
-      const texts = service.items.map((row) => row.text.toLowerCase());
-      expect(texts).toEqual([...texts].sort());
+  test('IBucket lists its services A to Z without S3, and a row is deprecated exactly when its type is', () => {
+    const bucket = page('aws-cdk-lib.aws_s3.IBucket', 'aws-cdk-lib.aws_s3');
+    expect(bucket.works!.map((service) => service.text)).not.toContain('S3');
+    expectServices(bucket, [
+      ['CloudFront', ['S3BucketOrigin', 'S3Origin']],
+      ['EC2', ['InitFile', 'InitSource']],
+      ['Lambda', ['Code', 'S3Code']],
+      ['Route 53', ['BucketWebsiteTarget']],
+    ]);
+    const types = loadAssembly(join(ROOT, 'node_modules', 'aws-cdk-lib')).types!;
+    const rows = bucket.works!.flatMap((service) => service.items);
+    for (const row of rows) {
+      const fqn = row.link.replace('/v2/docs/', '');
+      expect([fqn, row.stability === 'deprecated']).toEqual([fqn, types[fqn].docs?.stability === 'deprecated']);
     }
+    expect(rows.find((row) => row.text === 'S3Origin')!.stability).toBe('deprecated');
   });
 
-  test('IGrantable has no resource and no hierarchy, and 43 sub-headings', () => {
+  test('IGrantable has no resource and no hierarchy, and its services A to Z without IAM', () => {
     const grantable = page('aws-cdk-lib.aws_iam.IGrantable', 'aws-cdk-lib.aws_iam');
     expect(grantable.same).toBeUndefined();
     expect(grantable.extends).toBeUndefined();
     expect(grantable.implements).toBeUndefined();
     expect(grantable.propsUsers).toBeUndefined();
-    expect(grantable.works).toHaveLength(43);
-    expect(grantable.works!.map((service) => service.text)).not.toContain('IAM');
+    const headings = grantable.works!.map((service) => service.text);
+    expect(headings).toEqual(caseless(headings));
+    expect(new Set(headings).size).toBe(headings.length);
+    const NAMED = ['DynamoDB', 'KMS', 'Lambda', 'S3', 'SNS', 'SQS'];
+    expect(known(headings, NAMED)).toEqual(NAMED);
+    expect(headings).not.toContain('IAM');
     // A Framework module nested under the library is a sub-heading of its own, not the library's.
-    expect(grantable.works!.map((service) => service.text)).toContain('aws-cdk-lib.pipelines');
-    expect(grantable.works!.map((service) => service.text)).not.toContain('aws-cdk-lib');
+    expect(headings).toContain('aws-cdk-lib.pipelines');
+    expect(headings).not.toContain('aws-cdk-lib');
   });
 
   test('Code lists its direct subclasses A to Z, and a class with none has no such group', () => {
     const LAMBDA = 'aws-cdk-lib.aws_lambda';
-    expect(names(page(`${LAMBDA}.Code`, LAMBDA).extendedBy)).toEqual([
+    const subclasses = names(page(`${LAMBDA}.Code`, LAMBDA).extendedBy);
+    const NAMED = [
       'AssetCode', 'AssetImageCode', 'CfnParametersCode', 'EcrImageCode', 'InlineCode', 'S3Code', 'S3CodeV2',
-    ]);
+    ];
+    expect(known(subclasses, NAMED)).toEqual(NAMED);
+    expect(subclasses).toEqual(caseless(subclasses));
     for (const none of [page(`${LAMBDA}.S3Code`, LAMBDA), page(`${SQS}.Queue`, SQS)]) {
       expect(none.extendedBy).toBeUndefined();
       expect(none.extendedByCount).toBeUndefined();
