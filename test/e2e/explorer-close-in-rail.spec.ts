@@ -306,20 +306,45 @@ test.describe('Close Explorer after the drawer opens from the keyboard', () => {
     await expectTipBesideButton(page);
   });
 
-  // Under a push the drawer comes to rest at the push, so its left edge crosses the window's edge mid-slide.
+  // Under a push the drawer comes to rest at the push, so its left edge crosses the window's edge mid-slide. The
+  // slide is made long and held part way, so the tooltip is asked for mid-slide however slow the runner is.
   test('at 375px under a 120px push a tooltip asked for mid-slide sits beside the button at rest', async ({
     page,
   }) => {
     await open(page, 375);
-    await page.addStyleTag({ content: 'html { margin-left: 120px; }' });
+    await page.addStyleTag({
+      content: 'html { margin-left: 120px; } .VPSidebar.open { transition-duration: 60s !important; }',
+    });
     await menuButton(page).focus();
     await page.keyboard.press('Enter');
     await expect(closeButton(page)).toBeFocused();
-    await page.waitForFunction(() => document.querySelector('.VPSidebar')!.getBoundingClientRect().left > 0);
+    const held = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const sidebar = document.querySelector('.VPSidebar')!;
+          const hold = () => {
+            const slide = sidebar
+              .getAnimations()
+              .find((animation) => (animation as CSSTransition).transitionProperty === 'transform');
+            if (!slide) return void requestAnimationFrame(hold);
+            slide.pause();
+            slide.currentTime = 15_000;
+            resolve(sidebar.getBoundingClientRect().left);
+          };
+          hold();
+        }),
+    );
+    // Past the window's left edge and short of the push.
+    expect(held).toBeGreaterThan(0);
+    expect(held).toBeLessThan(120);
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
-    // The drawer has not reached the push yet, so the tooltip was asked for mid-slide.
-    expect((await boxOf(drawer(page))).x).toBeLessThan(120);
+    const shownMidSlide = await page.evaluate(() => {
+      const shown = document.querySelectorAll('.explorer-rail-tooltip:popover-open').length;
+      for (const animation of document.querySelector('.VPSidebar')!.getAnimations()) animation.finish();
+      return shown;
+    });
+    expect(shownMidSlide).toBe(0);
     await expect(closeButton(page)).toBeFocused();
     await expect.poll(async () => (await boxOf(drawer(page))).x).toBe(120);
     await expectTipBesideButton(page);
