@@ -13,8 +13,8 @@ jobs:
     steps:
       - id: auto_ba33701f
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - id: auto_7f576795
-        uses: actions/setup-node@v7.1.0
+      - id: auto_ddf4abe2
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
           cache: npm

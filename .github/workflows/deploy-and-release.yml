@@ -38,7 +38,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - name: Setup Node.js
         id: setup_node_js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: lts/*
           package-manager-cache: false
@@ -84,8 +84,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-      - id: auto_7f576795
-        uses: actions/setup-node@v7.1.0
+      - id: auto_ddf4abe2
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -118,7 +118,7 @@ jobs:
       contents: write
     if: "!cancelled() && !failure() && needs.release.result == 'success' && needs.release.outputs.tag_exists != 'true'"
     steps:
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: lts/*
           package-manager-cache: false
@@ -163,7 +163,7 @@ jobs:
           path: dist
       - name: Authenticate Via OIDC Role
         id: creds
-        uses: aws-actions/configure-aws-credentials@v6.3.1
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           aws-region: us-east-1
           role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME_FOR_ACCOUNT }}
@@ -171,7 +171,7 @@ jobs:
           mask-aws-account-id: true
       - name: Assume the publishing role
         id: publishing-creds
-        uses: aws-actions/configure-aws-credentials@v6.3.1
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           aws-region: us-east-1
           role-to-assume: ${{ vars.PUBLISH_CDK_REF_DOCS_ROLE_ARN }}
