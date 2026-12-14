@@ -13,10 +13,6 @@ async function open(page: Page, width: number) {
   if (await accept.count()) await accept.first().click();
 }
 
-async function openDrawer(page: Page) {
-  await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
-}
-
 test.describe('phone tap height', () => {
   for (const width of [375, 390, 430, 600, 768, 959]) {
     test(`Explorer rows and fold headings are 32px high at ${width}px`, async ({ page }) => {

@@ -217,7 +217,9 @@ Added with the density picker step. The decisions above stand.
   960px its rows set `--density-sidebar-pad-y: 12px`, so a one-line row is
   44px at Compact and Balanced and 45.4px at Spacious (its 15px font gives a
   21.4px line), with the text centered; a module link's name and count keep a
-  20px line, so it stays 44px at every level. The padding goes through the
+  20px line, so it stays 44px at every level. *Superseded below 960px — see
+  [phone tap height](./2026-12-14-phone-tap-height.md): the rows set
+  `--density-sidebar-pad-y: 6px`, so a one-line row is 32px.* The padding goes through the
   token because the nesting guide cancels it with negative margins and stays
   unbroken. The preview's caret sizes its box from
   `calc(var(--density-sidebar-font) * var(--density-sidebar-line))`; the

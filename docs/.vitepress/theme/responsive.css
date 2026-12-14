@@ -302,17 +302,19 @@ pre.signature {
     box-sizing: border-box;
   }
 
-  .VPNavScreen .VPLink.link,
-  .VPNavScreen .language-option {
+  /* Menu link rows: 40px, and they grow if a label wraps. */
+  .VPNavScreen .VPLink.link {
     min-height: 40px;
-    height: 40px;
   }
 
-  .VPNavScreen .theme-picker-option,
-  .VPNavScreen .nav-style-option,
-  .VPNavScreen .explorer-preview-option {
-    min-height: 32px;
-    height: 32px;
-    min-width: 32px;
+  /* 8 + 24 + 7 + 1px border = 40px. Two classes outrank the component's scoped rule. */
+  .VPNavScreen .VPLink.VPNavScreenMenuLink {
+    padding-top: 8px;
+    padding-bottom: 7px;
+  }
+
+  .VPNavScreen .VPLink.VPNavScreenMenuGroupLink {
+    display: flex;
+    align-items: center;
   }
 }

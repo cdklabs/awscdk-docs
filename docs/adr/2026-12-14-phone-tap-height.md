@@ -26,6 +26,10 @@ touches the next row, so its height is the whole touch area, and 44px is more th
 
 ## Consequences
 
+- This record amends the 44px phone sizes in [navbar, footer and layout](./2026-10-15-navbar-footer-and-layout.md),
+  [layout density](./2026-10-23-layout-density.md), [Services view](./2026-11-28-explorer-services-view.md),
+  [Framework view](./2026-11-30-explorer-framework-view.md), [focus mode](./2026-12-08-focus-mode.md) and
+  [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md); each carries a note pointing here.
 - The 44px floor no longer applies to the Explorer's rows, the bars and links below 960px. Comments that cite WCAG 2.5.5
   for these controls cite 2.5.8 and the 32px standard.
 - The Explorer shows 20 whole rows at 375 x 760px instead of 15, and the bars above the content take 101px.
