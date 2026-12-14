@@ -119,6 +119,33 @@ test.describe('in-sidebar symbol filter', () => {
     await expect(page.locator('.nav-filter-hint-button')).not.toHaveAccessibleName(/Overview$/);
   });
 
+  test('the module hint waits for the skeleton, so it never shows a symbol first', async ({ page }) => {
+    // Hold the skeleton before the page asks for it: `loadApiSidebar` memoizes it, so the filter's module stems
+    // wait on this same request. The symbol index is not held, so the symbol rule has an answer the whole time.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(`**${apiSidebarAssetPath('sidebar')}`, async (route) => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    await page.goto(TOPIC_PAGE);
+
+    const symbols = page.waitForResponse((response) => response.url().endsWith(apiSidebarAssetPath('symbols')));
+    const input = filterInput(page);
+    await input.fill('sqs');
+    await symbols;
+    const hint = page.locator('.nav-filter-hint-button');
+    // The symbol index is in and the skeleton is not: no hint yet, rather than a symbol that flips to the Overview.
+    await page.waitForTimeout(500);
+    await expect(hint).toBeHidden();
+
+    release();
+    await expect(hint).toHaveAccessibleName('Enter opens aws_sqs Overview');
+  });
+
   test('a module hint cut short keeps Overview whole after the name', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
     await waitForSidebar(page);
