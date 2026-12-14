@@ -50,7 +50,7 @@ separator, and the drawer hid that group.
   button never scrolls the list: while the drawer slides in, its transform makes it the fixed rail's containing
   block, so the browser would scroll the list to its top to reach the button. Only the rail scrolls, when it is too
   short to show the button.
-- **Tab order.** Favorites, Services, Framework, Packages, Related, Close Explorer, then the filter and the list. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): Locate current page sits between Related and Close Explorer.*
+- **Tab order.** Favorites, Services, Framework, Packages, Related, Close Explorer, then the filter and the list. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views Locate current page sits between Related and Close Explorer.*
   Below 600px, where the drawer covers the page, Tab wraps between the drawer's first control, the Favorites rail
   button, and its last one.
 - **Crossing a width.** Narrowing below 600px with the drawer open still moves focus that is on the covered page to

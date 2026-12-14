@@ -6,9 +6,10 @@ Accepted. Supersedes the place of the Locate current page control in the Explore
 under the filter box, and the rule in [collapse the list column](./2026-12-05-explorer-collapse-list-column.md) that
 Locate is not shown while the list column is collapsed. Supersedes the heights the rail needs in
 [close button in the rail](./2026-12-11-explorer-close-in-rail.md) (302px, 294px below 400px of viewport height) and
-in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md), and that ADR's rules that the drawer shows no tooltip (its
-"Not below 960px", "Not announced, not on a tap" and "Rejected" bullets) for this button. What Locate does to the list (reveal, unfold, flash,
-focus, the switch to Packages and its note) is unchanged.
+in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md), and that ADR's rules that the drawer shows no tooltip
+(its "Not below 960px", "Not announced, not on a tap" and "Rejected" bullets) for this button. What Locate does to the
+list (reveal, unfold, flash,
+focus, the switch to Packages and its note) is unchanged. The note's place and lifetime change (see "The note").
 
 ## Context
 
@@ -31,24 +32,24 @@ With the list column collapsed to the rail there was no Locate either.
   the rail is expanded, as a press on a view does. After one render the press asks the sidebar to locate, which
   reveals and flashes the row as before. The sidebar's view of the filter is blank at once and the filter input
   follows, so the located row is not a result of a stale query.
-- **Always shown.** The button is in the rail with or without a filter and with the list column collapsed. The
-  Related view lists the types around the page and not the page, and the Favorites view hides the filter and the
+- **Shown while filtering and collapsed.** The button is in the rail with or without a filter and with the list
+  column collapsed. The Related view lists the types around the page and not the page, and the Favorites view hides the filter and the
   list, so neither has a row to locate and the button is not drawn in them, as the row was not.
 - **The text row.** With the preview on the row under the filter box is not drawn. The preview-off sidebar has no
   rail, so it keeps the row as it was.
 - **The note.** The visually hidden live line that says `Shown in Packages` after a switch moves into the rail
   with the button. It stays mounted while a filter is active, so a note left by a switch persists until the next
-  navigation or view change, as it does without a filter.
+  navigation, press or view change, as it does without a filter.
 - **Rail height.** The bottom group has one more 40px button and an 8px gap. The rail needs 350px, and 342px below
-  400px of viewport height. The desktop rail has the 64px nav bar above it and fits down to 414px of viewport height;
+  400px of viewport height (302px and 294px in Favorites and Related, which have no Locate). The desktop rail has the 64px nav bar above it and fits down to 414px of viewport height;
   the drawer's has none and fits down to 342px.
 
 ## Consequences
 
 - A reader who filters can reach the current page's row in one press.
 - The rail is 48px taller. Below the heights above it scrolls, as it did before.
-- From 960px the bottom group holds two buttons, and the drawer's holds two as well. Tab runs from the last view to
-  Locate, then to the collapse toggle (from 960px) or Close Explorer (below it), then the filter.
+- From 960px the bottom group holds two buttons, and the drawer's holds two as well. In the Services, Framework and
+  Packages views Tab runs from the last view to Locate, then to the collapse toggle (from 960px) or Close Explorer (below it), then the filter.
 - A reader with the preview off still has the row, and still loses it while filtering.
 
 ## Alternatives considered
