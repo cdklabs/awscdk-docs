@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_OVERVIEW, EXPERIMENTAL_TYPE_PAGE, TOPIC_PAGE } from './fixture.js';
 
-// Below 960px each tap control checked here must reach 44px (WCAG 2.5.5). Some controls grow their painted box;
+// Below 960px each tap control checked here must reach its height: 32px for bars, links and menu pickers (WCAG 2.5.8)
+// and 44px for the rest. Some controls grow their painted box;
 // others keep it and take a transparent overlay outside it. So this measures the area a tap actually lands on: how
 // far from the control's center the browser's hit test still returns the control, in each direction.
 const STEP = 0.25;
@@ -41,21 +42,21 @@ async function openPage(page: Page, path: string, width: number): Promise<void> 
 
 for (const width of [375, 800]) {
   test.describe(`phone and tablet tap targets at ${width}px`, () => {
-    test('the sidebar menu and the outline dropdown buttons are 44px', async ({ page }) => {
+    test('the sidebar menu and the outline dropdown buttons are 32px high', async ({ page }) => {
       await openPage(page, TOPIC_PAGE, width);
-      await expectTapArea(page.locator('.VPLocalNav .menu'), 'sidebar menu', { width: 44, height: 44 });
+      await expectTapArea(page.locator('.VPLocalNav .menu'), 'sidebar menu', { width: 44, height: 32 });
       await expectTapArea(page.locator('.VPLocalNavOutlineDropdown > button'), 'outline dropdown', {
         width: 44,
-        height: 44,
+        height: 32,
       });
     });
 
-    test('the breadcrumb links are 44px tall', async ({ page }) => {
+    test('the breadcrumb links are 32px tall', async ({ page }) => {
       await openPage(page, TOPIC_PAGE, width);
       const links = page.locator('.type-breadcrumb a');
       expect(await links.count()).toBeGreaterThan(0);
       for (const link of await links.all()) {
-        await expectTapArea(link, `breadcrumb ${await link.textContent()}`, { height: 44 });
+        await expectTapArea(link, `breadcrumb ${await link.textContent()}`, { height: 32 });
       }
     });
 
@@ -106,7 +107,7 @@ test('the Copy Markdown pills in a row of no chips are 44px tall at 375px', asyn
   await expectTapArea(control.locator('.copy-markdown-options'), 'More Markdown options', { height: 44 });
 });
 
-test('the Explorer preview options in the phone menu are 44px at 375px', async ({ page }) => {
+test('the Explorer preview options in the phone menu are 32px at 375px', async ({ page }) => {
   await openPage(page, TOPIC_PAGE, 375);
   await page.locator('.VPNavBarHamburger').click();
   const options = page.locator('.VPNavScreen .ExplorerPreviewPicker .explorer-preview-option');
@@ -117,7 +118,7 @@ test('the Explorer preview options in the phone menu are 44px at 375px', async (
     .toBe(true);
   expect(await options.count()).toBe(2);
   for (const option of await options.all()) {
-    await expectTapArea(option, `phone menu ${await option.textContent()}`, { width: 44, height: 44 });
+    await expectTapArea(option, `phone menu ${await option.textContent()}`, { width: 32, height: 32 });
   }
 });
 

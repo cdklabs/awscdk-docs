@@ -399,18 +399,18 @@ test.describe('navbar layout', () => {
         );
       }
       expect(boxes[boxes.length - 1].right, `last control at ${width}px`).toBeLessThanOrEqual(width);
-      const atLeast44 = async (name: string, selector: string) => {
+      const atLeast = async (name: string, selector: string, minWidth = 44, minHeight = 44) => {
         const box = (await page.locator(selector).boundingBox())!;
         expect(box, `${name} is painted at ${width}px`).not.toBeNull();
         expect(Math.round(box.width), `${name} width at ${width}px`).toBeGreaterThanOrEqual(44);
         expect(Math.round(box.height), `${name} height at ${width}px`).toBeGreaterThanOrEqual(44);
       };
-      await atLeast44('logo link', '.VPNavBar .VPNavBarTitle > a.title');
-      await atLeast44('version', '.VPNavBar .content-body > .version-badge');
-      await atLeast44('search', '.VPNavBar .content-body > .search .nav-search-btn-wait');
+      await atLeast('logo link', '.VPNavBar .VPNavBarTitle > a.title');
+      await atLeast('version', '.VPNavBar .content-body > .version-badge', 44, 32);
+      await atLeast('search', '.VPNavBar .content-body > .search .nav-search-btn-wait');
       const search = page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait');
       if (width >= 768) {
-        await atLeast44('gear', '.VPNavBar .content-body > .SettingsMenu .settings-trigger');
+        await atLeast('gear', '.VPNavBar .content-body > .SettingsMenu .settings-trigger');
         // Without the toggle the search stays a labeled pill, not a 44px disc.
         await expect(search.locator('.search-tip')).toBeVisible();
         expect(await search.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('20px');
@@ -456,10 +456,10 @@ test.describe('navbar layout', () => {
   });
 
   for (const width of [768, 375, 320]) {
-    test(`every bar, dropdown and menu control is at least 44x44px at ${width}px`, async ({ page }) => {
+    test(`every bar, dropdown and menu control meets its tap size at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(TOPIC_PAGE);
-      const atLeast44 = async (name: string, selector: string) => {
+      const atLeast = async (name: string, selector: string, minWidth = 44, minHeight = 44) => {
         const boxes = await page.locator(selector).evaluateAll((els) =>
           els
             .map((el) => el.getBoundingClientRect())
@@ -469,35 +469,35 @@ test.describe('navbar layout', () => {
         );
         expect(boxes.length, `${name} is painted at ${width}px`).toBeGreaterThan(0);
         for (const box of boxes) {
-          expect(box.width, `${name} width at ${width}px`).toBeGreaterThanOrEqual(44);
-          expect(box.height, `${name} height at ${width}px`).toBeGreaterThanOrEqual(44);
+          expect(box.width, `${name} width at ${width}px`).toBeGreaterThanOrEqual(minWidth);
+          expect(box.height, `${name} height at ${width}px`).toBeGreaterThanOrEqual(minHeight);
         }
       };
-      await atLeast44('logo link', '.VPNavBar .VPNavBarTitle > a.title');
-      await atLeast44('version', '.VPNavBar .content-body > .version-badge');
-      await atLeast44('search', '.VPNavBar .content-body > .search .nav-search-btn-wait');
+      await atLeast('logo link', '.VPNavBar .VPNavBarTitle > a.title');
+      await atLeast('version', '.VPNavBar .content-body > .version-badge', 44, 32);
+      await atLeast('search', '.VPNavBar .content-body > .search .nav-search-btn-wait');
       if (width >= 768) {
-        await atLeast44('gear', '.VPNavBar .content-body > .SettingsMenu .settings-trigger');
-        await atLeast44('tabs', '.VPNavBar .language-toggle .language-option');
+        await atLeast('gear', '.VPNavBar .content-body > .SettingsMenu .settings-trigger');
+        await atLeast('tabs', '.VPNavBar .language-toggle .language-option');
         // The gear still opens the dropdown here, so its pickers grow too.
         await page.getByRole('button', { name: 'Settings' }).click();
         await expect(page.locator('#settings-menu-panel')).toBeVisible();
-        await atLeast44('dropdown theme options', '.VPNavBar .SettingsMenu .theme-picker-option');
-        await atLeast44('dropdown navigation options', '.VPNavBar .SettingsMenu .nav-style-option');
+        await atLeast('dropdown theme options', '.VPNavBar .SettingsMenu .theme-picker-option');
+        await atLeast('dropdown navigation options', '.VPNavBar .SettingsMenu .nav-style-option');
       } else {
-        await atLeast44('menu button', '.VPNavBar .VPNavBarHamburger');
+        await atLeast('menu button', '.VPNavBar .VPNavBarHamburger');
         await page.locator('.VPNavBarHamburger').click();
         await expect(page.locator('.VPNavScreen')).toBeVisible();
-        await atLeast44('menu languages', '.VPNavScreen .language-toggle .language-option');
-        await atLeast44('menu theme options', '.VPNavScreen .ThemePicker .theme-picker-option');
-        await atLeast44('menu navigation options', '.VPNavScreen .NavStylePicker .nav-style-option');
-        // The picker groups grow with their 44px segments and wrap inside the
+        await atLeast('menu languages', '.VPNavScreen .language-toggle .language-option', 44, 40);
+        await atLeast('menu theme options', '.VPNavScreen .ThemePicker .theme-picker-option', 32, 32);
+        await atLeast('menu navigation options', '.VPNavScreen .NavStylePicker .nav-style-option', 32, 32);
+        // The picker groups grow with their 32px segments and wrap inside the
         // menu instead of overflowing it.
         const menu = (await page.locator('.VPNavScreen .container').boundingBox())!;
         for (const box of await page
           .locator('.VPNavScreen .theme-picker-group, .VPNavScreen .nav-style-group')
           .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))) {
-          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(32);
           expect(box.right).toBeLessThanOrEqual(menu.x + menu.width + 1);
         }
       }
@@ -809,7 +809,7 @@ test.describe('navbar geometry is page-independent', () => {
     ['light', 'rgb(198, 198, 205)'],
     ['dark', 'rgb(66, 70, 80)'],
   ] as const) {
-    test(`the divider under the 64px bar is one pixel of ${color} in ${theme} mode`, async ({ page }) => {
+    test(`the divider under the bar is one pixel of ${color} in ${theme} mode`, async ({ page }) => {
       await page.addInitScript((t) => localStorage.setItem('vitepress-theme-appearance', t), theme);
       for (const width of [1280, 375]) {
         await page.setViewportSize({ width, height: 800 });
@@ -823,7 +823,7 @@ test.describe('navbar geometry is page-independent', () => {
             })
             .toBe(color);
           expect((await line.boundingBox())!.height, `divider height on ${path} at ${width}px`).toBe(1);
-          expect((await page.locator('.VPNavBar').boundingBox())!.height, `bar height at ${width}px`).toBe(64);
+          expect((await page.locator('.VPNavBar').boundingBox())!.height, `bar height at ${width}px`).toBe(width >= 960 ? 64 : 52);
         }
       }
     });

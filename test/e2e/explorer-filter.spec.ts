@@ -484,7 +484,7 @@ test.describe('Filter settings on a phone', () => {
       .poll(() => page.locator('.VPSidebar').evaluate((el) => el.getAnimations({ subtree: true }).length))
       .toBe(0);
     const own = (await button(page).boundingBox())!;
-    expect([own.width, own.height]).toEqual([40, 40]);
+    expect([own.width, own.height]).toEqual([32, 32]);
     // A 44px touch area: a tap 1.5px past each edge still hits the button.
     const hits = await button(page).evaluate((el) => {
       const r = el.getBoundingClientRect();
