@@ -460,7 +460,9 @@ fs.writeFileSync(base + '.report.html', '<html></html>');
   const calls = () => readFileSync(join(gate.root, 'lighthouse-calls.log'), 'utf-8').trim().split('\n');
   const reportDir = () => join(gate.root, '.lighthouseci');
 
-  afterEach(() => rmSync(gate.root, { recursive: true, force: true }));
+  afterEach(() => {
+    if (gate) rmSync(gate.root, { recursive: true, force: true });
+  });
 
   test('audits each configured page numberOfRuns times on the served port and passes', async () => {
     setup({ '/': { score: 0.95 }, '/v2/docs/page.html': { score: 0.9 } });
