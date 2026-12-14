@@ -199,7 +199,8 @@ async function onLocate(): Promise<void> {
   clearTimeout(tipTimer);
   const tip = locateButton.value ? tipOf(locateButton.value) : null;
   if (tip?.classList.contains("hover")) hideTip(tip);
-  // A query under the minimum length filters nothing but still sits in the input, so it is emptied as well.
+  // The input is always emptied, a query under the minimum length included. The press waits a tick only when the
+  // list was filtered or collapsed, since only then does it re-render.
   const emptied = sidebarFilterQuery.value !== "";
   const opened = !narrowQuery?.matches && explorerCollapsed.value === "on";
   requestFilterClear();

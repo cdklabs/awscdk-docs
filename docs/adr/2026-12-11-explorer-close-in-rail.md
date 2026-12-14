@@ -62,7 +62,7 @@ separator, and the drawer hid that group.
 
 ## Consequences
 
-- The rail needs the same height in the drawer as from 960px: 302px, and 294px below 400px of viewport height. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): 350px and 342px, and the drawer's rail fits down to 342px.* The
+- The rail needs the same height in the drawer as from 960px: 302px, and 294px below 400px of viewport height. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views 350px and 342px, and the drawer's rail fits down to 342px.* The
   drawer's rail has no nav bar above it, so it fits down to 294px of viewport height and scrolls below that. On a
   1280x1024 screen at 400% zoom (320x256) the five views fit and Close Explorer is reached by scrolling the rail.
   Opening the drawer there focuses the button, so the rail starts scrolled to it.

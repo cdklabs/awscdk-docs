@@ -38,7 +38,7 @@ told the reader's own list apart from the three views that browse the library.
   above and below on both rails: the rail's gap plus a margin (4px and 4px on the 48px rail, 2px and 6px in
   the drawer). The line takes 17px between Favorites and Services.
 - **Positions.** At 1280 x 800 the buttons of the 48px rail start at y=72 (Favorites), 129 (Services), 173
-  (Framework) and 217 (Packages); the divider is at y=120, the lower divider at y=743 and the toggle at y=752. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): the lower divider is at y=695, Locate at y=704 and the toggle at y=752.*
+  (Framework) and 217 (Packages); the divider is at y=120, the lower divider at y=743 and the toggle at y=752. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views the lower divider is at y=695, Locate at y=704 and the toggle at y=752; in Favorites and Related the lower divider stays at y=743.*
   In the drawer, measured from the rail's top: 8, 81, 139 and 197, with the divider at 72. *Extended — see
   [Related view](./2026-12-08-explorer-related-view.md): Related starts at y=261 on the 48px rail and 255px
   down the drawer's rail.*
