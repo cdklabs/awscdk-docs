@@ -859,7 +859,8 @@ function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
  * each), and `Types` holds one closed kind group per kind the service has, rows A to Z by display label; two nested
  * types that share a short label show their owner-qualified text. With `byResource` set (the Services view) a
  * service with resource groups lists a fold per CloudFormation resource and plain rows for its other constructs
- * under `Constructs` instead (see `resourceFolds`), and its `Types` part holds only the types outside the folds. A kind group's `Type index` row (a kind-less leaf docgen adds for types
+ * under `Constructs` instead (see `resourceFolds`), and its `Types` part holds only the types outside the folds.
+ * A kind group's `Type index` row (a kind-less leaf docgen adds for types
  * without a page of their own) is listed after the sorted type rows and left out of the type and construct counts;
  * while filtering, a service's count is its visible rows, this one included. With `flat` set (the filter is
  * active) the same rows come back as one flat list without parts or kind groups: overview, modules, constructs,

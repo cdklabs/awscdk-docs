@@ -165,7 +165,10 @@ export interface TypeEntry {
    * re-deriving it from a name; absent for non-constructs and for constructs that resolve no resource.
    */
   readonly resourceType?: string;
-  /** The CloudFormation resource the construct represents in the Explorer's Services view ({@link representedResource}). */
+  /**
+   * The CloudFormation resource the construct represents in the Explorer's Services view
+   * ({@link representedResource}).
+   */
   readonly represents?: string;
   /**
    * Set when the type's stability is `deprecated` ({@link typeStability}, the same value the page header chips), so

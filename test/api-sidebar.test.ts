@@ -751,16 +751,25 @@ describe('Services view', () => {
   test('a construct of the General group is a plain row, and General types stay in Types', () => {
     const items: ApiSidebarNode[] = [
       { text: 'Rule', collapsed: true, items: [type('Rule', 'aws-cdk-lib.aws_x.Rule', 'construct', 'L2')] },
+      { text: 'Thing', collapsed: true, items: [represents(type('CfnThing', 'aws-cdk-lib.aws_x.CfnThing', 'cfn-resource', 'L1'), 'AWS::X::Thing')] },
       {
         text: 'General',
         collapsed: true,
-        items: [kindGroup('Constructs', [type('Target', 'aws-cdk-lib.aws_x.events.Target', 'construct')]), kindGroup('Events', [type('Evt', 'aws-cdk-lib.aws_x.events.Evt', 'class')])],
+        items: [
+          kindGroup('Constructs', [
+            type('Target', 'aws-cdk-lib.aws_x.events.Target', 'construct'),
+            represents(type('ThingRule', 'aws-cdk-lib.aws_x.events.ThingRule', 'construct', 'L2'), 'AWS::X::Thing'),
+          ]),
+          kindGroup('Events', [type('Evt', 'aws-cdk-lib.aws_x.events.Evt', 'class')]),
+        ],
       },
     ];
     const parts = serviceViewItems(items, false, true);
     const constructs = parts.find((n) => n.text === 'Constructs')!;
-    expect(constructs.count).toBe(2);
-    expect(constructs.items!.map((n) => n.text)).toEqual(['Rule', 'Target']);
+    expect(constructs.count).toBe(4);
+    expect(constructs.items!.map((n) => n.text)).toEqual(['Rule', 'Thing', 'Target']);
+    // A General construct that represents a resource joins its fold, while General's types stay in Types.
+    expect(constructs.items![1].items!.map((n) => n.text)).toEqual(['ThingRule', 'CfnThing']);
     expect(parts.find((n) => n.text === 'Types')!.items!.map((n) => n.text)).toEqual(['Events']);
   });
 

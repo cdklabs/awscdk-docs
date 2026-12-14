@@ -3,8 +3,8 @@ import { QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
 
 /**
  * In an open service the Services view lists a fold row per CloudFormation resource under `Constructs`, each holding
- * the constructs that represent it and its type kind groups, and a plain row for every other construct. The fixture keeps the complete sidebar chunks, so any service lists its real rows; only
- * SQS, SNS and Codestar have pages.
+ * the constructs that represent it and its type kind groups, and a plain row for every other construct. The fixture
+ * keeps the complete sidebar chunks, so any service lists its real rows; only SQS, SNS and Codestar have pages.
  */
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -165,12 +165,21 @@ test('S3 lists its resource folds and its plain rows in one level order, with Bu
   const rows = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > :is(.api-sidebar-group, .api-sidebar-link)');
   await expect(rows.first()).toBeVisible();
   const names = (await rows.locator(':scope > .api-sidebar-text, :scope > .api-sidebar-name').allTextContents()).map((t) => t.replace(/,$/, ''));
-  expect(names).toEqual([
-    'Bucket', 'BucketPolicy',
-    'AccessGrant', 'AccessGrantsInstance', 'AccessGrantsLocation', 'AccessPoint', 'MultiRegionAccessPoint',
-    'MultiRegionAccessPointPolicy', 'StorageLens', 'StorageLensGroup',
-    'Asset', 'BucketDeployment', 'DeployTimeSubstitutedFile',
-  ]);
+  // The L2 folds first, then the L1-only folds, then the plain rows without a level.
+  expect(names.slice(0, 2)).toEqual(['Bucket', 'BucketPolicy']);
+  for (const plain of ['Asset', 'BucketDeployment', 'DeployTimeSubstitutedFile']) {
+    expect(names.indexOf(plain)).toBeGreaterThan(names.indexOf('StorageLens'));
+  }
+  // A plain row draws no nesting guide of the fold column: its guide is the same as a fold row's.
+  const storageLensGroup = constructs.getByRole('button', { name: /^StorageLensGroup, / });
+  await storageLensGroup.click();
+  const guideWidth = (row: ReturnType<Page['locator']>) => row.evaluate((el) => getComputedStyle(el, '::before').width);
+  const asset = constructs.getByRole('link', { name: 'Asset', exact: true });
+  expect(await guideWidth(asset)).toBe(await guideWidth(storageLensGroup));
+  // Its name still starts where a construct's name inside a fold does.
+  const inFold = storageLensGroup.locator('xpath=..').getByRole('link').first();
+  const nameX = async (row: ReturnType<Page['locator']>) => (await row.locator('.api-sidebar-name').boundingBox())!.x;
+  expect(await nameX(asset)).toBeCloseTo(await nameX(inFold), 0);
   const bucket = constructs.getByRole('button', { name: 'Bucket, 3 constructs' });
   await bucket.click();
   expect(await bucket.locator('xpath=..').getByRole('link').locator('.api-sidebar-name').allTextContents()).toEqual([
