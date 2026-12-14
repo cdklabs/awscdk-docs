@@ -68,12 +68,19 @@ describe("Enter opens a module's Overview", () => {
     expect(moduleEnterTarget('pipelines', stems, '/v2/docs/')?.link).toBe('/v2/docs/aws-cdk-lib.pipelines-readme');
   });
 
-  test('the stems come from every section of the skeleton', () => {
+  test('the stems come from every section of the skeleton, and only from sections', () => {
     const nodes: ApiSidebarNode[] = [
-      { text: 'S3', section: true, modules: ['aws-cdk-lib.aws_s3', 'aws-cdk-lib.interfaces.aws_s3'] },
-      { text: 'Framework', items: [{ text: 'Core', modules: ['aws-cdk-lib'] }] },
-      { text: 'Other', modules: ['aws-cdk-lib.aws_s3'] },
+      {
+        text: 'Services',
+        modules: ['aws-cdk-lib.root_only'],
+        items: [
+          { text: 'S3', modules: ['aws-cdk-lib.aws_s3', 'aws-cdk-lib.interfaces.aws_s3'] },
+          { text: 'Deep', items: [{ text: 'Deeper', modules: ['aws-cdk-lib.deep_only'] }] },
+        ],
+      },
+      { text: 'Framework', items: [{ text: 'Core', modules: ['aws-cdk-lib', 'aws-cdk-lib.aws_s3'] }] },
     ];
+    // A root's own `modules` and a `modules` list below a section have no Overview flag in the skeleton data.
     expect(moduleStems(nodes)).toEqual(['aws-cdk-lib.aws_s3', 'aws-cdk-lib.interfaces.aws_s3', 'aws-cdk-lib']);
   });
 });

@@ -53,21 +53,17 @@ function candidate(stem: string): Candidate | undefined {
 }
 
 /**
- * The page-id stems of every module the served sidebar skeleton lists (its sections' `modules`) that has an Overview
+ * The page-id stems of every module the served sidebar skeleton lists (the `modules` of its sections, the items of its
+ * root nodes; a `modules` list at any other depth is not read) that has an Overview
  * page. The skeleton's package-module data (`decodePackageModules`) flags each module with types by whether docgen
  * wrote its `-readme` page; a module it flags without one (a synthetic mixins-only or `events` submodule,
  * `isSyntheticSubmodule` in `src/docgen/index.ts`) is left out. A module with no types has no record there and keeps
  * its page.
  */
 export function moduleStems(nodes: readonly ApiSidebarNode[]): string[] {
-  const out = new Set<string>();
-  const walk = (list: readonly ApiSidebarNode[]): void => {
-    for (const node of list) {
-      for (const stem of node.modules ?? []) out.add(stem);
-      if (node.items) walk(node.items);
-    }
-  };
-  walk(nodes);
+  // Section depth only, the same `modules` lists `decodePackageModules` pairs with its Overview flags, so every stem
+  // kept here was checked against its flag.
+  const out = new Set(nodes.flatMap((node) => node.items ?? []).flatMap((section) => section.modules ?? []));
   const data = nodes[0]?.packageModules;
   if (data) {
     for (const module of decodePackageModules(data, nodes, '/')) {
