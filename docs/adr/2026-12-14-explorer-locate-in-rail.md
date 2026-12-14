@@ -9,8 +9,9 @@ Locate is not shown while the list column is collapsed. Supersedes the heights t
 [Related view](./2026-12-08-explorer-related-view.md), [rail order](./2026-12-07-explorer-rail-order.md) (heights, the lower
 divider's place and Tab order) and
 in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md) and
-[one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md) (its Names bullet's tooltip rule too), and that ADR's rules that the drawer shows no tooltip
-(its "Not below 960px", "Not announced, not on a tap" and "Rejected" bullets) for this button. What Locate does to the
+[one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md) (its Names bullet's tooltip rule too), and, for this button,
+the icons-only rail's rules that the drawer shows no tooltip (its "Not below 960px", "Not announced, not on a tap" and
+"Rejected" bullets). What Locate does to the
 list (reveal, unfold, flash,
 focus, the switch to Packages and its note) is unchanged. The note's place and lifetime change (see "The note").
 
@@ -42,7 +43,8 @@ With the list column collapsed to the rail there was no Locate either.
   rail, so it keeps the row as it was.
 - **The note.** The visually hidden live line that says `Shown in Packages` after a switch moves into the rail
   with the button. It stays mounted while a filter is active, so a note left by a switch persists until the next
-  navigation, press or view change, as it does without a filter.
+  navigation, press or view change, or until the rail goes away (the preview is turned off), as it does without a
+  filter.
 - **Rail height.** The bottom group has one more 40px button and an 8px gap. The rail needs 350px, and 342px below
   400px of viewport height (302px and 294px in Favorites and Related, which have no Locate; 354px without range media queries, 306px there). The desktop rail has the 64px nav bar above it and fits down to 414px of viewport height;
   the drawer's has none and fits down to 342px.
