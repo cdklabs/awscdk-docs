@@ -439,7 +439,7 @@ best-effort and degrades to plain relevance order
 The Favorites section header is a real `<button>` disclosure
 (`aria-expanded`/`aria-controls`, reusing the tree caret) and defaults to
 **collapsed** so it does not displace the primary navigation before the
-reader asks for it; the count stays on the header (`★ Favorites (2)`) to
+reader asks for it; the count stays on the header (`Favorites (2)`, after a decorative star icon) to
 keep the feature discoverable. The collapse flag gets its own key
 `cdk-docs:favourites:collapsed` rather than widening the array to an object
 (no on-disk migration); the read is `!== "false"`, so anything
