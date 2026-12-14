@@ -60,19 +60,6 @@ const behindDrawer = (page: Page) =>
     return inert === els.length ? 'inert' : 'mixed';
   });
 
-// The touch area a control's `::before` adds around its box, in viewport coordinates.
-const hitArea = async (locator: ReturnType<Page['locator']>) =>
-  locator.evaluate((el) => {
-    const box = el.getBoundingClientRect();
-    const inset = Number.parseFloat(getComputedStyle(el, '::before').top);
-    return {
-      left: box.left + inset,
-      top: box.top + inset,
-      right: box.right - inset,
-      bottom: box.bottom - inset,
-    };
-  });
-
 // The main library's own chunk, not a module chunk such as `aws-cdk-lib.triggers.<hash>.js`.
 const LIB_CHUNK = /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/;
 
