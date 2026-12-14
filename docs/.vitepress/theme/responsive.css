@@ -99,30 +99,41 @@ pre.signature {
 /* ------------------------------------------------------------------ *
  * Touch targets (WCAG 2.5.8: >= 24px; the standard height below 960px is 32px)
  *
- * Rows, bars, links and pickers are 32px high; the Explorer rail keeps its
- * 44px touch areas. Applied only below 960px so desktop pointer users keep
- * the compact default styling.
+ * Bars, links and pickers are 32px high, and so are the Explorer's rows with
+ * the Explorer preview on; the Explorer rail keeps its 44px touch areas.
+ * Applied only below 960px so desktop pointer users keep the compact default
+ * styling.
  * ------------------------------------------------------------------ */
 @media (max-width: 959px) {
   .VPLocalNav .menu,
   .VPLocalNavOutlineDropdown > button {
-    min-height: 44px;
+    box-sizing: border-box;
+    height: 32px;
+    min-height: 32px;
     min-width: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
   }
 
-  /* Sidebar drawer links: comfortable tap rows. Height only: these are
-     block-level rows whose width is the drawer's (measured 247px inside a
-     311px drawer at a 375px viewport), so a 44px min-width would never
-     bind. */
+  /* Sidebar drawer links with the Explorer preview off: VitePress's own sidebar keeps 44px rows. Its rows have no
+     density token to shrink, and the 32px standard belongs to the Explorer (the rule after this). Height only: these
+     are block-level rows whose width is the drawer's, so a 44px min-width would never bind. */
   .VPSidebar .VPSidebarItem .item,
   .VPSidebar .api-sidebar-group,
   .VPSidebar .api-sidebar-link {
     min-height: 44px;
   }
 
-  /* Navbar hamburger (top-right on small screens) */
+  /* Explorer rows: 6px padding around the 20px line. Rows touch each other, so the row is the whole touch area. */
+  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-group,
+  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-link {
+    --density-sidebar-pad-y: 6px;
+    min-height: 32px;
+  }
+
+  /* Navbar hamburger (top-right on small screens): the full height of the 52px bar. */
   .VPNavBarHamburger {
-    min-height: 44px;
+    height: 52px;
     min-width: 44px;
   }
 
@@ -172,7 +183,7 @@ pre.signature {
   .type-breadcrumb a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 32px;
   }
 
   /* The Experimental chip is the row's only linking chip, and the one new
@@ -261,24 +272,14 @@ pre.signature {
 /* ------------------------------------------------------------------ *
  * Phone tap height
  *
- * 32px is the standard height below 960px for rows, bars, links and
- * pickers. The Explorer rail keeps its 44px touch areas. Some
- * sizes are set in explorer-preview.css, focus-mode.css, filter-settings.css
- * and nav-controls.css, which load after this file.
+ * The rest of the 32px standard below 960px: the bars, the drawer's view
+ * name and filter field, and the menu rows. Some sizes are set in
+ * explorer-preview.css, focus-mode.css, filter-settings.css and
+ * nav-controls.css, which load after this file.
  * ------------------------------------------------------------------ */
 @media (max-width: 959px) {
   :root {
     --vp-nav-height: 52px;
-  }
-
-  .VPNavBar .content-body > .search .nav-search-btn-wait,
-  .VPNavBarHamburger {
-    height: 52px;
-    min-height: 0;
-  }
-
-  .VPNavBar .content-body > .version-badge {
-    height: 32px;
   }
 
   .VPLocalNav .VPLocalNavOutlineDropdown {
@@ -286,28 +287,9 @@ pre.signature {
     padding-bottom: 8px;
   }
 
-  .VPLocalNav .menu,
-  .VPLocalNavOutlineDropdown > button {
-    min-height: 32px;
-    height: 32px;
-    padding-top: 0;
-    padding-bottom: 0;
-    box-sizing: border-box;
-  }
-
   .focus-mode-switch {
     height: 32px;
     min-height: 0;
-  }
-
-  .type-breadcrumb a {
-    min-height: 32px;
-  }
-
-  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-group,
-  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-link {
-    --density-sidebar-pad-y: 6px;
-    min-height: 32px;
   }
 
   html[data-explorer-preview="on"] .VPSidebar .explorer-view-name {

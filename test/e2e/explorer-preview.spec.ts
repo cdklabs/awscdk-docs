@@ -4087,9 +4087,9 @@ test.describe('explorer preview Packages view on a phone', () => {
     await queue.scrollIntoViewIfNeeded();
     expect((await queue.boundingBox())!.height).toBeGreaterThanOrEqual(32);
     await expect(queue).toHaveAttribute('aria-current', 'page');
-    // The package heading's fold button is a 44px drawer row; the heading adds no padding around it.
+    // The package heading's fold button is a 32px drawer row; the heading adds no padding around it.
     const title = list.locator('.api-sidebar-package-title').first();
-    expect((await title.boundingBox())!.height).toBe(44);
+    expect((await title.boundingBox())!.height).toBe(32);
   });
 
   test('an open module row failure line holds the retry touch area inside it', async ({ page }) => {

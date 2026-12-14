@@ -19,10 +19,12 @@ async function openDrawer(page: Page) {
 
 test.describe('phone tap height', () => {
   for (const width of [375, 390, 430, 600, 768, 959]) {
-    test(`Explorer rows are 32px high at ${width}px`, async ({ page }) => {
+    test(`Explorer rows and fold headings are 32px high at ${width}px`, async ({ page }) => {
       await open(page, width);
       await page.locator('.VPLocalNav .menu').click();
-      const rows = page.locator('.VPSidebar .api-sidebar-link:visible, .VPSidebar .api-sidebar-group:visible');
+      const rows = page.locator(
+        '.VPSidebar :is(.api-sidebar-link, .api-sidebar-group, .api-sidebar-heading-toggle):visible',
+      );
       await expect(rows.first()).toBeVisible();
       // A name that wraps to a second line makes its row taller, so only one-line rows are measured.
       const heights = await rows.evaluateAll((els) =>
@@ -57,14 +59,18 @@ test.describe('phone tap height', () => {
     expect(await height(page.locator('.nav-filter-input'))).toBe(32);
     const settings = page.locator('.filter-settings-button');
     expect(await height(settings)).toBe(32);
-    // The painted button is 32px; `::before` reaches 7px beyond its padding box on each side.
-    const reach = await settings.evaluate((el) => parseFloat(getComputedStyle(el, '::before').top));
-    expect(32 - 2 * reach).toBeGreaterThanOrEqual(44);
+    // The painted button is 32px; `::before` reaches 7px beyond its 30px padding box on each side.
+    const settingsArea = await settings.evaluate((el) => el.clientHeight - 2 * parseFloat(getComputedStyle(el, '::before').top));
+    expect(settingsArea).toBeGreaterThanOrEqual(44);
   });
 
   test('the bars are 52px, 49px and 32px high at 375px', async ({ page }) => {
     await open(page, 375);
     expect(await height(page.locator('.VPNav'))).toBe(52);
+    expect(await height(page.locator('.VPNavBar .content-body > .version-badge'))).toBe(32);
+    const search = (await page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait').boundingBox())!;
+    const menu = (await page.locator('.VPNavBarHamburger').boundingBox())!;
+    expect([search.width, search.height, menu.width, menu.height]).toEqual([48, 52, 48, 52]);
     expect(await height(page.locator('.VPLocalNav'))).toBe(49);
     expect(await height(page.locator('.focus-mode-strip'))).toBe(32);
   });

@@ -402,8 +402,8 @@ test.describe('navbar layout', () => {
       const atLeast = async (name: string, selector: string, minWidth = 44, minHeight = 44) => {
         const box = (await page.locator(selector).boundingBox())!;
         expect(box, `${name} is painted at ${width}px`).not.toBeNull();
-        expect(Math.round(box.width), `${name} width at ${width}px`).toBeGreaterThanOrEqual(44);
-        expect(Math.round(box.height), `${name} height at ${width}px`).toBeGreaterThanOrEqual(44);
+        expect(Math.round(box.width), `${name} width at ${width}px`).toBeGreaterThanOrEqual(minWidth);
+        expect(Math.round(box.height), `${name} height at ${width}px`).toBeGreaterThanOrEqual(minHeight);
       };
       await atLeast('logo link', '.VPNavBar .VPNavBarTitle > a.title');
       await atLeast('version', '.VPNavBar .content-body > .version-badge', 44, 32);
