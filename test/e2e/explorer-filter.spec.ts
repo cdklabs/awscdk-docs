@@ -186,7 +186,7 @@ test.describe('what the Filter settings show', () => {
     const sns = services.getByRole('button', { name: /^SNS, / });
     const radio = (name: RegExp) => menu(page).getByRole('radio', { name });
     // Queue covers CfnQueue and QueuePolicy covers CfnQueuePolicy; no L2 covers CfnQueueInlinePolicy.
-    for (const fold of ['QueueBase', 'QueuePolicy', 'QueueInlinePolicy']) await services.getByRole('button', { name: new RegExp(`^${fold}, `) }).click();
+    for (const fold of ['QueuePolicy', 'QueueInlinePolicy']) await services.getByRole('button', { name: new RegExp(`^${fold}, `) }).click();
     for (const name of ['CfnQueue', 'CfnQueuePolicy', 'CfnQueueInlinePolicy']) await expect(row(name)).toBeVisible();
     const closedAll = await countOf(sns);
     await button(page).click();

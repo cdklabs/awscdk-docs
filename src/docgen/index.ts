@@ -67,7 +67,7 @@ import {
   splitSidebarChunks,
 } from './sidebar.js';
 import { typeStability } from './stability.js';
-import { buildSubclassIndex } from './subclasses.js';
+import { buildSubclassIndex, representedResource } from './subclasses.js';
 import {
   buildSymbolIndex,
   buildUsageIndex,
@@ -165,6 +165,8 @@ export interface TypeEntry {
    * re-deriving it from a name; absent for non-constructs and for constructs that resolve no resource.
    */
   readonly resourceType?: string;
+  /** The CloudFormation resource the construct represents in the Explorer's Services view ({@link representedResource}). */
+  readonly represents?: string;
   /**
    * Set when the type's stability is `deprecated` ({@link typeStability}, the same value the page header chips), so
    * the hover tooltip and the README type list mark the type the way its page does.
@@ -743,6 +745,7 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
           indexLink,
           ...(entry.level ? { level: entry.level } : {}),
           ...(entry.resourceType ? { resourceType: entry.resourceType } : {}),
+          ...(entry.represents ? { represents: entry.represents } : {}),
           ...(moduleLabels ? { moduleLabels } : {}),
           ...(experimental ? { experimental } : {}),
           ...(stability === 'experimental' || stability === 'deprecated' ? { stability } : {}),
@@ -1030,10 +1033,12 @@ function groupTypes(
     let kind = typeKind(type);
     let level: ConstructLevel | undefined;
     let resourceType: string | undefined;
+    let represents: string | undefined;
     if (spec.isClassType(type) && isConstruct(type.fqn, index)) {
       level = constructLevel(type, index);
       kind = level ? `Construct (${level})` : 'Construct';
       resourceType = cfnMetadata(type, index)?.resourceType;
+      represents = representedResource(type, index);
     } else if (mixins.has(type.fqn) || mixinClasses.has(type.fqn)) {
       kind = 'Mixin';
     } else if (facades.has(type.fqn)) {
@@ -1057,6 +1062,7 @@ function groupTypes(
       type,
       ...(level ? { level } : {}),
       ...(resourceType ? { resourceType } : {}),
+      ...(represents ? { represents } : {}),
       ...(typeStability(type, assembly) === 'deprecated' ? { deprecated: true as const } : {}),
     };
     const list = groups.get(submodule) ?? [];

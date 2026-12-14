@@ -498,6 +498,7 @@ describe('Services view', () => {
     link: `${D}${id}-readme`,
   });
   const kindGroup = (text: string, items: ApiSidebarNode[]): ApiSidebarNode => ({ text, collapsed: true, kindGroup: true, items });
+  const represents = (node: ApiSidebarNode, resource: string): ApiSidebarNode => ({ ...node, resource });
   // S3 in the shape of its generated chunk: four overview pages, then resource groups (a leaf per construct, the
   // L2 before its L1, kind groups after), then the `General` group holding only kind groups.
   const s3Items: ApiSidebarNode[] = [
@@ -517,8 +518,8 @@ describe('Services view', () => {
       text: 'Bucket',
       collapsed: true,
       items: [
-        type('Bucket', 'aws-cdk-lib.aws_s3.Bucket', 'construct', 'L2'),
-        type('CfnBucket', 'aws-cdk-lib.aws_s3.CfnBucket', 'cfn-resource', 'L1'),
+        represents(type('Bucket', 'aws-cdk-lib.aws_s3.Bucket', 'construct', 'L2'), 'AWS::S3::Bucket'),
+        represents(type('CfnBucket', 'aws-cdk-lib.aws_s3.CfnBucket', 'cfn-resource', 'L1'), 'AWS::S3::Bucket'),
         kindGroup('Mixins', [type('BucketMixin', 'aws-cdk-lib.aws_s3.mixins.BucketMixin', 'mixin')]),
         kindGroup('Facades', [type('BucketFacade', 'aws-cdk-lib.aws_s3.BucketFacade', 'class')]),
         kindGroup('Others', [
@@ -636,16 +637,18 @@ describe('Services view', () => {
     // The per-language labels travel with the row, so a language switch renames it as in the preview-off tree.
     expect(modules.items![0].labels).toEqual({ python: 'aws_cdk.aws_s3_assets', go: 'awss3assets' });
     expect(modules.items![1].labels).toBeUndefined();
-    // Constructs: one fold row per resource, the best level first, then A to Z; the count is the constructs.
+    // Constructs: a fold per CloudFormation resource an L1 represents and plain rows for the other constructs, in
+    // one level order (a fold by its best construct), A to Z inside each; the count is the constructs.
     expect(constructs.part).toBe(true);
     expect(constructs.count).toBe(4);
-    expect(constructs.items!.map((c) => [c.text, c.resource, c.collapsed, c.count])).toEqual([
-      ['Bucket', true, true, 2],
-      ['Asset', true, true, 1],
-      ['BucketDeployment', true, true, 1],
+    expect(constructs.items!.map((c) => [c.text, c.resourceFold, c.count])).toEqual([
+      ['Bucket', true, 2],
+      ['Asset', undefined, undefined],
+      ['BucketDeployment', undefined, undefined],
     ]);
-    // A resource lists its constructs in level order, then its closed kind groups in the fixed order.
+    // A fold lists its constructs in level order, then its closed kind groups in the fixed order.
     const bucket = constructs.items![0];
+    expect(bucket.collapsed).toBe(true);
     expect(bucket.items!.map((n) => [n.text, n.level ?? n.kindGroup, n.count])).toEqual([
       ['Bucket', 'L2', undefined],
       ['CfnBucket', 'L1', undefined],
@@ -656,29 +659,83 @@ describe('Services view', () => {
     // The generated `Others` group is split by row kind; a property type is a struct.
     expect(bucket.items![4].items!.map((r) => r.label ?? r.text)).toEqual(['BucketProps', 'PolicyProperty']);
     expect(bucket.items![4].items![1]).toMatchObject({ text: 'CfnBucket.PolicyProperty', label: 'PolicyProperty' });
-    expect(constructs.items![1].items!.map((n) => [n.text, n.count])).toEqual([['Asset', undefined], ['Structs', 1]]);
-    // Types: the kinds of the types that belong to no resource, closed, rows A to Z by display label.
+    // Types: the types outside the folds, a plain row's group's and General's, closed, rows A to Z by display label.
     expect(types.part).toBe(true);
-    expect(types.count).toBe(2);
+    expect(types.count).toBe(3);
     expect(types.items!.map((k) => [k.text, k.kindGroup, k.collapsed, k.count])).toEqual([
       ['Events', true, true, 1],
+      ['Structs', true, true, 1],
       ['Interfaces', true, true, 1],
     ]);
-    expect(types.items![1].items!.map((r) => r.text)).toEqual(['IBucketRef']);
+    expect(types.items![1].items!.map((r) => r.text)).toEqual(['AssetProps']);
+    expect(types.items![2].items!.map((r) => r.text)).toEqual(['IBucketRef']);
   });
 
-  test('a resource fold ranks by its best construct level, then A to Z, and a fold with no level comes last', () => {
-    const resource = (text: string, ...levels: (('L1' | 'L2' | 'L3') | undefined)[]): ApiSidebarNode => ({
-      text,
-      collapsed: true,
-      items: levels.map((level, i) => type(`${text}${i}`, `aws-cdk-lib.aws_x.${text}${i}`, 'construct', level)),
-    });
-    const items = [resource('Zed', 'L1'), resource('Plain', undefined), resource('Beta', 'L1', 'L2'), resource('Alpha', 'L1'), resource('Top', 'L2', 'L3')];
+  test('an abstract base and the L2s of a resource join its fold, named by the resource type, with their types', () => {
+    const ecsService = 'AWS::ECS::Service';
+    const items: ApiSidebarNode[] = [
+      {
+        text: 'BaseService',
+        collapsed: true,
+        items: [
+          represents(type('BaseService', 'aws-cdk-lib.aws_ecs.BaseService', 'construct', 'L2'), ecsService),
+          kindGroup('Others', [type('BaseServiceProps', 'aws-cdk-lib.aws_ecs.BaseServiceProps', 'struct')]),
+        ],
+      },
+      {
+        text: 'Ec2Service',
+        collapsed: true,
+        items: [
+          represents(type('Ec2Service', 'aws-cdk-lib.aws_ecs.Ec2Service', 'construct', 'L2'), ecsService),
+          represents(type('FargateService', 'aws-cdk-lib.aws_ecs.FargateService', 'construct', 'L2'), ecsService),
+          represents(type('CfnService', 'aws-cdk-lib.aws_ecs.CfnService', 'cfn-resource', 'L1'), ecsService),
+          kindGroup('Mixins', [type('CfnServicePropsMixin', 'aws-cdk-lib.aws_ecs.mixins.CfnServicePropsMixin', 'mixin')]),
+        ],
+      },
+      {
+        text: 'ApplicationLoadBalancedFargateService',
+        collapsed: true,
+        items: [
+          type('ApplicationLoadBalancedFargateService', 'aws-cdk-lib.aws_ecs_patterns.ApplicationLoadBalancedFargateService', 'construct', 'L3'),
+          kindGroup('Others', [type('ApplicationLoadBalancedFargateServiceProps', 'aws-cdk-lib.aws_ecs_patterns.ApplicationLoadBalancedFargateServiceProps', 'struct')]),
+        ],
+      },
+      // An L2 whose resource no L1 of the service represents stays a plain row.
+      { text: 'Lone', collapsed: true, items: [represents(type('Lone', 'aws-cdk-lib.aws_ecs.Lone', 'construct', 'L2'), 'AWS::Other::Lone')] },
+    ];
+    const parts = serviceViewItems(items, false, true);
+    const constructs = parts.find((n) => n.text === 'Constructs')!;
+    expect(constructs.count).toBe(6);
+    expect(constructs.items!.map((n) => [n.text, n.resourceFold, n.count])).toEqual([
+      ['ApplicationLoadBalancedFargateService', undefined, undefined],
+      ['Lone', undefined, undefined],
+      ['Service', true, 4],
+    ]);
+    const fold = constructs.items![2];
+    expect(fold.items!.map((n) => n.text)).toEqual(['BaseService', 'Ec2Service', 'FargateService', 'CfnService', 'Mixins', 'Structs']);
+    expect(fold.items!.find((n) => n.text === 'Structs')!.items!.map((n) => n.text)).toEqual(['BaseServiceProps']);
+    // The plain row's types stay in Types.
+    expect(parts.find((n) => n.text === 'Types')!.items![0].items!.map((n) => n.text)).toEqual(['ApplicationLoadBalancedFargateServiceProps']);
+  });
+
+  test('folds and rows mix by level, then A to Z, a fold ranking by its best construct', () => {
+    const res = (name: string) => `AWS::X::${name}`;
+    const group = (text: string, ...rows: ApiSidebarNode[]): ApiSidebarNode => ({ text, collapsed: true, items: rows });
+    const items = [
+      group('Zed', represents(type('CfnZed', 'aws-cdk-lib.aws_x.CfnZed', 'cfn-resource', 'L1'), res('Zed'))),
+      group('Plain', type('Plain', 'aws-cdk-lib.aws_x.Plain', 'construct')),
+      group('Beta', represents(type('Beta', 'aws-cdk-lib.aws_x.Beta', 'construct', 'L2'), res('Beta')), represents(type('CfnBeta', 'aws-cdk-lib.aws_x.CfnBeta', 'cfn-resource', 'L1'), res('Beta'))),
+      group('Alpha', represents(type('CfnAlpha', 'aws-cdk-lib.aws_x.CfnAlpha', 'cfn-resource', 'L1'), res('Alpha'))),
+      group('Top', type('Top', 'aws-cdk-lib.aws_x.Top', 'construct', 'L3')),
+      group('Mid', type('Mid', 'aws-cdk-lib.aws_x.Mid', 'construct', 'L2')),
+    ];
     const constructs = serviceViewItems(items, false, true).find((n) => n.text === 'Constructs')!;
-    expect(constructs.items!.map((n) => [n.text, n.count])).toEqual([['Top', 2], ['Beta', 2], ['Alpha', 1], ['Zed', 1], ['Plain', 1]]);
+    expect(constructs.items!.map((n) => [n.text, n.count])).toEqual([
+      ['Top', undefined], ['Beta', 2], ['Mid', undefined], ['Alpha', 1], ['Zed', 1], ['Plain', undefined],
+    ]);
   });
 
-  test('without byResource the constructs of a several-resource service stay flat', () => {
+  test('without byResource the constructs of a service with resource groups stay flat', () => {
     expect(serviceViewItems(s3Items).find((n) => n.text === 'Constructs')!.items!.map((n) => n.text)).toEqual([
       'Bucket', 'CfnBucket', 'Asset', 'BucketDeployment',
     ]);
@@ -687,14 +744,13 @@ describe('Services view', () => {
   test('a service with one resource lists its constructs directly and all its types under Types', () => {
     const items = serviceViewItems(polly, false, true);
     const constructs = items.find((n) => n.text === 'Constructs')!;
-    expect(constructs.items!.map((n) => [n.text, n.resource])).toEqual([['CfnLexicon', undefined]]);
+    expect(constructs.items!.map((n) => [n.text, n.resourceFold])).toEqual([['CfnLexicon', undefined]]);
     expect(items.find((n) => n.text === 'Types')!.items!.map((n) => [n.text, n.count])).toEqual([['Mixins', 1], ['Structs', 1]]);
   });
 
-  test('a construct of the General group is a fold of its own, so the Constructs count matches its rows', () => {
+  test('a construct of the General group is a plain row, and General types stay in Types', () => {
     const items: ApiSidebarNode[] = [
       { text: 'Rule', collapsed: true, items: [type('Rule', 'aws-cdk-lib.aws_x.Rule', 'construct', 'L2')] },
-      { text: 'Other', collapsed: true, items: [type('Other', 'aws-cdk-lib.aws_x.Other', 'construct', 'L2')] },
       {
         text: 'General',
         collapsed: true,
@@ -703,57 +759,64 @@ describe('Services view', () => {
     ];
     const parts = serviceViewItems(items, false, true);
     const constructs = parts.find((n) => n.text === 'Constructs')!;
-    expect(constructs.count).toBe(3);
-    expect(constructs.items!.map((n) => [n.text, n.count])).toEqual([['Other', 1], ['Rule', 1], ['General', 1]]);
+    expect(constructs.count).toBe(2);
+    expect(constructs.items!.map((n) => n.text)).toEqual(['Rule', 'Target']);
     expect(parts.find((n) => n.text === 'Types')!.items!.map((n) => n.text)).toEqual(['Events']);
   });
 
-  test('the filter settings count a resource fold by its constructs shown and drop a fold with no row left', () => {
+  test('the filter settings count a fold by its constructs shown and drop a fold with no row left', () => {
+    const bucket = 'AWS::S3::Bucket';
     const items: ApiSidebarNode[] = [
       {
         text: 'Bucket',
         collapsed: true,
-        items: [type('Bucket', 'aws-cdk-lib.aws_s3.Bucket', 'construct', 'L2'), type('CfnBucket', 'aws-cdk-lib.aws_s3.CfnBucket', 'cfn-resource', 'L1')],
+        items: [
+          represents(type('Bucket', 'aws-cdk-lib.aws_s3.Bucket', 'construct', 'L2'), bucket),
+          represents(type('CfnBucket', 'aws-cdk-lib.aws_s3.CfnBucket', 'cfn-resource', 'L1'), bucket),
+        ],
       },
       {
         text: 'Lonely',
         collapsed: true,
         items: [
-          type('CfnLonely', 'aws-cdk-lib.aws_s3.CfnLonely', 'cfn-resource', 'L1'),
+          represents(type('CfnLonely', 'aws-cdk-lib.aws_s3.CfnLonely', 'cfn-resource', 'L1'), 'AWS::S3::Lonely'),
           kindGroup('Mixins', [type('CfnLonelyMixin', 'aws-cdk-lib.aws_s3.mixins.CfnLonelyMixin', 'mixin')]),
         ],
       },
-      { text: 'Bare', collapsed: true, items: [type('CfnBare', 'aws-cdk-lib.aws_s3.CfnBare', 'cfn-resource', 'L1')] },
+      { text: 'Bare', collapsed: true, items: [represents(type('CfnBare', 'aws-cdk-lib.aws_s3.CfnBare', 'cfn-resource', 'L1'), 'AWS::S3::Bare')] },
+      { text: 'Asset', collapsed: true, items: [type('Asset', 'aws-cdk-lib.aws_s3_assets.Asset', 'construct')] },
     ];
     const s3Service: ApiSidebarNode = { text: 'S3', collapsed: true, items: serviceViewItems(items, false, true) };
     const shown = (constructs: 'all' | 'l2') =>
       withFilterSettings([s3Service], { ...DEFAULT_FILTER_SETTINGS, constructs }, 'v2/docs/none', '/')[0].items![0];
     const kept = shown('all');
-    expect(kept.count).toBe(4);
-    expect(kept.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 2], ['Bare', 1], ['Lonely', 1]]);
+    expect(kept.count).toBe(5);
+    expect(kept.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 2], ['Bare', 1], ['Lonely', 1], ['Asset', undefined]]);
     // Hiding the L1s leaves a resource that holds types as a fold of zero constructs, and drops one with nothing left.
     const l2 = shown('l2');
-    expect(l2.count).toBe(1);
-    expect(l2.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 1], ['Lonely', 0]]);
+    expect(l2.count).toBe(2);
+    expect(l2.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 1], ['Lonely', 0], ['Asset', undefined]]);
     expect(l2.items![1].items!.map((n) => [n.text, n.count])).toEqual([['Mixins', 1]]);
   });
 
-  test('a deprecated construct stays ahead of the kind groups of its resource fold', () => {
+  test('a deprecated construct stays ahead of the kind groups of its fold', () => {
+    const thing = 'AWS::X::Thing';
     const items: ApiSidebarNode[] = [
       {
         text: 'Thing',
         collapsed: true,
         items: [
-          { ...type('OldThing', 'aws-cdk-lib.aws_x.OldThing', 'construct', 'L2'), stability: 'deprecated' },
-          type('Thing', 'aws-cdk-lib.aws_x.Thing', 'construct', 'L2'),
+          { ...represents(type('OldThing', 'aws-cdk-lib.aws_x.OldThing', 'construct', 'L2'), thing), stability: 'deprecated' },
+          represents(type('CfnThing', 'aws-cdk-lib.aws_x.CfnThing', 'cfn-resource', 'L1'), thing),
           kindGroup('Mixins', [type('ThingMixin', 'aws-cdk-lib.aws_x.mixins.ThingMixin', 'mixin')]),
         ],
       },
       { text: 'Other', collapsed: true, items: [type('Other', 'aws-cdk-lib.aws_x.Other', 'construct', 'L2')] },
     ];
     const tree: ApiSidebarNode = { text: 'X', collapsed: true, items: serviceViewItems(items, false, true) };
-    const fold = withFilterSettings([tree], { ...DEFAULT_FILTER_SETTINGS, deprecated: true }, 'v2/docs/none', '/')[0].items![0].items!.find((n) => n.text === 'Thing')!;
-    expect(fold.items!.map((n) => n.text)).toEqual(['Thing', 'OldThing', 'Mixins']);
+    const settings = { ...DEFAULT_FILTER_SETTINGS, deprecated: true };
+    const fold = withFilterSettings([tree], settings, 'v2/docs/none', '/')[0].items![0].items!.find((n) => n.text === 'Thing')!;
+    expect(fold.items!.map((n) => n.text)).toEqual(['CfnThing', 'OldThing', 'Mixins']);
   });
 
   test('two nested types sharing a short label show their owner-qualified text in a merged kind group', () => {
@@ -767,13 +830,22 @@ describe('Services view', () => {
           kindGroup('Others', [
             type('CfnLaunchTemplate.BlockDeviceMappingProperty', 'aws-cdk-lib.aws_ec2.CfnLaunchTemplate.BlockDeviceMappingProperty', 'struct', undefined, 'BlockDeviceMappingProperty'),
             type('CfnLaunchTemplate.EbsProperty', 'aws-cdk-lib.aws_ec2.CfnLaunchTemplate.EbsProperty', 'struct', undefined, 'EbsProperty'),
+          ]),
+        ],
+      },
+      {
+        text: 'Spot',
+        collapsed: true,
+        items: [
+          type('Spot', 'aws-cdk-lib.aws_ec2.Spot', 'construct', 'L2'),
+          kindGroup('Others', [
             type('CfnSpotFleet.BlockDeviceMappingProperty', 'aws-cdk-lib.aws_ec2.CfnSpotFleet.BlockDeviceMappingProperty', 'struct', undefined, 'BlockDeviceMappingProperty'),
           ]),
         ],
       },
-      { text: 'Other', collapsed: true, items: [type('Other', 'aws-cdk-lib.aws_ec2.Other', 'construct', 'L2')] },
     ];
-    const others = serviceViewItems(items, false, true).find((p) => p.text === 'Constructs')!.items![1].items!.find((n) => n.kindGroup)!;
+    // No L1 represents a resource here, so every type is in Types, merged across the groups.
+    const others = serviceViewItems(items, false, true).find((p) => p.text === 'Types')!.items![0];
     const shown = others.items!.map((r) => r.label ?? r.text);
     // The colliding pair is qualified and sorted by what it shows; the lone short label stays short.
     expect(shown).toEqual(['CfnLaunchTemplate.BlockDeviceMappingProperty', 'CfnSpotFleet.BlockDeviceMappingProperty', 'EbsProperty']);

@@ -315,6 +315,9 @@ function onHeadingToggle() {
     container.scrollTop += collapseScrollDelta(group.getBoundingClientRect().top, headerBottom);
   });
 }
+// A part that holds resource folds (the Services view's Constructs): its plain construct rows sit at the indent of
+// the constructs inside a fold.
+const besideFolds = computed(() => !!props.node.part && !!props.node.items?.some((child) => child.resourceFold));
 // A part's count is part of its button's name, as a fold row's is: `Constructs, 40 constructs`.
 const partNoun = computed(() => {
   if (count.value === undefined) return undefined;
@@ -762,7 +765,7 @@ onBeforeUnmount(() => {
         :key="child.text + (child.link || '')"
         :node="child"
         :parent-key="key"
-        :depth="depth"
+        :depth="depth + (besideFolds && !child.items ? 1 : 0)"
       />
     </ul>
   </li>

@@ -1,5 +1,5 @@
 import * as spec from '@jsii/spec';
-import type { TypeIndex } from './constructs.js';
+import { cfnMetadata, constructLevel, isConstruct, type TypeIndex } from './constructs.js';
 
 /** Base class FQN -> FQNs of every class that extends it, FQN-sorted. */
 type SubclassIndex = Map<string, string[]>;
@@ -77,4 +77,25 @@ export function buildSubclassIndex(index: TypeIndex): SubclassIndex {
 
   indexes.set(index, subclasses);
   return subclasses;
+}
+
+/**
+ * The CloudFormation resource a construct class represents: an L1's or L2's own resource type, or, for an abstract
+ * base class with none, the one resource every construct subclass represents (`BucketBase` represents
+ * `AWS::S3::Bucket`). Undefined for an L3 and for a construct with no such resource.
+ */
+export function representedResource(type: spec.ClassType, index: TypeIndex): string | undefined {
+  const own = (cls: spec.ClassType): string | undefined => {
+    const level = constructLevel(cls, index);
+    return level === 'L1' || level === 'L2' ? cfnMetadata(cls, index)?.resourceType : undefined;
+  };
+  const direct = own(type);
+  if (direct || !type.abstract) return direct;
+  const subclasses = (buildSubclassIndex(index).get(type.fqn) ?? [])
+    .map((fqn) => index.get(fqn)?.type)
+    .filter((sub): sub is spec.ClassType => !!sub && spec.isClassType(sub) && isConstruct(sub.fqn, index) && !sub.abstract);
+  const resources = new Set(subclasses.map(own));
+  if (resources.size !== 1) return undefined;
+  const [only] = resources;
+  return only;
 }

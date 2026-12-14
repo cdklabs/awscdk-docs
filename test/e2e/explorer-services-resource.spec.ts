@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
 
 /**
- * In an open service the Services view lists one fold row per resource under `Constructs`, each holding its constructs
- * and its type kind groups. The fixture keeps the complete sidebar chunks, so any service lists its real rows; only
+ * In an open service the Services view lists a fold row per CloudFormation resource under `Constructs`, each holding
+ * the constructs that represent it and its type kind groups, and a plain row for every other construct. The fixture keeps the complete sidebar chunks, so any service lists its real rows; only
  * SQS, SNS and Codestar have pages.
  */
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
@@ -42,11 +42,11 @@ const painted = async (rows: ReturnType<Page['locator']>) =>
 test('an open service lists a fold row per resource, the best level first, and the current page opens its fold', async ({ page }) => {
   await open(page);
   const constructs = part(service(page, 'SQS'), 'Constructs');
-  // L2 resources first, then the L1-only one, A to Z inside each.
-  expect(await painted(folds(constructs))).toEqual(['Queue', 'QueueBase', 'QueuePolicy', 'QueueInlinePolicy']);
+  // L2 resources first, then the L1-only one, A to Z inside each; the abstract QueueBase is inside Queue.
+  expect(await painted(folds(constructs))).toEqual(['Queue', 'QueuePolicy', 'QueueInlinePolicy']);
   const queue = folds(constructs).first();
-  await expect(queue).toHaveAccessibleName('Queue, 2 constructs');
-  await expect(folds(constructs).nth(1)).toHaveAccessibleName('QueueBase, 1 construct');
+  await expect(queue).toHaveAccessibleName('Queue, 3 constructs');
+  await expect(folds(constructs).nth(1)).toHaveAccessibleName('QueuePolicy, 2 constructs');
   await expect(queue).toHaveAttribute('aria-expanded', 'true');
   for (const fold of (await folds(constructs).all()).slice(1)) await expect(fold).toHaveAttribute('aria-expanded', 'false');
   // The part counts the constructs of the service, as the closed service row does.
@@ -55,7 +55,7 @@ test('an open service lists a fold row per resource, the best level first, and t
 
   // The fold lists its constructs, L2 above L1, then its closed kind groups; the helper types are off by default.
   const item = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item').first();
-  expect(await item.getByRole('link').locator('.api-sidebar-name').allTextContents()).toEqual(['Queue', 'CfnQueue']);
+  expect(await item.getByRole('link').locator('.api-sidebar-name').allTextContents()).toEqual(['Queue', 'QueueBase', 'CfnQueue']);
   expect(await painted(item.locator('[data-kind-group] > .api-sidebar-group'))).toEqual(['Mixins', 'Facades']);
   await expect(item.getByRole('link', { name: 'Queue (L2 construct)' })).toHaveAttribute('aria-current', 'page');
   await expect(item.getByRole('button', { name: 'Mixins, 1 type' })).toHaveAttribute('aria-expanded', 'false');
@@ -109,8 +109,14 @@ test('on a phone the drawer lists the same folds', async ({ page }) => {
   await open(page, QUEUE_PAGE, undefined, { width: 375, height: 800 });
   await page.locator('.VPLocalNav button.menu').click();
   const constructs = part(service(page, 'SQS'), 'Constructs');
-  expect(await painted(folds(constructs))).toEqual(['Queue', 'QueueBase', 'QueuePolicy', 'QueueInlinePolicy']);
+  expect(await painted(folds(constructs))).toEqual(['Queue', 'QueuePolicy', 'QueueInlinePolicy']);
   await expect(folds(constructs).first()).toHaveAttribute('aria-expanded', 'true');
+  // A type row inside the fold's kind group stays inside the drawer.
+  const queue = folds(constructs).first().locator('xpath=..');
+  await queue.getByRole('button', { name: /^Mixins, / }).click();
+  const box = (await queue.getByRole('link').last().boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(375);
 });
 
 test('an open fold pins its heading while its rows scroll, covering the service row', async ({ page }) => {
@@ -150,4 +156,35 @@ test('a row reached by Tab inside a pinned fold lands below its pinned heading',
   const pinnedBottom = (await queue.locator(':scope > .api-sidebar-group').boundingBox())!;
   const box = (await focused.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(pinnedBottom.y + pinnedBottom.height - 1);
+});
+
+test('S3 lists its resource folds and its plain rows in one level order, with BucketBase inside Bucket', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^S3, / }).click();
+  const constructs = part(service(page, 'S3'), 'Constructs');
+  const rows = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > :is(.api-sidebar-group, .api-sidebar-link)');
+  await expect(rows.first()).toBeVisible();
+  const names = (await rows.locator(':scope > .api-sidebar-text, :scope > .api-sidebar-name').allTextContents()).map((t) => t.replace(/,$/, ''));
+  expect(names).toEqual([
+    'Bucket', 'BucketPolicy',
+    'AccessGrant', 'AccessGrantsInstance', 'AccessGrantsLocation', 'AccessPoint', 'MultiRegionAccessPoint',
+    'MultiRegionAccessPointPolicy', 'StorageLens', 'StorageLensGroup',
+    'Asset', 'BucketDeployment', 'DeployTimeSubstitutedFile',
+  ]);
+  const bucket = constructs.getByRole('button', { name: 'Bucket, 3 constructs' });
+  await bucket.click();
+  expect(await bucket.locator('xpath=..').getByRole('link').locator('.api-sidebar-name').allTextContents()).toEqual([
+    'Bucket', 'BucketBase', 'CfnBucket',
+  ]);
+});
+
+test('ECS folds every construct of the Service resource, its abstract base included', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: /^ECS, / }).click();
+  const constructs = part(service(page, 'ECS'), 'Constructs');
+  const fold = constructs.getByRole('button', { name: 'Service, 5 constructs' });
+  await fold.click();
+  expect(await fold.locator('xpath=..').getByRole('link').locator('.api-sidebar-name').allTextContents()).toEqual([
+    'BaseService', 'Ec2Service', 'ExternalService', 'FargateService', 'CfnService',
+  ]);
 });

@@ -30,6 +30,8 @@ export interface SidebarRowNode {
   readonly stability?: RowStability;
   /** An L1 leaf whose resource has an L2 in the same section. */
   readonly covered?: boolean;
+  /** The CloudFormation resource a construct leaf represents, which the Services view folds it under. */
+  readonly resource?: string;
   /** Docgen's mark on a helper type (see {@link isHelperRow}), so a regrouped list still knows it. */
   readonly helper?: boolean;
   readonly kindGroup?: boolean;
