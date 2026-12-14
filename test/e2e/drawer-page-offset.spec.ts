@@ -94,10 +94,8 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
       expect(drawer.width).toBe(width < 600 ? width - push : 368);
       const r = await boxOf(rail(page));
       expect([r.x, r.width]).toEqual([push, 48]);
-      if (width < 600) {
-        const close = await boxOf(page.locator('.explorer-close'));
-        expect(close.x + close.width).toBeLessThanOrEqual(width);
-      }
+      // Below 600px the drawer ends at the window's right edge, so the list stays inside the window.
+      if (width < 600) expect(drawer.x + drawer.width).toBe(width);
     });
   }
 
@@ -161,7 +159,7 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
     await open(page, 375);
     await page.addStyleTag({ content: 'html { margin-left: 24px; } *, *::before, *::after { transition: none !important; }' });
     await openDrawer(page, 24);
-    await page.locator('.explorer-close').click();
+    await page.getByRole('button', { name: 'Close Explorer' }).click();
     await expect(sidebar(page)).not.toHaveClass(/\bopen\b/);
     const edges = await page.evaluate(() => ({
       rail: document.querySelector('.ExplorerRail')!.getBoundingClientRect().left,

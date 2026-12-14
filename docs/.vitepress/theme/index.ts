@@ -13,7 +13,6 @@ import ApiSidebar from "./ApiSidebar.vue";
 import { initCodeTheme } from "./code-theme";
 import CopyMarkdown from "./CopyMarkdown.vue";
 import { applyFoldoutsAfterNavigation, initDensity } from "./density";
-import ExplorerCloseButton from "./ExplorerCloseButton.vue";
 import ExplorerPreviewPicker from "./ExplorerPreviewPicker.vue";
 import ExplorerRail from "./ExplorerRail.vue";
 import ExplorerViewName from "./ExplorerViewName.vue";
@@ -79,12 +78,11 @@ const theme: Theme = {
       // it is a navigation aid for the API tree beside it. The view name, the filter and the
       // favorites list share one wrapper so the block can be made sticky together — see
       // `.sidebar-header` in api-sidebar.css.
-      // With the Explorer preview on, the drawer's close button (below 600px) heads the pinned block, then the
-      // view rail (position: fixed, so its place here sets only the tab order: close, views, filter) and the
-      // view's name (below 960px); all three render nothing while the preview is off.
+      // With the Explorer preview on, the view rail (position: fixed, so its place here sets only the tab order: views,
+      // Close Explorer below 960px, filter) heads the pinned block, then the view's name (below 960px); both render
+      // nothing while the preview is off.
       "sidebar-nav-before": () => [
         h("div", { class: "sidebar-header" }, [
-          h(ExplorerCloseButton),
           h(ExplorerRail),
           h(ExplorerViewName),
           h(NavFilter, null, { "status-actions": () => h(JumpToCurrent) }),
