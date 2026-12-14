@@ -123,9 +123,6 @@ describe('top bar container queries mirror the media queries', () => {
       '.VPNavBar .content-body > .SettingsMenu .settings-trigger',
       '.VPNavBar .VPNavBarTitle .title',
       [
-        '.VPNavScreen .ThemePicker .theme-picker-option',
-        '.VPNavScreen .NavStylePicker .nav-style-option',
-        '.VPNavScreen .ExplorerPreviewPicker .explorer-preview-option',
         '.VPNavBar .SettingsMenu .theme-picker-option',
         '.VPNavBar .SettingsMenu .nav-style-option',
         '.VPNavBar .SettingsMenu .explorer-preview-option',

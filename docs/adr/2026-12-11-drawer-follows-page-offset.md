@@ -33,7 +33,9 @@ line started at y = 204 or y = 220.
   push its width is unchanged. Below 600px with the preview on it runs to the window's right edge instead.
 - **16px under the Focus mode strip below 960px.** `focus-mode.css` sets the strip's bottom margin to 16px below
   960px (mobile first: 16px in the base and 768px rules, 48px from 960px), so with Focus mode off the first content
-  line starts at y = 188 at every width from 375px to 959px.
+  line starts at y = 188 at every width from 375px to 959px. *Superseded for the numbers — see
+  [phone tap height](./2026-12-14-phone-tap-height.md): the bars are 52px and 49px and the strip 32px, so the first
+  content line starts at y = 149.*
 
 ## Consequences
 

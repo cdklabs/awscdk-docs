@@ -644,9 +644,6 @@
     justify-content: center;
   }
 
-  .VPNavScreen .ThemePicker .theme-picker-option,
-  .VPNavScreen .NavStylePicker .nav-style-option,
-  .VPNavScreen .ExplorerPreviewPicker .explorer-preview-option,
   .VPNavBar .SettingsMenu .theme-picker-option,
   .VPNavBar .SettingsMenu .nav-style-option,
   .VPNavBar .SettingsMenu .explorer-preview-option {
@@ -663,7 +660,7 @@
     height: auto;
   }
 
-  /* The menu's pickers are 32px, the phone standard; this comes after the 44px floor above and replaces it. */
+  /* The menu's pickers are 32px, the phone standard. */
   .VPNavScreen .ThemePicker .theme-picker-option,
   .VPNavScreen .NavStylePicker .nav-style-option,
   .VPNavScreen .ExplorerPreviewPicker .explorer-preview-option {
