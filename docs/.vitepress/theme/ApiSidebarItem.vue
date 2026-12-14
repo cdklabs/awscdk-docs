@@ -634,7 +634,7 @@ onBeforeUnmount(() => {
         :aria-expanded="headingOpen"
         @click="onHeadingToggle"
       >
-        <span class="api-sidebar-caret" :class="{ open: headingOpen }" aria-hidden="true">›</span>
+        <span class="api-sidebar-caret" :class="{ open: headingOpen }" aria-hidden="true"></span>
         <span class="api-sidebar-package-name"
           >{{ label }}<span v-if="countNoun !== undefined" class="api-sidebar-hidden">,</span></span
         ><span v-if="countNoun !== undefined" class="api-sidebar-count"
@@ -700,7 +700,7 @@ onBeforeUnmount(() => {
         @click="onHeadingToggle"
         @focusout="loadedNote = ''"
       >
-        <span class="api-sidebar-caret" :class="{ open: headingOpen }" aria-hidden="true">›</span>
+        <span class="api-sidebar-caret" :class="{ open: headingOpen }" aria-hidden="true"></span>
         <span class="api-sidebar-library-text">
           <span class="api-sidebar-library-name">{{ label }}</span>
           <span class="api-sidebar-library-id">{{ node.library }}</span>
@@ -744,7 +744,7 @@ onBeforeUnmount(() => {
   >
     <p class="api-sidebar-part-title">
       <button type="button" class="api-sidebar-heading-toggle" :aria-expanded="headingOpen" @click="onHeadingToggle">
-        <span class="api-sidebar-caret" :class="{ open: headingOpen }" aria-hidden="true">›</span>
+        <span class="api-sidebar-caret" :class="{ open: headingOpen }" aria-hidden="true"></span>
         <span class="api-sidebar-part-name"
           >{{ label }}<span v-if="partNoun !== undefined" class="api-sidebar-hidden">,</span></span
         ><span v-if="count !== undefined" class="api-sidebar-count"
