@@ -19,6 +19,7 @@ import {
   groupWords,
   namesGroup,
   rankResults,
+  readName,
   STRUCTURAL_WORDS,
   type ResultRow,
 } from './explorer-filter-results';
@@ -510,11 +511,16 @@ export function namesModule(id: string, term: string): boolean {
   );
 }
 
-/** Whether a filter term names a package: its whole id, or its name after the scope (`aws-codestar-alpha`). */
+/**
+ * Whether a filter term names a package: its whole id, its name after the scope (`aws-codestar-alpha`), or a term
+ * whose reading (`readName`) is the package's short name, read from its name after the scope as `moduleEnterTarget`
+ * does (`codestar-alpha` and `codestar_alpha` for `@aws-cdk/aws-codestar-alpha`).
+ */
 function namesPackage(id: string, term: string): boolean {
   const wanted = term.toLowerCase();
   const name = id.toLowerCase();
-  return wanted === name || (name.startsWith('@') && wanted === name.slice(name.indexOf('/') + 1));
+  const unscoped = name.startsWith('@') ? name.slice(name.indexOf('/') + 1) : name;
+  return wanted === name || wanted === unscoped || readName(wanted) === readName(unscoped);
 }
 
 /**

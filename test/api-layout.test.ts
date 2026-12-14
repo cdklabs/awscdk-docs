@@ -457,6 +457,12 @@ describe('API page layout', () => {
           expect(rows(codestar.items!).map((row) => row.link)).toEqual(
             rows(whole.items!).filter((row) => row.kind).map((row) => row.link),
           );
+          // The package's short name, read as `moduleEnterTarget` reads it, names it too.
+          for (const short of ['codestar-alpha', 'codestar_alpha', 'Codestar-Alpha']) {
+            const read = rankedListView(packagesViewTree(tree, true), short, DEFAULT_FILTER_SETTINGS);
+            expect(read.nodes.map((node) => node.text)).toEqual(['@aws-cdk/aws-codestar-alpha']);
+            expect([read.shown, read.hidden]).toEqual([named.shown, named.hidden]);
+          }
           // With deprecated rows shown, a named package's lists still put them last.
           const wholeLib = rankedListView(packagesViewTree(tree, true), 'aws-cdk-lib', everything).nodes
             .find((node) => node.text === 'aws-cdk-lib')!;
