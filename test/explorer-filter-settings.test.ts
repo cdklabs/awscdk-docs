@@ -7,6 +7,7 @@ import {
   keepsFact,
   keepsRow,
   parseFilterSettings,
+  showAllSettings,
 } from '../docs/.vitepress/theme/explorer-filter-settings';
 import { decodeFactCounts, encodeFactCounts, factCounts, rowFact, sumFactCounts } from '../src/sidebar-rows';
 
@@ -64,6 +65,27 @@ describe('which rows the settings keep', () => {
     expect(kept({ ...all, experimental: false })).toEqual(['csn', 'lsn', 'osn', 'odn', 'osy']);
     expect(kept({ ...all, helperTypes: false })).toEqual(['csn', 'lsn', 'osn', 'oen', 'odn']);
     expect(keepsRow({ text: 'CfnBucket', kind: 'cfn-resource', level: 'L1', covered: true }, undefined, { ...all, constructs: 'l2' })).toBe(false);
+  });
+
+  test('Show all turns on only the settings that hide one of the given rows', () => {
+    // Default settings, helper types hidden: only Show helper types turns on; deprecated stays off.
+    expect(showAllSettings(DEFAULT_FILTER_SETTINGS, ['osy', 'oey'])).toEqual({ ...DEFAULT_FILTER_SETTINGS, helperTypes: true });
+    // Show only L2s with deprecated off: L1 rows and deprecated rows hidden; the others stay as they were.
+    const l2: FilterSettings = { constructs: 'l2', deprecated: false, experimental: false, helperTypes: false };
+    expect(showAllSettings(l2, ['csn', 'odn'])).toEqual({ constructs: 'all', deprecated: true, experimental: false, helperTypes: false });
+    // A row hidden for two reasons turns both on.
+    expect(showAllSettings(l2, ['ldn'])).toEqual({ constructs: 'all', deprecated: true, experimental: false, helperTypes: false });
+    // An L1 no L2 covers is not what L2s and L1s with no L2 hides.
+    const uncovered: FilterSettings = { ...l2, constructs: 'l2-or-uncovered-l1' };
+    expect(showAllSettings(uncovered, ['lsn'])).toEqual(uncovered);
+    expect(showAllSettings(uncovered, ['csn']).constructs).toBe('all');
+    expect(showAllSettings(l2, ['oen'])).toEqual({ ...l2, experimental: true });
+    expect(showAllSettings(l2, [])).toEqual(l2);
+    // Once applied, the settings keep every row they were given.
+    for (const facts of [['csn', 'odn'], ['ldn', 'oey'], ['osy']]) {
+      const next = showAllSettings(l2, facts);
+      expect(facts.every((fact) => keepsFact(fact, next))).toBe(true);
+    }
   });
 
   test('counts by fact round-trip through the skeleton form and sum to what the settings keep', () => {

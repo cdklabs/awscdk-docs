@@ -318,11 +318,25 @@ test.describe('explorer related view from 960px', () => {
     await open(page, L1_ONLY_PAGE, { constructs: 'l2' });
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to CfnQueueInlinePolicyProps');
     await expect(list(page).locator('.api-sidebar-group')).toHaveCount(0);
-    const hidden = line(page).getByRole('button', { name: '2 hidden by filter settings' });
+    const hidden = line(page).getByRole('button', { name: '2 hidden by settings' });
     await expect(hidden).toBeVisible();
     await expect(line(page)).not.toContainText('Nothing related');
     await hidden.click();
     await expect(page.locator('#filter-settings-menu')).toBeVisible();
+  });
+
+  test('Show all on the Related line brings the hidden rows back', async ({ page }) => {
+    await open(page, L1_ONLY_PAGE, { constructs: 'l2' });
+    await expect(line(page)).toHaveText(/^2 hidden by settings\s+Show all\s*$/);
+    const hidden = line(page).getByRole('button', { name: '2 hidden by settings' });
+    const showAll = line(page).getByRole('button', { name: 'Show all hidden related rows', exact: true });
+    // The line is a flex row with a 12px column gap, as the status line under the filter box is.
+    const [first, second] = await Promise.all([hidden.boundingBox(), showAll.boundingBox()]);
+    expect(Math.round(second!.x - (first!.x + first!.width))).toBe(12);
+    await showAll.click();
+    await expect(line(page).getByRole('button')).toHaveCount(0);
+    await expect(list(page).locator('.api-sidebar-group')).not.toHaveCount(0);
+    await expect(page.locator('.VPSidebar .filter-settings-button')).toBeFocused();
   });
 
   test('Locate current page is not shown in Related, and is shown in Services', async ({ page }) => {
@@ -535,6 +549,30 @@ test.describe('explorer related view below 960px', () => {
     await page.locator('.VPLocalNav button.menu').click();
     await expect(page.locator('.explorer-view-name')).toBeVisible();
   }
+
+  test('in the drawer Show all keeps the count button its own box and moves focus to Filter settings', async ({ page }) => {
+    await open(page, L1_ONLY_PAGE, { constructs: 'l2' });
+    await page.locator('.VPLocalNav button.menu').click();
+    await expect(page.locator('.explorer-view-name')).toBeVisible();
+    const count = line(page).getByRole('button', { name: '2 hidden by settings' });
+    const showAll = line(page).getByRole('button', { name: 'Show all hidden related rows', exact: true });
+    await expect(showAll).toBeVisible();
+    // A tap on the count button's lower edge opens the menu; Show all's touch area does not cover it. Polled, as
+    // the drawer may still be sliding in; the value names what the tap would hit.
+    await expect
+      .poll(() =>
+        count.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + 8, r.bottom - 1);
+          if (hit?.closest('button') === el) return 'count';
+          return hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')} "${hit.textContent?.trim().slice(0, 30)}"` : 'nothing';
+        }),
+      )
+      .toBe('count');
+    await showAll.click();
+    await expect(line(page).getByRole('button')).toHaveCount(0);
+    await expect(page.locator('.VPSidebar .filter-settings-button')).toBeFocused();
+  });
 
   test('the name row reads Related, and the drawer rail lists Related after Packages with 44px hit areas', async ({
     page,

@@ -3,6 +3,7 @@
 import type { ApiSidebarNode } from './api-sidebar';
 import { filterWords } from './explorer-filter-results';
 import { keepsFact, keepsRow, type FilterSettings } from './explorer-filter-rules';
+import { rowFact } from '../../../src/sidebar-rows';
 import { isFilterActive } from './sidebar-filter';
 import type { RelatedPage, RelatedRow } from '../../../src/related-rows';
 
@@ -26,6 +27,8 @@ interface RelatedView {
   readonly hidden: number;
   /** The rows the filter settings hide when they leave nothing to draw, no row and no too-many line; else 0. */
   readonly allHidden: number;
+  /** The filter facts of the hidden rows, for `Show all` (`showAllSettings`). */
+  readonly hiddenFacts: ReadonlySet<string>;
   /** The fold keys that start open: every group, and the sub-headings of a group within the open limit. */
   readonly defaults: string[];
   /** The links of the shown rows, in view order. */
@@ -63,6 +66,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
   const kept = (row: RelatedRow): boolean => keepsRow(row, undefined, settings);
   let shown = 0;
   let hidden = 0;
+  const hiddenFacts = new Set<string>();
   let lines = 0;
   const defaults: string[] = [];
   const links: string[] = [];
@@ -82,7 +86,10 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     for (const row of rows) {
       if (!named && !holds(row.text)) continue;
       if (kept(row)) out.push(row);
-      else hidden += 1;
+      else {
+        hidden += 1;
+        hiddenFacts.add(rowFact(row, undefined));
+      }
     }
     return out;
   };
@@ -106,7 +113,10 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
       let keptCount = 0;
       for (const [fact, n] of Object.entries(facts)) {
         if (keepsFact(fact, settings)) keptCount += n;
-        else hidden += n;
+        else if (n > 0) {
+          hidden += n;
+          hiddenFacts.add(fact);
+        }
       }
       return keptCount;
     };
@@ -153,6 +163,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     shown,
     hidden,
     allHidden: shown + lines === 0 ? hidden : 0,
+    hiddenFacts,
     defaults,
     links,
   };

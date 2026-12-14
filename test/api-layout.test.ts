@@ -25,6 +25,7 @@ import {
   FilterSettings,
   keepsFact,
   keepsRow,
+  showAllSettings,
 } from '../docs/.vitepress/theme/explorer-filter-settings';
 import { assetHash } from '../src/docgen/asset-hash.js';
 import { generateDocs } from '../src/docgen/index.js';
@@ -468,6 +469,22 @@ describe('API page layout', () => {
           for (const list of lists) {
             const deprecated = list.map((row) => row.stability === 'deprecated');
             expect(deprecated).toEqual([...deprecated].sort((a, b) => Number(a) - Number(b)));
+          }
+        });
+
+        test('Packages: Show all on the facts of the hidden matches leaves none hidden, on every ranking path', () => {
+          const tree = loadedTree();
+          const strict: FilterSettings = { constructs: 'l2', deprecated: false, experimental: false, helperTypes: false };
+          // A named package's own rows and modules, then a package's own matches (the last two) and its modules.
+          for (const text of ['aws-codestar-alpha', 'aws-cdk-lib', 'bucket', 'acknowledgment', 'constructorder']) {
+            for (const settings of [DEFAULT_FILTER_SETTINGS, strict]) {
+              const view = rankedListView(packagesViewTree(tree, true), text, settings);
+              expect(view.hiddenFacts.size > 0).toBe(view.hidden > 0);
+              const after = rankedListView(packagesViewTree(tree, true), text, showAllSettings(settings, view.hiddenFacts));
+              expect([text, after.hidden]).toEqual([text, 0]);
+              expect(after.shown).toBe(view.shown + view.hidden);
+            }
+            expect(rankedListView(packagesViewTree(tree, true), text, strict).hidden).toBeGreaterThan(0);
           }
         });
 

@@ -67,6 +67,24 @@ export function keepsFact(key: string, settings: FilterSettings): boolean {
   return true;
 }
 
+/**
+ * The settings `Show all` on the status line leaves: every setting that hides at least one of the given fact keys
+ * switched to its showing value (`Show all` constructs, deprecated, experimental or helper types on), the others as
+ * they are. A row the settings hide for two reasons turns both on.
+ */
+export function showAllSettings(settings: FilterSettings, hiddenFacts: Iterable<string>): FilterSettings {
+  let { constructs, deprecated, experimental, helperTypes } = settings;
+  for (const [level, stability, helper] of hiddenFacts) {
+    if ((constructs === 'l2' && (level === 'c' || level === 'l')) || (constructs === 'l2-or-uncovered-l1' && level === 'c')) {
+      constructs = 'all';
+    }
+    if (!deprecated && stability === 'd') deprecated = true;
+    if (!experimental && stability === 'e') experimental = true;
+    if (!helperTypes && helper === 'y') helperTypes = true;
+  }
+  return { constructs, deprecated, experimental, helperTypes };
+}
+
 /** Whether the settings keep a construct or type row, by the kind group it sits in. */
 export function keepsRow(node: SidebarRowNode, kindGroup: string | undefined, settings: FilterSettings): boolean {
   return keepsFact(rowFact(node, kindGroup), settings);
