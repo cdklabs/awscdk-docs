@@ -58,7 +58,7 @@ export function staticCodeBlocks(md: MarkdownRenderer): void {
  * text escaping, so the server-rendered HTML matches what Vue prints for the markup itself (style with a trailing
  * `;`, `'` as `&#39;`, `v-pre` consumed). Markup the printer cannot reproduce is returned as is.
  */
-export function staticElement(html: string): string {
+function staticElement(html: string): string {
   const root = parse(`<template>${html}</template>`, { sourceMap: false }).descriptor.template?.ast as
     | TemplateNode
     | undefined;
