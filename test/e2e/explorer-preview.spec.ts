@@ -2258,6 +2258,13 @@ test.describe('explorer preview Framework view', () => {
     await expect(group('Resources').getByRole('link', { name: 'CfnResource (L1 construct)', exact: true })).toBeVisible();
     await expect(group('App structure').locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${'4'}\\b`));
     await expect(group('App structure').getByRole('list', { name: 'App structure' })).toBeVisible();
+    // A group of only constructs counts constructs; a group that holds a type counts types.
+    await expect(group('App structure').locator('.api-sidebar-part-title').getByRole('button')).toHaveAccessibleName(
+      /^App structure, 4 constructs$/,
+    );
+    await expect(group('Values and tools').locator('.api-sidebar-part-title').getByRole('button')).toHaveAccessibleName(
+      /, \d+ types$/,
+    );
     // A type row without a tag starts at the row's left edge, where a tagged row starts its 22px tag and 6px gap.
     const tagged = (await group('App structure').getByRole('link').first().locator('.api-sidebar-name').boundingBox())!;
     const untagged = (await group('Values and tools').getByRole('link').first().locator('.api-sidebar-name').boundingBox())!;

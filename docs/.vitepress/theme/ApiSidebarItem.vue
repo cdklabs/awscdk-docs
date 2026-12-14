@@ -319,8 +319,11 @@ function onHeadingToggle() {
 const partNoun = computed(() => {
   if (count.value === undefined) return undefined;
   const one = count.value === 1;
-  if (props.node.text === "Constructs") return one ? " construct" : " constructs";
   if (props.node.text === "Modules") return one ? " module" : " modules";
+  // A part of only construct rows, such as a Framework Core group, counts constructs like the Constructs part.
+  const allConstructs =
+    props.node.text === "Constructs" || (!!props.node.items?.length && props.node.items.every((row) => row.level));
+  if (allConstructs) return one ? " construct" : " constructs";
   return one ? " type" : " types";
 });
 // An open group whose own child list holds the active page link. The
