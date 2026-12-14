@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted. Supersedes the place of the Locate current page control in the Explorer: the text row in the status area
+Accepted. Supersedes the place of the Locate current page control in the Explorer (and the Services and Framework view ADRs' statement
+that it has no tooltip): the text row in the status area
 under the filter box, and the rule in [collapse the list column](./2026-12-05-explorer-collapse-list-column.md) that
 Locate is not shown while the list column is collapsed. Supersedes the heights the rail needs in
 [close button in the rail](./2026-12-11-explorer-close-in-rail.md) (302px, 294px below 400px of viewport height),
