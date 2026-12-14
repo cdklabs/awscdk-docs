@@ -370,10 +370,11 @@ describe('construct detection and classification', () => {
   });
 
   test('typeMetadataRows leads with a Stability row linking the guide for an experimental type', () => {
-    // A per-type mark inside the stable library: the resource reference interfaces are experimental while
-    // aws-cdk-lib itself is stable, so an assembly-level read would miss them.
-    const ref = index.get('aws-cdk-lib.interfaces.aws_s3.IBucketRef')!.type;
-    expect(ref.docs?.stability).toBe(spec.Stability.Experimental);
+    // A per-type mark inside the stable library, which an assembly-level read would miss. Which real types carry
+    // one changes between releases, so a real type is given the mark here.
+    expect(cdk.docs?.stability).toBe(spec.Stability.Stable);
+    const iBucket = index.get('aws-cdk-lib.aws_s3.IBucket')!.type;
+    const ref = { ...iBucket, docs: { ...iBucket.docs, stability: spec.Stability.Experimental } };
     const rows = typeMetadataRows(ref, cdk, index, () => undefined);
     expect(rows[0].label).toBe('Stability');
     expect(rows[0].value).toBe(

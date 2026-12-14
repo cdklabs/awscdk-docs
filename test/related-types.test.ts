@@ -63,7 +63,6 @@ describe('related types of a page', () => {
     expect(names(queue.implements)).toEqual([
       'IResource', 'IEncryptedResource', 'IQueue', 'IEnvironmentAware', 'IQueueRef', 'IConstruct', 'IDependable',
     ]);
-    expect(queue.implements!.find((row) => row.text === 'IQueueRef')!.stability).toBe('experimental');
     expect(queue.propsUsers).toBeUndefined();
   });
 
@@ -311,6 +310,28 @@ describe('related types on a small corpus', () => {
     const thing = [{ text: 'Thing', link: '/docs/lib.aws_x.Thing' }];
     expect(besideNamesake({ resource: 'AWS::X::Thing' })!.same).toEqual(thing);
     expect(besideNamesake({ cloudformationResource: 'AWS::X::Thing' })!.same).toEqual(thing);
+  });
+
+  test('a row carries the stability its sidebar entry has, and a stable row none', () => {
+    const sidebar: SidebarItem[] = [{
+      text: 'Services',
+      section: true,
+      items: [
+        { text: 'SQS', items: [{ text: 'IThing', link: `/docs/${THING}`, kind: 'interface' }] },
+        {
+          text: 'Lambda',
+          items: OWNERS.map((fqn, i): SidebarItem => ({
+            text: fqn, link: `/docs/${fqn}`, kind: 'class', ...(i === 0 ? { stability: 'experimental' as const } : {}),
+          })),
+        },
+      ],
+    }];
+    const related = relatedTypes(THING, { index, usage, facts: relatedFacts(sidebar), linkFor: (fqn) => `/docs/${fqn}` });
+    expect(related!.works![0].items.map((row) => [row.link, row.stability])).toEqual([
+      ['/docs/lib.aws_lambda_a.Other', undefined],
+      ['/docs/lib.aws_lambda_a.Sink', 'experimental'],
+      ['/docs/lib.aws_lambda_b.Sink', undefined],
+    ]);
   });
 
   test('a name that repeats under one sub-heading carries its namespace, and no other row does', () => {

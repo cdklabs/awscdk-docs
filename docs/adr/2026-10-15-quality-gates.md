@@ -63,6 +63,15 @@ view is the only view that lists those three overview pages, and they add 13 pag
 keeps on every run, 110 with these defaults, and the build of that many pages
 needs no special memory settings.
 
+**A subject picked by a property the CDK can change is not named.** Both suites
+read the installed CDK release, and the nightly refresh installs a new one. A
+release can mark a type stable that was experimental, so a test that needs a type
+with such a property does not name one. A Jest test gives a real type the property
+in a copy of its assembly, such as the stable `constructs` package with one type
+marked experimental, and generates from that copy. An e2e spec reads the subject and
+the counts it expects from the fixture's generated data (`relatedPage` in
+`test/e2e/fixture.ts`), and skips with a message when the release has no such type.
+
 **The suite owns its server; never reuses one.** Playwright boots
 `scripts/e2e-serve.cjs`, a plain localhost static server over the built `dist`, and
 tears it down with the run. We deliberately do not use `vitepress preview`: its

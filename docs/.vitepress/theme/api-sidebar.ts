@@ -19,6 +19,7 @@ import {
   groupWords,
   namesGroup,
   rankResults,
+  readName,
   STRUCTURAL_WORDS,
   type ResultRow,
 } from './explorer-filter-results';
@@ -531,11 +532,16 @@ export function namesModule(id: string, term: string): boolean {
   );
 }
 
-/** Whether a filter term names a package: its whole id, or its name after the scope (`aws-codestar-alpha`). */
+/**
+ * Whether a filter term names a package: its whole id, its name after the scope (`aws-codestar-alpha`), or a term
+ * whose reading (`readName`) is the package's short name, read from its name after the scope as `moduleEnterTarget`
+ * does (`codestar-alpha` and `codestar_alpha` for `@aws-cdk/aws-codestar-alpha`).
+ */
 function namesPackage(id: string, term: string): boolean {
   const wanted = term.toLowerCase();
   const name = id.toLowerCase();
-  return wanted === name || (name.startsWith('@') && wanted === name.slice(name.indexOf('/') + 1));
+  const unscoped = name.startsWith('@') ? name.slice(name.indexOf('/') + 1) : name;
+  return wanted === name || wanted === unscoped || readName(wanted) === readName(unscoped);
 }
 
 /**
@@ -573,10 +579,10 @@ export function filterSidebarTree(
     // a row that shows a short id under its label (`assertions`) matches on that id rather than on the full section
     // name, which it never shows. A library heading of the Framework view is no row and holds no rows of its own,
     // so its name matches nothing: it stays only while one of its rows does.
-    // A package heading of the Packages view is met only by a term that names the package: its whole id or the
-    // name after the `@aws-cdk/` scope. A module row is met only by a term that names it
-    // (`namesModule` lists the forms). Words most ids share (`aws`, `cdk`, `alpha`, `aws_s`) would otherwise keep
-    // every row of nearly every package or module.
+    // A package heading of the Packages view is met only by a term that names the package: its whole id, the
+    // name after the `@aws-cdk/` scope, or a term that reads (`readName`) as that name. A module row is met only
+    // by a term that names it (`namesModule` lists the forms). Words most ids share (`aws`, `cdk`, `alpha`, `aws_s`)
+    // would otherwise keep every row of nearly every package or module.
     const meets = (term: string): boolean => {
       if (node.library) return false;
       if (node.packageHeading) return namesPackage(node.text, term);
@@ -1794,11 +1800,8 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
   ];
   const words = filterWords(text);
   // Structural words name no Packages module; in Services `events` still names the Events service.
-  const named = groupWords(
-    words,
-    viewGroupNames,
-    headings.some((node) => node.packageHeading) ? STRUCTURAL_WORDS : undefined,
-  );
+  const excluded = headings.some((node) => node.packageHeading) ? STRUCTURAL_WORDS : undefined;
+  const named = groupWords(words, viewGroupNames, excluded);
   let shown = 0;
   let hidden = 0;
   const hiddenFacts = new Set<string>();
@@ -1829,6 +1832,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
         rows: rowsOf(fold.items!),
       })),
       named,
+      excluded,
     );
     shown += result.shown;
     hidden += result.hidden;
@@ -1842,12 +1846,12 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
       (fold) =>
         fold.items === undefined &&
         ((fold.typeCount && !fold.packageModule) ||
-          [groupName(fold), ...(fold.subtext ? [fold.subtext] : [])].some((name) => namesGroup(name, named))),
+          [groupName(fold), ...(fold.subtext ? [fold.subtext] : [])].some((name) => namesGroup(name, named, excluded))),
     );
     return [...ranked, ...waiting];
   };
   const rankOwn = (heading: ApiSidebarNode, query = text): ApiSidebarNode[] => {
-    const result = rankResults(query, [{ name: groupName(heading), rows: rowsOf(heading.items ?? []) }], named);
+    const result = rankResults(query, [{ name: groupName(heading), rows: rowsOf(heading.items ?? []) }], named, excluded);
     shown += result.shown;
     hidden += result.hidden;
     for (const fact of result.hiddenFacts) hiddenFacts.add(fact);

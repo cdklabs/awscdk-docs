@@ -482,7 +482,7 @@ test.describe('explorer rail from 960px on a touch screen', () => {
 test.describe('explorer rail below 960px', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the drawer rail has the desktop 40px icon buttons, names them only to assistive tech, and shows no tooltip', async ({
+  test('the drawer rail has the desktop 40px icon buttons, names them only to assistive tech, and its view buttons show no tooltip', async ({
     page,
   }) => {
     await open(page);
@@ -501,7 +501,10 @@ test.describe('explorer rail below 960px', () => {
     await view(page, 'Framework').hover();
     await page.waitForTimeout(600);
     await expect(tooltip(page)).toHaveCount(0);
-    await page.keyboard.press('Tab');
+    // Keyboard focus on a view button opens none either. Opening the drawer put focus on Close Explorer, the rail's
+    // last button, so Shift+Tab reaches the last view.
+    await page.keyboard.press('Shift+Tab');
+    await expect(view(page, 'Related')).toBeFocused();
     await expect(rail(page).locator('.explorer-rail-button:focus-visible')).toHaveCount(1);
     await expect(tooltip(page)).toHaveCount(0);
   });

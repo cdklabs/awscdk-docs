@@ -40,7 +40,9 @@ line started at y = 204 or y = 220.
 - With no push the drawer and the rail start at x = 0 and, below 600px with the Explorer preview on, the drawer is
   full width, as before (with it off, the window less 64px, at most 320px).
 - Under a push of N px the drawer and the rail start at x = N. Below 600px with the Explorer preview on the drawer is
-  the window width less N wide and its close button stays inside the window.
+  the window width less N wide and its close button stays inside the window. *The close button is now in the rail,
+  so it is the list that stays inside the window — see
+  [close button in the rail](./2026-12-11-explorer-close-in-rail.md).*
 - Below 960px the content starts 16px higher below 768px and 32px higher from 768px, on every page with the strip.
 - `test/e2e/drawer-page-offset.spec.ts` checks the drawer and rail boxes under `margin-left` and `width` pushes, the
   rail inside a drawer closed under a push, the preview-off drawer's right edge, and the space under the strip on a

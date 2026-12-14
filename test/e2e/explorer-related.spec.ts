@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFN_QUEUE_PAGE, IQUEUE_PAGE, QUEUE_PAGE, SQS_OVERVIEW_PAGE } from './fixture.js';
+import { CFN_QUEUE_PAGE, IQUEUE_PAGE, QUEUE_PAGE, SQS_OVERVIEW_PAGE, relatedPage } from './fixture.js';
+import type { RelatedRow } from '../../src/related-rows.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -55,6 +56,17 @@ const folds = (page: Page) =>
     );
 const rowsUnder = (page: Page, name: string | RegExp) =>
   fold(page, name).locator('xpath=..').locator('.api-sidebar-link .api-sidebar-name').allInnerTexts();
+// A fold row by its heading alone, whatever its count says.
+const foldOf = (page: Page, heading: string) =>
+  fold(page, new RegExp(`^${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, `));
+const types = (count: number) => `${count} type${count === 1 ? '' : 's'}`;
+// A row's accessible name: its name, its level badge, and the Preview tag of an experimental row.
+const rowName = (item: RelatedRow) =>
+  `${item.text}${item.level ? ` (${item.level} construct)` : ''}${item.stability === 'experimental' ? ', preview' : ''}`;
+const isExperimental = (item: RelatedRow) => item.stability === 'experimental';
+// Which of Queue's related types are experimental changes between CDK releases, so these tests read them from the
+// fixture's data.
+const queueRelated = () => relatedPage('aws-cdk-lib.aws_sqs', 'aws-cdk-lib.aws_sqs.Queue');
 
 test.describe('explorer related view from 960px', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -116,12 +128,25 @@ test.describe('explorer related view from 960px', () => {
     const name = (await cfn.locator('.api-sidebar-name').boundingBox())!;
     expect(badge.x + badge.width).toBeLessThanOrEqual(name.x);
     await expect(row(page, 'QueueBase (L2 construct)').locator('.api-sidebar-level')).toHaveAttribute('data-level', 'L2');
-    await expect(row(page, 'IQueueRef, preview').locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Preview');
     // Rows with no level and no stability mark show their name alone.
     const plain = list(page).locator('.api-sidebar-link', { hasText: 'QueueProps' });
     await expect(plain.locator('.api-sidebar-level, .api-sidebar-tag')).toHaveCount(0);
+    // The hierarchy groups are open, and the service sub-headings only while the group holds 12 rows or fewer, so
+    // the first experimental row of the data is opened into view if it sits under a closed one.
+    const related = queueRelated();
+    const hierarchy = [related.same, related.extends, related.implements].flatMap((rows) => rows ?? []);
+    const services = related.works ?? [];
+    const servicesOpen = services.reduce((sum, s) => sum + s.items.length, 0) <= 12;
+    const service = hierarchy.some(isExperimental) ? undefined : services.find((s) => s.items.some(isExperimental));
+    test.skip(!hierarchy.some(isExperimental) && !service, 'no related type of Queue is experimental in this release');
+    if (service && !servicesOpen) await foldOf(page, service.text).click();
+    const preview = (hierarchy.find(isExperimental) ?? service!.items.find(isExperimental))!;
+    await expect(row(page, rowName(preview)).first().locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Preview');
+    // Every experimental row in view carries the tag, and no other row a tag at all.
+    const inView = [...hierarchy, ...(servicesOpen ? services.flatMap((s) => s.items) : service?.items ?? [])]
+      .filter(isExperimental);
     expect(await list(page).locator('.api-sidebar-tag').evaluateAll((els) => els.map((el) => el.getAttribute('data-tag'))))
-      .toEqual(['Preview']);
+      .toEqual(inView.map(() => 'Preview'));
   });
 
   test('service rows start closed while their group holds more than 12 rows, and open at 12 or fewer', async ({
@@ -137,14 +162,36 @@ test.describe('explorer related view from 960px', () => {
     await expect(fold(page, 'Implements, 7 types')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  test('with Show experimental off the group holds 9 rows and its service rows start open', async ({ page }) => {
+  test('with Show experimental off the counts leave out experimental rows and the service rows follow them', async ({
+    page,
+  }) => {
+    const related = queueRelated();
+    const works = related.works ?? [];
+    const experimental = [related.same, related.extends, related.implements, ...works.map((s) => s.items)]
+      .flatMap((rows) => rows ?? [])
+      .filter(isExperimental);
+    test.skip(experimental.length === 0, 'no related type of Queue is experimental in this release');
+    const kept = works.map((s) => ({ text: s.text, items: s.items.filter((r) => !isExperimental(r)) }));
+    const left = kept.filter((s) => s.items.length > 0);
+    const keptRows = left.reduce((sum, s) => sum + s.items.length, 0);
     await open(page, QUEUE_PAGE, { experimental: false });
-    await expect(fold(page, 'Works with other services, 9 types')).toBeVisible();
-    await expect(fold(page, 'Lambda, 3 types')).toHaveAttribute('aria-expanded', 'true');
-    expect(await rowsUnder(page, 'Lambda, 3 types')).toEqual(['SqsDestination', 'SqsDlq', 'SqsEventSource']);
-    await expect(fold(page, /^IoT/)).toHaveCount(0);
-    await expect(row(page, 'IQueueRef, preview')).toHaveCount(0);
-    await expect(fold(page, 'Implements, 6 types')).toBeVisible();
+    await expect(fold(page, `Works with other services, ${types(keptRows)}`)).toBeVisible();
+    // The 12-row rule counts the rows the filter keeps.
+    const first = left[0];
+    await expect(fold(page, `${first.text}, ${types(first.items.length)}`))
+      .toHaveAttribute('aria-expanded', keptRows <= 12 ? 'true' : 'false');
+    if (keptRows <= 12) {
+      expect(await rowsUnder(page, `${first.text}, ${types(first.items.length)}`)).toEqual(first.items.map((r) => r.text));
+    }
+    // A service with only experimental rows has no sub-heading, and no experimental row is listed.
+    for (const gone of kept.filter((s) => s.items.length === 0)) {
+      await expect(foldOf(page, gone.text)).toHaveCount(0);
+    }
+    for (const hidden of experimental) {
+      await expect(row(page, rowName(hidden))).toHaveCount(0);
+    }
+    const implementsKept = (related.implements ?? []).filter((r) => !isExperimental(r)).length;
+    await expect(fold(page, `Implements, ${types(implementsKept)}`)).toBeVisible();
   });
 
   test('Enter and Space toggle a fold row, and the fold is stored under a key that names the group', async ({
@@ -580,7 +627,7 @@ test.describe('explorer related view below 960px', () => {
     await openDrawer(page);
     await expect(page.locator('.explorer-view-name')).toHaveText('Related');
     await expect(rail(page)).toBeVisible();
-    const buttons = rail(page).locator('.explorer-rail-button:not(.explorer-rail-toggle)');
+    const buttons = rail(page).locator('.explorer-rail-button[data-view]');
     expect((await buttons.locator('.explorer-rail-label').allInnerTexts()).map((name) => name.trim())).toEqual([
       'Favorites', 'Services', 'Framework', 'Packages', 'Related',
     ]);
