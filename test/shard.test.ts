@@ -150,7 +150,10 @@ describe('shard-prune', () => {
 
   test('fails before deleting anything when the docs are not generated', () => {
     const dir = mkdtempSync(join(tmpdir(), 'shard-nodocs-'));
+    fakeDocs(dir, 3);
+    rmSync(join(dir, 'docs', 'v2', 'docs', 'aws-cdk-lib-readme.md'));
     expect(() => prune(dir, { SHARD_INDEX: '0', SHARD_TOTAL: '2' })).toThrow(/Generated docs not found at .*run docs:generate first/);
+    expect(unitsPresent(dir)).toHaveLength(4);
     rmSync(dir, { recursive: true, force: true });
   });
 

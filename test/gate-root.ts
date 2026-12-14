@@ -10,7 +10,7 @@ export interface GateRoot {
 }
 
 /**
- * Make a gate root. `binSource` is the body of a Node script installed as `node_modules/.bin/<binName>`;
+ * Make a gate root. `bin.source` is the body of a Node script installed as `node_modules/.bin/<bin.name>`;
  * leave it out to test a missing binary.
  */
 export function gateRoot(
