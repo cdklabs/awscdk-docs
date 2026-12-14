@@ -56,4 +56,4 @@ function outDir(env = process.env) {
   return withBase(SRC_RELATIVE_DIST_ROOT, env);
 }
 
-module.exports = { DIST_ROOT, SRC_RELATIVE_DIST_ROOT, siteBase, distDir, outDir };
+module.exports = { DIST_ROOT, siteBase, distDir, outDir };

@@ -69,10 +69,31 @@
 .glyph-move-down {
   --glyph: url("lucide-static/icons/chevron-down.svg");
 }
+.glyph-remove {
+  --glyph: url("lucide-static/icons/x.svg");
+}
+.glyph-plus {
+  --glyph: url("lucide-static/icons/plus.svg");
+}
+.glyph-check {
+  --glyph: url("lucide-static/icons/check.svg");
+}
+.glyph-back {
+  --glyph: url("lucide-static/icons/chevron-left.svg");
+}
+.glyph-submenu {
+  --glyph: url("lucide-static/icons/chevron-right.svg");
+}
+.glyph-menu-open {
+  --glyph: url("lucide-static/icons/chevron-down.svg");
+}
+.glyph-external {
+  --glyph: url("lucide-static/icons/arrow-up-right.svg");
+}
 
-/* The Explorer preview's disclosure caret. A pseudo-element cannot take the `.glyph` class, so it repeats that
-   rule's mask; the box around it is set in explorer-preview.css. */
-html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::before {
+/* The sidebar and Favorites disclosure caret. A pseudo-element cannot take the `.glyph` class, so it repeats that
+   rule's mask; the box around it is set in api-sidebar.css and favorites.css. */
+:is(.api-sidebar-caret, .favorites-caret)::before {
   content: "";
   width: 16px;
   height: 16px;
@@ -84,7 +105,7 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::befo
 
 /* Forced colors flatten the mask's background color, so the caret paints in the system text color. */
 @media (forced-colors: active) {
-  html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::before {
+  :is(.api-sidebar-caret, .favorites-caret)::before {
     forced-color-adjust: none;
     background-color: CanvasText;
   }
@@ -125,6 +146,22 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret)::befo
   .theme-picker-icon {
     forced-color-adjust: none;
     background-color: ButtonText !important;
+  }
+
+  .glyph-remove,
+  .glyph-plus,
+  .glyph-check,
+  .glyph-back,
+  .glyph-submenu,
+  .glyph-menu-open,
+  .favorites-heading-star {
+    forced-color-adjust: none;
+    background-color: ButtonText !important;
+  }
+
+  .glyph-external {
+    forced-color-adjust: none;
+    background-color: LinkText !important;
   }
 
   .nav-filter-icon,

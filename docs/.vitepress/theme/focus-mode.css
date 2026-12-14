@@ -93,14 +93,17 @@
   border-left: 1px solid var(--vp-c-divider);
 }
 
-/* Below 1280px: a 40px strip right under the "On this page" bar. It sits in the page's top padding, so the content
-   starts 40px lower than without it. It scrolls away with the page, except below 960px in focus mode (below). */
+/* Below 1280px: a 40px strip right under the "On this page" bar. It sits in the page's top padding, so from 960px the
+   content starts 40px lower than without it. Below 960px its bottom margin is 16px instead of the page's full top
+   padding, with Focus mode on or off: with Focus mode off, the top bar and the "On this page" bar already take 132px
+   above the strip. The content starts 24px lower below 768px and 8px lower from 768px. It scrolls away with the page,
+   except below 960px in focus mode (below). */
 .focus-mode-strip {
   display: flex;
   align-items: center;
   box-sizing: border-box;
   height: 40px;
-  margin: -32px -24px 32px;
+  margin: -32px -24px 16px;
   padding-left: 24px;
   border-bottom: 1px solid var(--vp-c-divider);
   background-color: var(--vp-c-bg);
@@ -108,7 +111,13 @@
 
 @media (min-width: 768px) {
   .focus-mode-strip {
-    margin: -48px -32px 48px;
+    margin: -48px -32px 16px;
+  }
+}
+
+@media (min-width: 960px) {
+  .focus-mode-strip {
+    margin-bottom: 48px;
   }
 }
 

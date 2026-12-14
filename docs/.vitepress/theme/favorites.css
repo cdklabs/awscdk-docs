@@ -8,6 +8,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* The icon has no text baseline, so the line box would follow the font's descent. Top alignment holds it at the
+     button's height. */
+  vertical-align: top;
 }
 
 .favorite-star-button {
@@ -38,11 +41,21 @@
   color: var(--vp-c-brand-1);
 }
 
+/* Lucide's own star, inline rather than a mask: a mask cannot fill the shape, and a starred page fills it. */
 .favorite-star-icon {
   display: block;
-  font-family: var(--vp-font-family-base);
-  font-size: 20px;
-  line-height: 1;
+  width: 20px;
+  height: 20px;
+}
+
+.favorite-star-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.favorite-star-button.starred .favorite-star-icon svg {
+  fill: currentColor;
 }
 
 /* Sidebar favorites section */
@@ -112,12 +125,20 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
 }
 
 .favorites-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin: 0;
   font-size: 13px;
   font-weight: 700;
   line-height: 1.5;
   color: var(--vp-c-brand-1);
   transition: color 0.25s;
+}
+
+.favorites-heading-star {
+  width: 14px;
+  height: 14px;
 }
 
 .favorites-list {
@@ -158,18 +179,19 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
 }
 
 .favorites-remove {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  height: 20px;
   padding: 0 4px;
   border-radius: 4px;
   color: var(--vp-c-text-3);
-  font-size: 11px;
-  line-height: 20px;
   transition:
     color 0.25s,
     background-color 0.25s;
 }
 
-/* The grouped view's ✕ matches this rule too, so it takes the same drag scope
+/* The grouped view's x matches this rule too, so it takes the same drag scope
    as the grouped button rules: a pointer carrying a row paints nothing. */
 .favorites-section:not(.favorites-drag-live) .favorites-remove:hover {
   background-color: var(--vp-c-default-soft);
@@ -205,8 +227,8 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
 }
 
 .favorites-plus {
-  font-size: 12px;
-  line-height: 1;
+  width: 14px;
+  height: 14px;
 }
 
 .favorites-group + .favorites-group {
@@ -277,7 +299,7 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
 /* A row is the hover target, so its buttons appear with it. `position: relative`
    anchors the row's own menu panel. Scoped to the grouped view: the flat list
    of the preview-off sidebar keeps the 8px gap its own rule gives it, which is
-   what holds its ✕ clear of the link beside it. */
+   what holds its x clear of the link beside it. */
 .favorites-grouped .favorites-item {
   position: relative;
   gap: 2px;
@@ -374,8 +396,14 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
   color: var(--vp-c-text-1);
 }
 
-/* The lucide ellipsis: at 16px the dots span 12px, about as heavy as the ✕. */
-.favorites-actions-glyph {
+.favorites-remove-glyph {
+  width: 12px;
+  height: 12px;
+}
+
+/* The lucide ellipsis and x at 16px: the dots span 12px, the x 8px. */
+.favorites-actions-glyph,
+.favorites-grouped .favorites-remove-glyph {
   width: 16px;
   height: 16px;
 }
@@ -432,6 +460,8 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
 }
 
 .favorites-menu-more {
+  width: 14px;
+  height: 14px;
   margin-left: auto;
 }
 
@@ -440,6 +470,11 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
   width: 14px;
   flex: none;
   color: var(--vp-c-brand-2);
+}
+
+.favorites-menu-glyph {
+  width: 14px;
+  height: 14px;
 }
 
 .favorites-menu-label {
@@ -639,7 +674,7 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
 
 /* A touch screen has no hover, whatever its width: a tablet in landscape gets
    the desktop rules, so without this its reader never sees the row and group
-   buttons at all. Below 960px the block above still hides the ✕. */
+   buttons at all. Below 960px the block above still hides the x. */
 @media (hover: none) {
   .favorites-grouped .favorites-actions,
   .favorites-grouped .favorites-remove {
