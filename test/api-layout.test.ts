@@ -9,6 +9,7 @@ import {
   frameworkChunks,
   frameworkViewTree,
   packagesViewTree,
+  linkRowCount,
   typeRowCount,
   serviceViewItems,
   unlistedFrameworkModules,
@@ -122,6 +123,28 @@ describe('API page layout', () => {
         expect(count).toBe(listed);
         expect(count).toBe(constructCount(items));
       }
+    });
+
+    test('an open service lists its constructs as one fold row per resource, the best level first', () => {
+      const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
+      const chunk = (name: string) => {
+        const section = skeleton[1].items.find((s: any) => s.text === name);
+        return JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', section.chunk), 'utf-8'));
+      };
+      const s3 = serviceViewItems(chunk('S3'), false, true).find((node) => node.text === 'Constructs')!;
+      expect(s3.count).toBe(16);
+      expect(s3.items!.length).toBe(14);
+      expect(s3.items!.map((fold) => fold.text).slice(0, 3)).toEqual(['Bucket', 'BucketBase', 'BucketPolicy']);
+      expect(s3.items!.find((fold) => fold.text === 'Bucket')!.items!.map((row) => [row.text, row.level])).toEqual([
+        ['Bucket', 'L2'],
+        ['CfnBucket', 'L1'],
+      ]);
+      expect(s3.items!.slice(-3).map((fold) => fold.text)).toEqual(['Asset', 'BucketDeployment', 'DeployTimeSubstitutedFile']);
+      const ecs = serviceViewItems(chunk('ECS'), false, true).find((node) => node.text === 'Constructs')!;
+      const levels = ecs.items!.map((fold) => fold.items![0].level);
+      expect(levels.slice(0, 18)).toEqual(Array(18).fill('L3'));
+      expect(levels.slice(18)).not.toContain('L3');
+      expect(ecs.items!.slice(0, 18).every((fold) => fold.items!.length === 1)).toBe(true);
     });
 
     test('a closed service counts the constructs each construct setting keeps, as the open list does', () => {
@@ -340,7 +363,7 @@ describe('API page layout', () => {
           const closedServices = withFilterSettings(servicesViewTree(skeleton), settings, '/none');
           const openServices = withFilterSettings(servicesViewTree(tree), settings, '/none');
           openServices.forEach((service, index) => {
-            const constructs = service.items!.find((node) => node.text === 'Constructs')?.items?.length ?? 0;
+            const constructs = linkRowCount(service.items!.find((node) => node.text === 'Constructs')?.items ?? []);
             expect([label, service.text, closedServices[index].count]).toEqual([label, service.text, constructs]);
             expect(service.count).toBe(constructs);
           });

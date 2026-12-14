@@ -158,6 +158,7 @@ test.describe('what the Filter settings show', () => {
     const sqs = list(page, 'Services').getByRole('button', { name: /^SQS, / });
     const closedAll = await countOf(sns);
     const openAll = await countOf(sqs);
+    await list(page, 'Services').getByRole('button', { name: /^Queue, / }).click();
     await expect(list(page, 'Services').getByRole('link', { name: 'CfnQueue (L1 construct)' })).toBeVisible();
     await button(page).click();
     await menu(page).getByRole('radio', { name: /^Show only L2s/ }).check();
@@ -167,7 +168,9 @@ test.describe('what the Filter settings show', () => {
     // SQS, the current page's service, is the one open service.
     const constructs = list(page, 'Services').locator('.api-sidebar-part[data-part="Constructs"]');
     expect(await countOf(sqs)).toBeLessThan(openAll);
-    expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
+    const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    const foldCounts = (await folds.locator('.api-sidebar-count').allTextContents()).map((text) => Number.parseInt(text, 10));
+    expect(await countOf(sqs)).toBe(foldCounts.reduce((sum, n) => sum + n, 0));
   });
 
   test('Show L2s and L1s with no L2 hides only the L1s an L2 covers, and survives a reload', async ({ page }) => {
@@ -177,6 +180,10 @@ test.describe('what the Filter settings show', () => {
     const sns = services.getByRole('button', { name: /^SNS, / });
     const radio = (name: RegExp) => menu(page).getByRole('radio', { name });
     // Queue covers CfnQueue and QueuePolicy covers CfnQueuePolicy; no L2 covers CfnQueueInlinePolicy.
+    for (const fold of ['Queue', 'QueuePolicy', 'QueueInlinePolicy']) {
+      const heading = services.getByRole('button', { name: new RegExp(`^${fold}, `) });
+      if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
+    }
     for (const name of ['CfnQueue', 'CfnQueuePolicy', 'CfnQueueInlinePolicy']) await expect(row(name)).toBeVisible();
     const closedAll = await countOf(sns);
     await button(page).click();
@@ -197,7 +204,9 @@ test.describe('what the Filter settings show', () => {
     // The open SQS count is the rows its list shows.
     const sqs = services.getByRole('button', { name: /^SQS, / });
     const constructs = services.locator('.api-sidebar-part[data-part="Constructs"]');
-    expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
+    const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    const foldCounts = (await folds.locator('.api-sidebar-count').allTextContents()).map((text) => Number.parseInt(text, 10));
+    expect(await countOf(sqs)).toBe(foldCounts.reduce((sum, n) => sum + n, 0));
     await page.keyboard.press('Escape');
     // The choice survives a reload.
     await page.reload();
@@ -221,6 +230,7 @@ test.describe('what the Filter settings show', () => {
     await expect(props.locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Filtered out');
     expect(await props.locator('.api-sidebar-tag').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"Filtered out"');
     // Leaving the page drops the row the settings hide.
+    await list(page, 'Services').getByRole('button', { name: /^Queue, / }).click();
     await list(page, 'Services').getByRole('link', { name: 'Queue (L2 construct)' }).click();
     await expect(page).toHaveURL(/aws_sqs\.Queue/);
     await expect(list(page, 'Services').getByRole('link', { name: /^QueueProps/ })).toHaveCount(0);

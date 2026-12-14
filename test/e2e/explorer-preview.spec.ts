@@ -1678,21 +1678,31 @@ test.describe('explorer preview Services view', () => {
     await expect(sqs.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', new RegExp(SQS_OVERVIEW_PAGE.replace('.html', '')));
     const constructs = sqs.locator('.api-sidebar-part[data-part="Constructs"]');
     await expect(constructs.getByRole('list', { name: 'Constructs' })).toBeVisible();
-    const rows = constructs.getByRole('link');
     const count = await countOf(serviceRow(page, 'SQS'));
-    await expect(rows).toHaveCount(count);
     await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(String(count));
+    // One fold row per resource, closed except the one holding the current page; its count is its constructs.
+    const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    const foldCounts = (await folds.locator('.api-sidebar-count').allTextContents()).map((text) => Number.parseInt(text, 10));
+    expect(foldCounts.reduce((sum, n) => sum + n, 0)).toBe(count);
+    await expect(folds.filter({ hasText: /^Queue,/ })).toHaveAccessibleName('Queue, 2 constructs');
+    await expect(folds.and(page.locator('[aria-expanded="true"]'))).toHaveCount(1);
+    await expect(folds.filter({ hasText: /^Queue,/ })).toHaveAttribute('aria-expanded', 'true');
+    const rows = constructs.getByRole('link');
+    await expect(rows).toHaveCount(foldCounts[(await folds.allTextContents()).findIndex((t) => t.startsWith('Queue,'))]);
     // The L2 before its L1, the current page selected, tags on leveled rows, and an untagged row keeps the tag's space.
     const texts = await rows.locator('.api-sidebar-name').allTextContents();
     expect(texts.indexOf('Queue')).toBeLessThan(texts.indexOf('CfnQueue'));
     await expect(sqs.getByRole('link', { name: 'Queue (L2 construct)' })).toHaveAttribute('aria-current', 'page');
-    // The service row holds the current page through its Constructs part, so its guide carries the accent.
-    await expect(sqs).toHaveAttribute('data-active-parent', '');
+    // The fold row of the resource holds the current page, so its guide carries the accent.
+    await expect(constructs.locator('.api-sidebar-item[data-active-parent]')).toHaveCount(1);
     await expect(sqs.getByRole('link', { name: 'Queue (L2 construct)' }).locator('.api-sidebar-level')).toHaveAttribute('data-level', 'L2');
     // Every SQS construct is tagged; S3 has untagged ones (Asset, BucketDeployment), whose names start at the
     // same x as the tagged names: the row keeps the tag's 28px.
     await serviceRow(page, 'S3').scrollIntoViewIfNeeded();
     await serviceRow(page, 'S3').click();
+    const s3Constructs = serviceItem(page, 'S3').locator('.api-sidebar-part[data-part="Constructs"]');
+    await s3Constructs.getByRole('button', { name: /^Asset, / }).click();
+    await s3Constructs.getByRole('button', { name: /^Bucket, / }).click();
     const s3Rows = serviceItem(page, 'S3').locator('.api-sidebar-part[data-part="Constructs"]').getByRole('link');
     const untagged = s3Rows.filter({ hasNot: page.locator('.api-sidebar-level') });
     const taggedS3 = s3Rows.filter({ has: page.locator('.api-sidebar-level') });
@@ -1750,10 +1760,12 @@ test.describe('explorer preview Services view', () => {
     await expect(sqs.locator('.api-sidebar-part')).toHaveCount(0);
     await serviceRow(page, 'SNS').click();
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
+    await list(page).getByRole('button', { name: /^Topic, / }).click();
     await expect(list(page).getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
     await page.reload();
     await dismissConsent(page);
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).getByRole('button', { name: /^Topic, / })).toHaveAttribute('aria-expanded', 'true');
     await expect(list(page).getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
     // The Services view's SNS key is not the preview-off tree's: with SNS open here, the tree's SNS under its
     // Services heading is still closed, and turning the preview back on finds SNS still open.
@@ -1956,10 +1968,12 @@ test.describe('explorer preview Services view', () => {
     await expect(list(page).getByRole('link', { name: 'Queue (L2 construct)' })).toBeVisible();
     await serviceRow(page, 'SNS').click();
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
+    await list(page).getByRole('button', { name: /^Topic, / }).click();
     await expect(list(page).getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
     await page.reload();
     await dismissConsent(page);
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).getByRole('button', { name: /^Topic, / })).toHaveAttribute('aria-expanded', 'true');
     await expect(list(page).getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
     // The preview-off tree comes up in the stored package style.
     await page.locator('.VPNavBar .settings-trigger').click();
