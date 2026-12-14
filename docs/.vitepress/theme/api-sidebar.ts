@@ -27,6 +27,7 @@ import {
   addFactCounts,
   decodeFactCounts,
   encodeFactCounts,
+  GENERAL_GROUP,
   levelRank,
   moduleOf,
   OTHERS_KIND,
@@ -774,9 +775,6 @@ function kindGroupNodes(generated: ReadonlyMap<string, readonly ApiSidebarNode[]
     return { text: kind, kindGroup: true, collapsed: true, count: typed.length, items: leaves };
   });
 }
-
-/** The generated tree's group of the types that belong to no resource. */
-const GENERAL_GROUP = 'General';
 
 /** The kinds of several groups merged, each kind keeping its rows in group order. */
 function mergeKinds(into: Map<string, ApiSidebarNode[]>, kinds: ReadonlyMap<string, readonly ApiSidebarNode[]>): void {

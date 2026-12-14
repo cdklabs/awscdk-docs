@@ -15,6 +15,7 @@ import { byLevelThenName } from './ordering.js';
 import {
   constructFactCounts,
   encodeFactCounts,
+  GENERAL_GROUP,
   isHelperRow,
   moduleFactCounts,
   RowStability,
@@ -195,9 +196,6 @@ export const FRAMEWORK_SECTION = 'Framework';
 
 /** Top-level nav grouping for AWS service modules. */
 export const SERVICES_SECTION = 'Services';
-
-/** Service-level group for types not tied to a single resource. */
-const GENERAL_GROUP = 'General';
 
 /** Assemblies surfaced as the dedicated `constructs` section. */
 const CONSTRUCTS_ASSEMBLIES = new Set(['constructs']);

@@ -117,6 +117,13 @@ test('on a phone the drawer lists the same folds', async ({ page }) => {
   const box = (await queue.getByRole('link').last().boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(375);
+  // A plain row beside folds keeps its indented name inside the drawer.
+  await page.getByRole('button', { name: /^S3, / }).click();
+  const asset = part(service(page, 'S3'), 'Constructs').getByRole('link', { name: 'Asset', exact: true });
+  const name = (await asset.locator('.api-sidebar-name').boundingBox())!;
+  expect(name.x).toBeGreaterThanOrEqual(0);
+  expect(name.x + name.width).toBeLessThanOrEqual(375);
+  expect(await page.locator('aside.VPSidebar').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('an open fold pins its heading while its rows scroll, covering the service row', async ({ page }) => {
@@ -143,7 +150,7 @@ test('a row reached by Tab inside a pinned fold lands below its pinned heading',
   const queue = folds(part(sqs, 'Constructs')).first().locator('xpath=..');
   const rows = queue.getByRole('link');
   await expect(rows.first()).toBeVisible();
-  // Pin the fold, then focus the row above the last one and Tab to the next.
+  // Pin the fold, then focus its first row and Tab to the next.
   await queue.evaluate((el) => {
     const aside = el.closest('aside.VPSidebar') as HTMLElement;
     const header = aside.querySelector('.sidebar-header') as HTMLElement;

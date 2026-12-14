@@ -6,8 +6,8 @@
  * for a service with a single resource, the constructs and kind groups directly. This module flattens that tree
  * into three lists under one rule, shared by docgen (which writes each service's row counts per filter fact into
  * the served skeleton, so a closed row shows its count without loading the chunk) and the client (which lists the
- * same rows once the service is open), so the count on a closed row always equals the rows under `Constructs` once
- * it is open.
+ * same rows once the service is open), so the count on a closed row always equals the `Constructs` part's count
+ * once it is open: its plain construct rows plus the construct rows inside its resource folds.
  *
  * It also holds the page-id and module-ownership rule (`rowPageId`, `moduleOf`, `rowOwners`) that docgen's
  * build-failing checks in `splitSidebarChunks` and the Packages view use, and the filter facts (`rowFact`,
@@ -172,6 +172,9 @@ export function rowOwners(
   }
   return { owners, unowned };
 }
+
+/** The generated tree's group of the types that belong to no resource. */
+export const GENERAL_GROUP = 'General';
 
 /** The kind group whose structs, interfaces, enums and property types are helper types. */
 export const OTHERS_KIND = 'Others';
