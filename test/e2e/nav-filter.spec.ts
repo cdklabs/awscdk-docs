@@ -136,10 +136,11 @@ test.describe('in-sidebar symbol filter', () => {
     const symbols = page.waitForResponse((response) => response.url().endsWith(apiSidebarAssetPath('symbols')));
     const input = filterInput(page);
     await input.fill('sqs');
-    await symbols;
+    // Wait for the whole index body, then two frames, so the filter has read it and rendered: no fixed timeout.
+    await (await symbols).finished();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const hint = page.locator('.nav-filter-hint-button');
     // The symbol index is in and the skeleton is not: no hint yet, rather than a symbol that flips to the Overview.
-    await page.waitForTimeout(500);
     await expect(hint).toBeHidden();
 
     release();
