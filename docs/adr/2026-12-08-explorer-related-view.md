@@ -142,7 +142,7 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   closed, by the 12-row rule. With Show experimental off it lists nine, and they start open.
 - **The rail is one button taller.** At 1280 x 800 Related starts at y=261 on the 48px rail, and 255px down
   the drawer's rail. The desktop rail needs 302px from 400px of viewport height and 294px below it, so it
-  fits down to 358px and scrolls below that; in a browser without range media queries it needs 306px. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in Services, Framework and Packages the rail needs 350px, or 342px below 400px of height, and fits down to 414px.* The
+  fits down to 358px and scrolls below that; in a browser without range media queries it needs 306px. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in Services, Framework and Packages the rail needs 350px, or 342px below 400px of height, and fits down to 414px; without range queries it needs 354px.* The
   drawer's rail needs 319px, and 261px below 400px of viewport height.
 - **Two short viewports scroll.** The drawer's rail no longer fits 320 x 256 (a 1280 x 1024 screen at 400%
   zoom) or 384 x 216 (a 1920 x 1080 screen at 500% zoom): it needs 261px there and scrolls by wheel, touch

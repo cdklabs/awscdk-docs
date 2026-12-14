@@ -43,7 +43,7 @@ With the list column collapsed to the rail there was no Locate either.
   with the button. It stays mounted while a filter is active, so a note left by a switch persists until the next
   navigation, press or view change, as it does without a filter.
 - **Rail height.** The bottom group has one more 40px button and an 8px gap. The rail needs 350px, and 342px below
-  400px of viewport height (302px and 294px in Favorites and Related, which have no Locate). The desktop rail has the 64px nav bar above it and fits down to 414px of viewport height;
+  400px of viewport height (302px and 294px in Favorites and Related, which have no Locate; 354px without range media queries, 306px there). The desktop rail has the 64px nav bar above it and fits down to 414px of viewport height;
   the drawer's has none and fits down to 342px.
 
 ## Consequences

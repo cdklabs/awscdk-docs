@@ -1860,6 +1860,16 @@ test.describe('explorer preview Services view', () => {
     await expect(page.locator('.explorer-rail-locate + .explorer-rail-tooltip')).toHaveText('Locate current page');
   });
 
+  test('the text row is hidden before the page hydrates when the preview is on', async ({ page }) => {
+    await page.addInitScript(([key]) => window.localStorage.setItem(key, 'on'), [PREVIEW_KEY]);
+    // Without the theme's scripts the server render is all there is, and the head script has set the preview attribute.
+    await page.route('**/*.js', (route) => route.abort());
+    await page.goto(QUEUE_PROPS_PAGE);
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-preview', 'on');
+    await expect(page.locator('.sidebar-jump-current-root')).toHaveCount(1);
+    await expect(page.locator('.sidebar-jump-current-root')).toHaveCSS('display', 'none');
+  });
+
   test('Locate current page from the keyboard shows the tooltip', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
     await toggle(page).focus();

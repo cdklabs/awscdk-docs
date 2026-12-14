@@ -52,7 +52,7 @@ told the reader's own list apart from the three views that browse the library.
   drawer's step uses `max-height: 399px`, which every browser reads. *Superseded for the heights — see
   [Related view](./2026-12-08-explorer-related-view.md): with five views the drawer's rail needs 261px below
   400px of viewport height and scrolls at 384 x 216, and the desktop rail needs 302px, or 294px, and fits down
-  to 358px; without range queries it needs 306px.*
+  to 358px; without range queries it needs 306px.* *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views the rail needs 350px, or 342px below 400px of viewport height, and fits down to 414px; without range queries it needs 354px.*
 - **Keyboard.** Tab follows the screen: Favorites, Services, Framework, Packages, then the toggle. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views Locate current page sits between Related and the toggle.* In the
   drawer Tab wraps from Packages to Favorites and Shift+Tab the other way. *Extended — see [Related
   view](./2026-12-08-explorer-related-view.md): Related comes before the toggle, and the drawer wraps from
