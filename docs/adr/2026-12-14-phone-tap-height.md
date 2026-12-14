@@ -7,9 +7,9 @@ Accepted
 ## Context
 
 Below 960px most controls were 44px high or more, from the WCAG 2.5.5 target size (enhanced) guideline: Explorer rows
-44px, the "On this page" bar 68px, the top bar 64px, the Focus mode strip 40px and menu rows 48px. A phone screen at 375
-x 760px showed 15 whole Explorer rows, and the two bars above the content took 132px. A row is a full-width target that
-touches the next row, so its height is the whole touch area, and 44px is more than it needs.
+44px, the "On this page" bar 68px, the top bar 64px, the Focus mode strip 40px and menu rows 48px. The two bars above
+the content took 132px. A row is a full-width target that touches the next row, so its height is the whole touch area,
+and 44px is more than it needs.
 
 ## Decision
 
@@ -36,6 +36,6 @@ touches the next row, so its height is the whole touch area, and 44px is more th
   [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md); each carries a note pointing here.
 - The 44px floor no longer applies to the Explorer's rows, the bars and links below 960px. Comments that cite WCAG 2.5.5
   for these controls cite 2.5.8 and the 32px standard.
-- The Explorer shows 20 whole rows at 375 x 760px instead of 15, and the bars above the content take 101px.
+- The Explorer shows five more whole rows at 375 x 760px, and the bars above the content take 101px.
 - New phone controls take 32px as their height. A control that sits apart from its neighbors, such as a button, gets a
   44px touch area from an overlay if it is smaller.
