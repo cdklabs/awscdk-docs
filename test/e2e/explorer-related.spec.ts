@@ -271,6 +271,8 @@ test.describe('explorer related view from 960px', () => {
     // A fold made while filtering lasts until the filter ends and is not stored.
     await fold(page, lambda).click();
     await expect(fold(page, lambda)).toHaveAttribute('aria-expanded', 'false');
+    await fold(page, lambda).click();
+    await expect(fold(page, lambda)).toHaveAttribute('aria-expanded', 'true');
     expect(await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? '[]'), EXPANDED_KEY)).toEqual(folded);
     await filter(page).fill('');
     await expect(fold(page, 'Same resource, 3 types')).toBeVisible();

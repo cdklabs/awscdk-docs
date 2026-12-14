@@ -90,7 +90,9 @@ describe('related types of a page', () => {
   test('IQueue lists the class, the L1 and the props, the services Queue lists, and the interfaces it extends', () => {
     const iqueue = page(`${SQS}.IQueue`, SQS);
     expect(names(iqueue.same)).toEqual(['L2 Queue', 'L1 CfnQueue', 'QueueProps']);
-    expect(services(iqueue)).toEqual(services(page(`${SQS}.Queue`, SQS)));
+    // Queue's page also lists the members that take the class itself, so it holds every row IQueue lists.
+    const queueServices = new Map(services(page(`${SQS}.Queue`, SQS)));
+    for (const [text, rows] of services(iqueue)) expect(queueServices.get(text)).toEqual(expect.arrayContaining(rows));
     expectServices(iqueue, QUEUE_SERVICES);
     expect(known(names(iqueue.extends), ['IResource', 'IQueueRef'])).toEqual(['IResource', 'IQueueRef']);
     expect(iqueue.implements).toBeUndefined();

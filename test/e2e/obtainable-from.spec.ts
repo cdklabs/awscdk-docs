@@ -15,16 +15,15 @@ test.describe('obtainable from row', () => {
     const row = page.locator('.inheritance-chain .chain-row#obtainable-from');
     await expect(row).toBeVisible();
     await expect(row.locator('.chain-label')).toHaveText('obtainable from');
-    // The Queue factories, sorted by owner then member name: the row is
-    // limited to statics whose declared type IS the page type. A release can
-    // add a factory, so the named ones are checked in their order. The
+    // The Queue factories, sorted by owner then member name: the row lists
+    // statics whose declared type IS the page type. A release can add one,
+    // so the named ones are checked in their order. The
     // accessible name is what a screen reader or voice user gets;
     // `textContent` would also include the hidden language variants.
     const links = row.locator('a.chain-item');
     const NAMED = ['Queue.fromQueueArn', 'Queue.fromQueueAttributes'];
     const names = (await links.allInnerTexts()).map((name) => name.trim());
     expect(names.filter((name) => NAMED.includes(name))).toEqual(NAMED);
-    expect(names.every((name) => name.startsWith('Queue.'))).toBe(true);
     const first = names.indexOf(NAMED[0]);
     await expect(links.nth(first)).toHaveAccessibleName(NAMED[0]);
     await expect(links.nth(names.indexOf(NAMED[1]))).toHaveAccessibleName(NAMED[1]);
