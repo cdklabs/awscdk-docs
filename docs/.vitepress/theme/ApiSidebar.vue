@@ -260,12 +260,10 @@ watch(relatedState, (state) => {
   nextTick(() => {
     // The rows the reader asked for are not left behind a folded `Related to <Name>` heading: it unfolds for this
     // session, after the folds watcher has rebuilt the open set for the page (the stored fold is left as it is).
+    // While filtering, the fold lives in the filter session's fold set, which a page change does not clear.
     const fold = headingFoldKey(RELATED_HEADING_KEY);
-    if (state.status === "ready" && expandedByStyle.value.service.has(fold)) {
-      const next = new Set(expandedByStyle.value.service);
-      next.delete(fold);
-      expandedByStyle.value = { ...expandedByStyle.value, service: next };
-    }
+    const folded = filtering.value ? filterCollapsed.value.has(fold) : expanded.value.has(fold);
+    if (state.status === "ready" && folded) unfoldHeading(fold);
     const heading = rootEl.value?.querySelector<HTMLElement>(".api-sidebar-library-title > button");
     (relatedRetryEl.value ?? heading)?.focus({ preventScroll: true });
   });

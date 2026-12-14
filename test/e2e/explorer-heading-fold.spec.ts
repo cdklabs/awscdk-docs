@@ -271,3 +271,34 @@ test('Try again in a failed Related view unfolds a folded Related heading for th
   await page.locator('.copy-markdown[data-ready]').waitFor();
   await expect(heading).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('while filtering Try again in a failed Related view unfolds a Related heading folded in the filter session', async ({
+  page,
+}) => {
+  let fail = false;
+  await page.route('**/api-sidebar/related/**', (route) => (fail ? route.fulfill({ status: 500 }) : route.fallback()));
+  await open(page, 'related');
+  const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
+  await filter.fill('destination');
+  const heading = list(page).locator('.api-sidebar-library-title > button');
+  await expect(heading).toHaveAttribute('aria-expanded', 'true');
+  await heading.click();
+  await expect(heading).toHaveAttribute('aria-expanded', 'false');
+  // A page of another module opens in the app, so the filter stays and that module's related file fails to load.
+  fail = true;
+  await page.evaluate((href) => {
+    const link = document.createElement('a');
+    link.href = href;
+    document.querySelector('.vp-doc')!.append(link);
+    link.click();
+  }, TOPIC_PAGE);
+  await expect(page).toHaveURL(new RegExp(`${TOPIC_PAGE.replace(/\./g, '\\.')}$`));
+  const retry = page.locator('.VPSidebar').getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  await expect(filter).toHaveValue('destination');
+  fail = false;
+  await retry.click();
+  await expect(heading).toHaveAccessibleName(/^Related to Topic/);
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveAttribute('aria-expanded', 'true');
+});
