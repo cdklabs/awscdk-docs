@@ -8,7 +8,8 @@ Locate is not shown while the list column is collapsed. Supersedes the heights t
 [close button in the rail](./2026-12-11-explorer-close-in-rail.md) (302px, 294px below 400px of viewport height),
 [Related view](./2026-12-08-explorer-related-view.md), [rail order](./2026-12-07-explorer-rail-order.md) (heights, the lower
 divider's place and Tab order) and
-in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md), and that ADR's rules that the drawer shows no tooltip
+in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md) and
+[one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md) (its Names bullet's tooltip rule too), and that ADR's rules that the drawer shows no tooltip
 (its "Not below 960px", "Not announced, not on a tap" and "Rejected" bullets) for this button. What Locate does to the
 list (reveal, unfold, flash,
 focus, the switch to Packages and its note) is unchanged. The note's place and lifetime change (see "The note").

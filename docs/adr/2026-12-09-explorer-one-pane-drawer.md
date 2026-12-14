@@ -34,7 +34,7 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   `aria-expanded`.
 - **Names.** Each button keeps its name as its accessible name, clipped to one pixel, as on desktop. Hover tooltips
   keep their rule (from 960px only), except on Close Explorer, which no row names
-  ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)). A touch screen cannot hover, so a 44px row
+  ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)). *Also superseded for Locate current page — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): it shows its tooltip in the drawer too.* A touch screen cannot hover, so a 44px row
   at the top of the list column names
   the selected view: Services, Framework, Packages or Related, 13px, weight 700, in the navigation text color, with
   8px under it (`ExplorerViewName.vue`). The Favorites view has its own heading, `Favorites (N)`, which names it,
@@ -80,7 +80,7 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   (384x216) the rail scrolls, as the desktop rail does below 358px, and a focused button scrolls into view.
   *Superseded: with Close Explorer the drawer's rail needs 302px, and 294px below 400px of height. At 320x256 the
   five views still fit, and the rail scrolls to reach Close Explorer
-  ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)).*
+  ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)).* *Superseded again — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views the drawer's rail needs 350px, or 342px below 400px of height, and the desktop rail fits down to 414px.*
 - Removing the preview also deletes `ApiLocalNav.vue` with its alias in `config.mts`, `ExplorerViewName.vue` with
   its slot in `index.ts`, and `glyph-compass`.
 - `ApiLocalNav.vue` copies VitePress 1.6's `VPLocalNav.vue`. A VitePress upgrade that changes that component needs
