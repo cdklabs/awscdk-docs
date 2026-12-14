@@ -278,6 +278,10 @@ test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
         await structs.click();
         await expect(structs).toHaveAttribute('aria-expanded', 'true');
         await audit(page, `the Services view with a kind group open in ${mode} mode`, true);
+        const foldKind = list.locator('.api-sidebar-part[data-part="Constructs"] [data-kind-group] > .api-sidebar-group').first();
+        await foldKind.click();
+        await expect(foldKind).toHaveAttribute('aria-expanded', 'true');
+        await audit(page, `the Services view with a resource fold's kind group open in ${mode} mode`, true);
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('queue');
         await expect(list.getByRole('button', { name: /^SQS, \d+ match/ })).toBeVisible();
         await audit(page, `the filtered Services view in ${mode} mode`, true);

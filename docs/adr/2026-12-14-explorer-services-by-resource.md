@@ -14,8 +14,8 @@ A reader looks for a construct by its AWS resource: the S3 bucket, with its L2 `
 types that belong to it (`CfnBucketPropsMixin`, `BucketVersioning`, `BucketProps`, `IBucket`). The sidebar with the
 Explorer preview off groups every service that way. The Services view listed an open service's constructs flat and all
 its types in one `Types` part, so `Bucket` and `CfnBucket` sat four rows apart and `CfnBucketPropsMixin` sat in a
-`Types` part of 82 types, far from `Bucket`. In a large service the flat list interleaved L3, L2, L1 and untagged rows
-(`ECS`, 46 constructs).
+`Types` part of dozens of types, far from `Bucket`. In a large service such as `ECS` the flat list interleaved L3, L2,
+L1 and untagged rows.
 
 ## Decision
 
@@ -55,7 +55,8 @@ its types in one `Types` part, so `Bucket` and `CfnBucket` sat four rows apart a
 
 - Stored folds keyed `S3` › `Types` › `<kind>` for a kind the `Types` part no longer has, once its resource types move
   into folds, no longer match a group and are pruned with other dead keys once the service is loaded.
-- A resource fold adds one row per resource (14 in `S3`, 38 in `ECS`), so a closed service list is longer than the flat
-  one, in exchange for the types sitting next to their constructs.
+- A resource fold adds one row per generated resource group, plus a `General` fold when docgen routes a construct
+  there, so a closed service list is longer than the flat one, in exchange for the types sitting next to their
+  constructs.
 - Two nested types that share a short label are qualified only when they sit in one kind group, which is now one
   resource's group or the `Types` part.
