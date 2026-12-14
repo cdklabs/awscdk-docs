@@ -6,7 +6,8 @@ Accepted. Supersedes the place of the Locate current page control in the Explore
 under the filter box, and the rule in [collapse the list column](./2026-12-05-explorer-collapse-list-column.md) that
 Locate is not shown while the list column is collapsed. Supersedes the heights the rail needs in
 [close button in the rail](./2026-12-11-explorer-close-in-rail.md) (302px, 294px below 400px of viewport height) and
-in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md). What Locate does to the list (reveal, unfold, flash,
+in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md), and that ADR's rules that the drawer shows no tooltip (its
+"Not below 960px", "Not announced, not on a tap" and "Rejected" bullets) for this button. What Locate does to the list (reveal, unfold, flash,
 focus, the switch to Packages and its note) is unchanged.
 
 ## Context
@@ -31,8 +32,8 @@ With the list column collapsed to the rail there was no Locate either.
   reveals and flashes the row as before. The sidebar's view of the filter is blank at once and the filter input
   follows, so the located row is not a result of a stale query.
 - **Always shown.** The button is in the rail with or without a filter and with the list column collapsed. The
-  Related view lists the types around the page and not the page, so it has no row to locate and the button is not
-  drawn there, as the row was not.
+  Related view lists the types around the page and not the page, and the Favorites view hides the filter and the
+  list, so neither has a row to locate and the button is not drawn in them, as the row was not.
 - **The text row.** With the preview on the row under the filter box is not drawn. The preview-off sidebar has no
   rail, so it keeps the row as it was.
 - **The note.** The visually hidden live line that says `Shown in Packages` after a switch moves into the rail

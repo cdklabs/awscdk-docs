@@ -1,15 +1,16 @@
 /**
- * Shared reactive signal between the "Locate current page" control
- * (JumpToCurrent.vue) and the lazy-loaded API sidebar (ApiSidebar.vue). A
- * module-level ref is enough — both components live in the same client app and
- * there is exactly one control.
+ * Shared reactive signal between the Locate current page controls (the rail
+ * button in ExplorerRail.vue with the Explorer preview on, the JumpToCurrent.vue
+ * row with it off) and the lazy-loaded API sidebar (ApiSidebar.vue). Only one
+ * control is drawn at a time. A module-level ref is enough: the components live
+ * in the same client app.
  *
  * The signal is a monotonically increasing counter rather than a boolean so
  * consecutive activations each trigger the sidebar's watcher.
  */
 import { ref } from 'vue';
 
-/** Bumped once per activation of the jump-to-current control. */
+/** Bumped once per activation of a Locate current page control. */
 export const jumpToCurrentRequest = ref(0);
 
 /** Ask the API sidebar to reveal and scroll to the active page's entry. */

@@ -212,7 +212,7 @@ test.describe('explorer rail order from 960px', () => {
     }));
     await view(page, 'Favorites').click();
     await expect(page.locator('.favorites-section .favorites-link')).toHaveCount(2);
-    expect(await contents(), 'Favorites').toEqual(plain);
+    expect(await contents(), 'Favorites').toEqual(plain.filter((button) => button.text !== 'Locate current page'));
     // The views that browse the library have the filter; Favorites has none.
     const filter = page.locator('.VPSidebar .nav-filter-input');
     for (const name of VIEWS.slice(1)) {

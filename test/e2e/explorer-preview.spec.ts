@@ -1611,7 +1611,7 @@ test.describe('explorer preview Services view', () => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' });
     const services = rail(page).getByRole('button', { name: 'Services' });
     await expect(rail(page).getByRole('button')).toHaveText([
-      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Collapse',
+      'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Collapse',
     ]);
     await expect(services).toHaveAttribute('aria-pressed', 'false');
     const box = await services.boundingBox();
@@ -1922,6 +1922,7 @@ test.describe('explorer preview Services view', () => {
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
     await expect(page.locator('.explorer-rail-live')).toBeEmpty();
+    await expect(tooltips(page)).toHaveCount(0);
   });
 
   test('Locate current page is offered with one typed character and with two, and a press empties the filter', async ({ page }) => {
@@ -2102,6 +2103,7 @@ test.describe('explorer preview Services view on a phone', () => {
     const row = page.getByRole('navigation', { name: 'Packages', exact: true }).locator('.api-sidebar-link.active');
     await expect(row).toHaveAttribute('aria-current', 'page');
     await expect(row).toBeFocused();
+    await expect(tooltips(page)).toHaveCount(0);
   });
 
   test('the name row reads Services, picking it keeps the drawer open, and rows are 44px drawer rows', async ({ page }) => {

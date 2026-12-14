@@ -43,8 +43,9 @@ function onNarrowChange(event: MediaQueryListEvent): void {
   if (locateButton.value) hideTip(tipOf(locateButton.value));
 }
 
-// The Related view lists the types around the page, not the page itself, so there is no row to locate.
-const locateShown = computed(() => explorerView.value !== "related");
+// The Related view lists the types around the page, not the page itself, and the Favorites view hides the list, so
+// neither has a row to locate.
+const locateShown = computed(() => explorerView.value !== "related" && explorerView.value !== "favorites");
 
 const closeButton = ref<HTMLButtonElement | null>(null);
 const locateButton = ref<HTMLButtonElement | null>(null);
@@ -188,6 +189,9 @@ function onButtonBlur(event: FocusEvent): void {
 // list column collapsed to the rail is opened, so there is a row to reveal. The press waits one tick for the list to
 // render before it asks the sidebar to locate.
 async function onLocate(): Promise<void> {
+  // A hover still waiting would open the tooltip over the list a moment later, and an open one would stay.
+  clearTimeout(tipTimer);
+  if (locateButton.value) hideTip(tipOf(locateButton.value));
   // A query under the minimum length filters nothing but still sits in the input, so it is emptied as well.
   const emptied = sidebarFilterQuery.value !== "";
   const opened = !narrowQuery?.matches && explorerCollapsed.value === "on";
