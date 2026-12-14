@@ -114,7 +114,8 @@
     height: 32px;
   }
 
-  /* The strip is a full-width row, so its 32px height is the whole touch area: the switch's area stays inside it. */
+  /* The strip is a full-width row, so its 32px height is the whole touch area: the switch's area matches it, give or
+     take half a pixel. */
   .focus-mode-switch::before {
     height: 100%;
   }

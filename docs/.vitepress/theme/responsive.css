@@ -296,10 +296,10 @@ pre.signature {
     height: 32px;
   }
 
-  html[data-explorer-preview="on"] .VPSidebar .nav-filter-input {
+  /* The painted field is the box around the input, whose own height follows it. Three classes outrank the
+     component's scoped rule. */
+  html[data-explorer-preview="on"] .VPSidebar .nav-filter-box {
     height: 32px;
-    min-height: 0;
-    box-sizing: border-box;
   }
 
   /* Menu link rows: 40px, and they grow if a label wraps. */

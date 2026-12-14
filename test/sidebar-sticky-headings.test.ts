@@ -113,6 +113,16 @@ describe('StickyHeadings', () => {
     expect(FakeResizeObserver.all[0].observed).toEqual([container, header]);
   });
 
+  test('the scroll padding counts the container top padding above the header', () => {
+    header.box = { top: 42, bottom: 110, left: 0, height: 68 };
+    attached();
+    lineObserver().fire([service, true], [resource, true]);
+    headingObserver().fire([heading(service), true], [heading(resource), true]);
+    expect(container.style[STICKY_TOP_VAR]).toBe('68px');
+    // The header ends 100px below the container's top; the pinned heading adds its 30px.
+    expect(container.style.scrollPaddingTop).toBe('130px');
+  });
+
   test('pins the deepest group spanning the band and hides its ancestor behind it', () => {
     const sticky = attached();
 

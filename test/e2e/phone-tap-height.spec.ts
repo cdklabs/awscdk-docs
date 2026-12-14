@@ -52,7 +52,7 @@ test.describe('phone tap height', () => {
     });
     expect(40 - area.top - area.bottom).toBeGreaterThanOrEqual(44);
 
-    expect(await height(page.locator('.nav-filter-input'))).toBe(32);
+    expect(await height(page.locator('.nav-filter-box'))).toBe(32);
     const settings = page.locator('.filter-settings-button');
     expect(await height(settings)).toBe(32);
     // The painted button is 32px; `::before` reaches 7px beyond its 30px padding box on each side.
@@ -77,6 +77,13 @@ test.describe('phone tap height', () => {
     await page.evaluate(() => window.scrollTo(0, 600));
     const strip = (await page.locator('.focus-mode-strip').boundingBox())!;
     expect(strip.y).toBe(49);
+    // A tap just under the pinned strip, in line with the switch, lands on the page and not on the switch.
+    const track = (await page.locator('.focus-mode-strip .focus-mode-track').boundingBox())!;
+    const below = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('.focus-mode-switch') ?? null,
+      [track.x + track.width / 2, strip.y + strip.height + 3],
+    );
+    expect(below).toBeNull();
     const heading = page.locator('.vp-doc h2[id]').first();
     const id = await heading.getAttribute('id');
     await page.evaluate((hash) => {
