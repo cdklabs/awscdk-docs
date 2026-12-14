@@ -187,7 +187,7 @@ test('on desktop a part or package fold button fills its 28px or 32px heading ro
   await expect(pkgToggle).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('in the phone drawer a part and a library fold button are 44px rows', async ({ page }) => {
+test('in the phone drawer a part, a library and a package fold button are 44px rows', async ({ page }) => {
   await open(page, 'services', { width: 375, height: 760 });
   await page.locator('.VPLocalNav button.menu').click();
   await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
@@ -206,6 +206,12 @@ test('in the phone drawer a part and a library fold button are 44px rows', async
   expect((await libToggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await libToggle.click();
   await expect(libToggle).toHaveAttribute('aria-expanded', 'false');
+
+  await page.locator('nav[aria-label="Sidebar views"]').getByRole('button', { name: 'Packages' }).click();
+  const pkgTitle = list(page).locator('.api-sidebar-package[data-package="constructs"] .api-sidebar-package-title');
+  await pkgTitle.scrollIntoViewIfNeeded();
+  expect((await pkgTitle.getByRole('button').boundingBox())!.height).toBe(44);
+  expect((await pkgTitle.boundingBox())!.height).toBe(44);
 });
 
 test('Try again under a folded package heading unfolds it for the session before the list loads', async ({ page }) => {

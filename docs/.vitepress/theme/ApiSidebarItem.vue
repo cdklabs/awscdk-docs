@@ -132,10 +132,11 @@ const libraryId = computed(() => {
   return props.node.packageHeading ? `api-sidebar-package-${props.node.text}` : undefined;
 });
 // A retry from a library heading's failure line. The line goes back to `Loading…` at once, which unmounts the
-// focused button, so focus moves to the heading's title (a stable target) right away rather than to the body, and
-// back to the new button when the fetch fails again. The title may sit under the sticky header when the failure
-// line was scrolled to the top, so the browser scrolls it into view if needed; its `scroll-margin-top` keeps it
-// below the header. The button comes back where it was, so that focus keeps the scroll position.
+// focused button, so focus moves to the heading's fold button (`headingControl`, a stable target) right away rather
+// than to the body, and back to the new retry button when the fetch fails again. The fold button may sit under the
+// sticky header when the failure line was scrolled to the top, so the browser scrolls it into view if needed; its
+// `scroll-margin-top` keeps it below the header. The retry button comes back where it was, so that focus keeps the
+// scroll position.
 const titleEl = ref<HTMLElement | null>(null);
 // A package heading's fold button: a retry puts focus on it. The sticky `<h2>` stays `titleEl`, since its size and
 // pinned state are measured.
