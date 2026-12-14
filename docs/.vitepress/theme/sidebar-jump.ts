@@ -20,8 +20,9 @@ export function requestJumpToCurrent(): void {
 
 /**
  * What a screen reader hears after Locate current page leaves the showing view for Packages. Empty at rest: every
- * press clears it first, and it is cleared on the next navigation and on another view picked on the rail (except
- * right after the switch to Packages sets it). Nothing is spoken when Locate stays in the showing view.
+ * press clears it first, and it is cleared on the next navigation, on another view picked on the rail (except
+ * right after the switch to Packages sets it), and when the Explorer rail appears or goes away. Nothing is spoken
+ * when Locate stays in the showing view.
  */
 export const jumpToCurrentSwitchNote = ref('');
 

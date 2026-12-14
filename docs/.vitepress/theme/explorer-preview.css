@@ -944,7 +944,8 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
    under it. The two conditions exclude each other and meet at 400px with no height between them, so neither rule
    depends on its place in this file and a fractional height (browser zoom) matches one of them. A browser without
    range queries reads neither and keeps the base 6px margin: the divider then has 10px above and below at every
-   height, and the desktop rail needs 354px. */
+   height, and the desktop rail needs 354px in the Services, Framework and Packages views, 306px in Favorites and
+   Related. */
 @media (height >= 400px) {
   .explorer-rail-divider {
     margin: 4px 0;
