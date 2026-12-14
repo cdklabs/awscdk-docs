@@ -130,3 +130,24 @@ test('an open fold pins its heading while its rows scroll, covering the service 
   const headerBottom = await page.locator('.sidebar-header').evaluate((el) => el.getBoundingClientRect().bottom);
   expect((await pinned.boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom - 1);
 });
+
+test('a row reached by Tab inside a pinned fold lands below its pinned heading', async ({ page }) => {
+  await open(page, QUEUE_PROPS_PAGE, HELPER_TYPES, { width: 1280, height: 600 });
+  const sqs = service(page, 'SQS');
+  const queue = folds(part(sqs, 'Constructs')).first().locator('xpath=..');
+  const rows = queue.getByRole('link');
+  await expect(rows.first()).toBeVisible();
+  // Pin the fold, then focus the row above the last one and Tab to the next.
+  await queue.evaluate((el) => {
+    const aside = el.closest('aside.VPSidebar') as HTMLElement;
+    const header = aside.querySelector('.sidebar-header') as HTMLElement;
+    aside.scrollTop += el.getBoundingClientRect().top - header.getBoundingClientRect().bottom + 60;
+  });
+  await expect(queue).toHaveAttribute('data-sticky-pinned', '');
+  await rows.first().focus();
+  await page.keyboard.press('Tab');
+  const focused = page.locator(':focus');
+  const pinnedBottom = (await queue.locator(':scope > .api-sidebar-group').boundingBox())!;
+  const box = (await focused.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(pinnedBottom.y + pinnedBottom.height - 1);
+});
