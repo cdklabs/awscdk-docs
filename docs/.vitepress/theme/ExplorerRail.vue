@@ -191,8 +191,8 @@ function onButtonBlur(event: FocusEvent): void {
 }
 
 // Locate current page: the page's own row is often not in a filtered list, so the filter is emptied first, and a
-// list column collapsed to the rail is opened, so there is a row to reveal. The press waits one tick for the list to
-// render before it asks the sidebar to locate.
+// list column collapsed to the rail is opened, so there is a row to reveal. When either changed the list, the press
+// waits one tick for it to render before it asks the sidebar to locate.
 async function onLocate(): Promise<void> {
   // A hover still waiting would open the tooltip over the list a moment later, and an open hover one would stay. A
   // focus tooltip closes on blur once the sidebar focuses the row, and keeps the button named if it does not.
