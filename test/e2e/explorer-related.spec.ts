@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CFN_QUEUE_PAGE, IQUEUE_PAGE, QUEUE_PAGE, SQS_OVERVIEW_PAGE, relatedPage } from './fixture.js';
-import type { RelatedRow } from '../../src/related-rows.js';
+import type { RelatedPage, RelatedRow } from '../../src/related-rows.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -67,6 +67,29 @@ const isExperimental = (item: RelatedRow) => item.stability === 'experimental';
 // Which of Queue's related types are experimental changes between CDK releases, so these tests read them from the
 // fixture's data.
 const queueRelated = () => relatedPage('aws-cdk-lib.aws_sqs', 'aws-cdk-lib.aws_sqs.Queue');
+// A CDK release can add a service integration or an interface to Queue, so the tests below read the rows and counts
+// they expect from the same data. The default settings show every row but a deprecated one.
+const shown = (rows: readonly RelatedRow[] = []) => rows.filter((item) => item.stability !== 'deprecated');
+const serviceRows = (related: RelatedPage) => (related.works ?? []).flatMap((service) => shown(service.items));
+// Service sub-headings start open while the group holds 12 rows or fewer.
+const startsOpen = (related: RelatedPage) => serviceRows(related).length <= 12;
+const serviceFold = (related: RelatedPage, text: string) =>
+  `${text}, ${types(shown(related.works!.find((service) => service.text === text)!.items).length)}`;
+const matches = (count: number) => `${count} match${count === 1 ? '' : 'es'}`;
+// The sub-headings a filter text keeps: each with the rows that hold it, or all its rows when its own name does.
+const serviceMatches = (related: RelatedPage, text: string) =>
+  (related.works ?? [])
+    .map((service) => ({
+      text: service.text,
+      items: shown(service.items).filter((item) => `${service.text} ${item.text}`.toLowerCase().includes(text)),
+    }))
+    .filter((service) => service.items.length > 0);
+const matchCount = (related: RelatedPage, text: string) =>
+  matches(serviceMatches(related, text).reduce((sum, service) => sum + service.items.length, 0));
+const matchFolds = (related: RelatedPage, text: string) => [
+  `Works with other services, ${matchCount(related, text)}`,
+  ...serviceMatches(related, text).map((service) => `${service.text}, ${matches(service.items.length)}`),
+];
 
 test.describe('explorer related view from 960px', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -97,18 +120,23 @@ test.describe('explorer related view from 960px', () => {
   });
 
   test('on Queue the view shows the name over the namespace and three groups with their counts', async ({ page }) => {
+    const related = queueRelated();
+    const implemented = shown(related.implements).map((item) => item.text);
+    // The hierarchy count below sums Extends and Implements, the only hierarchy sub-headings Queue has.
+    expect([related.extendedBy, related.extendedByCount, related.propsUsers]).toEqual([undefined, undefined, undefined]);
     await open(page);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
     await expect(list(page).locator('.api-sidebar-library-id')).toHaveText('aws-cdk-lib.aws_sqs');
     await expect(page.getByRole('navigation', { name: 'Related', exact: true })).toBeVisible();
     await expect(fold(page, 'Same resource, 3 types')).toHaveAttribute('aria-expanded', 'true');
-    await expect(fold(page, 'Works with other services, 13 types')).toHaveAttribute('aria-expanded', 'true');
-    await expect(fold(page, 'Type hierarchy, 10 types')).toHaveAttribute('aria-expanded', 'true');
+    await expect(fold(page, `Works with other services, ${types(serviceRows(related).length)}`))
+      .toHaveAttribute('aria-expanded', 'true');
+    const hierarchy = shown(related.extends).length + implemented.length;
+    await expect(fold(page, `Type hierarchy, ${types(hierarchy)}`)).toHaveAttribute('aria-expanded', 'true');
     expect(await rowsUnder(page, 'Same resource, 3 types')).toEqual(['CfnQueue', 'QueueProps', 'IQueue']);
     expect(await rowsUnder(page, 'Extends, 3 types')).toEqual(['QueueBase', 'Resource', 'Construct']);
-    expect(await rowsUnder(page, 'Implements, 7 types')).toEqual([
-      'IResource', 'IEncryptedResource', 'IQueue', 'IEnvironmentAware', 'IQueueRef', 'IConstruct', 'IDependable',
-    ]);
+    expect(await rowsUnder(page, `Implements, ${types(implemented.length)}`)).toEqual(implemented);
+    expect(implemented).toEqual(expect.arrayContaining(['IQueue', 'IConstruct', 'IDependable']));
     // Type hierarchy is the last group, and the page's own type is not listed.
     const groups = (await folds(page)).filter((name) => /^(Same resource|Works with|Type hierarchy)/.test(name));
     expect(groups.map((name) => name.split(',')[0])).toEqual([
@@ -152,14 +180,19 @@ test.describe('explorer related view from 960px', () => {
   test('service rows start closed while their group holds more than 12 rows, and open at 12 or fewer', async ({
     page,
   }) => {
+    const related = queueRelated();
+    const expanded = String(startsOpen(related));
+    // Hierarchy sub-headings are open while the hierarchy holds 12 rows or fewer: Queue has only Extends and Implements.
+    expect([related.extendedBy, related.extendedByCount, related.propsUsers]).toEqual([undefined, undefined, undefined]);
+    const hierarchyOpen = String(shown(related.extends).length + shown(related.implements).length <= 12);
+    test.skip(expanded === hierarchyOpen, "Queue's service and hierarchy groups no longer sit on opposite sides of 12 rows");
     await open(page);
-    // 13 rows in nine services: each service row is closed and shows its count.
-    await expect(fold(page, 'Lambda, 3 types')).toHaveAttribute('aria-expanded', 'false');
-    await expect(fold(page, 'SNS, 1 type')).toHaveAttribute('aria-expanded', 'false');
-    await expect(row(page, 'SqsEventSource')).toHaveCount(0);
-    // The hierarchy holds 10 rows, so its sub-headings are open.
-    await expect(fold(page, 'Extends, 3 types')).toHaveAttribute('aria-expanded', 'true');
-    await expect(fold(page, 'Implements, 7 types')).toHaveAttribute('aria-expanded', 'true');
+    // Each service row shows its count, and is closed while the services hold more than 12 rows.
+    await expect(fold(page, serviceFold(related, 'Lambda'))).toHaveAttribute('aria-expanded', expanded);
+    await expect(fold(page, serviceFold(related, 'SNS'))).toHaveAttribute('aria-expanded', expanded);
+    await expect(row(page, 'SqsEventSource')).toHaveCount(startsOpen(related) ? 1 : 0);
+    await expect(fold(page, 'Extends, 3 types')).toHaveAttribute('aria-expanded', hierarchyOpen);
+    await expect(fold(page, /^Implements, /)).toHaveAttribute('aria-expanded', hierarchyOpen);
   });
 
   test('with Show experimental off the counts leave out experimental rows and the service rows follow them', async ({
@@ -197,54 +230,65 @@ test.describe('explorer related view from 960px', () => {
   test('Enter and Space toggle a fold row, and the fold is stored under a key that names the group', async ({
     page,
   }) => {
+    const related = queueRelated();
+    const opened = !startsOpen(related);
     await open(page);
-    const lambda = fold(page, 'Lambda, 3 types');
+    const lambda = fold(page, serviceFold(related, 'Lambda'));
+    await expect(lambda).toHaveAttribute('aria-expanded', String(!opened));
     await lambda.focus();
     await page.keyboard.press('Enter');
-    await expect(lambda).toHaveAttribute('aria-expanded', 'true');
-    await expect(row(page, 'SqsEventSource')).toBeVisible();
+    await expect(lambda).toHaveAttribute('aria-expanded', String(opened));
+    await expect(row(page, 'SqsEventSource')).toHaveCount(opened ? 1 : 0);
     const same = fold(page, 'Same resource, 3 types');
     await same.focus();
     await page.keyboard.press('Space');
     await expect(same).toHaveAttribute('aria-expanded', 'false');
     const stored = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? '[]'), EXPANDED_KEY);
-    expect(stored).toEqual(expect.arrayContaining([['related:works:Lambda', true], ['related:same', false]]));
+    expect(stored).toEqual(expect.arrayContaining([['related:works:Lambda', opened], ['related:same', false]]));
     // The same folds on another page: IQueue lists the same services and the same resource.
+    const iqueue = relatedPage('aws-cdk-lib.aws_sqs', 'aws-cdk-lib.aws_sqs.IQueue');
     await page.goto(IQUEUE_PAGE);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to IQueue');
-    await expect(fold(page, 'Lambda, 3 types')).toHaveAttribute('aria-expanded', 'true');
-    await expect(fold(page, 'SNS, 1 type')).toHaveAttribute('aria-expanded', 'false');
+    await expect(fold(page, serviceFold(iqueue, 'Lambda'))).toHaveAttribute('aria-expanded', String(opened));
+    await expect(fold(page, serviceFold(iqueue, 'SNS'))).toHaveAttribute('aria-expanded', String(startsOpen(iqueue)));
     await expect(fold(page, 'Same resource, 3 types')).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('a filter text keeps the rows that hold it, marks it, counts matches and stores no fold', async ({ page }) => {
+    const related = queueRelated();
+    const lambda = matchFolds(related, 'sqs').find((name) => name.startsWith('Lambda, '))!;
+    // Lambda starts closed, as a reader left it, whatever the release's row count opens it to.
+    const folded = [['related:works:Lambda', false]];
+    await page.addInitScript(([key, stored]) => window.localStorage.setItem(key!, stored!), [EXPANDED_KEY, JSON.stringify(folded)]);
     await open(page);
+    await expect(fold(page, serviceFold(related, 'Lambda'))).toHaveAttribute('aria-expanded', 'false');
     await filter(page).fill('sqs');
-    await expect(page.locator('.filter-status-line')).toHaveText('11 matches');
-    expect(await folds(page)).toEqual([
-      'Works with other services, 11 matches',
-      'AppConfig, 1 match', 'Events, 1 match', 'IoT, 1 match', 'Lambda, 3 matches', 'Pipes, 2 matches',
-      'S3, 1 match', 'Scheduler, 1 match', 'SNS, 1 match',
-    ]);
+    await expect(page.locator('.filter-status-line')).toHaveText(matchCount(related, 'sqs'));
+    expect(await folds(page)).toEqual(matchFolds(related, 'sqs'));
     // Every group with a match shows open, also one that starts closed without a filter.
-    await expect(fold(page, 'Lambda, 3 matches')).toHaveAttribute('aria-expanded', 'true');
+    await expect(fold(page, lambda)).toHaveAttribute('aria-expanded', 'true');
     await expect(list(page).locator('.api-sidebar-link .api-sidebar-mark').first()).toHaveText('Sqs');
     // A fold made while filtering lasts until the filter ends and is not stored.
-    await fold(page, 'Lambda, 3 matches').click();
-    await expect(fold(page, 'Lambda, 3 matches')).toHaveAttribute('aria-expanded', 'false');
-    expect(await page.evaluate((key) => window.localStorage.getItem(key) ?? '', EXPANDED_KEY)).not.toContain('related:');
+    await fold(page, lambda).click();
+    await expect(fold(page, lambda)).toHaveAttribute('aria-expanded', 'false');
+    await fold(page, lambda).click();
+    await expect(fold(page, lambda)).toHaveAttribute('aria-expanded', 'true');
+    expect(await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? '[]'), EXPANDED_KEY)).toEqual(folded);
     await filter(page).fill('');
     await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
-    await expect(fold(page, 'Lambda, 3 types')).toHaveAttribute('aria-expanded', 'false');
+    await expect(fold(page, serviceFold(related, 'Lambda'))).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('a service name keeps all its rows, the fixed names are not searched, and one letter does not filter', async ({
     page,
   }) => {
+    const related = queueRelated();
+    const lambda = serviceMatches(related, 'lambda').find((service) => service.text === 'Lambda')!;
     await open(page);
     await filter(page).fill('lambda');
-    expect(await folds(page)).toEqual(['Works with other services, 3 matches', 'Lambda, 3 matches']);
-    expect(await rowsUnder(page, 'Lambda, 3 matches')).toEqual(['SqsDestination', 'SqsDlq', 'SqsEventSource']);
+    expect(await folds(page)).toEqual(matchFolds(related, 'lambda'));
+    expect(await rowsUnder(page, `Lambda, ${matches(lambda.items.length)}`)).toEqual(lambda.items.map((item) => item.text));
+    expect(lambda.items.map((item) => item.text)).toEqual(expect.arrayContaining(['SqsDestination', 'SqsEventSource']));
     for (const text of ['hierarchy', 'implements', 'zzz']) {
       await filter(page).fill(text);
       await expect(list(page).locator('.api-sidebar-status').first()).toHaveText('No matching entries');
@@ -543,7 +587,7 @@ test.describe('explorer related view from 960px', () => {
     await page.waitForLoadState('networkidle');
     const before = chunks.length;
     await filter(page).fill('sqs');
-    await expect(page.locator('.filter-status-line')).toHaveText('11 matches');
+    await expect(page.locator('.filter-status-line')).toHaveText(matchCount(queueRelated(), 'sqs'));
     await page.waitForLoadState('networkidle');
     expect(chunks).toHaveLength(before);
     await rail(page).getByRole('button', { name: 'Services', exact: true }).click();

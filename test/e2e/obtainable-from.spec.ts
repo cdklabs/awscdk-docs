@@ -15,16 +15,20 @@ test.describe('obtainable from row', () => {
     const row = page.locator('.inheritance-chain .chain-row#obtainable-from');
     await expect(row).toBeVisible();
     await expect(row.locator('.chain-label')).toHaveText('obtainable from');
-    // Both Queue factories, sorted by owner then member name, and nothing
-    // else: the row is limited to statics whose declared type IS the page
-    // type. The accessible name is what a screen reader or voice user gets;
+    // The Queue factories, sorted by owner then member name: the row lists
+    // statics whose declared type IS the page type. A release can add one,
+    // so the named ones are checked in their order. The
+    // accessible name is what a screen reader or voice user gets;
     // `textContent` would also include the hidden language variants.
     const links = row.locator('a.chain-item');
-    await expect(links).toHaveCount(2);
-    await expect(links.nth(0)).toHaveAccessibleName('Queue.fromQueueArn');
-    await expect(links.nth(1)).toHaveAccessibleName('Queue.fromQueueAttributes');
+    const NAMED = ['Queue.fromQueueArn', 'Queue.fromQueueAttributes'];
+    const names = (await links.allInnerTexts()).map((name) => name.trim());
+    expect(names.filter((name) => NAMED.includes(name))).toEqual(NAMED);
+    const first = names.indexOf(NAMED[0]);
+    await expect(links.nth(first)).toHaveAccessibleName(NAMED[0]);
+    await expect(links.nth(names.indexOf(NAMED[1]))).toHaveAccessibleName(NAMED[1]);
 
-    await row.locator('a.chain-item').first().click();
+    await links.nth(first).click();
     await expect(page).toHaveURL(new RegExp(`${QUEUE_PAGE.replace(/\./g, '\\.')}#fromqueuearn$`));
     // The target is the member row itself, so the landing flash marks the
     // factory the reader asked about. A static method's header is a signature,
