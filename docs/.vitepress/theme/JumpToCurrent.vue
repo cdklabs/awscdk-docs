@@ -19,11 +19,8 @@ const activePath = computed(() => normalizePath(route.path, base.value));
 // hides it before that.
 const explorerOn = computed(() => mounted.value && explorerPreview.value === "on");
 const show = computed(() => activePath.value.startsWith(API_ROOT.replace(/^\//, "")) && !explorerOn.value);
-// The live line is mounted on the client only, so the server render of every API page carries no extra node. The
-// control unmounts while the filter is active, so a note left from before is cleared here: the line is in place,
-// empty, before a press writes to it.
+// The live line is mounted on the client only, so the server render of every API page carries no extra node.
 onMounted(() => {
-  jumpToCurrentSwitchNote.value = "";
   mounted.value = true;
 });
 </script>

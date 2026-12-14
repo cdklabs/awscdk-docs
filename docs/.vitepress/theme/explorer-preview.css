@@ -185,10 +185,10 @@ html[data-explorer-preview="on"] .favorites-empty {
   padding: 8px 3px 8px 4px;
   border-right: 1px solid var(--vp-c-divider);
   background-color: var(--vp-sidebar-bg-color);
-  /* The rail holds five 40px buttons, the divider under Favorites, and under a separator Locate current page and one more
-     button: the collapse toggle from 960px, Close Explorer in the drawer. It needs 350px, and 342px below 400px of viewport height. The
-     desktop rail has the nav bar above it and fits down to 414px of viewport height; the drawer's, which has none,
-     down to 342px.
+  /* The rail holds five 40px buttons, the divider under Favorites, and under a separator Locate current page and one
+     more button: the collapse toggle from 960px, Close Explorer in the drawer. It needs 350px, and 342px below 400px
+     of viewport height. The desktop rail has the nav bar above it and fits down to 414px of viewport height; the
+     drawer's, which has none, down to 342px.
      On a viewport shorter still the rail scrolls, and a focused button scrolls into view.
      No scrollbar is drawn, since a classic one would eat into the narrow column: a shadow at the clipped edge shows
      there is more, and it appears only while there is (the `local` covers scroll with the content and hide the `scroll`
@@ -316,8 +316,8 @@ html[data-explorer-preview="on"] .favorites-empty {
 }
 
 /* Each label stays in the button as its accessible name, clipped to one pixel. From 960px a tooltip shows the name
-   (ExplorerRail.vue); in the drawer the row above the list names the selected view, and Close Explorer shows
-   a tooltip. */
+   (ExplorerRail.vue); in the drawer the row above the list names the selected view, and Close Explorer and
+   Locate current page show tooltips. */
 .explorer-rail-label {
   position: absolute;
   width: 1px;
@@ -339,9 +339,10 @@ html[data-explorer-preview="on"] .favorites-empty {
   border-top: 1px solid var(--vp-c-divider);
 }
 
-/* The bottom group: the last item of the rail, pinned to its bottom. It holds the collapse toggle from 960px and
-   Close Explorer below that. Each looks like a view button but is not a view, so it has no selected state. The rail is
-   the scroll box, so on a short viewport the group scrolls with the views and never covers one. */
+/* The bottom group: the last item of the rail, pinned to its bottom. It holds Locate current page, then the collapse
+   toggle from 960px and Close Explorer below that. Each looks like a view button but is not a view, so it has no
+   selected state. The rail is the scroll box, so on a short viewport the group scrolls with the views and never
+   covers one. */
 .explorer-rail-end {
   display: flex;
   flex: none;

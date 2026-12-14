@@ -112,6 +112,18 @@ test.describe('Close Explorer in the drawer rail below 960px', () => {
       await expect(page.locator('.explorer-rail-tooltip:popover-open:visible')).toHaveCount(0);
     });
 
+    test(`at ${width}px keyboard focus on Locate current page shows its tooltip`, async ({ page }) => {
+      await open(page, width);
+      await openDrawer(page);
+      const locate = rail(page).getByRole('button', { name: 'Locate current page' });
+      await rail(page).getByRole('button', { name: 'Related' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(locate).toBeFocused();
+      const tip = page.locator('.explorer-rail-locate + .explorer-rail-tooltip');
+      await expect(tip).toBeVisible();
+      await expect(tip).toHaveText('Locate current page');
+    });
+
     test(`at ${width}px hovering Close Explorer with a mouse shows its tooltip`, async ({ page }) => {
       await open(page, width);
       await openDrawer(page);
@@ -242,6 +254,18 @@ test.describe('the rail from 960px has the collapse toggle in its bottom group',
     await expect(toggle(page)).toBeVisible();
     await expect(page.locator('.explorer-rail-tooltip:visible', { hasText: 'Close Explorer' })).toHaveCount(0);
     await expect(tip).toHaveCount(0);
+  });
+
+  test('narrowing from 960px to 959px closes a Locate current page tooltip opened by keyboard focus', async ({ page }) => {
+    await open(page, 960);
+    const locate = rail(page).getByRole('button', { name: 'Locate current page' });
+    await rail(page).getByRole('button', { name: 'Related' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(locate).toBeFocused();
+    const tip = page.locator('.explorer-rail-locate + .explorer-rail-tooltip');
+    await expect(tip).toBeVisible();
+    await page.setViewportSize({ width: 959, height: HEIGHT });
+    await expect(tip).toBeHidden();
   });
 
   test('widening from 959px to 960px closes a Close Explorer tooltip opened by keyboard focus', async ({ page }) => {

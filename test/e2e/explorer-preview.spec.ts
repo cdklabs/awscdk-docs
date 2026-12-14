@@ -1821,6 +1821,8 @@ test.describe('explorer preview Services view', () => {
     await filter.fill('construct');
     await expect(locate(page)).toHaveCount(1);
     await filter.fill('');
+    // The note left by the switch outlives the filter.
+    await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
     // The preview-off tree has the text row, with no dimmed state on the same page.
     await page.locator('.VPNavBar .settings-trigger').click();
     await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();

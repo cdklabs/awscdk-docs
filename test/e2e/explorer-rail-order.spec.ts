@@ -177,6 +177,7 @@ test.describe('explorer rail order from 960px', () => {
     await page.keyboard.press('Tab');
     await expect(toggle(page)).toBeFocused();
     await page.keyboard.press('Shift+Tab');
+    await expect(view(page, 'Locate current page')).toBeFocused();
     for (const name of [...VIEWS].reverse()) {
       await page.keyboard.press('Shift+Tab');
       await expect(view(page, name)).toBeFocused();
@@ -227,7 +228,7 @@ test.describe('explorer rail order from 960px', () => {
     }
   });
 
-  test('below 400px of height the divider keeps 4px above and below, and the rail fits at 1280x414', async ({
+  test('the rail fits at 1280x414, and below 400px of height the divider keeps 4px above and below', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 414 });
@@ -280,7 +281,7 @@ test.describe('explorer rail order below 960px', () => {
     await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
   });
 
-  test('below 400px of height the divider keeps 4px above and below, and the rail fits down to 294px', async ({
+  test('below 400px of height the divider keeps 4px above and below, and the rail fits down to 342px', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 384, height: 342 });
@@ -288,7 +289,8 @@ test.describe('explorer rail order below 960px', () => {
     expect(await spaceAround(page)).toEqual({ above: 4, below: 4 });
     for (const name of VIEWS) expect((await boxOf(view(page, name))).height, name).toBe(40);
     expect(await rail(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
-    // One pixel less and the rail scrolls: five 40px buttons, the divider, Locate current page and Close Explorer under its line need 342px.
+    // One pixel less and the rail scrolls: five 40px buttons, the divider, Locate current page and Close Explorer
+    // under its line need 342px.
     await page.setViewportSize({ width: 384, height: 341 });
     expect(await rail(page).evaluate((el) => ({ needs: el.scrollHeight, has: el.clientHeight }))).toEqual({
       needs: 342,
