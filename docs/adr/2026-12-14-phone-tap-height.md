@@ -19,8 +19,8 @@ touches the next row, so its height is the whole touch area, and 44px is more th
   bar 49px, and menu link and language rows 40px.
 - **The sidebar keeps 44px rows with the Explorer preview off**: the standard belongs to the Explorer.
 - **The Explorer rail keeps its 44px touch areas**, as do the Copy Markdown buttons, the star and the close button,
-  which reach 44px with an overlay outside the painted box. The filter settings button's overlay reaches 44px on its left,
-  right and top; below it, "Locate current page" keeps its own box and takes the taps where the two overlap.
+  which reach 44px with an overlay outside the painted box. The filter settings button's overlay reaches 44px on its
+  left, right and top; below it, "Locate current page" keeps its own box and takes the taps where the two overlap.
 - **The minimum the repository's gate checks stays 24px**, the WCAG 2.5.8 minimum. Every target meets it.
 - Sizes from 960px up do not change.
 
@@ -31,7 +31,8 @@ touches the next row, so its height is the whole touch area, and 44px is more th
   [Explorer one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md),
   [layout density](./2026-10-23-layout-density.md), [Services view](./2026-11-28-explorer-services-view.md),
   [Framework view](./2026-11-30-explorer-framework-view.md), [focus mode](./2026-12-08-focus-mode.md),
-  [drawer follows the page offset](./2026-12-11-drawer-follows-page-offset.md) and
+  [drawer follows the page offset](./2026-12-11-drawer-follows-page-offset.md),
+  [sticky group heading](./2026-10-28-sidebar-sticky-group-heading.md) (its scroll padding) and
   [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md); each carries a note pointing here.
 - The 44px floor no longer applies to the Explorer's rows, the bars and links below 960px. Comments that cite WCAG 2.5.5
   for these controls cite 2.5.8 and the 32px standard.
