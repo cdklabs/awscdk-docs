@@ -41,6 +41,25 @@ const rowsUnder = (node: ApiSidebarNode): string[] =>
   (node.items ?? []).flatMap((item) => (item.items ? rowsUnder(item) : [item.label ?? item.text]));
 
 describe('the Related view tree', () => {
+  test('rows under a service, Extended by and Used as props by read L3, L2, L1, then untagged, A to Z in each', () => {
+    const page: RelatedPage = {
+      name: 'Bucket',
+      namespace: 'aws-cdk-lib.aws_s3',
+      works: [{ text: 'S3 Deployment', items: [row('Source'), row('bucketDeployment', { level: 'L2' }), row('CfnX', { level: 'L1' }), row('Assets', { level: 'L3' })] }],
+      extendedBy: [row('ZBucket', { level: 'L2' }), row('ABucket', { level: 'L2' }), row('Helper')],
+      propsUsers: [row('Plain'), row('CfnUser', { level: 'L1' })],
+      extends: [row('Resource', { level: 'L2' }), row('Construct')],
+    };
+    const view = relatedViewTree(page, settings({ constructs: 'all' }));
+    const [works, hierarchy] = view.nodes[0].items!;
+    expect(rowsUnder(works)).toEqual(['Assets', 'bucketDeployment', 'CfnX', 'Source']);
+    const sub = (text: string) => rowsUnder(hierarchy.items!.find((item) => item.text === text)!);
+    expect(sub('Extended by')).toEqual(['ABucket', 'ZBucket', 'Helper']);
+    expect(sub('Used as props by')).toEqual(['CfnUser', 'Plain']);
+    // Extends keeps its meaning order.
+    expect(sub('Extends')).toEqual(['Resource', 'Construct']);
+  });
+
   test('a heading with the name over the namespace holds three groups, each a fold row with its count of types', () => {
     const view = relatedViewTree(QUEUE, settings());
     expect(view.nodes).toHaveLength(1);

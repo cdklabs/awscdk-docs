@@ -446,10 +446,13 @@ for (const width of [1280, 375]) {
       const lineBox = (await line.boundingBox())!;
       expect(lineBox.y + lineBox.height).toBeLessThanOrEqual((await modulesPartOf(item).boundingBox())!.y + 1);
 
-      // The keyboard reaches them in the order they are shown: the row, its retry, then the module under it.
+      // The keyboard reaches them in the order they are shown: the row, its retry, the Modules heading, then the
+      // module under it.
       await row.focus();
       await page.keyboard.press('Tab');
       await expect(retry).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(modulesPartOf(item).locator('.api-sidebar-part-title > button')).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(mixins).toBeFocused();
 

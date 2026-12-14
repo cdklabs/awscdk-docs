@@ -82,7 +82,7 @@ const TRIGGERS_ITEMS: ApiSidebarNode[] = [
 const CONSTRUCTS_ITEMS: ApiSidebarNode[] = [
   overview('constructs'),
   kindGroup('Constructs', [construct('constructs.Construct')]),
-  kindGroup('Mixins', [leaf('constructs.IMixin', { kind: 'mixin' })]),
+  kindGroup('Others', [leaf('constructs.IMixin', { kind: 'interface' })]),
   kindGroup('Others', [leaf('constructs.Node'), leaf('constructs.Dependable')]),
 ];
 const SKELETON: ApiSidebarNode[] = [
@@ -174,12 +174,12 @@ describe('frameworkCoreItems', () => {
     expect(texts(items[0].items)).toEqual(['App', 'Stack']);
     expect(items[0]).toMatchObject({ part: true, count: 2 });
     expect(texts(items[2].items)).toEqual(['Duration', 'Token']);
-    // The other constructs in tree order; a grouped one is not repeated.
-    expect(texts(items[3].items)).toEqual(['CfnOutput', 'CfnHook']);
+    // The other constructs in level order, A to Z inside each level; a grouped one is not repeated.
+    expect(texts(items[3].items)).toEqual(['CfnHook', 'CfnOutput']);
     expect(items[3]).toMatchObject({ part: true, count: 2 });
     // The other types as closed kind groups, A to Z, the kind-less `Type index` row last and not counted.
     expect(items[4]).toMatchObject({ part: true, count: 2 });
-    expect(items[4].items![0]).toMatchObject({ text: 'Others', kindGroup: true, collapsed: true, count: 2 });
+    expect(items[4].items![0]).toMatchObject({ text: 'Classes', kindGroup: true, collapsed: true, count: 2 });
     expect(texts(items[4].items![0].items)).toEqual(['Annotations', 'Arn', 'Type index']);
     // The nested modules and the scoped package are not Core's rows.
     const all = links(items);
@@ -190,7 +190,7 @@ describe('frameworkCoreItems', () => {
 
   test('flat: group members, then constructs, then types, with no sub-headings', () => {
     expect(texts(frameworkCoreItems(LIB_ITEMS, GROUPS, true))).toEqual([
-      'App', 'Stack', 'CfnResource', 'Duration', 'Token', 'CfnOutput', 'CfnHook', 'Annotations', 'Arn', 'Type index',
+      'App', 'Stack', 'CfnResource', 'Duration', 'Token', 'CfnHook', 'CfnOutput', 'Annotations', 'Arn', 'Type index',
     ]);
   });
 });
@@ -235,34 +235,38 @@ describe('frameworkViewTree', () => {
     expect(outside('aws-cdk-lib.aws_s3.Bucket', () => false)).toBe(true);
   });
 
-  test('two library headings over Overview, Core, Modules and the constructs rows', () => {
+  test('two library headings over Overview and Modules, Core first, and the constructs rows', () => {
     const tree = frameworkViewTree(loaded(), GROUPS, MODULES);
     expect(tree.map((node) => [node.text, node.library])).toEqual([
       ['AWS CDK Library', 'aws-cdk-lib'],
       ['Constructs library', 'constructs'],
     ]);
     const lib = tree[0].items!;
-    expect(texts(lib)).toEqual(['Overview', 'Core', 'Modules']);
+    expect(texts(lib)).toEqual(['Overview', 'Modules']);
     expect(lib[0].link).toBe(`${DOCS}aws-cdk-lib-readme`);
-    // Core counts its type rows: 3 grouped constructs, 2 grouped types, 2 other constructs, 2 other types.
-    expect(lib[1]).toMatchObject({ text: 'Core', collapsed: true, typeCount: true, count: 9 });
-    expect(lib[1].chunk).toBeUndefined();
-    expect(texts(lib[1].items)).toEqual(['App structure', 'Resources', 'Values and tools', 'Constructs', 'Types']);
-    // Modules in the data-file order, a module of its own chunk and nested ones alike; one the build lacks is skipped.
-    expect(lib[2]).toMatchObject({ text: 'Modules', part: true, count: 3 });
-    expect(lib[2].items!.map((node) => [node.text, node.label, node.subtext, node.count])).toEqual([
+    // Core is the first module row and counts its type rows: 3 grouped constructs, 2 grouped types, 2 other
+    // constructs, 2 other types.
+    const core = lib[1].items![0];
+    expect(core).toMatchObject({ text: 'Core', collapsed: true, typeCount: true, count: 9 });
+    expect(core.chunk).toBeUndefined();
+    expect(texts(core.items)).toEqual(['App structure', 'Resources', 'Values and tools', 'Constructs', 'Types']);
+    // Then the modules in the data-file order, a module of its own chunk and nested ones alike; one the build lacks
+    // is skipped. The part counts Core too.
+    expect(lib[1]).toMatchObject({ text: 'Modules', part: true, count: 4 });
+    const modules = lib[1].items!.slice(1);
+    expect(modules.map((node) => [node.text, node.label, node.subtext, node.count])).toEqual([
       ['aws-cdk-lib.triggers', 'Triggers', 'triggers', 2],
       ['aws-cdk-lib.pipelines', 'CDK Pipelines', 'pipelines', 2],
       ['aws-cdk-lib.region_info', 'Region information', 'region_info', 1],
     ]);
-    for (const module of lib[2].items!) expect(module).toMatchObject({ collapsed: true, typeCount: true });
+    for (const module of modules) expect(module).toMatchObject({ collapsed: true, typeCount: true });
     // An open module: Overview, Constructs (when it has any), Types as closed kind groups.
-    expect(texts(lib[2].items![0].items)).toEqual(['Overview', 'Constructs', 'Types']);
-    expect(texts(lib[2].items![2].items)).toEqual(['Overview', 'Types']);
+    expect(texts(modules[0].items)).toEqual(['Overview', 'Constructs', 'Types']);
+    expect(texts(modules[2].items)).toEqual(['Overview', 'Types']);
     // The constructs library: the same three parts under its heading.
     const constructs = tree[1].items!;
     expect(texts(constructs)).toEqual(['Overview', 'Constructs', 'Types']);
-    expect(texts(constructs[2].items)).toEqual(['Mixins', 'Others']);
+    expect(texts(constructs[2].items)).toEqual(['Interfaces', 'Classes']);
   });
 
   test('every Framework page except the scoped packages is a row, once', () => {
@@ -279,14 +283,14 @@ describe('frameworkViewTree', () => {
   test('a module row whose own chunk is not here yet names it and shows no count', () => {
     const tree = frameworkViewTree(withChunk(SKELETON, 'lib', LIB_ITEMS), GROUPS, MODULES);
     const lib = tree[0].items!;
-    expect(lib[1]).toMatchObject({ text: 'Core', count: 9 });
-    expect(lib[1].chunk).toBeUndefined();
-    const triggers = lib[2].items![0];
+    expect(lib[1].items![0]).toMatchObject({ text: 'Core', count: 9 });
+    expect(lib[1].items![0].chunk).toBeUndefined();
+    const triggers = lib[1].items![1];
     expect(triggers).toMatchObject({ text: 'aws-cdk-lib.triggers', label: 'Triggers', chunk: 'triggers' });
     expect(triggers.count).toBeUndefined();
     expect(triggers.items).toBeUndefined();
     // A nested module comes with the main chunk and never names one.
-    expect(lib[2].items![1].chunk).toBeUndefined();
+    expect(lib[1].items![2].chunk).toBeUndefined();
     expect(tree[1]).toMatchObject({ text: 'Constructs library', chunk: 'constructs' });
     expect(tree[1].items).toBeUndefined();
   });
@@ -350,7 +354,7 @@ describe('frameworkViewTree', () => {
     expect(frameworkViewTree(tree, GROUPS, MODULES)).toBe(first);
     const fewer = frameworkViewTree(tree, GROUPS, MODULES.slice(0, 1));
     expect(fewer).not.toBe(first);
-    expect(texts(fewer[0].items![2].items)).toEqual(['aws-cdk-lib.triggers']);
+    expect(texts(fewer[0].items![1].items)).toEqual(['Core', 'aws-cdk-lib.triggers']);
     expect(frameworkViewTree(withChunk(tree, 'lib', [...LIB_ITEMS]), GROUPS, MODULES)).not.toBe(first);
   });
 

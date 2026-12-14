@@ -136,6 +136,8 @@ describe('overview pages and the Packages view', () => {
       // No row of the Modules part is named with a dot; a dotted module is a row under its first segment.
       expect(top.filter((row) => row.text.includes('.'))).toEqual([]);
       for (const row of top) {
+        // The main library's `Core` row is the package's own module, which its heading already stands for.
+        if (id === 'aws-cdk-lib' && row.text === 'Core') continue;
         const under = maybe(row.items, 'Modules')?.items ?? [];
         for (const child of under) {
           expect(child.moduleName).toBe(`${row.text}.${child.text}`);

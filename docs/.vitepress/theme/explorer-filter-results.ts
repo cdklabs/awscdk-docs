@@ -154,6 +154,8 @@ function groupRank(
  * elsewhere a row matches when its name holds every word. Rows rank not deprecated first, then the exact name, then
  * names that start with the first name word, then the rest, each part A to Z. Groups rank by a group word that is
  * their whole name, then by one that is their first part, then by holding an exact name, then the rest, A to Z.
+ * The list views (`rankedListView`) re-sort each group's rows in level order (`levelRank`), deprecated rows last, so
+ * there this row rank decides only which rows match, not the order they show in.
  */
 export function rankResults<R extends ResultRow>(
   text: string,

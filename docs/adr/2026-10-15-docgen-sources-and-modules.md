@@ -130,7 +130,9 @@ Two coexisting rules classify a type as a mixin:
   the `IMixin` marker (directly or transitively) and that is implemented by at
   least one class (directly, through interface inheritance, or along a class's
   base-class chain). `MixinIndex` maps such an interface to its implementing
-  classes, which the mixin page renders as its "Implemented by" row.
+  classes, which the mixin page renders as its "Implemented by" row. (*Superseded — see
+  [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md): the `IMixin`
+  marker itself is not a mixin; it renders as an interface.*)
 - **Class rule.** A class whose base-class chain reaches a type carrying the
   marker. Starting at the base, not the class itself, excludes the abstract
   `aws-cdk-lib.Mixin` base (the mechanism, not a mixin a user applies) and makes
