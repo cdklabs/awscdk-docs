@@ -850,8 +850,6 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false,
         count: typeIds.filter((typeId) => typeId.startsWith(`${id}.`)).length,
       };
     });
-  // The known kinds in their fixed order, then any kind group the generator adds later, in tree order, so no
-  // row is ever dropped.
   const constructs = byLevelThenText(rows.constructs);
   if (flat) {
     const kinds = kindGroupNodes(rows.kinds);
@@ -860,6 +858,8 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false,
   const resources = items.filter((node) => !isLeaf(node) && !node.kindGroup && node.text !== GENERAL_GROUP);
   const general = items.find((node) => node.text === GENERAL_GROUP && !isLeaf(node) && !node.kindGroup);
   const grouped = byResource && resources.length > 0;
+  // The known kinds in their fixed order, then any kind group the generator adds later, in tree order, so no
+  // row is ever dropped.
   const kinds = kindGroupNodes(grouped ? serviceRows(general ? [general] : []).kinds : rows.kinds);
   const parts: ApiSidebarNode[] = [];
   if (modules.length > 0) parts.push({ text: 'Modules', part: true, items: modules });

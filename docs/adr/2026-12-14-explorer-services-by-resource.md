@@ -42,7 +42,7 @@ its types in one `Types` part, so `Bucket` and `CfnBucket` sat four rows apart a
   list and in the count.
 - **One resource.** A service whose generated tree has no resource groups lists its constructs directly, as before, and
   its `Types` part holds all its types.
-- **Unchanged.** `Overview`, `Modules`, the counts on service rows, the filter settings and the filter with its flat
+- **Unchanged.** `Overview`, `Modules`, the counts on service rows, the filter settings' options and defaults, and the filter with its flat
   result lists. The fold is built in `serviceViewItems` from the generated groups; the generated tree and the
   preview-off sidebar are untouched.
 - **Type rows in a fold** start at the row's own left edge, as in the `Types` part; only construct rows keep the
@@ -50,8 +50,8 @@ its types in one `Types` part, so `Bucket` and `CfnBucket` sat four rows apart a
 
 ## Consequences
 
-- Stored folds keyed `S3` › `Types` › `<kind>` for a type that now sits in a resource no longer match a group and are
-  pruned with other dead keys once the service is loaded.
+- Stored folds keyed `S3` › `Types` › `<kind>` for a kind the `Types` part no longer has, once its resource types move
+  into folds, no longer match a group and are pruned with other dead keys once the service is loaded.
 - A resource fold adds one row per resource (14 in `S3`, 38 in `ECS`), so a closed service list is longer than the flat
   one, in exchange for the types sitting next to their constructs.
 - Two nested types that share a short label are qualified only when they sit in one kind group, which is now one

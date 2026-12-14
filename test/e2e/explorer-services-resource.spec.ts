@@ -70,7 +70,10 @@ test('a type page opens its resource fold and its kind group; the Types part hol
   await expect(queue).toHaveAttribute('aria-expanded', 'true');
   const structs = queue.locator('xpath=..').getByRole('button', { name: /^Structs, \d+ types$/ });
   await expect(structs).toHaveAttribute('aria-expanded', 'true');
-  await expect(sqs.getByRole('link', { name: 'QueueProps', exact: true })).toHaveAttribute('aria-current', 'page');
+  const current = sqs.getByRole('link', { name: 'QueueProps', exact: true });
+  await expect(current).toHaveAttribute('aria-current', 'page');
+  // A type row in a fold's kind group starts at the row's own left edge, with no level tag's space.
+  await expect(current.locator('.api-sidebar-name')).toHaveCSS('margin-left', '0px');
   // The types of the General group stay in the Types part, in their own closed kind groups, apart from the fold's.
   const types = part(sqs, 'Types');
   expect(await painted(types.locator('[data-kind-group] > .api-sidebar-group'))).toEqual(['Enums', 'Structs']);
