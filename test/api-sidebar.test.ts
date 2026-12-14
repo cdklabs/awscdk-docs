@@ -847,6 +847,19 @@ describe('Services view', () => {
     expect(l2.items![1].items!.map((n) => [n.text, n.count])).toEqual([['Mixins', 1]]);
   });
 
+  test('a fold left with only the current page keeps it and counts no construct', () => {
+    const items: ApiSidebarNode[] = [
+      { text: 'Bucket', collapsed: true, items: [represents(type('Bucket', 'aws-cdk-lib.aws_s3.Bucket', 'construct', 'L2'), 'AWS::S3::Bucket')] },
+      { text: 'Bare', collapsed: true, items: [represents(type('CfnBare', 'aws-cdk-lib.aws_s3.CfnBare', 'cfn-resource', 'L1'), 'AWS::S3::Bare')] },
+    ];
+    const s3Service: ApiSidebarNode = { text: 'S3', collapsed: true, items: serviceViewItems(items, false, true) };
+    const settings = { ...DEFAULT_FILTER_SETTINGS, constructs: 'l2' as const };
+    const constructs = withFilterSettings([s3Service], settings, 'v2/docs/aws-cdk-lib.aws_s3.CfnBare', '/')[0].items![0];
+    const bare = constructs.items!.find((n) => n.text === 'Bare')!;
+    expect([bare.count, bare.typeCount, bare.items![0].filteredOut]).toEqual([0, undefined, true]);
+    expect(constructs.count).toBe(1);
+  });
+
   test('a deprecated construct stays ahead of the kind groups of its fold', () => {
     const thing = 'AWS::X::Thing';
     const items: ApiSidebarNode[] = [
