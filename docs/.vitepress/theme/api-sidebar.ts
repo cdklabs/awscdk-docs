@@ -1739,7 +1739,11 @@ export function withFilterSettings(
       result = node.facts !== undefined ? { ...node, count: factCount(node.facts) } : node;
     } else {
       const inner = node.kindGroup ? node.text : kindGroup;
-      const items = deprecatedLast(node.items.flatMap((child) => visit(child, inner) ?? []));
+      const visited = node.items.flatMap((child) => visit(child, inner) ?? []);
+      // A fold's deprecated constructs stay ahead of its kind groups.
+      const items = node.resource
+        ? [...deprecatedLast(visited.filter(isLeaf)), ...visited.filter((child) => !isLeaf(child))]
+        : deprecatedLast(visited);
       const empty = node.kindGroup ? shownTypeRows(items) === 0 && !items.some((row) => row.filteredOut) : items.length === 0;
       if ((node.kindGroup || node.part || node.resource) && empty) {
         result = undefined;

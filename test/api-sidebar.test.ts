@@ -738,6 +738,24 @@ describe('Services view', () => {
     expect(l2.items![1].items!.map((n) => [n.text, n.count])).toEqual([['Mixins', 1]]);
   });
 
+  test('a deprecated construct stays ahead of the kind groups of its resource fold', () => {
+    const items: ApiSidebarNode[] = [
+      {
+        text: 'Thing',
+        collapsed: true,
+        items: [
+          { ...type('OldThing', 'aws-cdk-lib.aws_x.OldThing', 'construct', 'L2'), stability: 'deprecated' },
+          type('Thing', 'aws-cdk-lib.aws_x.Thing', 'construct', 'L2'),
+          kindGroup('Mixins', [type('ThingMixin', 'aws-cdk-lib.aws_x.mixins.ThingMixin', 'mixin')]),
+        ],
+      },
+      { text: 'Other', collapsed: true, items: [type('Other', 'aws-cdk-lib.aws_x.Other', 'construct', 'L2')] },
+    ];
+    const tree: ApiSidebarNode = { text: 'X', collapsed: true, items: serviceViewItems(items, false, true) };
+    const fold = withFilterSettings([tree], { ...DEFAULT_FILTER_SETTINGS, deprecated: true }, 'v2/docs/none', '/')[0].items![0].items!.find((n) => n.text === 'Thing')!;
+    expect(fold.items!.map((n) => n.text)).toEqual(['Thing', 'OldThing', 'Mixins']);
+  });
+
   test('two nested types sharing a short label show their owner-qualified text in a merged kind group', () => {
     const items: ApiSidebarNode[] = [
       {
