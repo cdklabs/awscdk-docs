@@ -601,8 +601,7 @@
   }
 }
 
-/* Mobile keeps the version in the top row, ahead of search, on a 44px touch
- * target. */
+/* Mobile keeps the version in the top row, ahead of search. */
 @media (max-width: 767px) {
   .VPNavBar .content-body > .version-badge {
     order: -1;
@@ -614,9 +613,10 @@
 }
 
 /* --- Touch targets below 960px --- */
-/* Under the desktop tier the bar is used on tablets and phones, so every
- * control in the bar, the Settings dropdown (768-959px) and the hamburger
- * menu (below 768px) is at least 44x44px (WCAG 2.5.5). The search trigger
+/* Under the desktop tier the bar is used on tablets and phones. The bar's
+ * controls are at least 44px wide, and the Settings dropdown (768-959px) is at
+ * least 44px high. The heights in the bar and the menu's pickers (32px) are set in
+ * responsive.css (WCAG 2.5.8). The search trigger
  * grows from the plugin's 40px; the version and the gear from 40px and 32px;
  * the logo link gets a floor; the picker segments (theme, navigation and Explorer preview) grow from 24px, their tracks
  * follow, and the menu's theme picker wraps instead of overflowing a 320px
@@ -644,9 +644,6 @@
     justify-content: center;
   }
 
-  .VPNavScreen .ThemePicker .theme-picker-option,
-  .VPNavScreen .NavStylePicker .nav-style-option,
-  .VPNavScreen .ExplorerPreviewPicker .explorer-preview-option,
   .VPNavBar .SettingsMenu .theme-picker-option,
   .VPNavBar .SettingsMenu .nav-style-option,
   .VPNavBar .SettingsMenu .explorer-preview-option {
@@ -661,6 +658,13 @@
   .VPNavBar .SettingsMenu .nav-style-group,
   .VPNavBar .SettingsMenu .explorer-preview-group {
     height: auto;
+  }
+
+  .VPNavScreen .ThemePicker .theme-picker-option,
+  .VPNavScreen .NavStylePicker .nav-style-option,
+  .VPNavScreen .ExplorerPreviewPicker .explorer-preview-option {
+    min-width: 32px;
+    min-height: 32px;
   }
 
   .VPNavScreen .container .ThemePicker {
@@ -741,7 +745,7 @@
 
   .VPNavScreen .language-toggle .language-option {
     justify-content: center;
-    min-height: 48px;
+    min-height: 40px;
     padding: 0 16px;
     border: 0;
     border-radius: 0;
