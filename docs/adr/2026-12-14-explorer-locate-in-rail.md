@@ -48,8 +48,9 @@ With the list column collapsed to the rail there was no Locate either.
 
 - A reader who filters can reach the current page's row in one press.
 - The rail is 48px taller. Below the heights above it scrolls, as it did before.
-- From 960px the bottom group holds two buttons, and the drawer's holds two as well. In the Services, Framework and
-  Packages views Tab runs from the last view to Locate, then to the collapse toggle (from 960px) or Close Explorer (below it), then the filter.
+- In the Services, Framework and Packages views the bottom group holds two buttons at every width; in Favorites and
+  Related it holds one, as before. In those three views Tab runs from the last view to Locate, then to the collapse
+  toggle (from 960px) or Close Explorer (below it), then the filter.
 - A reader with the preview off still has the row, and still loses it while filtering.
 
 ## Alternatives considered

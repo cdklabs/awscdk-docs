@@ -189,9 +189,11 @@ function onButtonBlur(event: FocusEvent): void {
 // list column collapsed to the rail is opened, so there is a row to reveal. The press waits one tick for the list to
 // render before it asks the sidebar to locate.
 async function onLocate(): Promise<void> {
-  // A hover still waiting would open the tooltip over the list a moment later, and an open one would stay.
+  // A hover still waiting would open the tooltip over the list a moment later, and an open hover one would stay. A
+  // focus tooltip closes on blur once the sidebar focuses the row, and keeps the button named if it does not.
   clearTimeout(tipTimer);
-  if (locateButton.value) hideTip(tipOf(locateButton.value));
+  const tip = locateButton.value ? tipOf(locateButton.value) : null;
+  if (tip?.classList.contains("hover")) hideTip(tip);
   // A query under the minimum length filters nothing but still sits in the input, so it is emptied as well.
   const emptied = sidebarFilterQuery.value !== "";
   const opened = !narrowQuery?.matches && explorerCollapsed.value === "on";

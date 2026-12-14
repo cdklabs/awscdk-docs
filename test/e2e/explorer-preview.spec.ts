@@ -911,6 +911,10 @@ test.describe('explorer preview collapse toggle', () => {
     await expect(page.locator('.explorer-view-name')).toHaveText('Framework');
     expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
+    // Locate in the drawer does not overwrite the desktop choice either.
+    await rail(page).getByRole('button', { name: 'Locate current page' }).click();
+    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
   });
 
   for (const width of [960, 1024, 1279]) {
