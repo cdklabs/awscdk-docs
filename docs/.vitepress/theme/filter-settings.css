@@ -314,7 +314,8 @@
 
 @media (max-width: 959px) {
   /* A 44px touch area around the 40px button: `inset` counts from the padding box, 1px inside each border. The
-     button paints above the line under the filter row, so the area's lower edge is not covered by it. */
+     button paints above the line under the filter row, so neither its lower edge nor that line's touch areas,
+     which reach 12px up into this row, cover it. */
   .filter-settings-button {
     z-index: 1;
   }
@@ -402,7 +403,7 @@
   text-decoration: line-through;
 }
 
-/* The status line under the filter box while a list view filters: `N matches` and `M hidden by filter settings`. */
+/* The list views' filter status line: `N matches`, `M hidden by settings` and `Show all`. */
 .filter-status-line {
   display: flex;
   flex-wrap: wrap;
@@ -446,6 +447,14 @@
   border-radius: 2px;
 }
 
+/* The Related view's line with its two buttons lays them out like the status line: 12px apart. */
+.related-line:has(.filter-status-show-all) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+}
+
 /* The end line after the last group: more results in Packages. */
 .filter-end-line {
   margin-top: 8px;
@@ -455,7 +464,13 @@
 }
 
 @media (max-width: 959px) {
-  /* 44px touch areas around the two text buttons. */
+  /* When the two buttons of a line wrap, 24px between the rows keeps each touch area off the other button. */
+  .filter-status-line,
+  .related-line:has(.filter-status-show-all) {
+    row-gap: 24px;
+  }
+
+  /* 44px touch areas around the status line's and end line's text buttons. */
   .filter-status-hidden::before,
   .filter-end-line-button::before {
     content: "";

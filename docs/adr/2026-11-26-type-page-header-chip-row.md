@@ -103,7 +103,7 @@ rather than growing to the 44px touch floor: three 44px controls with a 2px
 edge and a bold label outweighed the title above them. The edge thins to 1.5px
 and the label to 600, and each pill reaches 44px tall through a transparent
 overlay outside its painted box, the way the linking stability chip does. The
-overlay adds height only: Copy Markdown keeps its own width floor, and ▾ and the
+overlay adds height only: Copy Markdown keeps its own width floor, and its options button and the
 star stay 32px wide, above the 24px minimum target size but below a 44×44 box,
 with the 8px row gap keeping the areas apart. *Later: every page with the page
 frame has this row, a page with no chips such as the `/v2/` landing page

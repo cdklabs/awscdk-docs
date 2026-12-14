@@ -696,7 +696,7 @@ onBeforeUnmount(() => {
       @click="onToggle"
       @focusout="moduleLoadedNote = ''"
     >
-      <span class="api-sidebar-caret" :class="{ open }" aria-hidden="true">›</span>
+      <span class="api-sidebar-caret" :class="{ open }" aria-hidden="true"></span>
       <!-- The row's name and count are flex items, which the name computation separates with a space, so the
            hidden comma ends the name span and the hidden noun ends the count: `S3, 16 constructs`. A Framework
            module row's second line (its module id) is a block inside the name span, so the button stays one flex

@@ -141,6 +141,7 @@ describe('the Related view tree', () => {
     const view = relatedViewTree(CFN, settings({ constructs: 'l2' }));
     expect(outline(view.nodes)).toEqual([['Type hierarchy (1)', ['Extends (1)']]]);
     expect(view.hidden).toBe(1960);
+    expect([...view.hiddenFacts].sort()).toEqual(['csn', 'ldn', 'lsn']);
   });
 
   test('a too-many line is content, so the settings hide all only when it is gone too', () => {
