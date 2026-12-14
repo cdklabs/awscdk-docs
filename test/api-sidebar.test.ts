@@ -838,10 +838,12 @@ describe('Services view', () => {
     const kept = shown('all');
     expect(kept.count).toBe(5);
     expect(kept.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 2], ['Bare', 1], ['Lonely', 1], ['Asset', undefined]]);
-    // Hiding the L1s leaves a resource that holds types as a fold of zero constructs, and drops one with nothing left.
+    // Hiding the L1s leaves a resource that holds types as a fold counting its types, and drops one with nothing left.
     const l2 = shown('l2');
     expect(l2.count).toBe(2);
-    expect(l2.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 1], ['Lonely', 0], ['Asset', undefined]]);
+    expect(l2.items!.map((n) => [n.text, n.count, n.typeCount])).toEqual([
+      ['Bucket', 1, undefined], ['Lonely', 1, true], ['Asset', undefined, undefined],
+    ]);
     expect(l2.items![1].items!.map((n) => [n.text, n.count])).toEqual([['Mixins', 1]]);
   });
 

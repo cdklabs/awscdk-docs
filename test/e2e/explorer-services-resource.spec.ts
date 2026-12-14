@@ -211,4 +211,13 @@ test('ECS folds every construct of the Service resource, its abstract base inclu
   // The abstract base and the L1 join the fold, whatever else a release adds; the count is the constructs listed.
   expect(names).toEqual(expect.arrayContaining(['BaseService', 'CfnService']));
   expect(names.length).toBe(await countOf(fold));
+  // A tagged plain row (an L3 pattern) starts its tag where a construct's tag inside a fold does.
+  const tagged = constructs
+    .locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-link')
+    .filter({ has: page.locator('.api-sidebar-level') })
+    .first();
+  await expect(tagged).toBeVisible();
+  const inFold = fold.locator('xpath=..').getByRole('link').first();
+  expect((await tagged.locator('.api-sidebar-name').boundingBox())!.x)
+    .toBeCloseTo((await inFold.locator('.api-sidebar-name').boundingBox())!.x, 0);
 });

@@ -235,6 +235,19 @@ describe('class subclasses', () => {
       expect(representedResource(type('aws-cdk-lib.QueueBase'), index)).toBe('AWS::SQS::Queue');
     });
 
+    test('a base with a concrete subclass that represents no resource represents nothing', () => {
+      const index = lib([
+        cfn('CfnA', 'AWS::X::A'),
+        resource('Base', { abstract: true }),
+        klass('A', 'aws-cdk-lib.Base', {}, 'aws-cdk-lib'),
+        klass('Plain', 'aws-cdk-lib.Base', {}, 'aws-cdk-lib'),
+      ]);
+      const type = (fqn: string) => index.get(fqn)!.type as spec.ClassType;
+      expect(representedResource(type('aws-cdk-lib.A'), index)).toBe('AWS::X::A');
+      expect(representedResource(type('aws-cdk-lib.Plain'), index)).toBeUndefined();
+      expect(representedResource(type('aws-cdk-lib.Base'), index)).toBeUndefined();
+    });
+
     test('a base whose subclasses represent two resources, or none, represents nothing', () => {
       const index = lib([
         cfn('CfnA', 'AWS::X::A'),

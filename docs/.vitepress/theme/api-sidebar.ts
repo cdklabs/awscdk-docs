@@ -136,8 +136,9 @@ export interface ApiSidebarNode {
    * A number shown at the row's right edge. On a closed Services row, the construct rows its skeleton `facts`
    * count (`src/sidebar-rows.ts`); on the rows the list views derive (`servicesViewTree`, `frameworkViewTree`,
    * `packagesViewTree`), the row count of a part and of a kind group, a module row's type count, a Framework fold
-   * row's (`Core`, a module) type rows, and the construct and type rows of a package heading or a package's module
-   * row. Absent everywhere else.
+   * row's (`Core`, a module) type rows, the construct and type rows of a package heading or a package's module row,
+   * and a Services resource fold's construct rows. The Services `Constructs` part counts constructs, those inside its
+   * folds included, not its fold rows. Absent everywhere else.
    */
   readonly count?: number;
   /**
@@ -1759,11 +1760,12 @@ const settingsCache = new WeakMap<ApiSidebarNode, Map<string, ApiSidebarNode | n
  * A list view's tree (Services, Framework, Packages) as the filter settings show it. A construct or type row the
  * settings hide goes, except the row of the current page, which stays tagged `filteredOut`. A kind group with no
  * type row left goes, and so does a part or a Services view resource fold with no row left; a service, module or
- * heading always stays. A resource fold counts the construct rows it still shows, so it can read `0 constructs` over
- * its type kind groups. Counts
- * follow: a row with `facts` (a closed or open service, a Packages module row and heading) sums the facts the
- * settings keep, so a closed row and its open list agree with no chunk loaded; a kind group, a part and a Framework
- * fold row count the rows they still show. Deprecated rows sort after the other rows of their list; in a resource
+ * heading always stays. Counts follow: a row with `facts` (a closed or open service, a Packages module row and
+ * heading) sums the facts the settings keep, so a closed row and its open list agree with no chunk loaded; a kind
+ * group, a part and a Framework fold row count the rows they still show, the Services `Constructs` part adding each
+ * fold's construct count and 1 for each other row. A resource fold counts the construct rows it still shows; one
+ * with none left but types counts its type rows instead (`typeCount`), so it reads `QueueInlinePolicy, 1 type`.
+ * Deprecated rows sort after the other rows of their list; in a resource
  * fold, its construct rows (deprecated last) stay ahead of its kind groups.
  */
 export function withFilterSettings(
@@ -1810,14 +1812,21 @@ export function withFilterSettings(
         if (node.facts !== undefined) count = factCount(node.facts);
         else if (node.kindGroup) count = shownTypeRows(items);
         else if (node.part) {
-          // A kind group or fold adds its own count; any other row adds one unless it is only the kept current page.
-          count = items.reduce(
-            (sum, child) => sum + (child.kindGroup || child.resourceFold ? (child.count ?? 0) : child.filteredOut ? 0 : 1),
-            0,
-          );
-        } else if (node.resourceFold) count = items.filter((child) => isLeaf(child) && !child.filteredOut).length;
-        else if (node.typeCount && count !== undefined) count = shownTypeRows(items);
-        result = { ...node, items, ...(count !== undefined ? { count } : {}) };
+          // A kind group or fold adds its own count (a fold counting types adds none); any other row adds one unless
+          // it is only the kept current page.
+          const rowsOf = (child: ApiSidebarNode): number => {
+            if (child.resourceFold) return child.typeCount ? 0 : (child.count ?? 0);
+            if (child.kindGroup) return child.count ?? 0;
+            return child.filteredOut ? 0 : 1;
+          };
+          count = items.reduce((sum, child) => sum + rowsOf(child), 0);
+        } else if (node.resourceFold) {
+          count = items.filter((child) => isLeaf(child) && !child.filteredOut).length;
+          if (count === 0) {
+            result = { ...node, items, count: shownTypeRows(items), typeCount: true };
+          }
+        } else if (node.typeCount && count !== undefined) count = shownTypeRows(items);
+        result ??= { ...node, items, ...(count !== undefined ? { count } : {}) };
       }
     }
     if (fresh) return result;

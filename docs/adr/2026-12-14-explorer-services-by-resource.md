@@ -49,8 +49,9 @@ head a group of their own, and a group keyed by resource type is headed by an L2
 - **Counts and names.** A fold counts its constructs and reads `Bucket, 3 constructs`. A resource with one construct is
   a fold too. The `Constructs` part still counts every construct of the service, so it equals the count on the closed
   service row. Under the filter settings a fold counts the construct rows it still shows and goes only when no row at
-  all is left, so with the constructs setting hiding L1s an L1-only resource stays as `<name>, 0 constructs` over its
-  type kind groups.
+  all is left. A fold whose constructs are all hidden but that still holds types counts its type rows instead, so with
+  the constructs setting hiding L1s an L1-only resource reads `QueueInlinePolicy, 1 type` over its kind groups; the
+  `Constructs` part does not add those types to its count.
 - **Pinning.** A fold's heading pins under the header while its rows scroll, as a resource group does in the
   preview-off tree, and covers the service row while it is pinned.
 - **Open state.** Folds start closed. Ancestors of the current page open as for any group: the fold that holds the page,
