@@ -775,14 +775,15 @@ function kindGroupNodes(generated: ReadonlyMap<string, readonly ApiSidebarNode[]
 /** The generated tree's group of the types that belong to no resource. */
 const GENERAL_GROUP = 'General';
 
-/** A resource group of the generated tree as a closed fold row: its constructs in level order, then its type kind groups. */
+/**
+ * A resource group of the generated tree as a closed fold row: its constructs in level order, then its type kind
+ * groups.
+ */
 function resourceFold(group: ApiSidebarNode): ApiSidebarNode {
   const rows = serviceRows([group]);
   const constructs = byLevelThenText(rows.constructs);
   return {
     text: group.text,
-    ...(group.label !== undefined ? { label: group.label } : {}),
-    ...(group.labels ? { labels: group.labels } : {}),
     resource: true,
     collapsed: true,
     count: constructs.length,
@@ -1700,7 +1701,9 @@ const settingsCache = new WeakMap<ApiSidebarNode, Map<string, ApiSidebarNode | n
 /**
  * A list view's tree (Services, Framework, Packages) as the filter settings show it. A construct or type row the
  * settings hide goes, except the row of the current page, which stays tagged `filteredOut`. A kind group with no
- * type row left goes, and so does a part with no row left; a service, module or heading always stays. Counts
+ * type row left goes, and so does a part or a Services view resource fold with no row left; a service, module or
+ * heading always stays. A resource fold counts the construct rows it still shows, so it can read `0 constructs` over
+ * its type kind groups. Counts
  * follow: a row with `facts` (a closed or open service, a Packages module row and heading) sums the facts the
  * settings keep, so a closed row and its open list agree with no chunk loaded; a kind group, a part and a Framework
  * fold row count the rows they still show. Deprecated rows sort after the other rows of their list.
@@ -1738,9 +1741,7 @@ export function withFilterSettings(
       const inner = node.kindGroup ? node.text : kindGroup;
       const items = deprecatedLast(node.items.flatMap((child) => visit(child, inner) ?? []));
       const empty = node.kindGroup ? shownTypeRows(items) === 0 && !items.some((row) => row.filteredOut) : items.length === 0;
-      // A resource fold with no construct left goes too, unless it holds the current page.
-      const noConstructs = node.resource && !fresh && !items.some(isLeaf);
-      if ((node.kindGroup || node.part || node.resource) && (empty || noConstructs)) {
+      if ((node.kindGroup || node.part || node.resource) && empty) {
         result = undefined;
       } else {
         let count = node.count;

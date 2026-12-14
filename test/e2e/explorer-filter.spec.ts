@@ -184,6 +184,9 @@ test.describe('what the Filter settings show', () => {
     await button(page).click();
     await radio(/^Show only L2s/).check();
     await expect(row('CfnQueueInlinePolicy')).toHaveCount(0);
+    // The L1-only resource keeps its types as a fold of no constructs.
+    await expect(services.getByRole('button', { name: 'QueueInlinePolicy, 0 constructs' })).toBeVisible();
+    await expect(services.getByRole('button', { name: /^Mixins, 1 type$/ }).last()).toBeVisible();
     const closedL2 = await countOf(sns);
     await radio(/^Show L2s and L1s with no L2/).check();
     await expect(button(page)).toHaveAccessibleName('Filter settings, 1 changed');

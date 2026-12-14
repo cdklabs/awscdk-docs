@@ -22,7 +22,7 @@ its types in one `Types` part, so `Bucket` and `CfnBucket` sat four rows apart a
 - **Resource folds.** In an open service with several resources, the `Constructs` part lists one fold row per resource
   instead of the flat list. The resource of a row is the grouping the generated sidebar already carries: the group it
   sits in under its service in the preview-off tree. The fold's name is that group's name (`Bucket` for
-  `AWS::S3::Bucket`), and the group's labels travel with it. A resource with one construct is a fold row too, so every
+  `AWS::S3::Bucket`), which docgen keeps language-neutral. A resource with one construct is a fold row too, so every
   resource reads the same.
 - **Inside a fold.** First the resource's constructs in level order (L3, L2, L1, then rows without a level, A to Z in
   each), then its types as closed kind groups in the order the `Types` part uses. A kind group the resource has no
@@ -31,7 +31,8 @@ its types in one `Types` part, so `Bucket` and `CfnBucket` sat four rows apart a
   L1, then none), A to Z inside each.
 - **Counts and names.** A fold counts its constructs and reads `Bucket, 2 constructs`. The `Constructs` part still
   counts every construct of the service, so it equals the count on the closed service row. Under the filter settings a
-  fold counts the construct rows it still shows and goes when no row is left.
+  fold counts the construct rows it still shows and goes only when no row at all is left, so with the constructs
+  setting hiding L1s an L1-only resource stays as `<name>, 0 constructs` over its type kind groups.
 - **Open state.** Folds start closed. Ancestors of the current page open as for any group: the resource that holds the
   page, and inside it the kind group that holds a type page. The reader's folds are remembered with the other fold
   rows, under keys that nest the fold under the part (`S3` › `Constructs` › `Bucket` › `Mixins`).

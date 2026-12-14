@@ -709,34 +709,33 @@ describe('Services view', () => {
   });
 
   test('the filter settings count a resource fold by its constructs shown and drop a fold with no row left', () => {
-    const covered = (text: string, id: string): ApiSidebarNode => ({ ...type(text, id, 'cfn-resource', 'L1'), covered: true });
     const items: ApiSidebarNode[] = [
       {
         text: 'Bucket',
         collapsed: true,
-        items: [type('Bucket', 'aws-cdk-lib.aws_s3.Bucket', 'construct', 'L2'), covered('CfnBucket', 'aws-cdk-lib.aws_s3.CfnBucket')],
+        items: [type('Bucket', 'aws-cdk-lib.aws_s3.Bucket', 'construct', 'L2'), type('CfnBucket', 'aws-cdk-lib.aws_s3.CfnBucket', 'cfn-resource', 'L1')],
       },
       {
-        text: 'Gone',
+        text: 'Lonely',
         collapsed: true,
         items: [
-          covered('CfnGone', 'aws-cdk-lib.aws_s3.CfnGone'),
-          kindGroup('Mixins', [type('CfnGoneMixin', 'aws-cdk-lib.aws_s3.mixins.CfnGoneMixin', 'mixin')]),
+          type('CfnLonely', 'aws-cdk-lib.aws_s3.CfnLonely', 'cfn-resource', 'L1'),
+          kindGroup('Mixins', [type('CfnLonelyMixin', 'aws-cdk-lib.aws_s3.mixins.CfnLonelyMixin', 'mixin')]),
         ],
       },
+      { text: 'Bare', collapsed: true, items: [type('CfnBare', 'aws-cdk-lib.aws_s3.CfnBare', 'cfn-resource', 'L1')] },
     ];
     const s3Service: ApiSidebarNode = { text: 'S3', collapsed: true, items: serviceViewItems(items, false, true) };
-    const shown = (constructs: 'all' | 'l2-or-uncovered-l1', activePath = 'v2/docs/none') =>
-      withFilterSettings([s3Service], { ...DEFAULT_FILTER_SETTINGS, constructs }, activePath, '/')[0].items![0];
+    const shown = (constructs: 'all' | 'l2') =>
+      withFilterSettings([s3Service], { ...DEFAULT_FILTER_SETTINGS, constructs }, 'v2/docs/none', '/')[0].items![0];
     const kept = shown('all');
-    expect(kept.count).toBe(3);
-    expect(kept.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 2], ['Gone', 1]]);
-    const hidden = shown('l2-or-uncovered-l1');
-    expect(hidden.count).toBe(1);
-    expect(hidden.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 1]]);
-    // A fold whose constructs are all hidden stays when it holds the current page.
-    const onType = shown('l2-or-uncovered-l1', 'v2/docs/aws-cdk-lib.aws_s3.mixins.CfnGoneMixin');
-    expect(onType.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 1], ['Gone', 0]]);
+    expect(kept.count).toBe(4);
+    expect(kept.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 2], ['Bare', 1], ['Lonely', 1]]);
+    // Hiding the L1s leaves a resource that holds types as a fold of zero constructs, and drops one with nothing left.
+    const l2 = shown('l2');
+    expect(l2.count).toBe(1);
+    expect(l2.items!.map((n) => [n.text, n.count])).toEqual([['Bucket', 1], ['Lonely', 0]]);
+    expect(l2.items![1].items!.map((n) => [n.text, n.count])).toEqual([['Mixins', 1]]);
   });
 
   test('two nested types sharing a short label show their owner-qualified text in a merged kind group', () => {
