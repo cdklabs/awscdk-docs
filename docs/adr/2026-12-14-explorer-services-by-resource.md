@@ -26,7 +26,8 @@ head a group of their own, and a group keyed by resource type is headed by an L2
 - **Folds for CloudFormation resources.** In an open service, the `Constructs` part lists a fold row for each
   CloudFormation resource type that an L1 `Cfn*` class of the service represents, and a plain construct row for every
   other construct. The fold's name is the type's name: `Bucket` for `AWS::S3::Bucket`, `Service` for
-  `AWS::ECS::Service`.
+  `AWS::ECS::Service`. When two resources of the service end in the same name, each fold is named by its type without
+  the `AWS::` prefix (`KinesisAnalytics::Application`, `KinesisAnalyticsV2::Application`), so each has its own key.
 - **What a construct represents.** Docgen writes `resource` on a construct leaf of the chunks: the resource type of an
   L1 or an L2 (the one the type page's CloudFormation row shows), or, for an abstract base class with none, the one
   resource every concrete construct subclass represents (`representedResource` in `src/docgen/subclasses.ts`:

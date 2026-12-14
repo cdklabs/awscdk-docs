@@ -822,11 +822,17 @@ function resourceFolds(groups: readonly ApiSidebarNode[]): ResourceFolds {
     }
     mergeKinds(home && group.text !== GENERAL_GROUP ? folds.get(home)!.kinds : kinds, rows.kinds);
   }
-  // shortcut: two resource types of one service that end in the same name would share a fold key; none do today.
+  // A fold is named by the resource type's last segment, or by the type without its `AWS::` prefix when another
+  // resource of the service ends in the same name (`KinesisAnalyticsV2::Application`), so every fold has its own key.
+  const lastSegment = (resource: string) => resource.slice(resource.lastIndexOf(':') + 1);
+  const segmentUses = new Map<string, number>();
+  for (const resource of folds.keys()) segmentUses.set(lastSegment(resource), (segmentUses.get(lastSegment(resource)) ?? 0) + 1);
+  const foldName = (resource: string) =>
+    segmentUses.get(lastSegment(resource))! > 1 ? resource.replace(/^AWS::/, '') : lastSegment(resource);
   const foldRows = [...folds].map(([resource, fold]): ApiSidebarNode => {
     const constructs = byLevelThenText(fold.constructs);
     return {
-      text: resource.slice(resource.lastIndexOf(':') + 1),
+      text: foldName(resource),
       resourceFold: true,
       collapsed: true,
       count: constructs.length,

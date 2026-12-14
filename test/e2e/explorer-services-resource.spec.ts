@@ -167,8 +167,11 @@ test('S3 lists its resource folds and its plain rows in one level order, with Bu
   const names = (await rows.locator(':scope > .api-sidebar-text, :scope > .api-sidebar-name').allTextContents()).map((t) => t.replace(/,$/, ''));
   // The L2 folds first, then the L1-only folds, then the plain rows without a level.
   expect(names.slice(0, 2)).toEqual(['Bucket', 'BucketPolicy']);
+  const foldNames = await painted(folds(constructs));
+  expect(foldNames.length).toBeGreaterThan(2);
+  const lastFold = Math.max(...foldNames.map((name) => names.indexOf(name)));
   for (const plain of ['Asset', 'BucketDeployment', 'DeployTimeSubstitutedFile']) {
-    expect(names.indexOf(plain)).toBeGreaterThan(names.indexOf('StorageLens'));
+    expect(names.indexOf(plain)).toBeGreaterThan(lastFold);
   }
   // A plain row draws no nesting guide of the fold column: its guide is the same as a fold row's.
   const storageLensGroup = constructs.getByRole('button', { name: /^StorageLensGroup, / });

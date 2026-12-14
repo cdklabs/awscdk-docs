@@ -735,6 +735,17 @@ describe('Services view', () => {
     ]);
   });
 
+  test('two resources ending in the same name get folds named by their type without the AWS prefix', () => {
+    const group = (text: string, resource: string): ApiSidebarNode => ({
+      text,
+      collapsed: true,
+      items: [represents(type(`Cfn${text}`, `aws-cdk-lib.aws_x.Cfn${text}`, 'cfn-resource', 'L1'), resource)],
+    });
+    const items = [group('Application', 'AWS::X::Application'), group('ApplicationV2', 'AWS::XV2::Application'), group('Other', 'AWS::X::Other')];
+    const constructs = serviceViewItems(items, false, true).find((n) => n.text === 'Constructs')!;
+    expect(constructs.items!.map((n) => n.text)).toEqual(['Other', 'X::Application', 'XV2::Application']);
+  });
+
   test('without byResource the constructs of a service with resource groups stay flat', () => {
     expect(serviceViewItems(s3Items).find((n) => n.text === 'Constructs')!.items!.map((n) => n.text)).toEqual([
       'Bucket', 'CfnBucket', 'Asset', 'BucketDeployment',
