@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { toAgentMarkdown } from '../src/docgen/agent-markdown.js';
@@ -477,6 +477,46 @@ describe('submoduleSegments', () => {
       { label: 'aws_cloudfront', link: '/v2/docs/aws-cdk-lib.aws_cloudfront-readme' },
       { label: 'experimental' },
     ]);
+  });
+});
+
+describe('a type marked experimental inside a stable package', () => {
+  // Which real types carry their own experimental mark changes between releases, so the stable `constructs`
+  // package is copied with one type given the mark, and generated on its own.
+  const STABILITY_ROW = '<th class="type-metadata-label" scope="row">Stability</th><td class="type-metadata-value">'
+    + '<a class="type-metadata-stability" data-pagefind-ignore href="/stability.html">Experimental</a></td>';
+  let root: string;
+  let page: (name: string) => string;
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), 'docgen-stability-'));
+    const pkg = join(root, 'node_modules', 'constructs');
+    cpSync(join(ROOT, 'node_modules', 'constructs'), pkg, { recursive: true });
+    const assembly = JSON.parse(readFileSync(join(pkg, '.jsii'), 'utf-8'));
+    expect(assembly.docs.stability).toBe('stable');
+    assembly.types['constructs.Node'].docs = { ...assembly.types['constructs.Node'].docs, stability: 'experimental' };
+    writeFileSync(join(pkg, '.jsii'), JSON.stringify(assembly));
+    const outDir = join(root, 'out');
+    generateDocs({ modules: ['constructs'] }, { outDir, packageRoot: root, languages: ['ts'] });
+    page = (name) => readFileSync(join(outDir, 'docs', `constructs.${name}.md`), 'utf-8');
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test('gets the experimental chip and the Stability row, and no package banner', () => {
+    const node = page('Node');
+    expect(node).toContain('<a class="type-chip type-chip-stability type-chip-experimental" href="/stability');
+    expect(node).toContain(STABILITY_ROW);
+    // The banner is about the package, which stays stable.
+    expect(node).not.toContain('::: warning Experimental');
+  });
+
+  test('leaves the other types of the package stable', () => {
+    const construct = page('Construct');
+    expect(construct).toContain('class="type-chip type-chip-stability type-chip-stable"');
+    expect(construct).not.toContain('type-metadata-label">Stability<');
   });
 });
 
@@ -1120,13 +1160,8 @@ describe('docgen generation', () => {
       'utf-8',
     );
     expect(alphaIndex).not.toContain('::: warning Experimental');
-    // Stable pages carry no banner: neither the stable library nor a stable standalone package, and not even a
-    // type that is itself marked experimental inside the stable library — the banner is about the package.
-    for (const file of [
-      'aws-cdk-lib.aws_s3.Bucket.md',
-      'aws-cdk-lib.interfaces.aws_s3.IBucketRef.md',
-      'constructs.Construct.md',
-    ]) {
+    // Stable pages carry no banner: neither the stable library nor a stable standalone package.
+    for (const file of ['aws-cdk-lib.aws_s3.Bucket.md', 'constructs.Construct.md']) {
       expect(readFileSync(join(outDir, 'docs', file), 'utf-8')).not.toContain('::: warning Experimental');
     }
   });
@@ -1147,9 +1182,6 @@ describe('docgen generation', () => {
       'utf-8',
     );
     expect(alphaType).toContain('<a class="type-chip type-chip-stability type-chip-experimental" href="/stability');
-    // A type marked experimental inside the stable library gets the chip even
-    // though its package-level banner does not fire.
-    expect(chip('aws-cdk-lib.interfaces.aws_s3.IBucketRef.md')).toBe('experimental');
 
     // An L1 type is `external` in jsii and chips that word beside its kind, so
     // an L1 page states its stability like every other page.
@@ -1171,9 +1203,6 @@ describe('docgen generation', () => {
       'utf-8',
     );
     expect(alphaType).toContain(stabilityRow);
-    // A per-type mark inside the stable library surfaces too.
-    const refInterface = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.interfaces.aws_s3.IBucketRef.md'), 'utf-8');
-    expect(refInterface).toContain(stabilityRow);
     // A stable type carries no Stability row: the header's Stable chip states
     // its stability, which the chip test above asserts.
     const bucket = readFileSync(join(outDir, 'docs', 'aws-cdk-lib.aws_s3.Bucket.md'), 'utf-8');
