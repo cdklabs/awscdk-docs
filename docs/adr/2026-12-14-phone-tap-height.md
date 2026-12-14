@@ -13,10 +13,10 @@ touches the next row, so its height is the whole touch area, and 44px is more th
 
 ## Decision
 
-- **The standard tap height below 960px is 32px** for the Explorer's rows and fold headings (with the Explorer preview
-  on), the view name row, the filter field and its settings button, the "On this page" buttons, the Focus mode strip and
-  switch, breadcrumb links, the version badge and the menu pickers. The top bar is 52px, the "On this page" bar 49px,
-  and menu link and language rows 40px.
+- **The standard tap height below 960px is 32px** for the Explorer's rows and fold headings, the view name row and the
+  filter field (with the Explorer preview on), the filter settings button, the "On this page" buttons, the Focus mode
+  strip and switch, breadcrumb links, the version badge and the menu pickers. The top bar is 52px, the "On this page"
+  bar 49px, and menu link and language rows 40px.
 - **VitePress's own sidebar keeps 44px rows** with the Explorer preview off: its rows have no density token to shrink,
   and the standard belongs to the Explorer.
 - **The Explorer rail keeps its 44px touch areas**, as do the Copy Markdown buttons, the star, the close button and the

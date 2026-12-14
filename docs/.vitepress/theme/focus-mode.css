@@ -14,7 +14,8 @@
   cursor: pointer;
 }
 
-/* The hit area is 44x44px around the 24x16px track; the label adds its own width. */
+/* The hit area is 44x44px around the 24x16px track from 960px; below 960px it is the switch's 32px height (below).
+   The label adds its own width. */
 .focus-mode-switch::before {
   content: "";
   position: absolute;
