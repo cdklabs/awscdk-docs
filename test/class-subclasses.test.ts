@@ -224,6 +224,17 @@ describe('class subclasses', () => {
       expect(representedResource(type('aws-cdk-lib.BucketBase'), index)).toBe('AWS::S3::Bucket');
     });
 
+    test('an abstract subclass does not count toward its base', () => {
+      const index = lib([
+        cfn('CfnQueue', 'AWS::SQS::Queue'),
+        resource('QueueBase', { abstract: true }),
+        klass('MidBase', 'aws-cdk-lib.QueueBase', { abstract: true }, 'aws-cdk-lib'),
+        klass('Queue', 'aws-cdk-lib.MidBase', {}, 'aws-cdk-lib'),
+      ]);
+      const type = (fqn: string) => index.get(fqn)!.type as spec.ClassType;
+      expect(representedResource(type('aws-cdk-lib.QueueBase'), index)).toBe('AWS::SQS::Queue');
+    });
+
     test('a base whose subclasses represent two resources, or none, represents nothing', () => {
       const index = lib([
         cfn('CfnA', 'AWS::X::A'),

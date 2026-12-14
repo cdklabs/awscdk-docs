@@ -36,7 +36,10 @@ head a group of their own, and a group keyed by resource type is headed by an L2
   the service represents is a plain row.
 - **Inside a fold.** First the constructs that represent the resource in level order (L3, L2, L1, then rows without a
   level, A to Z in each), then its types as closed kind groups in the order the `Types` part uses. The types come from
-  the generated tree's groups: the types of a group whose construct joined a fold join that fold. A kind group the fold
+  the generated tree's groups: the types of a group whose construct joined a fold join that fold. When a group's
+  constructs joined several folds (docgen merges `CfnApplication` and `CfnApplicationV2` into one `Application`
+  group), each type follows the construct whose name is its longest prefix, and a type no name prefixes stays in
+  `Types`. A kind group the fold
   has no rows for is not listed, and the filter settings apply to a fold's kind groups as they do to the `Types` part.
 - **Types outside the folds.** The types of a group of plain rows and those of the generated `General` group (event
   types and shared helper types) stay in the service's `Types` part, in the same kind groups. The part counts these

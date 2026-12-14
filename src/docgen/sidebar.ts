@@ -160,8 +160,8 @@ export interface SidebarEntry {
   readonly resourceType?: string;
   /**
    * The CloudFormation resource the construct represents, for the Explorer's Services view to fold it under: an L1's
-   * or L2's resource type, or the one resource all subclasses of an abstract base represent. Written on the leaf as
-   * `resource`; the generated tree does not group by it. Absent for every other row.
+   * or L2's resource type, or the one resource all concrete subclasses of an abstract base represent. Written on the
+   * leaf as `resource`; the generated tree does not group by it. Absent for every other row.
    */
   readonly represents?: string;
   /**

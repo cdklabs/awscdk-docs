@@ -792,8 +792,11 @@ interface ResourceFolds {
  * The `Constructs` rows and the `Types` kinds of a service that has resource groups. A fold exists for each
  * CloudFormation resource an L1 of the service represents, named by the resource type's last segment
  * (`AWS::ECS::Service` is `Service`), and holds every construct that represents it (`resource`), wherever docgen
- * grouped it. A generated group's types follow its first construct that joined a fold; the types of other groups and
- * of `General` stay in `Types`. Every other construct is a plain row. Folds and rows read in one level order: a
+ * grouped it. A generated group's types follow its construct into the fold. When the group's constructs joined
+ * several folds (docgen merges `CfnApplication` and `CfnApplicationV2` into one `Application` group), each type follows
+ * the construct whose name is its longest prefix (`CfnApplicationV2.CodeContentProperty`), and a type no name
+ * prefixes stays in `Types`. The types of other groups and of `General` stay in `Types`. Every other construct is a
+ * plain row. Folds and rows read in one level order: a
  * fold ranks by its best construct, and names sort A to Z across both.
  */
 function resourceFolds(groups: readonly ApiSidebarNode[]): ResourceFolds {
@@ -807,18 +810,31 @@ function resourceFolds(groups: readonly ApiSidebarNode[]): ResourceFolds {
   const plain: ApiSidebarNode[] = [];
   const kinds = new Map<string, ApiSidebarNode[]>();
   for (const { group, rows } of all) {
-    let home: string | undefined;
+    const homes = new Map<string, string>();
     for (const row of rows.constructs) {
       if (row.resource && resources.has(row.resource)) {
         const fold: Fold = folds.get(row.resource) ?? { constructs: [], kinds: new Map() };
         fold.constructs.push(row);
         folds.set(row.resource, fold);
-        home ??= row.resource;
+        homes.set(row.text, row.resource);
       } else {
         plain.push(row);
       }
     }
-    mergeKinds(home && group.text !== GENERAL_GROUP ? folds.get(home)!.kinds : kinds, rows.kinds);
+    const resourcesHere = new Set(homes.values());
+    if (group.text === GENERAL_GROUP || resourcesHere.size === 0) {
+      mergeKinds(kinds, rows.kinds);
+    } else if (resourcesHere.size === 1) {
+      mergeKinds(folds.get([...resourcesHere][0])!.kinds, rows.kinds);
+    } else {
+      const names = [...homes.keys()].sort((a, b) => b.length - a.length);
+      for (const [kind, list] of rows.kinds) {
+        for (const row of list) {
+          const owner = names.find((name) => row.text.startsWith(name));
+          mergeKinds(owner ? folds.get(homes.get(owner)!)!.kinds : kinds, new Map([[kind, [row]]]));
+        }
+      }
+    }
   }
   // A fold is named by the resource type's last segment, or by the type without its `AWS::` prefix when another
   // resource of the service ends in the same name (`KinesisAnalyticsV2::Application`), so every fold has its own key.

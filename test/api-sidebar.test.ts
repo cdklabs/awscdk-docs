@@ -746,6 +746,32 @@ describe('Services view', () => {
     expect(constructs.items!.map((n) => n.text)).toEqual(['Other', 'X::Application', 'XV2::Application']);
   });
 
+  test('in a group holding two folded resources, each type follows the construct its name starts with', () => {
+    const items: ApiSidebarNode[] = [
+      {
+        text: 'Application',
+        collapsed: true,
+        items: [
+          represents(type('CfnApplication', 'aws-cdk-lib.aws_ka.CfnApplication', 'cfn-resource', 'L1'), 'AWS::KinesisAnalytics::Application'),
+          represents(type('CfnApplicationV2', 'aws-cdk-lib.aws_ka.CfnApplicationV2', 'cfn-resource', 'L1'), 'AWS::KinesisAnalyticsV2::Application'),
+          kindGroup('Others', [
+            type('CfnApplication.InputProperty', 'aws-cdk-lib.aws_ka.CfnApplication.InputProperty', 'cfn-property'),
+            type('CfnApplicationV2.CodeContentProperty', 'aws-cdk-lib.aws_ka.CfnApplicationV2.CodeContentProperty', 'cfn-property'),
+            type('ApplicationShared', 'aws-cdk-lib.aws_ka.ApplicationShared', 'struct'),
+          ]),
+        ],
+      },
+      { text: 'Other', collapsed: true, items: [type('Other', 'aws-cdk-lib.aws_ka.Other', 'construct', 'L2')] },
+    ];
+    const parts = serviceViewItems(items, false, true);
+    const constructs = parts.find((n) => n.text === 'Constructs')!;
+    const fold = (name: string) => constructs.items!.find((n) => n.text === name)!;
+    const typesOf = (node: ApiSidebarNode) => node.items!.filter((n) => n.kindGroup).flatMap((g) => g.items!.map((r) => r.text));
+    expect(typesOf(fold('KinesisAnalytics::Application'))).toEqual(['CfnApplication.InputProperty']);
+    expect(typesOf(fold('KinesisAnalyticsV2::Application'))).toEqual(['CfnApplicationV2.CodeContentProperty']);
+    expect(typesOf(parts.find((n) => n.text === 'Types')!)).toEqual(['ApplicationShared']);
+  });
+
   test('without byResource the constructs of a service with resource groups stay flat', () => {
     expect(serviceViewItems(s3Items).find((n) => n.text === 'Constructs')!.items!.map((n) => n.text)).toEqual([
       'Bucket', 'CfnBucket', 'Asset', 'BucketDeployment',

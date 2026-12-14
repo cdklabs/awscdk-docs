@@ -81,7 +81,7 @@ export function buildSubclassIndex(index: TypeIndex): SubclassIndex {
 
 /**
  * The CloudFormation resource a construct class represents: an L1's or L2's own resource type, or, for an abstract
- * base class with none, the one resource every construct subclass represents (`BucketBase` represents
+ * base class with none, the one resource every concrete construct subclass represents (`BucketBase` represents
  * `AWS::S3::Bucket`). Undefined for an L3 and for a construct with no such resource.
  */
 export function representedResource(type: spec.ClassType, index: TypeIndex): string | undefined {
