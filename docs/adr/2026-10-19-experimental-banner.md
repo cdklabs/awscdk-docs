@@ -37,8 +37,7 @@ a third box saying the same thing would be noise. The install alert is
 unchanged.
 
 The banner is keyed on the package's stability, not the type's. A type marked
-experimental inside a stable package (the resource reference interfaces in
-`aws-cdk-lib`, for example) keeps its `Stability: Experimental` metadata row
+experimental inside a stable package keeps its `Stability: Experimental` metadata row
 and gets no banner: the banner states a fact about the package the page
 belongs to, and a banner on one page of `aws-cdk-lib` would read as a warning
 about the library. Stable pages carry no banner; their stability is stated by

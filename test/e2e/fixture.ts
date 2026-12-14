@@ -1,9 +1,10 @@
 // Pages that exist in the e2e fixture build (scripts/e2e-fixture-prune.cjs
 // keeps the services and modules its DEFAULT_SERVICES and DEFAULT_MODULES
 // name), at the historical /v2/docs/ canonical shape.
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Locator } from '@playwright/test';
+import type { RelatedPage } from '../../src/related-rows.js';
 
 export const TOPIC_PAGE = '/v2/docs/aws-cdk-lib.aws_sns.Topic.html';
 export const QUEUE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.Queue.html';
@@ -93,6 +94,18 @@ export function apiSidebarAssetPath(base: string): string {
     throw new Error(`no generated ${base} asset under docs/public/api-sidebar/`);
   }
   return `/api-sidebar/${file}`;
+}
+
+/**
+ * The related types of one page as the fixture build wrote them. Which rows exist and which are experimental changes
+ * between CDK releases, so a spec reads them here instead of spelling them out.
+ */
+export function relatedPage(module: string, fqn: string): RelatedPage {
+  const related = JSON.parse(readFileSync(`${API_SIDEBAR_DIR}/related/${module}.json`, 'utf-8'))[fqn];
+  if (!related) {
+    throw new Error(`no related types for ${fqn} under docs/public/api-sidebar/related/`);
+  }
+  return related;
 }
 
 /** Chunk base name from a served chunk URL, dropping the content hash so a spec can name the section it expects. */
