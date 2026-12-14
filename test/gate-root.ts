@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { jest } from '@jest/globals';
+import { expect, jest } from '@jest/globals';
 
 /** A temp gate root: config file, a fake CLI in node_modules/.bin, and a small site for the static server. */
 export interface GateRoot {
@@ -53,6 +53,7 @@ export async function runGate(main: (root: string) => Promise<number>, gate: Gat
     stderr.push(String(chunk));
     return true;
   });
+  const sigintListeners = process.listenerCount('SIGINT');
   try {
     process.env.E2E_SERVE_ROOT = gate.site;
     const code = await main(gate.root);
@@ -67,5 +68,7 @@ export async function runGate(main: (root: string) => Promise<number>, gate: Gat
     } else {
       process.env.E2E_SERVE_ROOT = saved;
     }
+    // The gate removes its SIGINT handler when it finishes, pass or throw.
+    expect(process.listenerCount('SIGINT')).toBe(sigintListeners);
   }
 }
