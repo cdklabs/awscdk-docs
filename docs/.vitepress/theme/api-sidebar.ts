@@ -151,7 +151,8 @@ export interface ApiSidebarNode {
   /**
    * A fold row of the `Constructs` part of an open service in the Services view: one CloudFormation resource that an
    * L1 of the service represents, holding the constructs that represent it and then its type kind groups. Its
-   * `count` is its construct rows. Client-derived only.
+   * `count` is its construct rows; under the filter settings, a fold with no construct row left but with types counts
+   * its type rows instead (`typeCount`). Client-derived only.
    */
   readonly resourceFold?: boolean;
   /** A line of text where rows would be, drawn like a row but no link: the Related view's too-many line. */
@@ -173,7 +174,8 @@ export interface ApiSidebarNode {
    */
   readonly subtext?: string;
   /**
-   * A fold row whose `count` is a number of type rows (`Core`, a Framework module, a Packages module row), so it
+   * A fold row whose `count` is a number of type rows (`Core`, a Framework module, a Packages module row, a Services
+   * resource fold whose constructs the filter settings all hide), so it
    * reads `Core, 329 types` rather than as a service's construct count. The filter reads it too: a Framework fold
    * row with `typeCount` whose chunk has not landed is kept unsearched (`filterSidebarTree`); a Packages module
    * row (`packageModule`) is not, since its package heading already shows the rows are pending. Client-derived only.
@@ -1822,8 +1824,9 @@ export function withFilterSettings(
           count = items.reduce((sum, child) => sum + rowsOf(child), 0);
         } else if (node.resourceFold) {
           count = items.filter((child) => isLeaf(child) && !child.filteredOut).length;
-          if (count === 0) {
-            result = { ...node, items, count: shownTypeRows(items), typeCount: true };
+          const types = shownTypeRows(items);
+          if (count === 0 && types > 0) {
+            result = { ...node, items, count: types, typeCount: true };
           }
         } else if (node.typeCount && count !== undefined) count = shownTypeRows(items);
         result ??= { ...node, items, ...(count !== undefined ? { count } : {}) };

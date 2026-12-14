@@ -38,6 +38,8 @@ const ROOT = resolve(import.meta.dirname, '..');
 // skeleton. The ADR holds the figures measured on the full module set.
 const FACTS_CHUNK_FACTOR = 1.05;
 const SERVICE_FACTS_FACTOR = 1.08;
+// Gzip growth the represented resource on construct leaves may add to the chunks (largest and all).
+const RESOURCE_CHUNK_FACTOR = 1.05;
 
 const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
@@ -628,13 +630,25 @@ describe('API page layout', () => {
             ...node,
             ...(items ? { items: stripFacts(items) } : {}),
           }));
-        return { full: gzip(chunk), base: gzip(strip(chunk)), withoutFacts: gzip(stripFacts(chunk)) };
+        const stripResource = (nodes: any[]): any[] =>
+          nodes.map(({ resource: _r, items, ...node }) => ({
+            ...node,
+            ...(items ? { items: stripResource(items) } : {}),
+          }));
+        return {
+          full: gzip(chunk),
+          base: gzip(strip(chunk)),
+          withoutFacts: gzip(stripFacts(chunk)),
+          withoutResource: gzip(stripResource(chunk)),
+        };
       });
       const largest = sizes.reduce((left, right) => right.full > left.full ? right : left);
       expect(largest.full).toBeLessThanOrEqual(largest.base * 1.1);
-      const total = (key: 'full' | 'withoutFacts') => sizes.reduce((sum, size) => sum + size[key], 0);
+      const total = (key: 'full' | 'withoutFacts' | 'withoutResource') => sizes.reduce((sum, size) => sum + size[key], 0);
       expect(largest.full).toBeLessThanOrEqual(largest.withoutFacts * FACTS_CHUNK_FACTOR);
       expect(total('full')).toBeLessThanOrEqual(total('withoutFacts') * FACTS_CHUNK_FACTOR);
+      expect(largest.full).toBeLessThanOrEqual(largest.withoutResource * RESOURCE_CHUNK_FACTOR);
+      expect(total('full')).toBeLessThanOrEqual(total('withoutResource') * RESOURCE_CHUNK_FACTOR);
       // The Services `facts` strings ride in the skeleton too.
       const withoutServiceFacts = skeleton.map((root: any) => ({
         ...root,

@@ -67,7 +67,10 @@ head a group of their own, and a group keyed by resource type is headed by an L2
 
 ## Consequences
 
-- Each construct leaf that represents a resource carries one more field in its chunk, the resource type string.
+- Each construct leaf that represents a resource carries one more field in its chunk, the resource type string,
+  which readers with the preview off download too. On the full module set the chunks grow from 6,787,275 to
+  6,895,277 bytes raw (1.6%) and from 490,048 to 505,463 bytes gzipped (3.1%); the largest chunk grows 0.6%
+  gzipped. `test/api-layout.test.ts` bounds the gzipped growth at 5% on its build.
 - Stored folds keyed `S3` › `Types` › `<kind>` for a kind the `Types` part no longer has, once its types move into
   folds, no longer match a group and are pruned with other dead keys once the service is loaded.
 - An abstract base joins a fold only when all its concrete construct subclasses represent the same resource; a base
