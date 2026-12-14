@@ -112,3 +112,21 @@ test('on a phone the drawer lists the same folds', async ({ page }) => {
   expect(await painted(folds(constructs))).toEqual(['Queue', 'QueueBase', 'QueuePolicy', 'QueueInlinePolicy']);
   await expect(folds(constructs).first()).toHaveAttribute('aria-expanded', 'true');
 });
+
+test('an open fold pins its heading while its rows scroll, covering the service row', async ({ page }) => {
+  await open(page, QUEUE_PROPS_PAGE, HELPER_TYPES, { width: 1280, height: 600 });
+  const sqs = service(page, 'SQS');
+  const queue = folds(part(sqs, 'Constructs')).first().locator('xpath=..');
+  await expect(queue.getByRole('link', { name: 'QueueProps', exact: true })).toBeVisible();
+  // Scroll the fold's top edge 60px above the header block, so its rows are still under it.
+  await queue.evaluate((el) => {
+    const aside = el.closest('aside.VPSidebar') as HTMLElement;
+    const header = aside.querySelector('.sidebar-header') as HTMLElement;
+    aside.scrollTop += el.getBoundingClientRect().top - header.getBoundingClientRect().bottom + 60;
+  });
+  await expect(queue).toHaveAttribute('data-sticky-pinned', '');
+  await expect(sqs).toHaveAttribute('data-sticky-covered', '');
+  const pinned = queue.locator(':scope > .api-sidebar-group');
+  const headerBottom = await page.locator('.sidebar-header').evaluate((el) => el.getBoundingClientRect().bottom);
+  expect((await pinned.boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom - 1);
+});

@@ -167,8 +167,16 @@ test.describe('what the Filter settings show', () => {
     // SQS, the current page's service, is the one open service.
     const constructs = list(page, 'Services').locator('.api-sidebar-part[data-part="Constructs"]');
     expect(await countOf(sqs)).toBeLessThan(openAll);
-    expect(await countOf(sqs)).toBe(await countOf(constructs.locator('.api-sidebar-part-title')));
-    await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(/^\d+/);
+    // The count is the construct links the folds list, once every fold is open.
+    const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    for (const fold of await folds.all()) {
+      if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+    }
+    // Only each fold's own construct links, so the current page's filtered-out type row is not counted.
+    const rows = constructs.locator(
+      ':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-list > .api-sidebar-item > a.api-sidebar-link',
+    );
+    expect(await countOf(sqs)).toBe(await rows.count());
   });
 
   test('Show L2s and L1s with no L2 hides only the L1s an L2 covers, and survives a reload', async ({ page }) => {

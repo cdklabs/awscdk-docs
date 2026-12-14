@@ -22,8 +22,9 @@ its types in one `Types` part, so `Bucket` and `CfnBucket` sat four rows apart a
 - **Resource folds.** In an open service with several resources, the `Constructs` part lists one fold row per resource
   instead of the flat list. The resource of a row is the grouping the generated sidebar already carries: the group it
   sits in under its service in the preview-off tree. The fold's name is that group's name (`Bucket` for
-  `AWS::S3::Bucket`), which docgen keeps language-neutral. A resource with one construct is a fold row too, so every
-  resource reads the same.
+  `AWS::S3::Bucket`), which docgen keeps language-neutral. A fold is a generated resource group, which may be a
+  name-stem group with no CloudFormation resource (`Asset`, `QueueBase`). A group with one construct is a fold row
+  too, so every resource reads the same.
 - **Inside a fold.** First the resource's constructs in level order (L3, L2, L1, then rows without a level, A to Z in
   each), then its types as closed kind groups in the order the `Types` part uses. A kind group the resource has no
   rows for is not listed, and the filter settings apply to a resource's kind groups as they do to the `Types` part.
@@ -33,11 +34,13 @@ its types in one `Types` part, so `Bucket` and `CfnBucket` sat four rows apart a
   counts every construct of the service, so it equals the count on the closed service row. Under the filter settings a
   fold counts the construct rows it still shows and goes only when no row at all is left, so with the constructs
   setting hiding L1s an L1-only resource stays as `<name>, 0 constructs` over its type kind groups.
+- **Pinning.** A fold's heading pins under the header while its rows scroll, as a resource group does in the
+  preview-off tree, and covers the service row while it is pinned.
 - **Open state.** Folds start closed. Ancestors of the current page open as for any group: the resource that holds the
   page, and inside it the kind group that holds a type page. The reader's folds are remembered with the other fold
   rows, under keys that nest the fold under the part (`S3` › `Constructs` › `Bucket` › `Mixins`).
 - **Types of no resource.** The generated `General` group (event types and shared helper types) stays in the service's
-  `Types` part, in the same kind groups, and the part counts only these types. A construct that docgen routes to
+  `Types` part, in the same kind groups, and the part counts only these types. The types of any other generated group sit in its fold. A construct that docgen routes to
   `General` (an event rule) has no resource, so it is a fold named `General` in `Constructs`, which keeps it in the
   list and in the count.
 - **One resource.** A service whose generated tree has no resource groups lists its constructs directly, as before, and
