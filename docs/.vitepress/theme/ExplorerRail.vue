@@ -152,7 +152,8 @@ let endSlideWait: (() => void) | undefined;
 function afterDrawerSlide(button: HTMLElement, show: () => void): void {
   endSlideWait?.();
   const sidebar = button.closest<HTMLElement>(".VPSidebar");
-  if (!narrowQuery?.matches || !sidebar || sidebar.getBoundingClientRect().left > -0.5) {
+  // The open drawer has no transform once it is at rest. Its left edge says nothing: under a push it rests off 0.
+  if (!narrowQuery?.matches || !sidebar || getComputedStyle(sidebar).transform === "none") {
     show();
     return;
   }

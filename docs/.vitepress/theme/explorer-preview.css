@@ -69,7 +69,7 @@
 /* The drawer below 960px: the rail at its left edge and the list beside it, 16px from the rail and from the right
    edge. With no push, from 600px the drawer grows by the rail's 48px, so the list keeps the 288px it had without the
    rail; under a push it ends at least 64px from the window's right edge (page-offset.css). Below 600px the drawer
-   runs to the window's right edge (see the close button below and page-offset.css) and the list gives up the rail's
+   runs to the window's right edge (see the 100vw rule below and page-offset.css) and the list gives up the rail's
    width. A drawer without the rail (a page outside the API reference) keeps 16px on both sides. */
 @media (max-width: 959px) {
   html[data-explorer-preview="on"] .VPSidebar {

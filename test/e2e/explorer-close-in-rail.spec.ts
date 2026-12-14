@@ -306,6 +306,25 @@ test.describe('Close Explorer after the drawer opens from the keyboard', () => {
     await expectTipBesideButton(page);
   });
 
+  // Under a push the drawer comes to rest at the push, so its left edge crosses the window's edge mid-slide.
+  test('at 375px under a 120px push a tooltip asked for mid-slide sits beside the button at rest', async ({
+    page,
+  }) => {
+    await open(page, 375);
+    await page.addStyleTag({ content: 'html { margin-left: 120px; }' });
+    await menuButton(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(closeButton(page)).toBeFocused();
+    await page.waitForFunction(() => document.querySelector('.VPSidebar')!.getBoundingClientRect().left > 0);
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    // The drawer has not reached the push yet, so the tooltip was asked for mid-slide.
+    expect((await boxOf(drawer(page))).x).toBeLessThan(120);
+    await expect(closeButton(page)).toBeFocused();
+    await expect.poll(async () => (await boxOf(drawer(page))).x).toBe(120);
+    await expectTipBesideButton(page);
+  });
+
   test('at 375px opening the drawer with a click focuses Close Explorer with no tooltip', async ({ page }) => {
     await open(page, 375);
     await openDrawer(page);
