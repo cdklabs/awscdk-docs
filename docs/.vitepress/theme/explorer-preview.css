@@ -507,8 +507,8 @@ html[data-explorer-preview="on"] .favorites-empty {
   }
 }
 
-/* The view's name: a 44px row at the top of the drawer's list column, with 8px under it. The type is the Favorites
-   heading's, which names the Favorites view in its place. */
+/* The view's name: a 32px row on phones at the top of the drawer's list column, with 8px under it. The type is the
+   Favorites heading's, which names the Favorites view in its place. */
 .explorer-view-name {
   display: none;
 }
@@ -518,7 +518,7 @@ html[data-explorer-preview="on"] .favorites-empty {
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    height: 44px;
+    height: 32px;
     margin: 0 0 8px;
     padding: 0 4px;
     font-size: 13px;
@@ -546,9 +546,8 @@ html[data-explorer-preview="on"] .favorites-empty {
  * and level tags come from api-sidebar.css unchanged. The rules here are what differs: the quieter
  * `--explorer-sub` ink on everything but the fold row names and the active row, the counts at the right edge, the
  * part sub-headings and the tag space on untagged construct rows. The Framework view adds
- * its library headings and the two-line module rows. Below 960px a one-line row is 44px at Compact and Balanced
- * (45.4px at Spacious; a module link, `.api-sidebar-module`, keeps 44px on its 20px line): 12px padding from the
- * phone rule below around the text line, with responsive.css's 44px minimum as the floor.
+ * its library headings and the two-line module rows. Below 960px a one-line row is 32px: 6px padding from
+ * responsive.css around the 20px text line, and 33.4px at Spacious on its 21.4px line.
  */
 
 /* The Locate current page label at rest takes the same quiet ink in every list view (8.76:1 light, 7.48:1 dark on
@@ -570,16 +569,6 @@ html[data-explorer-view="packages"] .sidebar-jump-current:hover {
    this line; `density.css` keeps 1.4 for the preview-off sidebar. */
 html[data-explorer-preview="on"] {
   --density-sidebar-line: 1.428571;
-}
-
-/* Below 960px a row is 12 + 20 + 12 = 44px with the text centered (45.4px at Spacious, on its 21.4px line; a
-   module link keeps 44px on its 20px line). The padding goes through the token, so the nesting guide's negative
-   margins grow with it and the guide line stays unbroken. */
-@media (max-width: 959px) {
-  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-group,
-  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-link {
-    --density-sidebar-pad-y: 12px;
-  }
 }
 
 /* In the preview the caret box takes the first text line's height at the density font. The box keeps its 16px
@@ -688,11 +677,11 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   padding-bottom: 6px;
 }
 
-/* In the drawer below 960px every control is a 44px touch target (responsive.css); a heading's fold button is too,
-   with its caret and text centered in it and no vertical padding, so a part or package row is 44px. */
+/* In the drawer below 960px a row is 32px (responsive.css); a heading's fold button is too, with its caret and text
+   centered in it and no vertical padding, so a part or package row is 32px. */
 @media (max-width: 959px) {
   .VPSidebar .api-sidebar-heading-toggle {
-    min-height: 44px;
+    min-height: 32px;
     padding-top: 0;
     padding-bottom: 0;
     align-items: center;
@@ -707,11 +696,11 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   }
 
   /* A package or library button can run to two lines (a wrapped id, the name over the package id): its caret and
-     count stay on the first line, as on desktop, and a one-line package row is still 12 + 20 + 12 = 44px. */
+     count stay on the first line, as on desktop, and a one-line package row is still 6 + 20 + 6 = 32px. */
   .VPSidebar .api-sidebar-package-title > .api-sidebar-heading-toggle {
     align-items: flex-start;
-    padding-top: 12px;
-    padding-bottom: 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 
   .VPSidebar :is(.api-sidebar-package-title, .api-sidebar-library-title) > .api-sidebar-heading-toggle > .api-sidebar-caret {
@@ -833,7 +822,7 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   font-weight: 600;
 }
 
-/* A two-line module row is 20 + 16 + 8 = 44px; 60px below 960px with the 12px phone padding. */
+/* A two-line module row is 20 + 16 + 8 = 44px; 48px below 960px with the 6px phone padding. */
 .api-sidebar-subtext {
   display: block;
   font-family: var(--vp-font-family-base);
@@ -855,7 +844,7 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
  * Packages view. A package heading is an `<h2>` around a fold button: the package id in bold, the count at the right,
  * pinned under the header block while its package scrolls (its `<li>` is the containing block, so the next heading
  * pushes it out). A long id wraps and the heading grows; the count stays on the first line. 8px separate one package
- * from the next. Below 960px its button is a 44px drawer row.
+ * from the next. Below 960px its button is a 32px drawer row.
  */
 .api-sidebar-package + .api-sidebar-package {
   margin-top: 8px;

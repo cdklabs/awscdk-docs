@@ -187,8 +187,8 @@ test.describe('language toggle', () => {
       let previousBottom = -Infinity;
       for (const row of await rows.all()) {
         const box = (await row.boundingBox())!;
-        // One full-width row per language, stacked top to bottom, each 48px high.
-        expect(Math.round(box.height)).toBeGreaterThanOrEqual(48);
+        // One full-width row per language, stacked top to bottom, each 40px high.
+        expect(Math.round(box.height)).toBeGreaterThanOrEqual(40);
         expect(box.width).toBeGreaterThanOrEqual(groupBox.width - 2);
         expect(box.y).toBeGreaterThanOrEqual(previousBottom - 1);
         previousBottom = box.y + box.height;

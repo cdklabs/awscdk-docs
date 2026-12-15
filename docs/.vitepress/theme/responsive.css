@@ -16,7 +16,7 @@
  *
  * This file only patches the gaps in OUR custom layer on top of that:
  * docgen-emitted signature blocks, header badges, and the Pagefind
- * search dialog — plus WCAG 2.5.5 touch-target sizing and a horizontal
+ * search dialog — plus WCAG 2.5.8 touch-target sizing and a horizontal
  * overflow guard. Colors come exclusively from VitePress theme
  * variables, so every rule works in both light and dark mode.
  *
@@ -97,33 +97,45 @@ pre.signature {
 }
 
 /* ------------------------------------------------------------------ *
- * Touch targets (WCAG 2.5.5: >= 44x44px for interactive elements)
+ * Touch targets (WCAG 2.5.8: >= 24px; the standard height below 960px is 32px)
  *
- * The default theme's hamburger and TOC dropdown buttons are slightly
- * under 44px tall on mobile; pad them up without shifting layout.
- * Applied only below 960px so desktop pointer users keep the compact
- * default styling.
+ * The "On this page" buttons, breadcrumb links and pickers are 32px high, and
+ * so are the Explorer's rows with the Explorer preview on; the top bar is 52px,
+ * the "On this page" bar 49px and menu link rows 40px. The Explorer rail keeps
+ * its 44px touch areas.
+ * Applied only below 960px so desktop pointer users keep the compact default
+ * styling.
  * ------------------------------------------------------------------ */
 @media (max-width: 959px) {
   .VPLocalNav .menu,
   .VPLocalNavOutlineDropdown > button {
-    min-height: 44px;
+    box-sizing: border-box;
+    height: 32px;
+    min-height: 32px;
     min-width: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
   }
 
-  /* Sidebar drawer links: comfortable tap rows. Height only: these are
-     block-level rows whose width is the drawer's (measured 247px inside a
-     311px drawer at a 375px viewport), so a 44px min-width would never
-     bind. */
+  /* Sidebar drawer links with the Explorer preview off keep 44px rows: the 32px standard belongs to the Explorer (the
+     rule after this). Height only: these are block-level rows whose width is the drawer's, so a 44px min-width would
+     never bind. */
   .VPSidebar .VPSidebarItem .item,
   .VPSidebar .api-sidebar-group,
   .VPSidebar .api-sidebar-link {
     min-height: 44px;
   }
 
-  /* Navbar hamburger (top-right on small screens) */
+  /* Explorer rows: 6px padding around the 20px line. Rows touch each other, so the row is the whole touch area. */
+  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-group,
+  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-link {
+    --density-sidebar-pad-y: 6px;
+    min-height: 32px;
+  }
+
+  /* Navbar hamburger (top-right on small screens): the full height of the 52px bar. */
   .VPNavBarHamburger {
-    min-height: 44px;
+    height: 52px;
     min-width: 44px;
   }
 
@@ -173,7 +185,7 @@ pre.signature {
   .type-breadcrumb a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 32px;
   }
 
   /* The Experimental chip is the row's only linking chip, and the one new
@@ -256,5 +268,52 @@ pre.signature {
     display: inline-block;
     padding: 8px 0;
     min-height: 44px;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Phone tap height
+ *
+ * The rest of the phone sizes below 960px: the 52px top bar, the 49px "On this
+ * page" bar, the drawer's 32px filter field, and the 40px menu rows. Some sizes
+ * are set in
+ * explorer-preview.css, focus-mode.css, filter-settings.css and
+ * nav-controls.css, which load after this file.
+ * ------------------------------------------------------------------ */
+@media (max-width: 959px) {
+  :root {
+    --vp-nav-height: 52px;
+  }
+
+  .VPLocalNav .VPLocalNavOutlineDropdown {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .focus-mode-switch {
+    height: 32px;
+    min-height: 0;
+  }
+
+  /* The painted field is the box around the input, whose own height follows it. Three classes outrank the
+     component's scoped rule. */
+  html[data-explorer-preview="on"] .VPSidebar .nav-filter-box {
+    height: 32px;
+  }
+
+  /* Menu link rows: 40px, and they grow if a label wraps. */
+  .VPNavScreen .VPLink.link {
+    min-height: 40px;
+  }
+
+  /* 8 + 24 + 7 + 1px border = 40px. Two classes outrank the component's scoped rule. */
+  .VPNavScreen .VPLink.VPNavScreenMenuLink {
+    padding-top: 8px;
+    padding-bottom: 7px;
+  }
+
+  .VPNavScreen .VPLink.VPNavScreenMenuGroupLink {
+    display: flex;
+    align-items: center;
   }
 }

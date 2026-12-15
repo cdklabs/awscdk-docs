@@ -58,6 +58,10 @@ our custom layer:
   [shared page frame](./2026-12-08-shared-page-frame.md).*
   The rows of the Explorer's Services view are drawer rows too and take the
   44px height (see the [Services view ADR](./2026-11-28-explorer-services-view.md));
+  *Later: below 960px the standard tap height is 32px for the Explorer's rows,
+  the "On this page" buttons, the breadcrumb links, the version badge and the
+  menu pickers, the top bar is 52px and the menu rows 40px; see
+  [phone tap height](./2026-12-14-phone-tap-height.md). The 24px WCAG 2.5.8 minimum is the floor.*
 - a full-width Pagefind dialog below 768px with a 16px input font size to stop
   iOS Safari zoom-on-focus.
 
@@ -494,7 +498,8 @@ no scroll inside the versions table or on the document; see
   `test/e2e/code-theme.spec.ts` checks that the Settings trigger matches it.
   `test/e2e/nav-version-badge.spec.ts` measures the version badge at the same
   height as the search trigger from 960px up, and
-  `test/e2e/nav-controls.spec.ts` checks its 44px floor below 960px.
+  `test/e2e/nav-controls.spec.ts` checks its 44px floor below 960px. *Later:
+  the badge is 32px high below 960px; see [phone tap height](./2026-12-14-phone-tap-height.md).*
 - `/versions` trades width for alignment from 1280px up: its container is 896px
   at 1280px and 1056px at 1440px, against the stock 992px and 1104px; below
   1280px it keeps the stock width and the nav-lane misalignment. *Later: this

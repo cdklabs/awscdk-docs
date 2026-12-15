@@ -14,7 +14,8 @@
   cursor: pointer;
 }
 
-/* The hit area is 44x44px around the 24x16px track; the label adds its own width. */
+/* The hit area is 44x44px around the 24x16px track from 960px; below 960px it is the switch's 32px height (below).
+   The label adds its own width. */
 .focus-mode-switch::before {
   content: "";
   position: absolute;
@@ -93,11 +94,11 @@
   border-left: 1px solid var(--vp-c-divider);
 }
 
-/* Below 1280px: a 40px strip right under the "On this page" bar. It sits in the page's top padding, so from 960px the
-   content starts 40px lower than without it. Below 960px its bottom margin is 16px instead of the page's full top
-   padding, with Focus mode on or off: with Focus mode off, the top bar and the "On this page" bar already take 132px
-   above the strip. The content starts 24px lower below 768px and 8px lower from 768px. It scrolls away with the page,
-   except below 960px in focus mode (below). */
+/* Below 1280px: a strip right under the "On this page" bar, 40px from 960px and 32px below it. It sits in the page's
+   top padding, so from 960px the content starts 40px lower than without it. Below 960px its bottom margin is 16px
+   instead of the page's full top padding, with Focus mode on or off: with Focus mode off, the top bar and the "On this
+   page" bar already take 101px above the strip. The content starts 16px lower below 768px and 0px lower from 768px.
+   It scrolls away with the page, except below 960px in focus mode (below). */
 .focus-mode-strip {
   display: flex;
   align-items: center;
@@ -107,6 +108,24 @@
   padding-left: 24px;
   border-bottom: 1px solid var(--vp-c-divider);
   background-color: var(--vp-c-bg);
+}
+
+@media (max-width: 959px) {
+  .focus-mode-strip {
+    height: 32px;
+  }
+
+  /* The strip is a full-width row, so its 32px height is the whole touch area: the switch's area matches it, give or
+     take half a pixel. */
+  .focus-mode-switch::before {
+    height: 100%;
+  }
+
+  /* The 32px switch fills the strip, so its focus ring goes inside it: outside, the "On this page" bar would cover its
+     top. */
+  .focus-mode-switch:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 @media (min-width: 768px) {
@@ -126,19 +145,19 @@
    pinned under the top bar and the "On this page" bar, it would cover the top of every heading a link jumps to. A
    window under 480px tall (a landscape phone, high zoom) keeps it unpinned too, so the pinned bars stay small. */
 @media (max-width: 959px) and (min-height: 480px) {
-  /* The "On this page" bar is pinned at the top of the window here, 68px tall: 44px touch targets (responsive.css)
-     plus 12px + 11px padding and a 1px border. While the strip holds focus it stays pinned too, so turning focus mode
-     off from it does not drop the focused switch out of view. */
+  /* The "On this page" bar is pinned at the top of the window here, 49px tall: 32px buttons (responsive.css)
+     plus 8px padding above and below and a 1px border. While the strip holds focus it stays pinned too, so turning
+     focus mode off from it does not drop the focused switch out of view. */
   html[data-focus-mode="on"] .focus-mode-strip,
   .focus-mode-strip:focus-within {
     position: sticky;
-    top: 68px;
+    top: 49px;
     z-index: 19;
   }
 
   /* Keep a control that gets keyboard focus out from under the bar and the strip (WCAG 2.4.11). */
   html[data-focus-mode="on"] {
-    scroll-padding-top: calc(68px + 40px);
+    scroll-padding-top: calc(49px + 32px);
   }
 }
 

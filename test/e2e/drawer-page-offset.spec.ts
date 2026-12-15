@@ -45,8 +45,8 @@ test.describe('the space under the Focus mode strip', () => {
         await open(page, width, path);
         const strip = await boxOf(page.locator('.focus-mode-strip'));
         const content = await boxOf(page.locator(first).first());
-        expect(strip.y + strip.height).toBe(172);
-        expect(content.y).toBe(188);
+        expect(strip.y + strip.height).toBe(133);
+        expect(content.y).toBe(149);
       });
     }
   }

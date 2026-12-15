@@ -47,7 +47,11 @@ Locate current page, Favorites) is pinned today
   gap.
 - **Occlusion.** The pinned heading covers rows the same way the header block
   does (WCAG 2.4.11). `scrollPaddingTop` is the header height plus the pinned
-  heading's height, so keyboard focus scrolling clears both. The reveal used by
+  heading's height, so keyboard focus scrolling clears both. *Later: it is the
+  distance from the top of the container's padding box to the header's bottom
+  edge, which includes any top padding (as in the phone drawer), plus the pinned
+  heading's height; see [phone tap height](./2026-12-14-phone-tap-height.md).*
+  The reveal used by
   Locate current page and the on-load reveal insets the visible region by the
   header and by the height of the active entry's nearest enclosing eligible
   heading, which is the one pinned once the entry is in view. A focused pinned
