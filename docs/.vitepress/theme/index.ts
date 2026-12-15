@@ -79,8 +79,9 @@ const theme: Theme = {
       // favorites list share one wrapper so the block can be made sticky together — see
       // `.sidebar-header` in api-sidebar.css.
       // With the Explorer preview on, the view rail (position: fixed, so its place here sets only the tab order: views,
-      // Close Explorer below 960px, filter) heads the pinned block, then the view's name (below 960px); both render
-      // nothing while the preview is off.
+      // Locate current page (not in Favorites or Related), the collapse toggle from 960px or Close Explorer below it,
+      // filter) heads the pinned block, then the view's name (below 960px); both render nothing while the preview
+      // is off.
       "sidebar-nav-before": () => [
         h("div", { class: "sidebar-header" }, [
           h(ExplorerRail),
