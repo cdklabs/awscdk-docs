@@ -50,7 +50,7 @@ separator, and the drawer hid that group.
   button never scrolls the list: while the drawer slides in, its transform makes it the fixed rail's containing
   block, so the browser would scroll the list to its top to reach the button. Only the rail scrolls, when it is too
   short to show the button.
-- **Tab order.** Favorites, Services, Framework, Packages, Related, Close Explorer, then the filter and the list.
+- **Tab order.** Favorites, Services, Framework, Packages, Related, Close Explorer, then the filter and the list. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views Locate current page sits between Related and Close Explorer.*
   Below 600px, where the drawer covers the page, Tab wraps between the drawer's first control, the Favorites rail
   button, and its last one.
 - **Crossing a width.** Narrowing below 600px with the drawer open still moves focus that is on the covered page to
@@ -62,14 +62,14 @@ separator, and the drawer hid that group.
 
 ## Consequences
 
-- The rail needs the same height in the drawer as from 960px: 302px, and 294px below 400px of viewport height. The
+- The rail needs the same height in the drawer as from 960px: 302px, and 294px below 400px of viewport height. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views 350px and 342px, and the drawer's rail fits down to 342px.* The
   drawer's rail has no nav bar above it, so it fits down to 294px of viewport height and scrolls below that. On a
   1280x1024 screen at 400% zoom (320x256) the five views fit and Close Explorer is reached by scrolling the rail.
   Opening the drawer there focuses the button, so the rail starts scrolled to it.
 - From 600px to 959px the drawer gains a visible close control and one more Tab stop.
 - Below 600px the focus placed on Close Explorer when the drawer opens sits on the rail's last control. Forward Tab
   from there goes to the filter and the list; the five views are reached with Shift+Tab, Related first, or through
-  the wrap after the last list row. With the button in the name row it came first, and Tab from it ran through the
+  the wrap after the last list row. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): in the Services, Framework and Packages views Shift+Tab reaches Locate current page first, then Related.* With the button in the name row it came first, and Tab from it ran through the
   views. The Tab order follows the rail from top to bottom, so the button's place decides it.
 - Below 600px a drawer opened from the keyboard focuses Close Explorer with no tooltip: a sighted keyboard reader
   sees the focus ring on the `x` and gets the name by moving focus away and back, or by hovering.
@@ -80,7 +80,7 @@ separator, and the drawer hid that group.
   open moves focus: Tab goes on to the filter, and the tooltip hides on blur.
 - At 375px the name row is 295px wide, 52px wider than before, so longer view names and the Favorites heading row
   have the whole column.
-- From 960px nothing changes: the bottom group holds the collapse toggle alone, in the same place.
+- From 960px nothing changes: the bottom group holds the collapse toggle alone, in the same place. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): the group also holds Locate current page above the toggle.*
 - Forced colors: the icon takes the rail icons' system ink, and the rules for the old button are gone.
 
 ## Alternatives considered

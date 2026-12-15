@@ -20,7 +20,7 @@ and 44px is more than it needs.
 - **The sidebar keeps 44px rows with the Explorer preview off**: the standard belongs to the Explorer.
 - **The Explorer rail keeps its 44px touch areas**, as do the Copy Markdown buttons, the star and the close button,
   which reach 44px with an overlay outside the painted box. The filter settings button's overlay reaches 44px on its
-  left, right and top; below it, "Locate current page" keeps its own box and takes the taps where the two overlap.
+  left, right and top; below it, "Locate current page" keeps its own box and takes the taps where the two overlap. *Superseded — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): with the preview on there is no Locate row under the filter box, so nothing sits below the button's overlay.*
 - **The minimum the repository's gate checks stays 24px**, the WCAG 2.5.8 minimum. Every target meets it.
 - Sizes from 960px up do not change.
 

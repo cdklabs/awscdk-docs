@@ -9,6 +9,15 @@ import { ref } from 'vue';
 /** The current filter query; blank means "not filtering". */
 export const sidebarFilterQuery = ref('');
 
+/** Bumped to ask the filter input to empty itself, as the clear button does. */
+export const filterClearRequest = ref(0);
+
+/** Empty the filter. The sidebar's view of the query is blank at once; the input follows in the same tick. */
+export function requestFilterClear(): void {
+  sidebarFilterQuery.value = '';
+  filterClearRequest.value += 1;
+}
+
 /** Shortest query that filters. One character matches too much to be useful. */
 const MIN_FILTER_QUERY_LENGTH = 2;
 

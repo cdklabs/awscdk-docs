@@ -110,7 +110,7 @@ for (const theme of ['light', 'dark'] as const) {
         const current = overviewOf(moduleItem(page, 'interfaces.aws_sns'));
         await expect(current).toHaveAttribute('aria-current', 'page');
         await expect(moduleRow(page, 'interfaces.aws_sns')).toHaveAttribute('aria-expanded', 'true');
-        await expect(page.locator('button.sidebar-jump-current')).not.toHaveAttribute('aria-disabled');
+        await expect(page.locator('.ExplorerRail .explorer-rail-locate')).not.toHaveAttribute('aria-disabled');
       });
 
       test('a mixins module opens to its Overview row, which leads to its page', async ({ page }) => {
@@ -190,7 +190,7 @@ for (const theme of ['light', 'dark'] as const) {
         await openDrawer(page);
         const current = pkg(page, FACADE).getByRole('link', { name: 'Overview', exact: true });
         await expect(current).toHaveAttribute('aria-current', 'page');
-        await expect(page.locator('button.sidebar-jump-current')).not.toHaveAttribute('aria-disabled');
+        await expect(page.locator('.ExplorerRail .explorer-rail-locate')).not.toHaveAttribute('aria-disabled');
       });
 
       test('Locate current page in the Services view goes to the Overview row in Packages', async ({ page }) => {
@@ -204,8 +204,8 @@ for (const theme of ['light', 'dark'] as const) {
         if (width < 960) await page.locator('.VPLocalNav button.menu').click();
         await expect(page.getByRole('navigation', { name: 'Services', exact: true })).toBeVisible();
 
-        await page.locator('button.sidebar-jump-current').click();
-        await expect(page.locator('.sidebar-jump-current-live')).toHaveText('Shown in Packages');
+        await page.locator('.ExplorerRail .explorer-rail-locate').click();
+        await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
         await expect(list(page)).toBeVisible();
         const current = overviewOf(moduleItem(page, 'interfaces.aws_sns'));
         await expect(current).toHaveAttribute('aria-current', 'page');

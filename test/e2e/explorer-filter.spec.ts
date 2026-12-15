@@ -498,17 +498,15 @@ test.describe('Filter settings on a phone', () => {
       .toBe(0);
     const own = (await button(page).boundingBox())!;
     expect([own.width, own.height]).toEqual([32, 32]);
-    // A 44px touch area: a tap 5.5px past the 32px button's left, right and top edges still hits it. Below it,
-    // "Locate current page" sits just under it and keeps its own box, so a tap there lands on Locate.
+    // A 44px touch area: a tap 5.5px past the 32px button's left, right and top edges still hits it.
     const hits = await button(page).evaluate((el) => {
       const r = el.getBoundingClientRect();
       const at = (x: number, y: number) => el.contains(document.elementFromPoint(x, y));
       const midX = r.left + r.width / 2;
       const midY = r.top + r.height / 2;
-      const locate = document.elementFromPoint(midX, r.bottom + 5.5)?.closest('.sidebar-jump-current-root') != null;
-      return [at(r.left - 5.5, midY), at(r.right + 5.5, midY), at(midX, r.top - 5.5), locate];
+      return [at(r.left - 5.5, midY), at(r.right + 5.5, midY), at(midX, r.top - 5.5)];
     });
-    expect(hits).toEqual([true, true, true, true]);
+    expect(hits).toEqual([true, true, true]);
     await button(page).click();
     await expect(menu(page)).toHaveAttribute('aria-modal', 'true');
     await expect(menu(page).getByRole('radio', { name: /^Show all/ })).toBeFocused();
