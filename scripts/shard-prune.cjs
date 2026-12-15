@@ -178,22 +178,25 @@ function dispatchOrder(docsDir, total) {
   return [...bytes.keys()].sort((a, b) => bytes[b] - bytes[a] || a - b);
 }
 
-function main() {
-  const total = Number(process.env.SHARD_TOTAL);
+/**
+ * @param {{env?: NodeJS.ProcessEnv, argv?: string[], cwd?: string}} [options]
+ */
+function main({ env = process.env, argv = process.argv, cwd = process.cwd() } = {}) {
+  const total = Number(env.SHARD_TOTAL);
   if (!Number.isInteger(total) || total < 1) {
-    throw new Error(`Invalid SHARD_TOTAL=${process.env.SHARD_TOTAL}`);
+    throw new Error(`Invalid SHARD_TOTAL=${env.SHARD_TOTAL}`);
   }
-  const docsDir = path.join(process.cwd(), 'docs', 'v2', 'docs');
+  const docsDir = path.join(cwd, 'docs', 'v2', 'docs');
 
-  if (process.argv.includes('--dispatch-order')) {
+  if (argv.includes('--dispatch-order')) {
     // eslint-disable-next-line no-console
     console.log(dispatchOrder(docsDir, total).join('\n'));
     return;
   }
 
-  const index = Number(process.env.SHARD_INDEX);
+  const index = Number(env.SHARD_INDEX);
   if (!Number.isInteger(index) || index < 0 || index >= total) {
-    throw new Error(`Invalid SHARD_INDEX=${process.env.SHARD_INDEX} / SHARD_TOTAL=${process.env.SHARD_TOTAL}`);
+    throw new Error(`Invalid SHARD_INDEX=${env.SHARD_INDEX} / SHARD_TOTAL=${env.SHARD_TOTAL}`);
   }
   const { units, assignment } = planShards(docsDir, total);
 
@@ -220,4 +223,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { assignShards, unitFor, splitOversized, planShards, dispatchOrder };
+module.exports = { main, assignShards, unitFor, splitOversized, planShards, dispatchOrder };

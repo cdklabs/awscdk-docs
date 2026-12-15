@@ -15,13 +15,12 @@ const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const REPORT_DIR = path.join(ROOT, '.agent-readiness');
 const READY = /e2e static server: http:\/\/127\.0\.0\.1:(\d+)/;
 const READY_TIMEOUT_MS = 30_000;
 
-function readConfig() {
+function readConfig(root) {
   const config = JSON.parse(
-    fs.readFileSync(path.join(ROOT, 'agent-readiness.config.json'), 'utf-8'),
+    fs.readFileSync(path.join(root, 'agent-readiness.config.json'), 'utf-8'),
   );
   if (typeof config.url !== 'string' || config.url.length === 0) {
     throw new Error('agent-readiness.config.json: url must be a non-empty string');
@@ -88,9 +87,11 @@ function readLevel(report) {
   };
 }
 
-function startServer() {
-  const child = spawn(process.execPath, [path.join('scripts', 'e2e-serve.cjs'), '0'], {
-    cwd: ROOT,
+function startServer(root) {
+  const child = spawn(process.execPath, [path.join(__dirname, 'e2e-serve.cjs'), '0'], {
+    cwd: root,
+    // Passed explicitly so an in-process caller's environment reaches the server.
+    env: process.env,
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const ready = new Promise((resolve, reject) => {
@@ -116,11 +117,11 @@ function startServer() {
 }
 
 /** Scan once and return the parsed report, also written to the report dir. */
-function scan(url) {
+function scan(url, root) {
   const result = spawnSync(
-    path.join(ROOT, 'node_modules', '.bin', 'botvisibility'),
+    path.join(root, 'node_modules', '.bin', 'botvisibility'),
     [url, '--json'],
-    { cwd: ROOT, encoding: 'utf-8', maxBuffer: 32 * 1024 * 1024 },
+    { cwd: root, encoding: 'utf-8', maxBuffer: 32 * 1024 * 1024 },
   );
   if (result.error) {
     throw new Error(`botvisibility could not be run: ${result.error.message}`);
@@ -129,21 +130,29 @@ function scan(url) {
   if (!result.stdout || result.stdout.trim().length === 0) {
     throw new Error(`botvisibility wrote no report for ${url} (exit ${result.status})`);
   }
-  fs.mkdirSync(REPORT_DIR, { recursive: true });
-  fs.writeFileSync(path.join(REPORT_DIR, 'report.json'), result.stdout);
+  const reportDir = path.join(root, '.agent-readiness');
+  fs.mkdirSync(reportDir, { recursive: true });
+  fs.writeFileSync(path.join(reportDir, 'report.json'), result.stdout);
   return JSON.parse(result.stdout);
 }
 
-async function main() {
-  const config = readConfig();
-  const { child, ready } = startServer();
+/**
+ * Run the gate. `root` holds the config, the botvisibility binary and the report dir.
+ *
+ * @param {string} [root]
+ * @returns {Promise<number>} exit code
+ */
+async function main(root = ROOT) {
+  const config = readConfig(root);
+  const { child, ready } = startServer(root);
   const stop = () => {
     if (!child.killed) child.kill('SIGTERM');
   };
-  process.on('SIGINT', () => {
+  const onSigint = () => {
     stop();
     process.exit(130);
-  });
+  };
+  process.on('SIGINT', onSigint);
 
   try {
     const port = await ready;
@@ -154,7 +163,7 @@ async function main() {
       throw new Error(`not served (${status}): ${url} — the scan would score the 404 page`);
     }
 
-    const { level, passed, failed, total } = readLevel(scan(url));
+    const { level, passed, failed, total } = readLevel(scan(url, root));
     // Two thresholds, because the level alone cannot regress from where the
     // site starts: it is already the lowest level, so a level floor can never
     // be breached. The passing-check count is what actually binds — losing a
@@ -183,6 +192,7 @@ async function main() {
     }
     return 0;
   } finally {
+    process.off('SIGINT', onSigint);
     stop();
   }
 }
@@ -198,4 +208,4 @@ if (require.main === module) {
   );
 }
 
-module.exports = { urlForPort, checkUrl, readLevel };
+module.exports = { main, urlForPort, checkUrl, readLevel };

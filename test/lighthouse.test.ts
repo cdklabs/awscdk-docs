@@ -6,6 +6,8 @@ import { get as httpGet } from 'http';
 import { createRequire } from 'module';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
+import { jest } from '@jest/globals';
+import { GateRoot, gateRoot, runGate } from './gate-root.js';
 const require = createRequire(import.meta.url);
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -414,5 +416,157 @@ describe('Lighthouse performance gate', () => {
         s.stop();
       }
     }, TEST_TIMEOUT_MS);
+  });
+});
+
+describe('Lighthouse gate run', () => {
+  // A fake lighthouse: looks the page path up in lighthouse-plan.json, then exits, writes nothing,
+  // or writes a report with that score and that much JS+CSS. Every call is appended to lighthouse-calls.log.
+  const FAKE_LIGHTHOUSE = `
+const fs = require('fs');
+const [url, ...flags] = process.argv.slice(2);
+fs.appendFileSync('lighthouse-calls.log', url + '\\n');
+const plan = JSON.parse(fs.readFileSync('lighthouse-plan.json', 'utf-8'))[new URL(url).pathname];
+if (plan.exit) process.exit(plan.exit);
+if (plan.noReport) process.exit(0);
+const base = flags.find((f) => f.startsWith('--output-path=')).slice('--output-path='.length);
+fs.writeFileSync(base + '.report.json', JSON.stringify({
+  requestedUrl: url,
+  finalDisplayedUrl: url,
+  environment: { hostUserAgent: 'Mozilla/5.0 HeadlessChrome/131.0.6778.85' },
+  categories: { performance: { score: plan.score } },
+  audits: { 'resource-summary': { details: { items: [
+    { resourceType: 'script', transferSize: plan.script ?? 1024 },
+    { resourceType: 'stylesheet', transferSize: plan.stylesheet ?? 1024 },
+  ] } } },
+}));
+fs.writeFileSync(base + '.report.html', '<html></html>');
+`;
+  const CONFIG = {
+    urls: ['http://127.0.0.1:4173/', 'http://127.0.0.1:4173/v2/docs/page.html'],
+    numberOfRuns: 2,
+    minScore: 0.9,
+  };
+  // Each run boots the static server in a child process, so allow more than Jest's 5 s default.
+  const TIMEOUT_MS = 20_000;
+
+  let gate: GateRoot;
+  const setup = (plan: Record<string, object>, config: unknown = CONFIG) => {
+    gate = gateRoot('lighthouse-run-', { file: 'lighthouse.config.json', body: config }, {
+      name: 'lighthouse', source: FAKE_LIGHTHOUSE,
+    });
+    writeFileSync(join(gate.root, 'lighthouse-plan.json'), JSON.stringify(plan));
+  };
+  const calls = () => readFileSync(join(gate.root, 'lighthouse-calls.log'), 'utf-8').trim().split('\n');
+  const reportDir = () => join(gate.root, '.lighthouseci');
+
+  afterEach(() => {
+    if (gate) rmSync(gate.root, { recursive: true, force: true });
+  });
+
+  test('audits each configured page numberOfRuns times on the served port and passes', async () => {
+    setup({ '/': { score: 0.95 }, '/v2/docs/page.html': { score: 0.9 } });
+    mkdirSync(reportDir());
+    writeFileSync(join(reportDir(), 'stale-1.report.json'), '{}');
+
+    const run = await runGate(runner.main, gate);
+
+    expect(run.code).toBe(0);
+    const audited = calls();
+    expect(audited).toHaveLength(4);
+    expect(new Set(audited.map((u) => new URL(u).pathname))).toEqual(new Set(['/', '/v2/docs/page.html']));
+    expect(audited.every((u) => new URL(u).port !== '4173')).toBe(true);
+    expect(readdirSync(reportDir()).sort()).toEqual([
+      'home-1.report.html', 'home-1.report.json', 'home-2.report.html', 'home-2.report.json',
+      'v2_docs_page.html-1.report.html', 'v2_docs_page.html-1.report.json',
+      'v2_docs_page.html-2.report.html', 'v2_docs_page.html-2.report.json',
+    ]);
+    expect(run.stdout).toMatch(/^ok {3}performance 0\.95 \(median of 2\) — http:\/\/127\.0\.0\.1:\d+\/$/m);
+    expect(run.stdout).toMatch(/^ok {3}performance 0\.90 \(median of 2\) — .*\/v2\/docs\/page\.html$/m);
+    expect(run.stdout).toContain('chrome 131.0.6778.85 — ');
+    expect(run.stdout).toContain('agentic-browsing missing from report');
+  }, TIMEOUT_MS);
+
+  test('fails when a page medians below minScore', async () => {
+    setup({ '/': { score: 0.95 }, '/v2/docs/page.html': { score: 0.89 } });
+    const run = await runGate(runner.main, gate);
+    expect(run.code).toBe(1);
+    expect(run.stdout).toMatch(/^FAIL performance 0\.89 \(median of 2\) — .*page\.html$/m);
+    expect(run.stderr).toContain('1 page(s) below the 0.9 performance score');
+  }, TIMEOUT_MS);
+
+  test('refuses to audit a page the server does not serve, before running lighthouse', async () => {
+    setup({}, { ...CONFIG, urls: [...CONFIG.urls, 'http://127.0.0.1:4173/v2/docs/missing.html'] });
+    await expect(runGate(runner.main, gate)).rejects.toThrow(
+      '1 configured page(s) do not return 200 — the audit would measure the 404 page',
+    );
+    expect(existsSync(join(gate.root, 'lighthouse-calls.log'))).toBe(false);
+  }, TIMEOUT_MS);
+
+  test('fails when lighthouse exits non-zero', async () => {
+    setup({ '/': { exit: 3 } });
+    await expect(runGate(runner.main, gate)).rejects.toThrow(/^lighthouse exited with 3 for http:\/\/127\.0\.0\.1:\d+\/$/);
+  }, TIMEOUT_MS);
+
+  test('fails when lighthouse succeeds without writing a report', async () => {
+    setup({ '/': { noReport: true } });
+    await expect(runGate(runner.main, gate)).rejects.toThrow(/wrote no report at .*home-1\.report\.json$/);
+  }, TIMEOUT_MS);
+
+  test.each([
+    [{ ...CONFIG, urls: [] }, 'defines no urls'],
+    [{ ...CONFIG, numberOfRuns: 0 }, 'numberOfRuns must be a positive integer'],
+    [{ ...CONFIG, minScore: '0.9' }, 'minScore must be a number'],
+  ])('rejects an invalid config before starting the server: %j', async (config, message) => {
+    setup({}, config);
+    await expect(runGate(runner.main, gate)).rejects.toThrow(message);
+  });
+
+  describe('budget check over the written reports', () => {
+    const runBudget = (dir: string) => {
+      const out: string[] = [];
+      const err: string[] = [];
+      const log = jest.spyOn(console, 'log').mockImplementation((...line) => void out.push(line.join(' ')));
+      const error = jest.spyOn(console, 'error').mockImplementation((...line) => void err.push(line.join(' ')));
+      try {
+        return { code: budget.main(dir) as number, stdout: out.join('\n'), stderr: err.join('\n') };
+      } finally {
+        log.mockRestore();
+        error.mockRestore();
+      }
+    };
+
+    test('passes pages within the budget, one line per page', async () => {
+      setup({ '/': { score: 1, script: 300 * 1024 }, '/v2/docs/page.html': { score: 1, stylesheet: 2048 } });
+      expect((await runGate(runner.main, gate)).code).toBe(0);
+      const run = runBudget(reportDir());
+      expect(run.code).toBe(0);
+      expect(run.stdout.split('\n')).toEqual([
+        expect.stringMatching(/^ok {3}301\.0KB gzipped JS\+CSS \(script 300\.0KB, stylesheet 1\.0KB\) — http:.*\/$/),
+        expect.stringMatching(/^ok {3}3\.0KB gzipped JS\+CSS \(script 1\.0KB, stylesheet 2\.0KB\) — .*page\.html$/),
+        '',
+        'All 2 page(s) within the 400.0KB budget',
+      ]);
+    }, TIMEOUT_MS);
+
+    test('fails a page over the combined budget', async () => {
+      setup({ '/': { score: 1, script: 300 * 1024, stylesheet: 101 * 1024 }, '/v2/docs/page.html': { score: 1 } });
+      expect((await runGate(runner.main, gate)).code).toBe(0);
+      const run = runBudget(reportDir());
+      expect(run.code).toBe(1);
+      expect(run.stdout).toMatch(/^FAIL 401\.0KB gzipped JS\+CSS/m);
+      expect(run.stderr).toBe('\n1 page(s) over the 400.0KB gzipped JS+CSS budget');
+    }, TIMEOUT_MS);
+
+    test('fails when the collect step left no reports', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'lh-budget-'));
+      try {
+        expect(() => runBudget(join(dir, 'missing'))).toThrow('run the collect step before the budget check');
+        writeFileSync(join(dir, 'other.html'), '');
+        expect(() => runBudget(dir)).toThrow('No Lighthouse JSON reports in');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
   });
 });

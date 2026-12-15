@@ -1,4 +1,7 @@
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
+import { join } from 'path';
+import { GateRoot, gateRoot, runGate } from './gate-root.js';
 const require = createRequire(import.meta.url);
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -39,5 +42,92 @@ describe('agent-readiness gate', () => {
     expect(() => runner.readLevel({ score: { passed: 6 } }))
       .toThrow('no integer currentLevel');
     expect(() => runner.readLevel(null)).toThrow('no JSON object');
+  });
+});
+
+describe('agent-readiness gate run', () => {
+  // A fake botvisibility that prints whatever the test left in bot-output.txt and records its arguments.
+  const FAKE_BOTVISIBILITY = `
+const fs = require('fs');
+fs.writeFileSync('bot-args.json', JSON.stringify(process.argv.slice(2)));
+process.stderr.write('scanning\\n');
+process.stdout.write(fs.readFileSync('bot-output.txt', 'utf-8'));
+`;
+  const CONFIG = { url: 'http://127.0.0.1:4173/', minLevel: 1, minPassed: 6 };
+  // Each run boots the static server in a child process, so allow more than Jest's 5 s default.
+  const TIMEOUT_MS = 20_000;
+
+  let gate: GateRoot;
+  const setup = (config: unknown = CONFIG, source: string | null = FAKE_BOTVISIBILITY) => {
+    gate = gateRoot('agent-readiness-', { file: 'agent-readiness.config.json', body: config }, {
+      name: 'botvisibility', source: source ?? undefined,
+    });
+  };
+  const report = (currentLevel: number, passed: number) =>
+    writeFileSync(join(gate.root, 'bot-output.txt'), JSON.stringify({
+      currentLevel, score: { passed, failed: 10 - passed, total: 10 },
+    }));
+
+  afterEach(() => rmSync(gate.root, { recursive: true, force: true }));
+
+  test('passes at the floors, scans the served URL and keeps the report', async () => {
+    setup();
+    report(1, 6);
+    const run = await runGate(runner.main, gate);
+    expect(run.code).toBe(0);
+    expect(run.stdout).toBe('ok   agent readiness level 1 (floor 1) — 6 passed (floor 6), 4 failed of 10 checks');
+    expect(run.stderr).toContain('scanning');
+    const [url, flag] = JSON.parse(readFileSync(join(gate.root, 'bot-args.json'), 'utf-8'));
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+    expect(url).not.toBe(CONFIG.url);
+    expect(flag).toBe('--json');
+    expect(JSON.parse(readFileSync(join(gate.root, '.agent-readiness', 'report.json'), 'utf-8')).currentLevel).toBe(1);
+  }, TIMEOUT_MS);
+
+  test('fails when a check that passed before now fails', async () => {
+    setup();
+    report(1, 5);
+    const run = await runGate(runner.main, gate);
+    expect(run.code).toBe(1);
+    expect(run.stdout).toMatch(/^FAIL agent readiness level 1/);
+    expect(run.stderr).toContain('5 checks pass, below the floor of 6');
+    expect(run.stderr).not.toContain('level 1 is below');
+  }, TIMEOUT_MS);
+
+  test('fails when the level drops below its floor', async () => {
+    setup();
+    report(0, 7);
+    const run = await runGate(runner.main, gate);
+    expect(run.code).toBe(1);
+    expect(run.stderr).toContain('agent readiness level 0 is below the floor of 1');
+    expect(run.stderr).not.toContain('checks pass, below');
+  }, TIMEOUT_MS);
+
+  test('refuses to scan a URL the server does not serve', async () => {
+    setup({ ...CONFIG, url: 'http://127.0.0.1:4173/missing.html' });
+    report(1, 6);
+    await expect(runGate(runner.main, gate)).rejects.toThrow(/^not served \(404\): .*missing\.html — the scan would score/);
+    expect(existsSync(join(gate.root, 'bot-args.json'))).toBe(false);
+  }, TIMEOUT_MS);
+
+  test('fails when botvisibility prints no report', async () => {
+    setup();
+    writeFileSync(join(gate.root, 'bot-output.txt'), '  \n');
+    await expect(runGate(runner.main, gate)).rejects.toThrow(/botvisibility wrote no report for .* \(exit 0\)/);
+    expect(existsSync(join(gate.root, '.agent-readiness'))).toBe(false);
+  }, TIMEOUT_MS);
+
+  test('fails when botvisibility is not installed', async () => {
+    setup(CONFIG, null);
+    await expect(runGate(runner.main, gate)).rejects.toThrow(/^botvisibility could not be run: .*ENOENT/);
+  }, TIMEOUT_MS);
+
+  test.each([
+    [{ ...CONFIG, url: '' }, 'url must be a non-empty string'],
+    [{ ...CONFIG, minLevel: -1 }, 'minLevel must be a non-negative integer'],
+    [{ ...CONFIG, minPassed: 0 }, 'minPassed must be a positive integer'],
+  ])('rejects an invalid config before starting the server: %j', async (config, message) => {
+    setup(config);
+    await expect(runGate(runner.main, gate)).rejects.toThrow(message);
   });
 });
