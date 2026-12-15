@@ -855,6 +855,18 @@ describe('buildServiceSidebar', () => {
       ]);
     });
 
+    test('a construct leaf carries the resource it represents, which does not change the groups', () => {
+      const sidebar = sidebarSections(withSibling([
+        ec2({ name: 'CfnVPC', kind: 'Construct (L1)', level: 'L1', link: '/cfn-vpc', resourceType: VPC, represents: VPC }),
+        ec2({ name: 'VpcBase', kind: 'Construct (L2)', level: 'L2', link: '/vpc-base', represents: VPC }),
+      ]));
+      const leaves = sidebar[0].items!.flatMap((g) => g.items ?? []);
+      expect(leaves.find((i) => i.text === 'CfnVPC')!.resource).toBe(VPC);
+      expect(leaves.find((i) => i.text === 'VpcBase')!.resource).toBe(VPC);
+      // The base keeps its own name-stem group in the generated tree.
+      expect(sidebar[0].items!.map((g) => g.text)).toContain('VpcBase');
+    });
+
     test('the heading is the L2 whose name spells the resource, even when another L2 sorts first', () => {
       // `BastionHostLinux` is tagged `@resource AWS::EC2::Instance` upstream and sorts before `Instance`.
       const INSTANCE = 'AWS::EC2::Instance';

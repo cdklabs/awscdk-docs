@@ -187,12 +187,13 @@ test.describe('navbar logo: the two-color AWS logo, one file per color mode', ()
       expect(box.y).toBeGreaterThanOrEqual(link.y - 0.5);
       expect(box.y + box.height).toBeLessThanOrEqual(link.y + link.height + 0.5);
 
-      // The 64px bar centers the 35px logo. The link's 1px bottom border splits the 29px left over 14 and 15.
+      // The bar (64px from 960px, 52px below) centers the 35px logo. The link's 1px bottom border splits the rest.
       const bar = (await page.locator('.VPNavBar').boundingBox())!;
-      expect(bar.height).toBe(64);
+      const barHeight = width >= 960 ? 64 : 52;
+      expect(bar.height).toBe(barHeight);
       const above = box.y - bar.y;
       const below = bar.y + bar.height - (box.y + box.height);
-      expect(above + below).toBeCloseTo(29, 0);
+      expect(above + below).toBeCloseTo(barHeight - 35, 0);
       expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
 
       // Every other painted part of the row keeps 16px from the logo: the title label and the controls on

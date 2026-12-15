@@ -313,17 +313,25 @@
 }
 
 @media (max-width: 959px) {
-  /* A 44px touch area around the 40px button: `inset` counts from the padding box, 1px inside each border. The
+  /* A 44px touch area around the 32px button, except below it, where Locate keeps its own taps (below): `inset`
+     counts from the padding box, 1px inside each border. The
      button paints above the line under the filter row, so neither its lower edge nor that line's touch areas,
      which reach 12px up into this row, cover it. */
   .filter-settings-button {
     z-index: 1;
+    width: 32px;
+    height: 32px;
   }
 
   .filter-settings-button::before {
     content: "";
     position: absolute;
-    inset: -3px;
+    inset: -7px;
+  }
+
+  /* "Locate current page" starts 2px under the button, inside the bottom of its touch area, and keeps its own box. */
+  .VPSidebar .sidebar-jump-current-root {
+    z-index: 2;
   }
 
   .filter-settings-scrim {

@@ -37,7 +37,9 @@ overlay state, a scrim, `inert` on what the rail covered, a Tab wrap inside the 
   ([close button in the rail](./2026-12-11-explorer-close-in-rail.md)). *Also superseded for Locate current page — see [Locate in the rail](./2026-12-14-explorer-locate-in-rail.md): it shows its tooltip in the drawer too.* A touch screen cannot hover, so a 44px row
   at the top of the list column names
   the selected view: Services, Framework, Packages or Related, 13px, weight 700, in the navigation text color, with
-  8px under it (`ExplorerViewName.vue`). The Favorites view has its own heading, `Favorites (N)`, which names it,
+  8px under it (`ExplorerViewName.vue`). *Superseded below 960px — see
+  [phone tap height](./2026-12-14-phone-tap-height.md): the row is 32px.* The Favorites view has its own heading,
+  `Favorites (N)`, which names it,
   so the row is left out there. Like that heading the row is an `<h2>`, so a screen reader that moves by heading
   finds the list's name in every view.
 - **Widths.** The list column starts 16px right of the rail, at x = 64px, with a 16px gutter at the right edge. From

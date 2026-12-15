@@ -708,7 +708,7 @@ test.describe('explorer related view below 960px', () => {
     }
   });
 
-  test('rows, fold rows and heading buttons are at least 44px tall, and selecting a type closes the drawer', async ({ page }) => {
+  test('rows, fold rows and heading buttons are at least 32px tall, and selecting a type closes the drawer', async ({ page }) => {
     await openDrawer(page);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
     await expect(list(page).locator('.api-sidebar-heading-toggle')).not.toHaveCount(0);
@@ -716,7 +716,7 @@ test.describe('explorer related view below 960px', () => {
       .locator('.api-sidebar-group, .api-sidebar-link, .api-sidebar-heading-toggle')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
     expect(heights.length).toBeGreaterThan(10);
-    for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
+    for (const height of heights) expect(height).toBeGreaterThanOrEqual(32);
     await row(page, 'QueueProps').click();
     await expect(page).toHaveURL(/aws-cdk-lib\.aws_sqs\.QueueProps\.html$/);
     await expect(page.locator('.VPSidebar')).not.toHaveClass(/\bopen\b/);

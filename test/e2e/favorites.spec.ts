@@ -1741,9 +1741,20 @@ test.describe('grouped favorites view', () => {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height - 8, { steps: 4 });
       // The pointer rests at the edge and the list comes to it.
       await expect.poll(scrollTop, { timeout: 5000 }).toBeGreaterThan(40);
-      // Then onto a row and out of the edge band, so the scrolling stops and
-      // the rows hold still however far the list got.
+      // Then out of the edge band, so the scrolling stops, and only once the
+      // rows hold still is a row picked: rows read while the list still moves
+      // have moved on by the time the pointer gets there.
       const aimX = box.x + box.width / 2;
+      await page.mouse.move(aimX, box.y + box.height - 60, { steps: 1 });
+      let before = -1;
+      await expect
+        .poll(async () => {
+          const top = await scrollTop();
+          const still = top === before;
+          before = top;
+          return still;
+        })
+        .toBe(true);
       const aimY = await page.evaluate((bottom) => {
         const rows = [...document.querySelectorAll<HTMLElement>('.favorites-section .favorites-item')];
         const last = rows
@@ -1754,24 +1765,26 @@ test.describe('grouped favorites view', () => {
       }, box.y + box.height - 48);
       expect(aimY).toBeGreaterThan(box.y);
       await page.mouse.move(aimX, aimY, { steps: 2 });
-      await page.waitForTimeout(150);
 
       // Whatever the scrolling brought under the pointer is what the line marks.
       // The lifted card sits under the pointer too, so the row is read from the
       // whole stack at that point rather than from the topmost element.
-      const aimed = await page.evaluate(([x, y]) => {
-        const under = document
-          .elementsFromPoint(x, y)
-          .map((el) => el.closest<HTMLElement>('.favorites-item'))
-          .find((row) => row !== null);
-        const lined = document.querySelector<HTMLElement>(
-          '.favorites-section .favorites-drop-above, .favorites-section .favorites-drop-below',
-        );
-        return { under: under?.dataset.favRow ?? 'none', lined: lined?.dataset.favRow ?? 'none' };
-      }, [aimX, aimY] as const);
-      expect(aimed.under).not.toBe('none');
-      expect(aimed.under).not.toBe('/v2/docs/aws-cdk-lib.aws_sqs.Queue');
-      expect(aimed.lined).toBe(aimed.under);
+      const aimed = () =>
+        page.evaluate(([x, y]) => {
+          const under = document
+            .elementsFromPoint(x, y)
+            .map((el) => el.closest<HTMLElement>('.favorites-item'))
+            .find((row) => row !== null);
+          const lined = document.querySelector<HTMLElement>(
+            '.favorites-section .favorites-drop-above, .favorites-section .favorites-drop-below',
+          );
+          return { under: under?.dataset.favRow ?? 'none', lined: lined?.dataset.favRow ?? 'none' };
+        }, [aimX, aimY] as const);
+      const { under } = await aimed();
+      expect(under).not.toBe('none');
+      expect(under).not.toBe('/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+      // The line is drawn on the next render.
+      await expect.poll(async () => (await aimed()).lined).toBe(under);
 
       await page.mouse.up();
       // So the row lands beside it, rather than beside a row that has scrolled by.
@@ -1782,7 +1795,7 @@ test.describe('grouped favorites view', () => {
       );
       expect(
         Math.abs(
-          order.indexOf('/v2/docs/aws-cdk-lib.aws_sqs.Queue') - order.indexOf(aimed.under),
+          order.indexOf('/v2/docs/aws-cdk-lib.aws_sqs.Queue') - order.indexOf(under),
         ),
       ).toBe(1);
     });

@@ -104,6 +104,8 @@ export class StickyHeadings {
   private pinned: HTMLElement | undefined;
   private covered: HTMLElement[] = [];
   private headerHeight = 0;
+  /** Where the header ends, measured from the top of the container's padding box. */
+  private headerBottom = 0;
 
   /**
    * Height of the pinned band, 0 when nothing is pinned: the pinned heading, plus, for a module row of the Packages
@@ -178,6 +180,7 @@ export class StickyHeadings {
     // pinned at the content edge, so measure the line from where it really is.
     const rootTop = container.getBoundingClientRect().top + container.clientTop;
     const lineOffset = headerBox ? headerBox.bottom - rootTop : 0;
+    this.headerBottom = lineOffset;
     const margins = stickyRootMargins(lineOffset, container.clientHeight);
     this.lineObserver?.disconnect();
     this.headingObserver?.disconnect();
@@ -242,9 +245,10 @@ export class StickyHeadings {
     this.pinned = pinned;
     this.covered = covered;
     // Keyboard focus scrolling must clear the pinned heading as well as the
-    // header block, so a focused row never lands behind it.
+    // header block, so a focused row never lands behind it. The header's bottom
+    // edge counts the container's top padding (the drawer has some).
     if (this.container) {
-      this.container.style.scrollPaddingTop = `${this.headerHeight + this.pinnedHeight()}px`;
+      this.container.style.scrollPaddingTop = `${this.headerBottom + this.pinnedHeight()}px`;
     }
   }
 }

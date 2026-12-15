@@ -167,7 +167,16 @@ test.describe('what the Filter settings show', () => {
     // SQS, the current page's service, is the one open service.
     const constructs = list(page, 'Services').locator('.api-sidebar-part[data-part="Constructs"]');
     expect(await countOf(sqs)).toBeLessThan(openAll);
-    expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
+    // The count is the construct links the folds list, once every fold is open.
+    const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    for (const fold of await folds.all()) {
+      if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+    }
+    // Only each fold's own construct links, so the current page's filtered-out type row is not counted.
+    const rows = constructs.locator(
+      ':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-list > .api-sidebar-item > a.api-sidebar-link',
+    );
+    expect(await countOf(sqs)).toBe(await rows.count());
   });
 
   test('Show L2s and L1s with no L2 hides only the L1s an L2 covers, and survives a reload', async ({ page }) => {
@@ -177,11 +186,15 @@ test.describe('what the Filter settings show', () => {
     const sns = services.getByRole('button', { name: /^SNS, / });
     const radio = (name: RegExp) => menu(page).getByRole('radio', { name });
     // Queue covers CfnQueue and QueuePolicy covers CfnQueuePolicy; no L2 covers CfnQueueInlinePolicy.
+    for (const fold of ['QueuePolicy', 'QueueInlinePolicy']) await services.getByRole('button', { name: new RegExp(`^${fold}, `) }).click();
     for (const name of ['CfnQueue', 'CfnQueuePolicy', 'CfnQueueInlinePolicy']) await expect(row(name)).toBeVisible();
     const closedAll = await countOf(sns);
     await button(page).click();
     await radio(/^Show only L2s/).check();
     await expect(row('CfnQueueInlinePolicy')).toHaveCount(0);
+    // The L1-only resource keeps its types as a fold that counts them.
+    await expect(services.getByRole('button', { name: /^QueueInlinePolicy, \d+ types?$/ })).toBeVisible();
+    await expect(services.getByRole('button', { name: /^Mixins, 1 type$/ }).last()).toBeVisible();
     const closedL2 = await countOf(sns);
     await radio(/^Show L2s and L1s with no L2/).check();
     await expect(button(page)).toHaveAccessibleName('Filter settings, 1 changed');
@@ -484,12 +497,16 @@ test.describe('Filter settings on a phone', () => {
       .poll(() => page.locator('.VPSidebar').evaluate((el) => el.getAnimations({ subtree: true }).length))
       .toBe(0);
     const own = (await button(page).boundingBox())!;
-    expect([own.width, own.height]).toEqual([40, 40]);
-    // A 44px touch area: a tap 1.5px past each edge still hits the button.
+    expect([own.width, own.height]).toEqual([32, 32]);
+    // A 44px touch area: a tap 5.5px past the 32px button's left, right and top edges still hits it. Below it,
+    // "Locate current page" sits just under it and keeps its own box, so a tap there lands on Locate.
     const hits = await button(page).evaluate((el) => {
       const r = el.getBoundingClientRect();
       const at = (x: number, y: number) => el.contains(document.elementFromPoint(x, y));
-      return [at(r.left - 1.5, r.top + 20), at(r.right + 1.5, r.top + 20), at(r.left + 20, r.top - 1.5), at(r.left + 20, r.bottom + 1.5)];
+      const midX = r.left + r.width / 2;
+      const midY = r.top + r.height / 2;
+      const locate = document.elementFromPoint(midX, r.bottom + 5.5)?.closest('.sidebar-jump-current-root') != null;
+      return [at(r.left - 5.5, midY), at(r.right + 5.5, midY), at(midX, r.top - 5.5), locate];
     });
     expect(hits).toEqual([true, true, true, true]);
     await button(page).click();
