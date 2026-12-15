@@ -612,6 +612,8 @@ describe('symbol page generation', () => {
       link: '/v2/docs/aws-cdk-lib.aws_s3.Bucket',
       // Construct leaves carry their level.
       level: 'L2',
+      // The resource it represents, which the Explorer's Services view folds it under.
+      resource: 'AWS::S3::Bucket',
       module: 'aws-cdk-lib.aws_s3',
       kind: 'construct',
     });

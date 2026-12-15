@@ -15,6 +15,7 @@ import { byLevelThenName } from './ordering.js';
 import {
   constructFactCounts,
   encodeFactCounts,
+  GENERAL_GROUP,
   isHelperRow,
   moduleFactCounts,
   RowStability,
@@ -64,6 +65,8 @@ export interface SidebarItem {
   readonly covered?: boolean;
   /** A helper type: a struct, interface, enum or property type in an `Others` kind group (`isHelperRow`). */
   readonly helper?: boolean;
+  /** The CloudFormation resource a construct leaf represents (`SidebarEntry.represents`). */
+  readonly resource?: string;
   /** Owning jsii module FQN for a type leaf. */
   readonly module?: string;
   /** Stable package-view kind for a type leaf. */
@@ -156,6 +159,12 @@ export interface SidebarEntry {
    */
   readonly resourceType?: string;
   /**
+   * The CloudFormation resource the construct represents, for the Explorer's Services view to fold it under: an L1's
+   * or L2's resource type, or the one resource all concrete subclasses of an abstract base represent. Written on the
+   * leaf as `resource`; the generated tree does not group by it. Absent for every other row.
+   */
+  readonly represents?: string;
+  /**
    * The owning assembly's jsii stability is `experimental` — the `@aws-cdk/*-alpha` modules. Read from the assembly
    * by the caller, never inferred from the package name. Absent for stable assemblies.
    */
@@ -187,9 +196,6 @@ export const FRAMEWORK_SECTION = 'Framework';
 
 /** Top-level nav grouping for AWS service modules. */
 export const SERVICES_SECTION = 'Services';
-
-/** Service-level group for types not tied to a single resource. */
-const GENERAL_GROUP = 'General';
 
 /** Assemblies surfaced as the dedicated `constructs` section. */
 const CONSTRUCTS_ASSEMBLIES = new Set(['constructs']);
@@ -1489,6 +1495,7 @@ function linkedItems(entries: SidebarEntry[], languages: readonly Language[]): S
         ...(e.level ? { level: e.level } : {}),
         ...(e.stability ? { stability: e.stability } : {}),
         ...(e.covered ? { covered: true } : {}),
+        ...(e.represents ? { resource: e.represents } : {}),
         module: entryModule(e),
         kind: packageSidebarKind(e),
       };

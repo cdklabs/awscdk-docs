@@ -1548,6 +1548,13 @@ test.describe('explorer preview Services view', () => {
     rootItems(page).filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) });
   const serviceRow = (page: Page, name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
   const locate = (page: Page) => page.locator('button.sidebar-jump-current');
+  // Opens every closed resource fold of an open service, so the rows of its constructs are listed.
+  const openResourceFolds = async (service: ReturnType<Page['locator']>) => {
+    const folds = service.locator('.api-sidebar-part[data-part="Constructs"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    for (const fold of await folds.all()) {
+      if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+    }
+  };
 
   test('with the preview off, a row caret is the same Lucide chevron, with no text glyph', async ({ page }) => {
     await open(page, {});
@@ -1581,7 +1588,7 @@ test.describe('explorer preview Services view', () => {
     expect(caretCenter).toBeCloseTo(rowTop + 14, 0);
     // The 28px row: a 20px line and 4px padding. Measured on a row with no count, because a count's fixed 20px
     // line would hold a row at 28px whatever the line token is; precision 1 tells a 28px row from a 1.4 line's 27.6px.
-    // The row under Queue: L2 rows come first, A to Z.
+    // The row under Queue in its fold: L2 rows come first, A to Z.
     const queueBase = list(page).getByRole('link', { name: 'QueueBase (L2 construct)' });
     await queueBase.scrollIntoViewIfNeeded();
     expect((await queueBase.boundingBox())!.height).toBeCloseTo(28, 1);
@@ -1658,19 +1665,30 @@ test.describe('explorer preview Services view', () => {
     await expect(constructs.getByRole('list', { name: 'Constructs' })).toBeVisible();
     const rows = constructs.getByRole('link');
     const count = await countOf(serviceRow(page, 'SQS'));
+    // One fold row per CloudFormation resource, closed except the one that holds the current page; SQS has no plain
+    // rows, so their counts add up to the part's.
+    const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    const foldCounts = await Promise.all((await folds.all()).map((fold) => countOf(fold)));
+    expect(foldCounts.reduce((a, b) => a + b, 0)).toBe(count);
+    await expect(folds.filter({ hasText: /^Queue,/ })).toHaveAttribute('aria-expanded', 'true');
+    await expect(folds.filter({ hasText: /^QueuePolicy,/ })).toHaveAttribute('aria-expanded', 'false');
+    await openResourceFolds(sqs);
     await expect(rows).toHaveCount(count);
     await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${String(count)}\\b`));
     // The L2 before its L1, the current page selected, tags on leveled rows, and an untagged row keeps the tag's space.
     const texts = await rows.locator('.api-sidebar-name').allTextContents();
     expect(texts.indexOf('Queue')).toBeLessThan(texts.indexOf('CfnQueue'));
     await expect(sqs.getByRole('link', { name: 'Queue (L2 construct)' })).toHaveAttribute('aria-current', 'page');
-    // The service row holds the current page through its Constructs part, so its guide carries the accent.
-    await expect(sqs).toHaveAttribute('data-active-parent', '');
+    // The resource fold holds the current page, so its guide carries the accent.
+    await expect(folds.filter({ hasText: /^Queue,/ }).locator('xpath=..')).toHaveAttribute('data-active-parent', '');
     await expect(sqs.getByRole('link', { name: 'Queue (L2 construct)' }).locator('.api-sidebar-level')).toHaveAttribute('data-level', 'L2');
     // Every SQS construct is tagged; S3 has untagged ones (Asset, BucketDeployment), whose names start at the
     // same x as the tagged names: the row keeps the tag's 28px.
     await serviceRow(page, 'S3').scrollIntoViewIfNeeded();
     await serviceRow(page, 'S3').click();
+    // Asset and BucketDeployment represent no resource, so they are plain rows beside the folds.
+    await expect(serviceItem(page, 'S3').getByRole('link', { name: 'Asset', exact: true })).toBeVisible();
+    await openResourceFolds(serviceItem(page, 'S3'));
     const s3Rows = serviceItem(page, 'S3').locator('.api-sidebar-part[data-part="Constructs"]').getByRole('link');
     const untagged = s3Rows.filter({ hasNot: page.locator('.api-sidebar-level') });
     const taggedS3 = s3Rows.filter({ has: page.locator('.api-sidebar-level') });
@@ -1693,7 +1711,8 @@ test.describe('explorer preview Services view', () => {
     await expect(modules.getByRole('link').first()).toHaveAttribute('href', /aws-cdk-lib\.aws_s3_\w+-readme/);
     await serviceRow(page, 'S3').click();
     await serviceRow(page, 'SQS').scrollIntoViewIfNeeded();
-    // Types: closed kind groups with counts, in the fixed order, opening to a flat A to Z list.
+    // Types: the closed kind groups of the types that belong to no resource, in the fixed order, opening to a flat
+    // A to Z list.
     const types = sqs.locator('.api-sidebar-part[data-part="Types"]');
     const kinds = types.locator('[data-kind-group] > .api-sidebar-group');
     const kindNames = (await kinds.locator('.api-sidebar-text').allTextContents()).map((t) => t.replace(/,$/, ''));
@@ -1712,7 +1731,8 @@ test.describe('explorer preview Services view', () => {
     await expect(otherRows).toHaveCount(othersCount);
     const names = await otherRows.locator('.api-sidebar-name').allTextContents();
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
-    expect(names).toContain('QueueProps');
+    expect(names).toContain('DeadLetterQueue');
+    expect(names).not.toContain('QueueProps');
     // The sub-headings and counts use the view's quieter ink; the service name keeps text-1.
     const sub = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--explorer-sub').trim());
     expect(sub).toBe('#424650');
@@ -1729,11 +1749,11 @@ test.describe('explorer preview Services view', () => {
     await expect(sqs.locator('.api-sidebar-part')).toHaveCount(0);
     await serviceRow(page, 'SNS').click();
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
-    await expect(list(page).getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
+    await expect(list(page).getByRole('button', { name: /^Topic, \d+ constructs?$/ })).toBeVisible();
     await page.reload();
     await dismissConsent(page);
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
-    await expect(list(page).getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
+    await expect(list(page).getByRole('button', { name: /^Topic, \d+ constructs?$/ })).toBeVisible();
     // The Services view's SNS key is not the preview-off tree's: with SNS open here, the tree's SNS under its
     // Services heading is still closed, and turning the preview back on finds SNS still open.
     await page.locator('.VPNavBar .settings-trigger').click();
@@ -1879,7 +1899,10 @@ test.describe('explorer preview Services view', () => {
     // SQS is open for the active page: its full row count is Overview plus its constructs and its types.
     const sqs = serviceItem(page, 'SQS');
     const sqsConstructs = await countOf(serviceRow(page, 'SQS'));
-    const sqsTypes = parseInt((await sqs.locator('.api-sidebar-part[data-part="Types"] .api-sidebar-part-title .api-sidebar-count').textContent())!, 10);
+    // Its type rows: the kind groups of every resource fold and of the Types part.
+    await openResourceFolds(sqs);
+    const kindCounts = await sqs.locator('[data-kind-group] > .api-sidebar-group .api-sidebar-count').allTextContents();
+    const sqsTypes = kindCounts.reduce((sum, text) => sum + parseInt(text, 10), 0);
     await filter.fill('queueprops');
     // Only services with a matching row stay, each open, flat (no parts, no kind groups), and the count on each is
     // its matching rows. SQS holds the exact name, so it ranks first; the rest follow A to Z.
@@ -1942,11 +1965,11 @@ test.describe('explorer preview Services view', () => {
     await expect(list(page).getByRole('link', { name: 'Queue (L2 construct)' })).toBeVisible();
     await serviceRow(page, 'SNS').click();
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
-    await expect(list(page).getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
+    await expect(list(page).getByRole('button', { name: /^Topic, \d+ constructs?$/ })).toBeVisible();
     await page.reload();
     await dismissConsent(page);
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
-    await expect(list(page).getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
+    await expect(list(page).getByRole('button', { name: /^Topic, \d+ constructs?$/ })).toBeVisible();
     // The preview-off tree comes up in the stored package style.
     await page.locator('.VPNavBar .settings-trigger').click();
     await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
@@ -2055,7 +2078,7 @@ test.describe('explorer preview Services view on a phone', () => {
     const sqsBox = (await sqs.boundingBox())!;
     expect(sqsBox.height).toBeGreaterThanOrEqual(32);
     const queue = list(page).getByRole('link', { name: 'Queue (L2 construct)' });
-    // The row under Queue: L2 rows come first, A to Z.
+    // The row under Queue in its fold: L2 rows come first, A to Z.
     const queueBase = list(page).getByRole('link', { name: 'QueueBase (L2 construct)' });
     await queue.scrollIntoViewIfNeeded();
     const queueBox = (await queue.boundingBox())!;

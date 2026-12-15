@@ -167,7 +167,16 @@ test.describe('what the Filter settings show', () => {
     // SQS, the current page's service, is the one open service.
     const constructs = list(page, 'Services').locator('.api-sidebar-part[data-part="Constructs"]');
     expect(await countOf(sqs)).toBeLessThan(openAll);
-    expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
+    // The count is the construct links the folds list, once every fold is open.
+    const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    for (const fold of await folds.all()) {
+      if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+    }
+    // Only each fold's own construct links, so the current page's filtered-out type row is not counted.
+    const rows = constructs.locator(
+      ':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-list > .api-sidebar-item > a.api-sidebar-link',
+    );
+    expect(await countOf(sqs)).toBe(await rows.count());
   });
 
   test('Show L2s and L1s with no L2 hides only the L1s an L2 covers, and survives a reload', async ({ page }) => {
@@ -177,11 +186,15 @@ test.describe('what the Filter settings show', () => {
     const sns = services.getByRole('button', { name: /^SNS, / });
     const radio = (name: RegExp) => menu(page).getByRole('radio', { name });
     // Queue covers CfnQueue and QueuePolicy covers CfnQueuePolicy; no L2 covers CfnQueueInlinePolicy.
+    for (const fold of ['QueuePolicy', 'QueueInlinePolicy']) await services.getByRole('button', { name: new RegExp(`^${fold}, `) }).click();
     for (const name of ['CfnQueue', 'CfnQueuePolicy', 'CfnQueueInlinePolicy']) await expect(row(name)).toBeVisible();
     const closedAll = await countOf(sns);
     await button(page).click();
     await radio(/^Show only L2s/).check();
     await expect(row('CfnQueueInlinePolicy')).toHaveCount(0);
+    // The L1-only resource keeps its types as a fold that counts them.
+    await expect(services.getByRole('button', { name: /^QueueInlinePolicy, \d+ types?$/ })).toBeVisible();
+    await expect(services.getByRole('button', { name: /^Mixins, 1 type$/ }).last()).toBeVisible();
     const closedL2 = await countOf(sns);
     await radio(/^Show L2s and L1s with no L2/).check();
     await expect(button(page)).toHaveAccessibleName('Filter settings, 1 changed');

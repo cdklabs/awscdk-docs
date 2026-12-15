@@ -1,6 +1,6 @@
 import * as spec from '@jsii/spec';
 import { buildTypeIndex, renderConstructPage } from '../src/docgen/constructs.js';
-import { buildSubclassIndex } from '../src/docgen/subclasses.js';
+import { buildSubclassIndex, representedResource } from '../src/docgen/subclasses.js';
 import { renderClassPage } from '../src/docgen/symbols.js';
 
 /**
@@ -193,6 +193,73 @@ describe('class subclasses', () => {
       })));
       expect(subclasses.get('lib.A')).toEqual(['lib.B']);
       expect(subclasses.get('lib.B')).toEqual(['lib.A']);
+    });
+  });
+
+  describe('the resource a construct represents', () => {
+    const construct = klass('Construct', undefined, {}, 'constructs');
+    const resource = (name: string, extra: Partial<spec.ClassType> = {}) =>
+      klass(name, 'aws-cdk-lib.Resource', extra, 'aws-cdk-lib');
+    const cfn = (name: string, type: string) =>
+      klass(name, 'aws-cdk-lib.CfnResource', { docs: { custom: { cloudformationResource: type } } }, 'aws-cdk-lib');
+    const lib = (types: spec.Type[]) =>
+      indexOf(
+        assemblyOf('constructs', { 'constructs.Construct': construct }),
+        assemblyOf('aws-cdk-lib', {
+          'aws-cdk-lib.Resource': klass('Resource', 'constructs.Construct', { abstract: true }, 'aws-cdk-lib'),
+          'aws-cdk-lib.CfnResource': klass('CfnResource', 'constructs.Construct', {}, 'aws-cdk-lib'),
+          ...Object.fromEntries(types.map((t) => [t.fqn, t])),
+        }),
+      );
+
+    test('an abstract base represents the one resource all its construct subclasses represent', () => {
+      const index = lib([
+        cfn('CfnBucket', 'AWS::S3::Bucket'),
+        resource('BucketBase', { abstract: true }),
+        klass('Bucket', 'aws-cdk-lib.BucketBase', {}, 'aws-cdk-lib'),
+      ]);
+      const type = (fqn: string) => index.get(fqn)!.type as spec.ClassType;
+      expect(representedResource(type('aws-cdk-lib.CfnBucket'), index)).toBe('AWS::S3::Bucket');
+      expect(representedResource(type('aws-cdk-lib.Bucket'), index)).toBe('AWS::S3::Bucket');
+      expect(representedResource(type('aws-cdk-lib.BucketBase'), index)).toBe('AWS::S3::Bucket');
+    });
+
+    test('an abstract subclass does not count toward its base', () => {
+      const index = lib([
+        cfn('CfnQueue', 'AWS::SQS::Queue'),
+        resource('QueueBase', { abstract: true }),
+        klass('MidBase', 'aws-cdk-lib.QueueBase', { abstract: true }, 'aws-cdk-lib'),
+        klass('Queue', 'aws-cdk-lib.MidBase', {}, 'aws-cdk-lib'),
+      ]);
+      const type = (fqn: string) => index.get(fqn)!.type as spec.ClassType;
+      expect(representedResource(type('aws-cdk-lib.QueueBase'), index)).toBe('AWS::SQS::Queue');
+    });
+
+    test('a base with a concrete subclass that represents no resource represents nothing', () => {
+      const index = lib([
+        cfn('CfnA', 'AWS::X::A'),
+        resource('Base', { abstract: true }),
+        klass('A', 'aws-cdk-lib.Base', {}, 'aws-cdk-lib'),
+        klass('Plain', 'aws-cdk-lib.Base', {}, 'aws-cdk-lib'),
+      ]);
+      const type = (fqn: string) => index.get(fqn)!.type as spec.ClassType;
+      expect(representedResource(type('aws-cdk-lib.A'), index)).toBe('AWS::X::A');
+      expect(representedResource(type('aws-cdk-lib.Plain'), index)).toBeUndefined();
+      expect(representedResource(type('aws-cdk-lib.Base'), index)).toBeUndefined();
+    });
+
+    test('a base whose subclasses represent two resources, or none, represents nothing', () => {
+      const index = lib([
+        cfn('CfnA', 'AWS::X::A'),
+        cfn('CfnB', 'AWS::X::B'),
+        resource('Base', { abstract: true }),
+        klass('A', 'aws-cdk-lib.Base', {}, 'aws-cdk-lib'),
+        klass('B', 'aws-cdk-lib.Base', {}, 'aws-cdk-lib'),
+        resource('Lonely', { abstract: true }),
+      ]);
+      const type = (fqn: string) => index.get(fqn)!.type as spec.ClassType;
+      expect(representedResource(type('aws-cdk-lib.Base'), index)).toBeUndefined();
+      expect(representedResource(type('aws-cdk-lib.Lonely'), index)).toBeUndefined();
     });
   });
 });
