@@ -223,8 +223,22 @@ test('Try again under a folded package heading unfolds it for the session before
   const lib = list(page).locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
   const toggle = lib.locator('.api-sidebar-package-title > .api-sidebar-heading-toggle');
   const retry = lib.getByRole('button', { name: 'Try again' });
-  // The package's own rows are fetched once the loading line under its heading is in view.
-  await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
+  // The package's own rows are fetched once the loading line under its heading is in view. The list first
+  // scrolls to the current page's row; scroll back up after that, so it does not overwrite the position.
+  const sidebar = page.locator('.VPSidebar');
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const top = await sidebar.evaluate((el) => el.scrollTop);
+        const settled = top > 0 && top === last;
+        last = top;
+        return settled;
+      },
+      { intervals: [250] },
+    )
+    .toBe(true);
+  await sidebar.evaluate((el) => (el.scrollTop = 0));
   await expect(retry).toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
