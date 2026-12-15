@@ -55,14 +55,23 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   under a service) and `Used as props by` (the classes whose initializer takes a struct). A deeper subclass is
   a row of its own base, not of every ancestor. (*Superseded — see
   [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md): `Extended by` and
-  `Used as props by` read in level order.*) A class with more than 500 direct subclasses
+  `Used as props by` read in level order.*) Last comes `Used as property in`: every class, interface or struct,
+  of any service, with a property whose type names the page's type, bare, as the element of a list or map, or
+  as a member of a union. A property is counted where it is declared, not on each redeclaration, and a protected
+  one is not. `IResolvable` (`UNTRACKED_PROPERTY_TYPE` in `src/docgen/symbols.ts`) lists none: an L1 property
+  accepts it beside its value almost everywhere. An L1, its props and the property types declared in it do not
+  list each other, since they mostly name each other and the L1's page already leads to them; an L1 type of
+  another resource still counts. The rows are of the property's owner, so an L1 owner carries its level badge
+  and the Constructs setting hides it like any L1 row. A class with more than 500 direct subclasses
   (`EXTENDED_BY_LIMIT` in `src/docgen/related.ts`) gets their count instead of their rows: its `Extended by`
   sub-heading carries the count and holds one line, `Too many to list (<count> subclasses)`, drawn like a row
   but no link, which a filter text leaves out. Docgen counts them by filter fact (`rowFact`), so the count is
   of the subclasses the filter settings keep, the rest count as hidden, and a sub-heading whose count the
-  settings bring to zero is left out. For the open rule under Fold rows the line counts as one row. The few classes above the limit (`Mixin`, `CfnResource`) are
-  core types, and their rows would make the core types' file, which every core page's view fetches, about
-  7x bigger. The implementers (`implemented by`) are not in the view; they stay in the hierarchy box.
+  settings bring to zero is left out. For the open rule under Fold rows the line counts as one row. The few classes above the limit (`Mixin`, `CfnResource`)
+  have thousands of subclasses each, and their rows would make the file that holds them, and every view that
+  fetches it, many times bigger. `Used as property in` has the same limit and line, which counts `types` (`CfnTag`, whose
+  property every taggable L1 type has, is above it). The implementers (`implemented by`) are not in the view;
+  they stay in the hierarchy box.
 - **Rows.** A row carries what the generated sidebar says about the type: its level badge, its Preview or
   Deprecated tag, and whether an L2 covers an L1. Docgen reads these off the sidebar tree it has just built,
   so the view and the Services view cannot disagree. No list is cut, except `Extended by` above its limit,
@@ -93,15 +102,18 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   Each is a status line, styled like `No matching entries`.
 - **Following a row.** From 960px the view stays open and shows the new page's relations. Below 960px the
   drawer closes, as for the other views.
-- **Data.** Docgen writes one file per module under `api-sidebar/related`, named by the module id
-  (`aws-cdk-lib.aws_sqs.json`) and keyed by page id. The view finds the file from the page it is on, with the
-  module ids the sidebar skeleton already lists, and fetches it only while the view is open, once per module:
-  a page change or a view switch while the file is on its way waits for that fetch, and a failed one is asked
-  for again.
-  A module with no class, interface or struct page has no file, and a missing file means no entries. The
-  files are not content-hashed: a hashed name would need a list of names in something every reader loads.
+- **Data.** Docgen spreads the pages over 1,024 files under `api-sidebar/related` (`RELATED_FILES` in
+  `src/related-rows.ts`), each keyed by page id. A page's file is named by a hash of its page id
+  (`relatedFileOf`, a 32-bit string hash, `417.json`), so docgen and the view find it from the id alone, and a reader
+  opening the view on one page fetches the rows of a few dozen pages instead of a whole module's: a module's
+  file grows with its most used types (`Duration`, `IRole`), which every page of that module would pay for.
+  The view fetches a file only while the view is open, once per file: a page change or a view switch while the
+  file is on its way waits for that fetch, and a failed one is asked for again. A page outside the modules the
+  sidebar skeleton lists asks for no file. A file that holds no class, interface or struct page is not
+  written, and a missing file means no entries. The files are not content-hashed: a hashed name would need a
+  list of names in something every reader loads.
 - **Versioned per build.** The hosting serves `.json` with a one-day `max-age`, so a fixed address would keep
-  answering with the copy cached before a deploy. The view asks for `<module id>.json?v=<build id>`, with the
+  answering with the copy cached before a deploy. The view asks for `<n>.json?v=<build id>`, with the
   id that versions `hashmap.json` in the [hashmap cache buster](./2026-10-19-hashmap-cache-buster.md):
   `DOCS_BUILD_ID` when set, otherwise the checked-out commit. The config resolves it once and hands it to the
   theme as `themeConfig.buildId`. A query needs no list of names, so the files keep their fixed names. A build
@@ -113,26 +125,24 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   second failure and to the view's heading once the rows are here. A filter text typed before the file is
   here does not say `No matching entries`: the view's own line speaks until there are rows to filter.
 - **Rejected.** Related rows inside each page or in the sidebar chunks: every reader would pay for them. One
-  file per page: tens of thousands of small files. A hashed file per module named in the skeleton: the
-  skeleton would grow for readers who never open the view. A view of its own component: the rows, folds,
+  file per page: tens of thousands of small files. One file per module: a core page's view would fetch the
+  rows of every core type, the most used ones included. `Used as property in` in a file of its own: the view
+  shows it with the other groups, so every page would need a second fetch. A hashed file per module named in
+  the skeleton: the skeleton would grow for readers who never open the view. A view of its own component: the rows, folds,
   filter and settings would be copied instead of shared.
 
 ## Consequences
 
-- **Size.** For `aws-cdk-lib` 2.278.0 and `constructs` with the alpha packages docgen writes 1,115 files:
-  8.9 MB of JSON, 0.77 MB gzipped, taking 12 MB on disk. The largest is `aws_quicksight` at 367 KB, 21 KB
-  gzipped; `aws_ec2` follows at 322 KB, 19 KB gzipped. `Extended by` grows the core types' file most, by
-  about half, from the rows of `Resource`, the longest list under the limit; listing the classes above the
-  limit too would make it about 7x its size without them. Every core page's view fetches that file, so the
-  limit keeps that cost small. Measured with the rules above (the L1 rule, the
-  nested Framework sections, `Extended by` and its limit) applied to `main` at `7c79bec`, on the output of
-  `npx projen docs:generate` in `docs/public/api-sidebar/related`: `ls | wc -l` for the count,
-  `cat *.json | wc -c` for the bytes, `du -sh .` for the disk, `ls -S | head` for the largest and
-  `gzip -c <file> | wc -c` per file for the gzipped sizes. The build copies these files as they are. A
-  reader who never opens the view fetches none of them, and no page, sidebar chunk or skeleton grows.
+- **Size.** A file holds about 1/1,024 of all pages, so its size follows the corpus, not a module: a typical
+  file is a few KB gzipped, and the largest are the files that hold one of the most used types. `Used as
+  property in` is the largest group on those types, and its limit caps it. Measure with
+  `npx projen docs:generate` and, in `docs/public/api-sidebar/related`, `ls | wc -l` for the count,
+  `cat *.json | wc -c` for the bytes and `gzip -c <file> | wc -c` per file for the gzipped sizes. The build
+  copies these files as they are. A reader who never opens the view fetches none of them, and no page, sidebar
+  chunk or skeleton grows.
 - **Freshness.** A deploy changes the query, so a copy cached before it is never used, and builds of one
   commit share an address. A reader fetches a module's file again after each deploy, also when its content
-  did not change: 21 KB gzipped at most. A page left open across a deploy keeps asking with the old query.
+  did not change: one small file per page visited. A page left open across a deploy keeps asking with the old query.
 - **A long Extended by closes the hierarchy.** The 12-row rule counts every row of Type hierarchy, so on a
   class with many subclasses listed (`Resource`) the short `Extends` and `Implements` sub-headings start
   closed too, as under any group above 12 rows. A too-many line is one row, so above the limit they start

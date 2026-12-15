@@ -1,6 +1,6 @@
 import * as spec from '@jsii/spec';
-import type { RelatedPage, RelatedRow, RelatedService } from '../related-rows.js';
-import { moduleOf, rowFact, rowPageId, type RowStability } from '../sidebar-rows.js';
+import { relatedFileOf, type RelatedPage, type RelatedRow, type RelatedService } from '../related-rows.js';
+import { rowFact, rowPageId, type RowStability } from '../sidebar-rows.js';
 import { cfnMetadata, cfnResourceRef, type ConstructLevel, type TypeIndex } from './constructs.js';
 import { classLineage } from './interfaces.js';
 import type { MemberRef } from './layout.js';
@@ -8,9 +8,13 @@ import type { SidebarItem } from './sidebar.js';
 import type { LinkResolver } from './signatures.js';
 import { buildSubclassIndex } from './subclasses.js';
 
-/** The usage indexes the Related view reads: who takes a type, returns it, hands it out, or takes it as props. */
+/**
+ * The usage indexes the Related view reads: who takes a type, returns it, hands it out, takes it as props, or has a
+ * property of it.
+ */
 interface RelatedUsage {
   readonly propsUsers: ReadonlyMap<string, readonly string[]>;
+  readonly propertyIn: ReadonlyMap<string, readonly string[]>;
   readonly obtainableFrom: ReadonlyMap<string, readonly MemberRef[]>;
   readonly argumentIn: ReadonlyMap<string, readonly MemberRef[]>;
   readonly returnedBy: ReadonlyMap<string, readonly MemberRef[]>;
@@ -120,8 +124,9 @@ function propsStruct(type: spec.ClassType, index: TypeIndex): string | undefined
 }
 
 /**
- * A class with more direct subclasses than this gets their count instead of their rows, which keeps its
- * module's related file, fetched when a reader opens the Related view, small.
+ * A class with more direct subclasses than this gets their count instead of their rows, and so does a type with more
+ * types that have a property of it, which keeps its module's related file, fetched when a reader opens the Related
+ * view, small.
  */
 export const EXTENDED_BY_LIMIT = 500;
 
@@ -225,13 +230,7 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
       .filter((child) => classAt(child, index)?.base === fqn)
       .flatMap((child) => rowOf(child) ?? []))
     : [];
-  const tooMany = children.length > EXTENDED_BY_LIMIT;
-  // Counted by filter fact, so the view counts the subclasses the filter settings keep.
-  const childFacts: Record<string, number> = {};
-  for (const child of tooMany ? children : []) {
-    const fact = rowFact(child, undefined);
-    childFacts[fact] = (childFacts[fact] ?? 0) + 1;
-  }
+  const holders = sorted((usage.propertyIn.get(fqn) ?? []).flatMap((holder) => rowOf(holder) ?? []));
   const propsUsers = spec.isInterfaceType(type) && type.datatype ? rows(usage.propsUsers.get(fqn) ?? []) : [];
 
   return {
@@ -241,41 +240,43 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
     ...(works.length > 0 ? { works } : {}),
     ...(parents.length > 0 ? { extends: parents } : {}),
     ...(implemented.length > 0 ? { implements: implemented } : {}),
-    ...(tooMany ? { extendedByCount: childFacts } : children.length > 0 ? { extendedBy: children } : {}),
+    ...listOrCount(children, 'extendedBy', 'extendedByCount'),
     ...(propsUsers.length > 0 ? { propsUsers } : {}),
+    ...listOrCount(holders, 'usedAsProperty', 'usedAsPropertyCount'),
   };
 }
 
-/** The module ids the sidebar's sections name: the ids a page id is matched against to find its module. */
-export function sidebarModules(sidebar: readonly SidebarItem[]): Set<string> {
-  const modules = new Set<string>();
-  for (const root of sidebar) {
-    for (const section of root.items ?? []) {
-      for (const id of section.modules ?? []) modules.add(id);
-    }
+/**
+ * A list's rows under `key`, or, above `EXTENDED_BY_LIMIT`, their number by filter fact under `countKey`, so the view
+ * counts the rows the filter settings keep. Nothing for an empty list.
+ */
+function listOrCount(
+  rows: readonly RelatedRow[], key: 'extendedBy' | 'usedAsProperty', countKey: 'extendedByCount' | 'usedAsPropertyCount',
+): Partial<RelatedPage> {
+  if (rows.length === 0) return {};
+  if (rows.length <= EXTENDED_BY_LIMIT) return { [key]: rows };
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    const fact = rowFact(row, undefined);
+    counts[fact] = (counts[fact] ?? 0) + 1;
   }
-  return modules;
+  return { [countKey]: counts };
 }
 
 /**
- * The related types of every class, interface and struct page, split by the module that owns the page: one served
- * file per module, keyed by page id, which the Related view fetches for the page it is on.
+ * The related types of every class, interface and struct page, spread over the served files by page id
+ * (`relatedFileOf`): each file is keyed by page id, and the Related view fetches the one of the page it is on.
  */
-export function relatedChunks(
-  fqns: Iterable<string>,
-  context: RelatedContext,
-  modules: ReadonlySet<string>,
-): Map<string, Record<string, RelatedPage>> {
-  const chunks = new Map<string, Record<string, RelatedPage>>();
+export function relatedChunks(fqns: Iterable<string>, context: RelatedContext): Map<number, Record<string, RelatedPage>> {
+  const chunks = new Map<number, Record<string, RelatedPage>>();
   for (const fqn of fqns) {
     const page = relatedTypes(fqn, context);
     if (!page) continue;
     const id = rowPageId(context.linkFor(fqn));
-    const module = moduleOf(id, modules);
-    if (module === undefined) continue;
-    const chunk = chunks.get(module) ?? {};
+    const file = relatedFileOf(id);
+    const chunk = chunks.get(file) ?? {};
     chunk[id] = page;
-    chunks.set(module, chunk);
+    chunks.set(file, chunk);
   }
   return chunks;
 }

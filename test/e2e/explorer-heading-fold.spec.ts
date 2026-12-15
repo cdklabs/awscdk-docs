@@ -309,7 +309,7 @@ test('while filtering Try again in a failed Related view unfolds a Related headi
   await expect(heading).toHaveAttribute('aria-expanded', 'true');
   await heading.click();
   await expect(heading).toHaveAttribute('aria-expanded', 'false');
-  // A page of another module opens in the app, so the filter stays and that module's related file fails to load.
+  // Another page opens in the app, so the filter stays and its related file fails to load.
   fail = true;
   await page.evaluate((href) => {
     const link = document.createElement('a');

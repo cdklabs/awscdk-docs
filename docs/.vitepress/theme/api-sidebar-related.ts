@@ -45,6 +45,8 @@ interface SubHeading {
   readonly searched: boolean;
   /** The types too many to list, counted by filter fact: the sub-heading holds one line that says so instead. */
   readonly tooMany?: Readonly<Record<string, number>>;
+  /** What the too-many line counts: `subclasses`, `types`. */
+  readonly unit?: string;
 }
 
 /**
@@ -149,7 +151,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
       if (drawn <= RELATED_OPEN_LIMIT) defaults.push(key);
       links.push(...left.map((row) => row.link));
       const rows = tooMany > 0
-        ? [{ text: `Too many to list (${tooMany.toLocaleString('en-US')} subclasses)`, line: true }]
+        ? [{ text: `Too many to list (${tooMany.toLocaleString('en-US')} ${sub.unit})`, line: true }]
         : left.map(leaf);
       return { text: sub.text, key, kindGroup: true, count: left.length + tooMany, items: rows };
     });
@@ -165,8 +167,15 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
     ...nestedGroup(HIERARCHY, [
       { text: 'Extends', rows: page.extends ?? [], searched: false },
       { text: 'Implements', rows: page.implements ?? [], searched: false },
-      { text: 'Extended by', rows: byLevel(page.extendedBy ?? []), searched: false, tooMany: page.extendedByCount },
+      {
+        text: 'Extended by', rows: byLevel(page.extendedBy ?? []), searched: false,
+        tooMany: page.extendedByCount, unit: 'subclasses',
+      },
       { text: 'Used as props by', rows: byLevel(page.propsUsers ?? []), searched: false },
+      {
+        text: 'Used as property in', rows: byLevel(page.usedAsProperty ?? []), searched: false,
+        tooMany: page.usedAsPropertyCount, unit: 'types',
+      },
     ]),
   ];
   return {
@@ -185,7 +194,8 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
 
 /** Whether a page has any related row at all, whatever the filter settings and the filter text hide. */
 export function hasRelatedRows(page: RelatedPage): boolean {
-  return Object.values(page.extendedByCount ?? {}).some((n) => n > 0)
-    || [page.same, page.extends, page.implements, page.extendedBy, page.propsUsers].some((rows) => (rows?.length ?? 0) > 0)
+  return [page.extendedByCount, page.usedAsPropertyCount].some((counts) => Object.values(counts ?? {}).some((n) => n > 0))
+    || [page.same, page.extends, page.implements, page.extendedBy, page.propsUsers, page.usedAsProperty]
+      .some((rows) => (rows?.length ?? 0) > 0)
     || (page.works ?? []).some((service) => service.items.length > 0);
 }
