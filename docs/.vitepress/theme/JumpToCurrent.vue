@@ -7,7 +7,7 @@ import { useData, useRoute } from "vitepress";
 import { API_ROOT } from "../../../src/site-routes";
 import { normalizePath } from "./api-sidebar";
 import { explorerPreview } from "./explorer-preview";
-import { jumpToCurrentSwitchNote, requestJumpToCurrent } from "./sidebar-jump";
+import { requestJumpToCurrent } from "./sidebar-jump";
 
 const route = useRoute();
 const { site } = useData();
@@ -19,7 +19,6 @@ const activePath = computed(() => normalizePath(route.path, base.value));
 // hides it before that.
 const explorerOn = computed(() => mounted.value && explorerPreview.value === "on");
 const show = computed(() => activePath.value.startsWith(API_ROOT.replace(/^\//, "")) && !explorerOn.value);
-// The live line is mounted on the client only, so the server render of every API page carries no extra node.
 onMounted(() => {
   mounted.value = true;
 });
@@ -31,7 +30,6 @@ onMounted(() => {
       <span class="glyph glyph-locate jump-to-current-glyph" aria-hidden="true" />
       <span class="sidebar-jump-current-text">Locate current page</span>
     </button>
-    <span v-if="mounted" class="sidebar-jump-current-live" role="status" aria-live="polite">{{ jumpToCurrentSwitchNote }}</span>
   </span>
 </template>
 
@@ -68,16 +66,6 @@ onMounted(() => {
 .sidebar-jump-current:focus-visible {
   outline: 1px solid var(--vp-c-brand-1);
   outline-offset: 1px;
-}
-
-/* Polite live line read by a screen reader, never painted. */
-.sidebar-jump-current-live {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 .jump-to-current-glyph {

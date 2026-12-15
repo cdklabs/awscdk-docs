@@ -489,7 +489,8 @@ html[data-explorer-preview="on"] .favorites-empty {
     visibility: hidden;
   }
 
-  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .ExplorerRail {
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .ExplorerRail,
+  html[data-explorer-preview="on"][data-explorer-collapsed="on"] .explorer-rail-live {
     visibility: visible;
   }
 

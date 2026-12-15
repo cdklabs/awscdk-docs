@@ -28,7 +28,7 @@ const enabled = computed(
   () => mounted.value && explorerPreview.value === "on" && route.path.includes(API_ROOT),
 );
 
-// The live line goes with the rail, so the preview-off row's line does not inherit its note.
+// The live line goes with the rail, so a note does not come back when the rail returns.
 watch(enabled, () => {
   jumpToCurrentSwitchNote.value = "";
 });

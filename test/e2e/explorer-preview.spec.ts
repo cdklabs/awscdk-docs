@@ -1853,7 +1853,6 @@ test.describe('explorer preview Services view', () => {
     await expect(locate(page)).toHaveCount(0);
     const textRow = page.locator('button.sidebar-jump-current');
     await expect(textRow).not.toHaveAttribute('aria-disabled', /.*/);
-    await expect(page.locator('.sidebar-jump-current-live')).toBeEmpty();
     await expect(tooltips(page)).toHaveCount(0);
   });
 
@@ -1930,6 +1929,14 @@ test.describe('explorer preview Services view', () => {
     const row = list(page).getByRole('link', { name: 'QueueProps', exact: true });
     await expect(row).toHaveAttribute('aria-current', 'page');
     await expect(row).toBeFocused();
+  });
+
+  test('the Shown in Packages note is announced from the collapsed rail', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', [COLLAPSED_KEY]: 'on' }, false, CONSTRUCT_PAGE);
+    await expect(page.locator('.explorer-rail-live')).toHaveCSS('visibility', 'visible');
+    await locate(page).click();
+    await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed', 'on');
   });
 
   test('Locate current page shows a row the Filter settings hide, tagged Filtered out, and changes no setting', async ({
