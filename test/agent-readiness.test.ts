@@ -53,7 +53,7 @@ fs.writeFileSync('bot-args.json', JSON.stringify(process.argv.slice(2)));
 process.stderr.write('scanning\\n');
 process.stdout.write(fs.readFileSync('bot-output.txt', 'utf-8'));
 `;
-  // The page exists only in the temp site, so the scan fails unless the server serves that site.
+  // The page exists only in the temp site, so the gate's 200 check fails unless the server serves that site.
   const CONFIG = { url: 'http://127.0.0.1:4173/v2/docs/page.html', minLevel: 1, minPassed: 6 };
   // Each run boots the static server in a child process, so allow more than Jest's 5 s default.
   const TIMEOUT_MS = 20_000;
