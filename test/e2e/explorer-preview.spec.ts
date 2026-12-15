@@ -1853,6 +1853,11 @@ test.describe('explorer preview Services view', () => {
     await expect(locate(page)).toHaveCount(0);
     const textRow = page.locator('button.sidebar-jump-current');
     await expect(textRow).not.toHaveAttribute('aria-disabled', /.*/);
+    // Turning the preview back on brings the rail back with an empty live line.
+    await page.locator('.VPNavBar .settings-trigger').click();
+    await page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true }).click();
+    await expect(page.locator('.explorer-rail-live')).toHaveCount(1);
+    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
     await expect(tooltips(page)).toHaveCount(0);
   });
 
