@@ -10,7 +10,8 @@ Locate is not shown while the list column is collapsed. Supersedes the heights t
 [Related view](./2026-12-08-explorer-related-view.md), [rail order](./2026-12-07-explorer-rail-order.md) (heights, the lower
 divider's place and Tab order) and
 in [icons-only rail](./2026-12-07-explorer-icons-only-rail.md) and
-[one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md) (its Names bullet's tooltip rule too), and, for this button,
+[one-pane drawer](./2026-12-09-explorer-one-pane-drawer.md) (its Names bullet's tooltip rule too),
+[phone tap height](./2026-12-14-phone-tap-height.md) (the Locate row under the Filter settings button), and, for this button,
 the icons-only rail's rules that the drawer shows no tooltip (its "Not below 960px", "Not announced, not on a tap" and
 "Rejected" bullets). What Locate does to the
 list (reveal, unfold, flash,
