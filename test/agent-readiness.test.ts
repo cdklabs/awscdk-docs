@@ -53,7 +53,8 @@ fs.writeFileSync('bot-args.json', JSON.stringify(process.argv.slice(2)));
 process.stderr.write('scanning\\n');
 process.stdout.write(fs.readFileSync('bot-output.txt', 'utf-8'));
 `;
-  const CONFIG = { url: 'http://127.0.0.1:4173/', minLevel: 1, minPassed: 6 };
+  // The page exists only in the temp site, so the gate's 200 check fails unless the server serves that site.
+  const CONFIG = { url: 'http://127.0.0.1:4173/v2/docs/page.html', minLevel: 1, minPassed: 6 };
   // Each run boots the static server in a child process, so allow more than Jest's 5 s default.
   const TIMEOUT_MS = 20_000;
 
@@ -78,7 +79,7 @@ process.stdout.write(fs.readFileSync('bot-output.txt', 'utf-8'));
     expect(run.stdout).toBe('ok   agent readiness level 1 (floor 1) — 6 passed (floor 6), 4 failed of 10 checks');
     expect(run.stderr).toContain('scanning');
     const [url, flag] = JSON.parse(readFileSync(join(gate.root, 'bot-args.json'), 'utf-8'));
-    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/v2\/docs\/page\.html$/);
     expect(url).not.toBe(CONFIG.url);
     expect(flag).toBe('--json');
     expect(JSON.parse(readFileSync(join(gate.root, '.agent-readiness', 'report.json'), 'utf-8')).currentLevel).toBe(1);

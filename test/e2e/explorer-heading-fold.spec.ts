@@ -28,6 +28,23 @@ async function open(page: Page, view: string, viewport = { width: 1280, height: 
 
 const list = (page: Page) => page.locator('.api-sidebar');
 
+/** Wait until the list's scroll to the current page's row has come to rest, so a later scroll is not overwritten. */
+async function revealSettled(page: Page) {
+  const sidebar = page.locator('.VPSidebar');
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const top = await sidebar.evaluate((el) => el.scrollTop);
+        const settled = top > 0 && top === last;
+        last = top;
+        return settled;
+      },
+      { intervals: [250] },
+    )
+    .toBe(true);
+}
+
 test('a part heading folds with the fold rows caret, and the fold is remembered on reload', async ({ page }) => {
   await open(page, 'services');
   const sqs = list(page)
@@ -173,6 +190,7 @@ test('on desktop a part or package fold button fills its 28px or 32px heading ro
 
   await page.locator('nav[aria-label="Sidebar views"]').getByRole('button', { name: 'Packages' }).click();
   const pkgTitle = list(page).locator('.api-sidebar-package[data-package="constructs"] .api-sidebar-package-title');
+  await revealSettled(page);
   await pkgTitle.scrollIntoViewIfNeeded();
   const pkgToggle = pkgTitle.getByRole('button');
   expect((await pkgTitle.boundingBox())!.height).toBe(32);
@@ -223,22 +241,9 @@ test('Try again under a folded package heading unfolds it for the session before
   const lib = list(page).locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
   const toggle = lib.locator('.api-sidebar-package-title > .api-sidebar-heading-toggle');
   const retry = lib.getByRole('button', { name: 'Try again' });
-  // The package's own rows are fetched once the loading line under its heading is in view. The list first
-  // scrolls to the current page's row; scroll back up after that, so it does not overwrite the position.
-  const sidebar = page.locator('.VPSidebar');
-  let last = -1;
-  await expect
-    .poll(
-      async () => {
-        const top = await sidebar.evaluate((el) => el.scrollTop);
-        const settled = top > 0 && top === last;
-        last = top;
-        return settled;
-      },
-      { intervals: [250] },
-    )
-    .toBe(true);
-  await sidebar.evaluate((el) => (el.scrollTop = 0));
+  // The package's own rows are fetched once the loading line under its heading is in view.
+  await revealSettled(page);
+  await page.locator('.VPSidebar').evaluate((el) => (el.scrollTop = 0));
   await expect(retry).toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
