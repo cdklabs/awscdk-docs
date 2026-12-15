@@ -62,6 +62,24 @@ describe('types that have a property of a type', () => {
     expect([...usage.keys()]).toEqual([KEY]);
   });
 
+  test('a redeclaration counts for the types its narrowed type adds, and of an undocumented base for all', () => {
+    const BASE = `${LIB}.aws_s3.BucketBase`;
+    const NARROW = `${LIB}.aws_kms.Key`;
+    const types = [
+      struct(KEY), klass(NARROW),
+      { ...struct(BASE, [prop('key', ref(KEY))]), datatype: undefined },
+      klass(`${LIB}.aws_s3.Bucket`, [
+        prop('key', { union: { types: [ref(KEY), ref(NARROW)] } }, { overrides: BASE }),
+        prop('rule', ref(RULE), { overrides: 'other-lib.Base' }),
+      ]),
+      struct(RULE),
+    ];
+    const usage = buildUsageIndex(indexOf(types)).propertyIn;
+    expect(usage.get(KEY)).toEqual([BASE]);
+    expect(usage.get(NARROW)).toEqual([`${LIB}.aws_s3.Bucket`]);
+    expect(usage.get(RULE)).toEqual([`${LIB}.aws_s3.Bucket`]);
+  });
+
   test('an L1, its props and its own property types do not count for each other, and do for another L1', () => {
     const L1 = `${LIB}.aws_s3.CfnBucket`;
     const RULE_PROPERTY = `${L1}.RuleProperty`;

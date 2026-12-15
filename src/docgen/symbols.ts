@@ -137,15 +137,25 @@ export function buildUsageIndex(index: TypeIndex): UsageIndex {
   };
 
   // A property relates its owner to every documented class, interface or struct its type names, inside a collection
-  // or a union too. Like a method, a property is recorded where it is declared, not on each redeclaration, and a
-  // protected one is skipped, as the member tables skip it.
+  // or a union too. Like a method, a property is recorded where it is declared: a redeclaration records only the types
+  // a narrowed type adds, and one whose overridden property is not found records nothing. A redeclaration of a
+  // property declared outside the documented assemblies is kept. A protected property is skipped, as the member
+  // tables skip it.
   const recordProperty = (ownerFqn: string, prop: spec.Property) => {
-    if (prop.protected || (prop.overrides && index.has(prop.overrides))) {
+    if (prop.protected) {
       return;
     }
+    const base = prop.overrides ? index.get(prop.overrides)?.type : undefined;
+    const overridden = base && (spec.isClassType(base) || spec.isInterfaceType(base))
+      ? base.properties?.find((p) => p.name === prop.name)
+      : undefined;
+    if (base && !overridden) {
+      return;
+    }
+    const inherited = new Set(overridden ? namedFqns(overridden.type) : []);
     for (const fqn of namedFqns(prop.type)) {
       const target = index.get(fqn)?.type;
-      if (fqn === ownerFqn || fqn === UNTRACKED_PROPERTY_TYPE || !target
+      if (inherited.has(fqn) || fqn === ownerFqn || fqn === UNTRACKED_PROPERTY_TYPE || !target
         || !(spec.isClassType(target) || spec.isInterfaceType(target))) {
         continue;
       }
