@@ -57,7 +57,7 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md): `Extended by` and
   `Used as props by` read in level order.*) Last comes `Used as property in`: every class, interface or struct,
   of any service, with a property whose type names the page's type, bare, as the element of a list or map, or
-  as a member of a union. A property is counted where it is declared, not on each redeclaration, and a protected
+  as a member of a union, in level order like `Used as props by`. A property is counted where it is declared, not on each redeclaration, and a protected
   one is not. `IResolvable` (`UNTRACKED_PROPERTY_TYPE` in `src/docgen/symbols.ts`) lists none: an L1 property
   accepts it beside its value almost everywhere. An L1, its props and the property types declared in it do not
   list each other, since they mostly name each other and the L1's page already leads to them; an L1 type of
@@ -74,8 +74,8 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   they stay in the hierarchy box.
 - **Rows.** A row carries what the generated sidebar says about the type: its level badge, its Preview or
   Deprecated tag, and whether an L2 covers an L1. Docgen reads these off the sidebar tree it has just built,
-  so the view and the Services view cannot disagree. No list is cut, except `Extended by` above its limit,
-  which shows the count instead.
+  so the view and the Services view cannot disagree. No list is cut, except `Extended by` and `Used as
+  property in` above their limit, which show the count instead.
 - **Fold rows.** Each group and sub-heading is a fold row with its count of type rows. Groups start open. A
   group's sub-headings start open while the group holds at most 12 rows and closed above that, counted on
   the rows the filter settings keep. A reader's own toggles are stored in the store the other list views use
@@ -140,8 +140,13 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   `cat *.json | wc -c` for the bytes and `gzip -c <file> | wc -c` per file for the gzipped sizes. The build
   copies these files as they are. A reader who never opens the view fetches none of them, and no page, sidebar
   chunk or skeleton grows.
+- **Following a row fetches.** Two pages share a file about once in 1,024, so following a row, also to a type
+  of the same resource, usually fetches a new file and shows `Loading…` while it comes, where a module's file
+  served the pages of its module from the first fetch. Each such fetch is a small file. Hashing a key shared by
+  a resource's types (the name without `Cfn`, `I` or `Props`) would keep them in one file, at the cost of a
+  naming rule that docgen and the view must both follow; it was left out for the simpler rule.
 - **Freshness.** A deploy changes the query, so a copy cached before it is never used, and builds of one
-  commit share an address. A reader fetches a module's file again after each deploy, also when its content
+  commit share an address. A reader fetches each related file again after each deploy, also when its content
   did not change: one small file per page visited. A page left open across a deploy keeps asking with the old query.
 - **A long Extended by closes the hierarchy.** The 12-row rule counts every row of Type hierarchy, so on a
   class with many subclasses listed (`Resource`) the short `Extends` and `Implements` sub-headings start

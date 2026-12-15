@@ -125,8 +125,8 @@ function propsStruct(type: spec.ClassType, index: TypeIndex): string | undefined
 
 /**
  * A class with more direct subclasses than this gets their count instead of their rows, and so does a type with more
- * types that have a property of it, which keeps its module's related file, fetched when a reader opens the Related
- * view, small.
+ * types that have a property of it, which keeps the related file that holds the type (`relatedFileOf`), fetched when
+ * a reader opens the Related view, small.
  */
 export const EXTENDED_BY_LIMIT = 500;
 
