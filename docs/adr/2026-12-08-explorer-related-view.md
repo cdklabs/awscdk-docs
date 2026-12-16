@@ -57,7 +57,7 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md): `Extended by` and
   `Used as props by` read in level order.*) Last comes `Used as property in`: every class, interface or struct,
   of any service, with a property whose type names the page's type, bare, as the element of a list or map, or
-  as a member of a union, in level order like `Used as props by`. A class counts only the properties of its own type, not those of its `I<Name>` interface, so `Bucket` does not list the holders of an `IBucket`; the interface's page lists them. A property is counted where it is declared: a redeclaration counts only for the
+  as a member of a union, in level order like `Used as props by`. A class counts only the properties of its own type, not those of its `I<Name>` interface, so `Bucket` does not list the holders of an `IBucket`; the interface's page lists them. A name that repeats carries its namespace, as under a service. A property is counted where it is declared: a redeclaration counts only for the
   types a narrowed type adds, a static is never a redeclaration, and a protected property does not count. An owner already listed under a service in `Works with other services` because a static property gives the type is not listed again. `IResolvable` (`UNTRACKED_PROPERTY_TYPE` in `src/docgen/symbols.ts`) lists none: an L1 property
   accepts it beside its value almost everywhere. An L1, its props and the property types declared in it do not
   list each other, since they mostly name each other and the L1's page already leads to them; an L1 type of

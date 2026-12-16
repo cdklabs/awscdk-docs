@@ -333,13 +333,16 @@ test.describe('explorer related view from 960px', () => {
   });
 
   test('a name that repeats under Used as property in shows its namespace', async ({ page }) => {
-    // `EventBusProps` of `aws_events` and of `aws_events_targets` both have a property that is an `IQueue`.
+    // Which holders of IQueue share a name changes between CDK releases, so the rows come from the fixture's data.
+    const noted = shown(relatedPage('aws-cdk-lib.aws_sqs.IQueue').usedAsProperty)
+      .filter((item) => item.note && !item.level && !item.stability);
+    test.skip(noted.length === 0, 'no name repeats under Used as property in on IQueue in this release');
     await open(page, IQUEUE_PAGE);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to IQueue');
     const used = foldOf(page, 'Used as property in');
     if ((await used.getAttribute('aria-expanded')) === 'false') await used.click();
-    for (const note of ['aws-cdk-lib.aws_events', 'aws-cdk-lib.aws_events_targets']) {
-      await expect(used.locator('xpath=..').getByRole('link', { name: `EventBusProps ${note}`, exact: true }))
+    for (const item of noted) {
+      await expect(used.locator('xpath=..').getByRole('link', { name: `${item.text} ${item.note}`, exact: true }))
         .toBeVisible();
     }
   });
