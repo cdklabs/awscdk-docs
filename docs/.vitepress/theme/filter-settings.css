@@ -78,6 +78,11 @@
   text-align: left;
 }
 
+/* The menu takes focus only from a press on a part that cannot, so its box shows no focus ring. */
+.filter-settings-menu:focus {
+  outline: none;
+}
+
 .filter-settings-head {
   display: flex;
   align-items: center;

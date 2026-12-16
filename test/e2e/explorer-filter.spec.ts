@@ -38,6 +38,39 @@ const button = (page: Page) => page.getByRole('button', { name: /^Filter setting
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Filter settings' });
 const filter = (page: Page) => page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
 
+type Point = { x: number; y: number };
+
+// The points of a settings row a click must toggle: the control, the label text, the description line, and 2px
+// inside each of the row's four edges.
+async function rowPoints(row: Locator): Promise<Record<string, Point>> {
+  const center = async (locator: Locator, dx?: number): Promise<Point> => {
+    const box = (await locator.boundingBox())!;
+    return { x: dx === undefined ? box.x + box.width / 2 : box.x + dx, y: box.y + box.height / 2 };
+  };
+  const box = (await row.boundingBox())!;
+  const midX = box.x + box.width / 2;
+  const midY = box.y + box.height / 2;
+  return {
+    control: await center(row.locator('input')),
+    label: await center(row.locator('.filter-settings-label'), 4),
+    description: await center(row.locator('.filter-settings-sub'), 4),
+    left: { x: box.x + 2, y: midY },
+    right: { x: box.x + box.width - 2, y: midY },
+    top: { x: midX, y: box.y + 2 },
+    bottom: { x: midX, y: box.y + box.height - 2 },
+  };
+}
+
+const controlStates = (page: Page) =>
+  menu(page)
+    .locator('input')
+    .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).checked));
+
+async function pointOf(locator: Locator): Promise<Point> {
+  const box = (await locator.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 test.describe('Filter settings on desktop', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -113,6 +146,81 @@ test.describe('Filter settings on desktop', () => {
     await button(page).click();
     await expect(menu(page)).toBeVisible();
     await page.locator('main').click({ position: { x: 10, y: 10 } });
+    await expect(menu(page)).toBeHidden();
+  });
+
+  test('a click anywhere on a row toggles it, and a click elsewhere in the menu keeps it open', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await button(page).click();
+    await expect(menu(page)).toBeVisible();
+    const click = (point: Point) => page.mouse.click(point.x, point.y);
+    const showAll = menu(page).getByRole('radio', { name: /^Show all/ });
+    const onlyL2s = menu(page).getByRole('radio', { name: /^Show only L2s/ });
+    const experimental = menu(page).getByRole('checkbox', { name: /^Show experimental/ });
+    const deprecated = menu(page).getByRole('checkbox', { name: /^Show deprecated/ });
+    const row = (control: Locator) => control.locator('xpath=ancestor::label[1]');
+
+    for (const [part, point] of Object.entries(await rowPoints(row(onlyL2s)))) {
+      await showAll.check();
+      await click(point);
+      await expect(onlyL2s, part).toBeChecked();
+      await expect(menu(page), part).toBeVisible();
+    }
+    for (const [part, point] of Object.entries(await rowPoints(row(experimental)))) {
+      const before = await experimental.isChecked();
+      await click(point);
+      await expect(experimental, part).toBeChecked({ checked: !before });
+      await expect(menu(page), part).toBeVisible();
+    }
+
+    // The changed dot of Show deprecated and the Default badge of Show all toggle their rows.
+    await deprecated.check();
+    await click(await pointOf(row(deprecated).locator('.filter-settings-dot')));
+    await expect(deprecated).not.toBeChecked();
+    await expect(menu(page)).toBeVisible();
+    await onlyL2s.check();
+    await click(await pointOf(row(showAll).locator('.filter-settings-badge')));
+    await expect(showAll).toBeChecked();
+    await expect(menu(page)).toBeVisible();
+
+    // The parts outside the rows change nothing and keep the menu open.
+    await onlyL2s.check();
+    await expect(menu(page).locator('.filter-settings-summary')).toHaveText(/^\d changed$/);
+    const states = await controlStates(page);
+    const box = (await menu(page).boundingBox())!;
+    const others: Record<string, Point> = {
+      heading: await pointOf(menu(page).locator('.filter-settings-legend').first()),
+      title: await pointOf(menu(page).locator('.filter-settings-title')),
+      separator: await pointOf(menu(page).locator('.filter-settings-separator').first()),
+      summary: await pointOf(menu(page).locator('.filter-settings-summary')),
+      padding: { x: box.x + 4, y: box.y + box.height / 2 },
+    };
+    for (const [part, point] of Object.entries(others)) {
+      await click(point);
+      await expect(menu(page), part).toBeVisible();
+      expect(await controlStates(page), part).toEqual(states);
+    }
+    // A key press makes the focused menu match :focus-visible; its box still shows no ring.
+    await expect(menu(page)).toBeFocused();
+    await page.keyboard.press('Shift');
+    expect(await menu(page).evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+    await expect(menu(page)).toHaveCSS('outline-style', 'none');
+
+    // Reset to defaults restores the defaults and keeps the menu open.
+    await menu(page).getByRole('button', { name: 'Reset to defaults' }).click();
+    await expect(showAll).toBeChecked();
+    await expect(menu(page).getByText('All defaults')).toBeVisible();
+    await expect(menu(page)).toBeVisible();
+
+    // Escape closes the menu after a press on its padding, and the button closes it too.
+    await click(others.padding);
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
+    await expect(button(page)).toBeFocused();
+    await button(page).click();
+    await expect(menu(page)).toBeVisible();
+    await click(others.title);
+    await button(page).click();
     await expect(menu(page)).toBeHidden();
   });
 
@@ -543,5 +651,44 @@ test.describe('Filter settings on a phone', () => {
     const option = menu(page).locator('.filter-settings-option').first();
     await expect(option.locator('.filter-settings-sub')).toHaveCSS('line-height', '20px');
     expect(Math.round((await option.boundingBox())!.height)).toBe(56);
+  });
+});
+
+test.describe('Filter settings on a touch phone', () => {
+  test.use({ viewport: { width: 375, height: 760 }, hasTouch: true });
+
+  test('a tap anywhere on a row toggles it and the sheet stays open', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await page.locator('.VPLocalNav button.menu').tap();
+    await expect
+      .poll(() => page.locator('.VPSidebar').evaluate((el) => el.getAnimations({ subtree: true }).length))
+      .toBe(0);
+    await button(page).tap();
+    await expect(menu(page)).toBeVisible();
+    await expect
+      .poll(() => menu(page).evaluate((el) => el.getAnimations({ subtree: true }).length))
+      .toBe(0);
+    const tap = (point: Point) => page.touchscreen.tap(point.x, point.y);
+    const showAll = menu(page).getByRole('radio', { name: /^Show all/ });
+    const onlyL2s = menu(page).getByRole('radio', { name: /^Show only L2s/ });
+    const experimental = menu(page).getByRole('checkbox', { name: /^Show experimental/ });
+    const row = (control: Locator) => control.locator('xpath=ancestor::label[1]');
+    for (const [part, point] of Object.entries(await rowPoints(row(onlyL2s)))) {
+      await showAll.check();
+      await tap(point);
+      await expect(onlyL2s, part).toBeChecked();
+      await expect(menu(page), part).toBeVisible();
+    }
+    for (const [part, point] of Object.entries(await rowPoints(row(experimental)))) {
+      const before = await experimental.isChecked();
+      await tap(point);
+      await expect(experimental, part).toBeChecked({ checked: !before });
+      await expect(menu(page), part).toBeVisible();
+    }
+    // A tap on the title focuses the sheet itself, and Shift+Tab from there wraps to its last control.
+    await tap(await pointOf(menu(page).locator('.filter-settings-title')));
+    await expect(menu(page)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(menu(page).getByRole('button', { name: 'Reset to defaults' })).toBeFocused();
   });
 });
