@@ -122,6 +122,16 @@
   }
 }
 
+/* The content row's left padding is built from `100vw`, which includes a classic scrollbar, while the stock title
+ * lane width reads the bar's `100%`, which leaves it out. The lane would end half a scrollbar short of the row and
+ * the page would show through the strip between them. Reading `100vw` for the lane too makes it end where the row
+ * starts. The specificity matches the pushed-page copies at the end of this file, which come later and win. */
+@media (min-width: 1440px) {
+  .Layout .VPNav .VPNavBar.VPNavBar > .wrapper > .container > .title {
+    width: calc((100vw - (var(--vp-layout-max-width) - 64px)) / 2 + var(--vp-sidebar-width) - 32px);
+  }
+}
+
 /* --- One divider under the bar on every page --- */
 /* One element draws the line: the stock inset is off and the title lane's
  * border cleared, on the sidebar pages too. Both tiers, matching the tiers
