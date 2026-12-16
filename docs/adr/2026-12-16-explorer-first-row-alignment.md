@@ -1,7 +1,7 @@
 # Explorer: The First List Row Starts In The Same Place In Every View
 
 ## Status
-Accepted
+Accepted. Amends the Services x positions in [one list size](./2026-12-16-explorer-one-list-size.md): the list is inset 4px. Its other rules stand.
 
 ## Context
 The filter box sits at the same place in the Services, Framework, Packages and Related views, but the first line of the list under it did not. Services text started 4px left of the other views, because a Services row has no left padding while a library or package heading has 4px. The first Packages heading put its text 2px lower than a Services row, and below 960px the first library heading put its text 2px higher than a plain 32px row, whose text is centered. While the filter showed a status line, the line was 20px tall, or 24px when it held the `hidden by settings` and `Show all` buttons, so the list started a different distance below the filter box depending on what the line said.
@@ -14,7 +14,7 @@ The first line of the list has its text box top 4px under the list's top edge fr
 - The first library heading (Framework and Related) takes 6px top padding below 960px.
 - A status line that holds text and fits on one line is a 24px row, so the list is 28px lower than with no line (the 4px margin plus the row), whatever the line holds. Below 960px, a line whose buttons wrap grows by 24px for each extra line plus the 24px row gap.
 
-The filter box, row sizes, fonts, colors, counts and the Favorites view do not change.
+The filter box, fonts, colors, counts, the Favorites view and the first-row heights on desktop (Services 28px, Packages 32px) do not change.
 
 ## Consequences
 - Every Services row, at every depth, moves 4px right. Row widths shrink by 4px, which can wrap a long Services name that fitted before.
