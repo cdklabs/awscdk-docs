@@ -35,7 +35,11 @@ the children of the last fold.
   plain construct rows; `Resources` starts open.
 - **Filter settings.** A part counts the rows it still shows. A fold counts as one row of `Resources`, whatever its own
   count reads.
-- **Unchanged.** The count on a service row stays the number of constructs of the service, those inside folds included,
+- **Unchanged.** Folds rank by their best construct's level (L3, L2, L1, no level), A to Z inside each. A resource with
+  one construct is a fold too. Under the filter settings a fold counts the construct rows it still shows, or its type
+  rows when only types are left (`QueueInlinePolicy, 1 type`), and goes only when no row is left. A service whose
+  generated tree has no resource groups lists its constructs directly, and its `Types` part holds all its types. The
+  count on a service row stays the number of constructs of the service, those inside folds included,
   and a fold's own count reads `Bucket, 3 constructs`.
 
 ## Consequences

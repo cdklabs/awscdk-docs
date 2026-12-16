@@ -4,6 +4,8 @@
 
 Accepted
 
+*Superseded in part — see [Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md)*
+
 Supersedes the `Constructs` and `Types` bullets of the [Services view](./2026-11-28-explorer-services-view.md) (a flat
 list of constructs, and kind groups merged across resources). The [list order and groups](./2026-12-11-explorer-list-order-and-groups.md)
 rules for level order, folding headings and the `Enums`, `Structs`, `Interfaces` and `Classes` kind groups stand.

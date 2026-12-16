@@ -481,7 +481,7 @@ describe('construct level tags', () => {
 });
 
 // The Explorer's Services view: one A to Z list of services derived from the generated tree, each open service
-// listing Overview, Modules, Constructs and Types (docs/adr/2026-11-28-explorer-services-view.md).
+// listing Overview, Modules, Resources, Constructs and Types (docs/adr/2026-11-28-explorer-services-view.md).
 describe('Services view', () => {
   const D = '/v2/docs/';
   const type = (text: string, id: string, kind: string, level?: 'L1' | 'L2' | 'L3', label?: string): ApiSidebarNode => ({
