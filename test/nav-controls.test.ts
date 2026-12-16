@@ -55,15 +55,20 @@ describe('navbar layout', () => {
       ['.VPNavBar:not(.has-sidebar) > .wrapper > .container > .title', '.VPNavBar.has-sidebar .title'],
       ['.VPNavBar:not(.has-sidebar) .content', '.VPNavBar.has-sidebar .content'],
     ];
+    const STOCK_LANE_WIDTH =
+      'width: calc((100% - (var(--vp-layout-max-width) - 64px)) / 2 + var(--vp-sidebar-width) - 32px)';
     for (const [ours, theirs] of PAIRS) {
       // The copied lane reads `100vw` for its width from 1440px, set in its own rule, so the stock `100%` width is
       // not copied.
-      const stockDecls = blocks(stockRules, theirs).map((decls) =>
-        decls.filter((d) => !d.startsWith('width: calc((100% - (var(--vp-layout-max-width)')),
-      );
+      const stockDecls = blocks(stockRules, theirs).map((decls) => decls.filter((d) => d !== STOCK_LANE_WIDTH));
       expect(stockDecls.length).toBeGreaterThan(0);
       expect(blocks(rules, ours)).toEqual(stockDecls);
       expect(tiers(rules, ours)).toEqual(tiers(stockRules, theirs));
     }
+    // The lane reads `100vw` like the content row; otherwise it is the stock formula.
+    const LANE = '.Layout .VPNav .VPNavBar.VPNavBar > .wrapper > .container > .title';
+    expect(blocks(stockRules, '.VPNavBar.has-sidebar .title').flat()).toContain(STOCK_LANE_WIDTH);
+    expect(blocks(rules, LANE)[0]).toEqual([STOCK_LANE_WIDTH.replace('100%', '100vw')]);
+    expect(tiers(rules, LANE)[0]).toBe('(min-width: 1440px)');
   });
 });
