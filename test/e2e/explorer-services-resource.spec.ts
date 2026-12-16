@@ -217,3 +217,109 @@ test('ECS folds every construct of the Service resource, its abstract base inclu
   expect((await rows.first().locator('.api-sidebar-name').boundingBox())!.x)
     .toBeCloseTo((await untagged.locator('.api-sidebar-name').boundingBox())!.x, 0);
 });
+
+test('every level of an open service is 14px, and the rows under a part heading start one indent right of it', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: /^S3, / }).click();
+  const s3 = service(page, 'S3');
+  const resources = part(s3, 'Resources');
+  const bucket = resources.getByRole('button', { name: /^Bucket, \d+ constructs$/ });
+  await bucket.click();
+  const fold = bucket.locator('xpath=..');
+  const l2 = fold.getByRole('link', { name: 'Bucket (L2 construct)' });
+  const kind = fold.locator('[data-kind-group] > .api-sidebar-group').first();
+  const moduleRow = part(s3, 'Modules').getByRole('link').first();
+  const typesKind = part(s3, 'Types').locator('[data-kind-group] > .api-sidebar-group').first();
+  await expect(l2).toBeVisible();
+  const x = async (el: ReturnType<Page['locator']>) => (await el.boundingBox())!.x;
+  const partName = (name: string) => part(s3, name).locator('.api-sidebar-part-name');
+  // At 1280px and the default 14px indent: the heading text at 94px, everything under it one indent further in.
+  expect(await x(partName('Resources'))).toBeCloseTo(94, 0);
+  expect(await x(bucket.locator('.api-sidebar-text'))).toBeCloseTo(108, 0);
+  expect(await x(l2.locator('.api-sidebar-level'))).toBeCloseTo(122, 0);
+  expect(await x(l2.locator('.api-sidebar-name'))).toBeCloseTo(150, 0);
+  expect(await x(kind.locator('.api-sidebar-text'))).toBeCloseTo(122, 0);
+  expect(await x(moduleRow.locator('.api-sidebar-name'))).toBeCloseTo((await x(partName('Modules'))) + 14, 0);
+  expect(await x(typesKind.locator('.api-sidebar-text'))).toBeCloseTo((await x(partName('Types'))) + 14, 0);
+  // An untagged plain row keeps the tag's 28px after the indent.
+  const asset = part(s3, 'Constructs').getByRole('link', { name: 'Asset', exact: true });
+  expect(await x(asset.locator('.api-sidebar-name'))).toBeCloseTo((await x(partName('Constructs'))) + 14 + 28, 0);
+
+  // One size; the level shows in weight and ink, each level no heavier than the one above it. Off hover.
+  await page.mouse.move(0, 0);
+  const sub = 'rgb(66, 70, 80)';
+  const levels: [ReturnType<Page['locator']>, string, string][] = [
+    [service(page, 'S3').locator(':scope > .api-sidebar-group > .api-sidebar-text'), '600', 'rgb(15, 20, 26)'],
+    [service(page, 'S3').locator(':scope > .api-sidebar-group > .api-sidebar-count'), '400', sub],
+    [resources.locator('.api-sidebar-part-title'), '600', sub],
+    [resources.locator('.api-sidebar-part-title .api-sidebar-count'), '400', sub],
+    [bucket.locator('.api-sidebar-text'), '500', sub],
+    [bucket.locator('.api-sidebar-count'), '400', sub],
+    [kind, '500', sub],
+    [typesKind, '500', sub],
+    [l2.locator('.api-sidebar-name'), '400', sub],
+    [moduleRow.locator('.api-sidebar-count'), '400', sub],
+  ];
+  for (const [el, weight, color] of levels) {
+    await expect(el).toHaveCSS('font-size', '14px');
+    await expect(el).toHaveCSS('font-weight', weight);
+    await expect(el).toHaveCSS('color', color);
+  }
+  await typesKind.click();
+  await expect(typesKind.locator('xpath=..').getByRole('link').first()).toHaveCSS('font-size', '14px');
+  // While filtering, a group's match count is the rows' size too.
+  await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('bucket');
+  const s3Group = list(page).getByRole('button', { name: /^S3, / }).first();
+  await expect(s3Group.locator('.api-sidebar-count')).toHaveCSS('font-size', '14px');
+});
+
+for (const [density, indent] of [
+  ['compact', 12],
+  ['spacious', 16],
+] as const) {
+  test(`at the ${density} density a fold row starts one ${indent}px indent right of its part heading`, async ({ page }) => {
+    await page.addInitScript((value) => window.localStorage.setItem('cdk-docs-density', value), density);
+    await open(page);
+    await expect(page.locator('html')).toHaveAttribute('data-density', density);
+    const constructs = part(service(page, 'SQS'), 'Resources');
+    const heading = (await constructs.locator('.api-sidebar-part-name').boundingBox())!;
+    const row = (await folds(constructs).first().locator('.api-sidebar-text').boundingBox())!;
+    expect(row.x - heading.x).toBeCloseTo(indent, 0);
+    // Every level takes the density's row size.
+    const size = density === 'spacious' ? '15px' : '14px';
+    for (const el of [
+      constructs.locator('.api-sidebar-part-title'),
+      constructs.locator('.api-sidebar-part-title .api-sidebar-count'),
+      folds(constructs).first().locator('.api-sidebar-text'),
+      folds(constructs).first().locator('.api-sidebar-count'),
+    ]) {
+      await expect(el).toHaveCSS('font-size', size);
+    }
+  });
+}
+
+test('at the spacious density the Packages module names and the Framework fold row names are 15px', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('cdk-docs-density', 'spacious');
+    window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
+  });
+  for (const view of ['packages', 'framework'] as const) {
+    await page.addInitScript((value) => window.localStorage.setItem('cdk-docs-explorer-view', value), view);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(QUEUE_PAGE);
+    await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
+    const name =
+      view === 'packages'
+        ? page
+          .getByRole('navigation', { name: 'Packages', exact: true })
+          .locator('.api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-text')
+          .first()
+        : page
+          .getByRole('navigation', { name: 'Framework', exact: true })
+          .getByRole('button', { name: /^Core, / })
+          .locator('.api-sidebar-text');
+    await expect(name).toHaveCSS('font-size', '15px');
+  }
+});
