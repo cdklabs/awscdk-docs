@@ -146,7 +146,7 @@ export interface ApiSidebarNode {
    * A part of an open service in the Services view (`Modules`, `Resources`, `Constructs`, `Types`), a Core group or the
    * `Modules` sub-heading of the Framework view, or a `Constructs`, `Types` or `Modules` sub-heading of a package or
    * an open module in the Packages view: a sub-heading over a fold button (folded by `headingFoldKey(key)`); its
-   * rows sit at the part's own depth and are hidden while it is folded. Client-derived only.
+   * rows sit one level below the part and are hidden while it is folded. Client-derived only.
    */
   readonly part?: boolean;
   /**

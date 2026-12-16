@@ -38,7 +38,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   comes from the same lookup as the page's facts box, except on an L1's own page and its props page, which keep
   that L1: `aws_eks_v2` has its own L1s of resource types whose first L1 is in `aws_eks`, and the lookup finds
   only the first. The props struct is the first initializer parameter
-  whose type is a struct, and the interface is `I<Name>` in the same namespace.
+  whose type is a struct, and the interface is `I<Name>` in the same namespace. (*Superseded — see
+  [Related view first group names the relation](./2026-12-16-related-first-group-names-relation.md): the group is
+  `Same resource` only on a resource page.*)
 - **Works with other services.** Every type that has a member which takes the page's type as a parameter,
   returns it or hands it out as a static: the data behind the `used as argument in`, `returned by` and
   `obtainable from` rows. A class also counts the uses of its `I<Name>` interface. Owners in the page's own
@@ -71,7 +73,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   have thousands of subclasses each, and their rows would make the file that holds them, and every view that
   fetches it, many times bigger. `Used as property in` has the same limit and line, which counts `types` (`CfnTag`, whose
   property every taggable L1 type has, is above it). The implementers (`implemented by`) are not in the view;
-  they stay in the hierarchy box.
+  they stay in the hierarchy box. (*Superseded — see
+  [Related view first group names the relation](./2026-12-16-related-first-group-names-relation.md): on an interface
+  page that is no resource page, the class of the same name that implements it is listed under `Implemented by`.*)
 - **Rows.** A row carries what the generated sidebar says about the type: its level badge, its Preview or
   Deprecated tag, and whether an L2 covers an L1. Docgen reads these off the sidebar tree it has just built,
   so the view and the Services view cannot disagree. No list is cut, except `Extended by` and `Used as
@@ -82,7 +86,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   (`cdk-docs:sidebar-expanded:v1`), under keys that name the group and not the page: `related:same`,
   `related:works`, `related:hier` and `related:<group>:<sub-heading>` (`related:works:Lambda`) (*superseded — see
   [Explorer list order and groups](./2026-12-11-explorer-list-order-and-groups.md): the `Related to <Name>` heading
-  folds under `related:view`*). A folded
+  folds under `related:view`*; see also
+  [Related view first group names the relation](./2026-12-16-related-first-group-names-relation.md): the first group
+  also folds under `related:parameter` and `related:implementedby`). A folded
   Lambda stays folded on every page. The store's pruning keeps these keys, since no tree lists them.
 - **Filter.** The shared filter box filters the view in place. A row matches when its name holds every word
   of the text; a service sub-heading whose name holds every word keeps all its rows; the fixed names are not
