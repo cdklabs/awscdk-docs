@@ -93,10 +93,11 @@ function onMenuKeydown(event: KeyboardEvent): void {
     if (list.length === 0) return;
     const first = list[0];
     const last = list[list.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    const from = document.activeElement;
+    if (event.shiftKey && (from === first || from === menuEl.value)) {
       event.preventDefault();
       last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
+    } else if (!event.shiftKey && from === last) {
       event.preventDefault();
       first.focus();
     }
@@ -110,7 +111,8 @@ function onDocumentPointerDown(event: PointerEvent): void {
   close(false);
 }
 
-// On desktop the panel covers the list, so it closes once keyboard focus leaves the button and the panel.
+// On desktop the panel covers the list, so it closes once keyboard focus leaves the button and the panel. A press on a
+// part of the panel that takes no focus focuses the panel itself (tabindex="-1"), so it stays open.
 function onFocusOut(event: FocusEvent): void {
   if (!open.value || phone.value) return;
   const next = event.relatedTarget as Node | null;
@@ -187,6 +189,7 @@ onBeforeUnmount(() => {
         class="filter-settings-menu"
         :class="{ 'filter-settings-sheet': phone }"
         role="dialog"
+        tabindex="-1"
         :aria-modal="phone ? 'true' : undefined"
         :aria-labelledby="titleId"
         @keydown="onMenuKeydown"
