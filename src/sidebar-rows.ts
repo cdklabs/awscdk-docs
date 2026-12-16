@@ -112,7 +112,7 @@ export function serviceRows<T extends SidebarRowNode>(items: readonly T[]): Serv
   return rows;
 }
 
-/** The number of construct rows of a service, unfiltered: the total the tests check `facts` against. */
+/** The number of construct rows of a service, unfiltered: a lower bound the tests check `facts` against. */
 export function constructCount(items: readonly SidebarRowNode[]): number {
   return serviceRows(items).constructs.length;
 }

@@ -40,7 +40,8 @@ A service with no row left read `0` and opened to nothing, or to its `Overview` 
 - **Size limit.** The closed count must equal the open count, so each service's `facts` must hold its type rows. The
   bound on the Services `facts` in `test/api-layout.test.ts` rises from 8% to 12% of the skeleton without them
   (`SERVICE_FACTS_FACTOR` 1.08 to 1.12). Keeping 8% would mean counting only constructs on a closed row, so a closed
-  row and its open list would read different numbers.
+  row and its open list would read different numbers. The bound is checked on the test build, which measures 10.4%;
+  the full site measures 12.0% (figures under Consequences), so the test build is not a stand-in for the full site.
 - **Accessible name.** A service row reads `S3, 88 rows` (`1 row` for one); while filtering it still reads
   `S3, 5 matches`.
 - **Unchanged.** Parts, resource folds and kind groups count as before and go when they are empty. The filter results
@@ -55,7 +56,12 @@ A service with no row left read `0` and opened to nothing, or to its `Overview` 
 - A service or module row can come and go as the filter settings change, so the list is shorter under strict settings
   (`Show only L2s` leaves out the services that list only an `Overview`).
 - The skeleton carries more fact keys per service, since types add stability and helper keys beside the construct
-  keys. On the test build of `test/api-layout.test.ts` (four packages) the skeleton grows from 12,851 to 13,446 bytes
-  gzip, and the Services `facts` cost 10.4% of the skeleton without them, up from 5.5%, under the 12% bound. A
-  shorter encoding that leaves out a count of 1 (`osy` for `osy1`) came out larger, at 10.8%, so the format stays as
-  it is.
+  keys. Sizes are gzip at Node's default level of `JSON.stringify` of the skeleton, with the Services `facts` as
+  written, as construct-only `facts`, and stripped, measured at commit `71ce584`:
+  - On a full `npx projen docs:generate` (`tsx src/docgen/cli.ts`) of `aws-cdk-lib` 2.279.0 the skeleton is 17,723
+    bytes, against 16,604 with construct-only `facts` and 15,822 with none: the Services `facts` cost 12.0% of the
+    skeleton without them, up from 4.9%.
+  - On the four-package test build of `test/api-layout.test.ts`, which the bound checks, the skeleton grows from 12,851
+    to 13,446 bytes, and the Services `facts` cost 10.4%, up from 5.5%, under the 12% bound.
+  - A shorter encoding that leaves out a count of 1 (`osy` for `osy1`) came out larger on the test build, at 10.8%,
+    so the format stays as it is.

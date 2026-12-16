@@ -35,8 +35,8 @@ import { constructCount, decodeFactCounts, rowPageId, serviceRows, sumFactCounts
 
 const ROOT = resolve(import.meta.dirname, '..');
 // Gzip growth the filter facts may add: the row facts to the chunks (largest and all), the Services `facts` to the
-// skeleton. The ADRs hold the measured figures: the chunk facts on the full module set, the Services `facts` (construct
-// and type rows of each service) on this test build.
+// skeleton. The ADRs hold the measured figures on the full module set and, for the Services `facts` (construct and
+// type rows of each service), on this test build too.
 const FACTS_CHUNK_FACTOR = 1.05;
 const SERVICE_FACTS_FACTOR = 1.12;
 // Gzip growth the represented resource on construct leaves may add to the chunks (largest and all).

@@ -496,3 +496,24 @@ test('a service of only helper types is listed once they are shown, and a module
   await expect(row('Billing')).toHaveAccessibleName('Billing, 2 rows');
   await expect(row('PI')).toHaveAccessibleName('PI, 2 rows');
 });
+
+test('on its own page, a module row the settings leave no row stays, with no number', async ({ page }) => {
+  // With experimental rows hidden, the CodeStar alpha module has no row left to count.
+  const STABLE = JSON.stringify({ constructs: 'all', deprecated: false, experimental: false, helperTypes: false });
+  const name = '@aws-cdk/aws-codestar-alpha';
+  await open(page, QUEUE_PAGE, STABLE);
+  const codestar = list(page).getByRole('button', { name: /^CodeStar, / });
+  await codestar.scrollIntoViewIfNeeded();
+  await codestar.click();
+  await expect(codestar).toHaveAttribute('aria-expanded', 'true');
+  await expect(service(page, 'CodeStar').getByRole('link', { name: new RegExp(`^${name}`) })).toHaveCount(0);
+
+  // Its own page opens CodeStar once the chunk lands, and lists the row with no count.
+  await page.goto('/v2/docs/@aws-cdk_aws-codestar-alpha-readme.html');
+  await expect(codestar).toHaveAttribute('aria-expanded', 'true');
+  const row = part(service(page, 'CodeStar'), 'Modules').getByRole('link', { name: new RegExp(`^${name}`) });
+  await expect(row).toBeVisible();
+  await expect(row).toHaveAccessibleName(name);
+  await expect(row).toHaveAttribute('aria-current', 'page');
+  await expect(row.locator('.api-sidebar-count')).toHaveCount(0);
+});
