@@ -292,6 +292,7 @@ test.describe('filter results in the Services view', () => {
     await filter(page).fill('asset');
     const result = service(page, 'S3').getByRole('link', { name: 'Asset', exact: true });
     await expect(result).toBeVisible();
+    await expect(folds(part(service(page, 'S3'), 'Constructs'))).toHaveCount(0);
     expect(await nameX(result)).toBe(inList);
   });
 });
