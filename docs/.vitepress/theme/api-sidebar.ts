@@ -890,8 +890,8 @@ function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
  * under `Constructs` (see `resourceFolds`), and its `Types` part holds only the types outside the folds.
  * A kind group's `Type index` row (a kind-less leaf docgen adds for types
  * without a page of their own) is listed after the sorted type rows and left out of the type and construct counts;
- * while filtering, a service's count is its visible rows, this one included. With `flat` set (the filter is
- * active) the same rows come back as one flat list without parts or kind groups: overview, modules, constructs,
+ * while filtering, a service's count is its visible rows, this one included. With `flat` set (the Framework view while the
+ * filter is active) the same rows come back as one flat list without parts or kind groups: overview, modules, constructs,
  * then the types kind by kind, so the filter prunes rows rather than groups. The Framework view lists a module and
  * the constructs library without `byResource`.
  */

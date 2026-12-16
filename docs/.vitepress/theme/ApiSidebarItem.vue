@@ -281,10 +281,14 @@ const accessibleName = computed(() => {
 // expanded set is left untouched and takes over again the moment the filter
 // is cleared. A group whose chunk is not here yet (loading or failed) has no
 // rows to show, so it stays closed until they come or a click fetches them.
+// A Services result fold that holds the current page starts open, so the reader's place stays in the list.
+const startsClosed = computed(
+  () => !!props.node.startsClosed && !holdsActiveOutsideParts(props.node.items ?? []),
+);
 const open = computed(() =>
   ctx.filtering.value
     ? !isUnloadedChunk(props.node) &&
-      isOpenWhileFiltering(ctx.filterCollapsed.value, key.value, props.node.startsClosed)
+      isOpenWhileFiltering(ctx.filterCollapsed.value, key.value, startsClosed.value)
     : ctx.expanded.value.has(key.value),
 );
 const active = computed(() =>
@@ -388,7 +392,7 @@ function onToggle() {
     moduleRetrying.value = false;
     if (props.node.chunk && ctx.failedChunks.value.has(props.node.chunk)) ctx.retryChunk(props.node.chunk);
   }
-  ctx.toggle(key.value, props.node.startsClosed);
+  ctx.toggle(key.value, startsClosed.value);
   if (!wasPinned) return;
   nextTick(() => {
     const container = ctx.findScrollContainer();

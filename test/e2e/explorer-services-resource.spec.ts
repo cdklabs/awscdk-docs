@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
+import { QUEUE_PAGE, QUEUE_PROPS_PAGE, TOPIC_PAGE } from './fixture.js';
 
 /**
  * In an open service the Services view lists a fold row per CloudFormation resource under `Resources`, each holding
@@ -292,6 +292,24 @@ test.describe('filter results in the Services view', () => {
     }
     await small.click();
     await expect(small).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('a fold row that holds the current page starts open, whatever its count', async ({ page }) => {
+    await open(page, TOPIC_PAGE, HELPER_TYPES);
+    await filter(page).fill('topic');
+    const sns = service(page, 'SNS');
+    const current = sns.locator('a[aria-current="page"]');
+    await expect(current).toBeVisible();
+    const fold = part(sns, 'Resources')
+      .locator(':scope > .api-sidebar-list > .api-sidebar-item')
+      .filter({ has: page.locator('a[aria-current="page"]') });
+    const button = fold.locator(':scope > .api-sidebar-group');
+    // The fold holds more than 12 matches, so only the page keeps it open; the reader can still close it.
+    expect(await countOf(button)).toBeGreaterThan(12);
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    const id = (await button.getAttribute('id'))!;
+    await button.click();
+    await expect(page.locator(`[id="${id}"]`)).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('a result row starts where the same row of the list starts', async ({ page }) => {
