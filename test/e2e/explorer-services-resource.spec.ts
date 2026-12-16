@@ -295,3 +295,27 @@ for (const [density, indent] of [
     }
   });
 }
+
+test('at the spacious density the Packages module names and the Framework fold row names are 15px', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('cdk-docs-density', 'spacious');
+    window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
+  });
+  for (const view of ['packages', 'framework'] as const) {
+    await page.addInitScript((value) => window.localStorage.setItem('cdk-docs-explorer-view', value), view);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(QUEUE_PAGE);
+    await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
+    const name =
+      view === 'packages'
+        ? page
+            .getByRole('navigation', { name: 'Packages', exact: true })
+            .locator('.api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-text')
+            .first()
+        : page
+            .getByRole('navigation', { name: 'Framework', exact: true })
+            .getByRole('button', { name: /^Core, / })
+            .locator('.api-sidebar-text');
+    await expect(name).toHaveCSS('font-size', '15px');
+  }
+});

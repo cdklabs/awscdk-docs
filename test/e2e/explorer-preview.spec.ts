@@ -3709,6 +3709,8 @@ test.describe('explorer preview Packages view', () => {
     await ownToggle.click();
     await expect(ownToggle).toHaveAttribute('aria-expanded', 'false');
     await expect(ownPart).toHaveAttribute('data-active-part', '');
+    await expect(ownPart.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(0, 26, 153)');
+    await expect(ownPart.locator('.api-sidebar-part-name')).toHaveCSS('text-decoration-line', 'underline');
     await expect(page.locator('li[data-active-parent]')).toHaveCount(0);
     await ownToggle.click();
     await expect(ownToggle).toHaveAttribute('aria-expanded', 'true');

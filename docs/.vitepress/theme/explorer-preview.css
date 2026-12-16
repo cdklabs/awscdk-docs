@@ -749,6 +749,12 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   color: var(--vp-c-brand-2);
 }
 
+/* An underline as well, so the cue does not rest on color alone (a folded part shows no current row). */
+.api-sidebar-part[data-active-part] > .api-sidebar-part-title .api-sidebar-part-name {
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+
 .api-sidebar-part-title .api-sidebar-count {
   margin-left: 6px;
   padding-left: 0;

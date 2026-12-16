@@ -44,7 +44,8 @@ Every package or module id the Explorer shows is set in `--vp-font-family-base`.
 - For the sans family at the same list widths, that measurement gives 70 of the 1,075 module rows wrapped at 1280px
   and 105 at 375px. Package headings that wrap stay at 19 of 42 at 1280px and go from 20 to 22 at 375px.
 - The package heading is 14px at weight 700 and the module rows under it 14px at weight 400, so the heading stays the
-  heavier line. A 15px heading was also tried in that measurement and wrapped 22 of the 42 headings at 1280px.
+  heavier line. *Superseded for the module rows' size — see [one list size](./2026-12-16-explorer-one-list-size.md):
+  they take the density font size, 15px at Spacious, and the heading stays the heavier line.* A 15px heading was also tried in that measurement and wrapped 22 of the 42 headings at 1280px.
 - Inks do not change, so contrast does not: `--vp-c-text-1` and `--explorer-sub` stay above 7:1 in both modes.
 - Filter results reuse the same rows, so they show the same fonts as the unfiltered lists.
 - The code font of the module rows in the Services view ADR, of the library id and the module id in the Framework view

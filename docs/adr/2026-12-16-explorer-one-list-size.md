@@ -43,8 +43,8 @@ heading, not as a row inside it. The same held for the kind groups under `Types`
   960px it stays a 32px drawer row.
 - **Current page.** The heading of the innermost part around the current page is in `--vp-c-brand-2`, the accent
   the active row uses. Where parts nest (a Packages module's `Constructs` inside the package's `Modules`), only the
-  inner heading takes it. A folded part keeps the accent on its heading, the one cue left while its rows are hidden;
-  no guide is accented then.
+  inner heading takes it. The heading's name is also underlined, so the cue does not rest on color alone. A folded
+  part keeps both on its heading, the one cue left while its rows are hidden; no guide is accented then.
 - **Indent.** A part's rows sit one level deeper than the part, so everything under a part heading starts one indent
   (`--density-sidebar-indent`: 12px, 14px or 16px) right of the heading's text and keeps its place relative to the
   other rows of the part. At 1280px and the default density, with `S3` and its `Bucket` fold open on any type page
@@ -60,7 +60,9 @@ heading, not as a row inside it. The same held for the kind groups under `Types`
 
 ## Consequences
 
-- The tree reads top-down: no heading is smaller than a row under it, and every row under a heading is inside it.
+- The tree reads top-down: no part heading is smaller than a row under it, and every row under a heading is inside it.
+  Library and package headings stay 14px, so at Spacious the 15px rows under them are one pixel larger; their weight
+  700 keeps them the heavier line.
 - A part's rows are 14px (12px, 16px) narrower, so a long name wraps a little sooner.
 - `data-depth` and `--api-sidebar-depth` on a part's rows are one higher than before; the guide lines and the accented
   guide follow from it.
