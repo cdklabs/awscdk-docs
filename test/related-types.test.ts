@@ -151,6 +151,8 @@ describe('related types of a page', () => {
     const iface = page(`${ECS}.IAlternateTarget`);
     expect(names(iface.implementedBy)).toEqual(['AlternateTarget']);
     expect(iface.same).toBeUndefined();
+    // `Peer` only hands out `IPeer` values from its statics; it does not implement the interface.
+    expect(page('aws-cdk-lib.aws_ec2.IPeer').implementedBy).toBeUndefined();
     const props = page(`${ECS}.AlternateTargetProps`);
     expect(props.same).toBeUndefined();
     expect(props.parameter).toBeUndefined();

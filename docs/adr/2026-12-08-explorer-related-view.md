@@ -73,7 +73,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   have thousands of subclasses each, and their rows would make the file that holds them, and every view that
   fetches it, many times bigger. `Used as property in` has the same limit and line, which counts `types` (`CfnTag`, whose
   property every taggable L1 type has, is above it). The implementers (`implemented by`) are not in the view;
-  they stay in the hierarchy box.
+  they stay in the hierarchy box. (*Superseded — see
+  [Related view first group names the relation](./2026-12-16-related-first-group-names-relation.md): on an interface
+  page that is no resource page, the class of the same name that implements it is listed under `Implemented by`.*)
 - **Rows.** A row carries what the generated sidebar says about the type: its level badge, its Preview or
   Deprecated tag, and whether an L2 covers an L1. Docgen reads these off the sidebar tree it has just built,
   so the view and the Services view cannot disagree. No list is cut, except `Extended by` and `Used as

@@ -137,8 +137,9 @@ const byText = (a: { text: string }, b: { text: string }): number => {
 };
 
 /**
- * The related types of one page, in the groups the Related view shows: the first names the relation (the same resource, the constructor's struct, the implementing class),
- * the types of other services whose members take, return or hand out the type, and the type's own hierarchy.
+ * The related types of one page, in the groups the Related view shows: the first names the relation (the same
+ * resource, the constructor's struct, the implementing class), the types of other services whose members take,
+ * return or hand out the type, and the type's own hierarchy.
  * Undefined for a page that is not a class, interface or struct, or that the sidebar has no row for.
  */
 export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage | undefined {
