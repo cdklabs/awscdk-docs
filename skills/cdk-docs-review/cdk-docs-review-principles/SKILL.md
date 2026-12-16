@@ -1,6 +1,6 @@
 ---
 name: cdk-docs-review-principles
-description: "Shared foundation every cdk-docs review-dimension skill applies: the harm-based severity scale (BLOCKING/RECOMMENDED), the evidence authority order and verify-by-running rule, exact file:line, the concrete-fix rule, the 3-7 comment budget, naming the reviewed commit SHA, review tone, the shared what-NOT-to-flag exclusions, the repo-wide conventions (AGENTS.md comments, American spelling, issue numbers, PR template, library icons), the finding-output contract (ruleId + reference fields), and the rules-lookup convention. Apply whenever conducting a cdk-docs PR review, rating a finding's severity, deciding whether something is a finding at all, or turning a finding into a posted comment."
+description: "Shared foundation every cdk-docs review-dimension skill applies: the harm-based severity scale (BLOCKING/RECOMMENDED), the evidence authority order and verify-by-running rule, exact file:line, the concrete-fix rule, reporting every finding once with no count limit, naming the reviewed commit SHA, review tone, the shared what-NOT-to-flag exclusions, the repo-wide conventions (AGENTS.md comments, American spelling, issue numbers, PR template, library icons), the finding-output contract (ruleId + reference fields), and the rules-lookup convention. Apply whenever conducting a cdk-docs PR review, rating a finding's severity, deciding whether something is a finding at all, or turning a finding into a posted comment."
 ---
 
 # Review Principles
@@ -73,14 +73,14 @@ Write in a reviewer's voice: prefer "we" and "consider" over "you should"; frame
 where you can; stay direct but not harsh on blocking issues; acknowledge good work; drop "obviously" and
 "simply".
 
-## Keep the review to a tight, high-harm set
+## Report every finding, once
 
-Target **3-7 comments per review**. Keep every `BLOCKING` finding, then the highest-harm `RECOMMENDED`
-findings while the total stays within budget.
+There is no limit on the number of findings. Report every `BLOCKING` and every `RECOMMENDED` finding, and
+nothing that names no harm. When the same finding repeats across lines or files, post it once and list
+the other places in that comment. That removes duplicates; it is not a cap.
 
 A finding becomes a posted inline comment only when it is (1) tied to a specific line, (2) actionable and
-(3) significant enough to stand alone. Keep observations, positive notes and clusters of nits in the
-review summary.
+(3) significant enough to stand alone. Keep observations and positive notes in the review summary.
 
 **The summary always names the reviewed commit** by its short SHA (`Reviewed at 27403917.`), so a reader
 can tell whether a later push has already answered it. A PR that moves after review gets a fresh review
@@ -129,7 +129,7 @@ any severity:
   above are the only exceptions, because `AGENTS.md` makes them rules.
 - **Outside this dimension's scope**: leave a defect that belongs to another dimension; each reviews
   independently.
-- **No nit quota**: when the changed surface is clean, report nothing.
+- **No quota**: there is no minimum either. When the changed surface is clean, report nothing.
 - **Generated and upstream content**: projen-managed files (`.github/workflows/*.yml`, `package.json`
   task bodies, anything carrying the projen marker) are judged through `.projenrc.ts` and `projenrc/`,
   never line by line; jsii docstrings and README text from documented packages render as authored.

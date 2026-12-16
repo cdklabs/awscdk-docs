@@ -1,6 +1,6 @@
 # Finding & Comment Format Reference
 
-This is the disclosed detail behind "Keep the review to a tight, high-harm set" in the
+This is the disclosed detail behind "Report every finding, once" in the
 `cdk-docs-review-principles` `SKILL.md`. Read it before generating any findings. Produce **structured
 findings**, not hand-authored markdown.
 
@@ -57,8 +57,8 @@ Emit a finding only when it is:
 3. **Significant enough to stand alone**.
 
 Keep these OUT of the findings (put them in the `summary` if they matter): observations with no line,
-positive feedback, clusters of related nits (consolidate into one finding on the first occurrence),
-findings an automated check already reports on the PR (CodeQL, axe, Lighthouse) unless you add new
+positive feedback, polish that names no harm (not a finding at all, see `SKILL.md` "Severity"), findings an
+automated check already reports on the PR (CodeQL, axe, Lighthouse) unless you add new
 context, PR-body and template issues, and philosophical questions.
 
 ### Severity-based filtering
@@ -66,14 +66,12 @@ context, PR-body and template issues, and philosophical questions.
 | Severity      | Emit as a finding? | Rule                                                       |
 | ------------- | ------------------ | ---------------------------------------------------------- |
 | `BLOCKING`    | Always             | Every blocking issue becomes a finding.                    |
-| `RECOMMENDED` | Usually            | Emit when tied to specific code; consolidate related ones. |
+| `RECOMMENDED` | Always             | Every recommended issue becomes a finding.                 |
 
-### Budget rule
+### No count limit
 
-Target **3-7 findings** per review. With more than 7 candidates:
-
-1. Keep all `BLOCKING` findings.
-2. Keep the highest-impact `RECOMMENDED` findings up to 7, and drop the rest.
+There is no limit on the number of findings. When the same finding repeats, post it once on the first
+occurrence and list the other places in it. That removes duplicates; it is not a cap.
 
 ## Posting
 

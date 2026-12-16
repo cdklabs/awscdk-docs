@@ -53,5 +53,5 @@ property removed, Duplicate rule set, Misleading evidence.
 ## Apply cdk-docs-review-principles
 
 Apply the shared `cdk-docs-review-principles` skill for the severity scale, evidence order, `file:line`
-discipline, finding format, conventions and the 3-7 comment budget. Each row in
+discipline, finding format, conventions and reporting every finding once. Each row in
 [`a11y-rules.md`](references/a11y-rules.md) carries its own severity.
