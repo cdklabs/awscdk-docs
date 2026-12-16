@@ -20,7 +20,11 @@ async function open(page: Page, view: string, path: string) {
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
   await expect(page.locator('html')).toHaveAttribute('data-explorer-view', view);
-  await expect(page.locator('.api-sidebar-nav .api-sidebar-group, .api-sidebar-nav .api-sidebar-link').first()).toBeVisible();
+  // The page is hydrated once the copy button is ready, and the list wears its view's class only after hydration.
+  await page.locator('.copy-markdown[data-ready]').waitFor();
+  await expect(
+    page.locator(`.api-sidebar.${view}-view .api-sidebar-nav :is(.api-sidebar-heading-toggle, .api-sidebar-group, .api-sidebar-link)`).first(),
+  ).toBeVisible();
 }
 
 // The filter box's rectangle and the first line of the list: the center of its text (a 20px line, so its top is 10px
