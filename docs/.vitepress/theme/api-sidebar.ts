@@ -190,8 +190,8 @@ export interface ApiSidebarNode {
   readonly subtext?: string;
   /**
    * A fold row whose `count` is a number of type rows (`Core`, a Framework module, a Packages module row, a Services
-   * resource fold whose constructs the filter settings all hide), so it
-   * reads `Core, 329 types` rather than as a service's construct count. The filter reads it too: a Framework fold
+   * resource fold whose constructs the filter settings all hide), so it reads `Core, 329 types` rather than with the
+   * default `constructs` noun. The filter reads it too: a Framework fold
    * row with `typeCount` whose chunk has not landed is kept unsearched (`filterSidebarTree`); a Packages module
    * row (`packageModule`) is not, since its package heading already shows the rows are pending. Client-derived only.
    */
@@ -1826,7 +1826,8 @@ export function withFilterSettings(
     // The views keep the identity of every untouched node (a module row, an open service), so a subtree is
     // rebuilt only when it changed: a chunk landing re-reads one module, not the whole list.
     const nodeKey = `${key}|${kindGroup ?? ''}`;
-    const fresh = onActivePath.has(node);
+    // A service whose module stems own the page is rebuilt too, so it is kept by the same rule open as closed.
+    const fresh = onActivePath.has(node) || (!!node.serviceRow && ownsPage(node, activePath));
     let cached = settingsCache.get(node);
     const hit = fresh ? undefined : cached?.get(nodeKey);
     if (hit !== undefined) return hit ?? undefined;
@@ -1863,7 +1864,7 @@ export function withFilterSettings(
           }
         } else if (node.typeCount && count !== undefined) count = shownTypeRows(items);
         if (node.serviceRow && count === 0) {
-          // A service with no row to count goes, except the one that holds the current page, which shows no number.
+          // A service with no row to count goes, except one that holds or owns the current page, which shows no number.
           if (fresh) {
             const { count: _count, ...service } = node;
             result = { ...service, items };

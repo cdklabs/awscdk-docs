@@ -550,3 +550,23 @@ test("the current page's service with nothing to count stays as a closed row wit
   await expect(sqs).toHaveAccessibleName('SQS');
   await expect(sqs.locator('.api-sidebar-count')).toHaveCount(0);
 });
+
+test("a service kept for the current page stays listed and focused once its chunk lands without the page's row", async ({ page }) => {
+  // SQS with nothing to count, and a chunk that lists no row at all, so no row of it holds the current page.
+  await page.route(/\/api-sidebar\/sidebar\.[0-9a-f]+\.js/, async (route) => {
+    const skeleton = await (await route.fetch()).json();
+    for (const root of skeleton) for (const section of root.items) if (section.text === 'SQS') section.facts = '';
+    await route.fulfill({ json: skeleton });
+  });
+  let fail = true;
+  await page.route(/\/api-sidebar\/chunks\/sqs\.[0-9a-f]+\.js/, (route) => (fail ? route.abort() : route.fulfill({ json: [] })));
+  await open(page, SQS_OVERVIEW_PAGE);
+  const sqs = list(page).getByRole('button', { name: 'SQS', exact: true });
+  await expect(sqs).toHaveAttribute('aria-expanded', 'false');
+  fail = false;
+  await sqs.focus();
+  await page.keyboard.press('Enter');
+  await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+  await expect(sqs).toBeFocused();
+  await expect(sqs.locator('.api-sidebar-count')).toHaveCount(0);
+});
