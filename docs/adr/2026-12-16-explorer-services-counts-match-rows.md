@@ -41,10 +41,12 @@ A service with no row left read `0` and opened to nothing, or to its `Overview` 
 - **Size limit.** The closed count must equal the open count, so each service's `facts` must hold its type rows. The
   bound on the Services `facts` in `test/api-layout.test.ts` rises from 8% to 12% of the skeleton without them
   (`SERVICE_FACTS_FACTOR` 1.08 to 1.12). Keeping 8% would mean counting only constructs on a closed row, so a closed
-  row and its open list would read different numbers. The bound is set for the four-package test build it checks,
-  which measures 10.4%, so it leaves 1.6 points of room there. The full site measures 12.01% (figures under
-  Consequences), just over 12%. The bound does not check the full site, and the two builds differ, so the
-  full-site figure is recorded here, not bounded.
+  row and its open list would read different numbers. The only check of this bound is the Jest test `skeleton
+  metadata stays within its gzip limits`, which measures the four-package build its suite generates in a temporary
+  directory (`aws-cdk-lib`, `constructs` and two alpha packages), never the full site; no CI job, `build-docs` step
+  or release check measures it on full data. That build measures 10.4%, so the bound leaves 1.6 points of room. The
+  full site measures 12.01% (figures under Consequences); the figure is recorded to show the real cost, not as a
+  number any check compares with the bound.
 - **Accessible name.** A service row reads `S3, 88 rows` (`1 row` for one); while filtering it still reads
   `S3, 5 matches`.
 - **Unchanged.** Parts, resource folds and kind groups count as before and go when they are empty. The filter results
