@@ -137,7 +137,7 @@ const byText = (a: { text: string }, b: { text: string }): number => {
 };
 
 /**
- * The related types of one page, in the three groups the Related view shows: the other types of the same resource,
+ * The related types of one page, in the groups the Related view shows: the first names the relation (the same resource, the constructor's struct, the implementing class),
  * the types of other services whose members take, return or hand out the type, and the type's own hierarchy.
  * Undefined for a page that is not a class, interface or struct, or that the sidebar has no row for.
  */
@@ -180,13 +180,21 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
   };
 
   const found = resourceOf(type, index);
-  const same = found
+  const isResourcePage = found !== undefined && cfnMetadata(found.resource, index) !== undefined;
+  const same = found && isResourcePage
     ? rows([
       found.resource.fqn,
       found.l1 ?? cfnResourceRef(found.resource, index)?.l1Fqn,
       propsStruct(found.resource, index),
       interfaceAt(`${prefixOf(found.resource)}.I${found.resource.name}`, index)?.fqn,
     ])
+    : [];
+  const parameter = !isResourcePage && spec.isClassType(type) ? rows([propsStruct(type, index)]) : [];
+  const implementer = !isResourcePage && spec.isInterfaceType(type) && !type.datatype && /^I[A-Z]/.test(type.name)
+    ? classAt(`${prefixOf(type)}.${type.name.slice(1)}`, index)
+    : undefined;
+  const implementedBy = implementer && classLineage(implementer, index).interfaces.includes(fqn)
+    ? rows([implementer.fqn])
     : [];
 
   const subjects = [fqn];
@@ -244,6 +252,8 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
     name: type.name,
     namespace: prefixOf(type),
     ...(same.length > 0 ? { same } : {}),
+    ...(parameter.length > 0 ? { parameter } : {}),
+    ...(implementedBy.length > 0 ? { implementedBy } : {}),
     ...(works.length > 0 ? { works } : {}),
     ...(parents.length > 0 ? { extends: parents } : {}),
     ...(implemented.length > 0 ? { implements: implemented } : {}),

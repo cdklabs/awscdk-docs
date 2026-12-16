@@ -88,6 +88,18 @@ describe('the Related view tree', () => {
     );
   });
 
+  test('the first group is named for the relation of its rows, and counts and filters like any group', () => {
+    const base = { name: 'AwsLogDriver', namespace: 'aws-cdk-lib.aws_ecs' };
+    const parameter = relatedViewTree({ ...base, parameter: [row('AwsLogDriverProps')] }, settings());
+    expect(outline(parameter.nodes)).toEqual([['Constructor parameter (1)', ['AwsLogDriverProps']]]);
+    expect(parameter.nodes[0].items![0]).toMatchObject({ key: 'related:parameter', typeCount: true });
+    expect(parameter.defaults).toEqual(['related:parameter']);
+    const implemented = relatedViewTree({ ...base, implementedBy: [row('AlternateTarget')] }, settings());
+    expect(outline(implemented.nodes)).toEqual([['Implemented by (1)', ['AlternateTarget']]]);
+    expect(relatedViewTree({ ...base, parameter: [row('AwsLogDriverProps')] }, settings(), 'props').shown).toBe(1);
+    expect(relatedViewTree({ ...base, parameter: [row('AwsLogDriverProps')] }, settings(), 'zzz').shown).toBe(0);
+  });
+
   test('a type row carries its link, level, stability and coverage', () => {
     const groups = relatedViewTree(QUEUE, settings()).nodes[0].items!;
     expect(groups[0].items![0]).toEqual({ text: 'CfnQueue', link: '/docs/CfnQueue', level: 'L1', covered: true });

@@ -38,7 +38,9 @@ Services, Framework and Packages views use. Only the grouping is new. The hierar
   comes from the same lookup as the page's facts box, except on an L1's own page and its props page, which keep
   that L1: `aws_eks_v2` has its own L1s of resource types whose first L1 is in `aws_eks`, and the lookup finds
   only the first. The props struct is the first initializer parameter
-  whose type is a struct, and the interface is `I<Name>` in the same namespace.
+  whose type is a struct, and the interface is `I<Name>` in the same namespace. (*Superseded — see
+  [Related view first group names the relation](./2026-12-16-related-first-group-names-relation.md): the group is
+  `Same resource` only on a resource page.*)
 - **Works with other services.** Every type that has a member which takes the page's type as a parameter,
   returns it or hands it out as a static: the data behind the `used as argument in`, `returned by` and
   `obtainable from` rows. A class also counts the uses of its `I<Name>` interface. Owners in the page's own

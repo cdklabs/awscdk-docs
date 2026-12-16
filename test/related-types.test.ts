@@ -123,10 +123,47 @@ describe('related types of a page', () => {
     expect(names(page(`${SQS}.CfnQueueProps`).same)).toEqual(['L2 Queue', 'L1 CfnQueue', 'QueueProps', 'IQueue']);
   });
 
-  test('a Cfn class that is no L1 of the class it shares a name with is its own resource, and its props name it', () => {
-    // `CfnResource` is the base of every L1, and no L1 of `Resource`.
-    expect(page('aws-cdk-lib.CfnResource').same!.map((row) => row.text)).toEqual(['CfnResourceProps']);
-    expect(page('aws-cdk-lib.CfnResourceProps').same!.map((row) => row.text)).toEqual(['CfnResource']);
+  test('a class that is no resource lists the struct its constructor takes, and no same-resource rows', () => {
+    const S3 = 'aws-cdk-lib.aws_s3';
+    const take = (id: string) => {
+      const related = page(id);
+      expect(related.same).toBeUndefined();
+      expect(related.implementedBy).toBeUndefined();
+      return names(related.parameter);
+    };
+    expect(take(`${S3}.BlockPublicAccess`)).toEqual(['BlockPublicAccessOptions']);
+    expect(take(`${S3}.BucketBase`)).toEqual(['ResourceProps']);
+    expect(take('aws-cdk-lib.aws_ecs.AwsLogDriver')).toEqual(['AwsLogDriverProps']);
+    expect(take('aws-cdk-lib.aws_ecs.AssetEnvironmentFile')).toEqual(['AssetOptions']);
+  });
+
+  test('a resource page keeps its same-resource rows and has no constructor parameter group', () => {
+    for (const id of [`${SQS}.Queue`, `${SQS}.CfnQueue`, `${SQS}.QueueProps`, `${SQS}.IQueue`]) {
+      expect(page(id).parameter).toBeUndefined();
+      expect(page(id).implementedBy).toBeUndefined();
+    }
+    expect(names(page('aws-cdk-lib.aws_ecs.Cluster').same)).toContain('L1 CfnCluster');
+    expect(names(page('aws-cdk-lib.aws_ecs.CfnCluster').same)).toContain('L2 Cluster');
+  });
+
+  test('an interface of a class that is no resource lists the class, and a struct of it lists no first group', () => {
+    const ECS = 'aws-cdk-lib.aws_ecs';
+    const iface = page(`${ECS}.IAlternateTarget`);
+    expect(names(iface.implementedBy)).toEqual(['AlternateTarget']);
+    expect(iface.same).toBeUndefined();
+    const props = page(`${ECS}.AlternateTargetProps`);
+    expect(props.same).toBeUndefined();
+    expect(props.parameter).toBeUndefined();
+    expect(props.implementedBy).toBeUndefined();
+    expect(names(props.propsUsers)).toEqual(['AlternateTarget']);
+  });
+
+  test('a Cfn class that is no L1 of any resource is no resource page, and its props are not either', () => {
+    // `CfnResource` is the base of every L1, and tagged with no resource type.
+    const base = page('aws-cdk-lib.CfnResource');
+    expect(base.same).toBeUndefined();
+    expect(names(base.parameter)).toEqual(['CfnResourceProps']);
+    expect(page('aws-cdk-lib.CfnResourceProps').same).toBeUndefined();
   });
 
   test('an L1 whose resource type has an L1 in another namespace too names the L2 beside it, and stays its L1', () => {
