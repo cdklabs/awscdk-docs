@@ -19,8 +19,10 @@ resource, and every row had 28px of extra left margin.
 
 - **Groups, ranking and settings are unchanged.** The groups are services, ranked as before; the word that matches is
   underlined; the filter settings decide which rows show; a service whose own name is matched lists all its rows.
+- **Parts follow the list.** The parts are those of the [Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md)
+  ADR. While filtering, a part counts and names its matching rows (`Resources, 3 matches`), not its fold rows.
 - **Rows are the list's rows.** The result ranks the rows of the unfiltered list (`servicesViewTree`), and each service
-  keeps the list's parts (`Constructs`, `Types`), resource fold rows and kind groups around the rows that match, in the
+  keeps the list's parts (`Resources`, `Constructs`, `Types`), resource fold rows and kind groups around the rows that match, in the
   list's order, with the list's names and tags. A part, fold row or kind group with no match is left out; `Overview`
   and `Modules` hold no match.
 - **Open state.** A fold row or kind group holding 12 or fewer matching rows starts open; one holding more starts

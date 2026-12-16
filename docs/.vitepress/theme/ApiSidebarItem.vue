@@ -319,18 +319,14 @@ function onHeadingToggle() {
     container.scrollTop += collapseScrollDelta(group.getBoundingClientRect().top, headerBottom);
   });
 }
-// A part that holds resource folds (the Services view's Constructs): the stylesheet starts its plain construct rows'
-// names at the indent of the constructs inside a fold, with no extra nesting guide.
-const besideFolds = computed(
-  () => !!props.node.part && (!!props.node.besideFolds || !!props.node.items?.some((child) => child.resourceFold)),
-);
 // A part's count is part of its button's name, as a fold row's is: `Constructs, 40 constructs`.
 const partNoun = computed(() => {
   if (count.value === undefined) return undefined;
   const one = count.value === 1;
-  if (props.node.text === "Modules") return one ? " module" : " modules";
   // While the Services view filters, a part counts every matching row under it, types in its folds included.
   if (ctx.filtering.value && ctx.servicesView.value) return one ? " match" : " matches";
+  if (props.node.items?.some((child) => child.resourceFold)) return one ? " resource" : " resources";
+  if (props.node.text === "Modules") return one ? " module" : " modules";
   // A part of only construct rows, such as a Framework Core group, counts constructs like the Constructs part.
   const allConstructs =
     props.node.text === "Constructs" || (!!props.node.items?.length && props.node.items.every((row) => row.level));
@@ -746,8 +742,8 @@ onBeforeUnmount(() => {
       />
     </ul>
   </li>
-  <!-- A part of an open service in the Services view (Modules, Constructs,
-       Types), or a group of Core in the Framework view: a sub-heading that is
+  <!-- A part of an open service in the Services view (Modules, Resources,
+       Constructs, Types), or a group of Core in the Framework view: a sub-heading that is
        a fold button, over a list named by it.
        Its rows sit at the part's own depth, under the service's row, so the
        part adds a heading but no indent. -->
@@ -756,7 +752,6 @@ onBeforeUnmount(() => {
     class="api-sidebar-item api-sidebar-part"
     :style="{ '--api-sidebar-depth': depth }"
     :data-part="node.text"
-    :data-beside-folds="besideFolds ? '' : undefined"
   >
     <p class="api-sidebar-part-title">
       <button type="button" class="api-sidebar-heading-toggle" :aria-expanded="headingOpen" @click="onHeadingToggle">

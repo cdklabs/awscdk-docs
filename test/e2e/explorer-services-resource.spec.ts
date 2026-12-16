@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
 
 /**
- * In an open service the Services view lists a fold row per CloudFormation resource under `Constructs`, each holding
- * the constructs that represent it and its type kind groups, and a plain row for every other construct. The fixture
+ * In an open service the Services view lists a fold row per CloudFormation resource under `Resources`, each holding
+ * the constructs that represent it and its type kind groups, and every other construct under `Constructs`. The fixture
  * keeps the complete sidebar chunks, so any service lists its real rows; only SQS, SNS and Codestar have pages.
  */
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
@@ -43,7 +43,7 @@ const painted = async (rows: ReturnType<Page['locator']>) =>
 
 test('an open service lists a fold row per resource, the best level first, and the current page opens its fold', async ({ page }) => {
   await open(page);
-  const constructs = part(service(page, 'SQS'), 'Constructs');
+  const constructs = part(service(page, 'SQS'), 'Resources');
   // L2 resources first, then the L1-only one, A to Z inside each; the abstract QueueBase is inside Queue.
   expect(await painted(folds(constructs))).toEqual(['Queue', 'QueuePolicy', 'QueueInlinePolicy']);
   const queue = folds(constructs).first();
@@ -51,8 +51,10 @@ test('an open service lists a fold row per resource, the best level first, and t
   await expect(folds(constructs).nth(1)).toHaveAccessibleName('QueuePolicy, 2 constructs');
   await expect(queue).toHaveAttribute('aria-expanded', 'true');
   for (const fold of (await folds(constructs).all()).slice(1)) await expect(fold).toHaveAttribute('aria-expanded', 'false');
-  // The part counts the constructs of the service, as the closed service row does.
-  await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(/^6\b/);
+  // The part counts its fold rows; the closed service row counts the constructs of the service.
+  await expect(constructs.getByRole('button', { name: 'Resources, 3 resources' })).toBeVisible();
+  await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(/^3\b/);
+  await expect(part(service(page, 'SQS'), 'Constructs')).toHaveCount(0);
   await expect(service(page, 'SQS').getByRole('button', { name: /^SQS, / })).toHaveAccessibleName('SQS, 6 constructs');
 
   // The fold lists its constructs, L2 above L1, then its closed kind groups; the helper types are off by default.
@@ -68,7 +70,7 @@ test('an open service lists a fold row per resource, the best level first, and t
 test('a type page opens its resource fold and its kind group; the Types part holds the types of no resource', async ({ page }) => {
   await open(page, QUEUE_PROPS_PAGE, HELPER_TYPES);
   const sqs = service(page, 'SQS');
-  const queue = folds(part(sqs, 'Constructs')).first();
+  const queue = folds(part(sqs, 'Resources')).first();
   await expect(queue).toHaveAttribute('aria-expanded', 'true');
   const structs = queue.locator('xpath=..').getByRole('button', { name: /^Structs, \d+ types$/ });
   await expect(structs).toHaveAttribute('aria-expanded', 'true');
@@ -87,13 +89,13 @@ test('a type page opens its resource fold and its kind group; the Types part hol
 
 test('a fold made by the reader is remembered on reload', async ({ page }) => {
   await open(page);
-  const constructs = part(service(page, 'SQS'), 'Constructs');
+  const constructs = part(service(page, 'SQS'), 'Resources');
   const policy = folds(constructs).filter({ hasText: /^QueuePolicy,/ });
   await policy.click();
   await expect(policy).toHaveAttribute('aria-expanded', 'true');
   await expect(service(page, 'SQS').getByRole('link', { name: 'QueuePolicy (L2 construct)' })).toBeVisible();
   await page.reload();
-  await expect(folds(part(service(page, 'SQS'), 'Constructs')).filter({ hasText: /^QueuePolicy,/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(folds(part(service(page, 'SQS'), 'Resources')).filter({ hasText: /^QueuePolicy,/ })).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('a service with one resource lists its constructs without a fold row', async ({ page }) => {
@@ -103,6 +105,7 @@ test('a service with one resource lists its constructs without a fold row', asyn
   const constructs = part(polly, 'Constructs');
   await expect(constructs.getByRole('link', { name: 'CfnLexicon (L1 construct)' })).toBeVisible();
   await expect(folds(constructs)).toHaveCount(0);
+  await expect(part(polly, 'Resources')).toHaveCount(0);
   // All its types are in the Types part.
   expect(await painted(part(polly, 'Types').locator('[data-kind-group] > .api-sidebar-group'))).toEqual(['Mixins']);
 });
@@ -110,7 +113,7 @@ test('a service with one resource lists its constructs without a fold row', asyn
 test('on a phone the drawer lists the same folds', async ({ page }) => {
   await open(page, QUEUE_PAGE, undefined, { width: 375, height: 800 });
   await page.locator('.VPLocalNav button.menu').click();
-  const constructs = part(service(page, 'SQS'), 'Constructs');
+  const constructs = part(service(page, 'SQS'), 'Resources');
   expect(await painted(folds(constructs))).toEqual(['Queue', 'QueuePolicy', 'QueueInlinePolicy']);
   await expect(folds(constructs).first()).toHaveAttribute('aria-expanded', 'true');
   // A type row inside the fold's kind group stays inside the drawer.
@@ -119,7 +122,7 @@ test('on a phone the drawer lists the same folds', async ({ page }) => {
   const box = (await queue.getByRole('link').last().boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(375);
-  // A plain row beside folds keeps its indented name inside the drawer.
+  // A row of the Constructs part stays inside the drawer.
   await page.getByRole('button', { name: /^S3, / }).click();
   const asset = part(service(page, 'S3'), 'Constructs').getByRole('link', { name: 'Asset', exact: true });
   const name = (await asset.locator('.api-sidebar-name').boundingBox())!;
@@ -131,7 +134,7 @@ test('on a phone the drawer lists the same folds', async ({ page }) => {
 test('an open fold pins its heading while its rows scroll, covering the service row', async ({ page }) => {
   await open(page, QUEUE_PROPS_PAGE, HELPER_TYPES, { width: 1280, height: 600 });
   const sqs = service(page, 'SQS');
-  const queue = folds(part(sqs, 'Constructs')).first().locator('xpath=..');
+  const queue = folds(part(sqs, 'Resources')).first().locator('xpath=..');
   await expect(queue.getByRole('link', { name: 'QueueProps', exact: true })).toBeVisible();
   // Scroll the fold's top edge 60px above the header block, so its rows are still under it.
   await queue.evaluate((el) => {
@@ -149,7 +152,7 @@ test('an open fold pins its heading while its rows scroll, covering the service 
 test('a row reached by Tab inside a pinned fold lands below its pinned heading', async ({ page }) => {
   await open(page, QUEUE_PROPS_PAGE, HELPER_TYPES, { width: 1280, height: 600 });
   const sqs = service(page, 'SQS');
-  const queue = folds(part(sqs, 'Constructs')).first().locator('xpath=..');
+  const queue = folds(part(sqs, 'Resources')).first().locator('xpath=..');
   const rows = queue.getByRole('link');
   await expect(rows.first()).toBeVisible();
   // Pin the fold, then focus its first row and Tab to the next.
@@ -167,33 +170,26 @@ test('a row reached by Tab inside a pinned fold lands below its pinned heading',
   expect(box.y).toBeGreaterThanOrEqual(pinnedBottom.y + pinnedBottom.height - 1);
 });
 
-test('S3 lists its resource folds and its plain rows in one level order, with BucketBase inside Bucket', async ({ page }) => {
+test('S3 lists its resource folds under Resources and the other constructs under Constructs', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: /^S3, / }).click();
-  const constructs = part(service(page, 'S3'), 'Constructs');
-  const rows = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > :is(.api-sidebar-group, .api-sidebar-link)');
-  await expect(rows.first()).toBeVisible();
-  const names = (await rows.locator(':scope > .api-sidebar-text, :scope > .api-sidebar-name').allTextContents()).map((t) => t.replace(/,$/, ''));
-  // The L2 folds first, then the L1-only folds, then the plain rows without a level.
-  expect(names.slice(0, 2)).toEqual(['Bucket', 'BucketPolicy']);
-  const foldNames = await painted(folds(constructs));
+  const s3 = service(page, 'S3');
+  const resources = part(s3, 'Resources');
+  const constructs = part(s3, 'Constructs');
+  await expect(resources.getByRole('button', { name: /^Resources, \d+ resources$/ })).toBeVisible();
+  // The L2 folds first, then the L1-only folds; the part holds fold rows only.
+  const foldNames = await painted(folds(resources));
   expect(foldNames.length).toBeGreaterThan(2);
-  const lastFold = Math.max(...foldNames.map((name) => names.indexOf(name)));
-  for (const plain of ['Asset', 'BucketDeployment', 'DeployTimeSubstitutedFile']) {
-    expect(names.indexOf(plain)).toBeGreaterThan(lastFold);
-  }
-  // A plain row draws no nesting guide of the fold column: its guide is the same as a fold row's.
-  // The last fold sits right above the plain rows.
-  const storageLensGroup = folds(constructs).last();
-  await storageLensGroup.click();
-  const guideWidth = (row: ReturnType<Page['locator']>) => row.evaluate((el) => getComputedStyle(el, '::before').width);
-  const asset = constructs.getByRole('link', { name: 'Asset', exact: true });
-  expect(await guideWidth(asset)).toBe(await guideWidth(storageLensGroup));
-  // Its name still starts where a construct's name inside a fold does.
-  const inFold = storageLensGroup.locator('xpath=..').getByRole('link').first();
-  const nameX = async (row: ReturnType<Page['locator']>) => (await row.locator('.api-sidebar-name').boundingBox())!.x;
-  expect(await nameX(asset)).toBeCloseTo(await nameX(inFold), 0);
-  const bucket = constructs.getByRole('button', { name: /^Bucket, \d+ constructs$/ });
+  expect(foldNames.slice(0, 2)).toEqual(['Bucket', 'BucketPolicy']);
+  await expect(resources.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-link')).toHaveCount(0);
+  await expect(resources.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${String(foldNames.length)}\\b`));
+  // The constructs that back no resource follow, as plain rows in the same level order.
+  const rows = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-link');
+  const names = await rows.locator('.api-sidebar-name').allTextContents();
+  expect(names).toEqual(expect.arrayContaining(['Asset', 'BucketDeployment', 'DeployTimeSubstitutedFile']));
+  await expect(folds(constructs)).toHaveCount(0);
+  await expect(constructs.getByRole('button', { name: `Constructs, ${String(names.length)} constructs` })).toBeVisible();
+  const bucket = resources.getByRole('button', { name: /^Bucket, \d+ constructs$/ });
   await bucket.click();
   const members = await bucket.locator('xpath=..').getByRole('link').locator('.api-sidebar-name').allTextContents();
   // The abstract base and the L1 join the fold, whatever else a release adds; the count is the constructs listed.
@@ -205,21 +201,21 @@ test('ECS folds every construct of the Service resource, its abstract base inclu
   await open(page);
   await page.getByRole('button', { name: /^ECS, / }).click();
   const constructs = part(service(page, 'ECS'), 'Constructs');
-  const fold = constructs.getByRole('button', { name: /^Service, \d+ constructs$/ });
+  const resources = part(service(page, 'ECS'), 'Resources');
+  const fold = resources.getByRole('button', { name: /^Service, \d+ constructs$/ });
   await fold.click();
   const names = await fold.locator('xpath=..').getByRole('link').locator('.api-sidebar-name').allTextContents();
   // The abstract base and the L1 join the fold, whatever else a release adds; the count is the constructs listed.
   expect(names).toEqual(expect.arrayContaining(['BaseService', 'CfnService']));
   expect(names.length).toBe(await countOf(fold));
-  // A tagged plain row (an L3 pattern) starts its tag where a construct's tag inside a fold does.
-  const tagged = constructs
-    .locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-link')
-    .filter({ has: page.locator('.api-sidebar-level') })
-    .first();
-  await expect(tagged).toBeVisible();
-  const inFold = fold.locator('xpath=..').getByRole('link').first();
-  expect((await tagged.locator('.api-sidebar-name').boundingBox())!.x)
-    .toBeCloseTo((await inFold.locator('.api-sidebar-name').boundingBox())!.x, 0);
+  // The L3 patterns lead the Constructs part, which follows Resources.
+  const rows = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-link');
+  await expect(rows.first().locator('.api-sidebar-level')).toHaveAttribute('data-level', 'L3');
+  await expect(service(page, 'ECS').locator('.api-sidebar-part-name')).toHaveText([/^Modules/, /^Resources/, /^Constructs/, /^Types/]);
+  // The rows without a level keep the tag's space, so every name of the list starts at the same x.
+  const untagged = rows.filter({ hasNot: page.locator('.api-sidebar-level') }).first();
+  expect((await rows.first().locator('.api-sidebar-name').boundingBox())!.x)
+    .toBeCloseTo((await untagged.locator('.api-sidebar-name').boundingBox())!.x, 0);
 });
 
 test.describe('filter results in the Services view', () => {
@@ -231,7 +227,7 @@ test.describe('filter results in the Services view', () => {
     await filter(page).fill('s3');
     const amplify = service(page, 'Amplifygen3');
     await expect(amplify).toBeVisible();
-    const app = folds(part(amplify, 'Constructs')).filter({ hasText: /^App,/ });
+    const app = folds(part(amplify, 'Resources')).filter({ hasText: /^App,/ });
     await expect(app).toHaveAttribute('aria-expanded', 'true');
     const structs = app.locator('xpath=..').getByRole('button', { name: /^Structs, / });
     await expect(structs).toHaveAttribute('aria-expanded', 'true');
@@ -243,9 +239,9 @@ test.describe('filter results in the Services view', () => {
     ]);
     await expect(rows.first().locator('mark')).toHaveText('S3');
     await expect(structs).toHaveAccessibleName('Structs, 3 types');
-    const constructs = part(amplify, 'Constructs');
-    const heading = constructs.getByRole('button', { name: /^Constructs, \d+ matches$/ });
-    expect(await countOf(heading)).toBe(await constructs.getByRole('link').count());
+    const resources = part(amplify, 'Resources');
+    const heading = resources.getByRole('button', { name: /^Resources, \d+ matches$/ });
+    expect(await countOf(heading)).toBe(await resources.getByRole('link').count());
     expect(await countOf(app)).toBe(await app.locator('xpath=..').getByRole('link').count());
   });
 
@@ -260,7 +256,7 @@ test.describe('filter results in the Services view', () => {
   test('a fold row with more than 12 matches starts closed, one with fewer starts open, and the reader can flip both', async ({ page }) => {
     await open(page, QUEUE_PAGE, HELPER_TYPES);
     await filter(page).fill('s3');
-    const constructs = part(service(page, 'S3'), 'Constructs');
+    const constructs = part(service(page, 'S3'), 'Resources');
     const bucket = folds(constructs).filter({ hasText: /^Bucket,/ });
     await expect(bucket).toHaveAttribute('aria-expanded', 'false');
     await bucket.click();
@@ -285,14 +281,14 @@ test.describe('filter results in the Services view', () => {
     expect(await nameX(result)).toBe(inList);
   });
 
-  test('a plain construct row beside folds starts where it starts in the list, with no fold left in the result', async ({ page }) => {
+  test('a plain construct row starts where it starts in the list, with no resource left in the result', async ({ page }) => {
     await open(page, QUEUE_PAGE, HELPER_TYPES);
     await page.getByRole('button', { name: /^S3, / }).click();
     const inList = await nameX(part(service(page, 'S3'), 'Constructs').getByRole('link', { name: 'Asset', exact: true }));
     await filter(page).fill('asset');
     const result = service(page, 'S3').getByRole('link', { name: 'Asset', exact: true });
     await expect(result).toBeVisible();
-    await expect(folds(part(service(page, 'S3'), 'Constructs'))).toHaveCount(0);
+    await expect(part(service(page, 'S3'), 'Resources')).toHaveCount(0);
     expect(await nameX(result)).toBe(inList);
   });
 });

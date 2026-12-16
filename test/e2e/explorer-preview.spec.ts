@@ -1537,9 +1537,9 @@ test.describe('explorer preview on a phone', () => {
 
 });
 
-// The Services view: one A to Z list of the services, each open one listing Overview, Modules, Constructs and
-// Types (docs/adr/2026-11-28-explorer-services-view.md). The fixture keeps the complete sidebar skeleton and
-// chunks (every service) while its pages are pruned to SNS, SQS, Codestar and the framework.
+// The Services view: one A to Z list of the services, each open one listing Overview, Modules, Resources,
+// Constructs and Types (docs/adr/2026-11-28-explorer-services-view.md). The fixture keeps the complete sidebar
+// skeleton and chunks (every service) while its pages are pruned to SNS, SQS, Codestar and the framework.
 test.describe('explorer preview Services view', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -1558,7 +1558,7 @@ test.describe('explorer preview Services view', () => {
   const locate = (page: Page) => page.locator('.ExplorerRail .explorer-rail-locate');
   // Opens every closed resource fold of an open service, so the rows of its constructs are listed.
   const openResourceFolds = async (service: ReturnType<Page['locator']>) => {
-    const folds = service.locator('.api-sidebar-part[data-part="Constructs"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
+    const folds = service.locator('.api-sidebar-part[data-part="Resources"] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
     for (const fold of await folds.all()) {
       if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
     }
@@ -1662,19 +1662,19 @@ test.describe('explorer preview Services view', () => {
     await expect(serviceRow(page, 'SNS').locator('.api-sidebar-count')).toHaveCSS('font-variant-numeric', 'tabular-nums');
   });
 
-  test('an open service lists Overview, Constructs and Types; the count equals the Constructs rows', async ({ page }) => {
+  test('an open service lists Overview, Resources and Types; the folds add up to the service count', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     const sqs = serviceItem(page, 'SQS');
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     const parts = sqs.locator('.api-sidebar-part');
-    await expect(parts.locator('.api-sidebar-part-name')).toHaveText([/^Constructs/, /^Types/]);
+    await expect(parts.locator('.api-sidebar-part-name')).toHaveText([/^Resources/, /^Types/]);
     await expect(sqs.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', new RegExp(SQS_OVERVIEW_PAGE.replace('.html', '')));
-    const constructs = sqs.locator('.api-sidebar-part[data-part="Constructs"]');
-    await expect(constructs.getByRole('list', { name: 'Constructs' })).toBeVisible();
+    const constructs = sqs.locator('.api-sidebar-part[data-part="Resources"]');
+    await expect(constructs.getByRole('list', { name: 'Resources' })).toBeVisible();
     const rows = constructs.getByRole('link');
     const count = await countOf(serviceRow(page, 'SQS'));
     // One fold row per CloudFormation resource, closed except the one that holds the current page; SQS has no plain
-    // rows, so their counts add up to the part's.
+    // rows, so the construct counts of its folds add up to the service's.
     const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
     const foldCounts = await Promise.all((await folds.all()).map((fold) => countOf(fold)));
     expect(foldCounts.reduce((a, b) => a + b, 0)).toBe(count);
@@ -1682,31 +1682,27 @@ test.describe('explorer preview Services view', () => {
     await expect(folds.filter({ hasText: /^QueuePolicy,/ })).toHaveAttribute('aria-expanded', 'false');
     await openResourceFolds(sqs);
     await expect(rows).toHaveCount(count);
-    await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${String(count)}\\b`));
-    // The L2 before its L1, the current page selected, tags on leveled rows, and an untagged row keeps the tag's space.
+    await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${String(foldCounts.length)}\\b`));
+    await expect(constructs.getByRole('button', { name: /^Resources, \d+ resources$/ })).toBeVisible();
+    // The L2 before its L1, the current page selected, and tags on leveled rows.
     const texts = await rows.locator('.api-sidebar-name').allTextContents();
     expect(texts.indexOf('Queue')).toBeLessThan(texts.indexOf('CfnQueue'));
     await expect(sqs.getByRole('link', { name: 'Queue (L2 construct)' })).toHaveAttribute('aria-current', 'page');
     // The resource fold holds the current page, so its guide carries the accent.
     await expect(folds.filter({ hasText: /^Queue,/ }).locator('xpath=..')).toHaveAttribute('data-active-parent', '');
     await expect(sqs.getByRole('link', { name: 'Queue (L2 construct)' }).locator('.api-sidebar-level')).toHaveAttribute('data-level', 'L2');
-    // Every SQS construct is tagged; S3 has untagged ones (Asset, BucketDeployment), whose names start at the
-    // same x as the tagged names: the row keeps the tag's 28px.
+    // Every SQS construct is tagged; S3's Asset and BucketDeployment represent no resource, so they are untagged rows
+    // of the Constructs part, which follows its Resources part.
     await serviceRow(page, 'S3').scrollIntoViewIfNeeded();
     await serviceRow(page, 'S3').click();
-    // Asset and BucketDeployment represent no resource, so they are plain rows beside the folds.
-    await expect(serviceItem(page, 'S3').getByRole('link', { name: 'Asset', exact: true })).toBeVisible();
-    await openResourceFolds(serviceItem(page, 'S3'));
-    const s3Rows = serviceItem(page, 'S3').locator('.api-sidebar-part[data-part="Constructs"]').getByRole('link');
-    const untagged = s3Rows.filter({ hasNot: page.locator('.api-sidebar-level') });
-    const taggedS3 = s3Rows.filter({ has: page.locator('.api-sidebar-level') });
-    // The chunk is fetched on open; the rows follow.
-    await expect(untagged.first()).toBeVisible();
-    expect(await untagged.count()).toBeGreaterThan(0);
-    expect(await taggedS3.count()).toBeGreaterThan(0);
-    const taggedBox = (await taggedS3.first().locator('.api-sidebar-name').boundingBox())!;
-    const untaggedBox = (await untagged.first().locator('.api-sidebar-name').boundingBox())!;
-    expect(untaggedBox.x).toBeCloseTo(taggedBox.x, 0);
+    const s3 = serviceItem(page, 'S3');
+    await expect(s3.getByRole('link', { name: 'Asset', exact: true })).toBeVisible();
+    await expect(s3.locator('.api-sidebar-part-name')).toHaveText([/^Modules/, /^Resources/, /^Constructs/, /^Types/]);
+    await openResourceFolds(s3);
+    await expect(s3.locator('.api-sidebar-part[data-part="Resources"]').getByRole('link', { name: 'Asset', exact: true })).toHaveCount(0);
+    await expect(s3.locator('.api-sidebar-part[data-part="Resources"]').locator('.api-sidebar-level').first()).toBeVisible();
+    const asset = s3.locator('.api-sidebar-part[data-part="Constructs"]').getByRole('link', { name: 'Asset', exact: true });
+    await expect(asset.locator('.api-sidebar-level')).toHaveCount(0);
     // S3 has other overview pages: the Modules part is a list named Modules whose links read as module id and
     // type count, in the list's own 14px sans like every other row.
     const modules = serviceItem(page, 'S3').locator('.api-sidebar-part[data-part="Modules"]');
@@ -2030,7 +2026,7 @@ test.describe('explorer preview Services view', () => {
     await expect(rows).toHaveCount(sqsConstructs + sqsTypes);
     expect((await paintedNames(page))[0]).toBe('SQS');
     await expect(sqs.getByRole('link', { name: 'Overview' })).toHaveCount(0);
-    await expect(sqs.locator('.api-sidebar-part[data-part="Constructs"]')).toHaveCount(1);
+    await expect(sqs.locator('.api-sidebar-part[data-part="Resources"]')).toHaveCount(1);
     expect(await countOf(serviceRow(page, 'SQS'))).toBe(sqsConstructs + sqsTypes);
     expect(await paintedNames(page)).toContain('Lambda');
     const lambda = await serviceItem(page, 'Lambda').getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''));
@@ -3415,7 +3411,7 @@ test.describe('explorer preview Framework view', () => {
     // Switching to the Services view with the filter still active loads what that list needs: the SNS row appears.
     await rail(page).getByRole('button', { name: 'Services' }).click();
     const services = page.getByRole('navigation', { name: 'Services' });
-    await expect(services.locator('[id="api-sidebar-row-button-SNS-Constructs-Topic"]')).toBeVisible();
+    await expect(services.locator('[id="api-sidebar-row-button-SNS-Resources-Topic"]')).toBeVisible();
     expect(chunkRequests.slice(beforeFilter).some((name) => !isFramework(name)), 'the Services view filter fetched the service chunks').toBe(true);
   });
 

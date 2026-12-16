@@ -358,11 +358,14 @@ describe('API page layout', () => {
         const skeleton = readSkeleton();
         for (const settings of everySetting) {
           const label = JSON.stringify(settings);
-          // Services: a closed service counts the constructs its open `Constructs` part lists.
+          // Services: a closed service counts the constructs its open `Constructs` part and resource folds list.
           const closedServices = withFilterSettings(servicesViewTree(skeleton), settings, '/none');
           const openServices = withFilterSettings(servicesViewTree(tree), settings, '/none');
           openServices.forEach((service, index) => {
-            const constructs = service.items!.find((node) => node.text === 'Constructs')?.count ?? 0;
+            const folded = (service.items!.find((node) => node.text === 'Resources')?.items ?? []).flatMap((fold) =>
+              (fold.items ?? []).filter((row) => !row.items && !row.filteredOut),
+            );
+            const constructs = (service.items!.find((node) => node.text === 'Constructs')?.count ?? 0) + folded.length;
             expect([label, service.text, closedServices[index].count]).toEqual([label, service.text, constructs]);
             expect(service.count).toBe(constructs);
           });
@@ -438,7 +441,7 @@ describe('API page layout', () => {
           const tree = loadedTree();
           const view = rankedListView(servicesViewTree(tree), 's3 bucket', DEFAULT_FILTER_SETTINGS);
           expect(view.nodes[0].text).toBe('S3');
-          expect(rows(view.nodes[0].items!.filter((part) => part.text === 'Constructs'))[0].text).toBe('Bucket');
+          expect(rows(view.nodes[0].items!.filter((part) => part.text === 'Resources'))[0].text).toBe('Bucket');
           // Every result row holds the name word in its owner-qualified name.
           expect(rows(view.nodes).every((row) => row.text.toLowerCase().includes('bucket'))).toBe(true);
           expect(view.nodes.map((group) => group.count)).toEqual(view.nodes.map((group) => rows([group]).length));
@@ -467,7 +470,7 @@ describe('API page layout', () => {
           // A row is the list's row, so a type keeps the name the list shows for it.
           expect(rows(view.nodes).every((row) => listed.has(row.link))).toBe(true);
           const parts = view.nodes[0].items!.map((part) => part.text);
-          expect(parts.every((part) => ['Constructs', 'Types'].includes(part))).toBe(true);
+          expect(parts.every((part) => ['Resources', 'Constructs', 'Types'].includes(part))).toBe(true);
         });
 
         test('a row matched only through its owner keeps the list name', () => {
