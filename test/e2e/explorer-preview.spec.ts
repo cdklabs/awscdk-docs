@@ -2006,6 +2006,8 @@ test.describe('explorer preview Services view', () => {
     expect(kept.slice(1)).toEqual([...kept.slice(1)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
     for (const row of await rootItems(page).all()) {
       await expect(row.locator('> .api-sidebar-group')).toHaveAttribute('aria-expanded', 'true');
+      // A fold row or kind group over 12 rows starts closed: open each until none is left.
+      for (let closed = row.locator('[aria-expanded="false"]'); await closed.count(); ) await closed.first().click();
       const count = await countOf(row.locator('> .api-sidebar-group'));
       await expect(row.getByRole('link')).toHaveCount(count);
     }

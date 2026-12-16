@@ -5,7 +5,7 @@
 Accepted
 
 Supersedes the flat result lists of the Services view's filter: the [Services view](./2026-11-28-explorer-services-view.md),
-the ranked results of the [filter settings](./2026-12-04-explorer-filter-settings.md) for Services rows, and [Services by resource](./2026-12-14-explorer-services-by-resource.md) kept one flat list of rows under each result
+the ranked results of the [filter settings](./2026-12-04-explorer-filter-settings.md) and the result order of [list order and groups](./2026-12-11-explorer-list-order-and-groups.md) for Services rows, and [Services by resource](./2026-12-14-explorer-services-by-resource.md) kept one flat list of rows under each result
 service. The Framework and Packages results stay flat.
 
 ## Context
@@ -26,7 +26,8 @@ resource, and every row had 28px of extra left margin.
   list's order, with the list's names and tags. A part, fold row or kind group with no match is left out; `Overview`
   and `Modules` hold no match.
 - **Open state.** A fold row or kind group holding 12 or fewer matching rows starts open; one holding more starts
-  closed. The reader can open and close any of them for the filter session.
+  closed, counting every matching row under it, types included. The reader can open and close any of them for the
+  filter session.
 - **Counts.** A service, part, fold row and kind group count the matching rows under it, at any depth. A service, part
   and fold row read as matches to assistive technology; a kind group reads as types, since every row in it is a type.
 - **Names.** A row shows the list's name, the short name of a type inside its resource. A word that matches only the

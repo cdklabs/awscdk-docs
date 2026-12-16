@@ -515,7 +515,7 @@ function rowPruned(label: string) {
 }
 // While filtering, the list views show the ranked filter results (explorer-filter-results.ts), read from the
 // view's tree before the filter settings apply, so the matches the settings hide are counted.
-// Kept per tree, so a keystroke ranks the same flat tree again and its per-list row cache hits.
+// Kept per tree, so a keystroke ranks the same tree again and its per-list row cache hits.
 const rawListTrees = new WeakMap<readonly ApiSidebarNode[], Map<string, ApiSidebarNode[]>>();
 function rawListTree(view: "services" | "framework" | "packages"): ApiSidebarNode[] {
   const tree = rankTree.value;

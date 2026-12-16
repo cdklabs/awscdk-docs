@@ -1918,13 +1918,8 @@ function matchingParts(items: readonly ApiSidebarNode[], rows: ReadonlySet<ApiSi
       const ordered = node.resourceFold
         ? [...deprecatedLast(inner.filter(isLeaf)), ...inner.filter((child) => !isLeaf(child))]
         : deprecatedLast(inner);
-      const folds = node.resourceFold || node.kindGroup;
-      kept.push({
-        ...node,
-        items: ordered,
-        count,
-        ...(folds && count > OPEN_RESULT_ROWS ? { startsClosed: true } : {}),
-      });
+      const closes = (node.resourceFold || node.kindGroup) && count > OPEN_RESULT_ROWS;
+      kept.push({ ...node, items: ordered, count, ...(closes ? { startsClosed: true } : {}) });
     }
   }
   return kept;
@@ -1947,8 +1942,8 @@ function isFold(node: ApiSidebarNode): boolean {
  * framework module, a package's module) holding its matches, its count the rows shown. Framework and Packages
  * matches read in level order. A service keeps the parts, fold rows and kind groups of the list around its matches,
  * each counting the matches under it, and a fold row or kind group over `OPEN_RESULT_ROWS` matches starts closed.
- * Library and package headings keep their order; a package's own matches come first under its heading, then its modules ranked. A fold row whose chunk is not here yet stays, after
- * the ranked groups, when a word names it or it is a Framework fold row, so its loading or failure line can show.
+ * Library and package headings keep their order; a package's own matches come first under its heading, then its
+ * modules ranked. A fold row whose chunk is not here yet stays, after the ranked groups, when a word names it or it is a Framework fold row, so its loading or failure line can show.
  */
 export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, settings: FilterSettings): RankedListView {
   const rowsOf = (items: readonly ApiSidebarNode[]): RankedRow[] => {
