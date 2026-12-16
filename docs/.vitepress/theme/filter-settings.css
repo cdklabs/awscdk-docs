@@ -429,6 +429,12 @@
   margin: 0;
 }
 
+/* A line that holds text is one 24px row whether or not it holds the 24px buttons, so the list under it sits at one
+   place. */
+.filter-status-line:not(:empty) {
+  min-height: 24px;
+}
+
 /* 24px tall at every width, so each meets the WCAG 2.5.8 floor on its own; below 960px a 44px touch area wraps it. */
 .filter-status-hidden,
 .filter-end-line-button {

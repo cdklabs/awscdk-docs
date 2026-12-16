@@ -685,6 +685,15 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   padding-bottom: 6px;
 }
 
+/* The first package heading puts its text 4px under the list, as the first row of a Services list does. The drawer's
+   rows are centered in 32px already. */
+@media (min-width: 960px) {
+  .api-sidebar-package:first-child > .api-sidebar-package-title > .api-sidebar-heading-toggle {
+    padding-top: 4px;
+    padding-bottom: 8px;
+  }
+}
+
 /* In the drawer below 960px a row is 32px (responsive.css); a heading's fold button is too, with its caret and text
    centered in it and no vertical padding, so a part or package row is 32px. */
 @media (max-width: 959px) {
@@ -782,6 +791,12 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   color: var(--vp-c-brand-1);
 }
 
+/* The Services list's rows start 4px in, so their text and carets line up with the Framework and Packages headings,
+   which have 4px of their own left padding. The right edge stays, so a count ends where a Packages heading's does. */
+.services-view .api-sidebar-nav {
+  padding-left: 4px;
+}
+
 /* Module rows sit on the 20px line of a 14px row. */
 .api-sidebar-module .api-sidebar-name {
   line-height: 20px;
@@ -804,8 +819,8 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
 
 /*
  * Framework view. A library heading (`AWS CDK Library`, `Constructs library`) is a fold button and never pins: the
- * name in the text color, the package id under it at 13px in the quieter ink. The first heading sits
- * 4px under the header block, the second 16px under the rows before it.
+ * name in the text color, the package id under it at 13px in the quieter ink. The first heading's text starts
+ * 4px under the header block (6px in the drawer), the second 16px under the rows before it.
  */
 .api-sidebar-library-title {
   display: flex;
@@ -823,6 +838,13 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
 
 .api-sidebar-library:first-child > .api-sidebar-library-title {
   padding-top: 4px;
+}
+
+/* Below 960px a plain row is 32px with its text centered, so the first heading's text starts 6px under the list. */
+@media (max-width: 959px) {
+  .api-sidebar-library:first-child > .api-sidebar-library-title {
+    padding-top: 6px;
+  }
 }
 
 /* A retry in the failure line moves focus to the title's fold button, so the reader lands on the heading of the list
