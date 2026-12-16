@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE, refuseCombinedChunks } from './fixture.js';
 
 // The Explorer's Filter settings: the button beside the filter box, its menu and sheet, and what the settings do to
@@ -607,6 +607,26 @@ test.describe('first filter fetch', () => {
     expect(await rowsAfterTyping(other)).toBe(rows);
     expect(urls.filter((url) => url.includes('/api-sidebar/chunks/')).length).toBeGreaterThan(20);
     await other.close();
+  });
+
+  test('a filter that brings an earlier failed chunk clears its failure line', async ({ page }) => {
+    // The first file fetch and the first fetch of the SNS chunk fail; the next filter fetches the file again.
+    const failedOnce = new Set<string>();
+    const failFirst = (key: string) => (route: Route) => {
+      if (failedOnce.has(key)) return route.continue();
+      failedOnce.add(key);
+      return route.abort();
+    };
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, failFirst('sns'));
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, failFirst('all'));
+    await open(page);
+    await filter(page).fill('SN');
+    const failure = page.locator('.api-sidebar-row-status', { hasText: 'Could not load this list.' });
+    await expect(failure).toHaveCount(1);
+    await filter(page).fill('');
+    await filter(page).fill('SNS');
+    await expect(failure).toHaveCount(0);
+    await expect(links(page).first()).toBeVisible();
   });
 
   test('typing again with the rows loaded lists them in under 200ms', async ({ page }) => {
