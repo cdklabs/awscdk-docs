@@ -140,8 +140,8 @@ function schedulePackageRebuild() {
 // services, each open one listing its rows by part (api-sidebar.ts,
 // docs/adr/2026-11-28-explorer-services-view.md). Derived from the same
 // skeleton and chunks as the service tree, so it fetches nothing of its own.
-// Gated on mount like the rail, so the server render is the preview-off tree. While
-// the filter is active the rows come back flat, so the filter prunes rows.
+// Gated on mount like the rail, so the server render is the preview-off tree. While the filter is active the
+// results keep the same parts, fold rows and kind groups around the matching rows.
 const mounted = ref(false);
 const servicesView = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "services",
@@ -157,7 +157,7 @@ function listSource(): ApiSidebarNode[] {
   return filtering.value ? rankTree.value : serviceTree.value;
 }
 const servicesTree = computed(() =>
-  servicesView.value ? listUnderSettings(servicesViewTree(listSource(), filtering.value)) : [],
+  servicesView.value ? listUnderSettings(servicesViewTree(listSource())) : [],
 );
 // The Explorer preview's Framework view: the two libraries of the generated
 // tree's Framework section, Core in the hand-kept groups of src/framework-view.ts

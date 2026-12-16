@@ -1887,7 +1887,7 @@ interface RankedRow extends ResultRow {
   readonly fact: string;
 }
 
-// The result rows of a fold's flat list, by the list: an untouched fold keeps its items array.
+// The result rows of a fold's items, by the items array: an untouched fold keeps its items array.
 const rankedRowsCache = new WeakMap<readonly ApiSidebarNode[], RankedRow[]>();
 
 /** The type rows of a list, those inside its parts, resource folds and kind groups included. */
