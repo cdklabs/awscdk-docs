@@ -598,7 +598,7 @@ test.describe('first filter fetch', () => {
             const said = document.querySelector('.VPSidebar .filter-status-line')?.textContent ?? '';
             if (/^\d+ match/.test(said) && document.querySelectorAll('.api-sidebar-nav a.api-sidebar-link').length > 0) {
               resolve(performance.now() - start);
-            } else requestAnimationFrame(tick);
+            } else {requestAnimationFrame(tick);}
           };
           requestAnimationFrame(tick);
         }),
