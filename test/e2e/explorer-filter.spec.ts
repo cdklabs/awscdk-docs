@@ -708,18 +708,22 @@ test.describe('first filter fetch', () => {
     await other.close();
   });
 
-  test('a file missing some chunks still lists every row', async ({ page }) => {
+  test('a file missing a chunk fetches that chunk on its own and lists the same rows', async ({ page }) => {
     const rows = await rowsAfterTyping(page);
     const other = await page.context().newPage();
     await other.setViewportSize({ width: 1280, height: 900 });
+    // The S3 chunk holds rows `s3` lists; the file is served without it, so the client merges the rest and fetches S3.
     let served = 0;
-    await other.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) => {
+    await other.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
       served += 1;
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      const all = (await (await route.fetch()).json()) as Record<string, unknown>;
+      for (const name of Object.keys(all)) if (/^s3\.[0-9a-f]{8}\.js$/.test(name)) delete all[name];
+      return route.fulfill({ json: all });
     });
     const urls = sidebarRequests(other);
     expect(await rowsAfterTyping(other)).toEqual(rows);
-    expect(urls.filter((url) => url.includes('/api-sidebar/chunks/')).length).toBeGreaterThan(20);
+    expect(served).toBe(1);
+    expect(urls.filter((url) => /\/api-sidebar\/chunks\/s3\.[0-9a-f]{8}\.js$/.test(url))).toHaveLength(1);
     await other.close();
   });
 
@@ -739,6 +743,8 @@ test.describe('first filter fetch', () => {
 
   test('a filter that brings an earlier failed chunk clears its failure line', async ({ page }) => {
     // The SNS chunk fails until released and the first file fetch fails; the next filter fetches the file again.
+    // No view shows a failure once a chunk's rows are in (every failure line needs the chunk unloaded), so the line
+    // going away, with the file fetched again and no SNS fetch of its own, is what the reader can see of the cleanup.
     let snsFails = true;
     let snsAfterRelease = 0;
     let fileRequests = 0;

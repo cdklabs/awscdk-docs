@@ -5,8 +5,9 @@ import { closedHeadings, scrollSettled } from './sidebar-view.js';
 // Per-section sidebar chunks: the
 // sidebar fetches a small skeleton plus the chunk of the section holding the
 // current page, and fetches every other section's chunk only when its closed
-// heading stays in view for a moment, the reader opens it or navigates into it,
-// or the filter searches the whole corpus.
+// heading stays in view for a moment or the reader opens it or navigates into
+// it; the filter fetches every section's items at once, in the file the
+// skeleton names in `allChunks`.
 test.describe('per-section sidebar chunks', () => {
   function recordSidebarRequests(page: Page): string[] {
     const urls: string[] = [];
