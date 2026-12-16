@@ -9,13 +9,26 @@ on:
       - completed
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       actions: read
     outputs:
       has_patch: ${{ steps.find_patch.outputs.has_patch }}
     if: "github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' && !startsWith(github.event.workflow_run.head_commit.message, 'chore: self mutation') && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch != github.event.repository.default_branch"
     steps:
+      - name: Install GitHub CLI
+        id: install_github_cli
+        env:
+          GH_CLI_VERSION: 2.107.0
+          GH_CLI_SHA256: 2aa49071b5cc4665ae6f3af7d513f874fa9a648daf0aa4107f0630444ffbca1f
+        run: |-
+          set -euo pipefail
+          dir="$RUNNER_TEMP/gh"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/gh.tar.gz" "https://github.com/cli/cli/releases/download/v${GH_CLI_VERSION}/gh_${GH_CLI_VERSION}_linux_arm64.tar.gz"
+          echo "${GH_CLI_SHA256}  $dir/gh.tar.gz" | sha256sum -c -
+          tar -xzf "$dir/gh.tar.gz" -C "$dir" --strip-components=1
+          echo "$dir/bin" >> "$GITHUB_PATH"
       - name: Find patch
         id: find_patch
         env:

@@ -22,8 +22,23 @@ const CODEBUILD_RUNNER =
 const CODEBUILD_MICROVM_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}';
 
-// Jobs that call the GitHub CLI (`gh`) run on the GitHub-hosted image, which ships it; the MicroVM image does not.
-const GITHUB_CLI_RUNNER = 'ubuntu-latest';
+// The MicroVM image has no GitHub CLI, so jobs that call `gh` install this pinned release first. The checksum is
+// the release's published SHA-256 for the linux_arm64 tarball; bump both together.
+const GH_CLI_VERSION = '2.107.0';
+const GH_CLI_SHA256 = '2aa49071b5cc4665ae6f3af7d513f874fa9a648daf0aa4107f0630444ffbca1f';
+const INSTALL_GH_CLI_STEP: github.workflows.JobStep = {
+  name: 'Install GitHub CLI',
+  env: { GH_CLI_VERSION, GH_CLI_SHA256 },
+  run: [
+    'set -euo pipefail',
+    'dir="$RUNNER_TEMP/gh"',
+    'mkdir -p "$dir"',
+    'curl -fsSL -o "$dir/gh.tar.gz" "https://github.com/cli/cli/releases/download/v${GH_CLI_VERSION}/gh_${GH_CLI_VERSION}_linux_arm64.tar.gz"',
+    'echo "${GH_CLI_SHA256}  $dir/gh.tar.gz" | sha256sum -c -',
+    'tar -xzf "$dir/gh.tar.gz" -C "$dir" --strip-components=1',
+    'echo "$dir/bin" >> "$GITHUB_PATH"',
+  ].join('\n'),
+};
 
 // The Node.js floor in package.json `engines`, set by the dependency with the highest Node.js and npm requirement.
 // The docs workflows run this major, so CI proves the floor; projen's own workflows run the current LTS.
@@ -81,7 +96,7 @@ const project = new CdkTypeScriptProject({
 
   githubOptions: {
     projenCredentials: PROJEN_GITHUB_TOKEN,
-    // Default runner for projen's own workflows. Jobs that call the GitHub CLI are moved back further down.
+    // Default runner for projen's own workflows and the S3 publish job.
     workflowRunsOn: [CODEBUILD_MICROVM_RUNNER],
     pullRequestLintOptions: {
       contributorStatement:
@@ -799,9 +814,6 @@ new S3DocsPublishing(project, {
   // emitter's own path constant, so the reader cannot drift from the writer.
   versionsJsonPath: `${SITE_BASE.replace(/^\//, '')}${VERSIONS_JSON_PATH}`,
 });
-// The publish job assumes AWS roles through GitHub OIDC. It stays on the GitHub-hosted runner until the roles'
-// trust policies are confirmed to accept a self-hosted runner.
-combined.file!.addOverride(`jobs.release_docs_${DOCS_STREAM}.runs-on`, 'ubuntu-latest');
 
 // Automated CDK version tracking: daily refresh of everything this repo pins or displays. One run resolves the
 // released versions, applies whatever moved (the aws-cdk-lib pin, the alpha pin, the committed version snapshot),
@@ -814,7 +826,7 @@ versionCheck.on({
 });
 
 versionCheck.addJob('check', {
-  runsOn: [GITHUB_CLI_RUNNER],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.WRITE,
     pullRequests: github.workflows.JobPermission.WRITE,
@@ -977,7 +989,7 @@ versionCheck.addJob('sync-modules', {
 
 versionCheck.addJob('alert-on-failure', {
   needs: ['check', 'sync-modules'],
-  runsOn: [GITHUB_CLI_RUNNER],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   if: '${{ failure() }}',
   permissions: {
     issues: github.workflows.JobPermission.WRITE,
@@ -1017,15 +1029,20 @@ project.tryFindObjectFile('.github/workflows/dependency-review.yml')
 project.tryFindObjectFile('.github/workflows/retry-automerge.yml')
   ?.addOverride('jobs.retry-automerge.runs-on', CODEBUILD_MICROVM_RUNNER);
 
-// projen's jobs that call the GitHub CLI.
-for (const [workflow, job] of [
+// Jobs that call the GitHub CLI install it first.
+for (const [workflowName, jobId] of [
   ['auto-approve', 'approve'],
   ['auto-queue', 'enableAutoQueue'],
   ['self-mutation', 'check'],
-  ['deploy-and-release', 'release_github'],
+  ['cdk-version-check', 'check'],
+  ['cdk-version-check', 'alert-on-failure'],
 ]) {
-  project.tryFindObjectFile(`.github/workflows/${workflow}.yml`)?.addOverride(`jobs.${job}.runs-on`, GITHUB_CLI_RUNNER);
+  const workflow = project.github!.tryFindWorkflow(workflowName)!;
+  const job = workflow.getJob(jobId) as github.workflows.Job;
+  workflow.updateJob(jobId, { ...job, steps: [INSTALL_GH_CLI_STEP, ...job.steps] });
 }
+// The GitHub release job is created at synthesis, so it takes the step through the publisher.
+project.release!.publisher.addGitHubPrePublishingSteps(INSTALL_GH_CLI_STEP);
 
 // The package is ESM. `type: module` makes Node read every .js in the tree as a module, and NodeNext is the
 // resolution mode that matches it, so relative imports carry the extension the emitted file will have.

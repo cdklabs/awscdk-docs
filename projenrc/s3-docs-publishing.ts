@@ -99,7 +99,8 @@ export class S3DocsPublishing extends Component {
       // already tagged, never publish on a dry run, and only publish from main.
       needs: ['release', 'build'],
       if: "needs.release.outputs.tag_exists != 'true' && !inputs.dry_run && github.ref == 'refs/heads/main'",
-      runsOn: ['ubuntu-latest'],
+      // The project's default runner, like projen's own release jobs.
+      ...this.github.runsOnConfig(),
       permissions: {
         idToken: github.workflows.JobPermission.WRITE,
         contents: github.workflows.JobPermission.READ,
