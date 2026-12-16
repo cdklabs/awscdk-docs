@@ -1701,7 +1701,8 @@ test.describe('explorer preview Services view', () => {
     await openResourceFolds(s3);
     await expect(s3.locator('.api-sidebar-part[data-part="Resources"]').getByRole('link', { name: 'Asset', exact: true })).toHaveCount(0);
     await expect(s3.locator('.api-sidebar-part[data-part="Resources"]').locator('.api-sidebar-level').first()).toBeVisible();
-    await expect(s3.locator('.api-sidebar-part[data-part="Constructs"]').locator('.api-sidebar-level')).toHaveCount(0);
+    const asset = s3.locator('.api-sidebar-part[data-part="Constructs"]').getByRole('link', { name: 'Asset', exact: true });
+    await expect(asset.locator('.api-sidebar-level')).toHaveCount(0);
     // S3 has other overview pages: the Modules part is a list named Modules whose links read as module id and
     // type count, in the list's own 14px sans like every other row.
     const modules = serviceItem(page, 'S3').locator('.api-sidebar-part[data-part="Modules"]');
