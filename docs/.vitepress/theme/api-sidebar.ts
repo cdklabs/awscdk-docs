@@ -1728,7 +1728,7 @@ export function unloadedOwnChunkForKey(tree: readonly ApiSidebarNode[], key: str
 
 const sidebarCache = new Map<string, Promise<unknown>>();
 
-/** Fetch a sidebar asset (skeleton or chunk), memoized by `key`; a failed fetch is evicted so it can retry. */
+/** Fetch a sidebar asset (skeleton, chunk or the combined chunks file), memoized by `key`; a failed fetch is evicted so it can retry. */
 export function loadApiSidebar<T = ApiSidebarNode[]>(url: string, key: string): Promise<T> {
   let promise = sidebarCache.get(key) as Promise<T> | undefined;
   if (!promise) {

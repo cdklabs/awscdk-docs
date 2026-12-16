@@ -765,7 +765,8 @@ function loadAllChunks() {
     const landed = new Map<string, ApiSidebarNode[]>();
     for (const name of names) {
       const items = all[name];
-      if (items && !chunkItems.has(name)) {
+      if (!items) void loadChunkNoted(name);
+      else if (!chunkItems.has(name)) {
         chunkItems.set(name, items);
         landed.set(name, items);
       }

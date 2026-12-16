@@ -323,7 +323,23 @@ test.describe('ranked filter results', () => {
   test('the status line stays busy until every chunk the filter needs is in', async ({ page }) => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
+    await refuseCombinedChunks(page);
     await page.route(/\/api-sidebar\/chunks\/codestar\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await filter(page).fill('queue');
+    await expect(status(page)).toContainText(/^\d+ match(es)?/);
+    await expect(status(page)).toHaveAttribute('aria-busy', 'true');
+    release();
+    await expect(status(page)).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
+  });
+
+  test('the status line stays busy until the file holding every chunk is in', async ({ page }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
       await hold;
       await route.continue();
     });
@@ -587,8 +603,9 @@ test.describe('first filter fetch', () => {
     await rowsAfterTyping(page);
     await filter(page).fill('');
     await expect(links(page).first()).toBeVisible();
+    const unfiltered = await links(page).count();
     const elapsed = await page.evaluate(
-      () =>
+      (before) =>
         new Promise<number>((resolve) => {
           const input = document.querySelector<HTMLInputElement>('.nav-filter-box input')!;
           const start = performance.now();
@@ -596,12 +613,14 @@ test.describe('first filter fetch', () => {
           input.dispatchEvent(new Event('input', { bubbles: true }));
           const tick = () => {
             const said = document.querySelector('.VPSidebar .filter-status-line')?.textContent ?? '';
-            if (/^\d+ match/.test(said) && document.querySelectorAll('.api-sidebar-nav a.api-sidebar-link').length > 0) {
+            const shown = document.querySelectorAll('.api-sidebar-nav a.api-sidebar-link').length;
+            if (/^\d+ match/.test(said) && shown > 0 && shown !== before) {
               resolve(performance.now() - start);
             } else {requestAnimationFrame(tick);}
           };
           requestAnimationFrame(tick);
         }),
+      unfiltered,
     );
     expect(elapsed).toBeLessThan(200);
   });

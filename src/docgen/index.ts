@@ -807,7 +807,8 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
 
   // Served static assets under docs/public/api-sidebar/: sidebar.<hash>.js is the skeleton (section nodes without
   // items), chunks/<name>.<hash>.js holds one section's items, symbols.<hash>.js is the navbar type-ahead index, and
-  // type-summaries.<hash>.js is the hover-tooltip lookup.
+  // type-summaries.<hash>.js is the hover-tooltip lookup, and chunks.<hash>.js holds every chunk's items keyed by chunk
+  // file name, for the filter.
   // One tree serves every language; the theme fetches the skeleton once per session plus the chunks it needs, instead
   // of VitePress inlining the ~21.9k-entry tree into every page.
   if (options.publicDir) {
