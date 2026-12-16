@@ -576,11 +576,9 @@ test.describe('first filter fetch', () => {
   const rowsAfterTyping = async (page: Page) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     await filter(page).fill('s3');
-    await expect.poll(async () => {
-      const first = await links(page).count();
-      await page.waitForTimeout(500);
-      return first > 0 && first === (await links(page).count());
-    }, { timeout: 30_000 }).toBe(true);
+    const status = page.locator('.VPSidebar .filter-status-line');
+    await expect(status).toContainText(/^\d+ match(es)?/);
+    await expect(status).not.toHaveAttribute('aria-busy', /.*/, { timeout: 30_000 });
     return links(page).count();
   };
 

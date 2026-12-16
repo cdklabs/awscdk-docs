@@ -227,7 +227,7 @@ VitePress sidebar shell:
   section on load or on a style switch; once a closed section's heading
   has stayed in view, with the sidebar not scrolling, for 100 ms; and
   **every** chunk when the in-sidebar symbol filter activates (it prunes
-  the whole corpus). (Amended 2026-12-16: the filter now fetches every chunk's items in one file, `api-sidebar/chunks.<hash>.js`, named by the skeleton root's `allChunks`, so the per-session bound on chunk downloads becomes the whole tree plus, once a filter starts, that file (~0.43 MB gzip), which repeats any chunks already loaded; see [Explorer filter fetches every chunk in one file](./2026-12-16-explorer-filter-one-file.md).) Loading the headings in view lets a tap, click or
+  the whole corpus). (Amended 2026-12-16: the filter now fetches every chunk's items in one file, `api-sidebar/chunks.<hash>.js`, named by the skeleton root's `allChunks`, so the per-session bound on chunk downloads becomes the whole tree plus, once a filter starts, that file, which holds the same data as the whole tree and so repeats any chunks already loaded; see [Explorer filter fetches every chunk in one file](./2026-12-16-explorer-filter-one-file.md).) Loading the headings in view lets a tap, click or
   Enter on any heading the reader can see usually find its items already
   there, with no wait on the network while the caret turns. It costs one
   chunk per closed heading that rests in view, about a screenful of

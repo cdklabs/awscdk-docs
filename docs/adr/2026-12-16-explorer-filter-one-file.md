@@ -18,7 +18,7 @@ The chunk files stay: the file with every chunk is not read until a filter start
 
 ## Consequences
 
-- The first filter makes one request instead of 321. The file is 6.9MB raw and 0.43MB gzip (425,922 bytes against 420,438 for the 330 chunks joined), so a cold filter downloads about the same bytes in one request. A session that already holds some chunks (the page's own, preloaded headings) downloads those again inside the file.
+- The first filter makes one request instead of 321. The file is 6.9MB raw and 425,842 bytes gzip, against 506,388 bytes for the 330 chunk files gzipped one by one (both at gzip level 6, on the build `npx projen docs:generate` writes), so a cold filter downloads fewer bytes, in one request. A session that already holds some chunks (the page's own, preloaded headings) downloads those again inside the file.
 - The built site grows by the raw size of the file (6.9MB), since the chunk files stay for every other use.
 - A failure of the file costs the old behavior, not a broken filter.
 - The timings above are from before the change. After it, the throttled cases were not re-measured; the tests check the request count, the row count and the warm-list time.
