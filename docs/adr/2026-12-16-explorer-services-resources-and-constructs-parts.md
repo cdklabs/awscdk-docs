@@ -4,6 +4,7 @@
 
 Accepted
 
+Amends the closed-count and open-service notes of the [Services view](./2026-11-28-explorer-services-view.md) the same way.
 Supersedes the 'Folds for CloudFormation resources' bullet of
 [Explorer Services Groups Constructs And Types By Resource](./2026-12-14-explorer-services-by-resource.md) where it
 puts fold rows and plain construct rows in one `Constructs` part, its 'Order inside `Constructs`', 'Counts and names',

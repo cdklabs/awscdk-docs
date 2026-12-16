@@ -1538,8 +1538,8 @@ test.describe('explorer preview on a phone', () => {
 });
 
 // The Services view: one A to Z list of the services, each open one listing Overview, Modules, Resources,
-// Constructs and Types (docs/adr/2026-11-28-explorer-services-view.md). The fixture keeps the complete sidebar skeleton and
-// chunks (every service) while its pages are pruned to SNS, SQS, Codestar and the framework.
+// Constructs and Types (docs/adr/2026-11-28-explorer-services-view.md). The fixture keeps the complete sidebar
+// skeleton and chunks (every service) while its pages are pruned to SNS, SQS, Codestar and the framework.
 test.describe('explorer preview Services view', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
