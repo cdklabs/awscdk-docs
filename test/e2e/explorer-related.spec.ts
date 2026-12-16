@@ -332,6 +332,18 @@ test.describe('explorer related view from 960px', () => {
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueProps');
   });
 
+  test('a name that repeats under Used as property in shows its namespace', async ({ page }) => {
+    // `EventBusProps` of `aws_events` and of `aws_events_targets` both have a property that is an `IQueue`.
+    await open(page, IQUEUE_PAGE);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to IQueue');
+    const used = foldOf(page, 'Used as property in');
+    if ((await used.getAttribute('aria-expanded')) === 'false') await used.click();
+    for (const note of ['aws-cdk-lib.aws_events', 'aws-cdk-lib.aws_events_targets']) {
+      await expect(used.locator('xpath=..').getByRole('link', { name: `EventBusProps ${note}`, exact: true }))
+        .toBeVisible();
+    }
+  });
+
   test('a base class lists its direct subclasses under Extended by, after Extends and Implements', async ({ page }) => {
     await open(page, QUEUE_BASE_PAGE);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueBase');
