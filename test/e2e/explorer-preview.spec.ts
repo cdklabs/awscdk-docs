@@ -3704,6 +3704,10 @@ test.describe('explorer preview Packages view', () => {
     const modules = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Modules"]');
     const moduleText = modules.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-text');
     expect(await x(moduleText)).toBeCloseTo((await x(modules.locator('.api-sidebar-part-name'))) + 14, 0);
+    // A module row is a fold row in the quieter ink, its name at the module rows' 400.
+    await page.mouse.move(0, 0);
+    await expect(moduleText.first()).toHaveCSS('font-weight', '400');
+    await expect(moduleText.first()).toHaveCSS('color', 'rgb(66, 70, 80)');
   });
 
   test('a package own rows load when their place comes into view', async ({ page }) => {

@@ -563,8 +563,8 @@ html[data-explorer-preview="on"] .favorites-empty {
  * and level tags come from api-sidebar.css unchanged. The rules here are what differs: the quieter
  * `--explorer-sub` ink on everything but the service row names, the Framework view's fold row names and the active
  * row, the counts at the right edge, the part sub-headings and the tag space on untagged construct rows. The
- * Framework view adds its library headings and the two-line module rows. Below 960px a one-line row is 32px: 6px padding from
- * responsive.css around the 20px text line, and 33.4px at Spacious on its 21.4px line.
+ * Framework view adds its library headings and the two-line module rows. Below 960px a one-line row is 32px: 6px
+ * padding from responsive.css around the 20px text line, and 33.4px at Spacious on its 21.4px line.
  */
 
 /* Locate current page is a rail button with the preview on, so the row under the filter box is not drawn. */
@@ -585,8 +585,9 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 
-/* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service row names keep
-   `--vp-c-text-1` from the group rule, the active row keeps its accent, hover keeps brand-1. */
+/* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service row names and
+   the Framework view's fold row names keep `--vp-c-text-1` from the group rule, the active row keeps its accent,
+   hover keeps brand-1. */
 .list-view .api-sidebar-link,
 .list-view .api-sidebar-caret,
 .list-view .api-sidebar-item[data-kind-group] > .api-sidebar-group {
@@ -762,8 +763,9 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   font-size: var(--density-sidebar-font);
 }
 
-/* A fold row under a part (a Services resource, a Packages module) is lighter than the part heading above it: weight
-   500 in the quieter ink, as a kind group is. The Framework view keeps its own fold row style. */
+/* A fold row under a part (a Services resource, a Packages module) takes the quieter ink, and a resource fold row
+   weight 500, as a kind group has: both lighter than the part heading above them. A Packages module name stays at
+   400, as a module row is (its own rule below). The Framework view keeps its own fold row style. */
 :is(.services-view, .packages-view) .api-sidebar-part .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group {
   font-weight: 500;
   color: var(--explorer-sub);

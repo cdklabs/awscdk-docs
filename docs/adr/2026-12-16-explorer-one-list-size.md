@@ -30,11 +30,12 @@ heading, not as a row inside it. The same held for the kind groups under `Types`
   | Service row | 600 | `--vp-c-text-1` |
   | Part heading | 600 | `--explorer-sub` |
   | Part heading count | 400 | `--explorer-sub` |
-  | Fold row, kind group row, and their counts | 500 (counts 400) | `--explorer-sub` |
+  | Resource fold row, kind group row, and their counts | 500 (counts 400) | `--explorer-sub` |
   | Overview, module, construct and type rows | 400 | `--explorer-sub` |
 
-  The fold row weight and ink apply in the Services and Packages views; the Framework view keeps its 600 fold row
-  names. Library headings, package headings and service rows keep their style.
+  A Packages module row is a fold row and a module row: it takes the fold row ink and keeps its 400 name. The fold
+  row weight and ink apply in the Services and Packages views; the Framework view keeps its 600 fold row names in
+  `--vp-c-text-1`. Library headings, package headings and service rows keep their style.
 - **Part heading row.** 28px high on desktop: 4px padding, a 20px line, 4px padding, with a 20px caret box. Below
   960px it stays a 32px drawer row.
 - **Current page.** The heading of the innermost part around the current page is in `--vp-c-brand-2`, the accent
