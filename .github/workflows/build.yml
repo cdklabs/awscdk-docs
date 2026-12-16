@@ -26,9 +26,6 @@ jobs:
         run: npm install
       - name: build
         run: npx projen build
-      - name: Probe tools (temporary)
-        if: always()
-        run: 'uname -m; id -u; for t in gh jq git getfacl setfacl unzip aws zip; do printf "%s: " "$t"; command -v "$t" || echo MISSING; done; gh --version | head -1; jq --version; git --version'
       - name: Find mutations
         id: self_mutation
         run: |-

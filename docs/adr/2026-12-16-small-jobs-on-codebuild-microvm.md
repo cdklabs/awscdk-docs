@@ -34,6 +34,9 @@ pins a runner get it by override. These stay where they are:
 - **The browser gates** (`docs-e2e`, `docs-a11y`, `docs-lighthouse`) stay on EC2. They install Chromium's system
   dependencies with Playwright's `--with-deps`, which supports Debian and Ubuntu, and the MicroVM images run Amazon
   Linux.
+- **Jobs that call the GitHub CLI** stay on the GitHub-hosted runner, because the MicroVM image does not ship
+  `gh`. These are auto-approve, auto-queue, self-mutation's patch check, the GitHub release, the CDK version check
+  and its failure alert. `GITHUB_CLI_RUNNER` in `.projenrc.ts` names their runner.
 - **The S3 publish job** stays on the GitHub-hosted runner. It assumes AWS roles through GitHub OIDC, and it moves
   only once the roles' trust policies are confirmed to accept a self-hosted runner.
 
@@ -61,17 +64,18 @@ The MicroVM project follows the trust model of the EC2 runner project
   Docker job would apply to fork pull request builds too; that means revisiting this trust model.
 - **Credentials.** Jobs ask only for the GitHub token permissions they need. The project carries no secrets, and its
   service role carries only what the build needs to run and write its logs. Jobs that use a secret (the projen
-  token for upgrade, version-check and self-mutation pull requests) receive it from GitHub for that job only, as
+  token for the upgrade, module-sync and self-mutation pull requests) receive it from GitHub for that job only, as
   on a GitHub-hosted runner. None of these jobs runs code from a fork.
-- **`pull_request_target` jobs** (auto-approve, auto-queue, pull request lint) run the base branch's workflow with a
-  write token. They never check out or run the pull request's code, so a fork cannot run its own code with that
-  token on this project.
+- **`pull_request_target` jobs** (pull request lint) run the base branch's workflow with a read-only token. They
+  never check out or run the pull request's code, so a fork cannot run its own code on this project through them.
 
 ## Consequences
 
 - Small jobs no longer wait for GitHub-hosted capacity, and they start faster than on EC2.
 - Jobs run on ARM, so a dependency without an ARM build breaks them. npm packages with native code must ship a
   `linux-arm64` build.
+- The MicroVM image is not the GitHub-hosted image, so a tool a job calls may be missing. A job that moves from a
+  trigger a pull request cannot test needs its tools checked on the MicroVM image first.
 - The MicroVM project has no VPC, no local cache and no privileged mode unless a job needs Docker. Its webhook is
   `WORKFLOW_JOB_QUEUED`, like the EC2 project's.
 - Jobs on a label whose project does not exist stay queued with no runner. Pointing the constant at another runner

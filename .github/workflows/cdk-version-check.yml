@@ -7,7 +7,7 @@ on:
   workflow_dispatch: {}
 jobs:
   check:
-    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
@@ -126,7 +126,7 @@ jobs:
     needs:
       - check
       - sync-modules
-    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on: ubuntu-latest
     permissions:
       issues: write
     env:

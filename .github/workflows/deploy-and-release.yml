@@ -113,7 +113,7 @@ jobs:
     needs:
       - release
       - release_docs_awscdk-docs
-    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     if: "!cancelled() && !failure() && needs.release.result == 'success' && needs.release.outputs.tag_exists != 'true'"

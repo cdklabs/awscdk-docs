@@ -22,6 +22,9 @@ const CODEBUILD_RUNNER =
 const CODEBUILD_MICROVM_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}';
 
+// Jobs that call the GitHub CLI (`gh`) run on the GitHub-hosted image, which ships it; the MicroVM image does not.
+const GITHUB_CLI_RUNNER = 'ubuntu-latest';
+
 // The Node.js floor in package.json `engines`, set by the dependency with the highest Node.js and npm requirement.
 // The docs workflows run this major, so CI proves the floor; projen's own workflows run the current LTS.
 // actions/setup-node downloads it on the CodeBuild runner too.
@@ -78,7 +81,7 @@ const project = new CdkTypeScriptProject({
 
   githubOptions: {
     projenCredentials: PROJEN_GITHUB_TOKEN,
-    // projen's own workflows (build, self-mutation, release, upgrades, PR lint, auto-approve, auto-queue).
+    // Default runner for projen's own workflows. Jobs that call the GitHub CLI are moved back further down.
     workflowRunsOn: [CODEBUILD_MICROVM_RUNNER],
     pullRequestLintOptions: {
       contributorStatement:
@@ -811,7 +814,7 @@ versionCheck.on({
 });
 
 versionCheck.addJob('check', {
-  runsOn: [CODEBUILD_MICROVM_RUNNER],
+  runsOn: [GITHUB_CLI_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.WRITE,
     pullRequests: github.workflows.JobPermission.WRITE,
@@ -974,7 +977,7 @@ versionCheck.addJob('sync-modules', {
 
 versionCheck.addJob('alert-on-failure', {
   needs: ['check', 'sync-modules'],
-  runsOn: [CODEBUILD_MICROVM_RUNNER],
+  runsOn: [GITHUB_CLI_RUNNER],
   if: '${{ failure() }}',
   permissions: {
     issues: github.workflows.JobPermission.WRITE,
@@ -1007,18 +1010,22 @@ versionCheck.addJob('alert-on-failure', {
 const buildWorkflowFile = project.tryFindObjectFile('.github/workflows/build.yml');
 buildWorkflowFile?.addDeletionOverride('jobs.build.steps.0.with.repository');
 buildWorkflowFile?.addDeletionOverride('jobs.build.steps.0.with.ref');
-// TEMPORARY probe, removed before review: tools the from-main jobs call on the MicroVM image.
-project.buildWorkflow!.addPostBuildSteps({
-  name: 'Probe tools (temporary)',
-  if: 'always()',
-  run: 'uname -m; id -u; for t in gh jq git getfacl setfacl unzip aws zip; do printf "%s: " "$t"; command -v "$t" || echo MISSING; done; gh --version | head -1; jq --version; git --version',
-});
 
 // dependency-review and retry-automerge come from the cdklabs project type, which pins their runner.
 project.tryFindObjectFile('.github/workflows/dependency-review.yml')
   ?.addOverride('jobs.dependency-review.runs-on', CODEBUILD_MICROVM_RUNNER);
 project.tryFindObjectFile('.github/workflows/retry-automerge.yml')
   ?.addOverride('jobs.retry-automerge.runs-on', CODEBUILD_MICROVM_RUNNER);
+
+// projen's jobs that call the GitHub CLI.
+for (const [workflow, job] of [
+  ['auto-approve', 'approve'],
+  ['auto-queue', 'enableAutoQueue'],
+  ['self-mutation', 'check'],
+  ['deploy-and-release', 'release_github'],
+]) {
+  project.tryFindObjectFile(`.github/workflows/${workflow}.yml`)?.addOverride(`jobs.${job}.runs-on`, GITHUB_CLI_RUNNER);
+}
 
 // The package is ESM. `type: module` makes Node read every .js in the tree as a module, and NodeNext is the
 // resolution mode that matches it, so relative imports carry the extension the emitted file will have.
