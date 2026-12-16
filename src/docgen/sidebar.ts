@@ -77,7 +77,7 @@ export interface SidebarItem {
   readonly chunks?: readonly string[];
   /**
    * Name of the file holding every chunk's items, keyed by chunk file name.
-   * Present on the served skeleton root only.
+   * Present on the first root of the served skeleton only.
    */
   readonly allChunks?: string;
   /** Page-id stems (`<docId>[.<submodule>]`) whose type and overview pages live under this section. Sections only. */

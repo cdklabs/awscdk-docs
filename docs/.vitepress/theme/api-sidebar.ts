@@ -3,10 +3,11 @@
  *
  * The generated Service -> Resource -> Kind tree (one leaf per documented type,
  * ~21.9k entries) is emitted once by docgen as static assets under
- * `docs/public/api-sidebar/` — a skeleton of section nodes plus one chunk per
- * section — rather than inlined into every API page. The `ApiSidebar`
- * component fetches the skeleton once per session and a chunk when its section
- * is needed, and renders native `<a>` links, preserving SPA navigation,
+ * `docs/public/api-sidebar/` — a skeleton of section nodes, one chunk per
+ * section, and `chunks.<hash>.js` with every chunk's items — rather than inlined
+ * into every API page. The `ApiSidebar` component fetches the skeleton once per
+ * session, a chunk when its section is needed and, for the filter, the file with
+ * every chunk in one request, and renders native `<a>` links, preserving SPA navigation,
  * active-state, the mobile drawer, and theming.
  *
  * Framework-free (no Vue, no DOM, no fetch at import time) so these helpers can
@@ -130,7 +131,7 @@ export interface ApiSidebarNode {
   readonly chunks?: readonly string[];
   /**
    * Name of the file holding every chunk's items, keyed by chunk file name.
-   * Present on the served skeleton root only.
+   * Present on the first root of the served skeleton only.
    */
   readonly allChunks?: string;
   /** Page-id stems (`<docId>[.<submodule>]`) whose pages this section owns. Section nodes only. */
@@ -978,7 +979,8 @@ function closedServiceNode(service: ApiSidebarNode): ApiSidebarNode {
 }
 
 // The derived rows of a loaded service, by the service node. `withChunk` keeps every untouched node's identity,
-// so when one more chunk lands only that service is rebuilt; the filter streams hundreds of chunks in at once.
+// so when one more chunk lands only that service is rebuilt; the filter merges every chunk at once (`withChunks`), or
+// streams them in one by one on the per-chunk fallback.
 const serviceViewNodes = new WeakMap<ApiSidebarNode, { parts?: ApiSidebarNode; flat?: ApiSidebarNode }>();
 
 function serviceViewNode(service: ApiSidebarNode, flat: boolean): ApiSidebarNode {
@@ -1217,7 +1219,8 @@ export function frameworkViewTree(
   flat = false,
 ): ApiSidebarNode[] {
   // `withChunk` keeps every untouched node's identity, so the Framework section node changes only when one of its
-  // own chunks lands: the tree is rebuilt then, and not for the hundreds of service chunks the filter streams in.
+  // own chunks lands: the tree is rebuilt then, and not for the service chunks the filter merges in (all at once, or
+  // one by one on the per-chunk fallback).
   const section = nodes.find((node) => node.section && node.text === FRAMEWORK_SECTION);
   if (!section) return [];
   let cached = frameworkViewTrees.get(section);

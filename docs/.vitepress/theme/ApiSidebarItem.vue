@@ -206,7 +206,11 @@ watch([() => isUnloadedChunk(props.node), rowChunkFailed, () => ctx.filtering.va
   // Rows that land, or a failure that clears, while focus is on the row's line (its Try again) take that line away,
   // so focus goes to the row's button instead of falling to the page.
   if ((!unloaded || !failed) && document.getElementById(rowStatusId.value)?.contains(document.activeElement)) {
-    nextTick(() => headingEl.value?.focus({ preventScroll: true }));
+    rowRefocusing = true;
+    nextTick(() => {
+      headingEl.value?.focus({ preventScroll: true });
+      rowRefocusing = false;
+    });
   }
   if (!unloaded || failed || !on) rowFetching.value = false;
   if ((!unloaded || !on) && rowAsked.value) {
@@ -226,8 +230,8 @@ watch(rowLine, (line) => {
 // Whether the root's live line holds this row's `List loaded.`. Once focus leaves the row, the row stops speaking:
 // whatever it wrote to the root's line (`Loading…`, the failure, `List loaded.`) is cleared, so browse mode does not
 // read it later at the top of the sidebar as current news, and a fetch still in flight ends quietly (the row's own
-// line shows the outcome). The retry's click moves focus to the row's button through a moment with no focus; that
-// moment is not a leave.
+// line shows the outcome). The retry's click, and rows or a cleared failure that take the retry away, move focus to the
+// row's button through a moment with no focus; that moment is not a leave.
 const rowLoadedNote = ref(false);
 let rowRefocusing = false;
 function onRowFocusOut(event: FocusEvent) {

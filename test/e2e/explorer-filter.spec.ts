@@ -770,7 +770,7 @@ test.describe('first filter fetch', () => {
     expect(snsAfterRelease).toBe(0);
   });
 
-  test('rows that land from the file while Try again has focus move focus to the row', async ({ page }) => {
+  test('rows that land from the file while Try again has focus move focus to the row and say so', async ({ page }) => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
     await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
@@ -789,6 +789,7 @@ test.describe('first filter fetch', () => {
     // With its rows here the row's button names its count.
     await expect(page.locator('.api-sidebar-row-status', { hasText: 'Could not load this list.' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^SNS, / })).toBeFocused();
+    await expect(page.locator('.api-sidebar > .api-sidebar-status')).toHaveText('List loaded.');
   });
 
   test('typing again with the rows loaded lists them in under 200ms', async ({ page }) => {
