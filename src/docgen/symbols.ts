@@ -51,6 +51,7 @@ interface EnumRef {
  * - `obtainableFrom`: type FQN -> static methods and static properties whose declared type is that type
  * - `argumentIn`: type FQN -> members that take the type as a parameter
  * - `returnedBy`: type FQN -> methods that return the type
+ * - `propertyIn`: type FQN -> class, interface and struct FQNs with a property whose type names it
  */
 export interface UsageIndex {
   readonly propsUsers: Map<string, string[]>;
@@ -58,6 +59,7 @@ export interface UsageIndex {
   readonly obtainableFrom: Map<string, MemberRef[]>;
   readonly argumentIn: Map<string, MemberRef[]>;
   readonly returnedBy: Map<string, MemberRef[]>;
+  readonly propertyIn: Map<string, string[]>;
 }
 
 export function buildUsageIndex(index: TypeIndex): UsageIndex {
@@ -66,6 +68,7 @@ export function buildUsageIndex(index: TypeIndex): UsageIndex {
   const obtainableFrom = new Map<string, MemberRef[]>();
   const argumentIn = new Map<string, MemberRef[]>();
   const returnedBy = new Map<string, MemberRef[]>();
+  const propertyIn = new Map<string, Set<string>>();
 
   const recordEnumRefs = (ownerFqn: string, prop: spec.Property) => {
     for (const fqn of namedFqns(prop.type)) {
@@ -133,6 +136,40 @@ export function buildUsageIndex(index: TypeIndex): UsageIndex {
     obtainableFrom.set(ref.type.fqn, list);
   };
 
+  // A property relates its owner to every documented class, interface or struct its type names, inside a collection
+  // or a union too. Like a method, a property is recorded where it is declared: a redeclaration records only the types
+  // a narrowed type adds, and one whose overridden property is not found records nothing. A redeclaration of a
+  // property declared outside the documented assemblies is kept. A static is never a redeclaration, as for methods.
+  // A protected property is skipped, as the member tables skip it.
+  const recordProperty = (ownerFqn: string, prop: spec.Property) => {
+    if (prop.protected) {
+      return;
+    }
+    const base = prop.static || !prop.overrides ? undefined : index.get(prop.overrides)?.type;
+    const overridden = base && (spec.isClassType(base) || spec.isInterfaceType(base))
+      ? base.properties?.find((p) => p.name === prop.name)
+      : undefined;
+    if (base && !overridden) {
+      return;
+    }
+    const inherited = new Set(overridden ? namedFqns(overridden.type) : []);
+    for (const fqn of namedFqns(prop.type)) {
+      const target = index.get(fqn)?.type;
+      if (inherited.has(fqn) || fqn === ownerFqn || fqn === UNTRACKED_PROPERTY_TYPE || !target
+        || !(spec.isClassType(target) || spec.isInterfaceType(target))) {
+        continue;
+      }
+      // An L1, its props and its property types mostly name each other, which a reader already finds on the L1.
+      const l1 = l1Of(fqn, index);
+      if (l1 && l1 === l1Of(ownerFqn, index)) {
+        continue;
+      }
+      const owners = propertyIn.get(fqn) ?? new Set();
+      owners.add(ownerFqn);
+      propertyIn.set(fqn, owners);
+    }
+  };
+
   for (const { type } of index.values()) {
     if (spec.isClassType(type)) {
       for (const param of type.initializer?.parameters ?? []) {
@@ -161,6 +198,7 @@ export function buildUsageIndex(index: TypeIndex): UsageIndex {
     if (spec.isClassType(type) || spec.isInterfaceType(type)) {
       for (const prop of type.properties ?? []) {
         recordEnumRefs(type.fqn, prop);
+        recordProperty(type.fqn, prop);
       }
       // The DECLARING type owns the entry: a jsii type lists its own methods plus a redeclaration of every method
       // it overrides or implements, so skipping the redeclarations records each member once, where it is declared
@@ -240,8 +278,36 @@ export function buildUsageIndex(index: TypeIndex): UsageIndex {
     obtainableFrom: sortedFactories,
     argumentIn: sortedUsage(argumentIn),
     returnedBy: sortedUsage(returnedBy),
+    propertyIn: new Map([...propertyIn].map(([k, v]) => [k, [...v].sort(byCodeUnit)])),
   };
 }
+
+/**
+ * Whether a type is an L1: a `Cfn` class for one CloudFormation resource type. A hand-written construct that names
+ * the resource it wraps is an L2, as `constructLevel` has it.
+ */
+function isL1(fqn: string, index: TypeIndex): boolean {
+  const type = index.get(fqn)?.type;
+  return !!type && spec.isClassType(type) && type.docs?.custom?.cloudformationResource !== undefined
+    && type.name.startsWith('Cfn');
+}
+
+/** The L1 a type belongs to: the L1 itself, its props struct (`Cfn<Name>Props`), or a property type declared in it. */
+function l1Of(fqn: string, index: TypeIndex): string | undefined {
+  const type = index.get(fqn)?.type;
+  if (!type) return undefined;
+  if (isL1(fqn, index)) return fqn;
+  const parent = type.namespace ? `${type.assembly}.${type.namespace}` : type.assembly;
+  if (isL1(parent, index)) return parent;
+  const props = type.name.endsWith('Props') ? `${parent}.${type.name.slice(0, -'Props'.length)}` : undefined;
+  return props && isL1(props, index) ? props : undefined;
+}
+
+/**
+ * The type no property use is recorded for: an L1 property accepts `IResolvable` beside its value almost everywhere,
+ * so its list would name nearly every L1 and property type and tell a reader nothing.
+ */
+const UNTRACKED_PROPERTY_TYPE = 'aws-cdk-lib.IResolvable';
 
 /** The canonical member name of an initializer, which anchors its entry to the owner page's Initializer section. */
 const INITIALIZER_MEMBER = SECTION_ANCHORS.initializer;

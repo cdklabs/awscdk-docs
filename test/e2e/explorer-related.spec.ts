@@ -1,16 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CFN_QUEUE_PAGE, IQUEUE_PAGE, QUEUE_PAGE, SQS_OVERVIEW_PAGE, relatedPage } from './fixture.js';
-import type { RelatedPage, RelatedRow } from '../../src/related-rows.js';
+import { relatedFileOf, type RelatedPage, type RelatedRow } from '../../src/related-rows.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
 const EXPANDED_KEY = 'cdk-docs:sidebar-expanded:v1';
 const DEAD_LETTER_QUEUE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.DeadLetterQueue.html';
+const QUEUE_ATTRIBUTES_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.QueueAttributes.html';
 const QUEUE_BASE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.QueueBase.html';
 // The props of an L1 with no L2: its two related rows are that L1, so Show only L2s hides every row.
 const L1_ONLY_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.CfnQueueInlinePolicyProps.html';
-// Two rows that share a name under one sub-heading, as a module's file would list them.
+// Two rows that share a name under one sub-heading, as a related file would list them.
 const SHARED_NAME_ROWS = ['aws-cdk-lib.aws_lambda_destinations', 'aws-cdk-lib.aws_s3_notifications'].map((note) => ({
   text: 'SqsDestination', link: `/v2/docs/${note}.SqsDestination`, note,
 }));
@@ -66,7 +67,7 @@ const rowName = (item: RelatedRow) =>
 const isExperimental = (item: RelatedRow) => item.stability === 'experimental';
 // Which of Queue's related types are experimental changes between CDK releases, so these tests read them from the
 // fixture's data.
-const queueRelated = () => relatedPage('aws-cdk-lib.aws_sqs', 'aws-cdk-lib.aws_sqs.Queue');
+const queueRelated = () => relatedPage('aws-cdk-lib.aws_sqs.Queue');
 // A CDK release can add a service integration or an interface to Queue, so the tests below read the rows and counts
 // they expect from the same data. The default settings show every row but a deprecated one.
 const shown = (rows: readonly RelatedRow[] = []) => rows.filter((item) => item.stability !== 'deprecated');
@@ -246,7 +247,7 @@ test.describe('explorer related view from 960px', () => {
     const stored = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? '[]'), EXPANDED_KEY);
     expect(stored).toEqual(expect.arrayContaining([['related:works:Lambda', opened], ['related:same', false]]));
     // The same folds on another page: IQueue lists the same services and the same resource.
-    const iqueue = relatedPage('aws-cdk-lib.aws_sqs', 'aws-cdk-lib.aws_sqs.IQueue');
+    const iqueue = relatedPage('aws-cdk-lib.aws_sqs.IQueue');
     await page.goto(IQUEUE_PAGE);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to IQueue');
     await expect(fold(page, serviceFold(iqueue, 'Lambda'))).toHaveAttribute('aria-expanded', String(opened));
@@ -319,6 +320,18 @@ test.describe('explorer related view from 960px', () => {
     await expect(row(page, 'Queue (L2 construct)')).toHaveCount(2);
   });
 
+  test('a type lists the types with a property of it under Used as property in, its own service too', async ({ page }) => {
+    // `QueueProps.deadLetterQueue` is a `DeadLetterQueue`.
+    await open(page, DEAD_LETTER_QUEUE_PAGE);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to DeadLetterQueue');
+    const used = foldOf(page, 'Used as property in');
+    expect(await used.locator('xpath=..').locator('.api-sidebar-link .api-sidebar-name').allInnerTexts())
+      .toContain('QueueProps');
+    await used.locator('xpath=..').getByRole('link', { name: 'QueueProps', exact: true }).click();
+    await expect(page).toHaveURL(/aws-cdk-lib\.aws_sqs\.QueueProps\.html$/);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueProps');
+  });
+
   test('a base class lists its direct subclasses under Extended by, after Extends and Implements', async ({ page }) => {
     await open(page, QUEUE_BASE_PAGE);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueBase');
@@ -332,7 +345,7 @@ test.describe('explorer related view from 960px', () => {
   });
 
   test('a class with too many subclasses shows their count and one line that is no link', async ({ page }) => {
-    // The fixture has no page of a class above the limit, so the module's file says Queue is one.
+    // The fixture has no page of a class above the limit, so the page's file says Queue is one.
     await page.route('**/api-sidebar/related/**', (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -376,9 +389,9 @@ test.describe('explorer related view from 960px', () => {
   });
 
   test('a type with nothing related shows the heading and one line, and the button stays enabled', async ({ page }) => {
-    await open(page, DEAD_LETTER_QUEUE_PAGE);
-    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to DeadLetterQueue');
-    await expect(line(page)).toHaveText('Nothing related to DeadLetterQueue.');
+    await open(page, QUEUE_ATTRIBUTES_PAGE);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueAttributes');
+    await expect(line(page)).toHaveText('Nothing related to QueueAttributes.');
     await expect(list(page).locator('.api-sidebar-group')).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'Related', exact: true })).toBeEnabled();
   });
@@ -454,14 +467,20 @@ test.describe('explorer related view from 960px', () => {
     await page.goto(IQUEUE_PAGE);
     await expect(page.getByRole('navigation', { name: 'Services', exact: true })).toBeVisible();
     expect(fetched).toEqual([]);
-    // Opening the view fetches the page's module, once for both of its pages.
+    // Opening the view fetches the file of the page it is on, and each file once, back on a page too.
     await rail(page).getByRole('button', { name: 'Related', exact: true }).click();
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to IQueue');
     await row(page, 'QueueProps').click();
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueProps');
-    // The address carries the build's id, so a copy cached before a deploy is not used.
-    expect(fetched).toHaveLength(1);
-    expect(fetched[0]!.split('/').pop()).toMatch(/^aws-cdk-lib\.aws_sqs\.json\?v=[A-Za-z0-9._-]+$/);
+    await row(page, 'IQueue').click();
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to IQueue');
+    const files = [...new Set(['IQueue', 'QueueProps'].map((name) => relatedFileOf(`aws-cdk-lib.aws_sqs.${name}`)))];
+    // The address names the file by the page id's hash and carries the build's id, so a copy cached before a deploy
+    // is not used.
+    expect(fetched.map((url) => url.split('/').pop()!.replace(/\?v=[A-Za-z0-9._-]+$/, ''))).toEqual(
+      files.map((file) => `${file}.json`),
+    );
+    for (const url of fetched) expect(url).toMatch(/\.json\?v=[A-Za-z0-9._-]+$/);
   });
 
   test('a failed fetch shows a failure line, and Try again loads the list and puts focus on its heading', async ({
@@ -511,7 +530,7 @@ test.describe('explorer related view from 960px', () => {
     await expect(retry).toBeFocused();
   });
 
-  test('a module with no related file shows the line of a page that is not a type, and no failure line', async ({
+  test('a page whose related file is missing shows the line of a page that is not a type, and no failure line', async ({
     page,
   }) => {
     await page.route('**/api-sidebar/related/**', (route) => route.fulfill({ status: 404 }));
@@ -610,7 +629,7 @@ test.describe('explorer related view from 960px', () => {
     await expect(button).toHaveAccessibleName('Filter settings, 1 changed');
   });
 
-  test('a view switch while a module\'s file is on its way does not download it again', async ({ page }) => {
+  test('a view switch while a page\'s file is on its way does not download it again', async ({ page }) => {
     const requested: string[] = [];
     page.on('request', (request) => {
       if (request.url().includes('/api-sidebar/related/')) requested.push(request.url());

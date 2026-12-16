@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from '@playwright/test';
-import type { RelatedPage } from '../../src/related-rows.js';
+import { relatedFileOf, type RelatedPage } from '../../src/related-rows.js';
 
 export const TOPIC_PAGE = '/v2/docs/aws-cdk-lib.aws_sns.Topic.html';
 export const QUEUE_PAGE = '/v2/docs/aws-cdk-lib.aws_sqs.Queue.html';
@@ -102,8 +102,8 @@ export function apiSidebarAssetPath(base: string): string {
  * The related types of one page as the fixture build wrote them. Which rows exist and which are experimental changes
  * between CDK releases, so a spec reads them here instead of spelling them out.
  */
-export function relatedPage(module: string, fqn: string): RelatedPage {
-  const related = JSON.parse(readFileSync(`${API_SIDEBAR_DIR}/related/${module}.json`, 'utf-8'))[fqn];
+export function relatedPage(fqn: string): RelatedPage {
+  const related = JSON.parse(readFileSync(`${API_SIDEBAR_DIR}/related/${relatedFileOf(fqn)}.json`, 'utf-8'))[fqn];
   if (!related) {
     throw new Error(`no related types for ${fqn} under docs/public/api-sidebar/related/`);
   }
