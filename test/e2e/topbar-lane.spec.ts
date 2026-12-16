@@ -46,10 +46,8 @@ async function expectNoGap(page: Page, path: string, preview: boolean, explorer:
 
 /** A page in a Chromium that keeps its scrollbars, which the suite's browser hides. */
 async function classicPage(baseURL: string | undefined) {
-  const browser = await chromium.launch({
-    ignoreDefaultArgs: ['--hide-scrollbars'],
-    args: ['--host-resolver-rules=MAP docs.aws.amazon.com ~NOTFOUND'],
-  });
+  const { launchOptions } = test.info().project.use;
+  const browser = await chromium.launch({ ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] });
   const page = await (await browser.newContext({ baseURL })).newPage();
   return { page, close: () => browser.close() };
 }
