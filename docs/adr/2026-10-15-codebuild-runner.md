@@ -61,7 +61,8 @@ Builds stay isolated from each other, so a pull request build cannot affect what
   completes ([CodeBuild-hosted GitHub Actions runner](https://docs.aws.amazon.com/codebuild/latest/userguide/action-runner.html)),
   and on-demand compute discards the machine afterwards
   ([CodeBuild compute fleets](https://docs.aws.amazon.com/codebuild/latest/userguide/fleets.html)). The project uses
-  on-demand compute and no project cache (`NO_CACHE`), so no state carries over between builds.
+  on-demand compute and no project cache (`NO_CACHE`), so no state carries over between builds. Small jobs run on a
+  separate MicroVM project with its own isolation ([small jobs on MicroVM](./2026-12-16-small-jobs-on-codebuild-microvm.md)).
 - **Dependency cache.** Entries a `pull_request` run saves to the GitHub Actions cache are scoped to its merge ref,
   not the default branch
   ([GitHub dependency caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)),
