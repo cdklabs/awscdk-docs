@@ -633,6 +633,8 @@ describe('API page layout', () => {
         test('the end line counts the Packages rows the Services view does not show', () => {
           const tree = loadedTree();
           const services = rankedListView(servicesViewTree(tree), 'bucket', DEFAULT_FILTER_SETTINGS);
+          // The links are every row the Services result shows, inside its parts, folds and kind groups.
+          expect(services.links).toEqual(new Set(rows(services.nodes).map((row) => row.link)));
           const packages = rankedListView(packagesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);
           // A word that names no group matches by row name in every view, and Packages lists every page once.
           expect([...services.links].every((link) => packages.links.has(link))).toBe(true);

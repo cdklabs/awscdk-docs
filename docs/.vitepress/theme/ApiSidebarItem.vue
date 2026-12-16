@@ -104,7 +104,7 @@ const count = computed(() => {
     return linkRowCount(props.node.items ?? []);
   }
   if (ctx.filtering.value && isGroup.value && !props.node.kindGroup) {
-    // A service of the Services results counts its matching rows, whatever parts they sit in.
+    // A service, part or resource fold of the Services results counts the matching rows under it, at any depth.
     if (props.node.part || props.node.resourceFold || props.node.items?.some((child) => child.part)) return props.node.count;
     // A name match keeps a service whose chunk is still in flight; no count until its rows are here.
     return isUnloadedChunk(props.node) ? undefined : props.node.items?.length ?? 0;
