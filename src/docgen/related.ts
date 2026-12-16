@@ -230,7 +230,14 @@ export function relatedTypes(fqn: string, context: RelatedContext): RelatedPage 
       .filter((child) => classAt(child, index)?.base === fqn)
       .flatMap((child) => rowOf(child) ?? []))
     : [];
-  const holders = sorted((usage.propertyIn.get(fqn) ?? []).flatMap((holder) => rowOf(holder) ?? []));
+  // A static property of the type is also a way to obtain it, so an owner that is already a row under a service is
+  // not listed again here.
+  const listed = new Set([...services.values()].flatMap((items) => items.map((item) => item.fqn)));
+  const factories = new Set(subjects.flatMap((subject) => (usage.obtainableFrom.get(subject) ?? [])
+    .filter((ref) => ref.kind === 'property').map((ref) => ref.ownerFqn)));
+  const holders = sorted((usage.propertyIn.get(fqn) ?? [])
+    .filter((holder) => !(factories.has(holder) && listed.has(holder)))
+    .flatMap((holder) => rowOf(holder) ?? []));
   const propsUsers = spec.isInterfaceType(type) && type.datatype ? rows(usage.propsUsers.get(fqn) ?? []) : [];
 
   return {

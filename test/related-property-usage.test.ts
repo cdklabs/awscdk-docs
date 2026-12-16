@@ -84,7 +84,7 @@ describe('types that have a property of a type', () => {
     expect(usage.get(FILTER)).toBeUndefined();
   });
 
-  test('a static is never a redeclaration, and one whose type is the type is left to Obtainable from', () => {
+  test('a static is never a redeclaration', () => {
     const BASE = `${LIB}.aws_s3.BucketBase`;
     const BUCKET = `${LIB}.aws_s3.Bucket`;
     const LIST = `${LIB}.aws_sqs.Defaults`;
@@ -97,8 +97,7 @@ describe('types that have a property of a type', () => {
       klass(LIST, [prop('DEFAULT', ref(ACCESS), { static: true })]),
     ];
     const usage = buildUsageIndex(indexOf(types));
-    expect(usage.propertyIn.get(ACCESS)).toEqual([BUCKET, BASE]);
-    expect(usage.obtainableFrom.get(ACCESS)!.map((m) => m.ownerFqn)).toEqual([BASE, LIST]);
+    expect(usage.propertyIn.get(ACCESS)).toEqual([BUCKET, BASE, LIST]);
   });
 
   test('an L1, its props and its own property types do not count for each other, and do for another L1', () => {
@@ -117,6 +116,16 @@ describe('types that have a property of a type', () => {
     expect(usage.get(RULE_PROPERTY)).toEqual([`${LIB}.aws_sqs.CfnQueue`]);
     expect(usage.get(`${L1}.FilterProperty`)).toBeUndefined();
     expect(usage.get(TAG)).toEqual([L1]);
+  });
+
+  test('a hand-written construct that names its resource is no L1, so its props and its types count for it', () => {
+    const L2 = `${LIB}.aws_s3.Bucket`;
+    const types = [
+      klass(L2, [prop('rule', ref(`${L2}.Rule`))], { cloudformationResource: 'AWS::S3::Bucket' }),
+      struct(`${L2}.Rule`),
+      struct(`${LIB}.aws_s3.BucketProps`, [prop('rule', ref(`${L2}.Rule`))]),
+    ];
+    expect(owners(types, `${L2}.Rule`)).toEqual([L2, `${LIB}.aws_s3.BucketProps`]);
   });
 });
 
@@ -145,6 +154,20 @@ describe('Used as property in, in the related types of a page', () => {
       { text: 'Stack', link: `/docs/${LIB}.Stack` },
     ]);
     expect(related!.usedAsPropertyCount).toBeUndefined();
+  });
+
+  test('an owner whose static property gives the type is listed once, under its service if it is another', () => {
+    const OTHER = `${LIB}.aws_sqs.Defaults`;
+    const SAME = `${LIB}.Defaults`;
+    const factory = (ownerFqn: string) => ({ ownerFqn, memberName: 'DEFAULT', kind: 'property' as const, static: true });
+    const base = context([OTHER, SAME], { [SAME]: { section: 'Core' } });
+    const related = relatedTypes(TARGET, {
+      ...base,
+      usage: { ...base.usage, obtainableFrom: new Map([[TARGET, [factory(OTHER), factory(SAME)]]]) },
+    });
+    expect(related!.works!.flatMap((service) => service.items.map((item) => item.text))).toEqual(['Defaults']);
+    expect(related!.works![0].text).toBe('S3');
+    expect(related!.usedAsProperty).toEqual([{ text: 'Defaults', link: `/docs/${SAME}` }]);
   });
 
   test('more types than the limit give their count by filter fact instead of rows', () => {

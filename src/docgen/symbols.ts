@@ -139,14 +139,12 @@ export function buildUsageIndex(index: TypeIndex): UsageIndex {
   // A property relates its owner to every documented class, interface or struct its type names, inside a collection
   // or a union too. Like a method, a property is recorded where it is declared: a redeclaration records only the types
   // a narrowed type adds, and one whose overridden property is not found records nothing. A redeclaration of a
-  // property declared outside the documented assemblies is kept. A static is never a redeclaration, as for methods,
-  // and a static whose type IS the type is left to `recordFactory`, so its owner shows under one heading. A
-  // protected property is skipped, as the member tables skip it.
+  // property declared outside the documented assemblies is kept. A static is never a redeclaration, as for methods.
+  // A protected property is skipped, as the member tables skip it.
   const recordProperty = (ownerFqn: string, prop: spec.Property) => {
     if (prop.protected) {
       return;
     }
-    const factory = prop.static && spec.isNamedTypeReference(prop.type) ? prop.type.fqn : undefined;
     const base = prop.static || !prop.overrides ? undefined : index.get(prop.overrides)?.type;
     const overridden = base && (spec.isClassType(base) || spec.isInterfaceType(base))
       ? base.properties?.find((p) => p.name === prop.name)
@@ -157,7 +155,7 @@ export function buildUsageIndex(index: TypeIndex): UsageIndex {
     const inherited = new Set(overridden ? namedFqns(overridden.type) : []);
     for (const fqn of namedFqns(prop.type)) {
       const target = index.get(fqn)?.type;
-      if (inherited.has(fqn) || fqn === factory || fqn === ownerFqn || fqn === UNTRACKED_PROPERTY_TYPE || !target
+      if (inherited.has(fqn) || fqn === ownerFqn || fqn === UNTRACKED_PROPERTY_TYPE || !target
         || !(spec.isClassType(target) || spec.isInterfaceType(target))) {
         continue;
       }
@@ -284,10 +282,14 @@ export function buildUsageIndex(index: TypeIndex): UsageIndex {
   };
 }
 
-/** Whether a type is an L1: a class for one CloudFormation resource type. */
+/**
+ * Whether a type is an L1: a `Cfn` class for one CloudFormation resource type. A hand-written construct that names
+ * the resource it wraps is an L2, as `constructLevel` has it.
+ */
 function isL1(fqn: string, index: TypeIndex): boolean {
   const type = index.get(fqn)?.type;
-  return !!type && spec.isClassType(type) && type.docs?.custom?.cloudformationResource !== undefined;
+  return !!type && spec.isClassType(type) && type.docs?.custom?.cloudformationResource !== undefined
+    && type.name.startsWith('Cfn');
 }
 
 /** The L1 a type belongs to: the L1 itself, its props struct (`Cfn<Name>Props`), or a property type declared in it. */
