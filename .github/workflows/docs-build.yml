@@ -25,7 +25,7 @@ jobs:
         run: npm ci
       - name: Runner size (experiment)
         id: runner_size_experiment
-        run: nproc; free -m; df -h . "${TMPDIR:-/tmp}"
+        run: nproc; free -m; df -h . "${TMPDIR:-/tmp}"; ulimit -a
       - name: Build docs
         id: build_docs
         env:

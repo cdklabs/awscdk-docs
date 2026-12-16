@@ -30,6 +30,9 @@ jobs:
             liberation-fonts google-noto-emoji-color-fonts
           npx playwright install chromium
           echo "CHROME_PATH=$(node -p "require('@playwright/test').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Runner size (experiment)
+        id: runner_size_experiment
+        run: nproc; free -m; df -h . "${TMPDIR:-/tmp}"; ulimit -a
       - name: Run browser e2e suite
         id: run_browser_e2e_suite
         run: npx projen docs:e2e

@@ -54,6 +54,12 @@ const INSTALL_CHROMIUM_STEP: github.workflows.JobStep = {
   ].join('\n'),
 };
 
+// Temporary, for the MicroVM experiment: prints the runner's CPUs, memory and disk.
+const RUNNER_SIZE_STEP: github.workflows.JobStep = {
+  name: 'Runner size (experiment)',
+  run: 'nproc; free -m; df -h . "${TMPDIR:-/tmp}"; ulimit -a',
+};
+
 // The Node.js floor in package.json `engines`, set by the dependency with the highest Node.js and npm requirement.
 // The docs workflows run this major, so CI proves the floor; projen's own workflows run the current LTS.
 // actions/setup-node downloads it on the CodeBuild runner too.
@@ -461,6 +467,7 @@ docsE2eWorkflow.addJob('e2e', {
       run: 'npm ci',
     },
     INSTALL_CHROMIUM_STEP,
+    RUNNER_SIZE_STEP,
     {
       name: 'Run browser e2e suite',
       run: 'npx projen docs:e2e',
@@ -745,10 +752,7 @@ const addDocsBuildJob = (
       name: 'Install dependencies',
       run: 'npm ci',
     },
-    ...(runner === CODEBUILD_MICROVM_RUNNER ? [{
-      name: 'Runner size (experiment)',
-      run: 'nproc; free -m; df -h . "${TMPDIR:-/tmp}"',
-    }] : []),
+    ...(runner === CODEBUILD_MICROVM_RUNNER ? [RUNNER_SIZE_STEP] : []),
     {
       name: 'Build docs',
       run: 'npx projen docs:build:ci',
