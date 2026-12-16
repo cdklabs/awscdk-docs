@@ -34,14 +34,34 @@ export interface RelatedPage {
    */
   readonly extendedByCount?: Readonly<Record<string, number>>;
   readonly propsUsers?: readonly RelatedRow[];
+  /** The types with a property whose type names the page's type, A to Z. */
+  readonly usedAsProperty?: readonly RelatedRow[];
+  /** Their number by filter fact, set instead of `usedAsProperty` when there are too many to list. */
+  readonly usedAsPropertyCount?: Readonly<Record<string, number>>;
+}
+
+/** The number of files the related types of all pages are spread over. */
+export const RELATED_FILES = 1024;
+
+/**
+ * The file that holds a page's related types: a hash of its page id (each code unit added to 31 times the hash so
+ * far, kept to 32 bits), so docgen and the view find it from the id alone, and a reader fetches a few pages' rows
+ * instead of a whole module's.
+ */
+export function relatedFileOf(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) % 2 ** 32;
+  }
+  return hash % RELATED_FILES;
 }
 
 /**
- * Site-absolute path of the served file that holds the related types of one module's pages. The file has a fixed
- * name and the hosting keeps `.json` for a day, so the path carries the build's id as a query: a deploy changes
- * the address and a copy cached before it is not used. A build with no id asks for the bare name.
+ * Site-absolute path of the served file that holds the related types of a page, by its page id. The file has a
+ * fixed name and the hosting keeps `.json` for a day, so the path carries the build's id as a query: a deploy
+ * changes the address and a copy cached before it is not used. A build with no id asks for the bare name.
  */
-export function relatedAsset(module: string, buildId = ''): string {
-  const file = `/api-sidebar/related/${module}.json`;
+export function relatedAsset(id: string, buildId = ''): string {
+  const file = `/api-sidebar/related/${relatedFileOf(id)}.json`;
   return buildId ? `${file}?v=${encodeURIComponent(buildId)}` : file;
 }

@@ -6,8 +6,7 @@ import type { TypeIndex } from '../src/docgen/constructs.js';
 import { generateDocs, loadAssembly } from '../src/docgen/index.js';
 import { EXTENDED_BY_LIMIT, relatedFacts, relatedTypes, type RelatedFacts } from '../src/docgen/related.js';
 import type { SidebarItem } from '../src/docgen/sidebar.js';
-import type { RelatedPage, RelatedRow } from '../src/related-rows.js';
-import { moduleOf } from '../src/sidebar-rows.js';
+import { RELATED_FILES, relatedFileOf, type RelatedPage, type RelatedRow } from '../src/related-rows.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SQS = 'aws-cdk-lib.aws_sqs';
@@ -31,9 +30,19 @@ describe('related types of a page', () => {
     rmSync(tmp, { recursive: true, force: true });
   });
 
-  const pagesOf = (module: string): Record<string, RelatedPage> =>
-    JSON.parse(readFileSync(join(relatedDir, `${module}.json`), 'utf-8'));
-  const page = (id: string, module: string): RelatedPage => pagesOf(module)[id];
+  const fileOf = (id: string): Record<string, RelatedPage> =>
+    JSON.parse(readFileSync(join(relatedDir, `${relatedFileOf(id)}.json`), 'utf-8'));
+  const page = (id: string): RelatedPage => fileOf(id)[id];
+  // The entries of every page of a module, from all files.
+  const pagesOf = (module: string): Record<string, RelatedPage> => {
+    const pages: Record<string, RelatedPage> = {};
+    for (const file of readdirSync(relatedDir)) {
+      for (const [id, related] of Object.entries<RelatedPage>(JSON.parse(readFileSync(join(relatedDir, file), 'utf-8')))) {
+        if (id === module || id.startsWith(`${module}.`)) pages[id] = related;
+      }
+    }
+    return pages;
+  };
   // A row as the list shows it: its level badge, then its name.
   const names = (rows: readonly RelatedRow[] = []) =>
     rows.map((row) => (row.level ? `${row.level} ${row.text}` : row.text));
@@ -70,7 +79,7 @@ describe('related types of a page', () => {
   ];
 
   test('Queue lists the other types of its resource, the services that work with it, and its hierarchy', () => {
-    const queue = page(`${SQS}.Queue`, SQS);
+    const queue = page(`${SQS}.Queue`);
     expect({ name: queue.name, namespace: queue.namespace }).toEqual({ name: 'Queue', namespace: SQS });
     expect(queue.same).toEqual([
       { text: 'CfnQueue', link: link(`${SQS}.CfnQueue`), level: 'L1', covered: true },
@@ -88,10 +97,10 @@ describe('related types of a page', () => {
   });
 
   test('IQueue lists the class, the L1 and the props, the services Queue lists, and the interfaces it extends', () => {
-    const iqueue = page(`${SQS}.IQueue`, SQS);
+    const iqueue = page(`${SQS}.IQueue`);
     expect(names(iqueue.same)).toEqual(['L2 Queue', 'L1 CfnQueue', 'QueueProps']);
     // Queue's page also lists the members that take the class itself, so it holds every row IQueue lists.
-    const queueServices = new Map(services(page(`${SQS}.Queue`, SQS)));
+    const queueServices = new Map(services(page(`${SQS}.Queue`)));
     for (const [text, rows] of services(iqueue)) expect(queueServices.get(text)).toEqual(expect.arrayContaining(rows));
     expectServices(iqueue, QUEUE_SERVICES);
     expect(known(names(iqueue.extends), ['IResource', 'IQueueRef'])).toEqual(['IResource', 'IQueueRef']);
@@ -99,7 +108,7 @@ describe('related types of a page', () => {
   });
 
   test('QueueProps lists the class, the L1 and the interface, no other service, and the class that takes it', () => {
-    const props = page(`${SQS}.QueueProps`, SQS);
+    const props = page(`${SQS}.QueueProps`);
     expect(names(props.same)).toEqual(['L2 Queue', 'L1 CfnQueue', 'IQueue']);
     expect(props.works).toBeUndefined();
     expect(props.extends).toBeUndefined();
@@ -107,30 +116,30 @@ describe('related types of a page', () => {
   });
 
   test('CfnQueue names Queue as its resource and is not covered by itself', () => {
-    expect(names(page(`${SQS}.CfnQueue`, SQS).same)).toEqual(['L2 Queue', 'QueueProps', 'IQueue']);
+    expect(names(page(`${SQS}.CfnQueue`).same)).toEqual(['L2 Queue', 'QueueProps', 'IQueue']);
   });
 
   test('the props of an L1 name the L2 of that L1, and list both', () => {
-    expect(names(page(`${SQS}.CfnQueueProps`, SQS).same)).toEqual(['L2 Queue', 'L1 CfnQueue', 'QueueProps', 'IQueue']);
+    expect(names(page(`${SQS}.CfnQueueProps`).same)).toEqual(['L2 Queue', 'L1 CfnQueue', 'QueueProps', 'IQueue']);
   });
 
   test('a Cfn class that is no L1 of the class it shares a name with is its own resource, and its props name it', () => {
     // `CfnResource` is the base of every L1, and no L1 of `Resource`.
-    expect(page('aws-cdk-lib.CfnResource', 'aws-cdk-lib').same!.map((row) => row.text)).toEqual(['CfnResourceProps']);
-    expect(page('aws-cdk-lib.CfnResourceProps', 'aws-cdk-lib').same!.map((row) => row.text)).toEqual(['CfnResource']);
+    expect(page('aws-cdk-lib.CfnResource').same!.map((row) => row.text)).toEqual(['CfnResourceProps']);
+    expect(page('aws-cdk-lib.CfnResourceProps').same!.map((row) => row.text)).toEqual(['CfnResource']);
   });
 
   test('an L1 whose resource type has an L1 in another namespace too names the L2 beside it, and stays its L1', () => {
     // `aws_eks_v2` has its own L1s of the resource types `aws_eks` has L1s of, and its L2 pages link the latter.
     const EKS = 'aws-cdk-lib.aws_eks_v2';
-    const links = (id: string) => page(id, EKS).same!.map((row) => row.link);
+    const links = (id: string) => page(id).same!.map((row) => row.link);
     // The L1's own page leaves it out, as every page does its own type.
-    expect(names(page(`${EKS}.CfnCluster`, EKS).same)).toEqual(['L2 Cluster', 'ClusterProps', 'ICluster']);
+    expect(names(page(`${EKS}.CfnCluster`).same)).toEqual(['L2 Cluster', 'ClusterProps', 'ICluster']);
     expect(links(`${EKS}.CfnCluster`)).toEqual([
       link(`${EKS}.Cluster`), link(`${EKS}.ClusterProps`), link(`${EKS}.ICluster`),
     ]);
     // Its props list the L1 they belong to, not the other namespace's.
-    expect(names(page(`${EKS}.CfnClusterProps`, EKS).same)).toEqual([
+    expect(names(page(`${EKS}.CfnClusterProps`).same)).toEqual([
       'L2 Cluster', 'L1 CfnCluster', 'ClusterProps', 'ICluster',
     ]);
     expect(links(`${EKS}.CfnClusterProps`)).toEqual([
@@ -141,7 +150,7 @@ describe('related types of a page', () => {
   });
 
   test('IBucket lists its services A to Z without S3, and a row is deprecated exactly when its type is', () => {
-    const bucket = page('aws-cdk-lib.aws_s3.IBucket', 'aws-cdk-lib.aws_s3');
+    const bucket = page('aws-cdk-lib.aws_s3.IBucket');
     expect(bucket.works!.map((service) => service.text)).not.toContain('S3');
     expectServices(bucket, [
       ['CloudFront', ['S3BucketOrigin', 'S3Origin']],
@@ -159,7 +168,7 @@ describe('related types of a page', () => {
   });
 
   test('IGrantable has no resource and no hierarchy, and its services A to Z without IAM', () => {
-    const grantable = page('aws-cdk-lib.aws_iam.IGrantable', 'aws-cdk-lib.aws_iam');
+    const grantable = page('aws-cdk-lib.aws_iam.IGrantable');
     expect(grantable.same).toBeUndefined();
     expect(grantable.extends).toBeUndefined();
     expect(grantable.implements).toBeUndefined();
@@ -177,20 +186,20 @@ describe('related types of a page', () => {
 
   test('Code lists its direct subclasses A to Z, and a class with none has no such group', () => {
     const LAMBDA = 'aws-cdk-lib.aws_lambda';
-    const subclasses = names(page(`${LAMBDA}.Code`, LAMBDA).extendedBy);
+    const subclasses = names(page(`${LAMBDA}.Code`).extendedBy);
     const NAMED = [
       'AssetCode', 'AssetImageCode', 'CfnParametersCode', 'EcrImageCode', 'InlineCode', 'S3Code', 'S3CodeV2',
     ];
     expect(known(subclasses, NAMED)).toEqual(NAMED);
     expect(subclasses).toEqual(caseless(subclasses));
-    for (const none of [page(`${LAMBDA}.S3Code`, LAMBDA), page(`${SQS}.Queue`, SQS)]) {
+    for (const none of [page(`${LAMBDA}.S3Code`), page(`${SQS}.Queue`)]) {
       expect(none.extendedBy).toBeUndefined();
       expect(none.extendedByCount).toBeUndefined();
     }
   });
 
   test('Resource lists only its direct subclasses, A to Z across namespaces', () => {
-    const rows = page('aws-cdk-lib.Resource', 'aws-cdk-lib').extendedBy!;
+    const rows = page('aws-cdk-lib.Resource').extendedBy!;
     // `Queue` extends `QueueBase`, so it is a row of that page, not of `Resource`.
     expect(rows.map((row) => row.link)).toContain(link(`${SQS}.QueueBase`));
     expect(rows.map((row) => row.link)).not.toContain(link(`${SQS}.Queue`));
@@ -201,7 +210,7 @@ describe('related types of a page', () => {
   });
 
   test('a class with more direct subclasses than the limit gets their count and no rows', () => {
-    const cfn = page('aws-cdk-lib.CfnResource', 'aws-cdk-lib');
+    const cfn = page('aws-cdk-lib.CfnResource');
     expect(cfn.extendedBy).toBeUndefined();
     // Counted by filter fact: every subclass of `CfnResource` is an L1, in one of the two L1 classes.
     const counts = cfn.extendedByCount!;
@@ -210,7 +219,19 @@ describe('related types of a page', () => {
   });
 
   test('a type with nothing related has its name and namespace and no group', () => {
-    expect(page(`${SQS}.DeadLetterQueue`, SQS)).toEqual({ name: 'DeadLetterQueue', namespace: SQS });
+    expect(page(`${SQS}.QueueAttributes`)).toEqual({ name: 'QueueAttributes', namespace: SQS });
+  });
+
+  test('a type lists the types with a property of it, of its own service too, in a list or not', () => {
+    const S3 = 'aws-cdk-lib.aws_s3';
+    // `BucketProps.blockPublicAccess` is a `BlockPublicAccess`, `blockedEncryptionTypes` a list of the other.
+    for (const id of [`${S3}.BlockPublicAccess`, `${S3}.BlockedEncryptionType`]) {
+      expect(names(page(id).usedAsProperty)).toContain('BucketProps');
+    }
+    expect(names(page(`${SQS}.DeadLetterQueue`).usedAsProperty)).toContain('QueueProps');
+    // `IResolvable` is accepted beside nearly every L1 value, so it lists none.
+    const resolvable = page('aws-cdk-lib.IResolvable');
+    expect([resolvable.usedAsProperty, resolvable.usedAsPropertyCount]).toEqual([undefined, undefined]);
   });
 
   test('an enum page and a module overview have no entry', () => {
@@ -225,7 +246,7 @@ describe('related types of a page', () => {
       const rows = [
         ...related.same ?? [], ...(related.works ?? []).flatMap((service) => service.items),
         ...related.extends ?? [], ...related.implements ?? [], ...related.extendedBy ?? [],
-        ...related.propsUsers ?? [],
+        ...related.propsUsers ?? [], ...related.usedAsProperty ?? [],
       ];
       expect(rows.map((row) => row.link)).not.toContain(link(id));
       expect((related.works ?? []).map((service) => service.text)).not.toContain('SQS');
@@ -245,18 +266,14 @@ describe('related types of a page', () => {
     }
   });
 
-  test('each file is named by the module id the sidebar skeleton lists for its pages', () => {
+  test('each page sits in the file its page id names, out of a fixed number of files', () => {
     const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(relatedDir, '..'), 'sidebar'), 'utf-8'));
-    const modules = new Set<string>(
-      skeleton.flatMap((root: any) => root.items.flatMap((section: any) => section.modules ?? [])),
-    );
     const files = readdirSync(relatedDir);
-    expect(files).toContain(`${SQS}.json`);
+    expect(files.length).toBeLessThanOrEqual(RELATED_FILES);
+    expect(files).toContain(`${relatedFileOf(`${SQS}.Queue`)}.json`);
     for (const file of files) {
-      const module = file.replace(/\.json$/, '');
-      expect(modules.has(module)).toBe(true);
       for (const id of Object.keys(JSON.parse(readFileSync(join(relatedDir, file), 'utf-8')))) {
-        expect(moduleOf(id, modules)).toBe(module);
+        expect(file).toBe(`${relatedFileOf(id)}.json`);
       }
     }
     // The skeleton, which every reader loads, does not name the files.
@@ -280,6 +297,7 @@ describe('related types on a small corpus', () => {
   ]);
   const usage = {
     propsUsers: new Map(),
+    propertyIn: new Map(),
     obtainableFrom: new Map(),
     returnedBy: new Map(),
     argumentIn: new Map([
@@ -311,6 +329,7 @@ describe('related types on a small corpus', () => {
     ) as unknown as TypeIndex;
     const uses = {
       propsUsers: new Map(),
+      propertyIn: new Map(),
       obtainableFrom: new Map(),
       returnedBy: new Map(),
       argumentIn: new Map([['lib.Stack', [{ ownerFqn: 'lib.pipelines.Pipe', memberName: 'add', kind: 'method' as const }]]]),
@@ -324,7 +343,7 @@ describe('related types on a small corpus', () => {
     const tagged = (fqn: string, custom: Record<string, string>) => ({ ...type('class', fqn), docs: { custom } });
     const l1 = tagged('lib.aws_x.CfnThing', { cloudformationResource: 'AWS::X::Thing' });
     const pair = [l1, tagged('lib.aws_x.Thing', tags)];
-    const none = { propsUsers: new Map(), obtainableFrom: new Map(), returnedBy: new Map(), argumentIn: new Map() };
+    const none = { propsUsers: new Map(), propertyIn: new Map(), obtainableFrom: new Map(), returnedBy: new Map(), argumentIn: new Map() };
     return relatedTypes(l1.fqn, {
       index: new Map(pair.map((entry) => [entry.fqn, { type: entry }])) as unknown as TypeIndex,
       usage: none,

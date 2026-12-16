@@ -32,7 +32,7 @@ import {
 } from "./api-sidebar";
 import { buildPackageSidebar, decodePackageModules } from "./api-sidebar-package";
 import { hasRelatedRows, RELATED_HEADING_KEY, RELATED_KEY_PREFIX, relatedViewTree } from "./api-sidebar-related";
-import { relatedAsset, type RelatedPage } from "../../../src/related-rows";
+import { relatedAsset, relatedFileOf, type RelatedPage } from "../../../src/related-rows";
 import { moduleOf, rowPageId } from "../../../src/sidebar-rows";
 import { relatedEnterTarget } from "./related-state";
 import { API_ROOT } from "../../../src/site-routes";
@@ -184,56 +184,57 @@ const packagesTree = computed(() =>
   packagesView.value ? listUnderSettings(packagesViewTree(listSource(), filtering.value)) : [],
 );
 // The Explorer preview's Related view: the types related to the page the reader is on, in three groups
-// (api-sidebar-related.ts). Its rows come from one file per module, fetched when a page of that module is first
-// shown in the view, so a reader who never opens the view loads none of it.
+// (api-sidebar-related.ts). Its rows come from files that each hold a few pages, found by page id and fetched when
+// one of those pages is first shown in the view, so a reader who never opens the view loads none of it.
 const relatedView = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "related",
 );
-const relatedFiles = new Map<string, Record<string, RelatedPage>>();
-// The fetch of a module's file while it is on its way, so a page change or a view switch during it does not
-// download the file again. A failed fetch is dropped, so Try again and the next page ask anew.
-const relatedFetches = new Map<string, Promise<Record<string, RelatedPage>>>();
-function relatedFile(module: string): Promise<Record<string, RelatedPage>> {
-  let pending = relatedFetches.get(module);
+const relatedFiles = new Map<number, Record<string, RelatedPage>>();
+// The fetch of a file while it is on its way, so a page change or a view switch during it does not download the
+// file again. A failed fetch is dropped, so Try again and the next page ask anew.
+const relatedFetches = new Map<number, Promise<Record<string, RelatedPage>>>();
+function relatedFile(id: string): Promise<Record<string, RelatedPage>> {
+  const file = relatedFileOf(id);
+  let pending = relatedFetches.get(file);
   if (!pending) {
-    pending = fetch(withBase(relatedAsset(module, theme.value.buildId ?? ""))).then((response) => {
-      // A module with no class, interface or struct page has no file.
+    pending = fetch(withBase(relatedAsset(id, theme.value.buildId ?? ""))).then((response) => {
+      // A file that holds no class, interface or struct page is not written.
       if (response.status === 404) return {};
       if (!response.ok) throw new Error(`related types: ${response.status}`);
       return response.json() as Promise<Record<string, RelatedPage>>;
     });
-    pending.catch(() => relatedFetches.delete(module));
-    relatedFetches.set(module, pending);
+    pending.catch(() => relatedFetches.delete(file));
+    relatedFetches.set(file, pending);
   }
   return pending;
 }
-// The page the view is on: its id, whether its module's file is here, and its entry (absent for a page that is
+// The page the view is on: its id, whether its file is here, and its entry (absent for a page that is
 // not a class, interface or struct).
 const relatedState = shallowRef<{ id: string; status: "loading" | "failed" | "ready"; page?: RelatedPage }>({
   id: "",
   status: "loading",
 });
-function relatedModule(id: string): string | undefined {
+// Whether a page belongs to a module the sidebar lists: only such a page can have related types.
+function inModule(id: string): boolean {
   const modules = new Set<string>();
   for (const root of serviceTree.value) {
     for (const section of root.items ?? []) for (const module of section.modules ?? []) modules.add(module);
   }
-  return moduleOf(id, modules);
+  return moduleOf(id, modules) !== undefined;
 }
 function loadRelated() {
   if (!relatedView.value || status.value !== "ready") return;
   const id = rowPageId(activePath.value);
-  const module = relatedModule(id);
-  const here = module === undefined ? {} : relatedFiles.get(module);
+  const here = inModule(id) ? relatedFiles.get(relatedFileOf(id)) : {};
   if (here) {
     relatedState.value = { id, status: "ready", page: here[id] };
     return;
   }
   relatedState.value = { id, status: "loading" };
   const current = () => relatedView.value && rowPageId(activePath.value) === id;
-  relatedFile(module!).then(
+  relatedFile(id).then(
     (pages) => {
-      relatedFiles.set(module!, pages);
+      relatedFiles.set(relatedFileOf(id), pages);
       if (current()) relatedState.value = { id, status: "ready", page: pages[id] };
     },
     () => {
