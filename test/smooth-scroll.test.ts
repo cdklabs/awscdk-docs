@@ -140,4 +140,25 @@ describe('animateScrollTop', () => {
   test.each(['Enter', 'Shift', 'Escape'])('keeps running past a %s keydown', (key) => {
     expect(scrollAfter(keydown(key))).toBe(0);
   });
+
+  test('removes its listeners when it finishes without reader input', () => {
+    const frames: Array<(now: number) => void> = [];
+    (globalThis as Record<string, unknown>).requestAnimationFrame = (cb: (now: number) => void) => frames.push(cb);
+    try {
+      const signals: AbortSignal[] = [];
+      const el = Object.assign(new EventTarget(), { scrollTop: 900 });
+      const add = el.addEventListener.bind(el);
+      el.addEventListener = (type, listener, options) => {
+        if (typeof options === 'object' && options.signal) signals.push(options.signal);
+        add(type, listener, options);
+      };
+      animateScrollTop(el, 0);
+      expect(signals).toHaveLength(3);
+      while (frames.length > 0) frames.shift()!(performance.now() + 1_000);
+      expect(el.scrollTop).toBe(0);
+      expect(signals.every((signal) => signal.aborted)).toBe(true);
+    } finally {
+      delete (globalThis as Record<string, unknown>).requestAnimationFrame;
+    }
+  });
 });

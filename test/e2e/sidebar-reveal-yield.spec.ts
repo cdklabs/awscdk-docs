@@ -31,60 +31,70 @@ test.describe('sidebar reveal on load', () => {
     expect(await sidebarScrollTop(page)).toBeGreaterThan(0);
   });
 
-  test('stops when the reader scrolls the sidebar during the reveal', async ({ page }) => {
-    // Hold every animation frame from the sidebar's first scroll on, so the reveal stays mid-way until the test has
-    // scrolled. Frames are held, not dropped: each runs once released.
-    await page.addInitScript(() => {
-      const raf = window.requestAnimationFrame.bind(window);
-      const held: FrameRequestCallback[] = [];
-      const gate = { holding: false, since: 0, top: 0 };
-      Object.assign(window, {
-        __revealGate: gate,
-        __releaseFrames: () => {
-          gate.holding = false;
-          for (const cb of held.splice(0)) raf(cb);
-        },
+  for (const input of ['wheel', 'PageDown'] as const) {
+    test(`stops when the reader scrolls the sidebar with ${input} during the reveal`, async ({ page }) => {
+      // Hold every animation frame from the sidebar's first scroll on, so the reveal stays mid-way until the test has
+      // scrolled. Frames are held, not dropped: each runs once released.
+      await page.addInitScript(() => {
+        const raf = window.requestAnimationFrame.bind(window);
+        const held: FrameRequestCallback[] = [];
+        const gate = { holding: false, since: 0, top: 0 };
+        Object.assign(window, {
+          __revealGate: gate,
+          __releaseFrames: () => {
+            gate.holding = false;
+            for (const cb of held.splice(0)) raf(cb);
+          },
+        });
+        window.requestAnimationFrame = (cb) => raf((now) => (gate.holding ? held.push(cb) : cb(now)));
+        document.addEventListener(
+          'scroll',
+          (event) => {
+            const target = event.target as Element;
+            if (gate.since || !target.matches?.('aside.VPSidebar')) return;
+            gate.holding = true;
+            gate.since = performance.now();
+            gate.top = target.scrollTop;
+          },
+          { capture: true },
+        );
       });
-      window.requestAnimationFrame = (cb) => raf((now) => (gate.holding ? held.push(cb) : cb(now)));
-      document.addEventListener(
-        'scroll',
-        (event) => {
-          const target = event.target as Element;
-          if (gate.since || !target.matches?.('aside.VPSidebar')) return;
-          gate.holding = true;
-          gate.since = performance.now();
-          gate.top = target.scrollTop;
-        },
-        { capture: true },
-      );
-    });
-    await page.goto(QUEUE_PAGE);
-    // Poll on a timer: the default frame polling would be held too.
-    await page.waitForFunction(() => (window as any).__revealGate.holding, null, { polling: 50 });
-    const revealTop: number = await page.evaluate(() => (window as any).__revealGate.top);
+      await page.goto(QUEUE_PAGE);
+      // Poll on a timer: the default frame polling would be held too.
+      await page.waitForFunction(() => (window as any).__revealGate.holding, null, { polling: 50 });
+      const revealTop: number = await page.evaluate(() => (window as any).__revealGate.top);
 
-    const sidebar = await page.locator('aside.VPSidebar').boundingBox();
-    await page.mouse.move(sidebar!.x + sidebar!.width / 2, sidebar!.y + sidebar!.height / 2);
-    await page.mouse.wheel(0, 200);
-    await expect.poll(() => sidebarScrollTop(page)).toBeGreaterThan(revealTop + 100);
+      if (input === 'wheel') {
+        const sidebar = await page.locator('aside.VPSidebar').boundingBox();
+        await page.mouse.move(sidebar!.x + sidebar!.width / 2, sidebar!.y + sidebar!.height / 2);
+        await page.mouse.wheel(0, 200);
+      } else {
+        // A keyboard reader's focus sits on a sidebar row, so the key reaches the sidebar through that row.
+        await page.evaluate(() =>
+          document.querySelector<HTMLElement>('.api-sidebar a.api-sidebar-link.active')!.focus({ preventScroll: true }),
+        );
+        await page.keyboard.press('PageDown');
+      }
+      await expect.poll(() => sidebarScrollTop(page)).toBeGreaterThan(revealTop + 100);
 
-    // Release only once the reveal's whole duration has passed, so a reveal that ignores the reader would jump
-    // straight to its end on the first released frame.
-    const readerTop = await page.evaluate(async (duration) => {
-      const gate = (window as any).__revealGate;
-      const left = gate.since + duration - performance.now();
-      await new Promise((resolve) => setTimeout(resolve, Math.max(0, left)));
-      const top = document.querySelector('aside.VPSidebar')!.scrollTop;
-      (window as any).__releaseFrames();
-      return top;
-    }, SCROLL_DURATION_MS);
-    // Two frames after the release: the first runs the held reveal step, the second lets its scroll land.
-    const after = await page.evaluate(async () => {
-      const frame = () => new Promise(requestAnimationFrame);
-      await frame();
-      await frame();
-      return document.querySelector('aside.VPSidebar')!.scrollTop;
+      // Release only once the reveal's whole duration has passed, so a reveal that ignores the reader would jump
+      // straight to its end on the first released frame.
+      const readerTop = await page.evaluate(async (duration) => {
+        const gate = (window as any).__revealGate;
+        const left = gate.since + duration - performance.now();
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, left)));
+        const top = document.querySelector('aside.VPSidebar')!.scrollTop;
+        (window as any).__releaseFrames();
+        return top;
+      }, SCROLL_DURATION_MS);
+      // Two frames after the release: the first runs the held reveal step, the second lets its scroll land.
+      const after = await page.evaluate(async () => {
+        const frame = () => new Promise(requestAnimationFrame);
+        await frame();
+        await frame();
+        return document.querySelector('aside.VPSidebar')!.scrollTop;
+      });
+      expect(after).toBe(readerTop);
     });
-    expect(after).toBe(readerTop);
-  });
+  }
 });

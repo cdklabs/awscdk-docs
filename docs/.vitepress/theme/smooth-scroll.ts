@@ -45,7 +45,8 @@ export function prefersReducedMotion(): boolean {
  *
  * `el` is anything with a settable `scrollTop`: the sidebar's inner scroller, or
  * `document.documentElement` for the window. The animation stops at the reader's
- * first own scroll input on or inside `el`, so it never undoes their scroll.
+ * first wheel, pointer press, or key that scrolls or moves focus, on or inside
+ * `el`, so a later frame never undoes what the reader did.
  */
 export function animateScrollTop(
   el: { scrollTop: number; addEventListener?: EventTarget['addEventListener'] },
