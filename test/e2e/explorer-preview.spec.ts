@@ -2001,7 +2001,8 @@ test.describe('explorer preview Services view', () => {
     const kindCounts = await sqs.locator('[data-kind-group] > .api-sidebar-group .api-sidebar-count').allTextContents();
     const sqsTypes = kindCounts.reduce((sum, text) => sum + parseInt(text, 10), 0);
     await filter.fill('queueprops');
-    // Only services with a matching row stay, each open, and the count on each is its matching rows. SQS holds the exact name, so it ranks first; the rest follow A to Z.
+    // Only services with a matching row stay, each open, and the count on each is its matching rows. SQS holds
+    // the exact name, so it ranks first; the rest follow A to Z.
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     await expect.poll(() => names.count()).toBeLessThan(all / 4);
     const kept = await paintedNames(page);

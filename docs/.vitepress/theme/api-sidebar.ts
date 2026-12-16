@@ -138,7 +138,8 @@ export interface ApiSidebarNode {
    * `packagesViewTree`), the row count of a part and of a kind group, a module row's type count, a Framework fold
    * row's (`Core`, a module) type rows, the construct and type rows of a package heading or a package's module row,
    * and a Services resource fold's construct rows. The Services `Constructs` part counts constructs, those inside its
-   * folds included, not its fold rows. Absent everywhere else.
+   * folds included, not its fold rows. In a Services filter result every service, part, fold row and kind group
+   * counts the matching rows under it, types included. Absent everywhere else.
    */
   readonly count?: number;
   /**
@@ -152,7 +153,7 @@ export interface ApiSidebarNode {
    * A fold row of the `Constructs` part of an open service in the Services view: one CloudFormation resource that an
    * L1 of the service represents, holding the constructs that represent it and then its type kind groups. Its
    * `count` is its construct rows; under the filter settings, a fold with no construct row left but with types counts
-   * its type rows instead (`typeCount`). Client-derived only.
+   * its type rows instead (`typeCount`); in a filter result, its matching rows. Client-derived only.
    */
   readonly resourceFold?: boolean;
   /**
@@ -1904,13 +1905,26 @@ const OPEN_RESULT_ROWS = 12;
  * The parts of a service as the unfiltered list draws them, cut down to the rows in `rows`: a part, fold row or kind
  * group with no such row is left out, and each counts the rows under it. Rows keep the list's order and names.
  */
-function matchingParts(items: readonly ApiSidebarNode[], rows: ReadonlySet<ApiSidebarNode>): ApiSidebarNode[] {
+function matchingParts(
+  items: readonly ApiSidebarNode[],
+  rows: ReadonlySet<ApiSidebarNode>,
+  nameWords: readonly string[],
+): ApiSidebarNode[] {
   const kept: ApiSidebarNode[] = [];
   for (const node of items) {
     if (isLeaf(node)) {
-      if (rows.has(node)) kept.push(node);
+      if (!rows.has(node)) continue;
+      // A row matched only through its owner (`cfnapp` for `CfnApp.AccessLogS3ConfigProperty`) shows its qualified
+      // name, so the match has text to mark.
+      const label = node.label?.toLowerCase();
+      if (label !== undefined && !nameWords.every((word) => label.includes(word))) {
+        const { label: _label, ...qualified } = node;
+        kept.push(qualified);
+      } else {
+        kept.push(node);
+      }
     } else if (node.part || node.resourceFold || node.kindGroup) {
-      const inner = matchingParts(node.items ?? [], rows);
+      const inner = matchingParts(node.items ?? [], rows, nameWords);
       if (inner.length === 0) continue;
       const count = inner.reduce((sum, child) => sum + (isLeaf(child) ? 1 : child.count ?? 0), 0);
       // A fold's constructs stay ahead of its kind groups.
@@ -1935,10 +1949,12 @@ function isFold(node: ApiSidebarNode): boolean {
 
 /**
  * The Services, Framework or Packages view while the filter is active, as the filter results rank it. `nodes` is
- * the view's flat tree (each fold row one flat list), before the filter settings apply: a match they hide is
- * counted for the status line, not shown. A row matches by its full name (`rankResults`); Overview and module rows
- * never do. Each group is one fold row of the view (a service, a framework module, a package's module) holding its
- * matches in level order, its count the rows shown. Library and package headings keep their order; a package's own
+ * the view's tree before the filter settings apply (Framework and Packages fold rows hold one flat list, a Services
+ * service holds its parts): a match they hide is counted for the status line, not shown. A row matches by its full
+ * name (`rankResults`); Overview and module rows never do. Each group is one fold row of the view (a service, a
+ * framework module, a package's module) holding its matches, its count the rows shown. Framework and Packages
+ * matches read in level order. A service keeps the parts, fold rows and kind groups of the list around its matches,
+ * each counting the matches under it, and a fold row or kind group over `OPEN_RESULT_ROWS` matches starts closed. Library and package headings keep their order; a package's own
  * matches come first under its heading, then its modules ranked. A fold row whose chunk is not here yet stays, after
  * the ranked groups, when a word names it or it is a Framework fold row, so its loading or failure line can show.
  */
@@ -1967,12 +1983,14 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
   // Structural words name no Packages module; in Services `events` still names the Events service.
   const excluded = headings.some((node) => node.packageHeading) ? STRUCTURAL_WORDS : undefined;
   const named = groupWords(words, viewGroupNames, excluded);
+  const nameWords = words.filter((word) => !named.has(word));
   let shown = 0;
   let hidden = 0;
   const hiddenFacts = new Set<string>();
   const links = new Set<string>();
-  // A result row shows its full owner-qualified name, which it is matched by. Inside a group the rows read in level
-  // order, A to Z inside each level, with deprecated rows last; the match decides only which group comes first.
+  // A Framework or Packages result row shows its full owner-qualified name, which it is matched by. Inside a group
+  // the rows read in level order, A to Z inside each level, with deprecated rows last; the match decides only which
+  // group comes first.
   const inLevelOrder = (rows: readonly RankedRow[]): RankedRow[] =>
     [...rows].sort(
       (a, b) =>
@@ -2008,7 +2026,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
       if (fold.items!.some((node) => node.part)) {
         // A service keeps the parts, fold rows and kind groups of the list around its matches.
         for (const row of group.rows) if (row.node.link) links.add(row.node.link);
-        const items = matchingParts(fold.items!, new Set(group.rows.map((row) => row.node)));
+        const items = matchingParts(fold.items!, new Set(group.rows.map((row) => row.node)), nameWords);
         return { ...fold, items, count: group.rows.length };
       }
       return { ...fold, items: show(inLevelOrder(group.rows)), count: group.rows.length };

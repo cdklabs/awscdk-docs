@@ -454,7 +454,7 @@ describe('API page layout', () => {
           const tree = loadedTree();
           const list = servicesViewTree(tree);
           const view = rankedListView(list, 's3', everything);
-          const listed = new Set(rows(list));
+          const listed = new Set(rows(list).map((row) => row.link));
           const groups = (nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] =>
             nodes.flatMap((node) => (node.items ? [node, ...groups(node.items)] : []));
           const checked = groups(view.nodes);
@@ -465,9 +465,19 @@ describe('API page layout', () => {
             if (node.resourceFold || node.kindGroup) expect(!!node.startsClosed).toBe(node.count! > 12);
           }
           // A row is the list's row, so a type keeps the name the list shows for it.
-          expect(rows(view.nodes).every((row) => listed.has(row))).toBe(true);
+          expect(rows(view.nodes).every((row) => listed.has(row.link))).toBe(true);
           const parts = view.nodes[0].items!.map((part) => part.text);
           expect(parts.every((part) => ['Constructs', 'Types'].includes(part))).toBe(true);
+        });
+
+        test('a row matched only through its owner shows its qualified name, so the match is marked', () => {
+          const tree = loadedTree();
+          const list = servicesViewTree(tree);
+          const owned = rows(list).find((row) => row.label !== undefined && row.text !== row.label)!;
+          const owner = owned.text.slice(0, owned.text.indexOf('.')).toLowerCase();
+          const shown = rows(rankedListView(list, owner, everything).nodes).find((row) => row.link === owned.link)!;
+          expect(shown.label).toBeUndefined();
+          expect(shown.text.toLowerCase()).toContain(owner);
         });
 
         test('Overview rows never match, and a deprecated match sorts after the others of its group', () => {

@@ -243,6 +243,7 @@ test.describe('filter results in the Services view', () => {
     ]);
     await expect(rows.first().locator('mark')).toHaveText('S3');
     await expect(structs).toHaveAccessibleName('Structs, 3 types');
+    await expect(part(amplify, 'Constructs').getByRole('button', { name: /^Constructs, \d+ matches$/ })).toBeVisible();
   });
 
   test('a fold row with more than 12 matches starts closed, one with fewer starts open, and the reader can flip both', async ({ page }) => {

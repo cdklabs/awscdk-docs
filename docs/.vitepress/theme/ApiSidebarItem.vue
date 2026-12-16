@@ -21,7 +21,7 @@ interface ApiSidebarContext {
   expanded: Ref<Set<string>>;
   activePath: Ref<string>;
   base: Ref<string>;
-  toggle: (key: string) => void;
+  toggle: (key: string, startsClosed?: boolean) => void;
   /** Unfolds a folded heading (its fold key) for this session; the stored fold is left as it is. */
   unfoldHeading: (foldKey: string) => void;
   /** Fetches a closed group's chunk once its heading has been in view for a moment. */
@@ -275,8 +275,8 @@ const accessibleName = computed(() => {
   return `${named ?? base}, ${rowTag.value.toLowerCase()}`;
 });
 // While the symbol filter is active every surviving group starts open so
-// matches are reachable, and the reader may fold it for the rest of the filter
-// session; those folds live in the root's `filterCollapsed` set. The user's own
+// matches are reachable, except a Services fold row or kind group with many matches, which starts closed. The
+// reader may flip either for the rest of the filter session; those folds live in the root's `filterCollapsed` set. The user's own
 // expanded set is left untouched and takes over again the moment the filter
 // is cleared. A group whose chunk is not here yet (loading or failed) has no
 // rows to show, so it stays closed until they come or a click fetches them.
@@ -326,6 +326,8 @@ const partNoun = computed(() => {
   if (count.value === undefined) return undefined;
   const one = count.value === 1;
   if (props.node.text === "Modules") return one ? " module" : " modules";
+  // While the Services view filters, a part counts every matching row under it, types in its folds included.
+  if (ctx.filtering.value && ctx.servicesView.value) return one ? " match" : " matches";
   // A part of only construct rows, such as a Framework Core group, counts constructs like the Constructs part.
   const allConstructs =
     props.node.text === "Constructs" || (!!props.node.items?.length && props.node.items.every((row) => row.level));
@@ -376,7 +378,7 @@ function onToggle() {
     moduleRetrying.value = false;
     if (props.node.chunk && ctx.failedChunks.value.has(props.node.chunk)) ctx.retryChunk(props.node.chunk);
   }
-  ctx.toggle(key.value);
+  ctx.toggle(key.value, props.node.startsClosed);
   if (!wasPinned) return;
   nextTick(() => {
     const container = ctx.findScrollContainer();

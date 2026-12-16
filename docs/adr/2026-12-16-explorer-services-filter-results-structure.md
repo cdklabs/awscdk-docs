@@ -25,11 +25,14 @@ resource, and every row had 28px of extra left margin.
   and `Modules` hold no match.
 - **Open state.** A fold row or kind group holding 12 or fewer matching rows starts open; one holding more starts
   closed. The reader can open and close any of them for the filter session.
-- **Counts.** A service, part, fold row and kind group count the matching rows under it, at any depth.
+- **Counts.** A service, part, fold row and kind group count the matching rows under it, at any depth, and read as
+  matches to assistive technology.
+- **Names.** A row shows the list's name. A row that matches only through its owner (`cfnapp` for
+  `CfnApp.AccessLogS3ConfigProperty`) shows its qualified name, so the match is underlined.
 - **Margin.** The extra left margin of the filtered list applies to the Framework and Packages results only.
 
 ## Consequences
 
 - A fold's open state while filtering depends on how many rows it holds, so the same fold can start open for one filter
-  text and closed for another. A fold the reader flipped stays flipped for the filter session whatever the text.
+  text and closed for another. A fold the reader opened or closed keeps that state for the filter session whatever the text.
 - The ranked list builds the structured service tree instead of the flat one when a chunk lands.

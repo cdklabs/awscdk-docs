@@ -482,7 +482,7 @@ function scrollActiveIntoView(container: HTMLElement): boolean {
 // pre-filter sidebar.
 const filterTerms = computed(() => splitTerms(sidebarFilterQuery.value));
 const filtering = computed(() => filterTerms.value.length > 0);
-// Groups the reader folded during the current filter session. Kept apart from
+// Groups the reader folded or opened during the current filter session. Kept apart from
 // `expanded` so a fold made in the temporary filtered view is never saved:
 // the set is emptied when the filter ends or the navigation style switches,
 // and it is never written to storage. Editing the query keeps it, so refining
@@ -513,7 +513,7 @@ function rowPruned(label: string) {
   });
 }
 // While filtering, the list views show the ranked filter results (explorer-filter-results.ts), read from the
-// view's flat tree before the filter settings apply, so the matches the settings hide are counted.
+// view's tree before the filter settings apply, so the matches the settings hide are counted.
 // Kept per tree, so a keystroke ranks the same flat tree again and its per-list row cache hits.
 const rawListTrees = new WeakMap<readonly ApiSidebarNode[], Map<string, ApiSidebarNode[]>>();
 function rawListTree(view: "services" | "framework" | "packages"): ApiSidebarNode[] {
@@ -1029,7 +1029,7 @@ function unwatchHeading(el: Element) {
   clearHeadingTimer(el);
 }
 
-function toggle(key: string) {
+function toggle(key: string, startsClosed = false) {
   // While filtering, a toggle folds or unfolds the group for this filter
   // session only; neither `expanded` nor the store is touched. A service-style
   // group still without its rows (its one chunk loading or failed) is shown
@@ -1044,7 +1044,7 @@ function toggle(key: string) {
       loadChunkNoting(missing);
       return;
     }
-    filterCollapsed.value = toggleFilterCollapsed(filterCollapsed.value, key);
+    filterCollapsed.value = toggleFilterCollapsed(filterCollapsed.value, key, startsClosed);
     return;
   }
   const next = new Set(expanded.value);
