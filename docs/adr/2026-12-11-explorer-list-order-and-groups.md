@@ -20,8 +20,8 @@ further right than the same rows elsewhere.
 - **Level order.** Every list of construct rows reads L3, L2, L1, then rows without a level, A to Z case-insensitive by
   the name shown inside each, ranked by one `levelRank` in `src/sidebar-rows.ts` that every view uses (docgen's
   `byLevelThenName` ranks by it too, for the generated sidebar and the overview pages' type lists): a service's,
-  module's or package's `Constructs`, Framework `Core`'s `Constructs`, and Related's rows under a service, `Extended by` and
-  `Used as props by`. While filtering, each ranked result group lists its rows in the same order, deprecated rows last;
+  module's or package's `Constructs`, Framework `Core`'s `Constructs`, and Related's rows under a service, `Extended by`,
+  `Used as props by` and `Used as property in`. While filtering, each ranked result group lists its rows in the same order, deprecated rows last;
   the match decides only which group comes first. A word that names a whole package keeps the view's order instead:
   its constructs in level order, then its types kind by kind, deprecated rows last. Lists with a meaning order keep it:
   Framework `Core`'s four groups, Related's `Same resource`, `Extends` and `Implements`, and Favorites.

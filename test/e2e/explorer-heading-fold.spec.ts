@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
+import { relatedFileOf } from '../../src/related-rows.js';
 
 /**
  * Every group heading of the Explorer lists folds like the fold rows next to it: a part (`Constructs`, `Types`), a
@@ -302,6 +303,8 @@ test('while filtering Try again in a failed Related view unfolds a Related headi
 }) => {
   let fail = false;
   await page.route('**/api-sidebar/related/**', (route) => (fail ? route.fulfill({ status: 500 }) : route.fallback()));
+  // Topic's related file must differ from Queue's, so the in-app navigation fetches it and the fetch can fail.
+  expect(relatedFileOf('aws-cdk-lib.aws_sns.Topic')).not.toBe(relatedFileOf('aws-cdk-lib.aws_sqs.Queue'));
   await open(page, 'related');
   const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
   await filter.fill('destination');
@@ -309,7 +312,7 @@ test('while filtering Try again in a failed Related view unfolds a Related headi
   await expect(heading).toHaveAttribute('aria-expanded', 'true');
   await heading.click();
   await expect(heading).toHaveAttribute('aria-expanded', 'false');
-  // A page of another module opens in the app, so the filter stays and that module's related file fails to load.
+  // Another page opens in the app, so the filter stays and its related file fails to load.
   fail = true;
   await page.evaluate((href) => {
     const link = document.createElement('a');

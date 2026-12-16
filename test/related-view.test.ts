@@ -1,7 +1,7 @@
 import { hasRelatedRows, relatedViewTree } from '../docs/.vitepress/theme/api-sidebar-related.js';
 import type { ApiSidebarNode } from '../docs/.vitepress/theme/api-sidebar.js';
 import { DEFAULT_FILTER_SETTINGS, type FilterSettings } from '../docs/.vitepress/theme/explorer-filter-rules.js';
-import { relatedAsset, type RelatedPage, type RelatedRow } from '../src/related-rows.js';
+import { RELATED_FILES, relatedAsset, relatedFileOf, type RelatedPage, type RelatedRow } from '../src/related-rows.js';
 
 const row = (text: string, extra: Partial<RelatedRow> = {}): RelatedRow => ({ text, link: `/docs/${text}`, ...extra });
 
@@ -170,6 +170,32 @@ describe('the Related view tree', () => {
     expect(relatedViewTree(only, settings({ constructs: 'l2' })).allHidden).toBe(1960);
   });
 
+  test('Used as property in comes last in Type hierarchy, in level order, and the settings hide its L1 rows', () => {
+    const page: RelatedPage = {
+      name: 'BlockPublicAccess',
+      namespace: 'aws-cdk-lib.aws_s3',
+      propsUsers: [row('Bucket', { level: 'L2' })],
+      usedAsProperty: [row('BucketProps'), row('RuleProperty', { level: 'L1' }), row('Deployment', { level: 'L3' })],
+    };
+    const all = relatedViewTree(page, settings({ constructs: 'all' }));
+    expect(outline(all.nodes)).toEqual([['Type hierarchy (4)', ['Used as props by (1)', 'Used as property in (3)']]]);
+    expect(rowsUnder(all.nodes[0].items![0].items![1])).toEqual(['Deployment', 'RuleProperty', 'BucketProps']);
+    const l2 = relatedViewTree(page, settings({ constructs: 'l2' }));
+    expect(outline(l2.nodes)).toEqual([['Type hierarchy (3)', ['Used as props by (1)', 'Used as property in (2)']]]);
+    expect([l2.shown, l2.hidden]).toEqual([3, 1]);
+    expect(hasRelatedRows({ name: 'X', namespace: 'x', usedAsProperty: [row('Y')] })).toBe(true);
+  });
+
+  test('too many types with a property of the type show as one line that counts types', () => {
+    const page: RelatedPage = { name: 'CfnTag', namespace: 'aws-cdk-lib', usedAsPropertyCount: { lsn: 2300, osn: 7 } };
+    const view = relatedViewTree(page, settings({ constructs: 'all' }));
+    expect(outline(view.nodes)).toEqual([['Type hierarchy (2307)', ['Used as property in (2307)']]]);
+    expect(view.nodes[0].items![0].items![0].items).toEqual([{ text: 'Too many to list (2,307 types)', line: true }]);
+    const l2 = relatedViewTree(page, settings({ constructs: 'l2' }));
+    expect([l2.hidden, [...l2.hiddenFacts]]).toEqual([2300, ['lsn']]);
+    expect(hasRelatedRows(page)).toBe(true);
+  });
+
   test('a long Extended by list starts every Type hierarchy sub-heading closed, as any group over 12 rows does', () => {
     const base: RelatedPage = {
       name: 'Resource',
@@ -279,14 +305,20 @@ describe('the Related view tree', () => {
   });
 });
 
-describe('the address of a module\'s related file', () => {
-  test('the file is named by the module id and carries the build id as a query', () => {
-    expect(relatedAsset('aws-cdk-lib.aws_sqs', '4b4b4bd')).toBe('/api-sidebar/related/aws-cdk-lib.aws_sqs.json?v=4b4b4bd');
-    expect(relatedAsset('constructs', 'release 1')).toBe('/api-sidebar/related/constructs.json?v=release%201');
+describe('the address of a page\'s related file', () => {
+  test('the file is named by a hash of the page id, one of a fixed number, and carries the build id as a query', () => {
+    const file = relatedFileOf('aws-cdk-lib.aws_sqs.Queue');
+    expect(Number.isInteger(file) && file >= 0 && file < RELATED_FILES).toBe(true);
+    expect(relatedAsset('aws-cdk-lib.aws_sqs.Queue', '4b4b4bd')).toBe(`/api-sidebar/related/${file}.json?v=4b4b4bd`);
+    expect(relatedAsset('aws-cdk-lib.aws_sqs.Queue', 'release 1')).toBe(`/api-sidebar/related/${file}.json?v=release%201`);
+    // The pages of one module spread over several files.
+    const ids = ['Queue', 'IQueue', 'QueueProps', 'CfnQueue', 'DeadLetterQueue'].map((name) => `aws-cdk-lib.aws_sqs.${name}`);
+    expect(new Set(ids.map(relatedFileOf)).size).toBeGreaterThan(1);
   });
 
   test('a build with no id asks for the bare name', () => {
-    expect(relatedAsset('aws-cdk-lib.aws_sqs')).toBe('/api-sidebar/related/aws-cdk-lib.aws_sqs.json');
-    expect(relatedAsset('aws-cdk-lib.aws_sqs', '')).toBe('/api-sidebar/related/aws-cdk-lib.aws_sqs.json');
+    const file = relatedFileOf('aws-cdk-lib.aws_sqs.Queue');
+    expect(relatedAsset('aws-cdk-lib.aws_sqs.Queue')).toBe(`/api-sidebar/related/${file}.json`);
+    expect(relatedAsset('aws-cdk-lib.aws_sqs.Queue', '')).toBe(`/api-sidebar/related/${file}.json`);
   });
 });
