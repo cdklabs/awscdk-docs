@@ -717,6 +717,16 @@ test.describe('first filter fetch', () => {
     await other.close();
   });
 
+  test('a file whose body is not an object falls back to one fetch per chunk', async ({ page }) => {
+    const rows = await rowsAfterTyping(page);
+    const other = await page.context().newPage();
+    await other.setViewportSize({ width: 1280, height: 900 });
+    await other.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }));
+    expect(await rowsAfterTyping(other)).toBe(rows);
+    await other.close();
+  });
+
   test('a filter that brings an earlier failed chunk clears its failure line', async ({ page }) => {
     // The first file fetch and the first fetch of the SNS chunk fail; the next filter fetches the file again.
     const failedOnce = new Set<string>();

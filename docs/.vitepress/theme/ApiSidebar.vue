@@ -6,7 +6,6 @@ import {
   activeAncestorKeys,
   headingFoldKey,
   apiSidebarAsset,
-  allChunksAsset,
   chunkAsset,
   chunkForPath,
   chunkNames,
@@ -762,11 +761,13 @@ function loadAllChunks() {
     for (const name of names) void loadChunkNoted(name);
   };
   if (!file) return each();
-  loadApiSidebar<Record<string, ApiSidebarNode[]>>(withBase(allChunksAsset(file)), "all-chunks").then((all) => {
+  loadApiSidebar<Record<string, ApiSidebarNode[]> | null>(withBase(apiSidebarAsset(file)), "all-chunks").then((all) => {
+    // A body that is not an object takes the same per-chunk path as a failed fetch.
+    if (typeof all !== "object" || all === null) return each();
     const landed = new Map<string, ApiSidebarNode[]>();
     for (const name of names) {
       const items = all[name];
-      if (!items) void loadChunkNoted(name);
+      if (!Array.isArray(items)) void loadChunkNoted(name);
       else if (!chunkItems.has(name)) {
         chunkItems.set(name, items);
         landed.set(name, items);

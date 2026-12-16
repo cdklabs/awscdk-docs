@@ -284,11 +284,6 @@ export function apiSidebarAsset(file: string): string {
   return file ? `/api-sidebar/${file}` : '';
 }
 
-/** Site-absolute path of the file holding every chunk, named by the skeleton root. */
-export function allChunksAsset(file: string): string {
-  return `/api-sidebar/${file}`;
-}
-
 /** Site-absolute path of the chunk file holding one section's items, named by the skeleton. */
 export function chunkAsset(chunk: string): string {
   return `/api-sidebar/chunks/${chunk}`;
