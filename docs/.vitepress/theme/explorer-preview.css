@@ -761,8 +761,8 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
 /* A construct row without a level tag keeps the tag's space (22px minimum tag width plus its 6px gap), so every
    name in the Constructs part and inside a Resources fold starts at the same x. Any other row without a tag, such
    as a type in one of Framework Core's groups, starts at the row's own left edge, as a row in a kind group does. The
-   filtered lists of every view but Services are one flat list of rows with and without tags, so there every
-   untagged row keeps the space too. */
+   filtered lists of Framework and Packages are one flat list of rows with and without tags, and the filtered
+   Related view keeps the same space, so there every untagged row keeps the space too. */
 .api-sidebar-part[data-part="Constructs"] .api-sidebar-link > .api-sidebar-name:first-child,
 .services-view .api-sidebar-part[data-part="Resources"] .api-sidebar-link > .api-sidebar-name:first-child,
 .list-view.filtering:not(.services-view) .api-sidebar-link > .api-sidebar-name:first-child {
