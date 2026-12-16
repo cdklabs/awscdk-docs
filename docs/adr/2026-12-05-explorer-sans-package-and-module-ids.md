@@ -28,7 +28,7 @@ Every package or module id the Explorer shows is set in `--vp-font-family-base`.
 
 - **Packages, package heading** (`.api-sidebar-package-title`): sans, 14px, weight 700. It keeps its 20px line, its
   32px minimum height, its pin and its count.
-- **Packages, module row**: sans, 14px, weight 400, in the text color, with the brand color on hover as before.
+- **Packages, module row**: sans, 14px, weight 400, in the text color, with the brand color on hover as before. *Superseded — see [one list size](./2026-12-16-explorer-one-list-size.md): the name is in `--explorer-sub` at the rows' density font size, still sans and weight 400.*
 - **Services, module rows under `Modules`**: no rule of their own. The name takes the list's 14px sans at weight 400
   like every other row.
 - **Framework, package id under a library name** (`.api-sidebar-library-id`) and **module id under a fold row name**

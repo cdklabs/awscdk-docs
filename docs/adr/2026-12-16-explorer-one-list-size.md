@@ -6,7 +6,9 @@ Accepted
 
 Supersedes the part depth of the [Services view](./2026-11-28-explorer-services-view.md) (a part's rows at the part's
 own depth, and fold row names in `--vp-c-text-1`) and the plain row depth of
-[Services by resource](./2026-12-14-explorer-services-by-resource.md). Their other rules stand.
+[Services by resource](./2026-12-14-explorer-services-by-resource.md), the module row's text color and fixed 14px in
+[sans package and module ids](./2026-12-05-explorer-sans-package-and-module-ids.md), and the fixed 14px fold row
+names and the part depth of the [Framework view](./2026-11-30-explorer-framework-view.md). Their other rules stand.
 
 ## Context
 

@@ -2357,6 +2357,10 @@ test.describe('explorer preview Framework view', () => {
     await expect(group('Resources').getByRole('link', { name: 'CfnResource (L1 construct)', exact: true })).toBeVisible();
     await expect(group('App structure').locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${'4'}\\b`));
     await expect(group('App structure').getByRole('list', { name: 'App structure' })).toBeVisible();
+    // A group's rows start one indent right of its heading's text.
+    const groupText = (await group('App structure').locator('.api-sidebar-part-name').boundingBox())!;
+    const firstTag = (await group('App structure').locator('.api-sidebar-level').first().boundingBox())!;
+    expect(firstTag.x - groupText.x).toBeCloseTo(14, 0);
     // A group of only constructs counts constructs; a group that holds a type counts types.
     await expect(group('App structure').locator('.api-sidebar-part-title').getByRole('button')).toHaveAccessibleName(
       /^App structure, 4 constructs$/,
