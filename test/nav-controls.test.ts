@@ -56,7 +56,11 @@ describe('navbar layout', () => {
       ['.VPNavBar:not(.has-sidebar) .content', '.VPNavBar.has-sidebar .content'],
     ];
     for (const [ours, theirs] of PAIRS) {
-      const stockDecls = blocks(stockRules, theirs);
+      // The copied lane reads `100vw` for its width from 1440px, set in its own rule, so the stock `100%` width is
+      // not copied.
+      const stockDecls = blocks(stockRules, theirs).map((decls) =>
+        decls.filter((d) => !d.startsWith('width: calc((100% - (var(--vp-layout-max-width)')),
+      );
       expect(stockDecls.length).toBeGreaterThan(0);
       expect(blocks(rules, ours)).toEqual(stockDecls);
       expect(tiers(rules, ours)).toEqual(tiers(stockRules, theirs));
