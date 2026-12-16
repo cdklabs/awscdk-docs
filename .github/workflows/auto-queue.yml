@@ -13,7 +13,7 @@ on:
 jobs:
   enableAutoQueue:
     name: "Set AutoQueue on PR #${{ github.event.number }}"
-    runs-on: ubuntu-latest
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       pull-requests: write
       contents: write

@@ -7,7 +7,7 @@ on:
   workflow_dispatch: {}
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: write
       pull-requests: write
@@ -70,7 +70,7 @@ jobs:
           body-path: /tmp/pr-body.md
           labels: auto-approve
   sync-modules:
-    runs-on: ubuntu-latest
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: write
       pull-requests: write
@@ -126,7 +126,7 @@ jobs:
     needs:
       - check
       - sync-modules
-    runs-on: ubuntu-latest
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       issues: write
     env:

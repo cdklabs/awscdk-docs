@@ -9,7 +9,7 @@ on:
       - completed
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       actions: read
     outputs:
@@ -24,7 +24,7 @@ jobs:
         run: echo "has_patch=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=repo.patch" --jq '.total_count > 0')" >> $GITHUB_OUTPUT
   self-mutation:
     needs: check
-    runs-on: ubuntu-latest
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       actions: read
     environment: automation

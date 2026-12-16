@@ -12,13 +12,13 @@ const PROJEN_GITHUB_TOKEN = github.GithubCredentials.fromPersonalAccessToken({
 });
 
 // Self-hosted CodeBuild GitHub Actions runner label. The run_id/run_attempt suffix makes each job claim its own
-// ephemeral runner instance. Used by the deploy build job and the PR docs gates (build, docs-e2e, docs-a11y,
-// docs-lighthouse) so they all run on CodeBuild instead of the GitHub-hosted ubuntu image.
+// ephemeral runner instance. Used by the deploy build job and the PR docs gates (docs-build, docs-e2e,
+// docs-a11y, docs-lighthouse) so they all run on CodeBuild instead of the GitHub-hosted ubuntu image.
 const CODEBUILD_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}';
 
 // Runner label for the separate CodeBuild project on ARM Lambda MicroVM compute. It starts faster than EC2 and
-// spares GitHub-hosted capacity, so small jobs run on it.
+// spares GitHub-hosted capacity, so every job that fits runs on it.
 const CODEBUILD_MICROVM_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}';
 
@@ -78,6 +78,8 @@ const project = new CdkTypeScriptProject({
 
   githubOptions: {
     projenCredentials: PROJEN_GITHUB_TOKEN,
+    // projen's own workflows (build, self-mutation, release, upgrades, PR lint, auto-approve, auto-queue).
+    workflowRunsOn: [CODEBUILD_MICROVM_RUNNER],
     pullRequestLintOptions: {
       contributorStatement:
         'By submitting this pull request, I confirm that my contribution is made under the terms of the Apache 2.0 license.',
@@ -794,6 +796,9 @@ new S3DocsPublishing(project, {
   // emitter's own path constant, so the reader cannot drift from the writer.
   versionsJsonPath: `${SITE_BASE.replace(/^\//, '')}${VERSIONS_JSON_PATH}`,
 });
+// The publish job assumes AWS roles through GitHub OIDC. It stays on the GitHub-hosted runner until the roles'
+// trust policies are confirmed to accept a self-hosted runner.
+combined.file!.addOverride(`jobs.release_docs_${DOCS_STREAM}.runs-on`, 'ubuntu-latest');
 
 // Automated CDK version tracking: daily refresh of everything this repo pins or displays. One run resolves the
 // released versions, applies whatever moved (the aws-cdk-lib pin, the alpha pin, the committed version snapshot),
@@ -806,7 +811,7 @@ versionCheck.on({
 });
 
 versionCheck.addJob('check', {
-  runsOn: ['ubuntu-latest'],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.WRITE,
     pullRequests: github.workflows.JobPermission.WRITE,
@@ -898,7 +903,7 @@ versionCheck.addJob('check', {
 // A separate job with its own branch and no auto-approve label: a list change adds or deletes a whole module's
 // pages, so a human merges it, unlike the mechanical version bump above.
 versionCheck.addJob('sync-modules', {
-  runsOn: ['ubuntu-latest'],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.WRITE,
     pullRequests: github.workflows.JobPermission.WRITE,
@@ -969,7 +974,7 @@ versionCheck.addJob('sync-modules', {
 
 versionCheck.addJob('alert-on-failure', {
   needs: ['check', 'sync-modules'],
-  runsOn: ['ubuntu-latest'],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   if: '${{ failure() }}',
   permissions: {
     issues: github.workflows.JobPermission.WRITE,
@@ -1002,15 +1007,18 @@ versionCheck.addJob('alert-on-failure', {
 const buildWorkflowFile = project.tryFindObjectFile('.github/workflows/build.yml');
 buildWorkflowFile?.addDeletionOverride('jobs.build.steps.0.with.repository');
 buildWorkflowFile?.addDeletionOverride('jobs.build.steps.0.with.ref');
+// TEMPORARY probe, removed before review: tools the from-main jobs call on the MicroVM image.
+project.buildWorkflow!.addPostBuildSteps({
+  name: 'Probe tools (temporary)',
+  if: 'always()',
+  run: 'uname -m; id -u; for t in gh jq git getfacl setfacl unzip aws zip; do printf "%s: " "$t"; command -v "$t" || echo MISSING; done; gh --version | head -1; jq --version; git --version',
+});
 
-// Run the build check on the self-hosted CodeBuild runner, matching the docs gates. projen's BuildWorkflow has
-// no per-job runsOn option, so override the generated job. The self-mutation push-back job is left on
-// ubuntu-latest: it only runs on same-repo (non-fork) PRs and does no heavy work.
-buildWorkflowFile?.addOverride('jobs.build.runs-on', CODEBUILD_RUNNER);
-
-// dependency-review comes from the cdklabs project type, which has no runsOn option for it.
+// dependency-review and retry-automerge come from the cdklabs project type, which pins their runner.
 project.tryFindObjectFile('.github/workflows/dependency-review.yml')
   ?.addOverride('jobs.dependency-review.runs-on', CODEBUILD_MICROVM_RUNNER);
+project.tryFindObjectFile('.github/workflows/retry-automerge.yml')
+  ?.addOverride('jobs.retry-automerge.runs-on', CODEBUILD_MICROVM_RUNNER);
 
 // The package is ESM. `type: module` makes Node read every .js in the tree as a module, and NodeNext is the
 // resolution mode that matches it, so relative imports carry the extension the emitted file will have.

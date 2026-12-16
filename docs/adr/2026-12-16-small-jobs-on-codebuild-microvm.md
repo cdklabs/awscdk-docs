@@ -24,9 +24,21 @@ the documented runner label overrides cover EC2 and Lambda compute only
 ([label overrides](https://docs.aws.amazon.com/codebuild/latest/userguide/sample-github-action-runners-update-labels.html)).
 The job label is a constant in `.projenrc.ts`, `CODEBUILD_MICROVM_RUNNER`, with no overrides.
 
+Every CI job runs on the MicroVM runner except the ones listed below. projen's own workflows (build,
+self-mutation, release, dependency upgrades, pull request lint, auto-approve, auto-queue) take it from
+`githubOptions.workflowRunsOn`. The jobs `.projenrc.ts` defines name it in `runsOn`, and jobs whose project type
+pins a runner get it by override. These stay where they are:
+
+- **The site build** (`build-docs` in `docs-build` and `deploy-and-release`) stays on EC2: it needs far more memory
+  than MicroVM offers.
+- **The browser gates** (`docs-e2e`, `docs-a11y`, `docs-lighthouse`) stay on EC2. They install Chromium's system
+  dependencies with Playwright's `--with-deps`, which supports Debian and Ubuntu, and the MicroVM images run Amazon
+  Linux.
+- **The S3 publish job** stays on the GitHub-hosted runner. It assumes AWS roles through GitHub OIDC, and it moves
+  only once the roles' trust policies are confirmed to accept a self-hosted runner.
+
 A job fits when it has no x86-only binary or action, no `container:` or `services:` block, and its memory stays
-within the runner's size. Jobs that need Docker stay where they are until the project enables privileged mode. The
-site build stays on EC2: it needs far more memory than MicroVM offers.
+within the runner's size. Jobs that need Docker stay where they are until the project enables privileged mode.
 
 Jobs whose only triggers run the workflow from `main` (`pull_request_target`, `workflow_run`, `schedule`, `push`,
 `workflow_dispatch`) move only after a pull request job has proven the MicroVM runner works, because a pull request
@@ -48,7 +60,12 @@ The MicroVM project follows the trust model of the EC2 runner project
 - **Privileged mode.** The project runs without it. Privileged mode is a project setting, so enabling it for a
   Docker job would apply to fork pull request builds too; that means revisiting this trust model.
 - **Credentials.** Jobs ask only for the GitHub token permissions they need. The project carries no secrets, and its
-  service role carries only what the build needs to run and write its logs.
+  service role carries only what the build needs to run and write its logs. Jobs that use a secret (the projen
+  token for upgrade, version-check and self-mutation pull requests) receive it from GitHub for that job only, as
+  on a GitHub-hosted runner. None of these jobs runs code from a fork.
+- **`pull_request_target` jobs** (auto-approve, auto-queue, pull request lint) run the base branch's workflow with a
+  write token. They never check out or run the pull request's code, so a fork cannot run its own code with that
+  token on this project.
 
 ## Consequences
 

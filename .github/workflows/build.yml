@@ -7,7 +7,7 @@ on:
   merge_group: {}
 jobs:
   build:
-    runs-on: codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: write
     outputs:
@@ -26,6 +26,9 @@ jobs:
         run: npm install
       - name: build
         run: npx projen build
+      - name: Probe tools (temporary)
+        if: always()
+        run: 'uname -m; id -u; for t in gh jq git getfacl setfacl unzip aws zip; do printf "%s: " "$t"; command -v "$t" || echo MISSING; done; gh --version | head -1; jq --version; git --version'
       - name: Find mutations
         id: self_mutation
         run: |-
