@@ -128,7 +128,10 @@ export interface ApiSidebarNode {
   readonly cloudFormationOnly?: boolean;
   /** Chunk files needed to materialize a package-view entry. */
   readonly chunks?: readonly string[];
-  /** Name of the file holding every chunk's items, keyed by chunk file name. Present on the served skeleton root only. */
+  /**
+   * Name of the file holding every chunk's items, keyed by chunk file name.
+   * Present on the served skeleton root only.
+   */
   readonly allChunks?: string;
   /** Page-id stems (`<docId>[.<submodule>]`) whose pages this section owns. Section nodes only. */
   readonly modules?: readonly string[];
@@ -1728,7 +1731,10 @@ export function unloadedOwnChunkForKey(tree: readonly ApiSidebarNode[], key: str
 
 const sidebarCache = new Map<string, Promise<unknown>>();
 
-/** Fetch a sidebar asset (skeleton, chunk or the combined chunks file), memoized by `key`; a failed fetch is evicted so it can retry. */
+/**
+ * Fetch a sidebar asset (skeleton, chunk or the combined chunks file), memoized by `key`;
+ * a failed fetch is evicted so it can retry.
+ */
 export function loadApiSidebar<T = ApiSidebarNode[]>(url: string, key: string): Promise<T> {
   let promise = sidebarCache.get(key) as Promise<T> | undefined;
   if (!promise) {

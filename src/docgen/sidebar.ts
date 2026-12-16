@@ -75,7 +75,10 @@ export interface SidebarItem {
   readonly packageModules?: PackageSidebarModuleData;
   /** Chunk files needed to materialize a package-view entry. */
   readonly chunks?: readonly string[];
-  /** Name of the file holding every chunk's items, keyed by chunk file name. Present on the served skeleton root only. */
+  /**
+   * Name of the file holding every chunk's items, keyed by chunk file name.
+   * Present on the served skeleton root only.
+   */
   readonly allChunks?: string;
   /** Page-id stems (`<docId>[.<submodule>]`) whose type and overview pages live under this section. Sections only. */
   readonly modules?: readonly string[];
