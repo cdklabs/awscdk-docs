@@ -108,9 +108,9 @@ for (const [label, viewport, textTop] of [
           await input.fill(query);
           await expect(status).toContainText(/^[1-9]\d* match/, { timeout: 20_000 });
           if (view === 'services' && query === 'queue') await expect(hidden).toBeVisible({ timeout: 20_000 });
+          await expect(status).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
           // The second query pins a status line with no buttons, the line the 24px minimum changes.
           if (query === queries[1]) await expect(status.getByRole('button')).toHaveCount(0);
-          await expect(status).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
           // A line of one row is 24px, so the list is 28px lower. Below 960px a line whose buttons wrap is taller.
           const height = (await status.boundingBox())!.height;
           if (label === 'desktop') expect(height, 'the status line is one 24px row').toBe(24);
