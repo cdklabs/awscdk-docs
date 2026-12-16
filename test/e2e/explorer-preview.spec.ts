@@ -3415,7 +3415,7 @@ test.describe('explorer preview Framework view', () => {
     // Switching to the Services view with the filter still active loads what that list needs: the SNS row appears.
     await rail(page).getByRole('button', { name: 'Services' }).click();
     const services = page.getByRole('navigation', { name: 'Services' });
-    await expect(services.getByRole('button', { name: /^Topic, \d+ matches$/ })).toBeVisible();
+    await expect(services.locator('[id="api-sidebar-row-button-SNS-Constructs-Topic"]')).toBeVisible();
     expect(chunkRequests.slice(beforeFilter).some((name) => !isFramework(name)), 'the Services view filter fetched the service chunks').toBe(true);
   });
 

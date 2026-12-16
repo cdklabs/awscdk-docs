@@ -246,6 +246,14 @@ test.describe('filter results in the Services view', () => {
     await expect(part(amplify, 'Constructs').getByRole('button', { name: /^Constructs, \d+ matches$/ })).toBeVisible();
   });
 
+  test('a kind group name holds no mark, whatever the filter text', async ({ page }) => {
+    await open(page, QUEUE_PAGE, HELPER_TYPES);
+    await filter(page).fill('ts');
+    const structs = list(page).locator('[data-kind-group] > .api-sidebar-group').filter({ hasText: /^Structs/ }).first();
+    await expect(structs).toBeVisible();
+    await expect(structs.locator('mark')).toHaveCount(0);
+  });
+
   test('a fold row with more than 12 matches starts closed, one with fewer starts open, and the reader can flip both', async ({ page }) => {
     await open(page, QUEUE_PAGE, HELPER_TYPES);
     await filter(page).fill('s3');

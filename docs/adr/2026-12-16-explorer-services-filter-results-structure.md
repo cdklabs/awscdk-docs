@@ -4,8 +4,8 @@
 
 Accepted
 
-Supersedes the flat result lists of the Services view's filter: the [Services view](./2026-11-28-explorer-services-view.md)
-and [Services by resource](./2026-12-14-explorer-services-by-resource.md) kept one flat list of rows under each result
+Supersedes the flat result lists of the Services view's filter: the [Services view](./2026-11-28-explorer-services-view.md),
+the ranked results of the [filter settings](./2026-12-04-explorer-filter-settings.md) for Services rows, and [Services by resource](./2026-12-14-explorer-services-by-resource.md) kept one flat list of rows under each result
 service. The Framework and Packages results stay flat.
 
 ## Context
@@ -29,7 +29,9 @@ resource, and every row had 28px of extra left margin.
   and fold row read as matches to assistive technology; a kind group reads as types, since every row in it is a type.
 - **Names.** A row shows the list's name. A row that matches only through its owner (`cfnapp` for
   `CfnApp.AccessLogS3ConfigProperty`) shows its qualified name, so the match is underlined.
-- **Margin.** The extra left margin of the filtered list applies to the Framework and Packages results only.
+- **Marks.** Kind group names are not underlined: the filter matches rows, not kind groups.
+- **Margin.** The extra left margin of the filtered list applies to every filtered list view but Services (Framework,
+  Packages and Related), whose result rows start where they start in the list.
 
 ## Consequences
 
