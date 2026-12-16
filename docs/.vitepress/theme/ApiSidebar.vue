@@ -723,8 +723,11 @@ function loadChunk(name: string, preloading = false): Promise<void> {
     else schedulePackageRebuild();
   }, (err) => {
     // Noted for every chunk, so a heading that waits for one (a Framework library, a package's own rows) can say
-    // so and offer a retry; the chunk is fetched again the next time it is needed either way.
-    if (!failedChunks.value.has(name)) failedChunks.value = new Set([...failedChunks.value, name]);
+    // so and offer a retry; the chunk is fetched again the next time it is needed either way. A fetch that fails
+    // after the rows came from the file with every chunk notes nothing.
+    if (!chunkItems.has(name) && !failedChunks.value.has(name)) {
+      failedChunks.value = new Set([...failedChunks.value, name]);
+    }
     throw err;
   });
 }

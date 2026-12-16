@@ -173,6 +173,10 @@ const loadedNote = ref("");
 watch(
   libraryState,
   (state) => {
+    // Rows that land while focus is on Try again take the button away; focus goes to the heading's fold button.
+    if (state !== "failed" && retryEl.value && retryEl.value === document.activeElement) {
+      nextTick(() => headingControl()?.focus());
+    }
     if (state !== "loaded") loadedNote.value = "";
     if (state === "loading" || !retrying.value) return;
     retrying.value = false;

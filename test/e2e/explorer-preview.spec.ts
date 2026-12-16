@@ -4181,6 +4181,36 @@ test.describe('explorer preview Packages view', () => {
     await expect(list(page).getByRole('list', { name: `@aws-cdk/aws-codestar-alpha, ${listed} matches` })).toBeVisible();
   });
 
+  test('a package heading whose rows come from the file while its Try again has focus moves focus to the heading', async ({
+    page,
+  }) => {
+    // A filter asks for the file with every chunk, which is held; the filter is cleared, and the heading's own fetch
+    // of the aws-cdk-lib chunk fails, so it offers Try again. The file then brings the rows and the button goes.
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    let fileRequests = 0;
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
+      fileRequests += 1;
+      await hold;
+      await route.continue();
+    });
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const filterBox = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
+    await filterBox.fill('sns');
+    await expect.poll(() => fileRequests).toBe(1);
+    await filterBox.fill('');
+    await scrollSidebarToTop(page);
+    const lib = pkg(page, 'aws-cdk-lib');
+    const retry = lib.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await retry.focus();
+    release();
+    await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await expect(lib.locator('.api-sidebar-package-title > .api-sidebar-heading-toggle')).toBeFocused();
+  });
+
   test('the stored Packages view survives a reload', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on' });
     await rail(page).getByRole('button', { name: 'Packages' }).click();
