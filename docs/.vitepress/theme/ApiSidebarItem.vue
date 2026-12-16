@@ -178,6 +178,10 @@ const loadedNote = ref("");
 watch(
   libraryState,
   (state) => {
+    // Rows that land while focus is on Try again take the button away; focus goes to the heading's fold button.
+    if (state !== "failed" && retryEl.value && retryEl.value === document.activeElement) {
+      nextTick(() => headingControl()?.focus());
+    }
     if (state !== "loaded") loadedNote.value = "";
     if (state === "loading" || !retrying.value) return;
     retrying.value = false;
@@ -208,6 +212,15 @@ const rowStatusId = computed(() => `api-sidebar-row-status-${key.value.replace(/
 // The retry describes itself by the row's button, which names the row, so several retries never read alike.
 const rowButtonId = computed(() => `api-sidebar-row-button-${key.value.replace(/[^\w-]+/g, "-")}`);
 watch([() => isUnloadedChunk(props.node), rowChunkFailed, () => ctx.filtering.value], ([unloaded, failed, on]) => {
+  // Rows that land, or a failure that clears, while focus is on the row's line (its Try again) take that line away,
+  // so focus goes to the row's button instead of falling to the page.
+  if ((!unloaded || !failed) && document.getElementById(rowStatusId.value)?.contains(document.activeElement)) {
+    rowRefocusing = true;
+    nextTick(() => {
+      headingEl.value?.focus({ preventScroll: true });
+      rowRefocusing = false;
+    });
+  }
   if (!unloaded || failed || !on) rowFetching.value = false;
   if ((!unloaded || !on) && rowAsked.value) {
     // The rows came, or the filter ended. A landing is confirmed as the library heading's is (`List loaded.`)
@@ -226,8 +239,8 @@ watch(rowLine, (line) => {
 // Whether the root's live line holds this row's `List loaded.`. Once focus leaves the row, the row stops speaking:
 // whatever it wrote to the root's line (`Loading…`, the failure, `List loaded.`) is cleared, so browse mode does not
 // read it later at the top of the sidebar as current news, and a fetch still in flight ends quietly (the row's own
-// line shows the outcome). The retry's click moves focus to the row's button through a moment with no focus; that
-// moment is not a leave.
+// line shows the outcome). The retry's click, and rows or a cleared failure that take the retry away, move focus to the
+// row's button through a moment with no focus; that moment is not a leave.
 const rowLoadedNote = ref(false);
 let rowRefocusing = false;
 function onRowFocusOut(event: FocusEvent) {
@@ -506,6 +519,10 @@ function retryModule() {
   nextTick(() => headingEl.value?.focus());
 }
 watch(moduleFailed, (failed) => {
+  // Rows that land while focus is on Try again take the button away; focus goes to the row's button.
+  if (!failed && moduleRetryEl.value && moduleRetryEl.value === document.activeElement) {
+    nextTick(() => headingEl.value?.focus({ preventScroll: true }));
+  }
   if (!moduleRetrying.value) return;
   if (failed) nextTick(() => moduleRetryEl.value?.focus({ preventScroll: true }));
 });

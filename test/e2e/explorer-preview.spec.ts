@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFN_QUEUE_PAGE, chunkBase, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
+import { CFN_QUEUE_PAGE, chunkBase, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, refuseCombinedChunks, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -3399,8 +3399,9 @@ test.describe('explorer preview Framework view', () => {
   }) => {
     const chunkRequests: string[] = [];
     page.on('request', (request) => {
-      const match = /\/api-sidebar\/chunks\/([^?]+)/.exec(request.url());
-      if (match) chunkRequests.push(match[1]);
+      // A chunk file, or the file holding every chunk, which a filter over the service chunks fetches.
+      const match = /\/api-sidebar\/chunks\/([^?]+)|\/api-sidebar\/(chunks\.[0-9a-f]{8}\.js)/.exec(request.url());
+      if (match) chunkRequests.push(match[1] ?? match[2]);
     });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
     await expect(foldRow(page, 'Core')).toBeVisible();
@@ -3850,6 +3851,7 @@ test.describe('explorer preview Packages view', () => {
 
   test('with the filter active, a module row whose chunk failed says so and offers a retry', async ({ page }) => {
     let fail = true;
+    await refuseCombinedChunks(page);
     await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (fail ? route.abort() : route.continue()));
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('sns');
@@ -3981,6 +3983,7 @@ test.describe('explorer preview Packages view', () => {
       // loading and failed again.
       let requests = 0;
       const held: Array<() => void> = [];
+      await refuseCombinedChunks(page);
       await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, async (route) => {
         requests += 1;
         if (requests > 1) await new Promise<void>((resolve) => held.push(resolve));
@@ -4004,6 +4007,7 @@ test.describe('explorer preview Packages view', () => {
   }
 
   test('with the preview off, a fold row retry keeps the sidebar own ring offset', async ({ page }) => {
+    await refuseCombinedChunks(page);
     await page.route(/\/api-sidebar\/chunks\/sns\./, (route) => route.abort());
     await open(page);
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('SNS');
@@ -4025,6 +4029,7 @@ test.describe('explorer preview Packages view', () => {
       test(`the package rows, open module and fold row lines keep their start, quiet ink and retry ring in ${mode} mode`, async ({
         page,
       }) => {
+        await refuseCombinedChunks(page);
         await page.route(/\/api-sidebar\/chunks\/(aws-cdk-lib|sns)\.[0-9a-f]{8}\.js$/, (route) => route.abort());
         await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
         await page.locator('.VPLocalNav button.menu').click();
@@ -4191,6 +4196,7 @@ test.describe('explorer preview Packages view', () => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
     // The CodeStar chunk holds the alpha package's own rows; keep it in flight while the filter runs.
+    await refuseCombinedChunks(page);
     await page.route(/\/api-sidebar\/chunks\/codestar\.[0-9a-f]{8}\.js$/, async (route) => {
       await hold;
       await route.continue();
@@ -4208,6 +4214,66 @@ test.describe('explorer preview Packages view', () => {
     const listed = await codestar.locator('.api-sidebar-link').count();
     await expect(title.locator('.api-sidebar-count')).toHaveText(new RegExp(`^${listed}\\b`));
     await expect(list(page).getByRole('list', { name: `@aws-cdk/aws-codestar-alpha, ${listed} matches` })).toBeVisible();
+  });
+
+  test('a package heading whose rows come from the file while its Try again has focus moves focus to the heading', async ({
+    page,
+  }) => {
+    // A filter asks for the file with every chunk, which is held; the filter is cleared, and the heading's own fetch
+    // of the aws-cdk-lib chunk fails, so it offers Try again. The file then brings the rows and the button goes.
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    let fileRequests = 0;
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
+      fileRequests += 1;
+      await hold;
+      await route.continue();
+    });
+    await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const filterBox = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
+    await filterBox.fill('sns');
+    await expect.poll(() => fileRequests).toBe(1);
+    await filterBox.fill('');
+    await scrollSidebarToTop(page);
+    const lib = pkg(page, 'aws-cdk-lib');
+    const retry = lib.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await retry.focus();
+    release();
+    await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await expect(lib.locator('.api-sidebar-package-title > .api-sidebar-heading-toggle')).toBeFocused();
+  });
+
+  test('an open module row whose rows come from the file while its Try again has focus moves focus to the row', async ({
+    page,
+  }) => {
+    // As for the heading above: a held filter asks for the file, the filter is cleared, and the row's own fetch fails.
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    let fileRequests = 0;
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
+      fileRequests += 1;
+      await hold;
+      await route.continue();
+    });
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const filterBox = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
+    await filterBox.fill('sns');
+    await expect.poll(() => fileRequests).toBe(1);
+    await filterBox.fill('');
+    const sns = moduleRow(page, 'aws_sns');
+    await sns.click();
+    const item = moduleItem(page, 'aws_sns');
+    const retry = item.locator(':scope > .api-sidebar-status').getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await retry.focus();
+    release();
+    await expect(item.getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await expect(sns).toBeFocused();
   });
 
   test('the stored Packages view survives a reload', async ({ page }) => {

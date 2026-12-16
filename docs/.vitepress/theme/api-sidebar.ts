@@ -3,10 +3,11 @@
  *
  * The generated Service -> Resource -> Kind tree (one leaf per documented type,
  * ~21.9k entries) is emitted once by docgen as static assets under
- * `docs/public/api-sidebar/` — a skeleton of section nodes plus one chunk per
- * section — rather than inlined into every API page. The `ApiSidebar`
- * component fetches the skeleton once per session and a chunk when its section
- * is needed, and renders native `<a>` links, preserving SPA navigation,
+ * `docs/public/api-sidebar/` — a skeleton of section nodes, one chunk per
+ * section, and `chunks.<hash>.js` with every chunk's items — rather than inlined
+ * into every API page. The `ApiSidebar` component fetches the skeleton once per
+ * session, a chunk when its section is needed and, for the filter, the file with
+ * every chunk in one request, and renders native `<a>` links, preserving SPA navigation,
  * active-state, the mobile drawer, and theming.
  *
  * Framework-free (no Vue, no DOM, no fetch at import time) so these helpers can
@@ -128,6 +129,11 @@ export interface ApiSidebarNode {
   readonly cloudFormationOnly?: boolean;
   /** Chunk files needed to materialize a package-view entry. */
   readonly chunks?: readonly string[];
+  /**
+   * Name of the file holding every chunk's items, keyed by chunk file name.
+   * Present on the first root of the served skeleton only.
+   */
+  readonly allChunks?: string;
   /** Page-id stems (`<docId>[.<submodule>]`) whose pages this section owns. Section nodes only. */
   readonly modules?: readonly string[];
   /** Name of the chunk file holding this section's items, which the served skeleton omits. */
@@ -444,6 +450,20 @@ export function chunkForPath(
   };
   visit(nodes);
   return best?.chunk;
+}
+
+/** The tree with the items of several sections in place, in one pass; untouched nodes keep their identity. */
+export function withChunks(
+  nodes: readonly ApiSidebarNode[],
+  items: ReadonlyMap<string, ApiSidebarNode[]>,
+): ApiSidebarNode[] {
+  return nodes.map((node) => {
+    const own = node.chunk === undefined ? undefined : items.get(node.chunk);
+    if (own) return { ...node, items: own };
+    if (!node.items) return node;
+    const next = withChunks(node.items, items);
+    return next.some((n, i) => n !== node.items![i]) ? { ...node, items: next } : node;
+  });
 }
 
 /** The tree with one section's items in place; untouched nodes keep their identity. */
@@ -965,7 +985,8 @@ function closedServiceNode(service: ApiSidebarNode): ApiSidebarNode {
 }
 
 // The derived rows of a loaded service, by the service node. `withChunk` keeps every untouched node's identity,
-// so when one more chunk lands only that service is rebuilt; the filter streams hundreds of chunks in at once.
+// so when one more chunk lands only that service is rebuilt; the filter merges every chunk at once (`withChunks`), or
+// streams them in one by one on the per-chunk fallback.
 const serviceViewNodes = new WeakMap<ApiSidebarNode, ApiSidebarNode>();
 
 function serviceViewNode(service: ApiSidebarNode): ApiSidebarNode {
@@ -1202,7 +1223,8 @@ export function frameworkViewTree(
   flat = false,
 ): ApiSidebarNode[] {
   // `withChunk` keeps every untouched node's identity, so the Framework section node changes only when one of its
-  // own chunks lands: the tree is rebuilt then, and not for the hundreds of service chunks the filter streams in.
+  // own chunks lands: the tree is rebuilt then, and not for the service chunks the filter merges in (all at once, or
+  // one by one on the per-chunk fallback).
   const section = nodes.find((node) => node.section && node.text === FRAMEWORK_SECTION);
   if (!section) return [];
   let cached = frameworkViewTrees.get(section);
@@ -1710,18 +1732,21 @@ export function unloadedOwnChunkForKey(tree: readonly ApiSidebarNode[], key: str
 // Fetch memoization (client-only; never invoked from tests)
 // ---------------------------------------------------------------------------
 
-const sidebarCache = new Map<string, Promise<ApiSidebarNode[]>>();
+const sidebarCache = new Map<string, Promise<unknown>>();
 
-/** Fetch a sidebar asset (skeleton or chunk), memoized by `key`; a failed fetch is evicted so it can retry. */
-export function loadApiSidebar(url: string, key: string): Promise<ApiSidebarNode[]> {
-  let promise = sidebarCache.get(key);
+/**
+ * Fetch a sidebar asset (skeleton, chunk or the combined chunks file), memoized by `key`;
+ * a failed fetch is evicted so it can retry.
+ */
+export function loadApiSidebar<T = ApiSidebarNode[]>(url: string, key: string): Promise<T> {
+  let promise = sidebarCache.get(key) as Promise<T> | undefined;
   if (!promise) {
     promise = fetch(url)
       .then((res) => {
         if (!res.ok) {
           throw new Error(`api sidebar fetch failed: ${res.status}`);
         }
-        return res.json() as Promise<ApiSidebarNode[]>;
+        return res.json() as Promise<T>;
       })
       .catch((err) => {
         sidebarCache.delete(key);
