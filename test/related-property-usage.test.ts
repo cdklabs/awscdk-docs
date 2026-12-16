@@ -170,6 +170,22 @@ describe('Used as property in, in the related types of a page', () => {
     expect(related!.usedAsProperty).toEqual([{ text: 'Defaults', link: `/docs/${SAME}` }]);
   });
 
+  test('a static of the interface of a class does not hide a property of the class itself', () => {
+    const OWNER = `${LIB}.aws_sqs.Defaults`;
+    const IFACE = `${LIB}.IDuration`;
+    const base = context([OWNER]);
+    const related = relatedTypes(TARGET, {
+      ...base,
+      index: indexOf([klass(TARGET), { ...struct(IFACE), datatype: undefined }, struct(OWNER)]),
+      usage: {
+        ...base.usage,
+        obtainableFrom: new Map([[IFACE, [{ ownerFqn: OWNER, memberName: 'DEFAULT', kind: 'property' as const, static: true }]]]),
+      },
+    });
+    expect(related!.works!.flatMap((service) => service.items.map((item) => item.text))).toEqual(['Defaults']);
+    expect(related!.usedAsProperty).toEqual([{ text: 'Defaults', link: `/docs/${OWNER}` }]);
+  });
+
   test('more types than the limit give their count by filter fact instead of rows', () => {
     const holders = Array.from({ length: EXTENDED_BY_LIMIT + 1 }, (_, i) => `${LIB}.aws_s3.Cfn${i}.TagProperty`);
     const levels = Object.fromEntries(holders.map((fqn): [string, RelatedFacts] => [fqn, { section: 'S3', level: 'L1' }]));

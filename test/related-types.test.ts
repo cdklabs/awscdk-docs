@@ -270,6 +270,7 @@ describe('related types of a page', () => {
     const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(relatedDir, '..'), 'sidebar'), 'utf-8'));
     const files = readdirSync(relatedDir);
     expect(files.length).toBeLessThanOrEqual(RELATED_FILES);
+    expect(files).toContain(`${relatedFileOf(`${SQS}.Queue`)}.json`);
     for (const file of files) {
       for (const id of Object.keys(JSON.parse(readFileSync(join(relatedDir, file), 'utf-8')))) {
         expect(file).toBe(`${relatedFileOf(id)}.json`);
