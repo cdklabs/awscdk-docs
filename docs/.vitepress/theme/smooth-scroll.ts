@@ -12,8 +12,10 @@
 /** One duration for every scroll-motion affordance in the theme. */
 export const SCROLL_DURATION_MS = 300;
 
-/** Input that means the reader is scrolling: wheel, touch or scrollbar press, scroll keys. */
+/** Input on the scroller or inside it that means the reader takes over: a wheel, a pointer press, a scroll key. */
 const READER_SCROLL_EVENTS = ['wheel', 'pointerdown', 'keydown'] as const;
+/** Keys that scroll or move focus. Others, such as Shift, Escape or Enter, leave the animation running. */
+const READER_SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Tab']);
 
 // Browser globals typed structurally so this module also compiles (and
 // unit-tests) under the node tsconfig, which loads no DOM lib.
@@ -43,7 +45,7 @@ export function prefersReducedMotion(): boolean {
  *
  * `el` is anything with a settable `scrollTop`: the sidebar's inner scroller, or
  * `document.documentElement` for the window. The animation stops at the reader's
- * first own scroll input on `el`, so it never undoes their scroll.
+ * first own scroll input on or inside `el`, so it never undoes their scroll.
  */
 export function animateScrollTop(
   el: { scrollTop: number; addEventListener?: EventTarget['addEventListener'] },
@@ -60,7 +62,13 @@ export function animateScrollTop(
   }
   const readerScroll = new AbortController();
   for (const type of READER_SCROLL_EVENTS) {
-    el.addEventListener?.(type, () => readerScroll.abort(), { passive: true, signal: readerScroll.signal });
+    el.addEventListener?.(
+      type,
+      (event) => {
+        if (type !== 'keydown' || READER_SCROLL_KEYS.has((event as { key?: string }).key ?? '')) readerScroll.abort();
+      },
+      { passive: true, signal: readerScroll.signal },
+    );
   }
   const start = performance.now();
   const step = (now: number): void => {

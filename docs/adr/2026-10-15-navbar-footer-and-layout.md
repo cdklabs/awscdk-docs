@@ -354,9 +354,13 @@ knob and (in Blink) scales duration with distance — a jump across the full API
 index settled in ~1,500ms, five times the ~0.1–1s responsiveness budget. Under
 `prefers-reduced-motion: reduce` the helper sets the position immediately (WCAG
 2.3.3: reduced motion means no animation, not no scrolling). The animation stops
-at the reader's first own scroll input on the element it drives (`wheel`,
-`pointerdown` for touch, mouse and a scrollbar press, `keydown`), so a frame
-never undoes a scroll the reader made while it ran.
+at the reader's first own input on or inside the element it drives, so a frame
+never undoes a scroll the reader made while it ran: a `wheel`, a `pointerdown`
+(touch, mouse, a scrollbar press, a click on a row), or a `keydown` of a key that
+scrolls or moves focus (arrows up and down, Page Up, Page Down, Home, End, Space,
+Tab). Other keys, such as Shift, Escape or Enter, leave it running. For Back to
+top the element is the whole document, so a click or such a key anywhere on the
+page stops it partway, with focus already on the top heading.
 
 Two affordances use it:
 
