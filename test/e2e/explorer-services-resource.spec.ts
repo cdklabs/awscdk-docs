@@ -253,6 +253,7 @@ test('every level of an open service is 14px, and the rows under a part heading 
   const sub = 'rgb(66, 70, 80)';
   const levels: [ReturnType<Page['locator']>, string, string][] = [
     [service(page, 'S3').locator(':scope > .api-sidebar-group > .api-sidebar-text'), '600', 'rgb(15, 20, 26)'],
+    [service(page, 'S3').locator(':scope > .api-sidebar-group > .api-sidebar-count'), '400', sub],
     [constructs.locator('.api-sidebar-part-title'), '600', sub],
     [constructs.locator('.api-sidebar-part-title .api-sidebar-count'), '400', sub],
     [bucket.locator('.api-sidebar-text'), '500', sub],

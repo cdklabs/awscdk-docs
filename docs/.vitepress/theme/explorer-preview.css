@@ -762,9 +762,10 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   line-height: 20px;
 }
 
-/* Every row under a part, and its count, is in the rows' font size: a kind group is not smaller than the rows
-   around it. */
+/* Every row under a part, its count, and the service row's count are in the rows' font size: a kind group is not
+   smaller than the rows around it. */
 .list-view .api-sidebar-part .api-sidebar-count,
+.services-view .api-sidebar-count,
 .list-view .api-sidebar-item[data-kind-group] > .api-sidebar-group {
   font-size: var(--density-sidebar-font);
 }
