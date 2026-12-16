@@ -84,6 +84,23 @@ describe('types that have a property of a type', () => {
     expect(usage.get(FILTER)).toBeUndefined();
   });
 
+  test('a static is never a redeclaration, and one whose type is the type is left to Obtainable from', () => {
+    const BASE = `${LIB}.aws_s3.BucketBase`;
+    const BUCKET = `${LIB}.aws_s3.Bucket`;
+    const LIST = `${LIB}.aws_sqs.Defaults`;
+    const list = { collection: { kind: spec.CollectionKind.Array, elementtype: ref(ACCESS) } };
+    const types = [
+      klass(ACCESS),
+      klass(BASE, [prop('ALL', list, { static: true }), prop('DEFAULT', ref(ACCESS), { static: true })]),
+      // jsii marks a subclass static that hides a base static with `overrides`; it is a member of its own.
+      klass(BUCKET, [prop('ALL', list, { static: true, overrides: BASE })]),
+      klass(LIST, [prop('DEFAULT', ref(ACCESS), { static: true })]),
+    ];
+    const usage = buildUsageIndex(indexOf(types));
+    expect(usage.propertyIn.get(ACCESS)).toEqual([BUCKET, BASE]);
+    expect(usage.obtainableFrom.get(ACCESS)!.map((m) => m.ownerFqn)).toEqual([BASE, LIST]);
+  });
+
   test('an L1, its props and its own property types do not count for each other, and do for another L1', () => {
     const L1 = `${LIB}.aws_s3.CfnBucket`;
     const RULE_PROPERTY = `${L1}.RuleProperty`;
