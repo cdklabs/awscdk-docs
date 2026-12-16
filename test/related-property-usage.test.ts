@@ -156,6 +156,16 @@ describe('Used as property in, in the related types of a page', () => {
     expect(related!.usedAsPropertyCount).toBeUndefined();
   });
 
+  test('a name that repeats carries its namespace, and a name that does not carries none', () => {
+    const holders = [`${LIB}.aws_sqs.Options`, `${LIB}.aws_sns.Options`, `${LIB}.aws_s3.BucketProps`];
+    const related = relatedTypes(TARGET, context(holders));
+    expect(related!.usedAsProperty).toEqual([
+      { text: 'BucketProps', link: `/docs/${LIB}.aws_s3.BucketProps` },
+      { text: 'Options', link: `/docs/${LIB}.aws_sns.Options`, note: `${LIB}.aws_sns` },
+      { text: 'Options', link: `/docs/${LIB}.aws_sqs.Options`, note: `${LIB}.aws_sqs` },
+    ]);
+  });
+
   test('an owner whose static property gives the type is listed once, under its service if it is another', () => {
     const OTHER = `${LIB}.aws_sqs.Defaults`;
     const SAME = `${LIB}.Defaults`;
