@@ -27,8 +27,9 @@ resource, and every row had 28px of extra left margin.
   closed. The reader can open and close any of them for the filter session.
 - **Counts.** A service, part, fold row and kind group count the matching rows under it, at any depth. A service, part
   and fold row read as matches to assistive technology; a kind group reads as types, since every row in it is a type.
-- **Names.** A row shows the list's name. A row that matches only through its owner (`cfnapp` for
-  `CfnApp.AccessLogS3ConfigProperty`) shows its qualified name, so the match is underlined.
+- **Names.** A row shows the list's name, the short name of a type inside its resource. A word that matches only the
+  owner (`bucket` for `CfnBucket.CorsRuleProperty`) keeps the row, with nothing underlined in the short name, so
+  result rows never wrap on an owner prefix.
 - **Marks.** Kind group names are not underlined: the filter matches rows, not kind groups.
 - **Margin.** The extra left margin of the filtered list applies to every filtered list view but Services (Framework,
   Packages and Related), whose result rows start where they start in the list.

@@ -1905,26 +1905,13 @@ const OPEN_RESULT_ROWS = 12;
  * The parts of a service as the unfiltered list draws them, cut down to the rows in `rows`: a part, fold row or kind
  * group with no such row is left out, and each counts the rows under it. Rows keep the list's order and names.
  */
-function matchingParts(
-  items: readonly ApiSidebarNode[],
-  rows: ReadonlySet<ApiSidebarNode>,
-  nameWords: readonly string[],
-): ApiSidebarNode[] {
+function matchingParts(items: readonly ApiSidebarNode[], rows: ReadonlySet<ApiSidebarNode>): ApiSidebarNode[] {
   const kept: ApiSidebarNode[] = [];
   for (const node of items) {
     if (isLeaf(node)) {
-      if (!rows.has(node)) continue;
-      // A row matched only through its owner (`cfnapp` for `CfnApp.AccessLogS3ConfigProperty`) shows its qualified
-      // name, so the match has text to mark.
-      const label = node.label?.toLowerCase();
-      if (label !== undefined && !nameWords.every((word) => label.includes(word))) {
-        const { label: _label, ...qualified } = node;
-        kept.push(qualified);
-      } else {
-        kept.push(node);
-      }
+      if (rows.has(node)) kept.push(node);
     } else if (node.part || node.resourceFold || node.kindGroup) {
-      const inner = matchingParts(node.items ?? [], rows, nameWords);
+      const inner = matchingParts(node.items ?? [], rows);
       if (inner.length === 0) continue;
       const count = inner.reduce((sum, child) => sum + (isLeaf(child) ? 1 : child.count ?? 0), 0);
       // A fold's constructs stay ahead of its kind groups.
@@ -1983,7 +1970,6 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
   // Structural words name no Packages module; in Services `events` still names the Events service.
   const excluded = headings.some((node) => node.packageHeading) ? STRUCTURAL_WORDS : undefined;
   const named = groupWords(words, viewGroupNames, excluded);
-  const nameWords = words.filter((word) => !named.has(word));
   let shown = 0;
   let hidden = 0;
   const hiddenFacts = new Set<string>();
@@ -2026,15 +2012,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
       if (fold.items!.some((node) => node.part)) {
         // A service keeps the parts, fold rows and kind groups of the list around its matches.
         for (const row of group.rows) if (row.node.link) links.add(row.node.link);
-        // With group words only, a row can still match through its owner: it is marked by those words.
-        const groupNamed = [groupName(fold), ...(fold.subtext ? [fold.subtext] : [])].some((name) =>
-          namesGroup(name, named, excluded),
-        );
-        const items = matchingParts(
-          fold.items!,
-          new Set(group.rows.map((row) => row.node)),
-          nameWords.length > 0 || groupNamed ? nameWords : words,
-        );
+        const items = matchingParts(fold.items!, new Set(group.rows.map((row) => row.node)));
         return { ...fold, items, count: group.rows.length };
       }
       return { ...fold, items: show(inLevelOrder(group.rows)), count: group.rows.length };

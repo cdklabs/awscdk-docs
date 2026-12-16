@@ -31,7 +31,7 @@ interface ApiSidebarContext {
   filtering: Ref<boolean>;
   /** While a list view filters, the words its rows and groups mark (`<mark>`); empty otherwise. */
   markWords: Ref<string[]>;
-  /** Groups folded during the current filter session; empty outside it. */
+  /** Groups the reader folded or opened during the current filter session; empty outside it. */
   filterCollapsed: Ref<Set<string>>;
   /** Shared display language; label variants flip with it. */
   displayLang: Ref<string>;

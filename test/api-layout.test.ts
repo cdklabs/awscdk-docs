@@ -470,14 +470,13 @@ describe('API page layout', () => {
           expect(parts.every((part) => ['Constructs', 'Types'].includes(part))).toBe(true);
         });
 
-        test('a row matched only through its owner shows its qualified name, so the match is marked', () => {
+        test('a row matched only through its owner keeps the list name', () => {
           const tree = loadedTree();
           const list = servicesViewTree(tree);
           const owned = rows(list).find((row) => row.label !== undefined && row.text !== row.label)!;
           const owner = owned.text.slice(0, owned.text.indexOf('.')).toLowerCase();
           const shown = rows(rankedListView(list, owner, everything).nodes).find((row) => row.link === owned.link)!;
-          expect(shown.label).toBeUndefined();
-          expect(shown.text.toLowerCase()).toContain(owner);
+          expect(shown.label).toBe(owned.label);
         });
 
         test('Overview rows never match, and a deprecated match sorts after the others of its group', () => {
