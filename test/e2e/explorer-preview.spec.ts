@@ -1741,13 +1741,15 @@ test.describe('explorer preview Services view', () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
     expect(names).toContain('DeadLetterQueue');
     expect(names).not.toContain('QueueProps');
-    // The sub-headings and counts use the view's quieter ink; the service name keeps text-1.
+    // The sub-headings and counts use the view's quieter ink, the heading over the current page the accent; the
+    // service name keeps text-1.
     const sub = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--explorer-sub').trim());
     expect(sub).toBe('#424650');
-    await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(66, 70, 80)');
-    await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('font-size', '12px');
+    await expect(types.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(66, 70, 80)');
+    await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(0, 26, 153)');
+    await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('font-size', '14px');
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('padding-left', '14px');
-    // On the 28px row grid: 8px above, a 16px line, 4px below.
+    // On the 28px row grid: 4px above, a 20px line, 4px below.
     expect((await constructs.locator('.api-sidebar-part-title').boundingBox())!.height).toBeCloseTo(28, 1);
     await expect(serviceRow(page, 'SQS').locator('.api-sidebar-text')).toHaveCSS('color', 'rgb(15, 20, 26)');
     // Closing a service hides its rows. Opening another and reloading keeps it open: the choice is stored
@@ -3679,6 +3681,22 @@ test.describe('explorer preview Packages view', () => {
     await moduleRow(page, 'aws_sns').click();
     await expect(moduleRow(page, 'aws_sns')).toHaveAttribute('aria-expanded', 'false');
     await expect(item.getByRole('link', { name: 'Overview' })).toBeHidden();
+  });
+
+  test('the rows under a part heading start one indent right of its text', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const item = moduleItem(page, 'aws_sqs');
+    const x = async (el: ReturnType<Page['locator']>) => (await el.first().boundingBox())!.x;
+    const partName = (name: string) => item.locator(`.api-sidebar-part[data-part="${name}"] .api-sidebar-part-name`);
+    const constructs = item.locator('.api-sidebar-part[data-part="Constructs"] .api-sidebar-level');
+    await expect(constructs.first()).toBeVisible();
+    expect(await x(constructs)).toBeCloseTo((await x(partName('Constructs'))) + 14, 0);
+    const kind = item.locator('.api-sidebar-part[data-part="Types"] [data-kind-group] > .api-sidebar-group .api-sidebar-text');
+    expect(await x(kind)).toBeCloseTo((await x(partName('Types'))) + 14, 0);
+    const lib = pkg(page, 'aws-cdk-lib');
+    const modules = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Modules"]');
+    const moduleText = modules.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-text');
+    expect(await x(moduleText)).toBeCloseTo((await x(modules.locator('.api-sidebar-part-name'))) + 14, 0);
   });
 
   test('a package own rows load when their place comes into view', async ({ page }) => {

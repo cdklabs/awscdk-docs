@@ -63,7 +63,8 @@ head a group of their own, and a group keyed by resource type is headed by an L2
   filter with its flat result lists. The Framework view's module and constructs library lists stay flat.
 - **Type rows in a fold** start at the row's own left edge, as in the `Types` part; construct rows keep the level tag's
   28px. A plain row stays at the part's depth, so it draws no nesting guide of a fold, and its tag or name starts one
-  indent in, where the constructs inside a fold start.
+  indent in, where the constructs inside a fold start. *Superseded — see [one list size](./2026-12-16-explorer-one-list-size.md): a plain row sits at
+  the fold rows' depth, one level below the part, and still draws no nesting guide of a fold.*
 
 ## Consequences
 

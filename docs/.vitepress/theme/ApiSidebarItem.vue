@@ -10,6 +10,7 @@ import {
   isUnloadedChunk,
   linkRowCount,
   rootKeyOf,
+  treeHasLink,
   type ApiSidebarNode,
 } from "./api-sidebar";
 import { markWords } from "./explorer-filter-results";
@@ -318,6 +319,10 @@ function onHeadingToggle() {
 // A part that holds resource folds (the Services view's Constructs): the stylesheet starts its plain construct rows'
 // names at the indent of the constructs inside a fold, with no extra nesting guide.
 const besideFolds = computed(() => !!props.node.part && !!props.node.items?.some((child) => child.resourceFold));
+// A part whose rows hold the current page: the stylesheet draws its heading in the accent color.
+const partHoldsActive = computed(
+  () => !!props.node.part && treeHasLink(props.node.items ?? [], ctx.activePath.value, ctx.base.value),
+);
 // A part's count is part of its button's name, as a fold row's is: `Constructs, 40 constructs`.
 const partNoun = computed(() => {
   if (count.value === undefined) return undefined;
@@ -741,14 +746,15 @@ onBeforeUnmount(() => {
   <!-- A part of an open service in the Services view (Modules, Constructs,
        Types), or a group of Core in the Framework view: a sub-heading that is
        a fold button, over a list named by it.
-       Its rows sit at the part's own depth, under the service's row, so the
-       part adds a heading but no indent. -->
+       Its rows sit one level deeper than the part, so they start one indent
+       right of the heading's text. -->
   <li
     v-else-if="node.part"
     class="api-sidebar-item api-sidebar-part"
     :style="{ '--api-sidebar-depth': depth }"
     :data-part="node.text"
     :data-beside-folds="besideFolds ? '' : undefined"
+    :data-active-part="partHoldsActive ? '' : undefined"
   >
     <p class="api-sidebar-part-title">
       <button type="button" class="api-sidebar-heading-toggle" :aria-expanded="headingOpen" @click="onHeadingToggle">
@@ -766,7 +772,7 @@ onBeforeUnmount(() => {
         :key="child.text + (child.link || '')"
         :node="child"
         :parent-key="key"
-        :depth="depth"
+        :depth="depth + 1"
       />
     </ul>
   </li>

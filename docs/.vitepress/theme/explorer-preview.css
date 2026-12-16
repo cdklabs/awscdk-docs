@@ -585,8 +585,8 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 
-/* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service and fold row
-   names keep `--vp-c-text-1` from the group rule, the active row keeps its accent, hover keeps brand-1. */
+/* Row text, carets and kind group names use `--explorer-sub` (7:1 or more in both modes); service row names keep
+   `--vp-c-text-1` from the group rule, the active row keeps its accent, hover keeps brand-1. */
 .list-view .api-sidebar-link,
 .list-view .api-sidebar-caret,
 .list-view .api-sidebar-item[data-kind-group] > .api-sidebar-group {
@@ -674,7 +674,7 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 /* A part or package title's vertical padding is on its fold button, so the whole 28px or 32px row folds. A package
    title's right padding is the button's too, so the inset focus ring clears the count. */
 .api-sidebar-part-title > .api-sidebar-heading-toggle {
-  padding-top: 8px;
+  padding-top: 4px;
   padding-bottom: 4px;
 }
 
@@ -715,11 +715,8 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
   }
 }
 
-/* The part title's line box is 16px, the library and package titles' 20px. */
-html[data-explorer-preview="on"] .api-sidebar-part-title .api-sidebar-caret {
-  height: 16px;
-}
-
+/* The part, library and package titles' line box is 20px. */
+html[data-explorer-preview="on"] .api-sidebar-part-title .api-sidebar-caret,
 html[data-explorer-preview="on"] .api-sidebar-library-title .api-sidebar-caret,
 html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
   height: 20px;
@@ -732,25 +729,48 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
 }
 
 /* Part sub-headings (Modules, Constructs, Types): fold buttons; their left edge is the indent of their depth
-   (14px at the default density). The count follows the name at the regular weight. 8 + 16 + 4 = 28px, the height
-   of a row, from the fold button's padding. */
+   (14px at the default density), and their rows sit one level deeper. The heading is in the rows' font size, its
+   level shown by weight alone; the count follows the name at the regular weight. 4 + 20 + 4 = 28px, the height of
+   a row, from the fold button's padding. The heading of the part that holds the current page takes the accent. */
 .api-sidebar-part-title {
   display: flex;
   align-items: baseline;
   margin: 0;
   padding: 0 4px;
   padding-left: calc(max(var(--api-sidebar-depth) - 1, 0) * var(--density-sidebar-indent));
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 16px;
+  font-size: var(--density-sidebar-font);
+  font-weight: 600;
+  line-height: 20px;
   color: var(--explorer-sub);
+}
+
+.api-sidebar-part[data-active-part] > .api-sidebar-part-title {
+  color: var(--vp-c-brand-2);
 }
 
 .api-sidebar-part-title .api-sidebar-count {
   margin-left: 6px;
   padding-left: 0;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: inherit;
+  line-height: 20px;
+}
+
+/* Every row under a part, and its count, is in the rows' font size: a kind group is not smaller than the rows
+   around it. */
+.list-view .api-sidebar-part .api-sidebar-count,
+.list-view .api-sidebar-item[data-kind-group] > .api-sidebar-group {
+  font-size: var(--density-sidebar-font);
+}
+
+/* A fold row under a part (a Services resource, a Packages module) is lighter than the part heading above it: weight
+   500 in the quieter ink, as a kind group is. The Framework view keeps its own fold row style. */
+:is(.services-view, .packages-view) .api-sidebar-part .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group {
+  font-weight: 500;
+  color: var(--explorer-sub);
+}
+
+:is(.services-view, .packages-view) .api-sidebar-part .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group:hover {
+  color: var(--vp-c-brand-1);
 }
 
 /* Module rows sit on the 20px line of a 14px row. */
@@ -768,7 +788,7 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
 }
 
 /* A plain construct row beside resource folds starts its tag or name one indent in, where the constructs inside a
-   fold start, while it stays at the part's depth, so it draws no nesting guide of the fold column. */
+   fold start, while it stays at the fold rows' depth, so it draws no nesting guide of the fold column. */
 .api-sidebar-part[data-beside-folds] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-link > .api-sidebar-level:first-child {
   margin-left: var(--density-sidebar-indent);
 }

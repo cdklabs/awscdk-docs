@@ -1,0 +1,56 @@
+# Explorer List Levels Share One Size And Part Rows Sit One Indent In
+
+## Status
+
+Accepted
+
+Supersedes the part depth of the [Services view](./2026-11-28-explorer-services-view.md) (a part's rows at the part's
+own depth, and fold row names in `--vp-c-text-1`) and the plain row depth of
+[Services by resource](./2026-12-14-explorer-services-by-resource.md). Their other rules stand.
+
+## Context
+
+In an open service of the Explorer the text got smaller and then bigger again. `S3` was 14px, its part headings
+(`Modules`, `Constructs`, `Types`) 12px weight 700, the resource fold rows under `Constructs` 14px weight 600 in the
+text color, and the kind groups 13px weight 500. A heading was smaller than the row above it, and the rows under it
+were bigger and heavier than the heading.
+
+A part added a heading but no indent: its rows sat at the part's own depth, so a fold row such as `Bucket` started at
+the same x as the `Constructs` heading above it (94px at 1280px and the default density). It read as a sibling of the
+heading, not as a row inside it. The same held for the kind groups under `Types` and the module rows under `Modules`.
+
+## Decision
+
+- **One size.** Every level of a list view is the rows' font size (`--density-sidebar-font`, 14px at the default
+  density): the service row, the part heading and its count, fold rows, kind group rows, their counts and every row.
+  The level shows in weight and ink only, and each level is equal to or lighter than the one above it:
+
+  | Level | Weight | Ink |
+  |---|---|---|
+  | Service row | 600 | `--vp-c-text-1` |
+  | Part heading | 600 | `--explorer-sub` |
+  | Part heading count | 400 | `--explorer-sub` |
+  | Fold row, kind group row, and their counts | 500 (counts 400) | `--explorer-sub` |
+  | Overview, module, construct and type rows | 400 | `--explorer-sub` |
+
+  The fold row weight and ink apply in the Services and Packages views; the Framework view keeps its 600 fold row
+  names. Library headings, package headings and service rows keep their style.
+- **Part heading row.** 28px high on desktop: 4px padding, a 20px line, 4px padding, with a 20px caret box. Below
+  960px it stays a 32px drawer row.
+- **Current page.** The heading of the part whose rows hold the current page is in `--vp-c-brand-2`, the accent the
+  active row uses.
+- **Indent.** A part's rows sit one level deeper than the part, so everything under a part heading starts one indent
+  (`--density-sidebar-indent`: 12px, 14px or 16px) right of the heading's text and keeps its place relative to the
+  other rows of the part. At 1280px and the default density on `aws-cdk-lib.aws_s3.Bucket`: `Constructs` at 94px,
+  the `Bucket` fold row at 108px, the `Bucket` L2 tag at 122px and its name at 150px, `Mixins` in the fold at 122px,
+  `aws_s3_assets` under `Modules` and `Events` under `Types` at 108px. A plain row beside the folds sits at the fold
+  rows' depth and keeps its one extra indent, so its name starts where a construct's name inside a fold does (150px).
+  The rule holds in every view that shows part headings.
+- **Guides.** The nesting guides follow the rows' depth, so a part's rows draw one more guide, under the heading's
+  caret.
+
+## Consequences
+
+- The tree reads top-down: no heading is smaller than a row under it, and every row under a heading is inside it.
+- A part's rows are 14px (12px, 16px) narrower, so a long name wraps a little sooner.
+- `data-depth` and `--api-sidebar-depth` on a part's rows are one higher than before. Nothing keys on the value.

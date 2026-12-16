@@ -221,3 +221,67 @@ test('ECS folds every construct of the Service resource, its abstract base inclu
   expect((await tagged.locator('.api-sidebar-name').boundingBox())!.x)
     .toBeCloseTo((await inFold.locator('.api-sidebar-name').boundingBox())!.x, 0);
 });
+
+test('every level of an open service is 14px, and the rows under a part heading start one indent right of it', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: /^S3, / }).click();
+  const s3 = service(page, 'S3');
+  const constructs = part(s3, 'Constructs');
+  const bucket = constructs.getByRole('button', { name: /^Bucket, \d+ constructs$/ });
+  await bucket.click();
+  const fold = bucket.locator('xpath=..');
+  const l2 = fold.getByRole('link', { name: 'Bucket (L2 construct)' });
+  const kind = fold.locator('[data-kind-group] > .api-sidebar-group').first();
+  const moduleRow = part(s3, 'Modules').getByRole('link').first();
+  const typesKind = part(s3, 'Types').locator('[data-kind-group] > .api-sidebar-group').first();
+  await expect(l2).toBeVisible();
+  const x = async (el: ReturnType<Page['locator']>) => (await el.boundingBox())!.x;
+  const partName = (name: string) => part(s3, name).locator('.api-sidebar-part-name');
+  // At 1280px and the default 14px indent: the heading text at 94px, everything under it one indent further in.
+  expect(await x(partName('Constructs'))).toBeCloseTo(94, 0);
+  expect(await x(bucket.locator('.api-sidebar-text'))).toBeCloseTo(108, 0);
+  expect(await x(l2.locator('.api-sidebar-level'))).toBeCloseTo(122, 0);
+  expect(await x(l2.locator('.api-sidebar-name'))).toBeCloseTo(150, 0);
+  expect(await x(kind.locator('.api-sidebar-text'))).toBeCloseTo(122, 0);
+  expect(await x(moduleRow.locator('.api-sidebar-name'))).toBeCloseTo((await x(partName('Modules'))) + 14, 0);
+  expect(await x(typesKind.locator('.api-sidebar-text'))).toBeCloseTo((await x(partName('Types'))) + 14, 0);
+
+  // One size; the level shows in weight and ink, each level no heavier than the one above it. Off hover.
+  await page.mouse.move(0, 0);
+  const sub = 'rgb(66, 70, 80)';
+  const levels: [ReturnType<Page['locator']>, string, string][] = [
+    [service(page, 'S3').locator(':scope > .api-sidebar-group > .api-sidebar-text'), '600', 'rgb(15, 20, 26)'],
+    [constructs.locator('.api-sidebar-part-title'), '600', sub],
+    [constructs.locator('.api-sidebar-part-title .api-sidebar-count'), '400', sub],
+    [bucket.locator('.api-sidebar-text'), '500', sub],
+    [bucket.locator('.api-sidebar-count'), '400', sub],
+    [kind, '500', sub],
+    [typesKind, '500', sub],
+    [l2.locator('.api-sidebar-name'), '400', sub],
+    [moduleRow.locator('.api-sidebar-count'), '400', sub],
+  ];
+  for (const [el, weight, color] of levels) {
+    await expect(el).toHaveCSS('font-size', '14px');
+    await expect(el).toHaveCSS('font-weight', weight);
+    await expect(el).toHaveCSS('color', color);
+  }
+  await typesKind.click();
+  await expect(typesKind.locator('xpath=..').getByRole('link').first()).toHaveCSS('font-size', '14px');
+});
+
+for (const [density, indent] of [
+  ['compact', 12],
+  ['spacious', 16],
+] as const) {
+  test(`at the ${density} density a fold row starts one ${indent}px indent right of its part heading`, async ({ page }) => {
+    await page.addInitScript((value) => window.localStorage.setItem('cdk-docs-density', value), density);
+    await open(page);
+    await expect(page.locator('html')).toHaveAttribute('data-density', density);
+    const constructs = part(service(page, 'SQS'), 'Constructs');
+    const heading = (await constructs.locator('.api-sidebar-part-name').boundingBox())!;
+    const row = (await folds(constructs).first().locator('.api-sidebar-text').boundingBox())!;
+    expect(row.x - heading.x).toBeCloseTo(indent, 0);
+  });
+}
