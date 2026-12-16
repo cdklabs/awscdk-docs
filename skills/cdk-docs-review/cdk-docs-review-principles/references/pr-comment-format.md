@@ -57,16 +57,16 @@ Emit a finding only when it is:
 3. **Significant enough to stand alone**.
 
 Keep these OUT of the findings (put them in the `summary` if they matter): observations with no line,
-positive feedback, polish that names no harm (not a finding at all, see `SKILL.md` "Severity"), findings an
-automated check already reports on the PR (CodeQL, axe, Lighthouse) unless you add new
-context, PR-body and template issues, and philosophical questions.
+positive feedback, findings an automated check already reports on the PR (CodeQL, axe, Lighthouse) unless
+you add new context, PR-body, template and evidence issues, and philosophical questions. Polish that names
+no harm is not a finding at all (see `SKILL.md` "Severity").
 
 ### Severity-based filtering
 
-| Severity      | Emit as a finding? | Rule                                                       |
-| ------------- | ------------------ | ---------------------------------------------------------- |
-| `BLOCKING`    | Always             | Every blocking issue becomes a finding.                    |
-| `RECOMMENDED` | Always             | Every recommended issue becomes a finding.                 |
+| Severity      | Emit as a finding? | Rule                                                                                                                        |
+| ------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `BLOCKING`    | When tied to code  | Every blocking issue tied to specific code becomes a finding; one with no code location leads the summary.                  |
+| `RECOMMENDED` | When tied to code  | Every recommended issue tied to specific code becomes a finding; PR-body, template and evidence issues stay in the summary. |
 
 ### No count limit
 
