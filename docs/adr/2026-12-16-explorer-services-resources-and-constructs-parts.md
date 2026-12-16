@@ -4,10 +4,11 @@
 
 Accepted
 
-Supersedes the `Constructs` part, `Counts and names` and `One resource` bullets of
-[Explorer Services Groups Constructs And Types By Resource](./2026-12-14-explorer-services-by-resource.md) where they
-put fold rows and plain construct rows in one part. Its fold contents, names, order inside a fold, pinning and open
-state stand.
+Supersedes the 'Folds for CloudFormation resources' bullet of
+[Explorer Services Groups Constructs And Types By Resource](./2026-12-14-explorer-services-by-resource.md) where it
+puts fold rows and plain construct rows in one `Constructs` part, its 'Order inside `Constructs`', 'Counts and names',
+'One resource' and 'Open state' (its keys) bullets, and the plain-row sentence of 'Type rows in a fold'. Its fold
+contents, names, order inside a fold, pinning and folds starting closed stand.
 
 ## Context
 
@@ -30,7 +31,8 @@ the children of the last fold.
   part. A service with only fold rows (`SQS`) has only `Resources`.
 - **Open state and keys.** The current page opens the part that holds it. The reader's folds are remembered under keys
   that nest a fold under `Resources` (`S3` › `Resources` › `Bucket` › `Mixins`), so a fold remembered under
-  `Constructs` is no longer matched and is pruned with other dead keys once the service is loaded.
+  `Constructs` is no longer matched and is pruned with other dead keys once the service is loaded. A folded `Constructs` heading stays folded and now folds the
+  plain construct rows; `Resources` starts open.
 - **Filter settings.** A part counts the rows it still shows. A fold counts as one row of `Resources`, whatever its own
   count reads.
 - **Unchanged.** The count on a service row stays the number of constructs of the service, those inside folds included,

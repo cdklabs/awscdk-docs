@@ -319,7 +319,7 @@ function onHeadingToggle() {
 const partNoun = computed(() => {
   if (count.value === undefined) return undefined;
   const one = count.value === 1;
-  if (props.node.text === "Resources") return one ? " resource" : " resources";
+  if (props.node.items?.some((child) => child.resourceFold)) return one ? " resource" : " resources";
   if (props.node.text === "Modules") return one ? " module" : " modules";
   // A part of only construct rows, such as a Framework Core group, counts constructs like the Constructs part.
   const allConstructs =

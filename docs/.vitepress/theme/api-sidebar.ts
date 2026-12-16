@@ -794,8 +794,8 @@ interface ResourceFolds {
 }
 
 /**
- * The `Resources` folds, the `Constructs` rows and the `Types` kinds of a service that has resource groups. A fold exists for each
- * CloudFormation resource an L1 of the service represents, named by the resource type's last segment
+ * The `Resources` folds, the `Constructs` rows and the `Types` kinds of a service that has resource groups. A fold
+ * exists for each CloudFormation resource an L1 of the service represents, named by the resource type's last segment
  * (`AWS::ECS::Service` is `Service`), and holds every construct that represents it (`resource`), wherever docgen
  * grouped it. A generated group's types follow its construct into the fold. When the group's constructs joined
  * several folds (docgen merges `CfnApplication` and `CfnApplicationV2` into one `Application` group), each type follows
@@ -875,7 +875,8 @@ function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
 /**
  * The rows of one open service, as the Services view lists them. In order, each part only when it has rows:
  * `Overview` (the main module's overview page), `Modules` (the other overview pages, named by module id with
- * the generated per-language labels, each counting the type rows of its module), `Constructs` and `Types`.
+ * the generated per-language labels, each counting the type rows of its module), `Resources` (with `byResource`
+ * only), `Constructs` and `Types`.
  * `Constructs` lists every construct flat in level order (L3, L2, L1, then rows without a level, A to Z inside
  * each), and `Types` holds one closed kind group per kind the service has, rows A to Z by display label; two nested
  * types that share a short label show their owner-qualified text. With `byResource` set (the Services view) a
@@ -1764,8 +1765,8 @@ const settingsCache = new WeakMap<ApiSidebarNode, Map<string, ApiSidebarNode | n
  * type row left goes, and so does a part or a Services view resource fold with no row left; a service, module or
  * heading always stays. Counts follow: a row with `facts` (a closed or open service, a Packages module row and
  * heading) sums the facts the settings keep, so a closed row and its open list agree with no chunk loaded; a kind
- * group, a part and a Framework fold row count the rows they still show. A resource fold counts the construct rows it still shows; one
- * with none left but types counts its type rows instead (`typeCount`), so it reads `QueueInlinePolicy, 1 type`.
+ * group, a part and a Framework fold row count the rows they still show. A resource fold counts the construct rows
+ * it still shows; one with none left but types counts its type rows instead (`typeCount`), so it reads `QueueInlinePolicy, 1 type`.
  * Deprecated rows sort after the other rows of their list; in a resource
  * fold, its construct rows (deprecated last) stay ahead of its kind groups.
  */
