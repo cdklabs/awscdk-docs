@@ -429,8 +429,8 @@
   margin: 0;
 }
 
-/* A line that holds text is one 24px row whether or not it holds the 24px buttons, so the list under it sits at one
-   place. */
+/* A line that holds text and fits on one line is a 24px row whether or not it holds the 24px buttons, so the list under
+   it sits at one place. */
 .filter-status-line:not(:empty) {
   min-height: 24px;
 }
