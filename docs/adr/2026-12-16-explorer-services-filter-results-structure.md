@@ -25,8 +25,8 @@ resource, and every row had 28px of extra left margin.
   and `Modules` hold no match.
 - **Open state.** A fold row or kind group holding 12 or fewer matching rows starts open; one holding more starts
   closed. The reader can open and close any of them for the filter session.
-- **Counts.** A service, part, fold row and kind group count the matching rows under it, at any depth, and read as
-  matches to assistive technology.
+- **Counts.** A service, part, fold row and kind group count the matching rows under it, at any depth. A service, part
+  and fold row read as matches to assistive technology; a kind group reads as types, since every row in it is a type.
 - **Names.** A row shows the list's name. A row that matches only through its owner (`cfnapp` for
   `CfnApp.AccessLogS3ConfigProperty`) shows its qualified name, so the match is underlined.
 - **Margin.** The extra left margin of the filtered list applies to the Framework and Packages results only.

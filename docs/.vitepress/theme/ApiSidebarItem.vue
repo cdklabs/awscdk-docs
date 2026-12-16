@@ -240,7 +240,7 @@ function onRowFocusOut(event: FocusEvent) {
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
 // The shown name in pieces, the matched words marked while a list view filters.
 const marked = computed(() =>
-  ctx.markWords.value.length > 0 && !props.node.kindGroup ? markWords(label.value, ctx.markWords.value) : [{ text: label.value, mark: false }],
+  ctx.markWords.value.length > 0 && !(props.node.kindGroup && ctx.servicesView.value) ? markWords(label.value, ctx.markWords.value) : [{ text: label.value, mark: false }],
 );
 // Full canonical FQN for the leaf link's `title`/`aria-label` when the short
 // display label is in effect: the visible text drops the owner qualifier
@@ -276,7 +276,8 @@ const accessibleName = computed(() => {
 });
 // While the symbol filter is active every surviving group starts open so
 // matches are reachable, except a Services fold row or kind group with many matches, which starts closed. The
-// reader may flip either for the rest of the filter session; those folds live in the root's `filterCollapsed` set. The user's own
+// reader may flip either for the rest of the filter session; those folds live in the root's `filterCollapsed`
+// set. The user's own
 // expanded set is left untouched and takes over again the moment the filter
 // is cleared. A group whose chunk is not here yet (loading or failed) has no
 // rows to show, so it stays closed until they come or a click fetches them.

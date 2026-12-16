@@ -2025,6 +2025,8 @@ test.describe('explorer preview Services view', () => {
     // parts, fold rows and kind groups of the list, and ranks it first; services whose rows merely mention SQS keep
     // only those rows.
     await filter.fill('sqs');
+    // A fold row or kind group over 12 rows starts closed: open each until none is left.
+    for (let closed = sqs.locator('[aria-expanded="false"]'); await closed.count(); ) await closed.first().click();
     await expect(rows).toHaveCount(sqsConstructs + sqsTypes);
     expect((await paintedNames(page))[0]).toBe('SQS');
     await expect(sqs.getByRole('link', { name: 'Overview' })).toHaveCount(0);
