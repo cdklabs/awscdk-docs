@@ -1662,7 +1662,7 @@ test.describe('explorer preview Services view', () => {
     await expect(serviceRow(page, 'SNS').locator('.api-sidebar-count')).toHaveCSS('font-variant-numeric', 'tabular-nums');
   });
 
-  test('an open service lists Overview, Resources and Types; the count equals the Resources rows', async ({ page }) => {
+  test('an open service lists Overview, Resources and Types; the folds add up to the service count', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     const sqs = serviceItem(page, 'SQS');
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
@@ -1684,7 +1684,7 @@ test.describe('explorer preview Services view', () => {
     await expect(rows).toHaveCount(count);
     await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${String(foldCounts.length)}\\b`));
     await expect(constructs.getByRole('button', { name: /^Resources, \d+ resources$/ })).toBeVisible();
-    // The L2 before its L1, the current page selected, tags on leveled rows, and an untagged row keeps the tag's space.
+    // The L2 before its L1, the current page selected, and tags on leveled rows.
     const texts = await rows.locator('.api-sidebar-name').allTextContents();
     expect(texts.indexOf('Queue')).toBeLessThan(texts.indexOf('CfnQueue'));
     await expect(sqs.getByRole('link', { name: 'Queue (L2 construct)' })).toHaveAttribute('aria-current', 'page');

@@ -1066,6 +1066,9 @@ describe('Services view', () => {
     expect(activeAncestorKeys(tree, 'v2/docs/aws-cdk-lib.aws_s3.BucketProps')).toEqual(
       new Set(['S3', resources, groupKey(resources, 'Bucket'), groupKey(groupKey(resources, 'Bucket'), 'Structs')]),
     );
+    expect(activeAncestorKeys(tree, 'v2/docs/aws-cdk-lib.aws_s3_assets.Asset')).toEqual(
+      new Set(['S3', groupKey('S3', 'Constructs')]),
+    );
     const types = groupKey('S3', 'Types');
     expect(activeAncestorKeys(tree, 'v2/docs/aws-cdk-lib.interfaces.aws_s3.IBucketRef')).toEqual(
       new Set(['S3', types, groupKey(types, 'Interfaces')]),

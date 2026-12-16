@@ -1766,7 +1766,8 @@ const settingsCache = new WeakMap<ApiSidebarNode, Map<string, ApiSidebarNode | n
  * heading always stays. Counts follow: a row with `facts` (a closed or open service, a Packages module row and
  * heading) sums the facts the settings keep, so a closed row and its open list agree with no chunk loaded; a kind
  * group, a part and a Framework fold row count the rows they still show. A resource fold counts the construct rows
- * it still shows; one with none left but types counts its type rows instead (`typeCount`), so it reads `QueueInlinePolicy, 1 type`.
+ * it still shows; one with none left but types counts its type rows instead (`typeCount`), so it reads
+ * `QueueInlinePolicy, 1 type`.
  * Deprecated rows sort after the other rows of their list; in a resource
  * fold, its construct rows (deprecated last) stay ahead of its kind groups.
  */
