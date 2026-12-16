@@ -825,8 +825,19 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
       written.push(path.join(chunksDir, file));
       chunkFiles.set(chunk.chunk, file);
     }
+    // Every chunk in one file, keyed by chunk file name, so the filter fetches the whole corpus with one request.
+    const bundleBody = `{${chunks
+      .map((chunk) => `${JSON.stringify(chunkFiles.get(chunk.chunk))}:${JSON.stringify(chunk.items)}`)
+      .join(',')}}`;
+    const bundleFile = hashedAssetName('chunks', bundleBody);
+    fs.writeFileSync(path.join(apiSidebarDir, bundleFile), bundleBody);
+    written.push(path.join(apiSidebarDir, bundleFile));
+
     // The skeleton names each chunk's hashed file, so no chunk needs resolving against a manifest.
-    const skeletonBody = JSON.stringify(renameChunks(skeleton, (chunk) => chunkFiles.get(chunk)!));
+    const renamed = renameChunks(skeleton, (chunk) => chunkFiles.get(chunk)!);
+    const skeletonBody = JSON.stringify(
+      renamed[0] ? [{ ...renamed[0], allChunks: bundleFile }, ...renamed.slice(1)] : renamed,
+    );
     const assetFile = path.join(apiSidebarDir, hashedAssetName('sidebar', skeletonBody));
     fs.writeFileSync(assetFile, skeletonBody);
     written.push(assetFile);

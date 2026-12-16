@@ -6,6 +6,7 @@ import {
   activeAncestorKeys,
   headingFoldKey,
   apiSidebarAsset,
+  allChunksAsset,
   chunkAsset,
   chunkForPath,
   chunkNames,
@@ -26,6 +27,7 @@ import {
   unloadedChunkForKey,
   unloadedOwnChunkForKey,
   withChunk,
+  withChunks,
   type ApiSidebarNode,
   rankedListView,
   withFilterSettings,
@@ -747,11 +749,33 @@ function loadActiveChunk(): Promise<void> {
   return name ? loadChunk(name).catch(() => undefined) : Promise.resolve();
 }
 
-// The filter prunes the whole corpus, so it needs every section's items.
-// The chunk files are the same in both styles. A failure is noted, so the
-// section's row, kept closed by the filter, says why.
+// The filter prunes the whole corpus, so it needs every section's items. They come in one file and merge into the
+// tree in one pass; when that file cannot be fetched, each section's chunk is fetched on its own. A failure is
+// noted, so the section's row, kept closed by the filter, says why.
 function loadAllChunks() {
-  for (const name of chunkNames(serviceTree.value)) void loadChunkNoted(name);
+  const names = chunkNames(serviceTree.value).filter((name) => !chunkItems.has(name));
+  if (names.length === 0) return;
+  const file = serviceTree.value[0]?.allChunks;
+  const each = () => {
+    for (const name of names) void loadChunkNoted(name);
+  };
+  if (!file) return each();
+  loadApiSidebar<Record<string, ApiSidebarNode[]>>(withBase(allChunksAsset(file)), "all-chunks").then((all) => {
+    const landed = new Map<string, ApiSidebarNode[]>();
+    for (const name of names) {
+      const items = all[name];
+      if (items && !chunkItems.has(name)) {
+        chunkItems.set(name, items);
+        landed.set(name, items);
+      }
+    }
+    if (landed.size === 0) return;
+    serviceTree.value = withChunks(serviceTree.value, landed);
+    if (failedChunks.value.size > 0) {
+      failedChunks.value = new Set([...failedChunks.value].filter((name) => !landed.has(name)));
+    }
+    schedulePackageRebuild();
+  }, each);
 }
 
 // The chunk files a package entry needs but does not have yet. A

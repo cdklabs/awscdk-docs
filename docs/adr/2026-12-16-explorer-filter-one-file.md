@@ -1,0 +1,23 @@
+# Explorer Filter Fetches Every Chunk in One File
+
+## Status
+
+Accepted
+
+## Context
+
+The sidebar tree is served as a skeleton plus one chunk file per section ([sidebar navigation ADR](./2026-10-15-sidebar-navigation.md)). The filter searches the whole corpus, so its first keystroke fetched every chunk: 321 requests for 6.9MB (0.43MB gzip), each landing merged its chunk into the whole tree again, and the list was ranked and drawn about every 250ms while chunks landed. On the full-data build in headless Chromium with files served gzipped, typing `s3` took 1.5s to a list that stopped changing with no throttle, 6.2s at 100ms latency and 2.5MB/s, and 8.9s at 100ms latency with the CPU 4x slower. Matching and drawing the 231 rows took 0.12s once the rows were there, so the time went to requests and repeated merging.
+
+## Decision
+
+Docgen writes one more file, `api-sidebar/chunks.<hash>.js`, next to the skeleton. It is a JSON object keyed by chunk file name whose values are the chunk's items, so it holds exactly the data of the chunk files. The first skeleton root names it in `allChunks`, like the other hashed assets.
+
+The filter of the Services view and the preview-off tree fetches that file once (memoized, so repeated keystrokes share the request) and puts every chunk that has not landed into the tree in one pass (`withChunks`). The result list is ranked and drawn once the rows have landed. If the file cannot be fetched, the filter falls back to one fetch per chunk, which notes each failure on its section row as before. The Framework view still fetches only its five chunks, and a heading, an open section or a navigation still fetches the one chunk it needs.
+
+The chunk files stay: the file with every chunk is not read until a filter starts. The file is not inside `chunks/` so that tools that read a directory of sections keep seeing sections only.
+
+## Consequences
+
+- The first filter makes one request instead of 321. The file is 6.9MB raw and 0.43MB gzip (425,922 bytes against 420,438 for the 330 chunks joined), so a filter downloads about the same bytes in one request.
+- The built site grows by the raw size of the file (6.9MB), since the chunk files stay for every other use.
+- A failure of the file costs the old behavior, not a broken filter.

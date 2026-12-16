@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFN_QUEUE_PAGE, chunkBase, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
+import { CFN_QUEUE_PAGE, chunkBase, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, refuseCombinedChunks, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
 
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
@@ -3405,8 +3405,9 @@ test.describe('explorer preview Framework view', () => {
   }) => {
     const chunkRequests: string[] = [];
     page.on('request', (request) => {
-      const match = /\/api-sidebar\/chunks\/([^?]+)/.exec(request.url());
-      if (match) chunkRequests.push(match[1]);
+      // A chunk file, or the file holding every chunk, which a filter over the service chunks fetches.
+      const match = /\/api-sidebar\/chunks\/([^?]+)|\/api-sidebar\/(chunks\.[0-9a-f]{8}\.js)/.exec(request.url());
+      if (match) chunkRequests.push(match[1] ?? match[2]);
     });
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
     await expect(foldRow(page, 'Core')).toBeVisible();
@@ -3819,6 +3820,7 @@ test.describe('explorer preview Packages view', () => {
 
   test('with the filter active, a module row whose chunk failed says so and offers a retry', async ({ page }) => {
     let fail = true;
+    await refuseCombinedChunks(page);
     await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (fail ? route.abort() : route.continue()));
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('sns');
@@ -3950,6 +3952,7 @@ test.describe('explorer preview Packages view', () => {
       // loading and failed again.
       let requests = 0;
       const held: Array<() => void> = [];
+      await refuseCombinedChunks(page);
       await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, async (route) => {
         requests += 1;
         if (requests > 1) await new Promise<void>((resolve) => held.push(resolve));
@@ -3973,6 +3976,7 @@ test.describe('explorer preview Packages view', () => {
   }
 
   test('with the preview off, a fold row retry keeps the sidebar own ring offset', async ({ page }) => {
+    await refuseCombinedChunks(page);
     await page.route(/\/api-sidebar\/chunks\/sns\./, (route) => route.abort());
     await open(page);
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('SNS');
@@ -3994,6 +3998,7 @@ test.describe('explorer preview Packages view', () => {
       test(`the package rows, open module and fold row lines keep their start, quiet ink and retry ring in ${mode} mode`, async ({
         page,
       }) => {
+        await refuseCombinedChunks(page);
         await page.route(/\/api-sidebar\/chunks\/(aws-cdk-lib|sns)\.[0-9a-f]{8}\.js$/, (route) => route.abort());
         await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
         await page.locator('.VPLocalNav button.menu').click();
@@ -4160,6 +4165,7 @@ test.describe('explorer preview Packages view', () => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
     // The CodeStar chunk holds the alpha package's own rows; keep it in flight while the filter runs.
+    await refuseCombinedChunks(page);
     await page.route(/\/api-sidebar\/chunks\/codestar\.[0-9a-f]{8}\.js$/, async (route) => {
       await hold;
       await route.continue();

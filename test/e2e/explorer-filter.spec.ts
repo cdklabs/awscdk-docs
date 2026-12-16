@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
+import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE, refuseCombinedChunks } from './fixture.js';
 
 // The Explorer's Filter settings: the button beside the filter box, its menu and sheet, and what the settings do to
 // the Services, Framework and Packages lists.
@@ -543,5 +543,66 @@ test.describe('Filter settings on a phone', () => {
     const option = menu(page).locator('.filter-settings-option').first();
     await expect(option.locator('.filter-settings-sub')).toHaveCSS('line-height', '20px');
     expect(Math.round((await option.boundingBox())!.height)).toBe(56);
+  });
+});
+
+test.describe('first filter fetch', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  const links = (page: Page) => page.locator('.api-sidebar-nav a.api-sidebar-link');
+  const sidebarRequests = (page: Page) => {
+    const urls: string[] = [];
+    page.on('request', (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.includes('/api-sidebar/')) urls.push(path);
+    });
+    return urls;
+  };
+  const rowsAfterTyping = async (page: Page) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await filter(page).fill('s3');
+    await expect.poll(async () => {
+      const first = await links(page).count();
+      await page.waitForTimeout(500);
+      return first > 0 && first === (await links(page).count());
+    }, { timeout: 30_000 }).toBe(true);
+    return links(page).count();
+  };
+
+  test('typing fetches the rows of every service in a few requests and lists the same rows as one fetch each', async ({ page }) => {
+    const urls = sidebarRequests(page);
+    const rows = await rowsAfterTyping(page);
+    expect(rows).toBeGreaterThan(0);
+    expect(urls.filter((url) => url.includes('/api-sidebar/chunks/')).length).toBeLessThanOrEqual(20);
+
+    const other = await page.context().newPage();
+    await other.setViewportSize({ width: 1280, height: 900 });
+    await refuseCombinedChunks(other);
+    const each = sidebarRequests(other);
+    expect(await rowsAfterTyping(other)).toBe(rows);
+    expect(each.filter((url) => url.includes('/api-sidebar/chunks/')).length).toBeGreaterThan(20);
+    await other.close();
+  });
+
+  test('typing again with the rows loaded lists them in under 200ms', async ({ page }) => {
+    await rowsAfterTyping(page);
+    await filter(page).fill('');
+    await expect(links(page).first()).toBeVisible();
+    const elapsed = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const input = document.querySelector<HTMLInputElement>('.nav-filter-box input')!;
+          const start = performance.now();
+          input.value = 's3';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          const tick = () => {
+            const said = document.querySelector('.VPSidebar .filter-status-line')?.textContent ?? '';
+            if (/^\d+ match/.test(said) && document.querySelectorAll('.api-sidebar-nav a.api-sidebar-link').length > 0) {
+              resolve(performance.now() - start);
+            } else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }),
+    );
+    expect(elapsed).toBeLessThan(200);
   });
 });

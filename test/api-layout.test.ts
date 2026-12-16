@@ -91,6 +91,17 @@ describe('API page layout', () => {
       expect(serviceSections.length).toBeGreaterThan(100);
     });
 
+    test('one file holds every chunk, named by the skeleton and keyed by chunk file name', () => {
+      const dir = join(publicDir, 'api-sidebar');
+      const skeleton = JSON.parse(readFileSync(hashedAssetPath(dir, 'sidebar'), 'utf-8'));
+      const bundle = JSON.parse(readFileSync(join(dir, skeleton[0].allChunks), 'utf-8'));
+      const files = [...skeleton[0].items, ...skeleton[1].items].map((s: any) => s.chunk);
+      expect(Object.keys(bundle)).toEqual(files);
+      for (const file of files) {
+        expect(bundle[file]).toEqual(JSON.parse(readFileSync(join(dir, 'chunks', file), 'utf-8')));
+      }
+    });
+
     test('the served skeleton plus its chunks reassemble the generated modules tree', () => {
       const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
       const generated = JSON.parse(readFileSync(join(outDir, 'sidebar.json'), 'utf-8'));
@@ -107,7 +118,7 @@ describe('API page layout', () => {
         ...section,
         items: JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', chunk), 'utf-8')),
       });
-      const rebuilt = skeleton.map(({ packageModules: _packageModules, ...root }: any) => ({
+      const rebuilt = skeleton.map(({ packageModules: _packageModules, allChunks: _allChunks, ...root }: any) => ({
         ...root,
         items: root.items.map(served),
       }));

@@ -128,6 +128,8 @@ export interface ApiSidebarNode {
   readonly cloudFormationOnly?: boolean;
   /** Chunk files needed to materialize a package-view entry. */
   readonly chunks?: readonly string[];
+  /** Name of the file holding every chunk's items, keyed by chunk file name. Present on the served skeleton root only. */
+  readonly allChunks?: string;
   /** Page-id stems (`<docId>[.<submodule>]`) whose pages this section owns. Section nodes only. */
   readonly modules?: readonly string[];
   /** Name of the chunk file holding this section's items, which the served skeleton omits. */
@@ -277,6 +279,11 @@ export function normalizePath(path: string, base = '/'): string {
 /** Site-absolute path of a served api-sidebar asset, by the hashed filename themeConfig carries; empty when absent. */
 export function apiSidebarAsset(file: string): string {
   return file ? `/api-sidebar/${file}` : '';
+}
+
+/** Site-absolute path of the file holding every chunk, named by the skeleton root. */
+export function allChunksAsset(file: string): string {
+  return `/api-sidebar/${file}`;
 }
 
 /** Site-absolute path of the chunk file holding one section's items, named by the skeleton. */
@@ -438,6 +445,20 @@ export function chunkForPath(
   };
   visit(nodes);
   return best?.chunk;
+}
+
+/** The tree with the items of several sections in place, in one pass; untouched nodes keep their identity. */
+export function withChunks(
+  nodes: readonly ApiSidebarNode[],
+  items: ReadonlyMap<string, ApiSidebarNode[]>,
+): ApiSidebarNode[] {
+  return nodes.map((node) => {
+    const own = node.chunk === undefined ? undefined : items.get(node.chunk);
+    if (own) return { ...node, items: own };
+    if (!node.items) return node;
+    const next = withChunks(node.items, items);
+    return next.some((n, i) => n !== node.items![i]) ? { ...node, items: next } : node;
+  });
 }
 
 /** The tree with one section's items in place; untouched nodes keep their identity. */
@@ -1705,18 +1726,18 @@ export function unloadedOwnChunkForKey(tree: readonly ApiSidebarNode[], key: str
 // Fetch memoization (client-only; never invoked from tests)
 // ---------------------------------------------------------------------------
 
-const sidebarCache = new Map<string, Promise<ApiSidebarNode[]>>();
+const sidebarCache = new Map<string, Promise<unknown>>();
 
 /** Fetch a sidebar asset (skeleton or chunk), memoized by `key`; a failed fetch is evicted so it can retry. */
-export function loadApiSidebar(url: string, key: string): Promise<ApiSidebarNode[]> {
-  let promise = sidebarCache.get(key);
+export function loadApiSidebar<T = ApiSidebarNode[]>(url: string, key: string): Promise<T> {
+  let promise = sidebarCache.get(key) as Promise<T> | undefined;
   if (!promise) {
     promise = fetch(url)
       .then((res) => {
         if (!res.ok) {
           throw new Error(`api sidebar fetch failed: ${res.status}`);
         }
-        return res.json() as Promise<ApiSidebarNode[]>;
+        return res.json() as Promise<T>;
       })
       .catch((err) => {
         sidebarCache.delete(key);

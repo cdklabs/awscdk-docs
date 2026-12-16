@@ -582,7 +582,7 @@ test.describe('explorer related view from 960px', () => {
   }) => {
     const chunks: string[] = [];
     page.on('request', (request) => {
-      if (request.url().includes('/api-sidebar/chunks/')) chunks.push(request.url());
+      if (/\/api-sidebar\/(chunks\/|chunks\.[0-9a-f]{8}\.js)/.test(request.url())) chunks.push(request.url());
     });
     await open(page);
     await expect(fold(page, 'Same resource, 3 types')).toBeVisible();
