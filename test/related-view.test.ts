@@ -96,6 +96,8 @@ describe('the Related view tree', () => {
     expect(parameter.defaults).toEqual(['related:parameter']);
     const implemented = relatedViewTree({ ...base, implementedBy: [row('AlternateTarget')] }, settings());
     expect(outline(implemented.nodes)).toEqual([['Implemented by (1)', ['AlternateTarget']]]);
+    expect(hasRelatedRows({ ...base, parameter: [row('AwsLogDriverProps')] })).toBe(true);
+    expect(hasRelatedRows({ ...base, implementedBy: [row('AlternateTarget')] })).toBe(true);
     expect(relatedViewTree({ ...base, parameter: [row('AwsLogDriverProps')] }, settings(), 'props').shown).toBe(1);
     expect(relatedViewTree({ ...base, parameter: [row('AwsLogDriverProps')] }, settings(), 'zzz').shown).toBe(0);
   });
