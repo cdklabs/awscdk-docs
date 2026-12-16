@@ -64,10 +64,11 @@ test('a part heading folds with the fold rows caret, and the fold is remembered 
   await toggle.focus();
   expect(await toggle.evaluate((el) => getComputedStyle(el).outlineOffset)).toBe('-2px');
   await page.mouse.move(0, 0);
+  // The open caret is turned 90deg, so its box is measured from its center.
+  await expect(toggle.locator('.api-sidebar-caret')).toHaveCSS('width', '16px');
   const caret = (await toggle.locator('.api-sidebar-caret').boundingBox())!;
   const name = (await toggle.locator('.api-sidebar-part-name').boundingBox())!;
-  expect(caret.width).toBe(16);
-  expect(name.x - caret.x).toBeCloseTo(16, 0);
+  expect(name.x - (caret.x + caret.width / 2)).toBeCloseTo(8, 0);
 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');

@@ -1017,7 +1017,7 @@ describe('Services view', () => {
     expect(moduleRowText('aws-cdk-lib.aws_s3_assets')).toBe('aws_s3_assets');
   });
 
-  test('while filtering the rows come back flat, so the filter keeps matching rows and the count is the matches', () => {
+  test('with flat set the rows come back as one list without parts or kind groups', () => {
     const flat = serviceViewItems(s3Items, true);
     expect(flat.every((n) => !n.part && !n.kindGroup)).toBe(true);
     expect(flat.map((n) => n.text)).toEqual([
@@ -1025,19 +1025,6 @@ describe('Services view', () => {
       'Bucket', 'CfnBucket', 'Asset', 'BucketDeployment',
       'BucketMixin', 'BucketFacade', 'BucketEvents', 'AssetProps', 'BucketProps', 'CfnBucket.PolicyProperty', 'IBucketRef',
     ]);
-    const matches = (text: string, term: string) => termRank(text, term) !== undefined;
-    const filtered = filterSidebarTree(servicesViewTree(skeleton, true), ['bucket'], matches);
-    // S3 stays with its matching rows only; a service whose name matches keeps every row; the rest leave.
-    expect(filtered.map((s) => s.text)).toEqual(['S3']);
-    expect(filtered[0].items!.map((n) => n.text)).toEqual([
-      'Bucket', 'CfnBucket', 'BucketDeployment', 'BucketMixin', 'BucketFacade', 'BucketEvents', 'BucketProps', 'CfnBucket.PolicyProperty', 'IBucketRef',
-    ]);
-    const byName = filterSidebarTree(servicesViewTree(skeleton, true), ['polly'], matches);
-    expect(byName[0].items!.length).toBe(serviceViewItems(polly, true).length);
-    // The flat list has no kind group or resource rows, so their names are not terms here (the ADR records it).
-    expect(filterSidebarTree(servicesViewTree(skeleton, true), ['others'], matches)).toEqual([]);
-    expect(filterSidebarTree(servicesViewTree(skeleton, true), ['s3', 'facades'], matches)).toEqual([]);
-    expect(filterSidebarTree(servicesViewTree(skeleton, true), ['s3', 'facade'], matches)[0].items!.map((n) => n.text)).toEqual(['BucketFacade']);
   });
 
   test('serviceForPath names the service owning a page, and none for a framework page', () => {

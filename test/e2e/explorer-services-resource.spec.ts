@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
+import { QUEUE_PAGE, QUEUE_PROPS_PAGE, TOPIC_PAGE } from './fixture.js';
 
 /**
  * In an open service the Services view lists a fold row per CloudFormation resource under `Resources`, each holding
@@ -216,4 +216,237 @@ test('ECS folds every construct of the Service resource, its abstract base inclu
   const untagged = rows.filter({ hasNot: page.locator('.api-sidebar-level') }).first();
   expect((await rows.first().locator('.api-sidebar-name').boundingBox())!.x)
     .toBeCloseTo((await untagged.locator('.api-sidebar-name').boundingBox())!.x, 0);
+});
+
+test.describe('filter results in the Services view', () => {
+  const filter = (page: Page) => page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
+  const nameX = async (row: ReturnType<Page['locator']>) => (await row.locator('.api-sidebar-name').boundingBox())!.x;
+
+  test('a service lists its matches in the parts, fold rows and kind groups of the list, with short names', async ({ page }) => {
+    await open(page, QUEUE_PAGE, HELPER_TYPES);
+    await filter(page).fill('s3');
+    // The first open resource fold of a service other than S3 that holds an open kind group of type rows.
+    const others = list(page)
+      .locator(':scope > .api-sidebar-list > .api-sidebar-item')
+      .filter({ hasNot: page.getByRole('button', { name: /^S3, / }) });
+    const fold = others
+      .locator('.api-sidebar-part[data-part="Resources"] > .api-sidebar-list > .api-sidebar-item')
+      .filter({ has: page.locator(':scope > .api-sidebar-group[aria-expanded="true"]') })
+      .filter({ has: page.locator('[data-kind-group] > .api-sidebar-group[aria-expanded="true"]') })
+      .first();
+    const foldRow = fold.locator(':scope > .api-sidebar-group');
+    await expect(foldRow).toBeVisible();
+    const home = fold.locator('xpath=ancestor::li[contains(@class, "api-sidebar-part")]/ancestor::li[1]');
+    const kind = fold.locator('[data-kind-group] > .api-sidebar-group[aria-expanded="true"]').first();
+    await expect(kind).toBeVisible();
+    const rows = kind.locator('xpath=..').getByRole('link');
+    // Short names, with no owner prefix; the matched word is marked wherever the name holds it, and the kind group
+    // counts the rows it lists.
+    const names = await rows.locator('.api-sidebar-name').allTextContents();
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) expect(name).not.toContain('.');
+    for (const row of await rows.all()) {
+      const name = (await row.locator('.api-sidebar-name').textContent()) ?? '';
+      await expect(row.locator('mark')).toHaveCount(name.includes('S3') ? 1 : 0);
+    }
+    expect(await countOf(kind)).toBe(names.length);
+    // A fold row or kind group over 12 rows starts closed: open each, so every counted row is listed.
+    for (let closed = home.locator('.api-sidebar-group[aria-expanded="false"]'); await closed.count(); ) {
+      await closed.first().click();
+    }
+    const resources = part(home, 'Resources');
+    const heading = resources.getByRole('button', { name: /^Resources, \d+ matches$/ });
+    expect(await countOf(heading)).toBe(await resources.getByRole('link').count());
+    expect(await countOf(foldRow)).toBe(await fold.getByRole('link').count());
+  });
+
+  test('a kind group name holds no mark, whatever the filter text', async ({ page }) => {
+    await open(page, QUEUE_PAGE, HELPER_TYPES);
+    await filter(page).fill('ts');
+    const structs = list(page).locator('[data-kind-group] > .api-sidebar-group').filter({ hasText: /^Structs/ }).first();
+    await expect(structs).toBeVisible();
+    await expect(structs.locator('mark')).toHaveCount(0);
+  });
+
+  test('a fold row with more than 12 matches starts closed, one with fewer starts open, and the reader can flip both', async ({ page }) => {
+    await open(page, QUEUE_PAGE, HELPER_TYPES);
+    await filter(page).fill('s3');
+    const resources = part(service(page, 'S3'), 'Resources');
+    await expect(folds(resources).first()).toBeVisible();
+    // A fold row over 12 matches, found by its count rather than its name.
+    const sizes = await Promise.all((await folds(resources).all()).map((fold) => countOf(fold)));
+    const big = folds(resources).nth(sizes.findIndex((n) => n > 12));
+    expect(sizes.some((n) => n > 12), 'a fold over 12 matches').toBe(true);
+    await expect(big).toHaveAttribute('aria-expanded', 'false');
+    await big.click();
+    await expect(big).toHaveAttribute('aria-expanded', 'true');
+    await big.click();
+    await expect(big).toHaveAttribute('aria-expanded', 'false');
+    // Every fold row follows the rule by its own count, whatever the data holds.
+    const all = await folds(resources).all();
+    const counts = await Promise.all(all.map((fold) => countOf(fold)));
+    const small = all[counts.findIndex((n) => n <= 12)];
+    expect(small, 'a fold of 12 or fewer').toBeDefined();
+    for (const [index, fold] of all.entries()) {
+      await expect(fold).toHaveAttribute('aria-expanded', counts[index] > 12 ? 'false' : 'true');
+    }
+    await small.click();
+    await expect(small).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('a fold row that holds the current page starts open, and stays open when the reader leaves the page', async ({
+    page,
+  }) => {
+    await open(page, TOPIC_PAGE, HELPER_TYPES);
+    await filter(page).fill('topic');
+    const sns = service(page, 'SNS');
+    await expect(sns.locator('a[aria-current="page"]')).toBeVisible();
+    const button = part(sns, 'Resources')
+      .locator(':scope > .api-sidebar-list > .api-sidebar-item')
+      .filter({ has: page.locator('a[aria-current="page"]') })
+      .locator(':scope > .api-sidebar-group');
+    const id = (await button.getAttribute('id'))!;
+    const fold = page.locator(`[id="${id}"]`);
+    // Only a fold over 12 matches would start closed without the page in it.
+    const matches = await countOf(fold);
+    test.skip(matches <= 12, `the fold holds ${matches} matches for "topic", so it would start open anyway`);
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    // A row below the fold opens another page: the fold stays open and the new current row stays in view.
+    await sns.getByRole('link', { name: 'TopicPolicy (L2 construct)' }).click();
+    await expect(page).toHaveURL(/aws_sns\.TopicPolicy\.html$/);
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await expect(sns.locator('a[aria-current="page"]')).toBeInViewport();
+    // The reader can still close it.
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('a result row starts where the same row of the list starts', async ({ page }) => {
+    await open(page, QUEUE_PROPS_PAGE, HELPER_TYPES);
+    const sqs = service(page, 'SQS');
+    const row = sqs.getByRole('link', { name: 'QueueProps', exact: true });
+    await expect(row).toBeVisible();
+    const inList = await nameX(row);
+    await filter(page).fill('queueprops');
+    const result = service(page, 'SQS').getByRole('link', { name: 'QueueProps', exact: true });
+    await expect(result).toBeVisible();
+    expect(await nameX(result)).toBe(inList);
+  });
+
+  test('a plain construct row starts where it starts in the list, with no resource left in the result', async ({ page }) => {
+    await open(page, QUEUE_PAGE, HELPER_TYPES);
+    await page.getByRole('button', { name: /^S3, / }).click();
+    const inList = await nameX(part(service(page, 'S3'), 'Constructs').getByRole('link', { name: 'Asset', exact: true }));
+    await filter(page).fill('asset');
+    const result = service(page, 'S3').getByRole('link', { name: 'Asset', exact: true });
+    await expect(result).toBeVisible();
+    await expect(part(service(page, 'S3'), 'Resources')).toHaveCount(0);
+    expect(await nameX(result)).toBe(inList);
+  });
+});
+
+test('every level of an open service is 14px, and the rows under a part heading start one indent right of it', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: /^S3, / }).click();
+  const s3 = service(page, 'S3');
+  const resources = part(s3, 'Resources');
+  const bucket = resources.getByRole('button', { name: /^Bucket, \d+ constructs$/ });
+  await bucket.click();
+  const fold = bucket.locator('xpath=..');
+  const l2 = fold.getByRole('link', { name: 'Bucket (L2 construct)' });
+  const kind = fold.locator('[data-kind-group] > .api-sidebar-group').first();
+  const moduleRow = part(s3, 'Modules').getByRole('link').first();
+  const typesKind = part(s3, 'Types').locator('[data-kind-group] > .api-sidebar-group').first();
+  await expect(l2).toBeVisible();
+  const x = async (el: ReturnType<Page['locator']>) => (await el.boundingBox())!.x;
+  const partName = (name: string) => part(s3, name).locator('.api-sidebar-part-name');
+  // At 1280px and the default 14px indent: the heading text at 94px, everything under it one indent further in.
+  expect(await x(partName('Resources'))).toBeCloseTo(94, 0);
+  expect(await x(bucket.locator('.api-sidebar-text'))).toBeCloseTo(108, 0);
+  expect(await x(l2.locator('.api-sidebar-level'))).toBeCloseTo(122, 0);
+  expect(await x(l2.locator('.api-sidebar-name'))).toBeCloseTo(150, 0);
+  expect(await x(kind.locator('.api-sidebar-text'))).toBeCloseTo(122, 0);
+  expect(await x(moduleRow.locator('.api-sidebar-name'))).toBeCloseTo((await x(partName('Modules'))) + 14, 0);
+  expect(await x(typesKind.locator('.api-sidebar-text'))).toBeCloseTo((await x(partName('Types'))) + 14, 0);
+  // An untagged plain row keeps the tag's 28px after the indent.
+  const asset = part(s3, 'Constructs').getByRole('link', { name: 'Asset', exact: true });
+  expect(await x(asset.locator('.api-sidebar-name'))).toBeCloseTo((await x(partName('Constructs'))) + 14 + 28, 0);
+
+  // One size; the level shows in weight and ink, each level no heavier than the one above it. Off hover.
+  await page.mouse.move(0, 0);
+  const sub = 'rgb(66, 70, 80)';
+  const levels: [ReturnType<Page['locator']>, string, string][] = [
+    [service(page, 'S3').locator(':scope > .api-sidebar-group > .api-sidebar-text'), '600', 'rgb(15, 20, 26)'],
+    [service(page, 'S3').locator(':scope > .api-sidebar-group > .api-sidebar-count'), '400', sub],
+    [resources.locator('.api-sidebar-part-title'), '600', sub],
+    [resources.locator('.api-sidebar-part-title .api-sidebar-count'), '400', sub],
+    [bucket.locator('.api-sidebar-text'), '500', sub],
+    [bucket.locator('.api-sidebar-count'), '400', sub],
+    [kind, '500', sub],
+    [typesKind, '500', sub],
+    [l2.locator('.api-sidebar-name'), '400', sub],
+    [moduleRow.locator('.api-sidebar-count'), '400', sub],
+  ];
+  for (const [el, weight, color] of levels) {
+    await expect(el).toHaveCSS('font-size', '14px');
+    await expect(el).toHaveCSS('font-weight', weight);
+    await expect(el).toHaveCSS('color', color);
+  }
+  await typesKind.click();
+  await expect(typesKind.locator('xpath=..').getByRole('link').first()).toHaveCSS('font-size', '14px');
+  // While filtering, a group's match count is the rows' size too.
+  await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('bucket');
+  const s3Group = list(page).getByRole('button', { name: /^S3, / }).first();
+  await expect(s3Group.locator('.api-sidebar-count')).toHaveCSS('font-size', '14px');
+});
+
+for (const [density, indent] of [
+  ['compact', 12],
+  ['spacious', 16],
+] as const) {
+  test(`at the ${density} density a fold row starts one ${indent}px indent right of its part heading`, async ({ page }) => {
+    await page.addInitScript((value) => window.localStorage.setItem('cdk-docs-density', value), density);
+    await open(page);
+    await expect(page.locator('html')).toHaveAttribute('data-density', density);
+    const constructs = part(service(page, 'SQS'), 'Resources');
+    const heading = (await constructs.locator('.api-sidebar-part-name').boundingBox())!;
+    const row = (await folds(constructs).first().locator('.api-sidebar-text').boundingBox())!;
+    expect(row.x - heading.x).toBeCloseTo(indent, 0);
+    // Every level takes the density's row size.
+    const size = density === 'spacious' ? '15px' : '14px';
+    for (const el of [
+      constructs.locator('.api-sidebar-part-title'),
+      constructs.locator('.api-sidebar-part-title .api-sidebar-count'),
+      folds(constructs).first().locator('.api-sidebar-text'),
+      folds(constructs).first().locator('.api-sidebar-count'),
+    ]) {
+      await expect(el).toHaveCSS('font-size', size);
+    }
+  });
+}
+
+test('at the spacious density the Packages module names and the Framework fold row names are 15px', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('cdk-docs-density', 'spacious');
+    window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
+  });
+  for (const view of ['packages', 'framework'] as const) {
+    await page.addInitScript((value) => window.localStorage.setItem('cdk-docs-explorer-view', value), view);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(QUEUE_PAGE);
+    await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
+    const name =
+      view === 'packages'
+        ? page
+          .getByRole('navigation', { name: 'Packages', exact: true })
+          .locator('.api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-text')
+          .first()
+        : page
+          .getByRole('navigation', { name: 'Framework', exact: true })
+          .getByRole('button', { name: /^Core, / })
+          .locator('.api-sidebar-text');
+    await expect(name).toHaveCSS('font-size', '15px');
+  }
 });

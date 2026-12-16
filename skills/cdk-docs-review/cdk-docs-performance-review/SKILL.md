@@ -51,5 +51,5 @@ Client bundle growth, Render-blocking asset, Search index growth, Gate weakened,
 ## Apply cdk-docs-review-principles
 
 Apply the shared `cdk-docs-review-principles` skill for the severity scale, evidence order, `file:line`
-discipline, finding format, conventions and the 3-7 comment budget. Each row in
+discipline, finding format, conventions and reporting every finding once. Each row in
 [`performance-rules.md`](references/performance-rules.md) carries its own severity.

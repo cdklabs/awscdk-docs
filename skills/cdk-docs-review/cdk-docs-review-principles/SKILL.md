@@ -1,6 +1,6 @@
 ---
 name: cdk-docs-review-principles
-description: "Shared foundation every cdk-docs review-dimension skill applies: the harm-based severity scale (BLOCKING/RECOMMENDED/OPTIONAL), the evidence authority order and verify-by-running rule, exact file:line, the concrete-fix rule, the 3-7 comment budget, naming the reviewed commit SHA, review tone, the shared what-NOT-to-flag exclusions, the repo-wide conventions (AGENTS.md comments, American spelling, issue numbers, PR template, library icons), the finding-output contract (ruleId + reference fields), and the rules-lookup convention. Apply whenever conducting a cdk-docs PR review, rating a finding's severity, deciding whether something is a finding at all, or turning a finding into a posted comment."
+description: "Shared foundation every cdk-docs review-dimension skill applies: the harm-based severity scale (BLOCKING/RECOMMENDED), the evidence authority order and verify-by-running rule, exact file:line, the concrete-fix rule, reporting every finding once with no count limit, naming the reviewed commit SHA, review tone, the shared what-NOT-to-flag exclusions, the repo-wide conventions (AGENTS.md comments, American spelling, issue numbers, PR template, library icons), the finding-output contract (ruleId + reference fields), and the rules-lookup convention. Apply whenever conducting a cdk-docs PR review, rating a finding's severity, deciding whether something is a finding at all, or turning a finding into a posted comment."
 ---
 
 # Review Principles
@@ -13,7 +13,7 @@ dimension skill decides _what_ it flags and how to calibrate it; it never redefi
 
 Ask one question of every finding: **if this ships and a reader, an agent or the deploy reaches this path,
 what breaks, and how badly?** That answer sets the tier, not the wording and not how confident you are it
-triggers. Three tiers, keyed to the _kind_ of harm:
+triggers. Two tiers, keyed to the _kind_ of harm:
 
 - **BLOCKING**: the harm is **damage**. Something concretely breaks: a public URL stops resolving, a page
   renders wrong or unescaped, content disappears from search, a gate goes green while the property it
@@ -23,22 +23,21 @@ triggers. Three tiers, keyed to the _kind_ of harm:
   - _Hollow gate._ A new test passes with the feature it covers deleted. The suite reports protection the
     repo does not have, so the next regression ships green. BLOCKING.
 - **RECOMMENDED**: the harm is **decay**. Nothing breaks today, but the change leaves a latent trap, a
-  stale claim, or a maintenance cost that bites a later reader.
+  stale claim, or a maintenance cost that bites a later reader. Act on it in this PR, or say why not.
   - _Stale docstring._ A comment still describes the layout the PR just replaced. Nothing renders wrong,
     but the next contributor reasons from a false premise. RECOMMENDED.
-- **OPTIONAL**: the harm is **negligible**. Pure polish: a naming choice, a tidier grouping with
-  identical effect.
 
-A finding's `severity` field takes exactly one of these three words and there is no second vocabulary.
-If a source used High/Medium/Low, Critical/Major/Minor or P0/P1/P2, map it onto these three by harm and
-drop the palette.
+There is no third tier. When the harm is negligible (pure polish: a naming choice, a tidier grouping with
+identical effect), it is not a finding. A finding's `severity` field takes exactly one of these two words
+and there is no second vocabulary. If a source used High/Medium/Low, Critical/Major/Minor, P0/P1/P2 or an
+optional/nit level, map it onto these two by harm, or drop it when it names no harm.
 
 ### Calibrate the harm honestly
 
 The tier is right only if you rate the harm honestly. Four ways it slips:
 
 - **Confidence is not severity.** Rate by the harm _when_ the path is reached, not by how sure you are it
-  is reached. A concrete failure mechanism is never demoted to OPTIONAL "to be safe."
+  is reached. A concrete failure mechanism is never demoted to RECOMMENDED "to be safe."
 - **Politeness is not severity.** A blocking issue raised as a gentle question still blocks.
 - **No harm, no finding.** Clean code reports nothing. A change that merely _touches_ CSS, a URL or a test
   is not a finding; a concrete new harm is.
@@ -56,7 +55,7 @@ decay, RECOMMENDED. Cite the rule by file and section and quote it.
 Every finding carries three things:
 
 - **An exact location**: `path/to/file.ts:L42`, or a range `path/to/file.ts:L42-L50`, on the PR's head
-  commit. A finding with no code location stays in the summary as an observation.
+  commit. A finding with no code location goes in the summary; a blocking one leads it.
 - **Evidence**, strongest authority first: behavior you reproduced on the PR head (a build, a test run, a
   mutation that turns a test red or leaves it green, a rendered page) → the repository source at the PR
   head and at the base → `AGENTS.md` and the ADRs in `docs/adr/` → upstream documentation (VitePress,
@@ -74,14 +73,14 @@ Write in a reviewer's voice: prefer "we" and "consider" over "you should"; frame
 where you can; stay direct but not harsh on blocking issues; acknowledge good work; drop "obviously" and
 "simply".
 
-## Keep the review to a tight, high-harm set
+## Report every finding, once
 
-Target **3-7 comments per review**. Keep every `BLOCKING` finding; then the highest-harm `RECOMMENDED`
-findings; add `OPTIONAL` ones only if the total stays within budget.
+There is no limit on the number of findings. Report every `BLOCKING` and every `RECOMMENDED` finding, and
+nothing that names no harm. When the same finding repeats across lines or files, post it once and list
+the other places in that comment. That removes duplicates; it is not a cap.
 
-A finding becomes a posted inline comment only when it is (1) tied to a specific line, (2) actionable and
-(3) significant enough to stand alone. Keep observations, positive notes and clusters of nits in the
-review summary.
+A finding becomes a posted inline comment when it is (1) tied to a specific line and (2) actionable. Keep
+observations and positive notes in the review summary.
 
 **The summary always names the reviewed commit** by its short SHA (`Reviewed at 27403917.`), so a reader
 can tell whether a later push has already answered it. A PR that moves after review gets a fresh review
@@ -130,7 +129,7 @@ any severity:
   above are the only exceptions, because `AGENTS.md` makes them rules.
 - **Outside this dimension's scope**: leave a defect that belongs to another dimension; each reviews
   independently.
-- **No nit quota**: when the changed surface is clean, report nothing.
+- **No quota**: there is no minimum either. When the changed surface is clean, report nothing.
 - **Generated and upstream content**: projen-managed files (`.github/workflows/*.yml`, `package.json`
   task bodies, anything carrying the projen marker) are judged through `.projenrc.ts` and `projenrc/`,
   never line by line; jsii docstrings and README text from documented packages render as authored.
@@ -140,7 +139,7 @@ Each dimension skill's own `## What NOT to flag` lists only its dimension-specif
 ## Rules-lookup convention
 
 Each dimension skill keeps its detailed rules in a `references/*-rules.md` lookup. Every lookup shares one
-shape: rows grouped by family, sorted BLOCKING → RECOMMENDED → OPTIONAL within each family, `[id]`s
+shape: rows grouped by family, sorted BLOCKING → RECOMMENDED within each family, `[id]`s
 stable. A conditional severity is ONE rule: the row header carries the primary severity, the body states
 when it up- or down-tiers. A row marked `(doc-absent detail)` carries reviewer calibration the repo's own
 docs do not state, kept in full. All cdklabs/awscdk-docs links reference `main`.

@@ -864,3 +864,17 @@ test.describe('Filter settings on a touch phone', () => {
     await expect(menu(page).getByRole('button', { name: 'Reset to defaults' })).toBeFocused();
   });
 });
+
+test('in filtered Packages results an untagged row starts where a tagged row does', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+  await filter(page).fill('queue');
+  const nav = page.getByRole('navigation', { name: 'Packages', exact: true });
+  const rows = nav.locator('a.api-sidebar-link');
+  const tagged = rows.filter({ has: page.locator('.api-sidebar-level') }).first();
+  const untagged = rows.filter({ hasNot: page.locator('.api-sidebar-level') }).first();
+  await expect(tagged).toBeVisible({ timeout: 20_000 });
+  await expect(untagged).toBeVisible();
+  const x = async (row: Locator) => (await row.locator('.api-sidebar-name').boundingBox())!.x;
+  expect(await x(untagged)).toBeCloseTo(await x(tagged), 0);
+});

@@ -21,7 +21,9 @@ interface ApiSidebarContext {
   expanded: Ref<Set<string>>;
   activePath: Ref<string>;
   base: Ref<string>;
-  toggle: (key: string) => void;
+  toggle: (key: string, startsClosed?: boolean) => void;
+  /** While filtering, keeps a group open for the rest of the filter session unless the reader chose its state. */
+  keepOpen: (key: string) => void;
   /** Unfolds a folded heading (its fold key) for this session; the stored fold is left as it is. */
   unfoldHeading: (foldKey: string) => void;
   /** Fetches a closed group's chunk once its heading has been in view for a moment. */
@@ -31,7 +33,7 @@ interface ApiSidebarContext {
   filtering: Ref<boolean>;
   /** While a list view filters, the words its rows and groups mark (`<mark>`); empty otherwise. */
   markWords: Ref<string[]>;
-  /** Groups folded during the current filter session; empty outside it. */
+  /** Groups the reader folded or opened during the current filter session; empty outside it. */
   filterCollapsed: Ref<Set<string>>;
   /** Shared display language; label variants flip with it. */
   displayLang: Ref<string>;
@@ -104,6 +106,9 @@ const count = computed(() => {
     return linkRowCount(props.node.items ?? []);
   }
   if (ctx.filtering.value && isGroup.value && !props.node.kindGroup) {
+    // A service, part or resource fold of the Services results counts the matching rows under it, at any depth.
+    const servicesResult = props.node.part || props.node.resourceFold || props.node.items?.some((child) => child.part);
+    if (servicesResult) return props.node.count;
     // A name match keeps a service whose chunk is still in flight; no count until its rows are here.
     return isUnloadedChunk(props.node) ? undefined : props.node.items?.length ?? 0;
   }
@@ -251,7 +256,9 @@ function onRowFocusOut(event: FocusEvent) {
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
 // The shown name in pieces, the matched words marked while a list view filters.
 const marked = computed(() =>
-  ctx.markWords.value.length > 0 ? markWords(label.value, ctx.markWords.value) : [{ text: label.value, mark: false }],
+  ctx.markWords.value.length > 0 && !(props.node.kindGroup && ctx.servicesView.value)
+    ? markWords(label.value, ctx.markWords.value)
+    : [{ text: label.value, mark: false }],
 );
 // Full canonical FQN for the leaf link's `title`/`aria-label` when the short
 // display label is in effect: the visible text drops the owner qualifier
@@ -285,15 +292,19 @@ const accessibleName = computed(() => {
   if (!rowTag.value) return named;
   return `${named ?? base}, ${rowTag.value.toLowerCase()}`;
 });
-// While the symbol filter is active every surviving group starts open so
-// matches are reachable, and the reader may fold it for the rest of the filter
-// session; those folds live in the root's `filterCollapsed` set. The user's own
-// expanded set is left untouched and takes over again the moment the filter
-// is cleared. A group whose chunk is not here yet (loading or failed) has no
+// While the symbol filter is active every surviving group starts open so matches are reachable, except a Services
+// fold row or kind group with more than 12 matches, which starts closed unless it holds the current page (and then
+// stays open after the reader leaves that page). The reader may flip any of them for the rest of the filter
+// session; those choices live in the root's `filterCollapsed` set. The user's own expanded set is left untouched and
+// takes over again the moment the filter is cleared. A group whose chunk is not here yet (loading or failed) has no
 // rows to show, so it stays closed until they come or a click fetches them.
+// Only a fold that starts closed asks, so other rows do not walk their subtree on every page change.
+const holdsPage = computed(() => !!props.node.startsClosed && holdsActiveOutsideParts(props.node.items ?? []));
+const startsClosed = computed(() => !!props.node.startsClosed && !holdsPage.value);
 const open = computed(() =>
   ctx.filtering.value
-    ? !isUnloadedChunk(props.node) && isOpenWhileFiltering(ctx.filterCollapsed.value, key.value)
+    ? !isUnloadedChunk(props.node) &&
+      isOpenWhileFiltering(ctx.filterCollapsed.value, key.value, startsClosed.value)
     : ctx.expanded.value.has(key.value),
 );
 const active = computed(() =>
@@ -328,10 +339,28 @@ function onHeadingToggle() {
     container.scrollTop += collapseScrollDelta(group.getBoundingClientRect().top, headerBottom);
   });
 }
+// Whether the current page's row is under these rows with no other part in between.
+const holdsActiveOutsideParts = (items: readonly ApiSidebarNode[]): boolean =>
+  items.some((child) =>
+    child.part
+      ? false
+      : child.items?.length
+        ? holdsActiveOutsideParts(child.items)
+        : isActiveLink(child.link, ctx.activePath.value, ctx.base.value),
+  );
+// The innermost part around the current page: the stylesheet draws its heading in the accent color.
+const partHoldsActive = computed(() => !!props.node.part && holdsActiveOutsideParts(props.node.items ?? []));
+// The reader moves to a page outside a fold that only the page held open: it stays open for the filter session, so
+// the rows do not move under the click. A query edit that drops the page's row leaves the fold to its start state.
+watch([holdsPage, () => ctx.activePath.value], ([holds, path], [held, before]) => {
+  if (ctx.filtering.value && props.node.startsClosed && held && !holds && path !== before) ctx.keepOpen(key.value);
+});
 // A part's count is part of its button's name, as a fold row's is: `Constructs, 40 constructs`.
 const partNoun = computed(() => {
   if (count.value === undefined) return undefined;
   const one = count.value === 1;
+  // While the Services view filters, a part counts every matching row under it, types in its folds included.
+  if (ctx.filtering.value && ctx.servicesView.value) return one ? " match" : " matches";
   if (props.node.items?.some((child) => child.resourceFold)) return one ? " resource" : " resources";
   if (props.node.text === "Modules") return one ? " module" : " modules";
   // A part of only construct rows, such as a Framework Core group, counts constructs like the Constructs part.
@@ -340,16 +369,16 @@ const partNoun = computed(() => {
   if (allConstructs) return one ? " construct" : " constructs";
   return one ? " type" : " types";
 });
-// An open group whose own child list holds the active page link. The
-// stylesheet accents this group's nesting guide line, so only the innermost
-// group around the current page is marked. A part (Services view) adds a
-// heading but no group, so a link inside a part counts for the service row.
+// An open group or part whose own child list holds the active page link. The
+// stylesheet accents its nesting guide line, so only the innermost group or
+// part around the current page is marked.
 const holdsActive = (child: ApiSidebarNode): boolean =>
-  !child.section &&
-  (child.part
-    ? (child.items ?? []).some((row) => isActiveLink(row.link, ctx.activePath.value, ctx.base.value))
-    : isActiveLink(child.link, ctx.activePath.value, ctx.base.value));
-const activeParent = computed(() => isGroup.value && open.value && (props.node.items ?? []).some(holdsActive));
+  !child.section && !child.part && isActiveLink(child.link, ctx.activePath.value, ctx.base.value);
+const activeParent = computed(() =>
+  props.node.part
+    ? headingOpen.value && (props.node.items ?? []).some(holdsActive)
+    : isGroup.value && open.value && (props.node.items ?? []).some(holdsActive),
+);
 
 function retryRow() {
   rowRefocusing = true;
@@ -384,7 +413,7 @@ function onToggle() {
     moduleRetrying.value = false;
     if (props.node.chunk && ctx.failedChunks.value.has(props.node.chunk)) ctx.retryChunk(props.node.chunk);
   }
-  ctx.toggle(key.value);
+  ctx.toggle(key.value, startsClosed.value);
   if (!wasPinned) return;
   nextTick(() => {
     const container = ctx.findScrollContainer();
@@ -490,6 +519,10 @@ function retryModule() {
   nextTick(() => headingEl.value?.focus());
 }
 watch(moduleFailed, (failed) => {
+  // Rows that land while focus is on Try again take the button away; focus goes to the row's button.
+  if (!failed && moduleRetryEl.value && moduleRetryEl.value === document.activeElement) {
+    nextTick(() => headingEl.value?.focus({ preventScroll: true }));
+  }
   if (!moduleRetrying.value) return;
   if (failed) nextTick(() => moduleRetryEl.value?.focus({ preventScroll: true }));
 });
@@ -752,13 +785,15 @@ onBeforeUnmount(() => {
   <!-- A part of an open service in the Services view (Modules, Resources,
        Constructs, Types), or a group of Core in the Framework view: a sub-heading that is
        a fold button, over a list named by it.
-       Its rows sit at the part's own depth, under the service's row, so the
-       part adds a heading but no indent. -->
+       Its rows sit one level deeper than the part, so they start one indent
+       right of the heading's text. -->
   <li
     v-else-if="node.part"
     class="api-sidebar-item api-sidebar-part"
     :style="{ '--api-sidebar-depth': depth }"
     :data-part="node.text"
+    :data-active-part="partHoldsActive ? '' : undefined"
+    :data-active-parent="activeParent ? '' : undefined"
   >
     <p class="api-sidebar-part-title">
       <button type="button" class="api-sidebar-heading-toggle" :aria-expanded="headingOpen" @click="onHeadingToggle">
@@ -776,7 +811,7 @@ onBeforeUnmount(() => {
         :key="child.text + (child.link || '')"
         :node="child"
         :parent-key="key"
-        :depth="depth"
+        :depth="depth + 1"
       />
     </ul>
   </li>

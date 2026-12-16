@@ -13,9 +13,14 @@ const PROJEN_GITHUB_TOKEN = github.GithubCredentials.fromPersonalAccessToken({
 
 // Self-hosted CodeBuild GitHub Actions runner label. The run_id/run_attempt suffix makes each job claim its own
 // ephemeral runner instance. Used by the deploy build job and the PR docs gates (build, docs-e2e, docs-a11y,
-// docs-lighthouse, docs-agent-readiness) so they all run on CodeBuild instead of the GitHub-hosted ubuntu image.
+// docs-lighthouse) so they all run on CodeBuild instead of the GitHub-hosted ubuntu image.
 const CODEBUILD_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}';
+
+// Runner label for the separate CodeBuild project on ARM Lambda MicroVM compute. It starts faster than EC2 and
+// spares GitHub-hosted capacity, so small jobs run on it.
+const CODEBUILD_MICROVM_RUNNER =
+  'codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}';
 
 // The Node.js floor in package.json `engines`, set by the dependency with the highest Node.js and npm requirement.
 // The docs workflows run this major, so CI proves the floor; projen's own workflows run the current LTS.
@@ -567,7 +572,7 @@ project.gitignore.addPatterns('.agent-readiness/');
 const agentReadinessWorkflow = project.github!.addWorkflow('docs-agent-readiness');
 agentReadinessWorkflow.on({ pullRequest: {}, mergeGroup: {}, workflowDispatch: {} });
 agentReadinessWorkflow.addJob('agent-readiness', {
-  runsOn: [CODEBUILD_RUNNER],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.READ,
   },
@@ -1002,6 +1007,10 @@ buildWorkflowFile?.addDeletionOverride('jobs.build.steps.0.with.ref');
 // no per-job runsOn option, so override the generated job. The self-mutation push-back job is left on
 // ubuntu-latest: it only runs on same-repo (non-fork) PRs and does no heavy work.
 buildWorkflowFile?.addOverride('jobs.build.runs-on', CODEBUILD_RUNNER);
+
+// dependency-review comes from the cdklabs project type, which has no runsOn option for it.
+project.tryFindObjectFile('.github/workflows/dependency-review.yml')
+  ?.addOverride('jobs.dependency-review.runs-on', CODEBUILD_MICROVM_RUNNER);
 
 // The package is ESM. `type: module` makes Node read every .js in the tree as a module, and NodeNext is the
 // resolution mode that matches it, so relative imports carry the extension the emitted file will have.

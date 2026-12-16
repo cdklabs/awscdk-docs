@@ -17,6 +17,8 @@ export const RELATED_KEY_PREFIX = 'related:';
 export const RELATED_HEADING_KEY = `${RELATED_KEY_PREFIX}view`;
 
 const SAME = { key: 'related:same', label: 'Same resource' };
+const PARAMETER = { key: 'related:parameter', label: 'Constructor parameter' };
+const IMPLEMENTED_BY = { key: 'related:implementedby', label: 'Implemented by' };
 const WORKS = { key: 'related:works', label: 'Works with other services' };
 const HIERARCHY = { key: 'related:hier', label: 'Type hierarchy' };
 
@@ -160,6 +162,8 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
 
   const groups = [
     ...flatGroup(SAME, page.same ?? []),
+    ...flatGroup(PARAMETER, page.parameter ?? []),
+    ...flatGroup(IMPLEMENTED_BY, page.implementedBy ?? []),
     ...nestedGroup(
       WORKS,
       (page.works ?? []).map((service) => ({ text: service.text, rows: byLevel(service.items), searched: true })),
@@ -195,7 +199,7 @@ export function relatedViewTree(page: RelatedPage, settings: FilterSettings, que
 /** Whether a page has any related row at all, whatever the filter settings and the filter text hide. */
 export function hasRelatedRows(page: RelatedPage): boolean {
   return [page.extendedByCount, page.usedAsPropertyCount].some((counts) => Object.values(counts ?? {}).some((n) => n > 0))
-    || [page.same, page.extends, page.implements, page.extendedBy, page.propsUsers, page.usedAsProperty]
+    || [page.same, page.parameter, page.implementedBy, page.extends, page.implements, page.extendedBy, page.propsUsers, page.usedAsProperty]
       .some((rows) => (rows?.length ?? 0) > 0)
     || (page.works ?? []).some((service) => service.items.length > 0);
 }

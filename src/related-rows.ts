@@ -22,7 +22,12 @@ export interface RelatedService {
 export interface RelatedPage {
   readonly name: string;
   readonly namespace: string;
+  /** The other types of the page's CloudFormation resource, on a resource page. */
   readonly same?: readonly RelatedRow[];
+  /** The struct a class's constructor takes, on a class page that is no resource page. */
+  readonly parameter?: readonly RelatedRow[];
+  /** The class of the same name that implements the interface, on an interface page that is no resource page. */
+  readonly implementedBy?: readonly RelatedRow[];
   readonly works?: readonly RelatedService[];
   readonly extends?: readonly RelatedRow[];
   readonly implements?: readonly RelatedRow[];

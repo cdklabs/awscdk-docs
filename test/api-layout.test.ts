@@ -450,32 +450,76 @@ describe('API page layout', () => {
 
         test('s3 bucket in Services: S3 first with Bucket first; every row holds the name word; counts add up', () => {
           const tree = loadedTree();
-          const view = rankedListView(servicesViewTree(tree, true), 's3 bucket', DEFAULT_FILTER_SETTINGS);
+          const view = rankedListView(servicesViewTree(tree), 's3 bucket', DEFAULT_FILTER_SETTINGS);
           expect(view.nodes[0].text).toBe('S3');
-          expect(view.nodes[0].items![0].text).toBe('Bucket');
-          // Result rows show their owner-qualified name, which holds every name word.
+          expect(rows(view.nodes[0].items!.filter((part) => part.text === 'Resources'))[0].text).toBe('Bucket');
+          // Every result row holds the name word in its owner-qualified name.
           expect(rows(view.nodes).every((row) => row.text.toLowerCase().includes('bucket'))).toBe(true);
-          expect(view.nodes.map((group) => group.count)).toEqual(view.nodes.map((group) => group.items!.length));
+          expect(view.nodes.map((group) => group.count)).toEqual(view.nodes.map((group) => rows([group]).length));
           expect(rows(view.nodes)).toHaveLength(view.shown);
           // The hidden count is the matches the defaults hide: every match minus the rows shown.
-          const all = rankedListView(servicesViewTree(tree, true), 's3 bucket', everything);
+          const all = rankedListView(servicesViewTree(tree), 's3 bucket', everything);
           expect(all.hidden).toBe(0);
           expect(view.hidden).toBe(all.shown - view.shown);
           expect(view.hidden).toBeGreaterThan(0);
         });
 
+        test('a service result keeps the parts, fold rows and kind groups of the list, with their own counts', () => {
+          const tree = loadedTree();
+          const list = servicesViewTree(tree);
+          const view = rankedListView(list, 's3', everything);
+          const byLink = new Map(rows(list).map((row) => [row.link, row]));
+          const groups = (nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] =>
+            nodes.flatMap((node) => (node.items ? [node, ...groups(node.items)] : []));
+          const checked = groups(view.nodes);
+          expect(checked.some((node) => node.resourceFold)).toBe(true);
+          expect(checked.some((node) => node.kindGroup)).toBe(true);
+          for (const node of checked) {
+            expect(node.count).toBe(rows([node]).length);
+            if (node.resourceFold || node.kindGroup) expect(!!node.startsClosed).toBe(node.count! > 12);
+          }
+          // Both branches of the 12-row rule are really checked.
+          expect(checked.some((node) => node.startsClosed)).toBe(true);
+          expect(checked.some((node) => (node.resourceFold || node.kindGroup) && !node.startsClosed)).toBe(true);
+          // A row is the list's row, so a type keeps the name the list shows for it.
+          expect(rows(view.nodes).every((row) => byLink.get(row.link) === row)).toBe(true);
+          // Rows keep the order of the list as the settings draw it, deprecated rows last.
+          const drawn = withFilterSettings(list, everything, '/none');
+          for (const group of view.nodes) {
+            const order = rows(drawn.find((node) => node.text === group.text)!.items!).map((row) => row.link);
+            const shown = rows(group.items!).map((row) => row.link);
+            expect(shown).toEqual(order.filter((link) => shown.includes(link)));
+          }
+          const parts = view.nodes[0].items!.map((part) => part.text);
+          expect(parts.every((part) => ['Resources', 'Constructs', 'Types'].includes(part))).toBe(true);
+        });
+
+        test('a row matched only through its owner keeps the list name', () => {
+          const tree = loadedTree();
+          const list = servicesViewTree(tree);
+          const owned = rows(list).find((row) => row.label !== undefined && row.text !== row.label)!;
+          const owner = owned.text.slice(0, owned.text.indexOf('.')).toLowerCase();
+          const shown = rows(rankedListView(list, owner, everything).nodes).find((row) => row.link === owned.link)!;
+          expect(shown.label).toBe(owned.label);
+        });
+
         test('Overview rows never match, and a deprecated match sorts after the others of its group', () => {
           const tree = loadedTree();
           // The name of a deprecated row, so the text matches at least one deprecated row.
-          const word = rows(servicesViewTree(tree, true)).find((row) => row.stability === 'deprecated')!.text.toLowerCase();
-          const view = rankedListView(servicesViewTree(tree, true), word, everything);
+          const word = rows(servicesViewTree(tree)).find((row) => row.stability === 'deprecated')!.text.toLowerCase();
+          const view = rankedListView(servicesViewTree(tree), word, everything);
           expect(rows(view.nodes).some((row) => !row.kind && row.text === 'Overview')).toBe(false);
           // Some match is deprecated, so the order below is really checked.
           expect(rows(view.nodes).some((row) => row.stability === 'deprecated')).toBe(true);
-          for (const group of view.nodes) {
-            const deprecated = group.items!.map((row) => row.stability === 'deprecated');
+          const lists = (nodes: readonly ApiSidebarNode[]): ApiSidebarNode[][] =>
+            nodes.flatMap((node) => (node.items ? [node.items, ...lists(node.items)] : []));
+          let checked = 0;
+          for (const items of lists(view.nodes)) {
+            const deprecated = items.filter((row) => !row.items).map((row) => row.stability === 'deprecated');
+            if (deprecated.includes(true)) checked += 1;
             expect(deprecated).toEqual([...deprecated].sort((a, b) => Number(a) - Number(b)));
           }
+          expect(checked).toBeGreaterThan(0);
         });
 
         test('Packages: the rows of a result group read L3, L2, L1, then untagged, A to Z inside each', () => {
@@ -563,10 +607,10 @@ describe('API page layout', () => {
 
         test('events names the Events service in Services, which keeps every row of it', () => {
           const tree = loadedTree();
-          const view = rankedListView(servicesViewTree(tree, true), 'events', DEFAULT_FILTER_SETTINGS);
+          const view = rankedListView(servicesViewTree(tree), 'events', DEFAULT_FILTER_SETTINGS);
           const events = view.nodes[0];
           expect(events.text).toBe('Events');
-          const whole = withFilterSettings(servicesViewTree(tree, true), DEFAULT_FILTER_SETTINGS, '/none')
+          const whole = withFilterSettings(servicesViewTree(tree), DEFAULT_FILTER_SETTINGS, '/none')
             .find((node) => node.text === 'Events')!;
           expect(new Set(rows(events.items!).map((row) => row.link))).toEqual(
             new Set(rows(whole.items!).filter((row) => row.kind).map((row) => row.link)),
@@ -599,7 +643,9 @@ describe('API page layout', () => {
 
         test('the end line counts the Packages rows the Services view does not show', () => {
           const tree = loadedTree();
-          const services = rankedListView(servicesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);
+          const services = rankedListView(servicesViewTree(tree), 'bucket', DEFAULT_FILTER_SETTINGS);
+          // The links are every row the Services result shows, inside its parts, folds and kind groups.
+          expect(services.links).toEqual(new Set(rows(services.nodes).map((row) => row.link)));
           const packages = rankedListView(packagesViewTree(tree, true), 'bucket', DEFAULT_FILTER_SETTINGS);
           // A word that names no group matches by row name in every view, and Packages lists every page once.
           expect([...services.links].every((link) => packages.links.has(link))).toBe(true);

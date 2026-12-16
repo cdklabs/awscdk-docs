@@ -135,6 +135,10 @@ test.describe('explorer related view from 960px', () => {
     const hierarchy = shown(related.extends).length + implemented.length;
     await expect(fold(page, `Type hierarchy, ${types(hierarchy)}`)).toHaveAttribute('aria-expanded', 'true');
     expect(await rowsUnder(page, 'Same resource, 3 types')).toEqual(['CfnQueue', 'QueueProps', 'IQueue']);
+    // A group's name and count are one size.
+    for (const name of ['Same resource, 3 types', 'Extends, 3 types']) {
+      await expect(fold(page, name).locator('.api-sidebar-count')).toHaveCSS('font-size', '14px');
+    }
     expect(await rowsUnder(page, 'Extends, 3 types')).toEqual(['QueueBase', 'Resource', 'Construct']);
     expect(await rowsUnder(page, `Implements, ${types(implemented.length)}`)).toEqual(implemented);
     expect(implemented).toEqual(expect.arrayContaining(['IQueue', 'IConstruct', 'IDependable']));
@@ -357,6 +361,17 @@ test.describe('explorer related view from 960px', () => {
     await expect(page).toHaveURL(/aws-cdk-lib\.aws_sqs\.Queue\.html$/);
     await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to Queue');
     await expect(fold(page, /^Extended by,/)).toHaveCount(0);
+  });
+
+  test('a class that is no resource names its first group for the struct its constructor takes', async ({ page }) => {
+    await open(page, QUEUE_BASE_PAGE);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueBase');
+    await expect(fold(page, 'Constructor parameter, 1 type')).toHaveAttribute('aria-expanded', 'true');
+    expect(await rowsUnder(page, 'Constructor parameter, 1 type')).toEqual(['ResourceProps']);
+    await expect(foldOf(page, 'Same resource')).toHaveCount(0);
+    await filter(page).fill('props');
+    await expect(fold(page, `Constructor parameter, ${matches(1)}`)).toHaveAttribute('aria-expanded', 'true');
+    expect(await rowsUnder(page, `Constructor parameter, ${matches(1)}`)).toEqual(['ResourceProps']);
   });
 
   test('a class with too many subclasses shows their count and one line that is no link', async ({ page }) => {

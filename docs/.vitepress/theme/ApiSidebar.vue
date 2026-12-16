@@ -51,7 +51,7 @@ import {
   showAllHidden,
 } from "./explorer-filter-settings";
 import { filterWords, moreResults } from "./explorer-filter-results";
-import { sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
+import { keepOpenWhileFiltering, sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
 import { jumpToCurrentRequest, jumpToCurrentSwitchNote, SHOWN_IN_PACKAGES } from "./sidebar-jump";
 import { animateScrollTop } from "./smooth-scroll";
 import { enclosingStickyHeight, StickyHeadings } from "./sidebar-sticky";
@@ -142,8 +142,8 @@ function schedulePackageRebuild() {
 // services, each open one listing its rows by part (api-sidebar.ts,
 // docs/adr/2026-11-28-explorer-services-view.md). Derived from the same
 // skeleton and chunks as the service tree, so it fetches nothing of its own.
-// Gated on mount like the rail, so the server render is the preview-off tree. While
-// the filter is active the rows come back flat, so the filter prunes rows.
+// Gated on mount like the rail, so the server render is the preview-off tree. While the filter is active the
+// results keep the same parts, fold rows and kind groups around the matching rows.
 const mounted = ref(false);
 const servicesView = computed(
   () => mounted.value && explorerPreview.value === "on" && explorerView.value === "services",
@@ -159,7 +159,7 @@ function listSource(): ApiSidebarNode[] {
   return filtering.value ? rankTree.value : serviceTree.value;
 }
 const servicesTree = computed(() =>
-  servicesView.value ? listUnderSettings(servicesViewTree(listSource(), filtering.value)) : [],
+  servicesView.value ? listUnderSettings(servicesViewTree(listSource())) : [],
 );
 // The Explorer preview's Framework view: the two libraries of the generated
 // tree's Framework section, Core in the hand-kept groups of src/framework-view.ts
@@ -485,7 +485,7 @@ function scrollActiveIntoView(container: HTMLElement): boolean {
 // pre-filter sidebar.
 const filterTerms = computed(() => splitTerms(sidebarFilterQuery.value));
 const filtering = computed(() => filterTerms.value.length > 0);
-// Groups the reader folded during the current filter session. Kept apart from
+// Groups the reader folded or opened during the current filter session. Kept apart from
 // `expanded` so a fold made in the temporary filtered view is never saved:
 // the set is emptied when the filter ends or the navigation style switches,
 // and it is never written to storage. Editing the query keeps it, so refining
@@ -516,21 +516,21 @@ function rowPruned(label: string) {
   });
 }
 // While filtering, the list views show the ranked filter results (explorer-filter-results.ts), read from the
-// view's flat tree before the filter settings apply, so the matches the settings hide are counted.
-// Kept per tree, so a keystroke ranks the same flat tree again and its per-list row cache hits.
+// view's tree before the filter settings apply, so the matches the settings hide are counted.
+// Kept per tree, so a keystroke ranks the same tree again and its per-list row cache hits.
 const rawListTrees = new WeakMap<readonly ApiSidebarNode[], Map<string, ApiSidebarNode[]>>();
 function rawListTree(view: "services" | "framework" | "packages"): ApiSidebarNode[] {
   const tree = rankTree.value;
   let byView = rawListTrees.get(tree);
   if (!byView) rawListTrees.set(tree, (byView = new Map()));
-  let flat = byView.get(view);
-  if (!flat) {
-    if (view === "services") flat = servicesViewTree(tree, true);
-    else if (view === "framework") flat = frameworkViewTree(tree, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, true);
-    else flat = packagesViewTree(tree, true);
-    byView.set(view, flat);
+  let ranked = byView.get(view);
+  if (!ranked) {
+    if (view === "services") ranked = servicesViewTree(tree);
+    else if (view === "framework") ranked = frameworkViewTree(tree, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, true);
+    else ranked = packagesViewTree(tree, true);
+    byView.set(view, ranked);
   }
-  return flat;
+  return ranked;
 }
 const currentListView = computed(() =>
   servicesView.value ? "services" : frameworkView.value ? "framework" : packagesView.value ? "packages" : undefined,
@@ -1060,7 +1060,7 @@ function unwatchHeading(el: Element) {
   clearHeadingTimer(el);
 }
 
-function toggle(key: string) {
+function toggle(key: string, startsClosed = false) {
   // While filtering, a toggle folds or unfolds the group for this filter
   // session only; neither `expanded` nor the store is touched. A service-style
   // group still without its rows (its one chunk loading or failed) is shown
@@ -1075,7 +1075,7 @@ function toggle(key: string) {
       loadChunkNoting(missing);
       return;
     }
-    filterCollapsed.value = toggleFilterCollapsed(filterCollapsed.value, key);
+    filterCollapsed.value = toggleFilterCollapsed(filterCollapsed.value, key, startsClosed);
     return;
   }
   const next = new Set(expanded.value);
@@ -1145,6 +1145,9 @@ provide("apiSidebar", {
   activePath,
   base,
   toggle,
+  keepOpen: (key: string) => {
+    filterCollapsed.value = keepOpenWhileFiltering(filterCollapsed.value, key);
+  },
   unfoldHeading,
   watchHeading,
   unwatchHeading,

@@ -1737,13 +1737,15 @@ test.describe('explorer preview Services view', () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
     expect(names).toContain('DeadLetterQueue');
     expect(names).not.toContain('QueueProps');
-    // The sub-headings and counts use the view's quieter ink; the service name keeps text-1.
+    // The sub-headings and counts use the view's quieter ink, the heading over the current page the accent; the
+    // service name keeps text-1.
     const sub = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--explorer-sub').trim());
     expect(sub).toBe('#424650');
-    await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(66, 70, 80)');
-    await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('font-size', '12px');
+    await expect(types.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(66, 70, 80)');
+    await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(0, 26, 153)');
+    await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('font-size', '14px');
     await expect(constructs.locator('.api-sidebar-part-title')).toHaveCSS('padding-left', '14px');
-    // On the 28px row grid: 8px above, a 16px line, 4px below.
+    // On the 28px row grid: 4px above, a 20px line, 4px below.
     expect((await constructs.locator('.api-sidebar-part-title').boundingBox())!.height).toBeCloseTo(28, 1);
     await expect(serviceRow(page, 'SQS').locator('.api-sidebar-text')).toHaveCSS('color', 'rgb(15, 20, 26)');
     // Closing a service hides its rows. Opening another and reloading keeps it open: the choice is stored
@@ -1980,7 +1982,7 @@ test.describe('explorer preview Services view', () => {
     await expect(locate(page)).toHaveCount(1);
   });
 
-  test('the filter keeps the services with matches, open and flat, with the match count; a name match keeps every row', async ({
+  test('the filter keeps the services with matches, open, with the match count; a name match keeps every row', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
@@ -1997,50 +1999,42 @@ test.describe('explorer preview Services view', () => {
     const kindCounts = await sqs.locator('[data-kind-group] > .api-sidebar-group .api-sidebar-count').allTextContents();
     const sqsTypes = kindCounts.reduce((sum, text) => sum + parseInt(text, 10), 0);
     await filter.fill('queueprops');
-    // Only services with a matching row stay, each open, flat (no parts, no kind groups), and the count on each is
-    // its matching rows. SQS holds the exact name, so it ranks first; the rest follow A to Z.
+    // Only services with a matching row stay, each open, and the count on each is its matching rows. SQS holds
+    // the exact name, so it ranks first; the rest follow A to Z.
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     await expect.poll(() => names.count()).toBeLessThan(all / 4);
     const kept = await paintedNames(page);
     expect(kept[0]).toBe('SQS');
     expect(kept.slice(1)).toEqual([...kept.slice(1)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
-    await expect(list(page).locator('.api-sidebar-part')).toHaveCount(0);
-    await expect(list(page).locator('[data-kind-group]')).toHaveCount(0);
     for (const row of await rootItems(page).all()) {
       await expect(row.locator('> .api-sidebar-group')).toHaveAttribute('aria-expanded', 'true');
+      // A fold row or kind group over 12 rows starts closed: open each until none is left.
+      for (let closed = row.locator('[aria-expanded="false"]'); await closed.count(); ) await closed.first().click();
       const count = await countOf(row.locator('> .api-sidebar-group'));
       await expect(row.getByRole('link')).toHaveCount(count);
     }
     const rows = sqs.getByRole('link');
     const matches = await rows.count();
     expect(matches).toBeGreaterThanOrEqual(1);
-    for (const text of await rows.locator('.api-sidebar-name').allTextContents()) expect(text.toLowerCase()).toContain('queueprops');
+    for (const name of await rows.evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''))) {
+      expect(name.toLowerCase()).toContain('queueprops');
+    }
     await expect(serviceRow(page, 'SQS')).toHaveAccessibleName(`SQS, ${matches} ${matches === 1 ? 'match' : 'matches'}`);
 
-    // A word that names a service keeps every construct and type row of it (an Overview row never matches), A to Z
-    // in one list, and ranks it first; services whose rows merely mention SQS keep only those rows. In the flat
-    // list every name starts at the same x, tagged or not.
+    // A word that names a service keeps every construct and type row of it (an Overview row never matches) in the
+    // parts, fold rows and kind groups of the list, and ranks it first; services whose rows merely mention SQS keep
+    // only those rows.
     await filter.fill('sqs');
+    // A fold row or kind group over 12 rows starts closed: open each until none is left.
+    for (let closed = sqs.locator('[aria-expanded="false"]'); await closed.count(); ) await closed.first().click();
     await expect(rows).toHaveCount(sqsConstructs + sqsTypes);
     expect((await paintedNames(page))[0]).toBe('SQS');
-    const taggedX = (await rows.filter({ has: page.locator('.api-sidebar-level') }).first().locator('.api-sidebar-name').boundingBox())!.x;
-    const untaggedX = (await rows.filter({ hasNot: page.locator('.api-sidebar-level') }).first().locator('.api-sidebar-name').boundingBox())!.x;
-    expect(untaggedX).toBeCloseTo(taggedX, 0);
     await expect(sqs.getByRole('link', { name: 'Overview' })).toHaveCount(0);
-    const texts = await rows.locator('.api-sidebar-name').allTextContents();
-    // Level order: the tagged constructs L3, L2, L1, then the untagged rows, A to Z inside each.
-    const levels = await rows.evaluateAll((els) => els.map((el) => el.querySelector('.api-sidebar-level')?.getAttribute('data-level') ?? '-'));
-    const rank = (level: string) => ['L3', 'L2', 'L1', '-'].indexOf(level);
-    expect(levels.map(rank)).toEqual([...levels.map(rank)].sort((a, b) => a - b));
-    for (const level of ['L2', 'L1', '-']) {
-      const inLevel = texts.filter((_, index) => levels[index] === level);
-      expect(inLevel).toEqual([...inLevel].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
-    }
-    expect(await countOf(serviceRow(page, 'SQS'))).toBe(texts.length);
+    await expect(sqs.locator('.api-sidebar-part[data-part="Resources"]')).toHaveCount(1);
+    expect(await countOf(serviceRow(page, 'SQS'))).toBe(sqsConstructs + sqsTypes);
     expect(await paintedNames(page)).toContain('Lambda');
-    for (const text of await serviceItem(page, 'Lambda').getByRole('link').locator('.api-sidebar-name').allTextContents()) {
-      expect(text.toLowerCase()).toContain('sqs');
-    }
+    const lambda = await serviceItem(page, 'Lambda').getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''));
+    for (const name of lambda) expect(name.toLowerCase()).toContain('sqs');
 
     await filter.fill('zzzzzz');
     await expect(page.locator('.api-sidebar-status').filter({ hasText: 'No matching entries' })).toBeVisible();
@@ -2351,6 +2345,10 @@ test.describe('explorer preview Framework view', () => {
     await expect(group('Resources').getByRole('link', { name: 'CfnResource (L1 construct)', exact: true })).toBeVisible();
     await expect(group('App structure').locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${'4'}\\b`));
     await expect(group('App structure').getByRole('list', { name: 'App structure' })).toBeVisible();
+    // A group's rows start one indent right of its heading's text.
+    const groupText = (await group('App structure').locator('.api-sidebar-part-name').boundingBox())!;
+    const firstTag = (await group('App structure').locator('.api-sidebar-level').first().boundingBox())!;
+    expect(firstTag.x - groupText.x).toBeCloseTo(14, 0);
     // A group of only constructs counts constructs; a group that holds a type counts types.
     await expect(group('App structure').locator('.api-sidebar-part-title').getByRole('button')).toHaveAccessibleName(
       /^App structure, 4 constructs$/,
@@ -3422,7 +3420,7 @@ test.describe('explorer preview Framework view', () => {
     // Switching to the Services view with the filter still active loads what that list needs: the SNS row appears.
     await rail(page).getByRole('button', { name: 'Services' }).click();
     const services = page.getByRole('navigation', { name: 'Services' });
-    await expect(services.getByRole('link', { name: 'Topic (L2 construct)', exact: true })).toBeVisible();
+    await expect(services.locator('[id="api-sidebar-row-button-SNS-Resources-Topic"]')).toBeVisible();
     expect(chunkRequests.slice(beforeFilter).some((name) => !isFramework(name)), 'the Services view filter fetched the service chunks').toBe(true);
   });
 
@@ -3629,7 +3627,7 @@ test.describe('explorer preview Packages view', () => {
     expect(await fontOf(sns.locator('.api-sidebar-text'))).toMatch(SANS);
     await expect(sns.locator('.api-sidebar-text')).toHaveCSS('font-size', '14px');
     await expect(sns.locator('.api-sidebar-text')).toHaveCSS('font-weight', '400');
-    // The module id takes the text color at rest and the brand color on hover, as every fold row does.
+    // The module id takes the quieter ink at rest and the brand color on hover.
     const restColor = await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color);
     await sns.hover();
     await expect.poll(() => sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color)).not.toBe(restColor);
@@ -3676,6 +3674,43 @@ test.describe('explorer preview Packages view', () => {
     await moduleRow(page, 'aws_sns').click();
     await expect(moduleRow(page, 'aws_sns')).toHaveAttribute('aria-expanded', 'false');
     await expect(item.getByRole('link', { name: 'Overview' })).toBeHidden();
+  });
+
+  test('the rows under a part heading start one indent right of its text', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const item = moduleItem(page, 'aws_sqs');
+    const x = async (el: ReturnType<Page['locator']>) => (await el.first().boundingBox())!.x;
+    const partName = (name: string) => item.locator(`.api-sidebar-part[data-part="${name}"] .api-sidebar-part-name`);
+    const constructs = item.locator('.api-sidebar-part[data-part="Constructs"] .api-sidebar-level');
+    await expect(constructs.first()).toBeVisible();
+    expect(await x(constructs)).toBeCloseTo((await x(partName('Constructs'))) + 14, 0);
+    const kind = item.locator('.api-sidebar-part[data-part="Types"] [data-kind-group] > .api-sidebar-group .api-sidebar-text');
+    expect(await x(kind)).toBeCloseTo((await x(partName('Types'))) + 14, 0);
+    // The current page is a row of `aws_sqs` › `Constructs`: that part, the innermost around it, takes the heading
+    // accent and the accented guide, and the package's `Modules` part around it takes neither.
+    const ownPart = item.locator('.api-sidebar-part[data-part="Constructs"]');
+    await expect(ownPart).toHaveAttribute('data-active-part', '');
+    await expect(ownPart).toHaveAttribute('data-active-parent', '');
+    await expect(page.locator('.api-sidebar-part[data-active-part]')).toHaveCount(1);
+    await expect(page.locator('li[data-active-parent]')).toHaveCount(1);
+    // Folded, the part keeps its heading accent, the one cue left; its rows are gone, so no guide is accented.
+    const ownToggle = ownPart.locator('.api-sidebar-part-title > button');
+    await ownToggle.click();
+    await expect(ownToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(ownPart).toHaveAttribute('data-active-part', '');
+    await expect(ownPart.locator('.api-sidebar-part-title')).toHaveCSS('color', 'rgb(0, 26, 153)');
+    await expect(ownPart.locator('.api-sidebar-part-name')).toHaveCSS('text-decoration-line', 'underline');
+    await expect(page.locator('li[data-active-parent]')).toHaveCount(0);
+    await ownToggle.click();
+    await expect(ownToggle).toHaveAttribute('aria-expanded', 'true');
+    const lib = pkg(page, 'aws-cdk-lib');
+    const modules = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Modules"]');
+    const moduleText = modules.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-text');
+    expect(await x(moduleText)).toBeCloseTo((await x(modules.locator('.api-sidebar-part-name'))) + 14, 0);
+    // A module row is a fold row in the quieter ink, its name at the module rows' 400.
+    await page.mouse.move(0, 0);
+    await expect(moduleText.first()).toHaveCSS('font-weight', '400');
+    await expect(moduleText.first()).toHaveCSS('color', 'rgb(66, 70, 80)');
   });
 
   test('a package own rows load when their place comes into view', async ({ page }) => {
@@ -4209,6 +4244,36 @@ test.describe('explorer preview Packages view', () => {
     await expect(lib.getByRole('link', { name: 'Overview' }).first()).toBeVisible();
     await expect(retry).toHaveCount(0);
     await expect(lib.locator('.api-sidebar-package-title > .api-sidebar-heading-toggle')).toBeFocused();
+  });
+
+  test('an open module row whose rows come from the file while its Try again has focus moves focus to the row', async ({
+    page,
+  }) => {
+    // As for the heading above: a held filter asks for the file, the filter is cleared, and the row's own fetch fails.
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    let fileRequests = 0;
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
+      fileRequests += 1;
+      await hold;
+      await route.continue();
+    });
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    const filterBox = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
+    await filterBox.fill('sns');
+    await expect.poll(() => fileRequests).toBe(1);
+    await filterBox.fill('');
+    const sns = moduleRow(page, 'aws_sns');
+    await sns.click();
+    const item = moduleItem(page, 'aws_sns');
+    const retry = item.locator(':scope > .api-sidebar-status').getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await retry.focus();
+    release();
+    await expect(item.getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await expect(sns).toBeFocused();
   });
 
   test('the stored Packages view survives a reload', async ({ page }) => {

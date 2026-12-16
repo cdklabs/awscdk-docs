@@ -54,5 +54,5 @@ machine URL, Indexed content lost, Language-specific copy, Gate weakened.
 ## Apply cdk-docs-review-principles
 
 Apply the shared `cdk-docs-review-principles` skill for the severity scale, evidence order, `file:line`
-discipline, finding format, conventions and the 3-7 comment budget. Each row in
+discipline, finding format, conventions and reporting every finding once. Each row in
 [`agent-support-rules.md`](references/agent-support-rules.md) carries its own severity.
