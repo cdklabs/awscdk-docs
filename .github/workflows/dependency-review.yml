@@ -7,7 +7,7 @@ on:
   merge_group: {}
 jobs:
   dependency-review:
-    runs-on: codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}-arm-lambda-microvm-nodejs24-2GB
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
       pull-requests: write

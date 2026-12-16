@@ -17,12 +17,10 @@ const PROJEN_GITHUB_TOKEN = github.GithubCredentials.fromPersonalAccessToken({
 const CODEBUILD_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}';
 
-// The same CodeBuild project, overridden per job to ARM Lambda MicroVM compute (environment type, image tag,
-// base memory). It starts faster than EC2 and spares GitHub-hosted capacity, so small jobs run on it.
-// shortcut: the label follows the documented Lambda override form; MicroVM has no documented label yet.
-const CODEBUILD_MICROVM_RUNNER = `${CODEBUILD_RUNNER}-arm-lambda-microvm-nodejs24-2GB`;
-// The agent-readiness gate builds the fixture site, so it gets the next base size.
-const CODEBUILD_MICROVM_RUNNER_4GB = `${CODEBUILD_RUNNER}-arm-lambda-microvm-nodejs24-4GB`;
+// Runner label for the separate CodeBuild project on ARM Lambda MicroVM compute. It starts faster than EC2 and
+// spares GitHub-hosted capacity, so small jobs run on it.
+const CODEBUILD_MICROVM_RUNNER =
+  'codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}';
 
 // The Node.js floor in package.json `engines`, set by the dependency with the highest Node.js and npm requirement.
 // The docs workflows run this major, so CI proves the floor; projen's own workflows run the current LTS.
@@ -574,7 +572,7 @@ project.gitignore.addPatterns('.agent-readiness/');
 const agentReadinessWorkflow = project.github!.addWorkflow('docs-agent-readiness');
 agentReadinessWorkflow.on({ pullRequest: {}, mergeGroup: {}, workflowDispatch: {} });
 agentReadinessWorkflow.addJob('agent-readiness', {
-  runsOn: [CODEBUILD_MICROVM_RUNNER_4GB],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.READ,
   },

@@ -17,26 +17,25 @@ custom images.
 
 ## Decision
 
-Run small jobs on the same CodeBuild project, with a per-job label override to ARM Lambda MicroVM compute. The label
-is a constant in `.projenrc.ts`: the CodeBuild runner label followed by the environment type, the image tag and the
-base memory, in the single-label override form CodeBuild documents for Lambda compute
-([label overrides](https://docs.aws.amazon.com/codebuild/latest/userguide/sample-github-action-runners-update-labels.html)).
-Small jobs use a 2 GB base (`CODEBUILD_MICROVM_RUNNER`). Gates that build the fixture site use a 4 GB base
-(`CODEBUILD_MICROVM_RUNNER_4GB`).
+Run small jobs on a separate CodeBuild runner project, `awscdk-docs-github-actions-runner-microvm`, whose
+environment is ARM Lambda MicroVM compute with the largest base size (`BUILD_MICROVM_BASE_8GB`: 4 vCPUs and 8 GiB,
+scaling up to 16 vCPUs and 32 GiB). Runner label overrides cannot select MicroVM compute: CodeBuild answers a
+MicroVM label on the EC2 project with "Cannot resolve label", and no build starts. The job label is a constant in
+`.projenrc.ts`, `CODEBUILD_MICROVM_RUNNER`, with no overrides.
 
 A job fits when it has no x86-only binary or action and no `container:` or `services:` block. Jobs that need Docker
 stay where they are until the project enables privileged mode. The site build stays on EC2: it needs far more memory
 than MicroVM offers.
 
 Jobs whose trigger runs the workflow from `main` (`pull_request_target`, `workflow_run`, `schedule`, `push`) move
-only after a pull request job has proven the label works, because a pull request cannot test them.
+only after a pull request job has proven the MicroVM runner works, because a pull request cannot test them.
 
 ## Consequences
 
 - Small jobs no longer wait for GitHub-hosted capacity, and they start faster than on EC2.
 - Jobs run on ARM, so a dependency without an ARM build breaks them. npm packages with native code must ship a
   `linux-arm64` build.
-- The CodeBuild project must allow Lambda MicroVM compute through label overrides, with no VPC, no local cache and
-  no privileged mode unless a job needs Docker. Its webhook stays `WORKFLOW_JOB_QUEUED`.
-- A wrong label or a project that does not allow the override leaves the job queued with no runner. Changing the
-  constant moves every small job back at once.
+- The MicroVM project has no VPC, no local cache and no privileged mode unless a job needs Docker. Its webhook is
+  `WORKFLOW_JOB_QUEUED`, like the EC2 project's.
+- Jobs on a label whose project does not exist stay queued with no runner. Changing the constant moves every small
+  job back at once.
