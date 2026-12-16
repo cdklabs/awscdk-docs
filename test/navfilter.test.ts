@@ -1,5 +1,5 @@
 import { filterSymbols, matchRank, splitTerms, SymbolEntry, termRank } from '../docs/.vitepress/theme/filterSymbols.js';
-import { isOpenWhileFiltering, toggleFilterCollapsed } from '../docs/.vitepress/theme/sidebar-filter.js';
+import { isOpenWhileFiltering, keepOpenWhileFiltering, toggleFilterCollapsed } from '../docs/.vitepress/theme/sidebar-filter.js';
 
 function sym(name: string, overrides: Partial<SymbolEntry> = {}): SymbolEntry {
   return {
@@ -254,7 +254,23 @@ describe('filter-session folds', () => {
     const folded = toggleFilterCollapsed(new Set(), 'aws-s3');
     const reopened = toggleFilterCollapsed(folded, 'aws-s3');
     expect(isOpenWhileFiltering(reopened, 'aws-s3')).toBe(true);
-    expect(reopened.size).toBe(0);
+  });
+
+  test('a group kept open stays open when it would start closed, and a choice the reader made wins', () => {
+    const kept = keepOpenWhileFiltering(new Set(), 'Topic');
+    expect(isOpenWhileFiltering(kept, 'Topic', true)).toBe(true);
+    const closed = toggleFilterCollapsed(new Set(), 'Topic');
+    expect(isOpenWhileFiltering(keepOpenWhileFiltering(closed, 'Topic'), 'Topic', true)).toBe(false);
+  });
+
+  test('a group that starts closed opens on a toggle, and the choice outlives a change of start state', () => {
+    expect(isOpenWhileFiltering(new Set(), 'Bucket', true)).toBe(false);
+    const opened = toggleFilterCollapsed(new Set(), 'Bucket', true);
+    expect(isOpenWhileFiltering(opened, 'Bucket', true)).toBe(true);
+    // A narrower query makes the group start open: the reader's choice still holds.
+    expect(isOpenWhileFiltering(opened, 'Bucket', false)).toBe(true);
+    const closed = toggleFilterCollapsed(opened, 'Bucket', true);
+    expect(isOpenWhileFiltering(closed, 'Bucket', false)).toBe(false);
   });
 
   test('returns a new set and leaves the input alone', () => {
