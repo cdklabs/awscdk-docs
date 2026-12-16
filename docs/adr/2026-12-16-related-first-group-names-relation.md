@@ -18,4 +18,4 @@ The groups are open and counted like `Same resource`, and a filter reads their r
 
 ## Consequences
 
-A class that is no resource no longer lists its `I<Name>` interface in the first group. The interface stays under `Type hierarchy` > `Implements` when the class implements it; otherwise, as with `Peer` and `IPeer`, the two pages no longer list each other. The first group names its relation on every page, so a reader no longer reads `Same resource` over a type that is no resource.
+A class that is no resource no longer lists its `I<Name>` interface in the first group. The interface stays under `Type hierarchy` > `Implements` when the class implements it; otherwise, as with `Peer` and `IPeer`, the two pages no longer list each other. An interface that is no resource no longer lists its `<Name>Props` struct, and the struct no longer lists the interface; neither appears elsewhere in the view. The first group names its relation on every page, so a reader no longer reads `Same resource` over a type that is no resource.

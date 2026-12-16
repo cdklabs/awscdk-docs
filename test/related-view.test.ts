@@ -94,8 +94,10 @@ describe('the Related view tree', () => {
     expect(outline(parameter.nodes)).toEqual([['Constructor parameter (1)', ['AwsLogDriverProps']]]);
     expect(parameter.nodes[0].items![0]).toMatchObject({ key: 'related:parameter', typeCount: true });
     expect(parameter.defaults).toEqual(['related:parameter']);
-    const implemented = relatedViewTree({ ...base, implementedBy: [row('AlternateTarget')] }, settings());
-    expect(outline(implemented.nodes)).toEqual([['Implemented by (1)', ['AlternateTarget']]]);
+    const implemented = relatedViewTree({ ...base, implementedBy: [row('AlternateTarget')], extends: [row('Resource')] }, settings());
+    expect(outline(implemented.nodes)).toEqual([['Implemented by (1)', ['AlternateTarget']], ['Type hierarchy (1)', ['Extends (1)']]]);
+    expect(implemented.nodes[0].items![0]).toMatchObject({ key: 'related:implementedby', typeCount: true });
+    expect(implemented.defaults).toContain('related:implementedby');
     expect(hasRelatedRows({ ...base, parameter: [row('AwsLogDriverProps')] })).toBe(true);
     expect(hasRelatedRows({ ...base, implementedBy: [row('AlternateTarget')] })).toBe(true);
     expect(relatedViewTree({ ...base, parameter: [row('AwsLogDriverProps')] }, settings(), 'props').shown).toBe(1);
