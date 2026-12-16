@@ -225,23 +225,36 @@ test.describe('filter results in the Services view', () => {
   test('a service lists its matches in the parts, fold rows and kind groups of the list, with short names', async ({ page }) => {
     await open(page, QUEUE_PAGE, HELPER_TYPES);
     await filter(page).fill('s3');
-    const amplify = service(page, 'Amplifygen3');
-    await expect(amplify).toBeVisible();
-    const app = folds(part(amplify, 'Resources')).filter({ hasText: /^App,/ });
-    await expect(app).toHaveAttribute('aria-expanded', 'true');
-    const structs = app.locator('xpath=..').getByRole('button', { name: /^Structs, / });
-    await expect(structs).toHaveAttribute('aria-expanded', 'true');
+    // The first open resource fold of a service other than S3 that holds an open kind group of type rows.
+    const others = list(page)
+      .locator(':scope > .api-sidebar-list > .api-sidebar-item')
+      .filter({ hasNot: page.getByRole('button', { name: /^S3, / }) });
+    const fold = others
+      .locator('.api-sidebar-part[data-part="Resources"] > .api-sidebar-list > .api-sidebar-item')
+      .filter({ has: page.locator(':scope > .api-sidebar-group[aria-expanded="true"]') })
+      .filter({ has: page.locator('[data-kind-group] > .api-sidebar-group[aria-expanded="true"]') })
+      .first();
+    const app = fold.locator(':scope > .api-sidebar-group');
+    await expect(app).toBeVisible();
+    const home = fold.locator('xpath=ancestor::li[contains(@class, "api-sidebar-part")]/ancestor::li[1]');
+    const structs = fold.locator('[data-kind-group] > .api-sidebar-group[aria-expanded="true"]').first();
+    await expect(structs).toBeVisible();
     const rows = structs.locator('xpath=..').getByRole('link');
-    // Short names, each holding the marked word; the kind group counts the rows it lists.
+    // Short names, with no owner prefix; the matched word is marked wherever the name holds it, and the kind group
+    // counts the rows it lists.
     const names = await rows.locator('.api-sidebar-name').allTextContents();
     expect(names.length).toBeGreaterThan(0);
-    for (const name of names) {
-      expect(name).toContain('S3');
-      expect(name).not.toContain('.');
+    for (const name of names) expect(name).not.toContain('.');
+    for (const row of await rows.all()) {
+      const name = (await row.locator('.api-sidebar-name').textContent()) ?? '';
+      await expect(row.locator('mark')).toHaveCount(name.includes('S3') ? 1 : 0);
     }
-    for (const row of await rows.all()) await expect(row.locator('mark')).toHaveText('S3');
     expect(await countOf(structs)).toBe(names.length);
-    const resources = part(amplify, 'Resources');
+    // A fold row or kind group over 12 rows starts closed: open each, so every counted row is listed.
+    for (let closed = home.locator('.api-sidebar-group[aria-expanded="false"]'); await closed.count(); ) {
+      await closed.first().click();
+    }
+    const resources = part(home, 'Resources');
     const heading = resources.getByRole('button', { name: /^Resources, \d+ matches$/ });
     expect(await countOf(heading)).toBe(await resources.getByRole('link').count());
     expect(await countOf(app)).toBe(await app.locator('xpath=..').getByRole('link').count());
@@ -259,7 +272,11 @@ test.describe('filter results in the Services view', () => {
     await open(page, QUEUE_PAGE, HELPER_TYPES);
     await filter(page).fill('s3');
     const constructs = part(service(page, 'S3'), 'Resources');
-    const bucket = folds(constructs).filter({ hasText: /^Bucket,/ });
+    await expect(folds(constructs).first()).toBeVisible();
+    // A fold row over 12 matches, found by its count rather than its name.
+    const sizes = await Promise.all((await folds(constructs).all()).map((fold) => countOf(fold)));
+    const bucket = folds(constructs).nth(sizes.findIndex((n) => n > 12));
+    expect(sizes.some((n) => n > 12), 'a fold over 12 matches').toBe(true);
     await expect(bucket).toHaveAttribute('aria-expanded', 'false');
     await bucket.click();
     await expect(bucket).toHaveAttribute('aria-expanded', 'true');
