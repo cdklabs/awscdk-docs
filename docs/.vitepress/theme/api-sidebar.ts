@@ -1805,8 +1805,9 @@ const settingsCache = new WeakMap<ApiSidebarNode, Map<string, ApiSidebarNode | n
  * A list view's tree (Services, Framework, Packages) as the filter settings show it. A construct or type row the
  * settings hide goes, except the row of the current page, which stays tagged `filteredOut`. A kind group with no
  * type row left goes, and so does a part or a Services view resource fold with no row left. A Services service or
- * module row that would count 0 goes too, except the one that holds the current page, which stays with no number;
- * any other module or heading always stays. Counts follow: a row with `facts` (a closed or open service, a Services
+ * module row that would count 0 goes too, except a service that holds the current page or owns it by its module
+ * stems (`ownsPage`), and the module row of the current page, which stay with no number; any other module or heading
+ * always stays. Counts follow: a row with `facts` (a closed or open service, a Services
  * module row, a Packages module row and heading) sums the facts the settings keep, so a closed row and its open
  * list agree with no chunk loaded; a kind group, a part and a Framework fold row count the rows they still show. A
  * resource fold counts the construct rows it still shows; one with none left but types counts its type rows instead
