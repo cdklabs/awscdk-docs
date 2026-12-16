@@ -309,13 +309,13 @@ test('at the spacious density the Packages module names and the Framework fold r
     const name =
       view === 'packages'
         ? page
-            .getByRole('navigation', { name: 'Packages', exact: true })
-            .locator('.api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-text')
-            .first()
+          .getByRole('navigation', { name: 'Packages', exact: true })
+          .locator('.api-sidebar-item[data-package-module] > .api-sidebar-group > .api-sidebar-text')
+          .first()
         : page
-            .getByRole('navigation', { name: 'Framework', exact: true })
-            .getByRole('button', { name: /^Core, / })
-            .locator('.api-sidebar-text');
+          .getByRole('navigation', { name: 'Framework', exact: true })
+          .getByRole('button', { name: /^Core, / })
+          .locator('.api-sidebar-text');
     await expect(name).toHaveCSS('font-size', '15px');
   }
 });
