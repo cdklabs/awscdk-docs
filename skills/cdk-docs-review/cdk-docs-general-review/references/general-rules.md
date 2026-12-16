@@ -1,9 +1,9 @@
 # General review rules: the lookup
 
 Rows are grouped by family: correctness, testing, claims, hosting contract. See the
-`cdk-docs-review-principles` skill for the shared lookup convention: the BLOCKING → RECOMMENDED → OPTIONAL
-sort within a family, the conditional-severity encoding, the `(doc-absent detail)` marker, and links
-referencing `main`.
+`cdk-docs-review-principles` skill for the shared lookup convention: the BLOCKING → RECOMMENDED sort
+within a family, the conditional-severity encoding, the `(doc-absent detail)` marker, and links referencing
+`main`.
 
 ## Correctness
 

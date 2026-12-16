@@ -46,7 +46,7 @@ or unreachable).
   The quality-gates ADR notes the navbar filter, language toggle, lazy sidebar and tooltips "only exist
   after hydration", so an audit of generated markup misses them.
 
-**[A11Y-INT-MOTION] (OPTIONAL)**: New animation or smooth scroll with no `prefers-reduced-motion` guard.
+**[A11Y-INT-MOTION] (RECOMMENDED)**: New animation or smooth scroll with no `prefers-reduced-motion` guard.
 
 ## Layout and themes
 
@@ -83,5 +83,5 @@ taken from the same build (a stash or base checkout that did not rebuild), or cr
 element is out of frame. `AGENTS.md` rule 9 requires visual evidence for visual changes; evidence that
 shows nothing does not meet it. Report in the summary.
 
-**[A11Y-EV-MISSING-STATE] (OPTIONAL)**: Evidence for a visual change covers one theme or one width when the
-change plausibly affects the other. Ask for the missing frame.
+**[A11Y-EV-MISSING-STATE] (RECOMMENDED)**: Evidence for a visual change covers one theme or one width when
+the change plausibly affects the other. Ask for the missing frame.

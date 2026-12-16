@@ -11,7 +11,7 @@ Produce each finding as a structured object with these fields:
 - `file`: repo-relative path of the file the finding is on.
 - `lineRange: { startLine, endLine }`: the line or span on the PR head. A single-line finding sets both.
 - `category`: this dimension's finding type (each dimension skill names its values).
-- `severity`: one of `BLOCKING` / `RECOMMENDED` / `OPTIONAL`. The only severity vocabulary.
+- `severity`: one of `BLOCKING` / `RECOMMENDED`. The only severity vocabulary.
 - `ruleId`: the stable `[id]` of the rule that fired (e.g. `GEN-TEST-HOLLOW`, `CONV-ISSUE-REFERENCE`),
   verbatim from the rules lookup. A debug and trace key.
 - `message`: the human-visible comment text (see below).
@@ -38,7 +38,7 @@ out of the prose.
 
 ## Severity vocabulary
 
-`BLOCKING` / `RECOMMENDED` / `OPTIONAL`, defined in `SKILL.md` "Severity: rate by the harm it does when it
+`BLOCKING` / `RECOMMENDED`, defined in `SKILL.md` "Severity: rate by the harm it does when it
 triggers" (authoritative).
 
 ## Evidence & References
@@ -67,15 +67,13 @@ context, PR-body and template issues, and philosophical questions.
 | ------------- | ------------------ | ---------------------------------------------------------- |
 | `BLOCKING`    | Always             | Every blocking issue becomes a finding.                    |
 | `RECOMMENDED` | Usually            | Emit when tied to specific code; consolidate related ones. |
-| `OPTIONAL`    | Sparingly          | Only if it is a quick fix and the total count is low.      |
 
 ### Budget rule
 
 Target **3-7 findings** per review. With more than 7 candidates:
 
 1. Keep all `BLOCKING` findings.
-2. Keep the highest-impact `RECOMMENDED` findings.
-3. Drop `OPTIONAL` findings unless the total is still under 7.
+2. Keep the highest-impact `RECOMMENDED` findings up to 7, and drop the rest.
 
 ## Posting
 
