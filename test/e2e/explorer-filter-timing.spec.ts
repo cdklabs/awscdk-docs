@@ -1,7 +1,8 @@
 import { test } from '@playwright/test';
 
 // Times the first Explorer filter under DevTools throttling, through the one combined file and through the per-chunk
-// fallback. It measures and prints, it asserts nothing, so it runs only when asked:
+// fallback, up to the last change of the row count. It measures and prints, it asserts nothing, so it runs only when
+// asked:
 // MEASURE_FILTER=1 E2E_SERVE_GZIP=1 npx playwright test --config test/e2e/playwright.config.ts --workers=1 \
 //   test/e2e/explorer-filter-timing.spec.ts
 test.skip(!process.env.MEASURE_FILTER, 'set MEASURE_FILTER=1 to time the filter');
