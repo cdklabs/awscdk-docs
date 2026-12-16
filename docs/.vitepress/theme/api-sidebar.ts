@@ -138,7 +138,8 @@ export interface ApiSidebarNode {
    * `packagesViewTree`), the row count of a part and of a kind group, a module row's type count, a Framework fold
    * row's (`Core`, a module) type rows, the construct and type rows of a package heading or a package's module row,
    * and a Services resource fold's construct rows. The Services `Resources` part counts its fold rows and its
-   * `Constructs` part its construct rows, not the constructs inside the folds. Absent everywhere else.
+   * `Constructs` part its construct rows, not the constructs inside the folds. In a Services filter result every
+   * service, part, fold row and kind group counts the matching rows under it, types included. Absent everywhere else.
    */
   readonly count?: number;
   /**
@@ -152,9 +153,14 @@ export interface ApiSidebarNode {
    * A fold row of the `Resources` part of an open service in the Services view: one CloudFormation resource that an
    * L1 of the service represents, holding the constructs that represent it and then its type kind groups. Its
    * `count` is its construct rows; under the filter settings, a fold with no construct row left but with types counts
-   * its type rows instead (`typeCount`). Client-derived only.
+   * its type rows instead (`typeCount`); in a filter result, its matching rows. Client-derived only.
    */
   readonly resourceFold?: boolean;
+  /**
+   * A fold row or kind group of a Services filter result holding more rows than `OPEN_RESULT_ROWS`: it starts closed
+   * unless it holds the current page, where every other group of the results starts open. Client-derived only.
+   */
+  readonly startsClosed?: boolean;
   /** A line of text where rows would be, drawn like a row but no link: the Related view's too-many line. */
   readonly line?: boolean;
   /** A module row of the Services view: the overview link of a service's other module, named by its id. */
@@ -884,10 +890,10 @@ function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
  * under `Constructs` (see `resourceFolds`), and its `Types` part holds only the types outside the folds.
  * A kind group's `Type index` row (a kind-less leaf docgen adds for types
  * without a page of their own) is listed after the sorted type rows and left out of the type and construct counts;
- * while filtering, a service's count is its visible rows, this one included. With `flat` set (the filter is
- * active) the same rows come back as one flat list without parts or kind groups: overview, modules, constructs,
- * then the types kind by kind, so the filter prunes rows rather than groups. The Framework view lists a module and
- * the constructs library without `byResource`.
+ * while filtering, a service's count is its visible rows, this one included. With `flat` set (the Framework
+ * view while the filter is active) the same rows come back as one flat list without parts or kind groups:
+ * overview, modules, constructs, then the types kind by kind, so the filter prunes rows rather than groups.
+ * The Framework view lists a module and the constructs library without `byResource`.
  */
 export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false, byResource = false): ApiSidebarNode[] {
   const rows = serviceRows(items);
@@ -939,9 +945,9 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false,
  * the keys of its parts and their kind groups nest under it (`S3` › `Types` › `Classes`), apart from the preview-off
  * tree's keys under `Services`.
  */
-export function servicesViewTree(nodes: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
+export function servicesViewTree(nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] {
   return serviceNodes(nodes).map((service) =>
-    isUnloadedChunk(service) ? closedServiceNode(service) : serviceViewNode(service, flat),
+    isUnloadedChunk(service) ? closedServiceNode(service) : serviceViewNode(service),
   );
 }
 
@@ -960,17 +966,15 @@ function closedServiceNode(service: ApiSidebarNode): ApiSidebarNode {
 
 // The derived rows of a loaded service, by the service node. `withChunk` keeps every untouched node's identity,
 // so when one more chunk lands only that service is rebuilt; the filter streams hundreds of chunks in at once.
-const serviceViewNodes = new WeakMap<ApiSidebarNode, { parts?: ApiSidebarNode; flat?: ApiSidebarNode }>();
+const serviceViewNodes = new WeakMap<ApiSidebarNode, ApiSidebarNode>();
 
-function serviceViewNode(service: ApiSidebarNode, flat: boolean): ApiSidebarNode {
-  let cached = serviceViewNodes.get(service);
-  if (!cached) {
-    cached = {};
-    serviceViewNodes.set(service, cached);
+function serviceViewNode(service: ApiSidebarNode): ApiSidebarNode {
+  let node = serviceViewNodes.get(service);
+  if (!node) {
+    node = { ...service, items: serviceViewItems(service.items ?? [], false, true) };
+    serviceViewNodes.set(service, node);
   }
-  const key = flat ? 'flat' : 'parts';
-  cached[key] ??= { ...service, items: serviceViewItems(service.items ?? [], flat, true) };
-  return cached[key];
+  return node;
 }
 
 // ---------------------------------------------------------------------------
@@ -1881,8 +1885,43 @@ interface RankedRow extends ResultRow {
   readonly fact: string;
 }
 
-// The result rows of a fold's flat list, by the list: an untouched fold keeps its items array.
+// The result rows of a fold's items, by the items array: an untouched fold keeps its items array.
 const rankedRowsCache = new WeakMap<readonly ApiSidebarNode[], RankedRow[]>();
+
+/** The type rows of a list, those inside its parts, resource folds and kind groups included. */
+function typeRows(items: readonly ApiSidebarNode[]): ApiSidebarNode[] {
+  return items.flatMap((node) => {
+    if (isLeaf(node)) return !node.chunk && isTypeRow(node) ? [node] : [];
+    return node.part || node.resourceFold || node.kindGroup ? typeRows(node.items ?? []) : [];
+  });
+}
+
+/** A fold row or kind group of a Services filter result holding more rows than this starts closed. */
+const OPEN_RESULT_ROWS = 12;
+
+/**
+ * The parts of a service as the unfiltered list draws them, cut down to the rows in `rows`: a part, fold row or kind
+ * group with no such row is left out, and each counts the rows under it. Rows keep the list's order and names.
+ */
+function matchingParts(items: readonly ApiSidebarNode[], rows: ReadonlySet<ApiSidebarNode>): ApiSidebarNode[] {
+  const kept: ApiSidebarNode[] = [];
+  for (const node of items) {
+    if (isLeaf(node)) {
+      if (rows.has(node)) kept.push(node);
+    } else if (node.part || node.resourceFold || node.kindGroup) {
+      const inner = matchingParts(node.items ?? [], rows);
+      if (inner.length === 0) continue;
+      const count = inner.reduce((sum, child) => sum + (isLeaf(child) ? 1 : child.count ?? 0), 0);
+      // A fold's constructs stay ahead of its kind groups.
+      const ordered = node.resourceFold
+        ? [...deprecatedLast(inner.filter(isLeaf)), ...inner.filter((child) => !isLeaf(child))]
+        : deprecatedLast(inner);
+      const closes = (node.resourceFold || node.kindGroup) && count > OPEN_RESULT_ROWS;
+      kept.push({ ...node, items: ordered, count, ...(closes ? { startsClosed: true } : {}) });
+    }
+  }
+  return kept;
+}
 
 /** The name a fold row is grouped and ranked by: the name it shows (`Testing` for `aws-cdk-lib.assertions`). */
 function groupName(node: ApiSidebarNode): string {
@@ -1895,26 +1934,27 @@ function isFold(node: ApiSidebarNode): boolean {
 
 /**
  * The Services, Framework or Packages view while the filter is active, as the filter results rank it. `nodes` is
- * the view's flat tree (each fold row one flat list), before the filter settings apply: a match they hide is
- * counted for the status line, not shown. A row matches by its full name (`rankResults`); Overview and module rows
- * never do. Each group is one fold row of the view (a service, a framework module, a package's module) holding its
- * matches in level order, its count the rows shown. Library and package headings keep their order; a package's own
- * matches come first under its heading, then its modules ranked. A fold row whose chunk is not here yet stays, after
- * the ranked groups, when a word names it or it is a Framework fold row, so its loading or failure line can show.
+ * the view's tree before the filter settings apply (Framework and Packages fold rows hold one flat list, a Services
+ * service holds its parts): a match they hide is counted for the status line, not shown. A row matches by its full
+ * name (`rankResults`); Overview and module rows never do. Each group is one fold row of the view (a service, a
+ * framework module, a package's module) holding its matches, its count the rows shown. Framework and Packages
+ * matches read in level order. A service keeps the parts, fold rows and kind groups of the list around its matches,
+ * each counting the matches under it, and a fold row or kind group over `OPEN_RESULT_ROWS` matches starts closed.
+ * Library and package headings keep their order; a package's own matches come first under its heading, then its
+ * modules ranked. A fold row whose chunk is not here yet stays, after the ranked groups, when a word names it or it
+ * is a Framework fold row, so its loading or failure line can show.
  */
 export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, settings: FilterSettings): RankedListView {
   const rowsOf = (items: readonly ApiSidebarNode[]): RankedRow[] => {
     let rows = rankedRowsCache.get(items);
     if (!rows) {
-      rows = items
-        .filter((node) => isLeaf(node) && !node.chunk && isTypeRow(node))
-        .map((node) => ({
-          name: node.text,
-          deprecated: node.stability === 'deprecated',
-          kept: true,
-          fact: rowFact(node, undefined),
-          node,
-        }));
+      rows = typeRows(items).map((node) => ({
+        name: node.text,
+        deprecated: node.stability === 'deprecated',
+        kept: true,
+        fact: rowFact(node, undefined),
+        node,
+      }));
       rankedRowsCache.set(items, rows);
     }
     return rows.map((row) => ({ ...row, kept: keepsFact(row.fact, settings) }));
@@ -1933,8 +1973,9 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
   let hidden = 0;
   const hiddenFacts = new Set<string>();
   const links = new Set<string>();
-  // A result row shows its full owner-qualified name, which it is matched by. Inside a group the rows read in level
-  // order, A to Z inside each level, with deprecated rows last; the match decides only which group comes first.
+  // A Framework or Packages result row shows its full owner-qualified name, which it is matched by. Inside a group
+  // the rows read in level order, A to Z inside each level, with deprecated rows last; the match decides only which
+  // group comes first.
   const inLevelOrder = (rows: readonly RankedRow[]): RankedRow[] =>
     [...rows].sort(
       (a, b) =>
@@ -1967,6 +2008,12 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     const byName = new Map(loaded.map((fold) => [groupName(fold), fold]));
     const ranked = result.groups.map((group) => {
       const fold = byName.get(group.name)!;
+      if (fold.items!.some((node) => node.part)) {
+        // A service keeps the parts, fold rows and kind groups of the list around its matches.
+        for (const row of group.rows) if (row.node.link) links.add(row.node.link);
+        const items = matchingParts(fold.items!, new Set(group.rows.map((row) => row.node)));
+        return { ...fold, items, count: group.rows.length };
+      }
       return { ...fold, items: show(inLevelOrder(group.rows)), count: group.rows.length };
     });
     const waiting = list.filter(

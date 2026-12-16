@@ -31,23 +31,37 @@ export function isFilterActive(query: string): boolean {
   return query.trim().length >= MIN_FILTER_QUERY_LENGTH;
 }
 
+/** The key under which the set holds a group the reader opened during the filter session. */
+const OPENED = '\u0001opened';
+
 /**
- * Folds made while the filter is active. A surviving group starts open so its
- * matches are reachable; a key in this set is a group the reader folded during
- * the current filter session. The set is separate from the reader's saved
- * expansion state on purpose: it lives only while the filter is active (the
- * sidebar empties it when the filter ends or the navigation style switches) and
- * is never written to storage, so clearing the filter restores the exact
- * pre-filter tree. Returns a new set so a Vue ref holding it sees the change.
+ * Folds the reader made while the filter is active. A group follows its start state (open, or closed when it holds
+ * many matches) until the reader toggles it; then the set holds the key itself for a group they closed or the key
+ * with `OPENED` for one they opened, so the choice survives edits to the query. The set is separate from the
+ * reader's saved expansion state on purpose: it lives only while the filter is active (the sidebar empties it when
+ * the filter ends or the navigation style switches) and is never written to storage, so clearing the filter
+ * restores the exact pre-filter tree. Returns a new set so a Vue ref holding it sees the change.
  */
-export function toggleFilterCollapsed(collapsed: ReadonlySet<string>, key: string): Set<string> {
+export function toggleFilterCollapsed(collapsed: ReadonlySet<string>, key: string, startsClosed = false): Set<string> {
+  const open = isOpenWhileFiltering(collapsed, key, startsClosed);
   const next = new Set(collapsed);
-  if (next.has(key)) next.delete(key);
-  else next.add(key);
+  next.delete(key);
+  next.delete(key + OPENED);
+  next.add(open ? key : key + OPENED);
   return next;
 }
 
-/** Whether a group shows its children while filtering: open unless folded this session. */
-export function isOpenWhileFiltering(collapsed: ReadonlySet<string>, key: string): boolean {
-  return !collapsed.has(key);
+/**
+ * The set with a group kept open as if the reader had opened it, unless the reader already chose its state. A fold
+ * held open by the current page stays open this way when the reader moves to a page outside it.
+ */
+export function keepOpenWhileFiltering(collapsed: ReadonlySet<string>, key: string): Set<string> {
+  if (collapsed.has(key) || collapsed.has(key + OPENED)) return new Set(collapsed);
+  return new Set(collapsed).add(key + OPENED);
+}
+
+/** Whether a group shows its children while filtering: the reader's choice, else its start state. */
+export function isOpenWhileFiltering(collapsed: ReadonlySet<string>, key: string, startsClosed = false): boolean {
+  if (collapsed.has(key)) return false;
+  return collapsed.has(key + OPENED) || !startsClosed;
 }

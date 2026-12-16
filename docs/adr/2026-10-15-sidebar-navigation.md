@@ -302,7 +302,9 @@ safe here because no child holds its own state (expansion lives in the
 `ApiSidebar` root's shared `expanded` set, and filter-time folds in its
 `filterCollapsed` set), `syncActive()` works off tree
 data not the DOM, both reveal paths wait for `nextTick`, the filter opens
-surviving groups by default, and `.api-sidebar-list` has no CSS transition.
+surviving groups by default (*superseded for the Services view — see
+[Services filter results structure](./2026-12-16-explorer-services-filter-results-structure.md): a fold row or kind
+group with more than 12 matches starts closed*), and `.api-sidebar-list` has no CSS transition.
 Expanding a group pays the mount cost (~577 rows for the widest) only when a
 reader opens it. This is deliberately opposite to the Favorites section
 (below), which keeps its handful of entries mounted: the discriminator is
