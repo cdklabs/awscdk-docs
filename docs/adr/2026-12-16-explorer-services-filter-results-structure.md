@@ -8,7 +8,8 @@ Supersedes, for the Services view's filter results, the flat result lists of the
 [Services view](./2026-11-28-explorer-services-view.md) and [Services by resource](./2026-12-14-explorer-services-by-resource.md),
 the owner-qualified result names of the [filter settings](./2026-12-04-explorer-filter-settings.md), the result order of
 [list order and groups](./2026-12-11-explorer-list-order-and-groups.md), and the rule of
-[search and filter](./2026-10-15-search-and-filter.md) that every surviving group starts open. Those ADRs kept one flat
+[search and filter](./2026-10-15-search-and-filter.md) and [sidebar navigation](./2026-10-15-sidebar-navigation.md)
+that every surviving group starts open. Those ADRs kept one flat
 list of rows under each result service, open. The Framework and Packages results stay flat.
 
 ## Context

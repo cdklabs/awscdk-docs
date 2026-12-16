@@ -263,10 +263,16 @@ test.describe('filter results in the Services view', () => {
     await expect(bucket).toHaveAttribute('aria-expanded', 'true');
     await bucket.click();
     await expect(bucket).toHaveAttribute('aria-expanded', 'false');
-    const policy = folds(constructs).filter({ hasText: /^BucketPolicy,/ });
-    await expect(policy).toHaveAttribute('aria-expanded', 'true');
-    await policy.click();
-    await expect(policy).toHaveAttribute('aria-expanded', 'false');
+    // Every fold row follows the rule by its own count, whatever the data holds.
+    const all = await folds(constructs).all();
+    const counts = await Promise.all(all.map((fold) => countOf(fold)));
+    const small = all[counts.findIndex((n) => n <= 12)];
+    expect(small, 'a fold of 12 or fewer').toBeDefined();
+    for (const [index, fold] of all.entries()) {
+      await expect(fold).toHaveAttribute('aria-expanded', counts[index] > 12 ? 'false' : 'true');
+    }
+    await small.click();
+    await expect(small).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('a result row starts where the same row of the list starts', async ({ page }) => {
