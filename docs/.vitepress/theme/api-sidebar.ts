@@ -1809,6 +1809,14 @@ export function withFilterSettings(
       const { count: _count, ...row } = node;
       return row;
     }
+    // A closed service with nothing to count goes, except the one that owns the current page: it stays, with no
+    // number, until its rows land, and a press fetches them again after a failure. Not cached, since it depends on
+    // the page.
+    if (node.serviceRow && !node.items && node.facts !== undefined && factCount(node.facts) === 0) {
+      if (!ownsPage(node, activePath)) return undefined;
+      const { count: _count, ...service } = node;
+      return service;
+    }
     // A package heading whose own rows are not here yet has no items, but it is a heading, not a row. A Services
     // module row is a leaf with `facts`, counted below.
     if (isLeaf(node) && !node.chunk && !node.packageHeading && node.facts === undefined) {
@@ -1825,9 +1833,6 @@ export function withFilterSettings(
     let result: ApiSidebarNode | undefined;
     if (!node.items) {
       result = node.facts !== undefined ? { ...node, count: factCount(node.facts) } : node;
-      // shortcut: a closed service is not checked for the current page, which only an open one lists; the current
-      // page's service is fetched as the list first shows, so it is left out only until its rows land.
-      if (node.serviceRow && result.count === 0) result = undefined;
     } else {
       const inner = node.kindGroup ? node.text : kindGroup;
       const visited = node.items.flatMap((child) => visit(child, inner) ?? []);
@@ -1877,6 +1882,17 @@ export function withFilterSettings(
     return result;
   };
   return nodes.flatMap((node) => visit(node, undefined) ?? []);
+}
+
+/**
+ * Whether a service section owns a normalized page path: the path is one of its module's overview pages
+ * (`…/<stem>-readme`) or a page under one of its modules (`…/<stem>.<Type>`). Unlike `serviceForPath` it does not
+ * pick the longest stem, so a page two services' stems cover counts for both.
+ */
+function ownsPage(service: ApiSidebarNode, activePath: string): boolean {
+  return (service.modules ?? []).some(
+    (stem) => activePath.endsWith(`/${stem}-readme`) || activePath.includes(`/${stem}.`),
+  );
 }
 
 /** The nodes that hold the current page's row, from the root down: one walk with no copies. */

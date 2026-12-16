@@ -34,14 +34,17 @@ A service with no row left read `0` and opened to nothing, or to its `Overview` 
   with facts. A module row with 0 is not listed, and the `Modules` part goes when no module row is left.
 - **Service with nothing to count.** A service that would count 0 (no row left, or only `Overview`) is not listed.
   The service that holds the current page stays, with its rows and no number, as the row of the current page stays
-  when the settings hide it; a module row of the current page with 0 stays the same way, with no number. A closed
-  service is not checked for the current page: the current page's service is fetched as the list first shows, so a
-  service with nothing to count is left out only until its rows land.
+  when the settings hide it; a module row of the current page with 0 stays the same way, with no number. While that
+  service is still closed (its chunk in flight, or its fetch failed) it is listed as a closed row with no number, so
+  a press fetches its rows again; the client tells it from the page path by the module stems the skeleton lists
+  for it (`modules`).
 - **Size limit.** The closed count must equal the open count, so each service's `facts` must hold its type rows. The
   bound on the Services `facts` in `test/api-layout.test.ts` rises from 8% to 12% of the skeleton without them
   (`SERVICE_FACTS_FACTOR` 1.08 to 1.12). Keeping 8% would mean counting only constructs on a closed row, so a closed
-  row and its open list would read different numbers. The bound is checked on the test build, which measures 10.4%;
-  the full site measures 12.0% (figures under Consequences), so the test build is not a stand-in for the full site.
+  row and its open list would read different numbers. The bound is set for the four-package test build it checks,
+  which measures 10.4%, so it leaves 1.6 points of room there. The full site measures 12.01% (figures under
+  Consequences), just over 12%. The bound does not check the full site, and the two builds differ, so the
+  full-site figure is recorded here, not bounded.
 - **Accessible name.** A service row reads `S3, 88 rows` (`1 row` for one); while filtering it still reads
   `S3, 5 matches`.
 - **Unchanged.** Parts, resource folds and kind groups count as before and go when they are empty. The filter results
@@ -59,8 +62,8 @@ A service with no row left read `0` and opened to nothing, or to its `Overview` 
   keys. Sizes are gzip at Node's default level of `JSON.stringify` of the skeleton, with the Services `facts` as
   written, as construct-only `facts`, and stripped, measured at commit `71ce584`:
   - On a full `npx projen docs:generate` (`tsx src/docgen/cli.ts`) of `aws-cdk-lib` 2.279.0 the skeleton is 17,723
-    bytes, against 16,604 with construct-only `facts` and 15,822 with none: the Services `facts` cost 12.0% of the
-    skeleton without them, up from 4.9%.
+    bytes, against 16,604 with construct-only `facts` and 15,822 with none: the Services `facts` cost 12.01% of the
+    skeleton without them (ratio 1.1201), up from 4.9%.
   - On the four-package test build of `test/api-layout.test.ts`, which the bound checks, the skeleton grows from 12,851
     to 13,446 bytes, and the Services `facts` cost 10.4%, up from 5.5%, under the 12% bound.
   - A shorter encoding that leaves out a count of 1 (`osy` for `osy1`) came out larger on the test build, at 10.8%,

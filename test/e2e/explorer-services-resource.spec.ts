@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE, QUEUE_PROPS_PAGE, TOPIC_PAGE } from './fixture.js';
+import { QUEUE_PAGE, QUEUE_PROPS_PAGE, SQS_OVERVIEW_PAGE, TOPIC_PAGE } from './fixture.js';
 
 /**
  * In an open service the Services view lists a fold row per CloudFormation resource under `Resources`, each holding
@@ -516,4 +516,37 @@ test('on its own page, a module row the settings leave no row stays, with no num
   await expect(row).toHaveAccessibleName(name);
   await expect(row).toHaveAttribute('aria-current', 'page');
   await expect(row.locator('.api-sidebar-count')).toHaveCount(0);
+});
+
+test("the current page's service with nothing to count stays as a closed row with no number, and a press fetches it", async ({ page }) => {
+  // SQS made into a service with only its Overview: no row to count in the skeleton or in its chunk.
+  await page.route(/\/api-sidebar\/sidebar\.[0-9a-f]+\.js/, async (route) => {
+    const skeleton = await (await route.fetch()).json();
+    for (const root of skeleton) for (const section of root.items) if (section.text === 'SQS') section.facts = '';
+    await route.fulfill({ json: skeleton });
+  });
+  let fail = true;
+  await page.route(/\/api-sidebar\/chunks\/sqs\.[0-9a-f]+\.js/, async (route) => {
+    if (fail) return route.abort();
+    const items = await (await route.fetch()).json();
+    const overviews = items.filter((node: { kind?: string; items?: unknown }) => !node.kind && !node.items);
+    return route.fulfill({ json: overviews });
+  });
+  await open(page, SQS_OVERVIEW_PAGE);
+  const sqs = list(page).getByRole('button', { name: 'SQS', exact: true });
+  await expect(sqs).toHaveAttribute('aria-expanded', 'false');
+  await expect(sqs.locator('.api-sidebar-count')).toHaveCount(0);
+  // SNS, which has rows, still reads its count.
+  await expect(list(page).getByRole('button', { name: /^SNS, \d+ rows$/ })).toHaveCount(1);
+
+  fail = false;
+  await sqs.click();
+  await expect(sqs).toHaveAttribute('aria-expanded', 'true');
+  const item = list(page)
+    .locator(':scope > .api-sidebar-list > .api-sidebar-item')
+    .filter({ has: page.getByRole('button', { name: 'SQS', exact: true }) });
+  await expect(item.getByRole('link')).toHaveCount(1);
+  await expect(item.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+  await expect(sqs).toHaveAccessibleName('SQS');
+  await expect(sqs.locator('.api-sidebar-count')).toHaveCount(0);
 });

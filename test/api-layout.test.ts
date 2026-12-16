@@ -468,6 +468,10 @@ describe('API page layout', () => {
         const onPage = service(l2, 'OpenSearch', servicesViewTree(tree), normalizePath(overview.link!, '/'))!;
         expect(onPage.count).toBeUndefined();
         expect(onPage.items!.map((node) => node.text)).toEqual(['Overview']);
+        // Still closed (its chunk not here), it stays on that page as a closed row with no number.
+        const closed = service(l2, 'OpenSearch', servicesViewTree(readSkeleton()), normalizePath(overview.link!, '/'))!;
+        expect([closed.count, closed.items, typeof closed.chunk]).toEqual([undefined, undefined, 'string']);
+        expect(service(l2, 'OpenSearch', servicesViewTree(readSkeleton()))).toBeUndefined();
       });
 
       test('a module row the settings leave no row is not listed, except on its own page', () => {
