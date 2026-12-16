@@ -599,6 +599,18 @@ test.describe('first filter fetch', () => {
     await other.close();
   });
 
+  test('a file missing some chunks still lists every row', async ({ page }) => {
+    const rows = await rowsAfterTyping(page);
+    const other = await page.context().newPage();
+    await other.setViewportSize({ width: 1280, height: 900 });
+    await other.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    const urls = sidebarRequests(other);
+    expect(await rowsAfterTyping(other)).toBe(rows);
+    expect(urls.filter((url) => url.includes('/api-sidebar/chunks/')).length).toBeGreaterThan(20);
+    await other.close();
+  });
+
   test('typing again with the rows loaded lists them in under 200ms', async ({ page }) => {
     await rowsAfterTyping(page);
     await filter(page).fill('');

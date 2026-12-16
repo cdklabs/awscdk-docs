@@ -82,8 +82,9 @@ const isApi = computed(
 // regrouping of it (docs/adr/2026-10-23-sidebar-navigation-styles.md).
 const serviceTree = shallowRef<ApiSidebarNode[]>([]);
 // The tree the list views read while filtering: the service tree, refreshed at once and then at most once per
-// cooldown while chunks land, so the burst of landings a filter starts re-ranks a few times instead of once per
-// chunk. A keystroke ranks against it at once; only landings wait.
+// cooldown while chunks land, so the burst of landings of the per-chunk fallback, used when the file with every chunk
+// cannot be fetched, re-ranks a few times instead of once per chunk. A keystroke ranks against it at once; only
+// landings wait.
 const rankTree = shallowRef<ApiSidebarNode[]>([]);
 const RANK_TREE_COOLDOWN_MS = 250;
 let rankTreeCooldown: ReturnType<typeof setTimeout> | undefined;
@@ -113,7 +114,7 @@ const packageModules = computed(() => {
 });
 // Rebuilt from the loaded chunks, so an opened package fills in as its chunks
 // arrive. Nothing is fetched for it. The rebuild walks every loaded leaf, and
-// the filter streams in hundreds of chunks at once, so it is throttled: one
+// the filter streams in hundreds of chunks when the file with every chunk cannot be fetched, so it is throttled: one
 // rebuild at once, then at most one per cooldown while more chunks land, and
 // none at all while the service style is showing (the tree is rebuilt on
 // demand when the reader switches).
