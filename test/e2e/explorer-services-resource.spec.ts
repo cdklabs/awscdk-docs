@@ -283,5 +283,15 @@ for (const [density, indent] of [
     const heading = (await constructs.locator('.api-sidebar-part-name').boundingBox())!;
     const row = (await folds(constructs).first().locator('.api-sidebar-text').boundingBox())!;
     expect(row.x - heading.x).toBeCloseTo(indent, 0);
+    // Every level takes the density's row size.
+    const size = density === 'spacious' ? '15px' : '14px';
+    for (const el of [
+      constructs.locator('.api-sidebar-part-title'),
+      constructs.locator('.api-sidebar-part-title .api-sidebar-count'),
+      folds(constructs).first().locator('.api-sidebar-text'),
+      folds(constructs).first().locator('.api-sidebar-count'),
+    ]) {
+      await expect(el).toHaveCSS('font-size', size);
+    }
   });
 }

@@ -35,12 +35,14 @@ heading, not as a row inside it. The same held for the kind groups under `Types`
 
   A Packages module row is a fold row and a module row: it takes the fold row ink and keeps its 400 name. The fold
   row weight and ink apply in the Services and Packages views; the Framework view keeps its 600 fold row names in
-  `--vp-c-text-1`. Library headings, package headings and service rows keep their style.
+  `--vp-c-text-1`. The Packages module names and the Framework fold row names follow the token too, so a row's name
+  and count are one size at every density. Library headings, package headings and service rows keep their style.
 - **Part heading row.** 28px high on desktop: 4px padding, a 20px line, 4px padding, with a 20px caret box. Below
   960px it stays a 32px drawer row.
 - **Current page.** The heading of the innermost part around the current page is in `--vp-c-brand-2`, the accent
   the active row uses. Where parts nest (a Packages module's `Constructs` inside the package's `Modules`), only the
-  inner heading takes it.
+  inner heading takes it. A folded part keeps the accent on its heading, the one cue left while its rows are hidden;
+  no guide is accented then.
 - **Indent.** A part's rows sit one level deeper than the part, so everything under a part heading starts one indent
   (`--density-sidebar-indent`: 12px, 14px or 16px) right of the heading's text and keeps its place relative to the
   other rows of the part. At 1280px and the default density, with `S3` and its `Bucket` fold open on any type page

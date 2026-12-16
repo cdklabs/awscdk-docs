@@ -3634,7 +3634,7 @@ test.describe('explorer preview Packages view', () => {
     expect(await fontOf(sns.locator('.api-sidebar-text'))).toMatch(SANS);
     await expect(sns.locator('.api-sidebar-text')).toHaveCSS('font-size', '14px');
     await expect(sns.locator('.api-sidebar-text')).toHaveCSS('font-weight', '400');
-    // The module id takes the text color at rest and the brand color on hover, as every fold row does.
+    // The module id takes the quieter ink at rest and the brand color on hover.
     const restColor = await sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color);
     await sns.hover();
     await expect.poll(() => sns.locator('.api-sidebar-text').evaluate((el) => getComputedStyle(el).color)).not.toBe(restColor);
@@ -3700,6 +3700,14 @@ test.describe('explorer preview Packages view', () => {
     await expect(ownPart).toHaveAttribute('data-active-parent', '');
     await expect(page.locator('.api-sidebar-part[data-active-part]')).toHaveCount(1);
     await expect(page.locator('li[data-active-parent]')).toHaveCount(1);
+    // Folded, the part keeps its heading accent, the one cue left; its rows are gone, so no guide is accented.
+    const ownToggle = ownPart.locator('.api-sidebar-part-title > button');
+    await ownToggle.click();
+    await expect(ownToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(ownPart).toHaveAttribute('data-active-part', '');
+    await expect(page.locator('li[data-active-parent]')).toHaveCount(0);
+    await ownToggle.click();
+    await expect(ownToggle).toHaveAttribute('aria-expanded', 'true');
     const lib = pkg(page, 'aws-cdk-lib');
     const modules = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Modules"]');
     const moduleText = modules.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-text');
