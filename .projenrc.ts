@@ -1089,3 +1089,10 @@ project.testTask.updateStep(jestStep, {
 });
 
 project.synth();
+
+// THROWAWAY probe, reverted before review: proves the GitHub CLI install step on the MicroVM runner.
+project.buildWorkflow!.addPostBuildSteps(INSTALL_GH_CLI_STEP, {
+  name: 'Probe GitHub CLI (temporary)',
+  env: { GH_TOKEN: '${{ github.token }}' },
+  run: 'command -v gh; gh --version; gh api "repos/$GITHUB_REPOSITORY" --jq .full_name',
+});
