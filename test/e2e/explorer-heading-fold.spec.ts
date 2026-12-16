@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
 
 /**
- * Every group heading of the Explorer lists folds like the fold rows next to it: a part (`Constructs`, `Types`), a
+ * Every group heading of the Explorer lists folds like the fold rows next to it: a part (`Resources`, `Types`), a
  * library heading of Framework and a package heading of Packages. Headings start open, and a fold is remembered.
  */
 const PREVIEW_KEY = 'cdk-docs-explorer-preview';
@@ -51,12 +51,12 @@ test('a part heading folds with the fold rows caret, and the fold is remembered 
     .locator('.api-sidebar-item')
     .filter({ has: page.getByRole('button', { name: /^SQS, / }) })
     .first();
-  const types = sqs.locator('.api-sidebar-part[data-part="Constructs"]');
+  const types = sqs.locator('.api-sidebar-part[data-part="Resources"]');
   const toggle = types.locator('.api-sidebar-part-title > button');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(toggle).toHaveAccessibleName(/^Constructs, \d+ constructs$/);
+  await expect(toggle).toHaveAccessibleName(/^Resources, \d+ resources$/);
   await expect(toggle.locator('.api-sidebar-caret')).toHaveClass(/\bopen\b/);
-  await expect(types.getByRole('list', { name: 'Constructs', exact: true })).toBeVisible();
+  await expect(types.getByRole('list', { name: 'Resources', exact: true })).toBeVisible();
   // The caret is the fold rows' 16px box, and the text starts 16px right of the heading's edge.
   // Its focus ring is inset, so a pinned row above it cannot paint over the top edge.
   await page.keyboard.press('Shift');
@@ -70,16 +70,16 @@ test('a part heading folds with the fold rows caret, and the fold is remembered 
 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(types.getByRole('list', { name: 'Constructs', exact: true })).toHaveCount(0);
+  await expect(types.getByRole('list', { name: 'Resources', exact: true })).toHaveCount(0);
   // Its count stays.
-  await expect(toggle).toHaveAccessibleName(/^Constructs, \d+ constructs$/);
+  await expect(toggle).toHaveAccessibleName(/^Resources, \d+ resources$/);
 
   await page.reload();
   await page.locator('.copy-markdown[data-ready]').waitFor();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(types.getByRole('list', { name: 'Constructs', exact: true })).toBeVisible();
+  await expect(types.getByRole('list', { name: 'Resources', exact: true })).toBeVisible();
 });
 
 test('a library heading and a package heading fold their lists', async ({ page }) => {
@@ -128,7 +128,7 @@ test('Locate current page unfolds a folded heading around the page row', async (
     .locator('.api-sidebar-item')
     .filter({ has: page.getByRole('button', { name: /^SQS, / }) })
     .first();
-  const toggle = sqs.locator('.api-sidebar-part[data-part="Constructs"] .api-sidebar-part-title > button');
+  const toggle = sqs.locator('.api-sidebar-part[data-part="Resources"] .api-sidebar-part-title > button');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   const row = list(page).getByRole('link', { name: 'Queue (L2 construct)' });
@@ -183,7 +183,7 @@ test('on desktop a part or package fold button fills its 28px or 32px heading ro
     .locator('.api-sidebar-item')
     .filter({ has: page.getByRole('button', { name: /^SQS, / }) })
     .first();
-  const partTitle = sqs.locator('.api-sidebar-part[data-part="Constructs"] .api-sidebar-part-title');
+  const partTitle = sqs.locator('.api-sidebar-part[data-part="Resources"] .api-sidebar-part-title');
   const partToggle = partTitle.getByRole('button');
   expect((await partTitle.boundingBox())!.height).toBe(28);
   expect((await partToggle.boundingBox())!.height).toBe(28);
@@ -213,7 +213,7 @@ test('in the phone drawer a part, a library and a package fold button are 32px r
     .locator('.api-sidebar-item')
     .filter({ has: page.getByRole('button', { name: /^SQS, / }) })
     .first();
-  const partTitle = sqs.locator('.api-sidebar-part[data-part="Constructs"] .api-sidebar-part-title');
+  const partTitle = sqs.locator('.api-sidebar-part[data-part="Resources"] .api-sidebar-part-title');
   await partTitle.scrollIntoViewIfNeeded();
   expect((await partTitle.getByRole('button').boundingBox())!.height).toBe(32);
   expect((await partTitle.boundingBox())!.height).toBe(32);

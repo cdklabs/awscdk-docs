@@ -165,7 +165,7 @@ test.describe('what the Filter settings show', () => {
     expect(await countOf(sns)).toBeLessThan(closedAll);
     await expect(list(page, 'Services').getByRole('link', { name: 'CfnQueue (L1 construct)' })).toHaveCount(0);
     // SQS, the current page's service, is the one open service.
-    const constructs = list(page, 'Services').locator('.api-sidebar-part[data-part="Constructs"]');
+    const constructs = list(page, 'Services').locator('.api-sidebar-part[data-part="Resources"]');
     expect(await countOf(sqs)).toBeLessThan(openAll);
     // The count is the construct links the folds list, once every fold is open.
     const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
@@ -209,7 +209,7 @@ test.describe('what the Filter settings show', () => {
     expect(closedUncovered).toBeGreaterThan(closedL2);
     // The open SQS count is the rows its list shows.
     const sqs = services.getByRole('button', { name: /^SQS, / });
-    const constructs = services.locator('.api-sidebar-part[data-part="Constructs"]');
+    const constructs = services.locator('.api-sidebar-part[data-part="Resources"]');
     expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
     await page.keyboard.press('Escape');
     // The choice survives a reload.

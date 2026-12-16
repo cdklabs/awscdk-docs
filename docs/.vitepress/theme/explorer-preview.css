@@ -763,22 +763,13 @@ html[data-explorer-preview="on"] .api-sidebar-package-title .api-sidebar-caret {
    Framework Core's groups, starts at the row's own left edge, as a row in a kind group does. The filtered list is
    one flat list of rows with and without tags, so there every untagged row keeps the space too. */
 .api-sidebar-part[data-part="Constructs"] .api-sidebar-link > .api-sidebar-name:first-child,
+.api-sidebar-part[data-part="Resources"] .api-sidebar-link > .api-sidebar-name:first-child,
 .list-view.filtering .api-sidebar-link > .api-sidebar-name:first-child {
   margin-left: 28px;
 }
 
-/* A plain construct row beside resource folds starts its tag or name one indent in, where the constructs inside a
-   fold start, while it stays at the part's depth, so it draws no nesting guide of the fold column. */
-.api-sidebar-part[data-beside-folds] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-link > .api-sidebar-level:first-child {
-  margin-left: var(--density-sidebar-indent);
-}
-
-.api-sidebar-part[data-beside-folds] > .api-sidebar-list > .api-sidebar-item > .api-sidebar-link > .api-sidebar-name:first-child {
-  margin-left: calc(var(--density-sidebar-indent) + 28px);
-}
-
 /* A type row in a resource fold's kind group starts at the row's own left edge, as in the Types part. */
-.api-sidebar-part[data-part="Constructs"] [data-kind-group] .api-sidebar-link > .api-sidebar-name:first-child {
+.api-sidebar-part[data-part="Resources"] [data-kind-group] .api-sidebar-link > .api-sidebar-name:first-child {
   margin-left: 0;
 }
 
