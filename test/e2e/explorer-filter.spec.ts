@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE, refuseCombinedChunks } from './fixture.js';
 
 // The Explorer's Filter settings: the button beside the filter box, its menu and sheet, and what the settings do to
@@ -729,15 +729,18 @@ test.describe('first filter fetch', () => {
 
   test('a filter that brings an earlier failed chunk clears its failure line', async ({ page }) => {
     // The SNS chunk fails until released and the first file fetch fails; the next filter fetches the file again.
-    const failedOnce = new Set<string>();
-    const failFirst = (key: string) => (route: Route) => {
-      if (failedOnce.has(key)) return route.continue();
-      failedOnce.add(key);
-      return route.abort();
-    };
     let snsFails = true;
-    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (snsFails ? route.abort() : route.continue()));
-    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, failFirst('all'));
+    let snsAfterRelease = 0;
+    let fileRequests = 0;
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => {
+      if (snsFails) return route.abort();
+      snsAfterRelease += 1;
+      return route.continue();
+    });
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) => {
+      fileRequests += 1;
+      return fileRequests === 1 ? route.abort() : route.continue();
+    });
     await open(page);
     await filter(page).fill('SN');
     const failure = page.locator('.api-sidebar-row-status', { hasText: 'Could not load this list.' });
@@ -747,6 +750,8 @@ test.describe('first filter fetch', () => {
     await filter(page).fill('SNS');
     await expect(failure).toHaveCount(0);
     await expect(links(page).first()).toBeVisible();
+    expect(fileRequests).toBe(2);
+    expect(snsAfterRelease).toBe(0);
   });
 
   test('typing again with the rows loaded lists them in under 200ms', async ({ page }) => {

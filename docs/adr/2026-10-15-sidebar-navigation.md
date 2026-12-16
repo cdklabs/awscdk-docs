@@ -255,7 +255,9 @@ skeleton and all 322 chunks; sizes are each served file gzipped at Node's
 default level), a cold load of the SNS Topic page at 1440×900 fetches ~27 KB
 gzip of sidebar data in 16 requests: ~13 KB for the skeleton and that
 section, and the rest for the 14 closed sections fully visible below the
-sticky header. The whole tree is ~472 KB, the upper bound per session,
+sticky header. The whole tree is ~472 KB, the upper bound per session
+without a filter (amended 2026-12-16: a filter adds the one-file copy; see
+[Explorer filter fetches every chunk in one file](./2026-12-16-explorer-filter-one-file.md)),
 and the largest single chunk is ~29 KB gzip. Server-rendered page content and its inline
 cross-links are unaffected, so the crawlable link graph and Pagefind
 indexing ([search and filter](./2026-10-15-search-and-filter.md)) still work.
