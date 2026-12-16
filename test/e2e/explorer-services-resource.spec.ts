@@ -243,7 +243,10 @@ test.describe('filter results in the Services view', () => {
     ]);
     await expect(rows.first().locator('mark')).toHaveText('S3');
     await expect(structs).toHaveAccessibleName('Structs, 3 types');
-    await expect(part(amplify, 'Constructs').getByRole('button', { name: /^Constructs, \d+ matches$/ })).toBeVisible();
+    const constructs = part(amplify, 'Constructs');
+    const heading = constructs.getByRole('button', { name: /^Constructs, \d+ matches$/ });
+    expect(await countOf(heading)).toBe(await constructs.getByRole('link').count());
+    expect(await countOf(app)).toBe(await app.locator('xpath=..').getByRole('link').count());
   });
 
   test('a kind group name holds no mark, whatever the filter text', async ({ page }) => {
@@ -278,6 +281,16 @@ test.describe('filter results in the Services view', () => {
     const inList = await nameX(row);
     await filter(page).fill('queue');
     const result = service(page, 'SQS').getByRole('link', { name: 'QueueProps', exact: true });
+    await expect(result).toBeVisible();
+    expect(await nameX(result)).toBe(inList);
+  });
+
+  test('a plain construct row beside folds starts where it starts in the list, with no fold left in the result', async ({ page }) => {
+    await open(page, QUEUE_PAGE, HELPER_TYPES);
+    await page.getByRole('button', { name: /^S3, / }).click();
+    const inList = await nameX(part(service(page, 'S3'), 'Constructs').getByRole('link', { name: 'Asset', exact: true }));
+    await filter(page).fill('asset');
+    const result = service(page, 'S3').getByRole('link', { name: 'Asset', exact: true });
     await expect(result).toBeVisible();
     expect(await nameX(result)).toBe(inList);
   });

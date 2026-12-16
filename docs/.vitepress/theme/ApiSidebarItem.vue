@@ -321,7 +321,9 @@ function onHeadingToggle() {
 }
 // A part that holds resource folds (the Services view's Constructs): the stylesheet starts its plain construct rows'
 // names at the indent of the constructs inside a fold, with no extra nesting guide.
-const besideFolds = computed(() => !!props.node.part && !!props.node.items?.some((child) => child.resourceFold));
+const besideFolds = computed(
+  () => !!props.node.part && (!!props.node.besideFolds || !!props.node.items?.some((child) => child.resourceFold)),
+);
 // A part's count is part of its button's name, as a fold row's is: `Constructs, 40 constructs`.
 const partNoun = computed(() => {
   if (count.value === undefined) return undefined;

@@ -161,6 +161,8 @@ export interface ApiSidebarNode {
    * where every other group of the results starts open. Client-derived only.
    */
   readonly startsClosed?: boolean;
+  /** A part of a Services filter result whose list holds resource folds, so its plain rows keep the list's indent. */
+  readonly besideFolds?: boolean;
   /** A line of text where rows would be, drawn like a row but no link: the Related view's too-many line. */
   readonly line?: boolean;
   /** A module row of the Services view: the overview link of a service's other module, named by its id. */
@@ -1919,7 +1921,14 @@ function matchingParts(items: readonly ApiSidebarNode[], rows: ReadonlySet<ApiSi
         ? [...deprecatedLast(inner.filter(isLeaf)), ...inner.filter((child) => !isLeaf(child))]
         : deprecatedLast(inner);
       const folds = node.resourceFold || node.kindGroup;
-      kept.push({ ...node, items: ordered, count, ...(folds && count > OPEN_RESULT_ROWS ? { startsClosed: true } : {}) });
+      kept.push({
+        ...node,
+        items: ordered,
+        count,
+        ...(folds && count > OPEN_RESULT_ROWS ? { startsClosed: true } : {}),
+        // The part keeps the layout of the list even when no fold of it has a match.
+        ...(node.part && node.items?.some((child) => child.resourceFold) ? { besideFolds: true } : {}),
+      });
     }
   }
   return kept;
