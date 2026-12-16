@@ -12,6 +12,9 @@
 /** One duration for every scroll-motion affordance in the theme. */
 export const SCROLL_DURATION_MS = 300;
 
+/** Input that means the reader is scrolling: wheel, touch or scrollbar press, scroll keys. */
+const READER_SCROLL_EVENTS = ['wheel', 'pointerdown', 'keydown'] as const;
+
 // Browser globals typed structurally so this module also compiles (and
 // unit-tests) under the node tsconfig, which loads no DOM lib.
 const g = globalThis as {
@@ -39,10 +42,11 @@ export function prefersReducedMotion(): boolean {
  * just does not animate.
  *
  * `el` is anything with a settable `scrollTop`: the sidebar's inner scroller, or
- * `document.documentElement` for the window.
+ * `document.documentElement` for the window. The animation stops at the reader's
+ * first own scroll input on `el`, so it never undoes their scroll.
  */
 export function animateScrollTop(
-  el: { scrollTop: number },
+  el: { scrollTop: number; addEventListener?: EventTarget['addEventListener'] },
   top: number,
   durationMs: number = SCROLL_DURATION_MS,
 ): void {
@@ -54,11 +58,17 @@ export function animateScrollTop(
     el.scrollTop = top;
     return;
   }
+  const readerScroll = new AbortController();
+  for (const type of READER_SCROLL_EVENTS) {
+    el.addEventListener?.(type, () => readerScroll.abort(), { passive: true, signal: readerScroll.signal });
+  }
   const start = performance.now();
   const step = (now: number): void => {
+    if (readerScroll.signal.aborted) return;
     const t = Math.min((now - start) / durationMs, 1);
     el.scrollTop = from + delta * easeOutCubic(t);
     if (t < 1) raf(step);
+    else readerScroll.abort();
   };
   raf(step);
 }

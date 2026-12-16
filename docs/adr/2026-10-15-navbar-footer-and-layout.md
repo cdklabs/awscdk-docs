@@ -353,7 +353,10 @@ A shared, framework-free helper (`smooth-scroll.ts`) animates `scrollTop` with a
 knob and (in Blink) scales duration with distance — a jump across the full API
 index settled in ~1,500ms, five times the ~0.1–1s responsiveness budget. Under
 `prefers-reduced-motion: reduce` the helper sets the position immediately (WCAG
-2.3.3: reduced motion means no animation, not no scrolling).
+2.3.3: reduced motion means no animation, not no scrolling). The animation stops
+at the reader's first own scroll input on the element it drives (`wheel`,
+`pointerdown` for touch, mouse and a scrollbar press, `keydown`), so a frame
+never undoes a scroll the reader made while it ran.
 
 Two affordances use it:
 
@@ -363,7 +366,7 @@ Two affordances use it:
   hidden until one viewport of scroll. Before scrolling it moves focus to the
   top-of-document heading (`preventScroll`) so hiding the button does not throw
   keyboard focus to `<body>`.
-- The sidebar's "Locate current page" reveal drives its inner scroller only, so
+- The sidebar's reveals (on load and "Locate current page") drive its inner scroller only, so
   the two scrollers keep independent positions — owned by
   [sidebar navigation](./2026-10-15-sidebar-navigation.md).
 

@@ -340,7 +340,8 @@ reading position. Restore happens **only on history traversal** (a
 position untouched — the component stays mounted, so it carries over, and
 restoring would surprise the reader. On load with no remembered position,
 the active entry is scrolled into view, centered, smooth (instant under
-`prefers-reduced-motion: reduce`).
+`prefers-reduced-motion: reduce`). A scroll the reader makes while that
+animation runs stops it, so the reader's position holds.
 
 Save captures the route and position **together, at scroll-event time**:
 `createThrottledScrollSaver(save, schedule)` returns `record(path, top)` and

@@ -108,4 +108,22 @@ describe('animateScrollTop', () => {
       delete (globalThis as Record<string, unknown>).requestAnimationFrame;
     }
   });
+
+  test.each(['wheel', 'pointerdown', 'keydown'])('stops at the reader\'s own %s and writes no later frame', (type) => {
+    const frames: Array<(now: number) => void> = [];
+    (globalThis as Record<string, unknown>).requestAnimationFrame = (cb: (now: number) => void) => frames.push(cb);
+    try {
+      const el = Object.assign(new EventTarget(), { scrollTop: 900 });
+      animateScrollTop(el, 0);
+      frames.shift()!(performance.now());
+      const moved = el.scrollTop;
+      expect(moved).toBeLessThan(900);
+      el.dispatchEvent(new Event(type));
+      el.scrollTop = 700;
+      while (frames.length > 0) frames.shift()!(performance.now() + 1_000);
+      expect(el.scrollTop).toBe(700);
+    } finally {
+      delete (globalThis as Record<string, unknown>).requestAnimationFrame;
+    }
+  });
 });
