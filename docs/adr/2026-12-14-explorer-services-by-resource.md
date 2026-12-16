@@ -60,7 +60,7 @@ head a group of their own, and a group keyed by resource type is headed by an L2
 - **One resource.** A service whose generated tree has no resource groups lists its constructs directly, as before, and
   its `Types` part holds all its types.
 - **Unchanged.** `Overview`, `Modules`, the counts on service rows, the filter settings' options and defaults, and the
-  filter with its flat result lists. The Framework view's module and constructs library lists stay flat.
+  filter. The Framework view's module and constructs library lists stay flat.
 - **Type rows in a fold** start at the row's own left edge, as in the `Types` part; construct rows keep the level tag's
   28px. A plain row stays at the part's depth, so it draws no nesting guide of a fold, and its tag or name starts one
   indent in, where the constructs inside a fold start.

@@ -221,3 +221,55 @@ test('ECS folds every construct of the Service resource, its abstract base inclu
   expect((await tagged.locator('.api-sidebar-name').boundingBox())!.x)
     .toBeCloseTo((await inFold.locator('.api-sidebar-name').boundingBox())!.x, 0);
 });
+
+test.describe('filter results in the Services view', () => {
+  const filter = (page: Page) => page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
+  const nameX = async (row: ReturnType<Page['locator']>) => (await row.locator('.api-sidebar-name').boundingBox())!.x;
+
+  test('a service lists its matches in the parts, fold rows and kind groups of the list, with short names', async ({ page }) => {
+    await open(page, QUEUE_PAGE, HELPER_TYPES);
+    await filter(page).fill('s3');
+    const amplify = service(page, 'Amplifygen3');
+    await expect(amplify).toBeVisible();
+    const app = folds(part(amplify, 'Constructs')).filter({ hasText: /^App,/ });
+    await expect(app).toHaveAttribute('aria-expanded', 'true');
+    const structs = app.locator('xpath=..').getByRole('button', { name: /^Structs, / });
+    await expect(structs).toHaveAttribute('aria-expanded', 'true');
+    const rows = structs.locator('xpath=..').getByRole('link');
+    expect(await rows.locator('.api-sidebar-name').allTextContents()).toEqual([
+      'AccessLogS3ConfigProperty',
+      'DatabaseS3ConfigProperty',
+      'WafS3ConfigProperty',
+    ]);
+    await expect(rows.first().locator('mark')).toHaveText('S3');
+    await expect(structs).toHaveAccessibleName('Structs, 3 types');
+  });
+
+  test('a fold row with more than 12 matches starts closed, one with fewer starts open, and the reader can flip both', async ({ page }) => {
+    await open(page, QUEUE_PAGE, HELPER_TYPES);
+    await filter(page).fill('s3');
+    const constructs = part(service(page, 'S3'), 'Constructs');
+    const bucket = folds(constructs).filter({ hasText: /^Bucket,/ });
+    await expect(bucket).toHaveAttribute('aria-expanded', 'false');
+    await bucket.click();
+    await expect(bucket).toHaveAttribute('aria-expanded', 'true');
+    await bucket.click();
+    await expect(bucket).toHaveAttribute('aria-expanded', 'false');
+    const policy = folds(constructs).filter({ hasText: /^BucketPolicy,/ });
+    await expect(policy).toHaveAttribute('aria-expanded', 'true');
+    await policy.click();
+    await expect(policy).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('a result row starts where the same row of the list starts', async ({ page }) => {
+    await open(page, QUEUE_PROPS_PAGE, HELPER_TYPES);
+    const sqs = service(page, 'SQS');
+    const row = sqs.getByRole('link', { name: 'QueueProps', exact: true });
+    await expect(row).toBeVisible();
+    const inList = await nameX(row);
+    await filter(page).fill('queue');
+    const result = service(page, 'SQS').getByRole('link', { name: 'QueueProps', exact: true });
+    await expect(result).toBeVisible();
+    expect(await nameX(result)).toBe(inList);
+  });
+});

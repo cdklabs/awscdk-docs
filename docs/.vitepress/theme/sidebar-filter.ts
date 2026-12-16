@@ -47,7 +47,10 @@ export function toggleFilterCollapsed(collapsed: ReadonlySet<string>, key: strin
   return next;
 }
 
-/** Whether a group shows its children while filtering: open unless folded this session. */
-export function isOpenWhileFiltering(collapsed: ReadonlySet<string>, key: string): boolean {
-  return !collapsed.has(key);
+/**
+ * Whether a group shows its children while filtering: open unless folded this session. A group that starts closed
+ * is closed unless the reader opened it, so the set then holds the keys the reader flipped from the start state.
+ */
+export function isOpenWhileFiltering(collapsed: ReadonlySet<string>, key: string, startsClosed = false): boolean {
+  return collapsed.has(key) === startsClosed;
 }

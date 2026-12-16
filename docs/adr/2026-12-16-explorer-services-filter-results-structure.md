@@ -1,0 +1,35 @@
+# Explorer Services Filter Results Use The List's Structure
+
+## Status
+
+Accepted
+
+Supersedes the flat result lists of the Services view's filter: the [Services view](./2026-11-28-explorer-services-view.md)
+and [Services by resource](./2026-12-14-explorer-services-by-resource.md) kept one flat list of rows under each result
+service. The Framework and Packages results stay flat.
+
+## Context
+
+While filtering, a service listed its matches in one flat list. The same service without a filter listed parts, resource
+fold rows and kind groups, so the two looked like different lists. Types showed their owner-qualified name
+(`CfnApp.AccessLogS3ConfigProperty`), which wraps in the 320px column, where the list shows the short name under its
+resource, and every row had 28px of extra left margin.
+
+## Decision
+
+- **Groups, ranking and settings are unchanged.** The groups are services, ranked as before; the word that matches is
+  underlined; the filter settings decide which rows show; a service whose own name is matched lists all its rows.
+- **Rows are the list's rows.** The result ranks the rows of the unfiltered list (`servicesViewTree`), and each service
+  keeps the list's parts (`Constructs`, `Types`), resource fold rows and kind groups around the rows that match, in the
+  list's order, with the list's names and tags. A part, fold row or kind group with no match is left out; `Overview`
+  and `Modules` hold no match.
+- **Open state.** A fold row or kind group holding 12 or fewer matching rows starts open; one holding more starts
+  closed. The reader can open and close any of them for the filter session.
+- **Counts.** A service, part, fold row and kind group count the matching rows under it, at any depth.
+- **Margin.** The extra left margin of the filtered list applies to the Framework and Packages results only.
+
+## Consequences
+
+- A fold's open state while filtering depends on how many rows it holds, so the same fold can start open for one filter
+  text and closed for another. A fold the reader flipped stays flipped for the filter session whatever the text.
+- The ranked list builds the structured service tree instead of the flat one when a chunk lands.

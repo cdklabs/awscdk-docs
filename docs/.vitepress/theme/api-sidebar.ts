@@ -155,6 +155,11 @@ export interface ApiSidebarNode {
    * its type rows instead (`typeCount`). Client-derived only.
    */
   readonly resourceFold?: boolean;
+  /**
+   * A fold row or kind group of a Services filter result holding more rows than `OPEN_RESULT_ROWS`: it starts closed,
+   * where every other group of the results starts open. Client-derived only.
+   */
+  readonly startsClosed?: boolean;
   /** A line of text where rows would be, drawn like a row but no link: the Related view's too-many line. */
   readonly line?: boolean;
   /** A module row of the Services view: the overview link of a service's other module, named by its id. */
@@ -1884,6 +1889,41 @@ interface RankedRow extends ResultRow {
 // The result rows of a fold's flat list, by the list: an untouched fold keeps its items array.
 const rankedRowsCache = new WeakMap<readonly ApiSidebarNode[], RankedRow[]>();
 
+/** The type rows of a list, those inside its parts, resource folds and kind groups included. */
+function typeRows(items: readonly ApiSidebarNode[]): ApiSidebarNode[] {
+  return items.flatMap((node) => {
+    if (isLeaf(node)) return !node.chunk && isTypeRow(node) ? [node] : [];
+    return node.part || node.resourceFold || node.kindGroup ? typeRows(node.items ?? []) : [];
+  });
+}
+
+/** A fold row or kind group of a Services filter result holding more rows than this starts closed. */
+const OPEN_RESULT_ROWS = 12;
+
+/**
+ * The parts of a service as the unfiltered list draws them, cut down to the rows in `rows`: a part, fold row or kind
+ * group with no such row is left out, and each counts the rows under it. Rows keep the list's order and names.
+ */
+function matchingParts(items: readonly ApiSidebarNode[], rows: ReadonlySet<ApiSidebarNode>): ApiSidebarNode[] {
+  const kept: ApiSidebarNode[] = [];
+  for (const node of items) {
+    if (isLeaf(node)) {
+      if (rows.has(node)) kept.push(node);
+    } else if (node.part || node.resourceFold || node.kindGroup) {
+      const inner = matchingParts(node.items ?? [], rows);
+      if (inner.length === 0) continue;
+      const count = inner.reduce((sum, child) => sum + (isLeaf(child) ? 1 : child.count ?? 0), 0);
+      // A fold's constructs stay ahead of its kind groups.
+      const ordered = node.resourceFold
+        ? [...deprecatedLast(inner.filter(isLeaf)), ...inner.filter((child) => !isLeaf(child))]
+        : deprecatedLast(inner);
+      const folds = node.resourceFold || node.kindGroup;
+      kept.push({ ...node, items: ordered, count, ...(folds && count > OPEN_RESULT_ROWS ? { startsClosed: true } : {}) });
+    }
+  }
+  return kept;
+}
+
 /** The name a fold row is grouped and ranked by: the name it shows (`Testing` for `aws-cdk-lib.assertions`). */
 function groupName(node: ApiSidebarNode): string {
   return node.label ?? node.text;
@@ -1906,9 +1946,7 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
   const rowsOf = (items: readonly ApiSidebarNode[]): RankedRow[] => {
     let rows = rankedRowsCache.get(items);
     if (!rows) {
-      rows = items
-        .filter((node) => isLeaf(node) && !node.chunk && isTypeRow(node))
-        .map((node) => ({
+      rows = typeRows(items).map((node) => ({
           name: node.text,
           deprecated: node.stability === 'deprecated',
           kept: true,
@@ -1967,6 +2005,12 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     const byName = new Map(loaded.map((fold) => [groupName(fold), fold]));
     const ranked = result.groups.map((group) => {
       const fold = byName.get(group.name)!;
+      if (fold.items!.some((node) => node.part)) {
+        // A service keeps the parts, fold rows and kind groups of the list around its matches.
+        for (const row of group.rows) if (row.node.link) links.add(row.node.link);
+        const items = matchingParts(fold.items!, new Set(group.rows.map((row) => row.node)));
+        return { ...fold, items, count: group.rows.length };
+      }
       return { ...fold, items: show(inLevelOrder(group.rows)), count: group.rows.length };
     });
     const waiting = list.filter(

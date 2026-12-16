@@ -104,6 +104,8 @@ const count = computed(() => {
     return linkRowCount(props.node.items ?? []);
   }
   if (ctx.filtering.value && isGroup.value && !props.node.kindGroup) {
+    // A service of the Services results counts its matching rows, whatever parts they sit in.
+    if (props.node.part || props.node.resourceFold || props.node.items?.some((child) => child.part)) return props.node.count;
     // A name match keeps a service whose chunk is still in flight; no count until its rows are here.
     return isUnloadedChunk(props.node) ? undefined : props.node.items?.length ?? 0;
   }
@@ -238,7 +240,7 @@ function onRowFocusOut(event: FocusEvent) {
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
 // The shown name in pieces, the matched words marked while a list view filters.
 const marked = computed(() =>
-  ctx.markWords.value.length > 0 ? markWords(label.value, ctx.markWords.value) : [{ text: label.value, mark: false }],
+  ctx.markWords.value.length > 0 && !props.node.kindGroup ? markWords(label.value, ctx.markWords.value) : [{ text: label.value, mark: false }],
 );
 // Full canonical FQN for the leaf link's `title`/`aria-label` when the short
 // display label is in effect: the visible text drops the owner qualifier
@@ -280,7 +282,8 @@ const accessibleName = computed(() => {
 // rows to show, so it stays closed until they come or a click fetches them.
 const open = computed(() =>
   ctx.filtering.value
-    ? !isUnloadedChunk(props.node) && isOpenWhileFiltering(ctx.filterCollapsed.value, key.value)
+    ? !isUnloadedChunk(props.node) &&
+      isOpenWhileFiltering(ctx.filterCollapsed.value, key.value, props.node.startsClosed)
     : ctx.expanded.value.has(key.value),
 );
 const active = computed(() =>

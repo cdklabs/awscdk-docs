@@ -522,7 +522,7 @@ function rawListTree(view: "services" | "framework" | "packages"): ApiSidebarNod
   if (!byView) rawListTrees.set(tree, (byView = new Map()));
   let flat = byView.get(view);
   if (!flat) {
-    if (view === "services") flat = servicesViewTree(tree, true);
+    if (view === "services") flat = servicesViewTree(tree);
     else if (view === "framework") flat = frameworkViewTree(tree, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, true);
     else flat = packagesViewTree(tree, true);
     byView.set(view, flat);

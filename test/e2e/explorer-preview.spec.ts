@@ -1984,7 +1984,7 @@ test.describe('explorer preview Services view', () => {
     await expect(locate(page)).toHaveCount(1);
   });
 
-  test('the filter keeps the services with matches, open and flat, with the match count; a name match keeps every row', async ({
+  test('the filter keeps the services with matches, open, with the match count; a name match keeps every row', async ({
     page,
   }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
@@ -2001,15 +2001,12 @@ test.describe('explorer preview Services view', () => {
     const kindCounts = await sqs.locator('[data-kind-group] > .api-sidebar-group .api-sidebar-count').allTextContents();
     const sqsTypes = kindCounts.reduce((sum, text) => sum + parseInt(text, 10), 0);
     await filter.fill('queueprops');
-    // Only services with a matching row stay, each open, flat (no parts, no kind groups), and the count on each is
-    // its matching rows. SQS holds the exact name, so it ranks first; the rest follow A to Z.
+    // Only services with a matching row stay, each open, and the count on each is its matching rows. SQS holds the exact name, so it ranks first; the rest follow A to Z.
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     await expect.poll(() => names.count()).toBeLessThan(all / 4);
     const kept = await paintedNames(page);
     expect(kept[0]).toBe('SQS');
     expect(kept.slice(1)).toEqual([...kept.slice(1)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
-    await expect(list(page).locator('.api-sidebar-part')).toHaveCount(0);
-    await expect(list(page).locator('[data-kind-group]')).toHaveCount(0);
     for (const row of await rootItems(page).all()) {
       await expect(row.locator('> .api-sidebar-group')).toHaveAttribute('aria-expanded', 'true');
       const count = await countOf(row.locator('> .api-sidebar-group'));
@@ -2018,33 +2015,23 @@ test.describe('explorer preview Services view', () => {
     const rows = sqs.getByRole('link');
     const matches = await rows.count();
     expect(matches).toBeGreaterThanOrEqual(1);
-    for (const text of await rows.locator('.api-sidebar-name').allTextContents()) expect(text.toLowerCase()).toContain('queueprops');
+    for (const name of await rows.evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''))) {
+      expect(name.toLowerCase()).toContain('queueprops');
+    }
     await expect(serviceRow(page, 'SQS')).toHaveAccessibleName(`SQS, ${matches} ${matches === 1 ? 'match' : 'matches'}`);
 
-    // A word that names a service keeps every construct and type row of it (an Overview row never matches), A to Z
-    // in one list, and ranks it first; services whose rows merely mention SQS keep only those rows. In the flat
-    // list every name starts at the same x, tagged or not.
+    // A word that names a service keeps every construct and type row of it (an Overview row never matches) in the
+    // parts, fold rows and kind groups of the list, and ranks it first; services whose rows merely mention SQS keep
+    // only those rows.
     await filter.fill('sqs');
     await expect(rows).toHaveCount(sqsConstructs + sqsTypes);
     expect((await paintedNames(page))[0]).toBe('SQS');
-    const taggedX = (await rows.filter({ has: page.locator('.api-sidebar-level') }).first().locator('.api-sidebar-name').boundingBox())!.x;
-    const untaggedX = (await rows.filter({ hasNot: page.locator('.api-sidebar-level') }).first().locator('.api-sidebar-name').boundingBox())!.x;
-    expect(untaggedX).toBeCloseTo(taggedX, 0);
     await expect(sqs.getByRole('link', { name: 'Overview' })).toHaveCount(0);
-    const texts = await rows.locator('.api-sidebar-name').allTextContents();
-    // Level order: the tagged constructs L3, L2, L1, then the untagged rows, A to Z inside each.
-    const levels = await rows.evaluateAll((els) => els.map((el) => el.querySelector('.api-sidebar-level')?.getAttribute('data-level') ?? '-'));
-    const rank = (level: string) => ['L3', 'L2', 'L1', '-'].indexOf(level);
-    expect(levels.map(rank)).toEqual([...levels.map(rank)].sort((a, b) => a - b));
-    for (const level of ['L2', 'L1', '-']) {
-      const inLevel = texts.filter((_, index) => levels[index] === level);
-      expect(inLevel).toEqual([...inLevel].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
-    }
-    expect(await countOf(serviceRow(page, 'SQS'))).toBe(texts.length);
+    await expect(sqs.locator('.api-sidebar-part[data-part="Constructs"]')).toHaveCount(1);
+    expect(await countOf(serviceRow(page, 'SQS'))).toBe(sqsConstructs + sqsTypes);
     expect(await paintedNames(page)).toContain('Lambda');
-    for (const text of await serviceItem(page, 'Lambda').getByRole('link').locator('.api-sidebar-name').allTextContents()) {
-      expect(text.toLowerCase()).toContain('sqs');
-    }
+    const lambda = await serviceItem(page, 'Lambda').getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''));
+    for (const name of lambda) expect(name.toLowerCase()).toContain('sqs');
 
     await filter.fill('zzzzzz');
     await expect(page.locator('.api-sidebar-status').filter({ hasText: 'No matching entries' })).toBeVisible();
@@ -3425,7 +3412,7 @@ test.describe('explorer preview Framework view', () => {
     // Switching to the Services view with the filter still active loads what that list needs: the SNS row appears.
     await rail(page).getByRole('button', { name: 'Services' }).click();
     const services = page.getByRole('navigation', { name: 'Services' });
-    await expect(services.getByRole('link', { name: 'Topic (L2 construct)', exact: true })).toBeVisible();
+    await expect(services.getByRole('button', { name: /^Topic, \d+ matches$/ })).toBeVisible();
     expect(chunkRequests.slice(beforeFilter).some((name) => !isFramework(name)), 'the Services view filter fetched the service chunks').toBe(true);
   });
 
