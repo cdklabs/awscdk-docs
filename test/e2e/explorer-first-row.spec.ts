@@ -62,6 +62,16 @@ async function measureAtTop(page: Page) {
   return at!;
 }
 
+// Opens the page with the list on screen: the drawer below 960px, the sidebar from it.
+async function openList(page: Page, view: string, label: 'desktop' | 'drawer') {
+  await open(page, view, QUEUE_PAGE);
+  if (label === 'drawer') {
+    await page.locator('.VPLocalNav button.menu').click();
+    await expect(page.locator('.VPSidebar.open')).toBeVisible();
+    await expect.poll(async () => (await measureAtTop(page)).box.left).toBe(64);
+  }
+}
+
 for (const [label, viewport, textTop] of [
   ['desktop', { width: 1280, height: 900 }, 142],
   ['drawer', { width: 375, height: 800 }, 136],
@@ -71,18 +81,38 @@ for (const [label, viewport, textTop] of [
 
     for (const view of VIEWS) {
       test(`${view}: the first line starts at the same x and y under the same filter box`, async ({ page }) => {
-        await open(page, view, QUEUE_PAGE);
-        if (label === 'drawer') {
-          await page.locator('.VPLocalNav button.menu').click();
-          await expect(page.locator('.VPSidebar.open')).toBeVisible();
-          await expect.poll(async () => (await measureAtTop(page)).box.left).toBe(64);
-        }
+        await openList(page, view, label);
         const first = await measureAtTop(page);
         expect(first.box, FILTER_BOX).toEqual({ top: 72, left: 64, height: label === 'desktop' ? 40 : 32 });
         expect(first.textLeft).toBeCloseTo(84, 0);
         // The text's center sits within a pixel of the middle of its 20px line.
         expect(Math.abs(first.textTop - textTop)).toBeLessThanOrEqual(1);
         expect(first.caretCenter).toBeCloseTo(76, 0);
+      });
+    }
+
+    for (const view of VIEWS) {
+      test(`${view}: a status line moves the first line down by its row and margin`, async ({ page }) => {
+        await openList(page, view, label);
+        const plain = await measureAtTop(page);
+        const input = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
+        const status = page.locator('.filter-status-line');
+        const hidden = status.getByRole('button', { name: /^\d+ hidden by settings$/ });
+        // The fixture's Framework list has no Queue rows. `QueueBase` is a match no setting hides.
+        const queries = view === 'framework' ? ['Stack', 'Tags'] : ['queue', 'QueueBase'];
+        for (const query of queries) {
+          await input.fill(query);
+          await expect(status).toContainText(/^[1-9]\d* match/, { timeout: 20_000 });
+          if (view === 'services' && query === 'queue') await expect(hidden).toBeVisible({ timeout: 20_000 });
+          await expect(status).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
+          // A line of one row is 24px, so the list is 28px lower. Below 960px a line whose buttons wrap is taller.
+          const height = (await status.boundingBox())!.height;
+          if (label === 'desktop') expect(height, 'the status line is one 24px row').toBe(24);
+          else expect(height).toBeGreaterThanOrEqual(24);
+          const filtered = await measureAtTop(page);
+          expect(filtered.box).toEqual(plain.box);
+          expect(filtered.textTop - plain.textTop).toBeCloseTo(4 + height, 0);
+        }
       });
     }
   });
@@ -104,26 +134,4 @@ test.describe('the first list row on the desktop, beside the other rows', () => 
     expect(services.countRight).not.toBeNull();
     expect(services.countRight).toBeCloseTo(packages.countRight!, 0);
   });
-
-  for (const view of VIEWS) {
-    test(`${view}: a status line, with or without hidden matches, moves the first line 28px down`, async ({ page }) => {
-      await open(page, view, QUEUE_PAGE);
-      const plain = await measureAtTop(page);
-      const input = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
-      const status = page.locator('.filter-status-line');
-      const hidden = status.getByRole('button', { name: /^\d+ hidden by settings$/ });
-      // The fixture's Framework list has no Queue rows. `QueueBase` is a match no setting hides.
-      const queries = view === 'framework' ? ['Stack', 'Tags'] : ['queue', 'QueueBase'];
-      for (const query of queries) {
-        await input.fill(query);
-        await expect(status).toContainText(/^[1-9]\d* match/, { timeout: 20_000 });
-        if (view === 'services' && query === 'queue') await expect(hidden).toBeVisible({ timeout: 20_000 });
-        await expect(status).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
-        expect((await status.boundingBox())!.height, 'the status line is one 24px row').toBe(24);
-        const filtered = await measureAtTop(page);
-        expect(filtered.box).toEqual(plain.box);
-        expect(filtered.textTop - plain.textTop).toBeCloseTo(28, 0);
-      }
-    });
-  }
 });
