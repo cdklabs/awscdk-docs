@@ -55,7 +55,7 @@ decay, RECOMMENDED. Cite the rule by file and section and quote it.
 Every finding carries three things:
 
 - **An exact location**: `path/to/file.ts:L42`, or a range `path/to/file.ts:L42-L50`, on the PR's head
-  commit. A finding with no code location stays in the summary as an observation.
+  commit. A finding with no code location goes in the summary; a blocking one leads it.
 - **Evidence**, strongest authority first: behavior you reproduced on the PR head (a build, a test run, a
   mutation that turns a test red or leaves it green, a rendered page) → the repository source at the PR
   head and at the base → `AGENTS.md` and the ADRs in `docs/adr/` → upstream documentation (VitePress,
@@ -79,8 +79,8 @@ There is no limit on the number of findings. Report every `BLOCKING` and every `
 nothing that names no harm. When the same finding repeats across lines or files, post it once and list
 the other places in that comment. That removes duplicates; it is not a cap.
 
-A finding becomes a posted inline comment only when it is (1) tied to a specific line, (2) actionable and
-(3) significant enough to stand alone. Keep observations and positive notes in the review summary.
+A finding becomes a posted inline comment when it is (1) tied to a specific line and (2) actionable. Keep
+observations and positive notes in the review summary.
 
 **The summary always names the reviewed commit** by its short SHA (`Reviewed at 27403917.`), so a reader
 can tell whether a later push has already answered it. A PR that moves after review gets a fresh review

@@ -84,4 +84,4 @@ element is out of frame. `AGENTS.md` rule 9 requires visual evidence for visual 
 shows nothing does not meet it. Report in the summary.
 
 **[A11Y-EV-MISSING-STATE] (RECOMMENDED)**: Evidence for a visual change covers one theme or one width when
-the change plausibly affects the other. Ask for the missing frame.
+the change plausibly affects the other. Ask for the missing frame. Report in the summary.

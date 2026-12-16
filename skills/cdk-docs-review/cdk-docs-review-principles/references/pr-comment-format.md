@@ -54,19 +54,18 @@ Emit a finding only when it is:
 
 1. **Tied to a specific code location** (`file` and `lineRange`).
 2. **Actionable**.
-3. **Significant enough to stand alone**.
 
 Keep these OUT of the findings (put them in the `summary` if they matter): observations with no line,
 positive feedback, findings an automated check already reports on the PR (CodeQL, axe, Lighthouse) unless
-you add new context, PR-body, template and evidence issues, and philosophical questions. Polish that names
-no harm is not a finding at all (see `SKILL.md` "Severity").
+you add new context, PR-body, template and visual-evidence issues (the a11y `A11Y-EV-*` rows), and
+philosophical questions. Polish that names no harm is not a finding at all (see `SKILL.md` "Severity").
 
 ### Severity-based filtering
 
-| Severity      | Emit as a finding? | Rule                                                                                                                        |
-| ------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `BLOCKING`    | When tied to code  | Every blocking issue tied to specific code becomes a finding; one with no code location leads the summary.                  |
-| `RECOMMENDED` | When tied to code  | Every recommended issue tied to specific code becomes a finding; PR-body, template and evidence issues stay in the summary. |
+| Severity      | Emit as a finding? | Rule                                                                                                                               |
+| ------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `BLOCKING`    | When tied to code  | Every blocking issue tied to specific code becomes a finding; one with no code location leads the summary.                         |
+| `RECOMMENDED` | When tied to code  | Every recommended issue tied to specific code becomes a finding; PR-body, template and visual-evidence issues stay in the summary. |
 
 ### No count limit
 
