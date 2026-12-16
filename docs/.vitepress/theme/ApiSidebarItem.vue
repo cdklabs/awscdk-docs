@@ -285,7 +285,8 @@ const accessibleName = computed(() => {
 // session; those choices live in the root's `filterCollapsed` set. The user's own expanded set is left untouched and
 // takes over again the moment the filter is cleared. A group whose chunk is not here yet (loading or failed) has no
 // rows to show, so it stays closed until they come or a click fetches them.
-const holdsPage = computed(() => holdsActiveOutsideParts(props.node.items ?? []));
+// Only a fold that starts closed asks, so other rows do not walk their subtree on every page change.
+const holdsPage = computed(() => !!props.node.startsClosed && holdsActiveOutsideParts(props.node.items ?? []));
 const startsClosed = computed(() => !!props.node.startsClosed && !holdsPage.value);
 const open = computed(() =>
   ctx.filtering.value
@@ -336,9 +337,10 @@ const holdsActiveOutsideParts = (items: readonly ApiSidebarNode[]): boolean =>
   );
 // The innermost part around the current page: the stylesheet draws its heading in the accent color.
 const partHoldsActive = computed(() => !!props.node.part && holdsActiveOutsideParts(props.node.items ?? []));
-// The reader leaves the page such a fold held open: it stays open for the filter session, so the rows do not move.
-watch(holdsPage, (holds, held) => {
-  if (ctx.filtering.value && props.node.startsClosed && held && !holds) ctx.keepOpen(key.value);
+// The reader moves to a page outside a fold that only the page held open: it stays open for the filter session, so
+// the rows do not move under the click. A query edit that drops the page's row leaves the fold to its start state.
+watch([holdsPage, () => ctx.activePath.value], ([holds, path], [held, before]) => {
+  if (ctx.filtering.value && props.node.startsClosed && held && !holds && path !== before) ctx.keepOpen(key.value);
 });
 // A part's count is part of its button's name, as a fold row's is: `Constructs, 40 constructs`.
 const partNoun = computed(() => {
