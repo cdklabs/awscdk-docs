@@ -18,9 +18,11 @@ custom images.
 ## Decision
 
 Run small jobs on the same CodeBuild project, with a per-job label override to ARM Lambda MicroVM compute. The label
-is one constant in `.projenrc.ts`, `CODEBUILD_MICROVM_RUNNER`: the CodeBuild runner label followed by the
-environment type, the image tag and the base memory, in the single-label override form CodeBuild documents for
-Lambda compute ([label overrides](https://docs.aws.amazon.com/codebuild/latest/userguide/sample-github-action-runners-update-labels.html)).
+is a constant in `.projenrc.ts`: the CodeBuild runner label followed by the environment type, the image tag and the
+base memory, in the single-label override form CodeBuild documents for Lambda compute
+([label overrides](https://docs.aws.amazon.com/codebuild/latest/userguide/sample-github-action-runners-update-labels.html)).
+Small jobs use a 2 GB base (`CODEBUILD_MICROVM_RUNNER`). Gates that build the fixture site use a 4 GB base
+(`CODEBUILD_MICROVM_RUNNER_4GB`).
 
 A job fits when it has no x86-only binary or action and no `container:` or `services:` block. Jobs that need Docker
 stay where they are until the project enables privileged mode. The site build stays on EC2: it needs far more memory
