@@ -22,4 +22,13 @@ The chunk files stay: the file with every chunk is not read until a filter start
 - The built site grows by the raw size of the file (6.9MB), since the chunk files stay for every other use.
 - With a warm cache, a filter after a release that changes any chunk downloads the whole file again (425,842 bytes gzip), where before it fetched only the changed chunks. This trade is accepted for the single request.
 - A failure of the file costs the old behavior, not a broken filter.
-- Timings, one run each, typing `s3` on the Topic page to a list of 231 rows that stays unchanged for 500ms: Playwright Chromium headless driving the `npx projen docs:e2e` fixture build (its sidebar assets are the full data) served by `scripts/e2e-serve.cjs`, which sends files uncompressed, on a 16-core arm64 Linux build host, on this branch at the commit that added this line. The per-chunk path was measured on the same build with the combined file refused, which is the fallback and the old behavior. With no throttle: 0.43s and 1 request, against 1.02s and 318 requests. With 100ms latency and the CPU 4x slower (Chrome DevTools throttling): 2.11s and 4 requests, against 8.46s and 330 requests. The 2.5MB/s case was not measured, since the server sends the 6.9MB file uncompressed, which a gzip-serving host does not. The tests check the request count, the row count and the warm-list time.
+- Timings, measured on commit `1fd7c10` with the fixture build of `npx projen docs:e2e` (its sidebar assets are the full data) and `E2E_SERVE_GZIP=1`, so `scripts/e2e-serve.cjs` gzips the `.js` assets, run as a throwaway Playwright spec with `E2E_SERVE_GZIP=1 npx playwright test --config test/e2e/playwright.config.ts --workers=1` on a 16-core arm64 Linux build host. Each run opens the Topic page in the Services view at 1280x900, sets Chrome DevTools network and CPU throttling, waits for network idle, types `s3`, and stops when 231 rows have stayed unchanged for 500ms (the 500ms not counted). The old path is the same build with the combined file refused, which is the per-chunk fallback. Three runs per condition; the table gives the median and the range.
+
+  | Condition | One file | Per chunk |
+  |---|---|---|
+  | No throttle | 0.45s (0.44-0.45), 1 request | 1.04s (1.03-1.05), 318 requests |
+  | 100ms latency | 0.46s (0.46-0.46), 1 request | 5.34s (5.34-5.38), 318 requests |
+  | 100ms latency, 2.5MB/s | 0.67s (0.67-0.68), 1 request | 5.66s (5.66-5.67), 318 requests |
+  | 100ms latency, CPU 4x slower | 2.19s (2.14-2.94), 6 to 23 requests | 8.34s (8.30-8.61), 330 requests |
+
+  At CPU 4x the one-file runs also count chunk preloads of headings in view that were still in flight when typing began. The tests check the request count, the row count and the warm-list time.
