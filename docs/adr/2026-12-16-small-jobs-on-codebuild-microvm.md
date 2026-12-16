@@ -25,9 +25,8 @@ the documented runner label overrides cover EC2 and Lambda compute only
 The job label is a constant in `.projenrc.ts`, `CODEBUILD_MICROVM_RUNNER`, with no overrides.
 
 A job fits when it has no x86-only binary or action, no `container:` or `services:` block, and its memory stays
-within the runner's size. Jobs that need Docker
-stay where they are until the project enables privileged mode. The site build stays on EC2: it needs far more memory
-than MicroVM offers.
+within the runner's size. Jobs that need Docker stay where they are until the project enables privileged mode. The
+site build stays on EC2: it needs far more memory than MicroVM offers.
 
 Jobs whose only triggers run the workflow from `main` (`pull_request_target`, `workflow_run`, `schedule`, `push`,
 `workflow_dispatch`) move only after a pull request job has proven the MicroVM runner works, because a pull request
@@ -41,9 +40,13 @@ The MicroVM project follows the trust model of the EC2 runner project
 
 - **Who can start a build.** Anyone who opens a pull request, as on the EC2 project. Fork runs receive no write
   token, secrets or variables.
-- **Isolation.** Each build runs in its own MicroVM, as root, and the MicroVM is discarded when the build ends
-  ([Lambda MicroVM](https://docs.aws.amazon.com/codebuild/latest/userguide/lambda-microvm.html)). Root access is
-  limited to that MicroVM. The project uses no local cache, so no state carries over between builds.
+- **Isolation.** Each build runs as root in its own isolated MicroVM
+  ([Lambda MicroVM](https://docs.aws.amazon.com/codebuild/latest/userguide/lambda-microvm.html)), and CodeBuild
+  terminates the build when the job completes
+  ([CodeBuild-hosted GitHub Actions runner](https://docs.aws.amazon.com/codebuild/latest/userguide/action-runner.html)).
+  Root access is limited to that MicroVM. The project uses no local cache, so no state carries over between builds.
+- **Privileged mode.** The project runs without it. Privileged mode is a project setting, so enabling it for a
+  Docker job would apply to fork pull request builds too; that means revisiting this trust model.
 - **Credentials.** Jobs ask only for the GitHub token permissions they need. The project carries no secrets, and its
   service role carries only what the build needs to run and write its logs.
 
