@@ -102,12 +102,14 @@ for (const [label, viewport, textTop] of [
         const input = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
         const status = page.locator('.filter-status-line');
         const hidden = status.getByRole('button', { name: /^\d+ hidden by settings$/ });
-        // The fixture's Framework list has no Queue rows. `QueueBase` is a match no setting hides.
-        const queries = view === 'framework' ? ['Stack', 'Tags'] : ['queue', 'QueueBase'];
+        // The fixture's Framework list has no Queue rows. `QueueBase` and `Duration` are matches no setting hides.
+        const queries = view === 'framework' ? ['Stack', 'Duration'] : ['queue', 'QueueBase'];
         for (const query of queries) {
           await input.fill(query);
           await expect(status).toContainText(/^[1-9]\d* match/, { timeout: 20_000 });
           if (view === 'services' && query === 'queue') await expect(hidden).toBeVisible({ timeout: 20_000 });
+          // The second query pins a status line with no buttons, the line the 24px minimum changes.
+          if (query === queries[1]) await expect(status.getByRole('button')).toHaveCount(0);
           await expect(status).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
           // A line of one row is 24px, so the list is 28px lower. Below 960px a line whose buttons wrap is taller.
           const height = (await status.boundingBox())!.height;
