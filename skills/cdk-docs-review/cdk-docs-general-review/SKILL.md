@@ -64,5 +64,5 @@ ownership.
 ## Apply cdk-docs-review-principles
 
 Apply the shared `cdk-docs-review-principles` skill for the severity scale, evidence order, `file:line`
-discipline, finding format, conventions and the 3-7 comment budget. This skill does not restate that
-scale; each row in [`general-rules.md`](references/general-rules.md) carries its own severity.
+discipline, finding format, conventions and reporting every finding once. This skill does not restate
+that scale; each row in [`general-rules.md`](references/general-rules.md) carries its own severity.

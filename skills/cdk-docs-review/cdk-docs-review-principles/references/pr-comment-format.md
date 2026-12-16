@@ -1,6 +1,6 @@
 # Finding & Comment Format Reference
 
-This is the disclosed detail behind "Keep the review to a tight, high-harm set" in the
+This is the disclosed detail behind "Report every finding, once" in the
 `cdk-docs-review-principles` `SKILL.md`. Read it before generating any findings. Produce **structured
 findings**, not hand-authored markdown.
 
@@ -11,7 +11,7 @@ Produce each finding as a structured object with these fields:
 - `file`: repo-relative path of the file the finding is on.
 - `lineRange: { startLine, endLine }`: the line or span on the PR head. A single-line finding sets both.
 - `category`: this dimension's finding type (each dimension skill names its values).
-- `severity`: one of `BLOCKING` / `RECOMMENDED` / `OPTIONAL`. The only severity vocabulary.
+- `severity`: one of `BLOCKING` / `RECOMMENDED`. The only severity vocabulary.
 - `ruleId`: the stable `[id]` of the rule that fired (e.g. `GEN-TEST-HOLLOW`, `CONV-ISSUE-REFERENCE`),
   verbatim from the rules lookup. A debug and trace key.
 - `message`: the human-visible comment text (see below).
@@ -38,7 +38,7 @@ out of the prose.
 
 ## Severity vocabulary
 
-`BLOCKING` / `RECOMMENDED` / `OPTIONAL`, defined in `SKILL.md` "Severity: rate by the harm it does when it
+`BLOCKING` / `RECOMMENDED`, defined in `SKILL.md` "Severity: rate by the harm it does when it
 triggers" (authoritative).
 
 ## Evidence & References
@@ -54,28 +54,23 @@ Emit a finding only when it is:
 
 1. **Tied to a specific code location** (`file` and `lineRange`).
 2. **Actionable**.
-3. **Significant enough to stand alone**.
 
 Keep these OUT of the findings (put them in the `summary` if they matter): observations with no line,
-positive feedback, clusters of related nits (consolidate into one finding on the first occurrence),
-findings an automated check already reports on the PR (CodeQL, axe, Lighthouse) unless you add new
-context, PR-body and template issues, and philosophical questions.
+positive feedback, findings an automated check already reports on the PR (CodeQL, axe, Lighthouse) unless
+you add new context, PR-body, template and visual-evidence issues (the a11y `A11Y-EV-*` rows), and
+philosophical questions. Polish that names no harm is not a finding at all (see `SKILL.md` "Severity").
 
 ### Severity-based filtering
 
-| Severity      | Emit as a finding? | Rule                                                       |
-| ------------- | ------------------ | ---------------------------------------------------------- |
-| `BLOCKING`    | Always             | Every blocking issue becomes a finding.                    |
-| `RECOMMENDED` | Usually            | Emit when tied to specific code; consolidate related ones. |
-| `OPTIONAL`    | Sparingly          | Only if it is a quick fix and the total count is low.      |
+| Severity      | Emit as a finding? | Rule                                                                                                                               |
+| ------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `BLOCKING`    | When tied to code  | Every blocking issue tied to specific code becomes a finding; one with no code location leads the summary.                         |
+| `RECOMMENDED` | When tied to code  | Every recommended issue tied to specific code becomes a finding; PR-body, template and visual-evidence issues stay in the summary. |
 
-### Budget rule
+### No count limit
 
-Target **3-7 findings** per review. With more than 7 candidates:
-
-1. Keep all `BLOCKING` findings.
-2. Keep the highest-impact `RECOMMENDED` findings.
-3. Drop `OPTIONAL` findings unless the total is still under 7.
+There is no limit on the number of findings. When the same finding repeats, post it once on the first
+occurrence and list the other places in it. That removes duplicates; it is not a cap.
 
 ## Posting
 
