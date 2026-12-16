@@ -469,6 +469,13 @@ describe('API page layout', () => {
           }
           // A row is the list's row, so a type keeps the name the list shows for it.
           expect(rows(view.nodes).every((row) => listed.has(row.link))).toBe(true);
+          // Rows keep the order of the list as the settings draw it, deprecated rows last.
+          const drawn = withFilterSettings(list, everything, '/none');
+          for (const group of view.nodes) {
+            const order = rows(drawn.find((node) => node.text === group.text)!.items!).map((row) => row.link);
+            const shown = rows(group.items!).map((row) => row.link);
+            expect(shown).toEqual(order.filter((link) => shown.includes(link)));
+          }
           const parts = view.nodes[0].items!.map((part) => part.text);
           expect(parts.every((part) => ['Resources', 'Constructs', 'Types'].includes(part))).toBe(true);
         });

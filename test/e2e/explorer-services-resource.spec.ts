@@ -275,7 +275,7 @@ test.describe('filter results in the Services view', () => {
     const row = sqs.getByRole('link', { name: 'QueueProps', exact: true });
     await expect(row).toBeVisible();
     const inList = await nameX(row);
-    await filter(page).fill('queue');
+    await filter(page).fill('queueprops');
     const result = service(page, 'SQS').getByRole('link', { name: 'QueueProps', exact: true });
     await expect(result).toBeVisible();
     expect(await nameX(result)).toBe(inList);
