@@ -6,8 +6,9 @@
  * for a service with a single resource, the constructs and kind groups directly. This module flattens that tree
  * into three lists under one rule, shared by docgen (which writes each service's row counts per filter fact into
  * the served skeleton, so a closed row shows its count without loading the chunk) and the client (which lists the
- * same rows once the service is open), so the count on a closed row always equals the construct rows of the open
- * service: those of its `Constructs` part plus those inside the folds of its `Resources` part.
+ * same rows once the service is open), so the count on a closed row always equals the construct and type rows the
+ * open service lists: those of its `Constructs` and `Types` parts plus those inside the folds of its `Resources`
+ * part.
  *
  * It also holds the page-id and module-ownership rule (`rowPageId`, `moduleOf`, `rowOwners`) that docgen's
  * build-failing checks in `splitSidebarChunks` and the Packages view use, and the filter facts (`rowFact`,
@@ -224,9 +225,18 @@ export function factCounts(rows: readonly { leaf: SidebarRowNode; kindGroup: str
   return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-/** The construct rows of a service by fact key: what a closed Services row counts under any settings. */
-export function constructFactCounts(items: readonly SidebarRowNode[]): FactCounts {
-  return factCounts(serviceRows(items).constructs.map((leaf) => ({ leaf, kindGroup: undefined })));
+/**
+ * The construct and type rows of a service by fact key: what a Services row counts under any settings. A kind group's
+ * kind-less `Type index` row is listed, not counted.
+ */
+export function serviceFactCounts(items: readonly SidebarRowNode[]): FactCounts {
+  const rows = serviceRows(items);
+  return factCounts([
+    ...rows.constructs.map((leaf) => ({ leaf, kindGroup: undefined })),
+    ...[...rows.kinds].flatMap(([kindGroup, list]) =>
+      list.filter((leaf) => leaf.kind !== undefined).map((leaf) => ({ leaf, kindGroup })),
+    ),
+  ]);
 }
 
 /**

@@ -1,0 +1,55 @@
+# Explorer Services Counts Match The Rows Listed
+
+## Status
+
+Accepted
+
+Supersedes the count of a service row in 'The count in the skeleton' and the service row's accessible name in
+'Screen readers' of the [Services view](./2026-11-28-explorer-services-view.md), and the module row count in its
+'An open service'. Supersedes the service-row sentence of 'Unchanged' and the closed-count consequence of
+[Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md), and, for the
+Services view, the sentence of 'Applying the settings' in the [filter settings](./2026-12-04-explorer-filter-settings.md)
+that keeps every service and module row.
+
+## Context
+
+In the Services view a service row counted only its constructs, and a module row counted every type of its module
+whatever the filter settings. Both can read a number that is not what is listed under the row. Under `Show only L2s`
+with helper types on, a service with only L1 constructs read `0` above dozens of type rows (`Agent Registry` read `0`
+above 52 rows). A service with only types read `0` above its `Types` part. `aws_s3_deployment` under `S3` read `16`
+above 4 rows under `Show only L2s`, and a module row whose types the settings all hide read a number above nothing.
+A service with no row left read `0` and opened to nothing, or to its `Overview` alone.
+
+## Decision
+
+- **A count is the rows listed.** A row's count is the number of rows the reader sees under it with the current filter
+  settings, and a row whose count would be 0 is not listed.
+- **Service row.** It counts the construct rows and type rows listed under it, each once: the rows of its `Constructs`
+  part, the construct rows and kind-group rows inside its resource folds, and the rows of its `Types` part. `Overview`,
+  module rows and a kind group's `Type index` row are not counted. A closed service reads the same number as when it
+  is open, so docgen writes the facts of all these rows on the service node of the skeleton (`facts`,
+  `serviceFactCounts` in `src/sidebar-rows.ts`), not only those of its constructs.
+- **Module row.** It counts the type rows of its module that the list shows. It carries the facts of those rows
+  (`facts`, built by the client from the open service's rows), so the filter settings sum them as for any other row
+  with facts. A module row with 0 is not listed, and the `Modules` part goes when no module row is left.
+- **Service with nothing to count.** A service that would count 0 (no row left, or only `Overview`) is not listed.
+  The service that holds the current page stays, with its rows and no number, as the row of the current page stays
+  when the settings hide it; a module row of the current page with 0 stays the same way, with no number. A closed
+  service is not checked for the current page: the current page's service is fetched as the list first shows, so a
+  service with nothing to count is left out only until its rows land.
+- **Accessible name.** A service row reads `S3, 88 rows` (`1 row` for one); while filtering it still reads
+  `S3, 5 matches`.
+- **Unchanged.** Parts, resource folds and kind groups count as before and go when they are empty. The filter results
+  already count the matching rows under each service, part, fold row and kind group and leave out one with none
+  ([Services filter results structure](./2026-12-16-explorer-services-filter-results-structure.md)), so they are
+  unchanged. Look, order and
+  indent of every row stay as they are, and the Framework, Packages and Related views are not changed.
+
+## Consequences
+
+- Every number in the Services view equals what is listed under it, under every filter setting, closed or open.
+- A service or module row can come and go as the filter settings change, so the list is shorter under strict settings
+  (`Show only L2s` leaves out the services that list only an `Overview`).
+- The skeleton carries more fact keys per service, since types add stability and helper keys beside the construct
+  keys. On the test build of `test/api-layout.test.ts` (four packages) the skeleton grows from 12,851 to 13,446 bytes
+  gzip, and the Services `facts` cost 10.4% of the skeleton without them, up from 5.5%.

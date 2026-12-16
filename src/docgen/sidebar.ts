@@ -13,7 +13,6 @@ import { DEFAULT_LANGUAGE, Language, translateTypeName } from './languages.js';
 import { assemblyDocId, moduleReadmeLink } from './links.js';
 import { byLevelThenName } from './ordering.js';
 import {
-  constructFactCounts,
   encodeFactCounts,
   GENERAL_GROUP,
   isHelperRow,
@@ -21,6 +20,7 @@ import {
   RowStability,
   rowOwners,
   rowPageId,
+  serviceFactCounts,
 } from '../sidebar-rows.js';
 import { API_DOCS_ROOT } from '../site-routes.js';
 
@@ -94,8 +94,8 @@ export interface SidebarItem {
   /** In the served skeleton, the chunk file (`api-sidebar/chunks/<chunk>`) holding this section's `items`. */
   readonly chunk?: string;
   /**
-   * In the served skeleton, the construct rows of a Services section counted per filter fact
-   * (`constructFactCounts` and `encodeFactCounts` in `src/sidebar-rows.ts`), so the Explorer's Services view shows
+   * In the served skeleton, the construct and type rows of a Services section counted per filter fact
+   * (`serviceFactCounts` and `encodeFactCounts` in `src/sidebar-rows.ts`), so the Explorer's Services view shows
    * the count on a closed row, under any filter settings, without loading the chunk. Services sections only.
    */
   readonly facts?: string;
@@ -894,10 +894,10 @@ export function splitSidebarChunks(
           ...(overviewPages.size > 0 ? { moduleOverviews: overviewFlags(section, items ?? [], overviewPages) } : {}),
         }
         : {};
-      // A service row in the Explorer's Services view shows its construct count while closed, before its chunk is
+      // A service row in the Explorer's Services view shows its row count while closed, before its chunk is
       // fetched, so the skeleton carries the counts under the same rule the client lists the rows by.
       return root.text === SERVICES_SECTION
-        ? { ...rest, ...moduleFacts, chunk, facts: encodeFactCounts(constructFactCounts(items ?? [])) }
+        ? { ...rest, ...moduleFacts, chunk, facts: encodeFactCounts(serviceFactCounts(items ?? [])) }
         : { ...rest, ...moduleFacts, chunk };
     }),
   }));

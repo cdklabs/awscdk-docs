@@ -2015,11 +2015,11 @@ describe('section modules and splitSidebarChunks', () => {
     expect(skeletonSections.find((s) => s.text === 'Amplify')!.chunk).toBe('amplify');
   });
 
-  test('every Services section carries its construct rows by filter fact; Framework sections carry none', () => {
+  test('every Services section carries its construct and type rows by filter fact; Framework sections carry none', () => {
     const tree = buildServiceSidebar([
       ...entries,
-      // A second S3 resource with an L1 and an L2 plus supporting types, so the count spans resources and
-      // skips kind groups and the overview rows.
+      // A second S3 resource with an L1 and an L2 plus supporting types, so the count spans resources and kind
+      // groups and skips the overview rows.
       moduleEntry({ name: 'CfnBucket', kind: 'Construct (L1)', link: '/v2/docs/aws-cdk-lib.aws_s3.CfnBucket' }),
       moduleEntry({ name: 'BucketPolicy', kind: 'Construct (L2)', link: '/v2/docs/aws-cdk-lib.aws_s3.BucketPolicy' }),
       moduleEntry({ name: 'BucketProps', kind: 'Struct', link: '/v2/docs/aws-cdk-lib.aws_s3.BucketProps' }),
@@ -2029,11 +2029,13 @@ describe('section modules and splitSidebarChunks', () => {
     const services = skeleton.find((r) => r.text === SERVICES_SECTION)!.items!;
     const framework = skeleton.find((r) => r.text === FRAMEWORK_SECTION)!.items!;
     const count = (text: string) => sumFactCounts(decodeFactCounts(services.find((s) => s.text === text)!.facts));
-    expect(count('S3')).toBe(3);
+    // S3: the constructs `Bucket`, `CfnBucket` and `BucketPolicy` and the types `IBucketRef`, `BucketProps` and
+    // `BucketMixin`.
+    expect(count('S3')).toBe(6);
     expect(count('SNS')).toBe(1);
     expect(framework.every((s) => s.facts === undefined)).toBe(true);
-    // The count is the number of construct rows the client lists once the chunk is open: the leaves outside
-    // kind groups (overview pages excluded) plus the leaves of a `Constructs` kind group.
+    // The construct rows are the leaves outside kind groups (overview pages excluded) plus the leaves of a
+    // `Constructs` kind group; the other three are type rows.
     const s3 = chunks.find((c) => c.chunk === 's3')!.items;
     expect(constructCount(s3)).toBe(3);
     expect(s3[0]).toEqual({ text: 'Overview', link: expect.any(String) });

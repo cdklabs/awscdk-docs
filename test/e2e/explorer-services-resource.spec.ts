@@ -51,11 +51,12 @@ test('an open service lists a fold row per resource, the best level first, and t
   await expect(folds(constructs).nth(1)).toHaveAccessibleName('QueuePolicy, 2 constructs');
   await expect(queue).toHaveAttribute('aria-expanded', 'true');
   for (const fold of (await folds(constructs).all()).slice(1)) await expect(fold).toHaveAttribute('aria-expanded', 'false');
-  // The part counts its fold rows; the closed service row counts the constructs of the service.
+  // The part counts its fold rows; the service row counts the construct and type rows of the service.
   await expect(constructs.getByRole('button', { name: 'Resources, 3 resources' })).toBeVisible();
   await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(/^3\b/);
   await expect(part(service(page, 'SQS'), 'Constructs')).toHaveCount(0);
-  await expect(service(page, 'SQS').getByRole('button', { name: /^SQS, / })).toHaveAccessibleName('SQS, 6 constructs');
+  await expect(service(page, 'SQS').getByRole('button', { name: /^SQS, / })).toHaveAccessibleName('SQS, 10 rows');
+  // Its 6 constructs and its 4 type rows: the kind groups of its folds, with the helper types off.
 
   // The fold lists its constructs, L2 above L1, then its closed kind groups; the helper types are off by default.
   const item = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item').first();
@@ -449,4 +450,49 @@ test('at the spacious density the Packages module names and the Framework fold r
           .locator('.api-sidebar-text');
     await expect(name).toHaveCSS('font-size', '15px');
   }
+});
+
+test('a service row counts the rows listed under it, and a service with nothing to count is not listed', async ({ page }) => {
+  const L2 = JSON.stringify({ constructs: 'l2', deprecated: false, experimental: true, helperTypes: false });
+  await open(page, QUEUE_PAGE, L2);
+  const row = (name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
+  // Closed and open, S3 reads the construct and type rows it lists; its module rows count the rows of their module.
+  await expect(row('S3')).toHaveAccessibleName('S3, 88 rows');
+  await row('S3').click();
+  await expect(row('S3')).toHaveAttribute('aria-expanded', 'true');
+  await expect(row('S3')).toHaveAccessibleName('S3, 88 rows');
+  const modules = part(service(page, 'S3'), 'Modules').getByRole('link');
+  await expect(modules).toHaveCount(3);
+  for (const [index, name] of ['aws_s3_assets, 1 type', 'aws_s3_deployment, 4 types', 'aws_s3_notifications, 3 types'].entries()) {
+    await expect(modules.nth(index)).toHaveAccessibleName(name);
+  }
+  // OpenSearch lists only its Overview under Show only L2s, so it is not listed.
+  await expect(row('OpenSearch')).toHaveCount(0);
+  await expect(row('OpenSearch Ingestion')).toHaveCount(1);
+});
+
+test('a service of only helper types is listed once they are shown, and a module row with no row left is not', async ({ page }) => {
+  await open(page);
+  const row = (name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
+  await expect(row('BCM')).toHaveAccessibleName('BCM, 2 rows');
+  await expect(row('Billing')).toHaveCount(0);
+  await expect(row('PI')).toHaveCount(0);
+  await row('Bedrock').click();
+  const modules = part(service(page, 'Bedrock'), 'Modules');
+  await expect(modules.getByRole('link', { name: /^@aws-cdk\/aws-bedrock-alpha, / })).toBeVisible();
+  await expect(modules.getByRole('link', { name: /^@aws-cdk\/aws-bedrock-agentcore-alpha, / })).toHaveCount(0);
+
+  const shown = (settings: object) =>
+    page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify(settings)] as const);
+  await shown({ constructs: 'all', deprecated: true, experimental: true, helperTypes: false });
+  await page.reload();
+  // Bedrock stays open across the reload.
+  await expect(row('Bedrock')).toHaveAttribute('aria-expanded', 'true');
+  await expect(modules.getByRole('link', { name: /^@aws-cdk\/aws-bedrock-agentcore-alpha, \d+ types$/ })).toBeVisible();
+
+  await shown({ constructs: 'all', deprecated: false, experimental: true, helperTypes: true });
+  await page.reload();
+  await expect(row('BCM')).toHaveAccessibleName('BCM, 6 rows');
+  await expect(row('Billing')).toHaveAccessibleName('Billing, 2 rows');
+  await expect(row('PI')).toHaveAccessibleName('PI, 2 rows');
 });

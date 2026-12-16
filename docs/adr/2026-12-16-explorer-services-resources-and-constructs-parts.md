@@ -41,7 +41,8 @@ the children of the last fold.
   one construct is a fold too. Under the filter settings a fold counts the construct rows it still shows, or its type
   rows when only types are left (`QueueInlinePolicy, 1 type`), and goes only when no row is left. A service whose
   generated tree has no resource groups lists its constructs directly, and its `Types` part holds all its types. The
-  count on a service row stays the number of constructs of the service, those inside folds included,
+  count on a service row stays the number of constructs of the service, those inside folds included
+  (*superseded — see [counts match the rows listed](./2026-12-16-explorer-services-counts-match-rows.md): a service row counts its construct and type rows*),
   and a fold's own count reads `Bucket, 3 constructs`.
 
 ## Consequences
@@ -49,3 +50,4 @@ the children of the last fold.
 - The part counts say what they count, and a construct that backs no resource no longer reads as the child of a fold.
 - A plain row no longer needs the extra indent beside folds, so the stylesheet rule for it goes.
 - The count of a closed service row is the sum of the constructs of both parts, not the count of one part.
+  *Superseded — see [counts match the rows listed](./2026-12-16-explorer-services-counts-match-rows.md): it is the construct and type rows of every part.*

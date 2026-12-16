@@ -1549,7 +1549,7 @@ test.describe('explorer preview Services view', () => {
   const rootNames = (page: Page) =>
     list(page).locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-text');
   // A service row's name span ends with a comma and its count with a noun, both unpainted (font-size 0) but part
-  // of the text, so the row reads `S3, 16 constructs`; the painted parts are read through these.
+  // of the text, so the row reads `S3, 88 rows`; the painted parts are read through these.
   const paintedNames = async (page: Page) => (await rootNames(page).allTextContents()).map((t) => t.replace(/,$/, ''));
   const countOf = async (row: ReturnType<Page['locator']>) => Number.parseInt((await row.locator('.api-sidebar-count').textContent()) ?? '', 10);
   const serviceItem = (page: Page, name: string) =>
@@ -1653,16 +1653,16 @@ test.describe('explorer preview Services view', () => {
     // Every closed row shows a count from the skeleton: no chunk is fetched for it.
     await expect(list(page).locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-count')).toHaveCount(names.length);
     // The active page's service opens on load (the route's ancestors open, as in the preview-off tree); the others
-    // are closed and show their construct count from the skeleton, as `Name, N constructs`.
+    // are closed and show their row count from the skeleton, as `Name, N rows`.
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'false');
     const snsCount = await countOf(serviceRow(page, 'SNS'));
     expect(snsCount).toBeGreaterThan(0);
-    await expect(serviceRow(page, 'SNS')).toHaveAccessibleName(`SNS, ${snsCount} constructs`);
+    await expect(serviceRow(page, 'SNS')).toHaveAccessibleName(`SNS, ${snsCount} rows`);
     await expect(serviceRow(page, 'SNS').locator('.api-sidebar-count')).toHaveCSS('font-variant-numeric', 'tabular-nums');
   });
 
-  test('an open service lists Overview, Resources and Types; the folds add up to the service count', async ({ page }) => {
+  test('an open service lists Overview, Resources and Types; its rows add up to the service count', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     const sqs = serviceItem(page, 'SQS');
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
@@ -1673,15 +1673,21 @@ test.describe('explorer preview Services view', () => {
     await expect(constructs.getByRole('list', { name: 'Resources' })).toBeVisible();
     const rows = constructs.getByRole('link');
     const count = await countOf(serviceRow(page, 'SQS'));
-    // One fold row per CloudFormation resource, closed except the one that holds the current page; SQS has no plain
-    // rows, so the construct counts of its folds add up to the service's.
+    // One fold row per CloudFormation resource, closed except the one that holds the current page. SQS has no plain
+    // rows, so the service counts the constructs of its folds, the type rows of their kind groups and those of its
+    // Types part.
     const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
     const foldCounts = await Promise.all((await folds.all()).map((fold) => countOf(fold)));
-    expect(foldCounts.reduce((a, b) => a + b, 0)).toBe(count);
     await expect(folds.filter({ hasText: /^Queue,/ })).toHaveAttribute('aria-expanded', 'true');
     await expect(folds.filter({ hasText: /^QueuePolicy,/ })).toHaveAttribute('aria-expanded', 'false');
     await openResourceFolds(sqs);
-    await expect(rows).toHaveCount(count);
+    const constructCount = foldCounts.reduce((a, b) => a + b, 0);
+    await expect(rows).toHaveCount(constructCount);
+    const foldKinds = constructs.locator('[data-kind-group] > .api-sidebar-group');
+    const foldTypes = (await Promise.all((await foldKinds.all()).map((kind) => countOf(kind)))).reduce((a, b) => a + b, 0);
+    const typesPart = await countOf(sqs.locator('.api-sidebar-part[data-part="Types"] .api-sidebar-part-title'));
+    expect(constructCount + foldTypes + typesPart).toBe(count);
+    expect(count).toBeGreaterThan(constructCount);
     await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(new RegExp(`^${String(foldCounts.length)}\\b`));
     await expect(constructs.getByRole('button', { name: /^Resources, \d+ resources$/ })).toBeVisible();
     // The L2 before its L1, the current page selected, and tags on leveled rows.
@@ -1991,13 +1997,9 @@ test.describe('explorer preview Services view', () => {
     // Counted once the list is there: SQS opens for the active page.
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     const all = await names.count();
-    // SQS is open for the active page: its full row count is Overview plus its constructs and its types.
+    // SQS is open for the active page: its count is its construct rows and its type rows.
     const sqs = serviceItem(page, 'SQS');
-    const sqsConstructs = await countOf(serviceRow(page, 'SQS'));
-    // Its type rows: the kind groups of every resource fold and of the Types part.
-    await openResourceFolds(sqs);
-    const kindCounts = await sqs.locator('[data-kind-group] > .api-sidebar-group .api-sidebar-count').allTextContents();
-    const sqsTypes = kindCounts.reduce((sum, text) => sum + parseInt(text, 10), 0);
+    const sqsRows = await countOf(serviceRow(page, 'SQS'));
     await filter.fill('queueprops');
     // Only services with a matching row stay, each open, and the count on each is its matching rows. SQS holds
     // the exact name, so it ranks first; the rest follow A to Z.
@@ -2027,11 +2029,11 @@ test.describe('explorer preview Services view', () => {
     await filter.fill('sqs');
     // A fold row or kind group over 12 rows starts closed: open each until none is left.
     for (let closed = sqs.locator('[aria-expanded="false"]'); await closed.count(); ) await closed.first().click();
-    await expect(rows).toHaveCount(sqsConstructs + sqsTypes);
+    await expect(rows).toHaveCount(sqsRows);
     expect((await paintedNames(page))[0]).toBe('SQS');
     await expect(sqs.getByRole('link', { name: 'Overview' })).toHaveCount(0);
     await expect(sqs.locator('.api-sidebar-part[data-part="Resources"]')).toHaveCount(1);
-    expect(await countOf(serviceRow(page, 'SQS'))).toBe(sqsConstructs + sqsTypes);
+    expect(await countOf(serviceRow(page, 'SQS'))).toBe(sqsRows);
     expect(await paintedNames(page)).toContain('Lambda');
     const lambda = await serviceItem(page, 'Lambda').getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''));
     for (const name of lambda) expect(name.toLowerCase()).toContain('sqs');
