@@ -3693,6 +3693,13 @@ test.describe('explorer preview Packages view', () => {
     expect(await x(constructs)).toBeCloseTo((await x(partName('Constructs'))) + 14, 0);
     const kind = item.locator('.api-sidebar-part[data-part="Types"] [data-kind-group] > .api-sidebar-group .api-sidebar-text');
     expect(await x(kind)).toBeCloseTo((await x(partName('Types'))) + 14, 0);
+    // The current page is a row of `aws_sqs` › `Constructs`: that part, the innermost around it, takes the heading
+    // accent and the accented guide, and the package's `Modules` part around it takes neither.
+    const ownPart = item.locator('.api-sidebar-part[data-part="Constructs"]');
+    await expect(ownPart).toHaveAttribute('data-active-part', '');
+    await expect(ownPart).toHaveAttribute('data-active-parent', '');
+    await expect(page.locator('.api-sidebar-part[data-active-part]')).toHaveCount(1);
+    await expect(page.locator('li[data-active-parent]')).toHaveCount(1);
     const lib = pkg(page, 'aws-cdk-lib');
     const modules = lib.locator(':scope > .api-sidebar-list > .api-sidebar-part[data-part="Modules"]');
     const moduleText = modules.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-text');

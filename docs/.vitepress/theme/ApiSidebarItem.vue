@@ -10,7 +10,6 @@ import {
   isUnloadedChunk,
   linkRowCount,
   rootKeyOf,
-  treeHasLink,
   type ApiSidebarNode,
 } from "./api-sidebar";
 import { markWords } from "./explorer-filter-results";
@@ -319,10 +318,17 @@ function onHeadingToggle() {
 // A part that holds resource folds (the Services view's Constructs): the stylesheet starts its plain construct rows'
 // names at the indent of the constructs inside a fold, with no extra nesting guide.
 const besideFolds = computed(() => !!props.node.part && !!props.node.items?.some((child) => child.resourceFold));
-// A part whose rows hold the current page: the stylesheet draws its heading in the accent color.
-const partHoldsActive = computed(
-  () => !!props.node.part && treeHasLink(props.node.items ?? [], ctx.activePath.value, ctx.base.value),
-);
+// Whether the current page's row is under these rows with no other part in between.
+const holdsActiveOutsideParts = (items: readonly ApiSidebarNode[]): boolean =>
+  items.some((child) =>
+    child.part
+      ? false
+      : child.items?.length
+        ? holdsActiveOutsideParts(child.items)
+        : isActiveLink(child.link, ctx.activePath.value, ctx.base.value),
+  );
+// The innermost part around the current page: the stylesheet draws its heading in the accent color.
+const partHoldsActive = computed(() => !!props.node.part && holdsActiveOutsideParts(props.node.items ?? []));
 // A part's count is part of its button's name, as a fold row's is: `Constructs, 40 constructs`.
 const partNoun = computed(() => {
   if (count.value === undefined) return undefined;
@@ -334,16 +340,16 @@ const partNoun = computed(() => {
   if (allConstructs) return one ? " construct" : " constructs";
   return one ? " type" : " types";
 });
-// An open group whose own child list holds the active page link. The
-// stylesheet accents this group's nesting guide line, so only the innermost
-// group around the current page is marked. A part (Services view) adds a
-// heading but no group, so a link inside a part counts for the service row.
+// An open group or part whose own child list holds the active page link. The
+// stylesheet accents its nesting guide line, so only the innermost group or
+// part around the current page is marked.
 const holdsActive = (child: ApiSidebarNode): boolean =>
-  !child.section &&
-  (child.part
-    ? (child.items ?? []).some((row) => isActiveLink(row.link, ctx.activePath.value, ctx.base.value))
-    : isActiveLink(child.link, ctx.activePath.value, ctx.base.value));
-const activeParent = computed(() => isGroup.value && open.value && (props.node.items ?? []).some(holdsActive));
+  !child.section && !child.part && isActiveLink(child.link, ctx.activePath.value, ctx.base.value);
+const activeParent = computed(() =>
+  props.node.part
+    ? headingOpen.value && (props.node.items ?? []).some(holdsActive)
+    : isGroup.value && open.value && (props.node.items ?? []).some(holdsActive),
+);
 
 function retryRow() {
   rowRefocusing = true;
@@ -755,6 +761,7 @@ onBeforeUnmount(() => {
     :data-part="node.text"
     :data-beside-folds="besideFolds ? '' : undefined"
     :data-active-part="partHoldsActive ? '' : undefined"
+    :data-active-parent="activeParent ? '' : undefined"
   >
     <p class="api-sidebar-part-title">
       <button type="button" class="api-sidebar-heading-toggle" :aria-expanded="headingOpen" @click="onHeadingToggle">

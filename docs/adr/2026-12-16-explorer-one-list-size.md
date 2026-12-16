@@ -37,20 +37,25 @@ heading, not as a row inside it. The same held for the kind groups under `Types`
   names. Library headings, package headings and service rows keep their style.
 - **Part heading row.** 28px high on desktop: 4px padding, a 20px line, 4px padding, with a 20px caret box. Below
   960px it stays a 32px drawer row.
-- **Current page.** The heading of the part whose rows hold the current page is in `--vp-c-brand-2`, the accent the
-  active row uses.
+- **Current page.** The heading of the innermost part around the current page is in `--vp-c-brand-2`, the accent
+  the active row uses. Where parts nest (a Packages module's `Constructs` inside the package's `Modules`), only the
+  inner heading takes it.
 - **Indent.** A part's rows sit one level deeper than the part, so everything under a part heading starts one indent
   (`--density-sidebar-indent`: 12px, 14px or 16px) right of the heading's text and keeps its place relative to the
-  other rows of the part. At 1280px and the default density on `aws-cdk-lib.aws_s3.Bucket`: `Constructs` at 94px,
+  other rows of the part. At 1280px and the default density, with `S3` and its `Bucket` fold open on any type page
+  (the x does not depend on the page): `Constructs` at 94px,
   the `Bucket` fold row at 108px, the `Bucket` L2 tag at 122px and its name at 150px, `Mixins` in the fold at 122px,
   `aws_s3_assets` under `Modules` and `Events` under `Types` at 108px. A plain row beside the folds sits at the fold
   rows' depth and keeps its one extra indent, so its name starts where a construct's name inside a fold does (150px).
   The rule holds in every view that shows part headings.
 - **Guides.** The nesting guides follow the rows' depth, so a part's rows draw one more guide, under the heading's
-  caret.
+  caret. A part is a level of its own for the accented guide too: when one of its own rows is the current page, the
+  part, not the row above it, carries `data-active-parent`, so the accent is on the part's caret line, the nearest
+  one to the row.
 
 ## Consequences
 
 - The tree reads top-down: no heading is smaller than a row under it, and every row under a heading is inside it.
 - A part's rows are 14px (12px, 16px) narrower, so a long name wraps a little sooner.
-- `data-depth` and `--api-sidebar-depth` on a part's rows are one higher than before. Nothing keys on the value.
+- `data-depth` and `--api-sidebar-depth` on a part's rows are one higher than before; the guide lines and the accented
+  guide follow from it.
