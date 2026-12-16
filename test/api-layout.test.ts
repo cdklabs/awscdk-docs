@@ -95,7 +95,7 @@ describe('API page layout', () => {
       const dir = join(publicDir, 'api-sidebar');
       const skeleton = JSON.parse(readFileSync(hashedAssetPath(dir, 'sidebar'), 'utf-8'));
       const bundle = JSON.parse(readFileSync(join(dir, skeleton[0].allChunks), 'utf-8'));
-      const files = [...skeleton[0].items, ...skeleton[1].items].map((s: any) => s.chunk);
+      const files = skeleton.flatMap((root: any) => root.items).map((s: any) => s.chunk);
       expect(Object.keys(bundle)).toEqual(files);
       for (const file of files) {
         expect(bundle[file]).toEqual(JSON.parse(readFileSync(join(dir, 'chunks', file), 'utf-8')));

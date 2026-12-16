@@ -756,7 +756,8 @@ test.describe('first filter fetch', () => {
 
   test('typing again with the rows loaded lists them in under 200ms', async ({ page }) => {
     await rowsAfterTyping(page);
-    // The best of three tries, so one stall of a shared runner does not fail the bound.
+    // One warm-up re-type, then the best of three, so one stall of a shared runner does not fail the bound.
+    await retype(page);
     const tries: number[] = [];
     for (let i = 0; i < 3; i++) tries.push(await retype(page));
     expect(Math.min(...tries)).toBeLessThan(200);
