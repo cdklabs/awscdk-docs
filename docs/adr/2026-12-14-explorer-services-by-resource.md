@@ -4,6 +4,8 @@
 
 Accepted
 
+*Superseded in part — see [Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md)*
+
 Supersedes the `Constructs` and `Types` bullets of the [Services view](./2026-11-28-explorer-services-view.md) (a flat
 list of constructs, and kind groups merged across resources). The [list order and groups](./2026-12-11-explorer-list-order-and-groups.md)
 rules for level order, folding headings and the `Enums`, `Structs`, `Interfaces` and `Classes` kind groups stand.
@@ -23,7 +25,7 @@ head a group of their own, and a group keyed by resource type is headed by an L2
 
 ## Decision
 
-- **Folds for CloudFormation resources.** In an open service, the `Constructs` part lists a fold row for each
+- **Folds for CloudFormation resources.** *Superseded — see [Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md): fold rows sit in a `Resources` part and the other constructs in `Constructs`.* In an open service, the `Constructs` part lists a fold row for each
   CloudFormation resource type that an L1 `Cfn*` class of the service represents, and a plain construct row for every
   other construct. The fold's name is the type's name: `Bucket` for `AWS::S3::Bucket`, `Service` for
   `AWS::ECS::Service`. When two resources of the service end in the same name, each fold is named by its type without
@@ -44,9 +46,9 @@ head a group of their own, and a group keyed by resource type is headed by an L2
 - **Types outside the folds.** The types of a group of plain rows and those of the generated `General` group (event
   types and shared helper types) stay in the service's `Types` part, in the same kind groups. The part counts these
   types only. A construct docgen routes to `General` is a plain row, or joins the fold of the resource it represents.
-- **Order inside `Constructs`.** Folds and rows together by level: L3, L2, L1, then no level, a fold ranking by its best
+- **Order inside `Constructs`.** *Superseded — see [Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md): folds are ordered in `Resources`, apart from the plain rows.* Folds and rows together by level: L3, L2, L1, then no level, a fold ranking by its best
   construct, A to Z inside each level with folds and rows mixed by name.
-- **Counts and names.** A fold counts its constructs and reads `Bucket, 3 constructs`. A resource with one construct is
+- **Counts and names.** *Superseded — see [Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md): `Resources` counts its folds and `Constructs` its plain rows.* A fold counts its constructs and reads `Bucket, 3 constructs`. A resource with one construct is
   a fold too. The `Constructs` part still counts every construct of the service, so it equals the count on the closed
   service row. Under the filter settings a fold counts the construct rows it still shows and goes only when no row at
   all is left. A fold whose constructs are all hidden but that still holds types counts its type rows instead, so with
@@ -54,7 +56,7 @@ head a group of their own, and a group keyed by resource type is headed by an L2
   `Constructs` part does not add those types to its count.
 - **Pinning.** A fold's heading pins under the header while its rows scroll, as a resource group does in the
   preview-off tree, and covers the service row while it is pinned.
-- **Open state.** Folds start closed. Ancestors of the current page open as for any group: the fold that holds the page,
+- **Open state.** *Superseded — see [Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md): folds are remembered under `Resources`.* Folds start closed. Ancestors of the current page open as for any group: the fold that holds the page,
   and inside it the kind group that holds a type page. The reader's folds are remembered with the other fold rows,
   under keys that nest the fold under the part (`S3` › `Constructs` › `Bucket` › `Mixins`).
 - **One resource.** A service whose generated tree has no resource groups lists its constructs directly, as before, and
@@ -63,8 +65,7 @@ head a group of their own, and a group keyed by resource type is headed by an L2
   filter with its flat result lists. The Framework view's module and constructs library lists stay flat.
 - **Type rows in a fold** start at the row's own left edge, as in the `Types` part; construct rows keep the level tag's
   28px. A plain row stays at the part's depth, so it draws no nesting guide of a fold, and its tag or name starts one
-  indent in, where the constructs inside a fold start. *Superseded — see [one list size](./2026-12-16-explorer-one-list-size.md): a plain row sits at
-  the fold rows' depth, one level below the part, and still draws no nesting guide of a fold.*
+  indent in, where the constructs inside a fold start. *Superseded — see [Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md): a plain row has no extra indent.*
 
 ## Consequences
 

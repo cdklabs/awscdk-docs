@@ -5,20 +5,19 @@
 Accepted
 
 Supersedes the part depth of the [Services view](./2026-11-28-explorer-services-view.md) (a part's rows at the part's
-own depth, and fold row names in `--vp-c-text-1`) and the plain row depth of
-[Services by resource](./2026-12-14-explorer-services-by-resource.md), the module row's text color and fixed 14px in
+own depth, and fold row names in `--vp-c-text-1`), the module row's text color and fixed 14px in
 [sans package and module ids](./2026-12-05-explorer-sans-package-and-module-ids.md), and the fixed 14px fold row
 names and the part depth of the [Framework view](./2026-11-30-explorer-framework-view.md). Their other rules stand.
 
 ## Context
 
 In an open service of the Explorer the text got smaller and then bigger again. `S3` was 14px, its part headings
-(`Modules`, `Constructs`, `Types`) 12px weight 700, the resource fold rows under `Constructs` 14px weight 600 in the
+(`Modules`, `Resources`, `Constructs`, `Types`) 12px weight 700, the resource fold rows 14px weight 600 in the
 text color, and the kind groups 13px weight 500. A heading was smaller than the row above it, and the rows under it
 were bigger and heavier than the heading.
 
 A part added a heading but no indent: its rows sat at the part's own depth, so a fold row such as `Bucket` started at
-the same x as the `Constructs` heading above it (94px at 1280px and the default density). It read as a sibling of the
+the same x as the part heading above it (94px at 1280px and the default density). It read as a sibling of the
 heading, not as a row inside it. The same held for the kind groups under `Types` and the module rows under `Modules`.
 
 ## Decision
@@ -50,11 +49,10 @@ heading, not as a row inside it. The same held for the kind groups under `Types`
 - **Indent.** A part's rows sit one level deeper than the part, so everything under a part heading starts one indent
   (`--density-sidebar-indent`: 12px, 14px or 16px) right of the heading's text and keeps its place relative to the
   other rows of the part. At 1280px and the default density, with `S3` and its `Bucket` fold open on any type page
-  (the x does not depend on the page): `Constructs` at 94px,
-  the `Bucket` fold row at 108px, the `Bucket` L2 tag at 122px and its name at 150px, `Mixins` in the fold at 122px,
-  `aws_s3_assets` under `Modules` and `Events` under `Types` at 108px. A plain row beside the folds sits at the fold
-  rows' depth and keeps its one extra indent, so its name starts where a construct's name inside a fold does (150px).
-  The rule holds in every view that shows part headings.
+  (the x does not depend on the page): the `Resources` heading at 94px, the `Bucket` fold row at 108px, the `Bucket`
+  L2 tag at 122px and its name at 150px, `Mixins` in the fold at 122px, and `aws_s3_assets` under `Modules`, `Events`
+  under `Types` and the `Asset` row's tag space under `Constructs` at 108px. The rule holds in every view that shows
+  part headings.
 - **Guides.** The nesting guides follow the rows' depth, so a part's rows draw one more guide, under the heading's
   caret. A part is a level of its own for the accented guide too: when one of its own rows is the current page, the
   part, not the row above it, carries `data-active-parent`, so the accent is on the part's caret line, the nearest
@@ -65,6 +63,7 @@ heading, not as a row inside it. The same held for the kind groups under `Types`
 - The tree reads top-down: no part heading is smaller than a row under it, and every row under a heading is inside it.
   Library and package headings stay 14px, so at Spacious the 15px rows under them are one pixel larger; their weight
   700 keeps them the heavier line.
-- A part's rows are 14px (12px, 16px) narrower, so a long name wraps a little sooner.
+- A part's rows are one indent (12px, 14px, 16px) narrower for each part around them: one in the Services view, two
+  for a Packages module's rows, three for a module under a Packages group row. A long name wraps a little sooner.
 - `data-depth` and `--api-sidebar-depth` on a part's rows are one higher than before; the guide lines and the accented
   guide follow from it.

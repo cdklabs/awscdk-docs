@@ -315,9 +315,6 @@ function onHeadingToggle() {
     container.scrollTop += collapseScrollDelta(group.getBoundingClientRect().top, headerBottom);
   });
 }
-// A part that holds resource folds (the Services view's Constructs): the stylesheet starts its plain construct rows'
-// names at the indent of the constructs inside a fold, with no extra nesting guide.
-const besideFolds = computed(() => !!props.node.part && !!props.node.items?.some((child) => child.resourceFold));
 // Whether the current page's row is under these rows with no other part in between.
 const holdsActiveOutsideParts = (items: readonly ApiSidebarNode[]): boolean =>
   items.some((child) =>
@@ -333,6 +330,7 @@ const partHoldsActive = computed(() => !!props.node.part && holdsActiveOutsidePa
 const partNoun = computed(() => {
   if (count.value === undefined) return undefined;
   const one = count.value === 1;
+  if (props.node.items?.some((child) => child.resourceFold)) return one ? " resource" : " resources";
   if (props.node.text === "Modules") return one ? " module" : " modules";
   // A part of only construct rows, such as a Framework Core group, counts constructs like the Constructs part.
   const allConstructs =
@@ -749,8 +747,8 @@ onBeforeUnmount(() => {
       />
     </ul>
   </li>
-  <!-- A part of an open service in the Services view (Modules, Constructs,
-       Types), or a group of Core in the Framework view: a sub-heading that is
+  <!-- A part of an open service in the Services view (Modules, Resources,
+       Constructs, Types), or a group of Core in the Framework view: a sub-heading that is
        a fold button, over a list named by it.
        Its rows sit one level deeper than the part, so they start one indent
        right of the heading's text. -->
@@ -759,7 +757,6 @@ onBeforeUnmount(() => {
     class="api-sidebar-item api-sidebar-part"
     :style="{ '--api-sidebar-depth': depth }"
     :data-part="node.text"
-    :data-beside-folds="besideFolds ? '' : undefined"
     :data-active-part="partHoldsActive ? '' : undefined"
     :data-active-parent="activeParent ? '' : undefined"
   >
