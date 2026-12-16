@@ -467,6 +467,9 @@ describe('API page layout', () => {
             expect(node.count).toBe(rows([node]).length);
             if (node.resourceFold || node.kindGroup) expect(!!node.startsClosed).toBe(node.count! > 12);
           }
+          // Both branches of the 12-row rule are really checked.
+          expect(checked.some((node) => node.startsClosed)).toBe(true);
+          expect(checked.some((node) => (node.resourceFold || node.kindGroup) && !node.startsClosed)).toBe(true);
           // A row is the list's row, so a type keeps the name the list shows for it.
           expect(rows(view.nodes).every((row) => byLink.get(row.link) === row)).toBe(true);
           // Rows keep the order of the list as the settings draw it, deprecated rows last.
