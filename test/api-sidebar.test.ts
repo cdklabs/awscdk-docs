@@ -782,6 +782,7 @@ describe('Services view', () => {
 
   test('a service with one resource lists its constructs directly and all its types under Types', () => {
     const items = serviceViewItems(polly, false, true);
+    expect(items.map((n) => n.text)).toEqual(['Overview', 'Constructs', 'Types']);
     const constructs = items.find((n) => n.text === 'Constructs')!;
     expect(constructs.items!.map((n) => [n.text, n.resourceFold])).toEqual([['CfnLexicon', undefined]]);
     expect(items.find((n) => n.text === 'Types')!.items!.map((n) => [n.text, n.count])).toEqual([['Mixins', 1], ['Structs', 1]]);

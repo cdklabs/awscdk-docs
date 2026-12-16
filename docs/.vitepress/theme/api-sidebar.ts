@@ -1815,8 +1815,8 @@ export function withFilterSettings(
         if (node.facts !== undefined) count = factCount(node.facts);
         else if (node.kindGroup) count = shownTypeRows(items);
         else if (node.part) {
-          // A kind group adds its own count; any other row, a fold included, adds one unless it is only the kept
-          // current page.
+          // A kind group adds its own count and a resource fold always adds one, even when it holds only the kept
+          // current page; any other row adds one unless it is only the kept current page.
           const rowsOf = (child: ApiSidebarNode): number => {
             if (child.kindGroup) return child.count ?? 0;
             return child.filteredOut ? 0 : 1;

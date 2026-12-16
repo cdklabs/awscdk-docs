@@ -7,8 +7,8 @@ Accepted
 Amends the closed-count and open-service notes of the [Services view](./2026-11-28-explorer-services-view.md) the same way.
 Supersedes the 'Folds for CloudFormation resources' bullet of
 [Explorer Services Groups Constructs And Types By Resource](./2026-12-14-explorer-services-by-resource.md) where it
-puts fold rows and plain construct rows in one `Constructs` part, its 'Order inside `Constructs`', 'Counts and names',
-'One resource' and 'Open state' (its keys) bullets, and the plain-row sentence of 'Type rows in a fold'. Its fold
+puts fold rows and plain construct rows in one `Constructs` part, its 'Order inside `Constructs`', 'Counts and names'
+and 'Open state' (its keys) bullets, and the plain-row sentence of 'Type rows in a fold'. Its fold
 contents, names, order inside a fold, pinning and folds starting closed stand.
 
 ## Context
@@ -28,7 +28,7 @@ the children of the last fold.
 - **`Constructs`** holds the constructs that no fold holds, in the order of the other construct lists (L3, L2, L1, rows
   without a level, A to Z in each), with the level tag and name alignment of every construct list. Its count is its
   number of rows (`S3`: 3) and its accessible name reads `Constructs, 3 constructs`.
-- **One resource.** A service with no fold rows (one resource, listed without a fold row) has a single `Constructs`
+- **One resource.** Unchanged, and a service with no fold rows (one resource, listed without a fold row) has a single `Constructs`
   part. A service with only fold rows (`SQS`) has only `Resources`.
 - **Open state and keys.** The current page opens the part that holds it. The reader's folds are remembered under keys
   that nest a fold under `Resources` (`S3` › `Resources` › `Bucket` › `Mixins`), so a fold remembered under
