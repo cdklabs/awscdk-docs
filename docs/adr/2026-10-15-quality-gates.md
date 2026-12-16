@@ -29,7 +29,7 @@ dependencies, and workflows are declared in `.projenrc.ts`, never hand-written.
 
 [Playwright](https://playwright.dev) (`@playwright/test`) drives the built site
 in Chromium. It bundles and installs its own browser
-(`npx playwright install --with-deps chromium`), sidestepping the no-system-Chrome
+(`npx playwright install chromium`), sidestepping the no-system-Chrome
 constraint. Its auto-waiting assertions suit a hydrated SPA where favorites, the
 footer links, and the API sidebar render in `onMounted`.
 

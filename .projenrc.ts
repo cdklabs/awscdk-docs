@@ -12,8 +12,7 @@ const PROJEN_GITHUB_TOKEN = github.GithubCredentials.fromPersonalAccessToken({
 });
 
 // Self-hosted CodeBuild GitHub Actions runner label. The run_id/run_attempt suffix makes each job claim its own
-// ephemeral runner instance. Used by the deploy build job and the PR docs gates (docs-build, docs-e2e,
-// docs-a11y, docs-lighthouse) so they all run on CodeBuild instead of the GitHub-hosted ubuntu image.
+// ephemeral runner instance. Used by the deploy build job, which needs more memory than MicroVM offers.
 const CODEBUILD_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}';
 
@@ -37,6 +36,21 @@ const INSTALL_GH_CLI_STEP: github.workflows.JobStep = {
     'echo "${GH_CLI_SHA256}  $dir/gh.tar.gz" | sha256sum -c -',
     'tar -xzf "$dir/gh.tar.gz" -C "$dir" --strip-components=1',
     'echo "$dir/bin" >> "$GITHUB_PATH"',
+  ].join('\n'),
+};
+
+// The browser jobs run Playwright's Chromium. `playwright install --with-deps` installs its system libraries with
+// apt, which the Amazon Linux MicroVM image lacks, so this step installs them with dnf (the job runs as root).
+// Lighthouse launches the same Chromium through CHROME_PATH. Runs after `npm ci`.
+const INSTALL_CHROMIUM_STEP: github.workflows.JobStep = {
+  name: 'Install Playwright Chromium',
+  run: [
+    'set -euo pipefail',
+    'dnf install -y -q alsa-lib atk at-spi2-atk at-spi2-core cairo cups-libs dbus-libs libdrm libX11 libxcb \\',
+    '  libXcomposite libXdamage libXext libXfixes libXrandr libxkbcommon mesa-libgbm nspr nss pango \\',
+    '  liberation-fonts google-noto-emoji-color-fonts',
+    'npx playwright install chromium',
+    'echo "CHROME_PATH=$(node -p "require(\'@playwright/test\').chromium.executablePath()")" >> "$GITHUB_ENV"',
   ].join('\n'),
 };
 
@@ -424,12 +438,12 @@ const PR_SUPERSEDING_CONCURRENCY = {
 };
 
 // Dedicated e2e workflow (projen-generated), separate from the sharded docs build. Playwright installs its own
-// Chromium (--with-deps), so no system browser is needed on the runner. Not a required check unless the team
+// Chromium, so no system browser is needed on the runner. Not a required check unless the team
 // opts in via branch protection.
 const docsE2eWorkflow = project.github!.addWorkflow('docs-e2e');
 docsE2eWorkflow.on({ pullRequest: {}, mergeGroup: {}, workflowDispatch: {} });
 docsE2eWorkflow.addJob('e2e', {
-  runsOn: [CODEBUILD_RUNNER],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.READ,
   },
@@ -446,10 +460,7 @@ docsE2eWorkflow.addJob('e2e', {
       name: 'Install dependencies',
       run: 'npm ci',
     },
-    {
-      name: 'Install Playwright Chromium',
-      run: 'npx playwright install --with-deps chromium',
-    },
+    INSTALL_CHROMIUM_STEP,
     {
       name: 'Run browser e2e suite',
       run: 'npx projen docs:e2e',
@@ -473,7 +484,7 @@ docsE2eWorkflow.addJob('e2e', {
 const docsA11yWorkflow = project.github!.addWorkflow('docs-a11y');
 docsA11yWorkflow.on({ pullRequest: {}, mergeGroup: {}, workflowDispatch: {} });
 docsA11yWorkflow.addJob('a11y', {
-  runsOn: [CODEBUILD_RUNNER],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.READ,
   },
@@ -490,10 +501,7 @@ docsA11yWorkflow.addJob('a11y', {
       name: 'Install dependencies',
       run: 'npm ci',
     },
-    {
-      name: 'Install Playwright Chromium',
-      run: 'npx playwright install --with-deps chromium',
-    },
+    INSTALL_CHROMIUM_STEP,
     {
       name: 'Run accessibility audit',
       run: 'npx projen docs:a11y',
@@ -529,12 +537,12 @@ docsLighthouse.exec('node scripts/lighthouse-budget.cjs');
 project.gitignore.addPatterns('.lighthouseci/');
 
 // Dedicated workflow, separate from the sharded docs build and the accessibility gate, so a red performance
-// gate is legible on its own in the checks list. Chrome ships on the runner image, so no browser install
-// step is needed. Not a required check unless the team opts in via branch protection.
+// gate is legible on its own in the checks list. Lighthouse runs Playwright's Chromium, so no system browser is
+// needed on the runner. Not a required check unless the team opts in via branch protection.
 const lighthouseWorkflow = project.github!.addWorkflow('docs-lighthouse');
 lighthouseWorkflow.on({ pullRequest: {}, mergeGroup: {}, workflowDispatch: {} });
 lighthouseWorkflow.addJob('lighthouse', {
-  runsOn: [CODEBUILD_RUNNER],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.READ,
   },
@@ -551,6 +559,7 @@ lighthouseWorkflow.addJob('lighthouse', {
       name: 'Install dependencies',
       run: 'npm ci',
     },
+    INSTALL_CHROMIUM_STEP,
     {
       name: 'Run Lighthouse performance gate',
       run: 'npx projen docs:lighthouse',
@@ -705,10 +714,15 @@ const DOCS_STREAM = 'awscdk-docs';
 // merges, indexes with Pagefind and verifies, all inside docs:build:ci. This is the required `build-docs`
 // check; the name keeps it apart from the `build` check of projen's build workflow, which is also required.
 // Required checks match the job's check name, not the workflow, so both workflows report `build-docs`. Defined
-// once and added to both workflows, so the PR build and the release build cannot drift apart.
-const addDocsBuildJob = (workflow: github.GithubWorkflow) => workflow.addJob('build', {
+// once and added to both workflows, so the PR build and the release build run the same steps; only the runner and
+// the number of shards built at once differ.
+const addDocsBuildJob = (
+  workflow: github.GithubWorkflow,
+  runner: string,
+  buildEnv: Record<string, string> = {},
+) => workflow.addJob('build', {
   name: 'build-docs',
-  runsOn: [CODEBUILD_RUNNER],
+  runsOn: [runner],
   permissions: {
     contents: github.workflows.JobPermission.READ,
   },
@@ -731,11 +745,16 @@ const addDocsBuildJob = (workflow: github.GithubWorkflow) => workflow.addJob('bu
       name: 'Install dependencies',
       run: 'npm ci',
     },
+    ...(runner === CODEBUILD_MICROVM_RUNNER ? [{
+      name: 'Runner size (experiment)',
+      run: 'nproc; free -m; df -h . "${TMPDIR:-/tmp}"',
+    }] : []),
     {
       name: 'Build docs',
       run: 'npx projen docs:build:ci',
       env: {
         DOCS_BASE: SITE_BASE,
+        ...buildEnv,
       },
     },
     {
@@ -756,8 +775,10 @@ const addDocsBuildJob = (workflow: github.GithubWorkflow) => workflow.addJob('bu
     },
   ],
 });
-addDocsBuildJob(docsBuildWorkflow);
-addDocsBuildJob(combined);
+// The PR build runs on MicroVM, which tops out at 32 GiB, so it builds the same shards with the same heap but
+// fewer at once: three shards at their ~8 GB peak fit with headroom. The release build stays on EC2.
+addDocsBuildJob(docsBuildWorkflow, CODEBUILD_MICROVM_RUNNER, { DOCS_BUILD_CONCURRENCY: '3' });
+addDocsBuildJob(combined, CODEBUILD_RUNNER);
 
 for (const workflow of [docsBuildWorkflow, docsE2eWorkflow, docsA11yWorkflow, lighthouseWorkflow, agentReadinessWorkflow]) {
   workflow.file!.addOverride('concurrency', PR_SUPERSEDING_CONCURRENCY);

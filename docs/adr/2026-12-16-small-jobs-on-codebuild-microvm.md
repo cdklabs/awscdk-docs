@@ -27,14 +27,15 @@ The job label is a constant in `.projenrc.ts`, `CODEBUILD_MICROVM_RUNNER`, with 
 Every CI job runs on the MicroVM runner except the ones listed below. projen's own workflows (build,
 self-mutation, release, dependency upgrades, pull request lint, auto-approve, auto-queue) and the S3 publish job
 take it from `githubOptions.workflowRunsOn`. The jobs `.projenrc.ts` defines name it in `runsOn`, and jobs whose
-project type pins a runner get it by override. These stay on EC2:
+project type pins a runner get it by override. Two jobs need more than the small ones:
 
-- **The site build** (`build-docs` in `docs-build` and `deploy-and-release`) stays on EC2: it needs far more memory
-  than MicroVM offers.
-- **The browser gates** (`docs-e2e`, `docs-a11y`, `docs-lighthouse`) stay on EC2. `docs-e2e` and `docs-a11y` install
-  Chromium's system dependencies with Playwright's `--with-deps`, which supports Debian and Ubuntu, and the MicroVM
-  images run Amazon Linux. `docs-lighthouse` installs no browser and runs the Chrome that ships on the EC2 runner
-  image.
+- **The browser gates** (`docs-e2e`, `docs-a11y`, `docs-lighthouse`) run Playwright's Chromium. Playwright's
+  `--with-deps` installs Chromium's system libraries with apt, and the MicroVM images run Amazon Linux, so one shared
+  step in `.projenrc.ts` installs them with dnf, then installs Chromium without `--with-deps`. Lighthouse runs the
+  same Chromium through `CHROME_PATH`.
+- **The pull request site build** (`build-docs` in `docs-build`) builds the same shards with the same heap as the
+  release build, but runs fewer at once so their peak memory fits the runner. The release build (`build-docs` in
+  `deploy-and-release`) stays on EC2: it runs from `main` only, and it builds faster on the larger machine.
 
 A job fits when it has no x86-only binary or action, no `container:` or `services:` block, and its memory stays
 within the runner's size. Jobs that need Docker stay where they are until the project enables privileged mode. A
