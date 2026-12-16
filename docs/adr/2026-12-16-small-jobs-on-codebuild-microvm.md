@@ -31,9 +31,10 @@ project type pins a runner get it by override. These stay on EC2:
 
 - **The site build** (`build-docs` in `docs-build` and `deploy-and-release`) stays on EC2: it needs far more memory
   than MicroVM offers.
-- **The browser gates** (`docs-e2e`, `docs-a11y`, `docs-lighthouse`) stay on EC2. They install Chromium's system
-  dependencies with Playwright's `--with-deps`, which supports Debian and Ubuntu, and the MicroVM images run Amazon
-  Linux.
+- **The browser gates** (`docs-e2e`, `docs-a11y`, `docs-lighthouse`) stay on EC2. `docs-e2e` and `docs-a11y` install
+  Chromium's system dependencies with Playwright's `--with-deps`, which supports Debian and Ubuntu, and the MicroVM
+  images run Amazon Linux. `docs-lighthouse` installs no browser and runs the Chrome that ships on the EC2 runner
+  image.
 
 A job fits when it has no x86-only binary or action, no `container:` or `services:` block, and its memory stays
 within the runner's size. Jobs that need Docker stay where they are until the project enables privileged mode. A
