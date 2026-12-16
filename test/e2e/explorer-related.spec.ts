@@ -359,6 +359,17 @@ test.describe('explorer related view from 960px', () => {
     await expect(fold(page, /^Extended by,/)).toHaveCount(0);
   });
 
+  test('a class that is no resource names its first group for the struct its constructor takes', async ({ page }) => {
+    await open(page, QUEUE_BASE_PAGE);
+    await expect(list(page).locator('.api-sidebar-library-name')).toHaveText('Related to QueueBase');
+    await expect(fold(page, 'Constructor parameter, 1 type')).toHaveAttribute('aria-expanded', 'true');
+    expect(await rowsUnder(page, 'Constructor parameter, 1 type')).toEqual(['ResourceProps']);
+    await expect(foldOf(page, 'Same resource')).toHaveCount(0);
+    await filter(page).fill('props');
+    await expect(fold(page, `Constructor parameter, ${matches(1)}`)).toHaveAttribute('aria-expanded', 'true');
+    expect(await rowsUnder(page, `Constructor parameter, ${matches(1)}`)).toEqual(['ResourceProps']);
+  });
+
   test('a class with too many subclasses shows their count and one line that is no link', async ({ page }) => {
     // The fixture has no page of a class above the limit, so the page's file says Queue is one.
     await page.route('**/api-sidebar/related/**', (route) => route.fulfill({
