@@ -51,8 +51,9 @@ heading, not as a row inside it. The same held for the kind groups under `Types`
   other rows of the part. At 1280px and the default density, with `S3` and its `Bucket` fold open on any type page
   (the x does not depend on the page): the `Resources` heading at 94px, the `Bucket` fold row at 108px, the `Bucket`
   L2 tag at 122px and its name at 150px, `Mixins` in the fold at 122px, and `aws_s3_assets` under `Modules`, `Events`
-  under `Types` and the `Asset` row's tag space under `Constructs` at 108px. The rule holds in every view that shows
-  part headings.
+  under `Types` and the `Asset` row's tag space under `Constructs` at 108px *(amended — see [first row
+  alignment](./2026-12-16-explorer-first-row-alignment.md): the Services list is inset 4px, so these x positions are 98px, 112px,
+  126px, 154px, 126px and 112px)*. The rule holds in every view that shows part headings.
 - **Guides.** The nesting guides follow the rows' depth, so a part's rows draw one more guide, under the heading's
   caret. A part is a level of its own for the accented guide too: when one of its own rows is the current page, the
   part, not the row above it, carries `data-active-parent`, so the accent is on the part's caret line, the nearest

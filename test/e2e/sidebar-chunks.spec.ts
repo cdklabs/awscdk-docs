@@ -5,8 +5,9 @@ import { closedHeadings, scrollSettled } from './sidebar-view.js';
 // Per-section sidebar chunks: the
 // sidebar fetches a small skeleton plus the chunk of the section holding the
 // current page, and fetches every other section's chunk only when its closed
-// heading stays in view for a moment, the reader opens it or navigates into it,
-// or the filter searches the whole corpus.
+// heading stays in view for a moment or the reader opens it or navigates into
+// it; the filter fetches every section's items at once, in the file the
+// skeleton names in `allChunks`.
 test.describe('per-section sidebar chunks', () => {
   function recordSidebarRequests(page: Page): string[] {
     const urls: string[] = [];
@@ -240,6 +241,13 @@ test.describe('per-section sidebar chunks', () => {
     expect(urls.filter((u) => u.endsWith(apiSidebarAssetPath('sidebar')))).toHaveLength(1);
   });
 
+  // The filter fetches every section in one file, not one request per section.
+  async function expectWholeCorpusFetchedOnce(page: Page, urls: string[]) {
+    const skeleton = await (await page.request.get(apiSidebarAssetPath('sidebar'))).json();
+    expect(urls.filter((u) => u.endsWith(`/api-sidebar/${skeleton[0].allChunks}`))).toHaveLength(1);
+    expect(chunks(urls).length).toBeLessThanOrEqual(20);
+  }
+
   test('the symbol filter loads every section so it still searches the whole corpus', async ({ page }) => {
     const urls = recordSidebarRequests(page);
     await page.goto(TOPIC_PAGE);
@@ -247,9 +255,7 @@ test.describe('per-section sidebar chunks', () => {
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('Queue');
     // A match from a section that was not loaded on arrival.
     await expect(page.locator('.api-sidebar a.api-sidebar-link', { hasText: /^Queue$/ }).first()).toBeVisible();
-    const skeleton = await (await page.request.get(apiSidebarAssetPath('sidebar'))).json();
-    const all = skeleton.flatMap((root: { items: { chunk: string }[] }) => root.items.map((s) => s.chunk)).sort();
-    expect(chunks(urls).map((u) => u.replace('/api-sidebar/chunks/', '')).sort()).toEqual(all);
+    await expectWholeCorpusFetchedOnce(page, urls);
   });
 
   test('a query typed while the skeleton is still loading also loads every section', async ({ page }) => {
@@ -271,8 +277,6 @@ test.describe('per-section sidebar chunks', () => {
     await expect(page.locator('.api-sidebar-nav')).toBeVisible();
     // The match lives in a section other than the page's own.
     await expect(page.locator('.api-sidebar a.api-sidebar-link', { hasText: /^Queue$/ }).first()).toBeVisible();
-    const skeleton = await (await page.request.get(apiSidebarAssetPath('sidebar'))).json();
-    const all = skeleton.flatMap((root: { items: { chunk: string }[] }) => root.items.map((s) => s.chunk)).sort();
-    expect(chunks(urls).map((u) => u.replace('/api-sidebar/chunks/', '')).sort()).toEqual(all);
+    await expectWholeCorpusFetchedOnce(page, urls);
   });
 });

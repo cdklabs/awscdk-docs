@@ -8,7 +8,7 @@ on:
 jobs:
   upgrade:
     name: Upgrade
-    runs-on: ubuntu-latest
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
     outputs:
@@ -46,7 +46,7 @@ jobs:
   pr:
     name: Create Pull Request
     needs: upgrade
-    runs-on: ubuntu-latest
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
     environment: automation

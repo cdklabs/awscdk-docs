@@ -12,6 +12,11 @@
 /** One duration for every scroll-motion affordance in the theme. */
 export const SCROLL_DURATION_MS = 300;
 
+/** Input on the scroller or inside it that means the reader takes over: a wheel, a pointer press, a scroll key. */
+const READER_SCROLL_EVENTS = ['wheel', 'pointerdown', 'keydown'] as const;
+/** Keys that scroll or move focus. Others, such as Shift, Escape or Enter, leave the animation running. */
+const READER_SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Tab']);
+
 // Browser globals typed structurally so this module also compiles (and
 // unit-tests) under the node tsconfig, which loads no DOM lib.
 const g = globalThis as {
@@ -39,10 +44,12 @@ export function prefersReducedMotion(): boolean {
  * just does not animate.
  *
  * `el` is anything with a settable `scrollTop`: the sidebar's inner scroller, or
- * `document.documentElement` for the window.
+ * `document.documentElement` for the window. The animation stops at the reader's
+ * first wheel, pointer press, or key that scrolls or moves focus, on or inside
+ * `el`, so a later frame never undoes what the reader did.
  */
 export function animateScrollTop(
-  el: { scrollTop: number },
+  el: { scrollTop: number; addEventListener?: EventTarget['addEventListener'] },
   top: number,
   durationMs: number = SCROLL_DURATION_MS,
 ): void {
@@ -54,11 +61,23 @@ export function animateScrollTop(
     el.scrollTop = top;
     return;
   }
+  const readerScroll = new AbortController();
+  for (const type of READER_SCROLL_EVENTS) {
+    el.addEventListener?.(
+      type,
+      (event) => {
+        if (type !== 'keydown' || READER_SCROLL_KEYS.has((event as { key?: string }).key ?? '')) readerScroll.abort();
+      },
+      { passive: true, signal: readerScroll.signal },
+    );
+  }
   const start = performance.now();
   const step = (now: number): void => {
+    if (readerScroll.signal.aborted) return;
     const t = Math.min((now - start) / durationMs, 1);
     el.scrollTop = from + delta * easeOutCubic(t);
     if (t < 1) raf(step);
+    else readerScroll.abort();
   };
   raf(step);
 }

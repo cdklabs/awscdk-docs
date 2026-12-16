@@ -26,9 +26,9 @@ specification does.
 Experimental APIs are still in developer preview. Most ship in separate
 `@aws-cdk/*-alpha` packages, versioned and released alongside `aws-cdk-lib` but
 outside its compatibility guarantee: an experimental API may change or be removed
-in any release, without a major version bump. A few live inside `aws-cdk-lib` itself
-and are marked experimental individually — the resource reference interfaces such
-as `IBucketRef`, for example — so check the indicator rather than the package name.
+in any release, without a major version bump. A type inside a stable package such as
+`aws-cdk-lib` can also be marked experimental on its own, so check the indicator
+rather than the package name.
 
 Experimental APIs are the way to try new services and features before they are
 finalized, and feedback on them shapes the stable API that follows. Depending on

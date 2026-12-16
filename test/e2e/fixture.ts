@@ -3,7 +3,7 @@
 // name), at the historical /v2/docs/ canonical shape.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { relatedFileOf, type RelatedPage } from '../../src/related-rows.js';
 
 export const TOPIC_PAGE = '/v2/docs/aws-cdk-lib.aws_sns.Topic.html';
@@ -172,4 +172,9 @@ export const FAILING_IMPACTS = ['critical', 'serious'] as const;
 export async function glyphIcon(glyph: Locator): Promise<string | undefined> {
   const mask = await glyph.evaluate((el) => getComputedStyle(el).maskImage);
   return /^url\("data:image\/svg\+xml,.*lucide-(?!static)([a-z0-9-]+)/.exec(mask)?.[1];
+}
+
+/** Fails the file holding every chunk, so a filter falls back to fetching each chunk on its own. */
+export function refuseCombinedChunks(page: Page): Promise<void> {
+  return page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) => route.abort());
 }

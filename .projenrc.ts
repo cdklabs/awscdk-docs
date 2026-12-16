@@ -12,15 +12,33 @@ const PROJEN_GITHUB_TOKEN = github.GithubCredentials.fromPersonalAccessToken({
 });
 
 // Self-hosted CodeBuild GitHub Actions runner label. The run_id/run_attempt suffix makes each job claim its own
-// ephemeral runner instance. Used by the deploy build job and the PR docs gates (build, docs-e2e, docs-a11y,
-// docs-lighthouse) so they all run on CodeBuild instead of the GitHub-hosted ubuntu image.
+// ephemeral runner instance. Used by the deploy build job and the PR docs gates (docs-build, docs-e2e,
+// docs-a11y, docs-lighthouse) so they all run on CodeBuild instead of the GitHub-hosted ubuntu image.
 const CODEBUILD_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}';
 
 // Runner label for the separate CodeBuild project on ARM Lambda MicroVM compute. It starts faster than EC2 and
-// spares GitHub-hosted capacity, so small jobs run on it.
+// spares GitHub-hosted capacity, so every job that fits runs on it.
 const CODEBUILD_MICROVM_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}';
+
+// The MicroVM image has no GitHub CLI, so jobs that call `gh` install this pinned release first. The checksum is
+// the release's published SHA-256 for the linux_arm64 tarball; bump both together.
+const GH_CLI_VERSION = '2.107.0';
+const GH_CLI_SHA256 = '2aa49071b5cc4665ae6f3af7d513f874fa9a648daf0aa4107f0630444ffbca1f';
+const INSTALL_GH_CLI_STEP: github.workflows.JobStep = {
+  name: 'Install GitHub CLI',
+  env: { GH_CLI_VERSION, GH_CLI_SHA256 },
+  run: [
+    'set -euo pipefail',
+    'dir="$RUNNER_TEMP/gh"',
+    'mkdir -p "$dir"',
+    'curl -fsSL -o "$dir/gh.tar.gz" "https://github.com/cli/cli/releases/download/v${GH_CLI_VERSION}/gh_${GH_CLI_VERSION}_linux_arm64.tar.gz"',
+    'echo "${GH_CLI_SHA256}  $dir/gh.tar.gz" | sha256sum -c -',
+    'tar -xzf "$dir/gh.tar.gz" -C "$dir" --strip-components=1',
+    'echo "$dir/bin" >> "$GITHUB_PATH"',
+  ].join('\n'),
+};
 
 // The Node.js floor in package.json `engines`, set by the dependency with the highest Node.js and npm requirement.
 // The docs workflows run this major, so CI proves the floor; projen's own workflows run the current LTS.
@@ -78,6 +96,8 @@ const project = new CdkTypeScriptProject({
 
   githubOptions: {
     projenCredentials: PROJEN_GITHUB_TOKEN,
+    // Default runner for projen's own workflows and the S3 publish job.
+    workflowRunsOn: [CODEBUILD_MICROVM_RUNNER],
     pullRequestLintOptions: {
       contributorStatement:
         'By submitting this pull request, I confirm that my contribution is made under the terms of the Apache 2.0 license.',
@@ -806,7 +826,7 @@ versionCheck.on({
 });
 
 versionCheck.addJob('check', {
-  runsOn: ['ubuntu-latest'],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.WRITE,
     pullRequests: github.workflows.JobPermission.WRITE,
@@ -898,7 +918,7 @@ versionCheck.addJob('check', {
 // A separate job with its own branch and no auto-approve label: a list change adds or deletes a whole module's
 // pages, so a human merges it, unlike the mechanical version bump above.
 versionCheck.addJob('sync-modules', {
-  runsOn: ['ubuntu-latest'],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.WRITE,
     pullRequests: github.workflows.JobPermission.WRITE,
@@ -969,7 +989,7 @@ versionCheck.addJob('sync-modules', {
 
 versionCheck.addJob('alert-on-failure', {
   needs: ['check', 'sync-modules'],
-  runsOn: ['ubuntu-latest'],
+  runsOn: [CODEBUILD_MICROVM_RUNNER],
   if: '${{ failure() }}',
   permissions: {
     issues: github.workflows.JobPermission.WRITE,
@@ -1003,14 +1023,26 @@ const buildWorkflowFile = project.tryFindObjectFile('.github/workflows/build.yml
 buildWorkflowFile?.addDeletionOverride('jobs.build.steps.0.with.repository');
 buildWorkflowFile?.addDeletionOverride('jobs.build.steps.0.with.ref');
 
-// Run the build check on the self-hosted CodeBuild runner, matching the docs gates. projen's BuildWorkflow has
-// no per-job runsOn option, so override the generated job. The self-mutation push-back job is left on
-// ubuntu-latest: it only runs on same-repo (non-fork) PRs and does no heavy work.
-buildWorkflowFile?.addOverride('jobs.build.runs-on', CODEBUILD_RUNNER);
-
-// dependency-review comes from the cdklabs project type, which has no runsOn option for it.
+// dependency-review and retry-automerge come from the cdklabs project type, which pins their runner.
 project.tryFindObjectFile('.github/workflows/dependency-review.yml')
   ?.addOverride('jobs.dependency-review.runs-on', CODEBUILD_MICROVM_RUNNER);
+project.tryFindObjectFile('.github/workflows/retry-automerge.yml')
+  ?.addOverride('jobs.retry-automerge.runs-on', CODEBUILD_MICROVM_RUNNER);
+
+// Jobs that call the GitHub CLI install it first.
+for (const [workflowName, jobId] of [
+  ['auto-approve', 'approve'],
+  ['auto-queue', 'enableAutoQueue'],
+  ['self-mutation', 'check'],
+  ['cdk-version-check', 'check'],
+  ['cdk-version-check', 'alert-on-failure'],
+]) {
+  const workflow = project.github!.tryFindWorkflow(workflowName)!;
+  const job = workflow.getJob(jobId) as github.workflows.Job;
+  workflow.updateJob(jobId, { ...job, steps: [INSTALL_GH_CLI_STEP, ...job.steps] });
+}
+// The GitHub release job is created at synthesis, so it takes the step through the publisher.
+project.release!.publisher.addGitHubPrePublishingSteps(INSTALL_GH_CLI_STEP);
 
 // The package is ESM. `type: module` makes Node read every .js in the tree as a module, and NodeNext is the
 // resolution mode that matches it, so relative imports carry the extension the emitted file will have.

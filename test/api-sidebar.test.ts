@@ -21,6 +21,7 @@ import {
   serviceViewItems,
   unloadedChunkForKey,
   withChunk,
+  withChunks,
   type ApiSidebarNode,
 } from '../docs/.vitepress/theme/api-sidebar.js';
 import { DEFAULT_FILTER_SETTINGS } from '../docs/.vitepress/theme/explorer-filter-rules.js';
@@ -170,6 +171,15 @@ describe('per-section chunks', () => {
     );
     expect(unloadedChunkForKey(loaded, groupKey('Services', 'S3'))).toBeUndefined();
     expect(unloadedChunkForKey(loaded, groupKey('Services', 'SNS'))).toBe('sns');
+  });
+
+  test('withChunks puts several chunks in place in one pass and keeps untouched nodes', () => {
+    const snsItems = [{ text: 'Topic', link: '/v2/docs/aws-cdk-lib.aws_sns.Topic' }];
+    const loaded = withChunks(skeleton, new Map([['s3', s3Items], ['sns', snsItems]]));
+    expect(loaded[0]).toBe(skeleton[0]);
+    expect(loaded[1].items![0].items).toBe(s3Items);
+    expect(loaded[1].items![1].items).toBe(snsItems);
+    expect(withChunks(skeleton, new Map())[1]).toBe(skeleton[1]);
   });
 
   test('chunkNames lists every chunk in tree order', () => {

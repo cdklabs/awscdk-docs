@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE } from './fixture.js';
+import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QUEUE_PROPS_PAGE, refuseCombinedChunks } from './fixture.js';
 
 // The Explorer's Filter settings: the button beside the filter box, its menu and sheet, and what the settings do to
 // the Services, Framework and Packages lists.
@@ -442,6 +442,7 @@ test.describe('ranked filter results', () => {
   test('the status line stays busy until every chunk the filter needs is in', async ({ page }) => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
+    await refuseCombinedChunks(page);
     await page.route(/\/api-sidebar\/chunks\/codestar\.[0-9a-f]{8}\.js$/, async (route) => {
       await hold;
       await route.continue();
@@ -450,6 +451,24 @@ test.describe('ranked filter results', () => {
     await filter(page).fill('queue');
     await expect(status(page)).toContainText(/^\d+ match(es)?/);
     await expect(status(page)).toHaveAttribute('aria-busy', 'true');
+    release();
+    await expect(status(page)).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
+  });
+
+  test('the status line stays busy until the file holding every chunk is in', async ({ page }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    let held = 0;
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
+      held += 1;
+      await hold;
+      await route.continue();
+    });
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await filter(page).fill('queue');
+    await expect(status(page)).toContainText(/^\d+ match(es)?/);
+    await expect(status(page)).toHaveAttribute('aria-busy', 'true');
+    await expect.poll(() => held).toBe(1);
     release();
     await expect(status(page)).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
   });
@@ -663,6 +682,159 @@ test.describe('Filter settings on a phone', () => {
     await expect(option.locator('.filter-settings-sub')).toHaveCSS('line-height', '20px');
     expect(Math.round((await option.boundingBox())!.height)).toBe(56);
   });
+});
+
+test.describe('first filter fetch', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  const links = (page: Page) => page.locator('.api-sidebar-nav a.api-sidebar-link');
+  const sidebarRequests = (page: Page) => {
+    const urls: string[] = [];
+    page.on('request', (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.includes('/api-sidebar/')) urls.push(path);
+    });
+    return urls;
+  };
+  const rowsAfterTyping = async (page: Page) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await filter(page).fill('s3');
+    const status = page.locator('.VPSidebar .filter-status-line');
+    await expect(status).toContainText(/^\d+ match(es)?/);
+    await expect(status).not.toHaveAttribute('aria-busy', /.*/, { timeout: 30_000 });
+    return links(page).evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+  };
+
+  test('typing fetches the rows of every service in a few requests and lists the same rows as one fetch each', async ({ page }) => {
+    const urls = sidebarRequests(page);
+    const rows = await rowsAfterTyping(page);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(urls.filter((url) => url.includes('/api-sidebar/chunks/')).length).toBeLessThanOrEqual(20);
+
+    const other = await page.context().newPage();
+    await other.setViewportSize({ width: 1280, height: 900 });
+    await refuseCombinedChunks(other);
+    const each = sidebarRequests(other);
+    expect(await rowsAfterTyping(other)).toEqual(rows);
+    expect(each.filter((url) => url.includes('/api-sidebar/chunks/')).length).toBeGreaterThan(20);
+    await other.close();
+  });
+
+  test('a file missing a chunk fetches that chunk on its own and lists the same rows', async ({ page }) => {
+    const rows = await rowsAfterTyping(page);
+    const other = await page.context().newPage();
+    await other.setViewportSize({ width: 1280, height: 900 });
+    // The S3 chunk holds rows `s3` lists; the file is served without it, so the client merges the rest and fetches S3.
+    let served = 0;
+    await other.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
+      served += 1;
+      const all = (await (await route.fetch()).json()) as Record<string, unknown>;
+      for (const name of Object.keys(all)) if (/^s3\.[0-9a-f]{8}\.js$/.test(name)) delete all[name];
+      return route.fulfill({ json: all });
+    });
+    const urls = sidebarRequests(other);
+    expect(await rowsAfterTyping(other)).toEqual(rows);
+    expect(served).toBe(1);
+    expect(urls.filter((url) => /\/api-sidebar\/chunks\/s3\.[0-9a-f]{8}\.js$/.test(url))).toHaveLength(1);
+    await other.close();
+  });
+
+  test('a file whose body is not an object falls back to one fetch per chunk', async ({ page }) => {
+    const rows = await rowsAfterTyping(page);
+    const other = await page.context().newPage();
+    await other.setViewportSize({ width: 1280, height: 900 });
+    let served = 0;
+    await other.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) => {
+      served += 1;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+    });
+    expect(await rowsAfterTyping(other)).toEqual(rows);
+    expect(served).toBe(1);
+    await other.close();
+  });
+
+  test('a filter that brings an earlier failed chunk clears its failure line', async ({ page }) => {
+    // The SNS chunk fails until released and the first file fetch fails; the next filter fetches the file again.
+    // No view shows a failure once a chunk's rows are in (every failure line needs the chunk unloaded), so the line
+    // going away, with the file fetched again and no SNS fetch of its own, is what the reader can see of the cleanup.
+    let snsFails = true;
+    let snsAfterRelease = 0;
+    let fileRequests = 0;
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => {
+      if (snsFails) return route.abort();
+      snsAfterRelease += 1;
+      return route.continue();
+    });
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) => {
+      fileRequests += 1;
+      return fileRequests === 1 ? route.abort() : route.continue();
+    });
+    await open(page);
+    await filter(page).fill('SN');
+    const failure = page.locator('.api-sidebar-row-status', { hasText: 'Could not load this list.' });
+    await expect(failure).toHaveCount(1);
+    snsFails = false;
+    await filter(page).fill('');
+    await filter(page).fill('SNS');
+    await expect(failure).toHaveCount(0);
+    await expect(links(page).first()).toBeVisible();
+    expect(fileRequests).toBe(2);
+    expect(snsAfterRelease).toBe(0);
+  });
+
+  test('rows that land from the file while Try again has focus move focus to the row and say so', async ({ page }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await filter(page).fill('SNS');
+    const row = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: page.getByRole('button', { name: 'SNS', exact: true }) }).last();
+    await row.getByRole('button', { name: 'SNS', exact: true }).click();
+    const retry = row.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await retry.focus();
+    release();
+    // With its rows here the row's button names its count.
+    await expect(page.locator('.api-sidebar-row-status', { hasText: 'Could not load this list.' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^SNS, / })).toBeFocused();
+    await expect(page.locator('.api-sidebar > .api-sidebar-status')).toHaveText('List loaded.');
+  });
+
+  test('typing again with the rows loaded lists them in under 200ms', async ({ page }) => {
+    await rowsAfterTyping(page);
+    // One warm-up re-type, then the best of three, so one stall of a shared runner does not fail the bound.
+    await retype(page);
+    const tries: number[] = [];
+    for (let i = 0; i < 3; i++) tries.push(await retype(page));
+    expect(Math.min(...tries)).toBeLessThan(200);
+  });
+
+  async function retype(page: Page): Promise<number> {
+    await filter(page).fill('');
+    await expect(links(page).first()).toBeVisible();
+    const unfiltered = await links(page).count();
+    return page.evaluate(
+      (before) =>
+        new Promise<number>((resolve) => {
+          const input = document.querySelector<HTMLInputElement>('.nav-filter-box input')!;
+          const start = performance.now();
+          input.value = 's3';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          const tick = () => {
+            const said = document.querySelector('.VPSidebar .filter-status-line')?.textContent ?? '';
+            const shown = document.querySelectorAll('.api-sidebar-nav a.api-sidebar-link').length;
+            if (/^\d+ match/.test(said) && shown > 0 && shown !== before) {
+              resolve(performance.now() - start);
+            } else {requestAnimationFrame(tick);}
+          };
+          requestAnimationFrame(tick);
+        }),
+      unfiltered,
+    );
+  }
 });
 
 test.describe('Filter settings on a touch phone', () => {

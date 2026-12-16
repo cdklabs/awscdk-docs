@@ -92,6 +92,17 @@ describe('API page layout', () => {
       expect(serviceSections.length).toBeGreaterThan(100);
     });
 
+    test('one file holds every chunk, named by the skeleton and keyed by chunk file name', () => {
+      const dir = join(publicDir, 'api-sidebar');
+      const skeleton = JSON.parse(readFileSync(hashedAssetPath(dir, 'sidebar'), 'utf-8'));
+      const bundle = JSON.parse(readFileSync(join(dir, skeleton[0].allChunks), 'utf-8'));
+      const files = skeleton.flatMap((root: any) => root.items).map((s: any) => s.chunk);
+      expect(Object.keys(bundle)).toEqual(files);
+      for (const file of files) {
+        expect(bundle[file]).toEqual(JSON.parse(readFileSync(join(dir, 'chunks', file), 'utf-8')));
+      }
+    });
+
     test('the served skeleton plus its chunks reassemble the generated modules tree', () => {
       const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
       const generated = JSON.parse(readFileSync(join(outDir, 'sidebar.json'), 'utf-8'));
@@ -100,15 +111,15 @@ describe('API page layout', () => {
       expect(sections.every((s: any) => s.items === undefined && typeof s.chunk === 'string')).toBe(true);
       expect(new Set(sections.map((s: any) => s.chunk)).size).toBe(sections.length);
       // Putting every chunk back yields exactly the canonical tree. The skeleton's own additions come off first:
-      // the package table on the first root, and the construct and type `facts` on every Services section (the
-      // Explorer's Services view counts them on a closed row); Framework sections carry none; and the module
-      // `moduleFacts` and `moduleOverviews` on every section (the Explorer's Packages view counts the rows and adds the
-      // Overview rows before any chunk is loaded).
+      // the package table and the `allChunks` file name on the first root, and the construct and type `facts` on
+      // every Services section (the Explorer's Services view counts them on a closed row); Framework sections carry
+      // none; and the module `moduleFacts` and `moduleOverviews` on every section (the Explorer's Packages view counts
+      // the rows and adds the Overview rows before any chunk is loaded).
       const served = ({ chunk, facts: _facts, moduleFacts: _moduleFacts, moduleOverviews: _overviews, ...section }: any) => ({
         ...section,
         items: JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', chunk), 'utf-8')),
       });
-      const rebuilt = skeleton.map(({ packageModules: _packageModules, ...root }: any) => ({
+      const rebuilt = skeleton.map(({ packageModules: _packageModules, allChunks: _allChunks, ...root }: any) => ({
         ...root,
         items: root.items.map(served),
       }));

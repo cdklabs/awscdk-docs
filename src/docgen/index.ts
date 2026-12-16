@@ -806,8 +806,9 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
   written.push(sidebarFile);
 
   // Served static assets under docs/public/api-sidebar/: sidebar.<hash>.js is the skeleton (section nodes without
-  // items), chunks/<name>.<hash>.js holds one section's items, symbols.<hash>.js is the navbar type-ahead index, and
-  // type-summaries.<hash>.js is the hover-tooltip lookup.
+  // items), chunks/<name>.<hash>.js holds one section's items, chunks.<hash>.js holds every chunk's items keyed by
+  // chunk file name for the filter, symbols.<hash>.js is the navbar type-ahead index, and type-summaries.<hash>.js is
+  // the hover-tooltip lookup.
   // One tree serves every language; the theme fetches the skeleton once per session plus the chunks it needs, instead
   // of VitePress inlining the ~21.9k-entry tree into every page.
   if (options.publicDir) {
@@ -825,8 +826,19 @@ export function generateDocs(config: DocgenConfig, options: GenerateOptions): st
       written.push(path.join(chunksDir, file));
       chunkFiles.set(chunk.chunk, file);
     }
+    // Every chunk in one file, keyed by chunk file name, so the filter fetches the whole corpus with one request.
+    const bundleBody = `{${chunks
+      .map((chunk) => `${JSON.stringify(chunkFiles.get(chunk.chunk))}:${JSON.stringify(chunk.items)}`)
+      .join(',')}}`;
+    const bundleFile = hashedAssetName('chunks', bundleBody);
+    fs.writeFileSync(path.join(apiSidebarDir, bundleFile), bundleBody);
+    written.push(path.join(apiSidebarDir, bundleFile));
+
     // The skeleton names each chunk's hashed file, so no chunk needs resolving against a manifest.
-    const skeletonBody = JSON.stringify(renameChunks(skeleton, (chunk) => chunkFiles.get(chunk)!));
+    const renamed = renameChunks(skeleton, (chunk) => chunkFiles.get(chunk)!);
+    const skeletonBody = JSON.stringify(
+      renamed[0] ? [{ ...renamed[0], allChunks: bundleFile }, ...renamed.slice(1)] : renamed,
+    );
     const assetFile = path.join(apiSidebarDir, hashedAssetName('sidebar', skeletonBody));
     fs.writeFileSync(assetFile, skeletonBody);
     written.push(assetFile);

@@ -108,4 +108,57 @@ describe('animateScrollTop', () => {
       delete (globalThis as Record<string, unknown>).requestAnimationFrame;
     }
   });
+
+  /** Start an animation from 900 to 0, run its first frame, send `event`, then run the rest; returns the end. */
+  function scrollAfter(event: Event): number {
+    const frames: Array<(now: number) => void> = [];
+    (globalThis as Record<string, unknown>).requestAnimationFrame = (cb: (now: number) => void) => frames.push(cb);
+    try {
+      const el = Object.assign(new EventTarget(), { scrollTop: 900 });
+      animateScrollTop(el, 0);
+      frames.shift()!(performance.now());
+      expect(el.scrollTop).toBeLessThan(900);
+      el.dispatchEvent(event);
+      el.scrollTop = 700;
+      while (frames.length > 0) frames.shift()!(performance.now() + 1_000);
+      return el.scrollTop;
+    } finally {
+      delete (globalThis as Record<string, unknown>).requestAnimationFrame;
+    }
+  }
+  const keydown = (key: string) => Object.assign(new Event('keydown'), { key });
+
+  test.each([
+    ['wheel', new Event('wheel')],
+    ['pointerdown', new Event('pointerdown')],
+    ['PageDown keydown', keydown('PageDown')],
+    ['Tab keydown', keydown('Tab')],
+  ])('stops at the reader\'s own %s and writes no later frame', (_name, event) => {
+    expect(scrollAfter(event)).toBe(700);
+  });
+
+  test.each(['Enter', 'Shift', 'Escape'])('keeps running past a %s keydown', (key) => {
+    expect(scrollAfter(keydown(key))).toBe(0);
+  });
+
+  test('removes its listeners when it finishes without reader input', () => {
+    const frames: Array<(now: number) => void> = [];
+    (globalThis as Record<string, unknown>).requestAnimationFrame = (cb: (now: number) => void) => frames.push(cb);
+    try {
+      const signals: AbortSignal[] = [];
+      const el = Object.assign(new EventTarget(), { scrollTop: 900 });
+      const add = el.addEventListener.bind(el);
+      el.addEventListener = (type, listener, options) => {
+        if (typeof options === 'object' && options.signal) signals.push(options.signal);
+        add(type, listener, options);
+      };
+      animateScrollTop(el, 0);
+      expect(signals).toHaveLength(3);
+      while (frames.length > 0) frames.shift()!(performance.now() + 1_000);
+      expect(el.scrollTop).toBe(0);
+      expect(signals.every((signal) => signal.aborted)).toBe(true);
+    } finally {
+      delete (globalThis as Record<string, unknown>).requestAnimationFrame;
+    }
+  });
 });

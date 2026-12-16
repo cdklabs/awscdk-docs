@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiSidebarAssetPath, glyphIcon, QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
+import { apiSidebarAssetPath, glyphIcon, QUEUE_PAGE, refuseCombinedChunks, TOPIC_PAGE } from './fixture.js';
 import { topButton } from './sidebar-view.js';
 
 // In-sidebar symbol filter: the filter input sits at
@@ -820,6 +820,7 @@ test.describe('in-sidebar symbol filter', () => {
         window.localStorage.setItem(key, 'package');
       }, 'cdk-docs-nav-style');
       // The SNS chunk never lands: the package entry shows open with the rows it has (none), and a click folds it.
+      await refuseCombinedChunks(page);
       await page.route('**/api-sidebar/chunks/sns.*', () => new Promise<void>(() => undefined));
       await page.goto(QUEUE_PAGE);
       await waitForSidebar(page);
@@ -837,6 +838,7 @@ test.describe('in-sidebar symbol filter', () => {
 
     test('with the preview off, a section whose chunk failed during the filter says so before any click', async ({ page }) => {
       // The filter's own fetch of the SNS chunk fails: the section the name keeps is closed and its line says why.
+      await refuseCombinedChunks(page);
       await page.route('**/api-sidebar/chunks/sns.*', (route) => route.abort());
       await page.goto(QUEUE_PAGE);
       await waitForSidebar(page);
@@ -860,6 +862,7 @@ test.describe('in-sidebar symbol filter', () => {
       // Three chunks fail while the reader types (`Notifications` keeps three sections by name): each kept section
       // shows the failure on its line, and no live region speaks, so the reader is not told the same thing once per
       // row.
+      await refuseCombinedChunks(page);
       await page.route(/\/api-sidebar\/chunks\/(codestar_)?notifications(_contacts)?\./, (route) => route.abort());
       await page.goto(TOPIC_PAGE);
       await waitForSidebar(page);
@@ -877,6 +880,7 @@ test.describe('in-sidebar symbol filter', () => {
       // focus comes to the row's button, which opens once the rows are here.
       let mode: 'hold' | 'pass' = 'hold';
       const pending: (() => void)[] = [];
+      await refuseCombinedChunks(page);
       await page.route('**/api-sidebar/chunks/sns.*', async (route) => {
         if (mode === 'pass') return route.continue();
         await new Promise<void>((resolve) => pending.push(resolve));
