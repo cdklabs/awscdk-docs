@@ -362,12 +362,13 @@ test('every level of an open service is 14px, and the rows under a part heading 
   await expect(l2).toBeVisible();
   const x = async (el: ReturnType<Page['locator']>) => (await el.boundingBox())!.x;
   const partName = (name: string) => part(s3, name).locator('.api-sidebar-part-name');
-  // At 1280px and the default 14px indent: the heading text at 94px, everything under it one indent further in.
-  expect(await x(partName('Resources'))).toBeCloseTo(94, 0);
-  expect(await x(bucket.locator('.api-sidebar-text'))).toBeCloseTo(108, 0);
-  expect(await x(l2.locator('.api-sidebar-level'))).toBeCloseTo(122, 0);
-  expect(await x(l2.locator('.api-sidebar-name'))).toBeCloseTo(150, 0);
-  expect(await x(kind.locator('.api-sidebar-text'))).toBeCloseTo(122, 0);
+  // At 1280px and the default 14px indent: the heading text at 98px (the list is
+  // inset 4px), everything under it one indent further in.
+  expect(await x(partName('Resources'))).toBeCloseTo(98, 0);
+  expect(await x(bucket.locator('.api-sidebar-text'))).toBeCloseTo(112, 0);
+  expect(await x(l2.locator('.api-sidebar-level'))).toBeCloseTo(126, 0);
+  expect(await x(l2.locator('.api-sidebar-name'))).toBeCloseTo(154, 0);
+  expect(await x(kind.locator('.api-sidebar-text'))).toBeCloseTo(126, 0);
   expect(await x(moduleRow.locator('.api-sidebar-name'))).toBeCloseTo((await x(partName('Modules'))) + 14, 0);
   expect(await x(typesKind.locator('.api-sidebar-text'))).toBeCloseTo((await x(partName('Types'))) + 14, 0);
   // An untagged plain row keeps the tag's 28px after the indent.
