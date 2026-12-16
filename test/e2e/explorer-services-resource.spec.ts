@@ -299,6 +299,7 @@ test.describe('filter results in the Services view', () => {
     await expect(part(service(page, 'S3'), 'Resources')).toHaveCount(0);
     expect(await nameX(result)).toBe(inList);
   });
+});
 
 test('every level of an open service is 14px, and the rows under a part heading start one indent right of it', async ({
   page,

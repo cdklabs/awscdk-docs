@@ -457,7 +457,7 @@ describe('API page layout', () => {
           const tree = loadedTree();
           const list = servicesViewTree(tree);
           const view = rankedListView(list, 's3', everything);
-          const listed = new Set(rows(list).map((row) => row.link));
+          const byLink = new Map(rows(list).map((row) => [row.link, row]));
           const groups = (nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] =>
             nodes.flatMap((node) => (node.items ? [node, ...groups(node.items)] : []));
           const checked = groups(view.nodes);
@@ -468,7 +468,7 @@ describe('API page layout', () => {
             if (node.resourceFold || node.kindGroup) expect(!!node.startsClosed).toBe(node.count! > 12);
           }
           // A row is the list's row, so a type keeps the name the list shows for it.
-          expect(rows(view.nodes).every((row) => listed.has(row.link))).toBe(true);
+          expect(rows(view.nodes).every((row) => byLink.get(row.link) === row)).toBe(true);
           // Rows keep the order of the list as the settings draw it, deprecated rows last.
           const drawn = withFilterSettings(list, everything, '/none');
           for (const group of view.nodes) {

@@ -22,7 +22,7 @@ resource, and every row had 28px of extra left margin.
 ## Decision
 
 - **Groups, ranking and settings are unchanged.** The groups are services, ranked as before; the word that matches is
-  underlined; the filter settings decide which rows show; a service whose own name is matched lists all its rows.
+  underlined where the shown name holds it (see Names); the filter settings decide which rows show; a service whose own name is matched lists all its rows.
 - **Parts follow the list.** The parts are those of the [Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md)
   ADR. While filtering, a part counts and names its matching rows (`Resources, 3 matches`), not its fold rows.
 - **Rows are the list's rows.** The result ranks the rows of the unfiltered list (`servicesViewTree`), and each service
@@ -36,7 +36,7 @@ resource, and every row had 28px of extra left margin.
   and fold row read as matches to assistive technology; a kind group reads as types, since every row in it is a type.
 - **Names.** A row shows the list's name, the short name of a type inside its resource. A word that matches only the
   owner (`bucket` for `CfnBucket.CorsRuleProperty`) keeps the row, with nothing underlined in the short name, so
-  result rows never wrap on an owner prefix.
+  a result row shows the same name as in the list and an owner-only match adds no owner prefix.
 - **Marks.** Kind group names are not underlined: the filter matches rows, not kind groups.
 - **Margin.** The extra left margin of the filtered list applies to every filtered list view but Services (Framework,
   Packages and Related), whose result rows start where they start in the list.
