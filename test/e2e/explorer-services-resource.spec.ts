@@ -270,6 +270,10 @@ test('every level of an open service is 14px, and the rows under a part heading 
   }
   await typesKind.click();
   await expect(typesKind.locator('xpath=..').getByRole('link').first()).toHaveCSS('font-size', '14px');
+  // While filtering, a group's match count is the rows' size too.
+  await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('bucket');
+  const s3Group = list(page).getByRole('button', { name: /^S3, / }).first();
+  await expect(s3Group.locator('.api-sidebar-count')).toHaveCSS('font-size', '14px');
 });
 
 for (const [density, indent] of [

@@ -39,7 +39,8 @@ heading, not as a row inside it. The same held for the kind groups under `Types`
   row weight and ink apply in the Services and Packages views; the Framework view keeps its 600 fold row names in
   `--vp-c-text-1`. The Packages module names and the Framework fold row names follow the token too, so a row's name
   and count are one size at every density. Library headings and package headings keep their style; service rows keep
-  their weight and ink, and their count takes the rows' font size like every other count.
+  their weight and ink, and their count takes the rows' font size like every other row count, in every list view
+  and while filtering. A package heading's count keeps its 13px.
 - **Part heading row.** 28px high on desktop: 4px padding, a 20px line, 4px padding, with a 20px caret box. Below
   960px it stays a 32px drawer row.
 - **Current page.** The heading of the innermost part around the current page is in `--vp-c-brand-2`, the accent
