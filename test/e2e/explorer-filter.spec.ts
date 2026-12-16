@@ -200,6 +200,10 @@ test.describe('Filter settings on desktop', () => {
       await expect(menu(page), part).toBeVisible();
       expect(await controlStates(page), part).toEqual(states);
     }
+    // A key press makes the focused menu match :focus-visible; its box still shows no ring.
+    await expect(menu(page)).toBeFocused();
+    await page.keyboard.press('Shift');
+    expect(await menu(page).evaluate((el) => el.matches(':focus-visible'))).toBe(true);
     await expect(menu(page)).toHaveCSS('outline-style', 'none');
 
     // Reset to defaults restores the defaults and keeps the menu open.
@@ -681,5 +685,10 @@ test.describe('Filter settings on a touch phone', () => {
       await expect(experimental, part).toBeChecked({ checked: !before });
       await expect(menu(page), part).toBeVisible();
     }
+    // A tap on the title focuses the sheet itself, and Shift+Tab from there wraps to its last control.
+    await tap(await pointOf(menu(page).locator('.filter-settings-title')));
+    await expect(menu(page)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(menu(page).getByRole('button', { name: 'Reset to defaults' })).toBeFocused();
   });
 });
