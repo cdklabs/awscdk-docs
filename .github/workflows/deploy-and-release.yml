@@ -168,6 +168,12 @@ jobs:
     environment: release
     if: needs.release.outputs.tag_exists != 'true' && !inputs.dry_run && github.ref == 'refs/heads/main'
     steps:
+      - name: Setup Node.js
+        id: setup_node_js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: lts/*
+          package-manager-cache: false
       - name: Download docs site
         id: download_docs_site
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333

@@ -107,6 +107,15 @@ export class S3DocsPublishing extends Component {
       },
       steps: [
         {
+          // The publish script runs `node -e`.
+          name: 'Setup Node.js',
+          uses: github.ActionRefs.ACTIONS_SETUP_NODE,
+          with: {
+            'node-version': 'lts/*',
+            'package-manager-cache': false,
+          },
+        },
+        {
           name: 'Download docs site',
           uses: github.ActionRefs.ACTIONS_DOWNLOAD_ARTIFACT,
           with: {
