@@ -369,11 +369,14 @@ describe('API page layout', () => {
         const skeleton = readSkeleton();
         for (const settings of everySetting) {
           const label = JSON.stringify(settings);
-          // Services: a closed service counts the constructs its open `Constructs` part lists.
+          // Services: a closed service counts the constructs its open `Constructs` part and resource folds list.
           const closedServices = withFilterSettings(servicesViewTree(skeleton), settings, '/none');
           const openServices = withFilterSettings(servicesViewTree(tree), settings, '/none');
           openServices.forEach((service, index) => {
-            const constructs = service.items!.find((node) => node.text === 'Constructs')?.count ?? 0;
+            const folded = (service.items!.find((node) => node.text === 'Resources')?.items ?? []).flatMap((fold) =>
+              (fold.items ?? []).filter((row) => !row.items && !row.filteredOut),
+            );
+            const constructs = (service.items!.find((node) => node.text === 'Constructs')?.count ?? 0) + folded.length;
             expect([label, service.text, closedServices[index].count]).toEqual([label, service.text, constructs]);
             expect(service.count).toBe(constructs);
           });

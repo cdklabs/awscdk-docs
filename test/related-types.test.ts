@@ -257,7 +257,9 @@ describe('related types of a page', () => {
     for (const file of readdirSync(relatedDir)) {
       const pages: Record<string, RelatedPage> = JSON.parse(readFileSync(join(relatedDir, file), 'utf-8'));
       for (const related of Object.values(pages)) {
-        for (const items of [...(related.works ?? []).map((service) => service.items), related.extendedBy ?? []]) {
+        for (const items of [
+          ...(related.works ?? []).map((service) => service.items), related.extendedBy ?? [], related.usedAsProperty ?? [],
+        ]) {
           const counts = new Map<string, number>();
           for (const row of items) counts.set(row.text, (counts.get(row.text) ?? 0) + 1);
           for (const row of items) expect(row.note !== undefined).toBe(counts.get(row.text)! > 1);
