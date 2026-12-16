@@ -495,7 +495,7 @@ describe('API page layout', () => {
         test('Overview rows never match, and a deprecated match sorts after the others of its group', () => {
           const tree = loadedTree();
           // The name of a deprecated row, so the text matches at least one deprecated row.
-          const word = rows(servicesViewTree(tree, true)).find((row) => row.stability === 'deprecated')!.text.toLowerCase();
+          const word = rows(servicesViewTree(tree)).find((row) => row.stability === 'deprecated')!.text.toLowerCase();
           const view = rankedListView(servicesViewTree(tree), word, everything);
           expect(rows(view.nodes).some((row) => !row.kind && row.text === 'Overview')).toBe(false);
           // Some match is deprecated, so the order below is really checked.
@@ -599,7 +599,7 @@ describe('API page layout', () => {
           const view = rankedListView(servicesViewTree(tree), 'events', DEFAULT_FILTER_SETTINGS);
           const events = view.nodes[0];
           expect(events.text).toBe('Events');
-          const whole = withFilterSettings(servicesViewTree(tree, true), DEFAULT_FILTER_SETTINGS, '/none')
+          const whole = withFilterSettings(servicesViewTree(tree), DEFAULT_FILTER_SETTINGS, '/none')
             .find((node) => node.text === 'Events')!;
           expect(new Set(rows(events.items!).map((row) => row.link))).toEqual(
             new Set(rows(whole.items!).filter((row) => row.kind).map((row) => row.link)),

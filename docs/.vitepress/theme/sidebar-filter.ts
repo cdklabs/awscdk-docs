@@ -51,6 +51,15 @@ export function toggleFilterCollapsed(collapsed: ReadonlySet<string>, key: strin
   return next;
 }
 
+/**
+ * The set with a group kept open as if the reader had opened it, unless the reader already chose its state. A fold
+ * held open by the current page stays open this way when the reader moves to a page outside it.
+ */
+export function keepOpenWhileFiltering(collapsed: ReadonlySet<string>, key: string): Set<string> {
+  if (collapsed.has(key) || collapsed.has(key + OPENED)) return new Set(collapsed);
+  return new Set(collapsed).add(key + OPENED);
+}
+
 /** Whether a group shows its children while filtering: the reader's choice, else its start state. */
 export function isOpenWhileFiltering(collapsed: ReadonlySet<string>, key: string, startsClosed = false): boolean {
   if (collapsed.has(key)) return false;

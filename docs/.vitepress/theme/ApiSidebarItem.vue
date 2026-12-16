@@ -22,6 +22,8 @@ interface ApiSidebarContext {
   activePath: Ref<string>;
   base: Ref<string>;
   toggle: (key: string, startsClosed?: boolean) => void;
+  /** While filtering, keeps a group open for the rest of the filter session unless the reader chose its state. */
+  keepOpen: (key: string) => void;
   /** Unfolds a folded heading (its fold key) for this session; the stored fold is left as it is. */
   unfoldHeading: (foldKey: string) => void;
   /** Fetches a closed group's chunk once its heading has been in view for a moment. */
@@ -105,7 +107,8 @@ const count = computed(() => {
   }
   if (ctx.filtering.value && isGroup.value && !props.node.kindGroup) {
     // A service, part or resource fold of the Services results counts the matching rows under it, at any depth.
-    if (props.node.part || props.node.resourceFold || props.node.items?.some((child) => child.part)) return props.node.count;
+    const servicesResult = props.node.part || props.node.resourceFold || props.node.items?.some((child) => child.part);
+    if (servicesResult) return props.node.count;
     // A name match keeps a service whose chunk is still in flight; no count until its rows are here.
     return isUnloadedChunk(props.node) ? undefined : props.node.items?.length ?? 0;
   }
@@ -240,7 +243,9 @@ function onRowFocusOut(event: FocusEvent) {
 const label = computed(() => displayLabel(props.node, ctx.displayLang.value));
 // The shown name in pieces, the matched words marked while a list view filters.
 const marked = computed(() =>
-  ctx.markWords.value.length > 0 && !(props.node.kindGroup && ctx.servicesView.value) ? markWords(label.value, ctx.markWords.value) : [{ text: label.value, mark: false }],
+  ctx.markWords.value.length > 0 && !(props.node.kindGroup && ctx.servicesView.value)
+    ? markWords(label.value, ctx.markWords.value)
+    : [{ text: label.value, mark: false }],
 );
 // Full canonical FQN for the leaf link's `title`/`aria-label` when the short
 // display label is in effect: the visible text drops the owner qualifier
@@ -274,17 +279,14 @@ const accessibleName = computed(() => {
   if (!rowTag.value) return named;
   return `${named ?? base}, ${rowTag.value.toLowerCase()}`;
 });
-// While the symbol filter is active every surviving group starts open so
-// matches are reachable, except a Services fold row or kind group with many matches, which starts closed. The
-// reader may flip either for the rest of the filter session; those folds live in the root's `filterCollapsed`
-// set. The user's own
-// expanded set is left untouched and takes over again the moment the filter
-// is cleared. A group whose chunk is not here yet (loading or failed) has no
+// While the symbol filter is active every surviving group starts open so matches are reachable, except a Services
+// fold row or kind group with more than 12 matches, which starts closed unless it holds the current page (and then
+// stays open after the reader leaves that page). The reader may flip any of them for the rest of the filter
+// session; those choices live in the root's `filterCollapsed` set. The user's own expanded set is left untouched and
+// takes over again the moment the filter is cleared. A group whose chunk is not here yet (loading or failed) has no
 // rows to show, so it stays closed until they come or a click fetches them.
-// A Services result fold that holds the current page starts open, so the reader's place stays in the list.
-const startsClosed = computed(
-  () => !!props.node.startsClosed && !holdsActiveOutsideParts(props.node.items ?? []),
-);
+const holdsPage = computed(() => holdsActiveOutsideParts(props.node.items ?? []));
+const startsClosed = computed(() => !!props.node.startsClosed && !holdsPage.value);
 const open = computed(() =>
   ctx.filtering.value
     ? !isUnloadedChunk(props.node) &&
@@ -334,6 +336,10 @@ const holdsActiveOutsideParts = (items: readonly ApiSidebarNode[]): boolean =>
   );
 // The innermost part around the current page: the stylesheet draws its heading in the accent color.
 const partHoldsActive = computed(() => !!props.node.part && holdsActiveOutsideParts(props.node.items ?? []));
+// The reader leaves the page such a fold held open: it stays open for the filter session, so the rows do not move.
+watch(holdsPage, (holds, held) => {
+  if (ctx.filtering.value && props.node.startsClosed && held && !holds) ctx.keepOpen(key.value);
+});
 // A part's count is part of its button's name, as a fold row's is: `Constructs, 40 constructs`.
 const partNoun = computed(() => {
   if (count.value === undefined) return undefined;

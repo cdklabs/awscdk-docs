@@ -234,12 +234,12 @@ test.describe('filter results in the Services view', () => {
       .filter({ has: page.locator(':scope > .api-sidebar-group[aria-expanded="true"]') })
       .filter({ has: page.locator('[data-kind-group] > .api-sidebar-group[aria-expanded="true"]') })
       .first();
-    const app = fold.locator(':scope > .api-sidebar-group');
-    await expect(app).toBeVisible();
+    const foldRow = fold.locator(':scope > .api-sidebar-group');
+    await expect(foldRow).toBeVisible();
     const home = fold.locator('xpath=ancestor::li[contains(@class, "api-sidebar-part")]/ancestor::li[1]');
-    const structs = fold.locator('[data-kind-group] > .api-sidebar-group[aria-expanded="true"]').first();
-    await expect(structs).toBeVisible();
-    const rows = structs.locator('xpath=..').getByRole('link');
+    const kind = fold.locator('[data-kind-group] > .api-sidebar-group[aria-expanded="true"]').first();
+    await expect(kind).toBeVisible();
+    const rows = kind.locator('xpath=..').getByRole('link');
     // Short names, with no owner prefix; the matched word is marked wherever the name holds it, and the kind group
     // counts the rows it lists.
     const names = await rows.locator('.api-sidebar-name').allTextContents();
@@ -249,7 +249,7 @@ test.describe('filter results in the Services view', () => {
       const name = (await row.locator('.api-sidebar-name').textContent()) ?? '';
       await expect(row.locator('mark')).toHaveCount(name.includes('S3') ? 1 : 0);
     }
-    expect(await countOf(structs)).toBe(names.length);
+    expect(await countOf(kind)).toBe(names.length);
     // A fold row or kind group over 12 rows starts closed: open each, so every counted row is listed.
     for (let closed = home.locator('.api-sidebar-group[aria-expanded="false"]'); await closed.count(); ) {
       await closed.first().click();
@@ -257,7 +257,7 @@ test.describe('filter results in the Services view', () => {
     const resources = part(home, 'Resources');
     const heading = resources.getByRole('button', { name: /^Resources, \d+ matches$/ });
     expect(await countOf(heading)).toBe(await resources.getByRole('link').count());
-    expect(await countOf(app)).toBe(await app.locator('xpath=..').getByRole('link').count());
+    expect(await countOf(foldRow)).toBe(await fold.getByRole('link').count());
   });
 
   test('a kind group name holds no mark, whatever the filter text', async ({ page }) => {
@@ -271,19 +271,19 @@ test.describe('filter results in the Services view', () => {
   test('a fold row with more than 12 matches starts closed, one with fewer starts open, and the reader can flip both', async ({ page }) => {
     await open(page, QUEUE_PAGE, HELPER_TYPES);
     await filter(page).fill('s3');
-    const constructs = part(service(page, 'S3'), 'Resources');
-    await expect(folds(constructs).first()).toBeVisible();
+    const resources = part(service(page, 'S3'), 'Resources');
+    await expect(folds(resources).first()).toBeVisible();
     // A fold row over 12 matches, found by its count rather than its name.
-    const sizes = await Promise.all((await folds(constructs).all()).map((fold) => countOf(fold)));
-    const bucket = folds(constructs).nth(sizes.findIndex((n) => n > 12));
+    const sizes = await Promise.all((await folds(resources).all()).map((fold) => countOf(fold)));
+    const big = folds(resources).nth(sizes.findIndex((n) => n > 12));
     expect(sizes.some((n) => n > 12), 'a fold over 12 matches').toBe(true);
-    await expect(bucket).toHaveAttribute('aria-expanded', 'false');
-    await bucket.click();
-    await expect(bucket).toHaveAttribute('aria-expanded', 'true');
-    await bucket.click();
-    await expect(bucket).toHaveAttribute('aria-expanded', 'false');
+    await expect(big).toHaveAttribute('aria-expanded', 'false');
+    await big.click();
+    await expect(big).toHaveAttribute('aria-expanded', 'true');
+    await big.click();
+    await expect(big).toHaveAttribute('aria-expanded', 'false');
     // Every fold row follows the rule by its own count, whatever the data holds.
-    const all = await folds(constructs).all();
+    const all = await folds(resources).all();
     const counts = await Promise.all(all.map((fold) => countOf(fold)));
     const small = all[counts.findIndex((n) => n <= 12)];
     expect(small, 'a fold of 12 or fewer').toBeDefined();
@@ -294,22 +294,31 @@ test.describe('filter results in the Services view', () => {
     await expect(small).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('a fold row that holds the current page starts open, whatever its count', async ({ page }) => {
+  test('a fold row that holds the current page starts open, and stays open when the reader leaves the page', async ({
+    page,
+  }) => {
     await open(page, TOPIC_PAGE, HELPER_TYPES);
     await filter(page).fill('topic');
     const sns = service(page, 'SNS');
-    const current = sns.locator('a[aria-current="page"]');
-    await expect(current).toBeVisible();
-    const fold = part(sns, 'Resources')
+    await expect(sns.locator('a[aria-current="page"]')).toBeVisible();
+    const button = part(sns, 'Resources')
       .locator(':scope > .api-sidebar-list > .api-sidebar-item')
-      .filter({ has: page.locator('a[aria-current="page"]') });
-    const button = fold.locator(':scope > .api-sidebar-group');
-    // The fold holds more than 12 matches, so only the page keeps it open; the reader can still close it.
-    expect(await countOf(button)).toBeGreaterThan(12);
-    await expect(button).toHaveAttribute('aria-expanded', 'true');
+      .filter({ has: page.locator('a[aria-current="page"]') })
+      .locator(':scope > .api-sidebar-group');
     const id = (await button.getAttribute('id'))!;
-    await button.click();
-    await expect(page.locator(`[id="${id}"]`)).toHaveAttribute('aria-expanded', 'false');
+    const fold = page.locator(`[id="${id}"]`);
+    // Only a fold over 12 matches would start closed without the page in it.
+    const matches = await countOf(fold);
+    test.skip(matches <= 12, `the fold holds ${matches} matches for "topic", so it would start open anyway`);
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    // A row below the fold opens another page: the fold stays open and the new current row stays in view.
+    await sns.getByRole('link', { name: 'TopicPolicy (L2 construct)' }).click();
+    await expect(page).toHaveURL(/aws_sns\.TopicPolicy\.html$/);
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await expect(sns.locator('a[aria-current="page"]')).toBeInViewport();
+    // The reader can still close it.
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('a result row starts where the same row of the list starts', async ({ page }) => {

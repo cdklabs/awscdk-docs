@@ -157,8 +157,8 @@ export interface ApiSidebarNode {
    */
   readonly resourceFold?: boolean;
   /**
-   * A fold row or kind group of a Services filter result holding more rows than `OPEN_RESULT_ROWS`: it starts closed,
-   * where every other group of the results starts open. Client-derived only.
+   * A fold row or kind group of a Services filter result holding more rows than `OPEN_RESULT_ROWS`: it starts closed
+   * unless it holds the current page, where every other group of the results starts open. Client-derived only.
    */
   readonly startsClosed?: boolean;
   /** A line of text where rows would be, drawn like a row but no link: the Related view's too-many line. */
@@ -890,10 +890,10 @@ function typesPart(kinds: readonly ApiSidebarNode[]): ApiSidebarNode {
  * under `Constructs` (see `resourceFolds`), and its `Types` part holds only the types outside the folds.
  * A kind group's `Type index` row (a kind-less leaf docgen adds for types
  * without a page of their own) is listed after the sorted type rows and left out of the type and construct counts;
- * while filtering, a service's count is its visible rows, this one included. With `flat` set (the Framework view while the
- * filter is active) the same rows come back as one flat list without parts or kind groups: overview, modules, constructs,
- * then the types kind by kind, so the filter prunes rows rather than groups. The Framework view lists a module and
- * the constructs library without `byResource`.
+ * while filtering, a service's count is its visible rows, this one included. With `flat` set (the Framework
+ * view while the filter is active) the same rows come back as one flat list without parts or kind groups:
+ * overview, modules, constructs, then the types kind by kind, so the filter prunes rows rather than groups.
+ * The Framework view lists a module and the constructs library without `byResource`.
  */
 export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false, byResource = false): ApiSidebarNode[] {
   const rows = serviceRows(items);
@@ -945,9 +945,9 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false,
  * the keys of its parts and their kind groups nest under it (`S3` › `Types` › `Classes`), apart from the preview-off
  * tree's keys under `Services`.
  */
-export function servicesViewTree(nodes: readonly ApiSidebarNode[], flat = false): ApiSidebarNode[] {
+export function servicesViewTree(nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] {
   return serviceNodes(nodes).map((service) =>
-    isUnloadedChunk(service) ? closedServiceNode(service) : serviceViewNode(service, flat),
+    isUnloadedChunk(service) ? closedServiceNode(service) : serviceViewNode(service),
   );
 }
 
@@ -966,17 +966,15 @@ function closedServiceNode(service: ApiSidebarNode): ApiSidebarNode {
 
 // The derived rows of a loaded service, by the service node. `withChunk` keeps every untouched node's identity,
 // so when one more chunk lands only that service is rebuilt; the filter streams hundreds of chunks in at once.
-const serviceViewNodes = new WeakMap<ApiSidebarNode, { parts?: ApiSidebarNode; flat?: ApiSidebarNode }>();
+const serviceViewNodes = new WeakMap<ApiSidebarNode, ApiSidebarNode>();
 
-function serviceViewNode(service: ApiSidebarNode, flat: boolean): ApiSidebarNode {
-  let cached = serviceViewNodes.get(service);
-  if (!cached) {
-    cached = {};
-    serviceViewNodes.set(service, cached);
+function serviceViewNode(service: ApiSidebarNode): ApiSidebarNode {
+  let node = serviceViewNodes.get(service);
+  if (!node) {
+    node = { ...service, items: serviceViewItems(service.items ?? [], false, true) };
+    serviceViewNodes.set(service, node);
   }
-  const key = flat ? 'flat' : 'parts';
-  cached[key] ??= { ...service, items: serviceViewItems(service.items ?? [], flat, true) };
-  return cached[key];
+  return node;
 }
 
 // ---------------------------------------------------------------------------
@@ -1951,12 +1949,12 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
     let rows = rankedRowsCache.get(items);
     if (!rows) {
       rows = typeRows(items).map((node) => ({
-          name: node.text,
-          deprecated: node.stability === 'deprecated',
-          kept: true,
-          fact: rowFact(node, undefined),
-          node,
-        }));
+        name: node.text,
+        deprecated: node.stability === 'deprecated',
+        kept: true,
+        fact: rowFact(node, undefined),
+        node,
+      }));
       rankedRowsCache.set(items, rows);
     }
     return rows.map((row) => ({ ...row, kept: keepsFact(row.fact, settings) }));

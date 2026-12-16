@@ -50,7 +50,7 @@ import {
   showAllHidden,
 } from "./explorer-filter-settings";
 import { filterWords, moreResults } from "./explorer-filter-results";
-import { sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
+import { keepOpenWhileFiltering, sidebarFilterQuery, toggleFilterCollapsed } from "./sidebar-filter";
 import { jumpToCurrentRequest, jumpToCurrentSwitchNote, SHOWN_IN_PACKAGES } from "./sidebar-jump";
 import { animateScrollTop } from "./smooth-scroll";
 import { enclosingStickyHeight, StickyHeadings } from "./sidebar-sticky";
@@ -1115,6 +1115,9 @@ provide("apiSidebar", {
   activePath,
   base,
   toggle,
+  keepOpen: (key: string) => {
+    filterCollapsed.value = keepOpenWhileFiltering(filterCollapsed.value, key);
+  },
   unfoldHeading,
   watchHeading,
   unwatchHeading,

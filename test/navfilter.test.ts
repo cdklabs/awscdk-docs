@@ -1,5 +1,5 @@
 import { filterSymbols, matchRank, splitTerms, SymbolEntry, termRank } from '../docs/.vitepress/theme/filterSymbols.js';
-import { isOpenWhileFiltering, toggleFilterCollapsed } from '../docs/.vitepress/theme/sidebar-filter.js';
+import { isOpenWhileFiltering, keepOpenWhileFiltering, toggleFilterCollapsed } from '../docs/.vitepress/theme/sidebar-filter.js';
 
 function sym(name: string, overrides: Partial<SymbolEntry> = {}): SymbolEntry {
   return {
@@ -254,6 +254,13 @@ describe('filter-session folds', () => {
     const folded = toggleFilterCollapsed(new Set(), 'aws-s3');
     const reopened = toggleFilterCollapsed(folded, 'aws-s3');
     expect(isOpenWhileFiltering(reopened, 'aws-s3')).toBe(true);
+  });
+
+  test('a group kept open stays open when it would start closed, and a choice the reader made wins', () => {
+    const kept = keepOpenWhileFiltering(new Set(), 'Topic');
+    expect(isOpenWhileFiltering(kept, 'Topic', true)).toBe(true);
+    const closed = toggleFilterCollapsed(new Set(), 'Topic');
+    expect(isOpenWhileFiltering(keepOpenWhileFiltering(closed, 'Topic'), 'Topic', true)).toBe(false);
   });
 
   test('a group that starts closed opens on a toggle, and the choice outlives a change of start state', () => {
