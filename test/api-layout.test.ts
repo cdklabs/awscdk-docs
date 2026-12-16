@@ -488,10 +488,15 @@ describe('API page layout', () => {
           expect(rows(view.nodes).some((row) => !row.kind && row.text === 'Overview')).toBe(false);
           // Some match is deprecated, so the order below is really checked.
           expect(rows(view.nodes).some((row) => row.stability === 'deprecated')).toBe(true);
-          for (const group of view.nodes) {
-            const deprecated = group.items!.map((row) => row.stability === 'deprecated');
+          const lists = (nodes: readonly ApiSidebarNode[]): ApiSidebarNode[][] =>
+            nodes.flatMap((node) => (node.items ? [node.items, ...lists(node.items)] : []));
+          let checked = 0;
+          for (const items of lists(view.nodes)) {
+            const deprecated = items.filter((row) => !row.items).map((row) => row.stability === 'deprecated');
+            if (deprecated.includes(true)) checked += 1;
             expect(deprecated).toEqual([...deprecated].sort((a, b) => Number(a) - Number(b)));
           }
+          expect(checked).toBeGreaterThan(0);
         });
 
         test('Packages: the rows of a result group read L3, L2, L1, then untagged, A to Z inside each', () => {

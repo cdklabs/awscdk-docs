@@ -2026,7 +2026,15 @@ export function rankedListView(nodes: readonly ApiSidebarNode[], text: string, s
       if (fold.items!.some((node) => node.part)) {
         // A service keeps the parts, fold rows and kind groups of the list around its matches.
         for (const row of group.rows) if (row.node.link) links.add(row.node.link);
-        const items = matchingParts(fold.items!, new Set(group.rows.map((row) => row.node)), nameWords);
+        // With group words only, a row can still match through its owner: it is marked by those words.
+        const groupNamed = [groupName(fold), ...(fold.subtext ? [fold.subtext] : [])].some((name) =>
+          namesGroup(name, named, excluded),
+        );
+        const items = matchingParts(
+          fold.items!,
+          new Set(group.rows.map((row) => row.node)),
+          nameWords.length > 0 || groupNamed ? nameWords : words,
+        );
         return { ...fold, items, count: group.rows.length };
       }
       return { ...fold, items: show(inLevelOrder(group.rows)), count: group.rows.length };
