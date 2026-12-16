@@ -27,8 +27,9 @@ import { cleanHeadingLabel } from "./heading-label";
 import { pageFrameRule } from "./page-frame-rule";
 
 // The generated Service -> Resource -> Kind API tree is emitted once by docgen as cached static assets under
-// docs/public/api-sidebar/ (a skeleton plus one chunk per section) and rendered by the ApiSidebar theme
-// component, which fetches the skeleton once per session and each chunk when its section is needed. The static
+// docs/public/api-sidebar/ (a skeleton, one chunk per section, and chunks.<hash>.js with every chunk's items) and
+// rendered by the ApiSidebar theme component, which fetches the skeleton once per session, each chunk when its
+// section is needed, and the file with every chunk in one request when the filter starts. The static
 // sidebar below carries one empty group so VitePress derives hasSidebar
 // and shows the /v2/ rail; CSS hides the empty wrapper, and the real tree renders through the default theme's
 // sidebar-nav-after slot. The outer array must stay non-empty or VitePress drops the rail and generated tree.

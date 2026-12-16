@@ -39,7 +39,8 @@ for (const mode of ['file', 'per-chunk']) {
         for (;;) {
           const n = await links.count();
           if (n !== last) { last = n; stableSince = Date.now(); }
-          if (n >= 231 && Date.now() - stableSince >= 500) break;
+          const busy = await page.locator('.VPSidebar .filter-status-line').getAttribute('aria-busy');
+          if (n > 0 && busy === null && Date.now() - stableSince >= 500) break;
           if (Date.now() - t0 > 60_000) break;
           await page.waitForTimeout(50);
         }
