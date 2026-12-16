@@ -728,19 +728,21 @@ test.describe('first filter fetch', () => {
   });
 
   test('a filter that brings an earlier failed chunk clears its failure line', async ({ page }) => {
-    // The first file fetch and the first fetch of the SNS chunk fail; the next filter fetches the file again.
+    // The SNS chunk fails until released and the first file fetch fails; the next filter fetches the file again.
     const failedOnce = new Set<string>();
     const failFirst = (key: string) => (route: Route) => {
       if (failedOnce.has(key)) return route.continue();
       failedOnce.add(key);
       return route.abort();
     };
-    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, failFirst('sns'));
+    let snsFails = true;
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (snsFails ? route.abort() : route.continue()));
     await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, failFirst('all'));
     await open(page);
     await filter(page).fill('SN');
     const failure = page.locator('.api-sidebar-row-status', { hasText: 'Could not load this list.' });
     await expect(failure).toHaveCount(1);
+    snsFails = false;
     await filter(page).fill('');
     await filter(page).fill('SNS');
     await expect(failure).toHaveCount(0);
