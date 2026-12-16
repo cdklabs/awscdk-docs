@@ -203,6 +203,11 @@ const rowStatusId = computed(() => `api-sidebar-row-status-${key.value.replace(/
 // The retry describes itself by the row's button, which names the row, so several retries never read alike.
 const rowButtonId = computed(() => `api-sidebar-row-button-${key.value.replace(/[^\w-]+/g, "-")}`);
 watch([() => isUnloadedChunk(props.node), rowChunkFailed, () => ctx.filtering.value], ([unloaded, failed, on]) => {
+  // Rows that land while focus is on the row's line (its Try again) take that line away, so focus goes to the row's
+  // button instead of falling to the page.
+  if (!unloaded && document.getElementById(rowStatusId.value)?.contains(document.activeElement)) {
+    nextTick(() => headingEl.value?.focus({ preventScroll: true }));
+  }
   if (!unloaded || failed || !on) rowFetching.value = false;
   if ((!unloaded || !on) && rowAsked.value) {
     // The rows came, or the filter ended. A landing is confirmed as the library heading's is (`List loaded.`)

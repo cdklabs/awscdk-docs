@@ -19,16 +19,16 @@ The chunk files stay: the file with every chunk is not read until a filter start
 ## Consequences
 
 - The first filter makes one request instead of 321. The file is 6.9MB raw and 425,842 bytes gzip. Gzipped one by one, the 330 chunk files come to 506,388 bytes, and the 321 a filter fetched to between 390,301 (without the 9 largest) and that, depending on which 9 the page already held. So a filter downloads about the same bytes as before, in one request. All sizes are gzip level 6 on the output of `npx projen docs:generate`, measured on this change's branch merged with main at `b5d4913`. A session that already holds some chunks (the page's own, preloaded headings) downloads those again inside the file.
-- The built site grows by the raw size of the file (6.9MB), since the chunk files stay for every other use.
+- The built site grows by the raw size of the file (6.9MB), since the chunk files stay for every other use. Every build shard copies it too, about 6.9MB x 72 shards, roughly 0.5GB more written per `docs:build:ci` run (derived, not measured).
 - With a warm cache, a filter after a release that changes any chunk downloads the whole file again (425,842 bytes gzip), where before it fetched only the changed chunks. This trade is accepted for the single request.
 - A failure of the file costs the old behavior, not a broken filter.
-- Timings, measured on commit `1fd7c10` with the fixture build of `npx projen docs:e2e` (its sidebar assets are the full data) and `E2E_SERVE_GZIP=1`, so `scripts/e2e-serve.cjs` gzips the `.js` assets, run with `MEASURE_FILTER=1 E2E_SERVE_GZIP=1 npx playwright test --config test/e2e/playwright.config.ts --workers=1 test/e2e/explorer-filter-timing.spec.ts`, a spec that only prints its timings and is skipped unless `MEASURE_FILTER` is set, on a 16-core arm64 Linux build host. Each run opens the Topic page in the Services view at 1280x900, sets Chrome DevTools network and CPU throttling, waits for network idle, types `s3`, and stops when the filter status line is no longer busy and the rows (231 here) have stayed unchanged for 500ms (the 500ms not counted). The table was taken with the stop at 231 rows; the busy signal gives the same stop without naming the count. The old path is the same build with the combined file refused, which is the per-chunk fallback. Three runs per condition; the table gives the median and the range.
+- Timings, measured on commit `d518873` with the fixture build of `npx projen docs:e2e` (its sidebar assets are the full data) and `E2E_SERVE_GZIP=1`, so `scripts/e2e-serve.cjs` gzips the `.js` assets, run with `MEASURE_FILTER=1 E2E_SERVE_GZIP=1 npx playwright test --config test/e2e/playwright.config.ts --workers=1 test/e2e/explorer-filter-timing.spec.ts`, a spec that only prints its timings and is skipped unless `MEASURE_FILTER` is set, on a 16-core arm64 Linux build host. Each run opens the Topic page in the Services view at 1280x900, sets Chrome DevTools network and CPU throttling, waits for network idle, types `s3`, and stops when the filter status line is no longer busy and the rows (231 here) have stayed unchanged for 500ms (the 500ms not counted). The old path is the same build with the combined file refused, which is the per-chunk fallback. Three runs per condition; the table gives the median and the range.
 
   | Condition | One file | Per chunk |
   |---|---|---|
-  | No throttle | 0.45s (0.44-0.45), 1 request | 1.04s (1.03-1.05), 318 requests |
-  | 100ms latency | 0.46s (0.46-0.46), 1 request | 5.34s (5.34-5.38), 318 requests |
-  | 100ms latency, 2.5MB/s | 0.67s (0.67-0.68), 1 request | 5.66s (5.66-5.67), 318 requests |
-  | 100ms latency, CPU 4x slower | 2.19s (2.14-2.94), 6 to 23 requests | 8.34s (8.30-8.61), 330 requests |
+  | No throttle | 0.44s (0.44-0.45), 1 request | 1.10s (1.00-1.12), 318 requests |
+  | 100ms latency | 0.55s (0.55-0.56), 1 request | 5.41s (5.41-5.42), 318 requests |
+  | 100ms latency, 2.5MB/s | 0.67s (0.66-0.67), 1 request | 5.65s (5.65-5.65), 318 requests |
+  | 100ms latency, CPU 4x slower | 2.38s (2.05-2.51), 4 to 13 requests | 8.56s (8.04-8.57), 318 to 330 requests |
 
   At CPU 4x the one-file runs also count chunk preloads of headings in view that were still in flight when typing began. The tests check the request count, the row count and the warm-list time.

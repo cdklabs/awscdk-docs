@@ -447,7 +447,9 @@ test.describe('ranked filter results', () => {
   test('the status line stays busy until the file holding every chunk is in', async ({ page }) => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
+    let held = 0;
     await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
+      held += 1;
       await hold;
       await route.continue();
     });
@@ -455,6 +457,7 @@ test.describe('ranked filter results', () => {
     await filter(page).fill('queue');
     await expect(status(page)).toContainText(/^\d+ match(es)?/);
     await expect(status(page)).toHaveAttribute('aria-busy', 'true');
+    await expect.poll(() => held).toBe(1);
     release();
     await expect(status(page)).not.toHaveAttribute('aria-busy', /.*/, { timeout: 20_000 });
   });
@@ -687,20 +690,20 @@ test.describe('first filter fetch', () => {
     const status = page.locator('.VPSidebar .filter-status-line');
     await expect(status).toContainText(/^\d+ match(es)?/);
     await expect(status).not.toHaveAttribute('aria-busy', /.*/, { timeout: 30_000 });
-    return links(page).count();
+    return links(page).evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   };
 
   test('typing fetches the rows of every service in a few requests and lists the same rows as one fetch each', async ({ page }) => {
     const urls = sidebarRequests(page);
     const rows = await rowsAfterTyping(page);
-    expect(rows).toBeGreaterThan(0);
+    expect(rows.length).toBeGreaterThan(0);
     expect(urls.filter((url) => url.includes('/api-sidebar/chunks/')).length).toBeLessThanOrEqual(20);
 
     const other = await page.context().newPage();
     await other.setViewportSize({ width: 1280, height: 900 });
     await refuseCombinedChunks(other);
     const each = sidebarRequests(other);
-    expect(await rowsAfterTyping(other)).toBe(rows);
+    expect(await rowsAfterTyping(other)).toEqual(rows);
     expect(each.filter((url) => url.includes('/api-sidebar/chunks/')).length).toBeGreaterThan(20);
     await other.close();
   });
@@ -709,10 +712,13 @@ test.describe('first filter fetch', () => {
     const rows = await rowsAfterTyping(page);
     const other = await page.context().newPage();
     await other.setViewportSize({ width: 1280, height: 900 });
-    await other.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    let served = 0;
+    await other.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) => {
+      served += 1;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
     const urls = sidebarRequests(other);
-    expect(await rowsAfterTyping(other)).toBe(rows);
+    expect(await rowsAfterTyping(other)).toEqual(rows);
     expect(urls.filter((url) => url.includes('/api-sidebar/chunks/')).length).toBeGreaterThan(20);
     await other.close();
   });
@@ -721,9 +727,13 @@ test.describe('first filter fetch', () => {
     const rows = await rowsAfterTyping(page);
     const other = await page.context().newPage();
     await other.setViewportSize({ width: 1280, height: 900 });
-    await other.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }));
-    expect(await rowsAfterTyping(other)).toBe(rows);
+    let served = 0;
+    await other.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) => {
+      served += 1;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+    });
+    expect(await rowsAfterTyping(other)).toEqual(rows);
+    expect(served).toBe(1);
     await other.close();
   });
 
@@ -752,6 +762,27 @@ test.describe('first filter fetch', () => {
     await expect(links(page).first()).toBeVisible();
     expect(fileRequests).toBe(2);
     expect(snsAfterRelease).toBe(0);
+  });
+
+  test('rows that land from the file while Try again has focus move focus to the row', async ({ page }) => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, async (route) => {
+      await hold;
+      await route.continue();
+    });
+    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => route.abort());
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await filter(page).fill('SNS');
+    const row = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: page.getByRole('button', { name: 'SNS', exact: true }) }).last();
+    await row.getByRole('button', { name: 'SNS', exact: true }).click();
+    const retry = row.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await retry.focus();
+    release();
+    // With its rows here the row's button names its count.
+    await expect(page.locator('.api-sidebar-row-status', { hasText: 'Could not load this list.' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^SNS, / })).toBeFocused();
   });
 
   test('typing again with the rows loaded lists them in under 200ms', async ({ page }) => {
