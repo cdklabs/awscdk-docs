@@ -9,9 +9,10 @@ import { NESTED_TYPE_PAGE, showEveryRow } from './fixture.js';
 // heading is the group's real button.
 //
 // The fixture entry `CfnTopic.SubscriptionProperty` sits at
-// SNS > Resources > Topic > Structs in the Explorer's Services view, with Filter settings that show every row. Visibility is asserted
-// by hit-testing a painted point, as the sticky header specs do: a heading
-// that is in the DOM but painted over does not count.
+// SNS > Resources > Topic > Structs in the Explorer's Services view, with
+// Filter settings that show every row. Visibility is asserted by hit-testing
+// a painted point, as the sticky header specs do: a heading that is in the DOM
+// but painted over does not count.
 test.describe('pinned group heading', () => {
   test.beforeEach(({ page }) => showEveryRow(page));
 

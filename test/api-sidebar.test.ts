@@ -421,7 +421,7 @@ describe('Services view', () => {
       ['aws_s3_notifications', true, 0],
     ]);
     expect(modules.items![0].link).toBe(`${D}aws-cdk-lib.aws_s3_assets-readme`);
-    // The per-language labels travel with the row, so a language switch renames it as in the preview-off tree.
+    // The per-language labels travel with the row, so a language switch renames it.
     expect(modules.items![0].labels).toEqual({ python: 'aws_cdk.aws_s3_assets', go: 'awss3assets' });
     expect(modules.items![1].labels).toBeUndefined();
     // Resources: a fold per CloudFormation resource an L1 represents; the count is the fold rows.
