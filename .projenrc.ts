@@ -755,12 +755,12 @@ const addDocsBuildJob = (
     ...(runner === CODEBUILD_MICROVM_RUNNER ? [RUNNER_SIZE_STEP] : []),
     {
       name: 'Build docs',
-      // Temporary, for the MicroVM experiment: stop before the runner is lost at ~39 min and log memory use.
+      // Temporary, for the MicroVM experiment: log memory use.
       run: runner === CODEBUILD_MICROVM_RUNNER
         ? [
           '(while sleep 30; do echo "mem_used_mb=$(free -m | awk \'/Mem:/{print $3}\')"; done) &',
           'trap "kill $!" EXIT',
-          'timeout -s INT -k 60 25m npx projen docs:build:ci',
+          'npx projen docs:build:ci',
         ].join('\n')
         : 'npx projen docs:build:ci',
       env: {
@@ -787,8 +787,8 @@ const addDocsBuildJob = (
   ],
 });
 // The PR build runs on MicroVM, which tops out at 32 GiB, so it builds the same shards with the same heap but
-// fewer at once: three shards at their ~8 GB peak fit with headroom. The release build stays on EC2.
-addDocsBuildJob(docsBuildWorkflow, CODEBUILD_MICROVM_RUNNER, { DOCS_BUILD_CONCURRENCY: '3' });
+// fewer at once. The release build stays on EC2.
+addDocsBuildJob(docsBuildWorkflow, CODEBUILD_MICROVM_RUNNER, { DOCS_BUILD_CONCURRENCY: '4' });
 addDocsBuildJob(combined, CODEBUILD_RUNNER);
 
 for (const workflow of [docsBuildWorkflow, docsE2eWorkflow, docsA11yWorkflow, lighthouseWorkflow, agentReadinessWorkflow]) {
