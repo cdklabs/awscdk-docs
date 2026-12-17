@@ -140,6 +140,26 @@ describe('explorer state', () => {
     });
   });
 
+  test('a storage that refuses writes still applies the stored view and collapsed state', async () => {
+    Object.assign(store, {
+      'cdk-docs-nav-style': 'package',
+      'cdk-docs-explorer-view': 'framework',
+      'cdk-docs-explorer-collapsed': 'on',
+    });
+    const refuse = () => {
+      throw new Error('quota');
+    };
+    (globalThis as Record<string, unknown>).window = {
+      localStorage: { getItem: (k: string) => (k in store ? store[k] : null), setItem: refuse, removeItem: refuse },
+      sessionStorage: fakeStorage(session),
+    };
+    const mod = await load();
+    expect(() => mod.initExplorer()).not.toThrow();
+    expect(mod.explorerView.value).toBe('framework');
+    expect(mod.explorerCollapsed.value).toBe('on');
+    expect(attributes).toEqual({ 'data-explorer-view': 'framework', 'data-explorer-collapsed': 'on' });
+  });
+
   test('an unknown stored view, a stored api included, shows Services and is left as it is', async () => {
     for (const view of ['api', 'tree']) {
       jest.resetModules();

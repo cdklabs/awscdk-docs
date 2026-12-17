@@ -123,7 +123,7 @@ not an allowlist: `isServiceSubmodule` treats `aws_*` (plus vendored
 the prefix and land in Services automatically; new framework modules land in
 Framework with no list to maintain. The tree marks both roots
 `collapsed: false` and `ApiSidebar` seeds its expansion set from the
-pre-opened roots, so the reader lands on the familiar section list.
+pre-opened roots, so the reader lands on the familiar section list. *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): the tree is gone; the Explorer's list views keep no pre-opened roots.*
 
 ### Curated Framework top level
 
@@ -329,7 +329,7 @@ tree's defaults. Only explicit `toggle()` writes; the auto-reveal path
 unions into the *live* open set but is never persisted (it is a side effect
 of navigation, not a choice, and would grow unbounded). Every read and
 mutation re-syncs from storage first, so concurrent tabs do not clobber each
-other. Stored keys are pruned to live `groupKeys` on load; corrupt data
+other. Stored keys are pruned to live `groupKeys` on load (*superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): they are pruned to the keys `retainedGroupKeys` keeps for the Services, Framework and Packages views, plus the Related view's*); corrupt data
 degrades to defaults; a failing write degrades to in-memory.
 
 ### Scroll preservation
@@ -383,6 +383,8 @@ The nearest enclosing group heading is pinned directly under this block too
 `scrollPaddingTop` are also inset by that heading's measured height.
 
 ### Locate current page
+
+*Superseded for the control — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `JumpToCurrent.vue` and the `status-actions` slot are removed; Locate current page is a button in the Explorer rail.*
 
 A `JumpToCurrent.vue` control (label **Locate current page**, which is also
 its accessible name — no `aria-label` that would shadow it under WCAG 2.5.3)
@@ -442,6 +444,8 @@ store is exposed as `window.__cdkDocsFavorites` as a stable, documented
 integration point for the navbar type-ahead; search result boosting is
 best-effort and degrades to plain relevance order
 ([search and filter](./2026-10-15-search-and-filter.md)).
+
+*Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): the Favorites section and its collapsed state are removed; favorites are the Explorer's Favorites view.*
 
 The Favorites section header is a real `<button>` disclosure
 (`aria-expanded`/`aria-controls`, reusing the tree caret) and defaults to

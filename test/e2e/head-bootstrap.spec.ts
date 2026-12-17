@@ -53,7 +53,7 @@ test.describe('pre-paint head scripts', () => {
     await expect(html).not.toHaveAttribute('data-explorer-preview');
   });
 
-  test('a stored package grouping of the old sidebar selects Packages and its keys are removed', async ({ page }) => {
+  test('a stored package grouping of the old sidebar selects Packages, expanded, before the app starts', async ({ page }) => {
     await openWithoutBundles(page, {
       'cdk-docs-nav-style': 'package',
       'cdk-docs-explorer-collapsed': 'on',
@@ -63,8 +63,13 @@ test.describe('pre-paint head scripts', () => {
     await expect(html).toHaveAttribute('data-explorer-view', 'packages');
     await expect(html).not.toHaveAttribute('data-explorer-collapsed');
     await expect(html).not.toHaveAttribute('data-explorer-preview');
+    // The head script writes only what first paint needs; the app removes the old keys once it starts.
     const stored = await page.evaluate(() => ({ ...localStorage }));
-    expect(stored).toEqual({ 'cdk-docs-explorer-view': 'packages' });
+    expect(stored).toEqual({
+      'cdk-docs-explorer-view': 'packages',
+      'cdk-docs-nav-style': 'package',
+      'cdk-docs:sidebar-expanded:v1:package': '[]',
+    });
   });
 
   test('a stored collapsed Explorer list sets data-explorer-collapsed', async ({ page }) => {

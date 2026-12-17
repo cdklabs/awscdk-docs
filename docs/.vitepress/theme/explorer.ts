@@ -10,9 +10,9 @@
 //   the absence of the attribute.
 //
 // Persistence: localStorage. A pre-hydration inline script in config.mts sets these attributes before first
-// paint, so a reload never jumps by the list column's width, and runs the same one-time migration of the keys the
-// old sidebar's controls stored. This module is the single source for the keys, the value sets and the rules that
-// script duplicates.
+// paint, so a reload never jumps by the list column's width, and writes the view and collapsed state the one-time
+// migration of the old sidebar's keys gives; the migration here then removes those keys. This module is the single
+// source for the keys, the value sets and the rules that script duplicates.
 import { ref } from 'vue';
 
 export type ExplorerView = 'services' | 'framework' | 'packages' | 'related' | 'favorites';
@@ -121,6 +121,10 @@ export function initExplorer(): void {
       // Session storage unavailable: there is no old scroll memory to remove.
     }
     migrateStoredExplorer(window.localStorage, session);
+  } catch {
+    // A write refused (quota) or storage unavailable: the reads below still apply what is stored.
+  }
+  try {
     const view = window.localStorage.getItem(EXPLORER_VIEW_KEY);
     if (isExplorerView(view)) explorerView.value = view;
     // Anything but an explicit `on` means expanded.

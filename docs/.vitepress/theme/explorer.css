@@ -114,7 +114,7 @@ html:root .nav-filter-input::placeholder {
 }
 
 /* Favorites view: only the favorites list, always open. The pinned header would clip a long list. */
-/* The tree and filter stay until the Favorites view has rendered, so the sidebar is never empty before hydration. */
+/* The filter stays until the Favorites view has rendered, so the sidebar is never empty before hydration. */
 html:root[data-explorer-view="favorites"] .VPSidebar:has(.favorites-static-heading) :is(.nav-filter, .api-sidebar) {
   display: none;
 }
