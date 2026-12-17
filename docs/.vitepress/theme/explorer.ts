@@ -83,8 +83,9 @@ export function migrateStoredExplorer(local: StoreLike, session?: Pick<StoreLike
   const navStyle = local.getItem(OLD_NAV_STYLE_KEY);
   if (preview === null && navStyle === null) return;
   if (preview !== 'on') {
-    local.setItem(EXPLORER_VIEW_KEY, navStyle === 'package' ? 'packages' : 'services');
+    // The collapsed value goes first, so a refused write of the view still leaves the list expanded.
     local.removeItem(EXPLORER_COLLAPSED_KEY);
+    local.setItem(EXPLORER_VIEW_KEY, navStyle === 'package' ? 'packages' : 'services');
   }
   local.removeItem(OLD_PREVIEW_KEY);
   local.removeItem(OLD_NAV_STYLE_KEY);

@@ -160,6 +160,28 @@ describe('explorer state', () => {
     expect(attributes).toEqual({ 'data-explorer-view': 'framework', 'data-explorer-collapsed': 'on' });
   });
 
+  test('a refused write of the view still leaves an old-tree reader expanded', async () => {
+    Object.assign(store, {
+      'cdk-docs-nav-style': 'package',
+      'cdk-docs-explorer-view': 'framework',
+      'cdk-docs-explorer-collapsed': 'on',
+    });
+    const local = fakeStorage(store);
+    (globalThis as Record<string, unknown>).window = {
+      localStorage: {
+        ...local,
+        setItem: () => {
+          throw new Error('quota');
+        },
+      },
+      sessionStorage: fakeStorage(session),
+    };
+    const mod = await load();
+    mod.initExplorer();
+    expect(mod.explorerCollapsed.value).toBe('off');
+    expect(attributes).toEqual({ 'data-explorer-view': 'framework' });
+  });
+
   test('an unknown stored view, a stored api included, shows Services and is left as it is', async () => {
     for (const view of ['api', 'tree']) {
       jest.resetModules();

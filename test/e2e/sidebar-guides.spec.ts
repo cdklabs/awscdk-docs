@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_GRANTS_PAGE } from './fixture.js';
+import { QUEUE_GRANTS_PAGE, showEveryRow } from './fixture.js';
 
 // Nesting guide lines (docs/adr/2026-10-15-sidebar-navigation.md): every open
 // group draws a vertical line along its child list at the center of its own
@@ -12,11 +12,8 @@ import { QUEUE_GRANTS_PAGE } from './fixture.js';
 // Explorer's Services view, with Filter settings that show every row.
 test.describe('sidebar nesting guide lines', () => {
   async function open(page: Page) {
+    await showEveryRow(page);
     await page.addInitScript(() => {
-      window.localStorage.setItem(
-        'cdk-docs-explorer-filter-settings',
-        JSON.stringify({ constructs: 'all', deprecated: true, experimental: true, helperTypes: true }),
-      );
       window.localStorage.setItem('cdk-docs-consent', 'declined');
     });
     await page.goto(QUEUE_GRANTS_PAGE);

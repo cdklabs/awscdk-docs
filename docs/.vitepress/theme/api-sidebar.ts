@@ -87,9 +87,8 @@ export interface ApiSidebarNode {
    */
   readonly labels?: Readonly<Record<string, string>>;
   /**
-   * Fixed structural header: renders as a non-collapsible section heading with
-   * its children always visible — the top-level Framework / Services nodes.
-   * Never toggles, so it needs no expansion-state key.
+   * Marks the skeleton's fixed top-level Framework and Services nodes, whose items the list views read
+   * (`serviceNodes`, `frameworkSectionNodes`). Never toggles, so it needs no expansion-state key.
    */
   readonly section?: boolean;
   /**

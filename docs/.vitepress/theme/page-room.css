@@ -8,7 +8,8 @@
  * queries apply as before. Each block restates what the room's width band needs, whatever the window is, with
  * `100cqw` in place of `100vw`. Selectors start with `.Layout`, and some carry `!important`, to outweigh VitePress's
  * scoped rules and the 1920px tier in wide-layout.css. The Explorer's sidebar, content and footer rules do not
- * depend on the window width, so they are not mirrored. Recorded in docs/adr/2026-12-08-page-layout-follows-the-room.md. */
+ * depend on the window width, so they are not mirrored.
+ * Recorded in docs/adr/2026-12-08-page-layout-follows-the-room.md. */
 /* Every room block needs at least 960px, so the container starts there too: below it the phone drawers and nav
  * screen do not sit inside a size container at all. */
 @media (min-width: 960px) {

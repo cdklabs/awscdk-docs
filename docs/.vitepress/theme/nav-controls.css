@@ -689,8 +689,8 @@
 }
 
 /* Narrow viewports: the hamburger nav screen carries the remaining controls
- * instead (stacked language picker, theme picker row). The search is the plugin's bare 48px icon again: the pill's edge and
- * fill are dropped on the phone row. */
+ * instead (stacked language picker, theme picker row). The search is the plugin's bare 48px icon again:
+ * the pill's edge and fill are dropped on the phone row. */
 @media (max-width: 767px) {
   .VPNavBar .content-body > .SettingsMenu,
   .VPNavBar .language-toggle {

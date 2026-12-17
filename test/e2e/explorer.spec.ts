@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CFN_QUEUE_PAGE, chunkBase, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, refuseCombinedChunks, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
+import { CFN_QUEUE_PAGE, chunkBase, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, refuseCombinedChunks, SKILLS_PAGE, SQS_OVERVIEW_PAGE, showEveryRow, VERSIONS_PAGE } from './fixture.js';
 
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FAVORITES_KEY = 'cdk-docs:favourites';
@@ -16,19 +16,10 @@ async function dismissConsent(page: Page) {
   if (await accept.count()) await accept.first().click();
 }
 
-// These specs check how each view lists the tree, so they start with Filter settings that show every row;
-// test/e2e/explorer-filter.spec.ts checks the defaults and what each setting hides.
-const SHOW_EVERY_ROW = {
-  'cdk-docs-explorer-filter-settings': JSON.stringify({
-    constructs: 'all',
-    deprecated: true,
-    experimental: true,
-    helperTypes: true,
-  }),
-};
-
+// These specs check how each view lists the tree, so they start with Filter settings that show every row; a
+// stored value of a test's own, written after it, replaces them.
 async function open(page: Page, stored: Record<string, string> = {}, favorites = false, path = QUEUE_PAGE) {
-  stored = { ...SHOW_EVERY_ROW, ...stored };
+  await showEveryRow(page);
   await page.addInitScript(
     ([entries, fav]) => {
       for (const [key, value] of Object.entries(entries as Record<string, string>)) window.localStorage.setItem(key, value);
