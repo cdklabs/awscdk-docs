@@ -34,8 +34,9 @@ renderer, so there is one source of truth." Two renderers drift.
 
 **[AGENT-SIG-CONTRADICT] (BLOCKING)**: Two machine-readable signals for one page disagree: canonical,
 JSON-LD `url` and sitemap `<loc>` not equal, or one carrying a `?lang=` query. SEO ADR: "a machine-readable
-statement that contradicts another is worse than none", which is why all three resolve through `pageUrl`
-in `docs/.vitepress/page-url.ts`. A new URL computed anywhere else is the finding.
+statement that contradicts another is worse than none", which is why the canonical and the JSON-LD `url` resolve
+through `pageUrl` in `docs/.vitepress/page-url.ts`, which mirrors the rule VitePress writes the sitemap `<loc>` with.
+A new URL computed anywhere else, or a change to one rule without the other, is the finding.
 
 **[AGENT-SIG-WRONG-DATE] (BLOCKING)**: JSON-LD `dateModified` (or the footer stamp) derived from build or
 deploy time instead of `contentRevised()`. SEO ADR: "not a build timestamp, so a rebuild with no content
