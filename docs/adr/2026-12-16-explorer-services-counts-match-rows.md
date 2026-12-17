@@ -6,7 +6,8 @@ Accepted
 
 Supersedes the count of a service row in 'The count in the skeleton' and the service row's accessible name in
 'Screen readers' of the [Services view](./2026-11-28-explorer-services-view.md), and the module row count in its
-'An open service'. Supersedes the service-row sentence of 'Unchanged' and the closed-count consequence of
+'An open service'. Supersedes the closed-count note of 'Status', the service-row sentence of 'Unchanged' and the
+closed-count consequence of
 [Resources and Constructs parts](./2026-12-16-explorer-services-resources-and-constructs-parts.md), and, for the
 Services view, the sentence of 'Applying the settings' in the [filter settings](./2026-12-04-explorer-filter-settings.md)
 that keeps every service and module row, and its 8% bound on the Services `facts` in 'Row facts'.
@@ -48,7 +49,8 @@ A service with no row left read `0` and opened to nothing, or to its `Overview` 
   full site measures 12.01% (figures under Consequences); the figure is recorded to show the real cost, not as a
   number any check compares with the bound.
 - **Accessible name.** A service row reads `S3, 88 rows` (`1 row` for one); while filtering it still reads
-  `S3, 5 matches`.
+  `S3, 5 matches`. The rows it announces are the construct and type rows it counts: `Overview`, module rows and
+  `Type index` rows are listed under it but are not part of the announced count.
 - **Unchanged.** Parts, resource folds and kind groups count as before and go when they are empty. The filter results
   already count the matching rows under each service, part, fold row and kind group and leave out one with none
   ([Services filter results structure](./2026-12-16-explorer-services-filter-results-structure.md)), so they are

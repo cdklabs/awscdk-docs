@@ -99,6 +99,20 @@ export function apiSidebarAssetPath(base: string): string {
 }
 
 /**
+ * The Services sections of the served sidebar skeleton and, by its chunk name, a section's rows, as the fixture build
+ * wrote them. Which services and rows exist changes between CDK releases, so a spec reads them here.
+ */
+export function servedServices(): { text: string; chunk: string; facts: string }[] {
+  const file = apiSidebarAssetPath('sidebar').slice('/api-sidebar'.length);
+  const skeleton = JSON.parse(readFileSync(`${API_SIDEBAR_DIR}${file}`, 'utf-8'));
+  return skeleton.find((root: { text: string }) => root.text === 'Services').items;
+}
+
+export function servedChunk<T>(chunk: string): T[] {
+  return JSON.parse(readFileSync(`${API_SIDEBAR_DIR}/chunks/${chunk}`, 'utf-8'));
+}
+
+/**
  * The related types of one page as the fixture build wrote them. Which rows exist and which are experimental changes
  * between CDK releases, so a spec reads them here instead of spelling them out.
  */
