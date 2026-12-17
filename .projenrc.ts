@@ -12,7 +12,8 @@ const PROJEN_GITHUB_TOKEN = github.GithubCredentials.fromPersonalAccessToken({
 });
 
 // Self-hosted CodeBuild GitHub Actions runner label. The run_id/run_attempt suffix makes each job claim its own
-// ephemeral runner instance. Used by the deploy build job, which needs more memory than MicroVM offers.
+// ephemeral runner instance. Used by the release build job, which runs from main only and builds faster on this
+// larger machine.
 const CODEBUILD_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}';
 
@@ -52,12 +53,6 @@ const INSTALL_CHROMIUM_STEP: github.workflows.JobStep = {
     'npx playwright install chromium',
     'echo "CHROME_PATH=$(node -p "require(\'@playwright/test\').chromium.executablePath()")" >> "$GITHUB_ENV"',
   ].join('\n'),
-};
-
-// Temporary, for the MicroVM experiment: prints the runner's CPUs, memory and disk.
-const RUNNER_SIZE_STEP: github.workflows.JobStep = {
-  name: 'Runner size (experiment)',
-  run: 'nproc; free -m; df -h . "${TMPDIR:-/tmp}"; ulimit -a',
 };
 
 // The Node.js floor in package.json `engines`, set by the dependency with the highest Node.js and npm requirement.
@@ -467,7 +462,6 @@ docsE2eWorkflow.addJob('e2e', {
       run: 'npm ci',
     },
     INSTALL_CHROMIUM_STEP,
-    RUNNER_SIZE_STEP,
     {
       name: 'Run browser e2e suite',
       run: 'npx projen docs:e2e',
@@ -752,17 +746,9 @@ const addDocsBuildJob = (
       name: 'Install dependencies',
       run: 'npm ci',
     },
-    ...(runner === CODEBUILD_MICROVM_RUNNER ? [RUNNER_SIZE_STEP] : []),
     {
       name: 'Build docs',
-      // Temporary, for the MicroVM experiment: log memory use.
-      run: runner === CODEBUILD_MICROVM_RUNNER
-        ? [
-          '(while sleep 30; do echo "mem_used_mb=$(free -m | awk \'/Mem:/{print $3}\')"; done) &',
-          'trap "kill $!" EXIT',
-          'npx projen docs:build:ci',
-        ].join('\n')
-        : 'npx projen docs:build:ci',
+      run: 'npx projen docs:build:ci',
       env: {
         DOCS_BASE: SITE_BASE,
         ...buildEnv,
@@ -787,7 +773,7 @@ const addDocsBuildJob = (
   ],
 });
 // The PR build runs on MicroVM, which tops out at 32 GiB, so it builds the same shards with the same heap but
-// fewer at once. The release build stays on EC2.
+// four at once; that peaks near 30 GB. The release build stays on EC2.
 addDocsBuildJob(docsBuildWorkflow, CODEBUILD_MICROVM_RUNNER, { DOCS_BUILD_CONCURRENCY: '4' });
 addDocsBuildJob(combined, CODEBUILD_RUNNER);
 

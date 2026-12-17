@@ -24,24 +24,25 @@ the documented runner label overrides cover EC2 and Lambda compute only
 ([label overrides](https://docs.aws.amazon.com/codebuild/latest/userguide/sample-github-action-runners-update-labels.html)).
 The job label is a constant in `.projenrc.ts`, `CODEBUILD_MICROVM_RUNNER`, with no overrides.
 
-Every CI job runs on the MicroVM runner except the ones listed below. projen's own workflows (build,
-self-mutation, release, dependency upgrades, pull request lint, auto-approve, auto-queue) and the S3 publish job
-take it from `githubOptions.workflowRunsOn`. The jobs `.projenrc.ts` defines name it in `runsOn`, and jobs whose
-project type pins a runner get it by override. Two jobs need more than the small ones:
+Every CI job runs on the MicroVM runner except the release site build (`build-docs` in `deploy-and-release`),
+which stays on EC2: it runs from `main` only, and it builds faster on the larger machine. projen's own workflows
+(build, self-mutation, release, dependency upgrades, pull request lint, auto-approve, auto-queue) and the S3 publish
+job take it from `githubOptions.workflowRunsOn`. The jobs `.projenrc.ts` defines name it in `runsOn`, and jobs whose
+project type pins a runner get it by override. Two kinds of job need more than the small ones:
 
 - **The browser gates** (`docs-e2e`, `docs-a11y`, `docs-lighthouse`) run Playwright's Chromium. Playwright's
   `--with-deps` installs Chromium's system libraries with apt, and the MicroVM images run Amazon Linux, so one shared
   step in `.projenrc.ts` installs them with dnf, then installs Chromium without `--with-deps`. Lighthouse runs the
   same Chromium through `CHROME_PATH`.
 - **The pull request site build** (`build-docs` in `docs-build`) builds the same shards with the same heap as the
-  release build, but runs fewer at once so their peak memory fits the runner. The release build (`build-docs` in
-  `deploy-and-release`) stays on EC2: it runs from `main` only, and it builds faster on the larger machine.
+  release build, but runs fewer at once so their peak memory fits the runner.
 
 A job fits when it has no x86-only binary or action, no `container:` or `services:` block, and its memory stays
 within the runner's size. Jobs that need Docker stay where they are until the project enables privileged mode. A
 tool the MicroVM image lacks is no reason to keep a job off it: the job installs the tool in a step, pinned to a
 version and verified against the release's published checksum. The GitHub CLI is installed this way, by one shared
-step in `.projenrc.ts`, in every job that calls `gh`. Only a tool that cannot be installed in a step keeps a job off
+step in `.projenrc.ts`, in every job that calls `gh`. System libraries from the image's own Amazon Linux
+repositories are the exception: dnf installs them unpinned and checks their signatures. Only a tool that cannot be installed in a step keeps a job off
 MicroVM.
 
 Jobs whose only triggers run the workflow from `main` (`pull_request_target`, `workflow_run`, `schedule`, `push`,
@@ -81,5 +82,9 @@ The MicroVM project follows the trust model of the EC2 runner project
   one more pin to bump.
 - The MicroVM project has no VPC, no local cache and no privileged mode unless a job needs Docker. Its webhook is
   `WORKFLOW_JOB_QUEUED`, like the EC2 project's.
+- The pull request site build takes longer than the release build and runs on ARM, while the release build runs on
+  x86. It proves the site builds; it does not prove the release build fits EC2's memory or that an x86-only failure
+  is absent.
+- Lighthouse audits with Playwright's Chromium, so its browser version moves with the Playwright pin.
 - Jobs on a label whose project does not exist stay queued with no runner. Pointing the constant at another runner
   label moves every small job at once.

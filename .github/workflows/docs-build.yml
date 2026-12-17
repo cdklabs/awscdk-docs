@@ -23,18 +23,12 @@ jobs:
       - name: Install dependencies
         id: install_dependencies
         run: npm ci
-      - name: Runner size (experiment)
-        id: runner_size_experiment
-        run: nproc; free -m; df -h . "${TMPDIR:-/tmp}"; ulimit -a
       - name: Build docs
         id: build_docs
         env:
           DOCS_BASE: /cdk/api/
           DOCS_BUILD_CONCURRENCY: "4"
-        run: |-
-          (while sleep 30; do echo "mem_used_mb=$(free -m | awk '/Mem:/{print $3}')"; done) &
-          trap "kill $!" EXIT
-          npx projen docs:build:ci
+        run: npx projen docs:build:ci
       - name: Package docs site for S3 publishing
         id: package_docs_site_for_s3_publishing
         run: bash scripts/package-site.sh docs/.vitepress/dist cdk-docs-site.zip
