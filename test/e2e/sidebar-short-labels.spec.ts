@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { TOPIC_PAGE } from './fixture.js';
+import { TOPIC_PAGE, showEveryRow } from './fixture.js';
 
 // Short nav labels for nested types: a nested type name like
 // `CfnTopic.SubscriptionProperty` DISPLAYS only its last FQN segment in
@@ -8,6 +8,8 @@ import { TOPIC_PAGE } from './fixture.js';
 // the unchanged canonical URL and the in-sidebar filter still matches
 // the full owner-qualified name.
 test.describe('sidebar short type labels', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   async function openSidebar(page: Page) {
     await page.goto(TOPIC_PAGE);
     await expect(page.locator('.api-sidebar-nav')).toBeVisible();

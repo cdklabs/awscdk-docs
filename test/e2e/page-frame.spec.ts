@@ -16,7 +16,6 @@ import { STABILITY_ROUTE } from '../../src/site-routes.js';
 // most 784px. The values are the ones of a type page. These tests open one page of each kind and compare the
 // parts, so a page type added later that misses a part fails here.
 const STABILITY_PAGE = pageHref(STABILITY_ROUTE);
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 
 interface Kind {
@@ -43,7 +42,6 @@ const KINDS: readonly Kind[] = [
 
 async function open(page: Page, path: string, width = 1280) {
   await page.setViewportSize({ width, height: 900 });
-  await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
   await page.goto(path);
   // The controls are server-rendered, so a click before hydration hits no handler. Copy Markdown sets `data-ready` in
   // onMounted, which marks the page as hydrated.
@@ -252,11 +250,8 @@ test.describe('search and a starred page outside the API reference', () => {
 test.describe('starring a page outside the API reference', () => {
   const openFavorites = async (page: Page) => {
     await page.addInitScript(
-      ([preview, view, previewKey, viewKey]) => {
-        window.localStorage.setItem(previewKey, preview);
-        window.localStorage.setItem(viewKey, view);
-      },
-      ['on', 'favorites', PREVIEW_KEY, VIEW_KEY],
+      ([view, viewKey]) => window.localStorage.setItem(viewKey, view),
+      ['favorites', VIEW_KEY],
     );
     await page.goto(QUEUE_PAGE);
     await expect(page.locator('.favorites-static-heading')).toBeVisible();

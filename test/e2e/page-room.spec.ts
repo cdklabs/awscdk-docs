@@ -8,7 +8,6 @@ import { TOPIC_PAGE, VERSIONS_PAGE } from './fixture.js';
  * Each case opens a page at the room's width with no push, then the same page in the wider window with the push, and
  * compares the boxes relative to the page's left edge.
  */
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
 
 /** x relative to the page's left edge, width and horizontal padding of each part; "none" when not shown. */
@@ -102,10 +101,10 @@ test.describe('page layout under a page push', () => {
   }
 
   for (const [name, storage] of [
-    ['on', { [PREVIEW_KEY]: 'on' }],
-    ['on and collapsed', { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' }],
+    ['open', {}],
+    ['collapsed', { [COLLAPSED_KEY]: 'on' }],
   ] as const) {
-    test(`with the Explorer preview ${name}, a 550px push at 1580px gives the 1030px layout`, async ({ page }) => {
+    test(`with the Explorer ${name}, a 550px push at 1580px gives the 1030px layout`, async ({ page }) => {
       await expectRoomLayout(page, 1580, 550, { storage });
     });
   }

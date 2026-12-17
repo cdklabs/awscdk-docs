@@ -13,19 +13,16 @@ import ApiSidebar from "./ApiSidebar.vue";
 import { initCodeTheme } from "./code-theme";
 import CopyMarkdown from "./CopyMarkdown.vue";
 import { applyFoldoutsAfterNavigation, initDensity } from "./density";
-import ExplorerPreviewPicker from "./ExplorerPreviewPicker.vue";
 import ExplorerRail from "./ExplorerRail.vue";
 import ExplorerViewName from "./ExplorerViewName.vue";
-import { initExplorerPreview } from "./explorer-preview";
+import { initExplorer } from "./explorer";
 import { installFavoritesSearchBoost } from "./favorites-client";
 import FavoriteStar from "./FavoriteStar.vue";
 import FocusModeSwitch from "./FocusModeSwitch.vue";
 import LanguageTabs from "./LanguageTabs.vue";
 import LanguageToggle from "./LanguageToggle.vue";
 import { installMemberFlash } from "./member-flash";
-import JumpToCurrent from "./JumpToCurrent.vue";
 import NavFilter from "./NavFilter.vue";
-import NavStylePicker from "./NavStylePicker.vue";
 import NavSiteTitle from "./NavSiteTitle.vue";
 import NotFound from "./NotFound.vue";
 import PageFooterLinks from "./PageFooterLinks.vue";
@@ -51,7 +48,7 @@ import "./api-sidebar.css";
 import "./theme-picker.css";
 import "./code-theme.css";
 import "./nav-controls.css";
-import "./explorer-preview.css";
+import "./explorer.css";
 import "./filter-settings.css";
 import "./outline.css";
 import "./focus-mode.css";
@@ -78,15 +75,14 @@ const theme: Theme = {
       // it is a navigation aid for the API tree beside it. The view name, the filter and the
       // favorites list share one wrapper so the block can be made sticky together — see
       // `.sidebar-header` in api-sidebar.css.
-      // With the Explorer preview on, the view rail (position: fixed, so its place here sets only the tab order: views,
-      // Locate current page (not in Favorites or Related), the collapse toggle from 960px or Close Explorer below it,
-      // filter) heads the pinned block, then the view's name (below 960px); both render nothing while the preview
-      // is off.
+      // The Explorer's view rail (position: fixed, so its place here sets only the tab order: views, Locate current
+      // page (not in Favorites or Related), the collapse toggle from 960px or Close Explorer below it, filter) heads
+      // the pinned block, then the view's name (below 960px); both render nothing outside the API reference.
       "sidebar-nav-before": () => [
         h("div", { class: "sidebar-header" }, [
           h(ExplorerRail),
           h(ExplorerViewName),
-          h(NavFilter, null, { "status-actions": () => h(JumpToCurrent) }),
+          h(NavFilter),
           h(FavoritesList),
         ]),
       ],
@@ -96,7 +92,7 @@ const theme: Theme = {
       "doc-top": () => h(FocusModeSwitch, { placement: "strip" }),
       "aside-outline-before": () => h(FocusModeSwitch, { placement: "aside" }),
       "doc-after": () => h(PageFooterLinks),
-      // The generated Service -> Resource -> Kind tree, fetched once. Inert
+      // The Explorer's list views, built from the generated sidebar data fetched once. Inert
       // outside the /api/ section.
       "sidebar-nav-after": () => h(ApiSidebar),
       // NavSiteTitle draws the visible title and the one accessible name
@@ -108,14 +104,8 @@ const theme: Theme = {
       // aws-cdk-lib version badge sits just left of the gear.
       "nav-bar-content-after": () => [h(LanguageToggle), h(VersionBadge), h(SettingsMenu)],
       // Below 768px the Settings dropdown is hidden (nav-controls.css), so the
-      // hamburger screen carries its controls directly, navigation style and the
-      // Explorer preview switch included, with the preview on or off.
-      "nav-screen-content-after": () => [
-        h(LanguageToggle),
-        h(ThemePicker),
-        h(NavStylePicker),
-        h(ExplorerPreviewPicker),
-      ],
+      // hamburger screen carries its controls directly.
+      "nav-screen-content-after": () => [h(LanguageToggle), h(ThemePicker)],
       // Site-wide footer: community links + AWS legal line. In layout-bottom
       // because themeConfig.footer is hidden by the default theme on sidebar
       // pages (every /api/** page).
@@ -135,8 +125,8 @@ const theme: Theme = {
     // Re-apply a stored layout-density choice at client boot. No-op on the
     // server and at the default (Balanced) level, which carries no attribute.
     initDensity();
-    // Re-apply a stored Explorer preview choice at client boot. No-op on the server and while the preview is off.
-    initExplorerPreview();
+    // Re-apply the stored Explorer view and collapsed state at client boot. No-op on the server.
+    initExplorer();
     // Mark the member row a jump lands on. Same-page links arrive as `hashchange`;
     // the route hook below covers back/forward, cross-page links with a hash and,
     // in a build, the initial load.

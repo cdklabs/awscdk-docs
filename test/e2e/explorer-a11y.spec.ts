@@ -2,7 +2,6 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, FAILING_IMPACTS, QUEUE_PAGE } from './fixture.js';
 
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FILTER_SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
 // The props of an L1 with no L2: its two related rows are that L1, so the Show only L2s setting hides every row.
@@ -12,10 +11,10 @@ const FAVORITES = [
   { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
 ];
 
-// Axe over what the Explorer preview adds, with the preview on: the rail, the gear's Settings panel, the Favorites
+// Axe over the Explorer: the rail, the gear's Settings panel, the Favorites
 // view, the phone drawer with its rail, and dark mode. Scoped to the top bar and the sidebar without its tree,
 // so the audit stays quick and never meets the vendored code-token colors. The Pagefind search button is left out:
-// below 768px it has no accessible name with the preview off too, and it is not part of this feature.
+// below 768px it has no accessible name, and it is not part of this feature.
 async function audit(page: Page, label: string, withTree = false, alsoInclude: readonly string[] = []): Promise<void> {
   let builder = new AxeBuilder({ page })
     .options({ rules: { 'label-content-name-mismatch': { enabled: true } } })
@@ -42,7 +41,7 @@ async function open(page: Page, stored: Record<string, string>, path = QUEUE_PAG
       for (const [key, value] of Object.entries(entries as Record<string, string>)) window.localStorage.setItem(key, value);
       window.localStorage.setItem('cdk-docs:favourites', JSON.stringify(favorites));
     },
-    [{ [PREVIEW_KEY]: 'on', ...stored }, FAVORITES] as const,
+    [stored, FAVORITES] as const,
   );
   await page.goto(path);
   const accept = page.getByRole('button', { name: 'Accept' });
@@ -220,7 +219,7 @@ async function showToast(page: Page): Promise<void> {
   await expect(section.locator('.favorites-toast')).toBeVisible();
 }
 
-test.describe('explorer preview accessibility audit (axe-core) @a11y', () => {
+test.describe('explorer accessibility audit (axe-core) @a11y', () => {
   // Each test sets up its own page and storage, so the file's tests spread over the workers.
   test.describe.configure({ mode: 'parallel', timeout: 300_000 });
 

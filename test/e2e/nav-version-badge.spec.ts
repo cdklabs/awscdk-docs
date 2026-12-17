@@ -31,8 +31,9 @@ test.describe('navbar version badge', () => {
     await expect(page).toHaveURL(/\/versions/);
   });
 
-  // From 960px up the badge matches the search trigger's 40px height. Layout can round to a fraction of a pixel.
-  for (const width of [960, 1280, 1440]) {
+  // From 1112px up, where the bar has room for it beside the Explorer's 368px title lane, the badge matches the search
+  // trigger's 40px height. Layout can round to a fraction of a pixel.
+  for (const width of [1112, 1280, 1440]) {
     test(`is 40px tall, level with the search trigger, at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(TOPIC_PAGE);

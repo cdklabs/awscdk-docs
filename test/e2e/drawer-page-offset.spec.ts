@@ -7,15 +7,12 @@ import { API_OVERVIEW, QUEUE_PAGE, SKILLS_PAGE, SQS_OVERVIEW_PAGE } from './fixt
  *
  * The push is a style sheet added after load, the way such an extension adds it.
  */
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
-
 const sidebar = (page: Page) => page.locator('.VPSidebar');
 const rail = (page: Page) => page.locator('.ExplorerRail');
 const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
 
 async function open(page: Page, width: number, path = QUEUE_PAGE) {
   await page.setViewportSize({ width, height: 800 });
-  await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
   await page.goto(path);
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
@@ -168,23 +165,7 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
     expect(edges.rail).toBe(edges.drawer);
   });
 
-  for (const [width, push] of [[375, 100], [768, 500]]) {
-    test(`with the preview off under a ${push}px push at ${width}px the drawer stays in the window`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 });
-      await page.goto(QUEUE_PAGE);
-      const accept = page.getByRole('button', { name: 'Accept' });
-      if (await accept.count()) await accept.first().click();
-      await page.addStyleTag({ content: `html { margin-left: ${push}px; }` });
-      await page.locator('.copy-markdown[data-ready]').waitFor();
-      await page.locator('.VPLocalNav button.menu').click();
-      await expect.poll(async () => (await boxOf(sidebar(page))).x).toBe(push);
-      const drawer = await boxOf(sidebar(page));
-      expect(drawer.x + drawer.width).toBeLessThanOrEqual(width - 64);
-      expect(drawer.width).toBe(Math.min(width - push - 64, 320));
-    });
-  }
-
-  test('with the preview on under a 400px push at 700px the drawer ends 64px from the right edge', async ({ page }) => {
+  test('under a 400px push at 700px the drawer ends 64px from the right edge', async ({ page }) => {
     await open(page, 700);
     await page.addStyleTag({ content: 'html { margin-left: 400px; }' });
     await openDrawer(page, 400);
@@ -209,16 +190,5 @@ test.describe('the Explorer drawer under a page push below 960px', () => {
     // The closed drawer stays hidden and its rail stays out of the tab order.
     await expect(sidebar(page)).toHaveCSS('opacity', '0');
     await expect(rail(page)).toHaveCSS('visibility', 'hidden');
-  });
-
-  test('with the preview off and no push at 375px the drawer is the window less 64px', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto(QUEUE_PAGE);
-    const accept = page.getByRole('button', { name: 'Accept' });
-    if (await accept.count()) await accept.first().click();
-    await page.locator('.copy-markdown[data-ready]').waitFor();
-    await page.locator('.VPLocalNav button.menu').click();
-    await expect.poll(async () => (await boxOf(sidebar(page))).x).toBe(0);
-    expect((await boxOf(sidebar(page))).width).toBe(311);
   });
 });

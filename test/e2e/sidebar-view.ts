@@ -36,20 +36,9 @@ export async function closedHeadings(page: Page): Promise<ClosedHeading[]> {
       const center = painted(button, box.top + box.height / 2, x);
       const any = center || painted(button, box.top + 1, x) || painted(button, box.bottom - 1, x);
       const view: 'seen' | 'hidden' | 'partly' = center ? 'seen' : any ? 'partly' : 'hidden';
-      return { text: button.querySelector('.api-sidebar-text')?.textContent ?? '', view };
+      // The name is the text before the comma that leads into the row's count.
+      const text = (button.querySelector('.api-sidebar-text')?.textContent ?? '').replace(/,$/, '');
+      return { text, view };
     });
   });
 }
-
-/** The sidebar's top-level entries (`API Reference`, packages, or the Framework/Services sections). */
-export const topLevel = (page: Page) => page.locator('.api-sidebar-nav > .api-sidebar-list > li');
-
-/** The top-level entry whose group button reads `name`. */
-export const topGroup = (page: Page, name: string) =>
-  topLevel(page).filter({ has: page.locator(`:scope > button.api-sidebar-group:has-text("${name}")`) }).first();
-
-/** The group button of the top-level entry named `name`. */
-export const topButton = (page: Page, name: string) => topGroup(page, name).locator(':scope > button.api-sidebar-group');
-
-/** The service style's top-level section titles (Framework, Services); none in the package style. */
-export const sectionTitles = (page: Page) => topLevel(page).locator(':scope > p.api-sidebar-section-title');

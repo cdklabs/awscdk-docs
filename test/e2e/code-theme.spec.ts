@@ -36,7 +36,7 @@ async function tokenPalette(span: Locator): Promise<{ light: string; dark: strin
 // panel stays open across clicks — only Escape, an outside click or the
 // trigger itself closes it — so one call per test is enough.
 async function openSettings(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.locator('#settings-menu-panel')).toBeVisible();
 }
 
@@ -162,7 +162,7 @@ test.describe('independent code-block theme', () => {
     await page.goto(TOPIC_PAGE);
     const search = page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait');
     const searchBox = await search.boundingBox();
-    const trigger = page.getByRole('button', { name: 'Settings' });
+    const trigger = page.getByRole('button', { name: 'Settings', exact: true });
     const box = await trigger.boundingBox();
     expect(box!.height).toBeCloseTo(searchBox!.height, 0);
     expect(
@@ -185,7 +185,7 @@ test.describe('independent code-block theme', () => {
   test('the Settings trigger and picker glyph masks are the lucide icons they name', async ({ page }) => {
     // The code glyph is hidden in this labeled panel, so it is checked for resolution only.
     await page.goto(TOPIC_PAGE);
-    expect(await glyphIcon(page.getByRole('button', { name: 'Settings' }).locator('.glyph'))).toBe('settings');
+    expect(await glyphIcon(page.getByRole('button', { name: 'Settings', exact: true }).locator('.glyph'))).toBe('settings');
     await openSettings(page);
     const panel = page.locator('#settings-menu-panel');
     for (const name of ['sun', 'monitor', 'moon', 'code', 'link']) {

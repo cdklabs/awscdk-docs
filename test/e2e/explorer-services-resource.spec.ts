@@ -20,7 +20,6 @@ import {
  * the constructs that represent it and its type kind groups, and every other construct under `Constructs`. The fixture
  * keeps the complete sidebar chunks, so any service lists its real rows; only SQS, SNS and Codestar have pages.
  */
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
 const HELPER_TYPES = JSON.stringify({ constructs: 'all', deprecated: false, experimental: true, helperTypes: true });
@@ -29,12 +28,11 @@ test.describe.configure({ mode: 'parallel' });
 
 async function open(page: Page, path = QUEUE_PAGE, settings?: string, viewport = { width: 1280, height: 900 }) {
   await page.addInitScript(
-    ([preview, view, key, value]) => {
-      window.localStorage.setItem(preview, 'on');
+    ([view, key, value]) => {
       window.localStorage.setItem(view, 'services');
       if (value) window.localStorage.setItem(key, value);
     },
-    [PREVIEW_KEY, VIEW_KEY, SETTINGS_KEY, settings ?? ''] as const,
+    [VIEW_KEY, SETTINGS_KEY, settings ?? ''] as const,
   );
   await page.setViewportSize(viewport);
   await page.goto(path);
@@ -447,7 +445,6 @@ for (const [density, indent] of [
 test('at the spacious density the Packages module names and the Framework fold row names are 15px', async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem('cdk-docs-density', 'spacious');
-    window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
   });
   for (const view of ['packages', 'framework'] as const) {
     await page.addInitScript((value) => window.localStorage.setItem('cdk-docs-explorer-view', value), view);

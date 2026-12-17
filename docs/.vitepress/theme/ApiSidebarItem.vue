@@ -85,18 +85,14 @@ const isGroup = computed(
     !!props.node.chunk ||
     (Array.isArray(props.node.items) && props.node.items.length > 0),
 );
-// The number at a row's right edge, in the Services, Framework and Packages
-// views only: a service's construct and type rows from the skeleton (which the
-// preview-off tree's service rows carry too, and do not show), a part's or kind group's
+// The number at a row's right edge: a service's construct and type rows from the skeleton, a part's or kind group's
 // row count, a module's type count, `Core`'s type rows, a package's or a package
 // module's construct and type rows. While filtering, a fold row's count is its
 // matching rows, so it follows the pruned items rather than the skeleton; in the
 // Packages view those are every listed row, an Overview and a `Type index` row
 // included, so the count equals what is listed under it.
 const count = computed(() => {
-  const listView =
-    ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value || ctx.relatedView.value;
-  if (!listView || props.node.count === undefined) return undefined;
+  if (props.node.count === undefined) return undefined;
   // A fold row of the Related view: the view counts its type rows itself, the matches while filtering.
   if (props.node.key !== undefined) return props.node.count;
   if (ctx.filtering.value && (props.node.packageHeading || props.node.packageModule)) {
@@ -278,9 +274,7 @@ const canonicalName = computed(() =>
 // The list views tag a row the filter settings concern: `Filtered out` on the current page's row they would hide,
 // else `Deprecated` or `Preview`. The tag is hidden from assistive tech and its word ends the accessible name.
 const rowTag = computed(() => {
-  const listView =
-    ctx.servicesView.value || ctx.frameworkView.value || ctx.packagesView.value || ctx.relatedView.value;
-  if (isGroup.value || !listView) return undefined;
+  if (isGroup.value) return undefined;
   if (props.node.filteredOut) return "Filtered out";
   if (props.node.stability === "deprecated") return "Deprecated";
   if (props.node.stability === "experimental") return "Preview";
@@ -439,7 +433,7 @@ const preloadable = computed(
     isGroup.value &&
     !open.value &&
     !props.node.packageModule &&
-    (isUnloadedChunk(props.node) || !!props.node.chunks?.length),
+    isUnloadedChunk(props.node),
 );
 watch(
   [headingEl, preloadable, key],

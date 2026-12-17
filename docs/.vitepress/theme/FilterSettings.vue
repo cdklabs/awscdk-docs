@@ -16,7 +16,7 @@ import {
   setFilterSettings,
 } from "./explorer-filter-settings";
 import { swallowEscapeRelease } from "./escape-release";
-import { explorerView } from "./explorer-preview";
+import { explorerView } from "./explorer";
 
 const CONSTRUCTS: readonly { value: ConstructsSetting; label: string; sub: string }[] = [
   { value: "all", label: "Show all", sub: "Every L1 and L2 construct" },

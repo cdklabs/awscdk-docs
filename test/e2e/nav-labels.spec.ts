@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiSidebarAssetPath, QUEUE_PAGE } from './fixture.js';
+import { apiSidebarAssetPath, QUEUE_PAGE, showEveryRow } from './fixture.js';
 
 // Language-aware sidebar labels. The e2e fixture is built with the
 // production docgen.config.json, which enables ts + python, so the
@@ -31,6 +31,7 @@ test.describe('sidebar labels on a multi-language build', () => {
   });
 
   test('a non-default active language relabels in place with intact links', async ({ page }) => {
+    await showEveryRow(page);
     // ?lang=python hydrates the shared language state to python on load.
     await page.goto(`${QUEUE_PAGE}?lang=python`);
     await expect(page.locator('.api-sidebar-nav')).toBeVisible();
@@ -43,13 +44,14 @@ test.describe('sidebar labels on a multi-language build', () => {
     await expect(active.locator('.api-sidebar-name')).toHaveText('Queue');
 
     // Sidebar navigation still works with canonical links: open the
-    // auto-expanded Queue resource's 'Others' group, scoped to its subtree
-    // (other branches carry their own hidden 'Others' groups).
+    // auto-expanded Queue resource's 'Structs' group, scoped to its subtree
+    // (other branches carry their own 'Structs' groups). A row's accessible
+    // name is its name followed by its count.
     const queue = page
       .locator('.api-sidebar li.api-sidebar-item')
-      .filter({ has: page.getByRole('button', { name: 'Queue', exact: true }) })
+      .filter({ has: page.getByRole('button', { name: /^Queue,/ }) })
       .first();
-    await queue.getByRole('button', { name: 'Others', exact: true }).first().click();
+    await queue.getByRole('button', { name: /^Structs,/ }).first().click();
     await queue
       .locator('a.api-sidebar-link')
       .filter({ hasText: /^QueueProps$/ })
@@ -58,29 +60,5 @@ test.describe('sidebar labels on a multi-language build', () => {
     // The URL stays on the canonical tree — python never rewrites the path.
     await expect(page).toHaveURL(/\/v2\/docs\/aws-cdk-lib\.aws_sqs\.QueueProps\.html/);
     await expect(page.locator('.api-sidebar a.api-sidebar-link.active')).toHaveText('QueueProps');
-  });
-});
-
-// The Framework top level is the curated allow list; promoted modules show friendly labels.
-test.describe('Framework section headings', () => {
-  test('reads the curated top level: aws-cdk-lib first, friendly labels, constructs last', async ({ page }) => {
-    await page.goto(QUEUE_PAGE);
-    await expect(page.locator('.api-sidebar-nav')).toBeVisible();
-
-    // The Framework structural header's own group headings, in tree order.
-    const framework = page
-      .locator('li.api-sidebar-section')
-      .filter({ hasText: 'Framework' })
-      .first();
-    const headings = await framework
-      .locator(':scope > ul.api-sidebar-list > li.api-sidebar-item > button.api-sidebar-group > .api-sidebar-text')
-      .allInnerTexts();
-    const labels = headings.map((t) => t.trim());
-
-    expect(labels).toEqual(['aws-cdk-lib', 'Custom Resources', 'Testing', 'Triggers', 'constructs']);
-    expect(labels).not.toContain('Core');
-    // Unlisted modules nest under aws-cdk-lib instead of crowding the top level.
-    expect(labels).not.toContain('aws-cdk-lib.pipelines');
-    expect(labels).not.toContain('aws-cdk-lib.cx_api');
   });
 });

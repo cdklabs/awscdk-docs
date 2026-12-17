@@ -39,7 +39,7 @@ const OPENED = '\u0001opened';
  * many matches) until the reader toggles it; then the set holds the key itself for a group they closed or the key
  * with `OPENED` for one they opened, so the choice survives edits to the query. The set is separate from the
  * reader's saved expansion state on purpose: it lives only while the filter is active (the sidebar empties it when
- * the filter ends or the navigation style switches) and is never written to storage, so clearing the filter
+ * the filter ends or the view switches) and is never written to storage, so clearing the filter
  * restores the exact pre-filter tree. Returns a new set so a Vue ref holding it sees the change.
  */
 export function toggleFilterCollapsed(collapsed: ReadonlySet<string>, key: string, startsClosed = false): Set<string> {

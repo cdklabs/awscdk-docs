@@ -6,19 +6,17 @@ import { relatedFileOf } from '../../src/related-rows.js';
  * Every group heading of the Explorer lists folds like the fold rows next to it: a part (`Resources`, `Types`), a
  * library heading of Framework and a package heading of Packages. Headings start open, and a fold is remembered.
  */
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 
 async function open(page: Page, view: string, viewport = { width: 1280, height: 900 }) {
   await page.addInitScript(
-    ([preview, viewKey, name]) => {
+    ([viewKey, name]) => {
       // Seed only on the first load, so a reload keeps what the page stored.
       if (window.sessionStorage.getItem('seeded')) return;
       window.sessionStorage.setItem('seeded', '1');
-      window.localStorage.setItem(preview, 'on');
       window.localStorage.setItem(viewKey, name);
     },
-    [PREVIEW_KEY, VIEW_KEY, view] as const,
+    [VIEW_KEY, view] as const,
   );
   await page.setViewportSize(viewport);
   await page.goto(QUEUE_PAGE);

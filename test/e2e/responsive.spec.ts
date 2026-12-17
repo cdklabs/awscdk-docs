@@ -37,7 +37,7 @@ test.describe('mobile viewport: drawer and tap targets', () => {
     expect(tap).toBeGreaterThanOrEqual(MIN_TAP);
   });
 
-  test('the sidebar drawer opens, closes, and its rows are 44px tall', async ({ page }) => {
+  test('the sidebar drawer opens, closes, and its rows are 32px tall', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
 
     const sidebar = page.locator('aside.VPSidebar');
@@ -52,12 +52,13 @@ test.describe('mobile viewport: drawer and tap targets', () => {
     await expect(sidebar).toHaveClass(/\bopen\b/);
 
     // Height only: the row's width is the drawer's, so a width assertion here
-    // could never fail.
+    // could never fail. Explorer rows are 32px, the phone standard: rows touch,
+    // so the row is the whole touch area.
     const row = sidebar.locator('.api-sidebar-group, .api-sidebar-link').first();
     await expect(row).toBeVisible();
     const rowBox = await row.boundingBox();
     expect(rowBox).not.toBeNull();
-    expect(rowBox!.height).toBeGreaterThanOrEqual(MIN_TAP);
+    expect(rowBox!.height).toBeGreaterThanOrEqual(32);
 
     await page.keyboard.press('Escape');
     await expect(sidebar).not.toHaveClass(/\bopen\b/);

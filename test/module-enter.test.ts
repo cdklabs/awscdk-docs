@@ -1,5 +1,5 @@
 import type { ApiSidebarNode } from '../docs/.vitepress/theme/api-sidebar';
-import { moduleEnterTarget, moduleStems } from '../docs/.vitepress/theme/module-enter';
+import { decodePackageModules, moduleEnterTarget, moduleStems } from '../docs/.vitepress/theme/module-enter';
 
 // Page-id stems as the served skeleton lists them (`src/docgen/links.ts`: `/` in a package name flattened to `_`).
 const STEMS = [
@@ -82,5 +82,40 @@ describe("Enter opens a module's Overview", () => {
     ];
     // A root's own `modules` and a `modules` list below a section have no Overview flag in the skeleton data.
     expect(moduleStems(nodes)).toEqual(['aws-cdk-lib.aws_s3', 'aws-cdk-lib.interfaces.aws_s3', 'aws-cdk-lib']);
+  });
+});
+
+describe('the skeleton\'s package-module data', () => {
+  const skeleton = (...entries: ReadonlyArray<readonly [string, string]>): ApiSidebarNode[] => [{
+    text: 'Services',
+    items: entries.map(([stem, chunk]) => ({ text: stem, modules: [stem], chunk })),
+  }];
+
+  test('decodes compact module rows from the existing skeleton', () => {
+    expect(decodePackageModules([
+      '678',
+      ['@aws-cdk/aws-only-alpha'],
+    ], skeleton(
+      ['aws-cdk-lib.aws_s3', 's3.js'],
+      ['@aws-cdk_aws-only-alpha', 'only.js'],
+      ['aws-cdk-lib.unlisted', 'unlisted.js'],
+    ), '/v2/')).toEqual([
+      {
+        fqn: 'aws-cdk-lib.aws_s3',
+        assembly: 'aws-cdk-lib',
+        service: true,
+        cloudFormationOnly: false,
+        overview: '/v2/docs/aws-cdk-lib.aws_s3-readme',
+        sectionStems: ['aws-cdk-lib.aws_s3'],
+      },
+      {
+        fqn: '@aws-cdk/aws-only-alpha',
+        assembly: '@aws-cdk/aws-only-alpha',
+        service: true,
+        cloudFormationOnly: true,
+        overview: '/v2/docs/@aws-cdk_aws-only-alpha-readme',
+        sectionStems: ['@aws-cdk_aws-only-alpha'],
+      },
+    ]);
   });
 });

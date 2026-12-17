@@ -45,13 +45,35 @@ test.describe('pre-paint head scripts', () => {
     });
   }
 
+  test('with nothing stored the Explorer shows Services, and no attribute of the old switch is set', async ({ page }) => {
+    await openWithoutBundles(page, {});
+    const html = page.locator('html');
+    await expect(html).toHaveAttribute('data-explorer-view', 'services');
+    await expect(html).not.toHaveAttribute('data-explorer-collapsed');
+    await expect(html).not.toHaveAttribute('data-explorer-preview');
+  });
+
+  test('a stored package grouping of the old sidebar selects Packages and its keys are removed', async ({ page }) => {
+    await openWithoutBundles(page, {
+      'cdk-docs-nav-style': 'package',
+      'cdk-docs-explorer-collapsed': 'on',
+      'cdk-docs:sidebar-expanded:v1:package': '[]',
+    });
+    const html = page.locator('html');
+    await expect(html).toHaveAttribute('data-explorer-view', 'packages');
+    await expect(html).not.toHaveAttribute('data-explorer-collapsed');
+    await expect(html).not.toHaveAttribute('data-explorer-preview');
+    const stored = await page.evaluate(() => ({ ...localStorage }));
+    expect(stored).toEqual({ 'cdk-docs-explorer-view': 'packages' });
+  });
+
   test('a stored collapsed Explorer list sets data-explorer-collapsed', async ({ page }) => {
     await openWithoutBundles(page, {
       'cdk-docs-explorer-preview': 'on',
       'cdk-docs-explorer-view': 'packages',
       'cdk-docs-explorer-collapsed': 'on',
     });
-    await expect(page.locator('html')).toHaveAttribute('data-explorer-preview', 'on');
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-preview');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'packages');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
   });
@@ -60,7 +82,6 @@ test.describe('pre-paint head scripts', () => {
     await openWithoutBundles(page, {
       'cdk-docs-code-theme': 'sepia',
       'cdk-docs-density': 'cozy',
-      'cdk-docs-explorer-preview': 'on',
       'cdk-docs-explorer-view': 'api',
       'cdk-docs-explorer-collapsed': 'true',
     });

@@ -1,11 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { QUEUE_PAGE } from './fixture.js';
 
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const height = async (locator: Locator) => (await locator.first().boundingBox())!.height;
 
-async function open(page: Page, width: number, preview: 'on' | 'off' = 'on') {
-  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [PREVIEW_KEY, preview] as const);
+async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: 760 });
   await page.goto(QUEUE_PAGE);
   await page.locator('.copy-markdown[data-ready]').waitFor();
@@ -60,16 +58,6 @@ test.describe('phone tap height', () => {
     expect(settingsArea).toBeGreaterThanOrEqual(44);
   });
 
-  test('drawer rows keep 44px with the Explorer preview off at 375px', async ({ page }) => {
-    await open(page, 375, 'off');
-    await page.locator('.VPLocalNav .menu').click();
-    const rows = page.locator('.VPSidebar :is(.api-sidebar-link, .api-sidebar-group):visible');
-    await expect(rows.first()).toBeVisible();
-    const heights = await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-    expect(heights.length).toBeGreaterThan(0);
-    for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
-  });
-
   for (const width of [375, 768, 959]) {
     test(`the bars are 52px, 49px and 32px high at ${width}px`, async ({ page }) => {
       await open(page, width);
@@ -117,7 +105,7 @@ test.describe('phone tap height', () => {
     });
   }
 
-  test('menu rows are 40px and the pickers are 32px high at 375px', async ({ page }) => {
+  test('menu rows are 40px and the theme picker is 32px high at 375px', async ({ page }) => {
     await open(page, 375);
     await page.locator('.VPNavBarHamburger').click();
     await expect(page.locator('.VPNavScreen')).toBeVisible();
@@ -129,8 +117,6 @@ test.describe('phone tap height', () => {
     const language = page.locator('.VPNavScreen .language-option');
     await expect(language.first()).toBeVisible();
     expect(await height(language)).toBe(40);
-    for (const picker of ['.theme-picker-option', '.nav-style-option', '.explorer-preview-option']) {
-      expect(await height(page.locator(`.VPNavScreen ${picker}`)), picker).toBe(32);
-    }
+    expect(await height(page.locator('.VPNavScreen .theme-picker-option'))).toBe(32);
   });
 });

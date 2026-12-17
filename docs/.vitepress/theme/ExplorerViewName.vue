@@ -7,7 +7,7 @@
 import { useRoute } from "vitepress";
 import { computed, onMounted, ref } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
-import { DEFAULT_EXPLORER_VIEW, EXPLORER_VIEWS, explorerPreview, explorerView } from "./explorer-preview";
+import { DEFAULT_EXPLORER_VIEW, EXPLORER_VIEWS, explorerView } from "./explorer";
 
 // An unknown view reads as the default one, which is what the sidebar shows for it.
 const label = computed(
@@ -23,7 +23,6 @@ const mounted = ref(false);
 const enabled = computed(
   () =>
     mounted.value &&
-    explorerPreview.value === "on" &&
     explorerView.value !== "favorites" &&
     route.path.includes(API_ROOT),
 );

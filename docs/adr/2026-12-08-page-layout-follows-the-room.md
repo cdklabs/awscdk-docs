@@ -42,7 +42,7 @@ window instead of narrower, so the room cannot be read from the page at all.
   24px none of the blocks match and the window's media queries alone place the page, as before.
 - **Leave the Explorer preview's rules alone.** With the preview on, the sidebar, content and footer rules in
   `explorer-preview.css` do not depend on the window width, so they are not mirrored; the mirrored sidebar, content
-  and footer rules apply to `html:not([data-explorer-preview="on"])` only.
+  and footer rules apply to `html:not([data-explorer-preview="on"])` only. *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): with no preview-off sidebar, the mirrored sidebar, content and footer rules and the `--room-max` and `--room-gutter` variables they read are removed; the room still restates the "On this page" bar's offset below 1440px.*
 - **Let the body fill the space a push leaves.** `body { width: auto }` replaces VitePress's `width: 100%`. With no push
   the two give the same width; under a body margin or padding push the body, and so `.Layout`, takes the space left.
 - Selectors start with `.Layout` and carry at least one class more than the scoped VitePress rule they undo (a
@@ -64,7 +64,7 @@ window instead of narrower, so the room cannot be read from the page at all.
 - With no push the page keeps its media-query layout; `test/e2e/page-room.spec.ts` checks at 375, 1000, 1280, 1500
   and 2200px that turning the container off and restoring `body { width: 100% }` changes no box, and at 375px that
   the sidebar drawer and nav screen open on the window after a 900px scroll.
-- With the Explorer preview off, under a push of `html` margin, `body` margin, `body` padding, or `html` width with
+- *Superseded for the preview-off sidebar — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): every reader has the Explorer, open or collapsed.* With the Explorer preview off, under a push of `html` margin, `body` margin, `body` padding, or `html` width with
   margin, the type page and the versions page (which has no sidebar) lay out as a real window as wide as the room, and so does the type
   page at 1580/550 with the preview on, and on and collapsed: the sidebar, content, text column, outline, "On this
   page" bar and footer boxes are equal relative to the page's left edge. After scrolling 900px the top bar, sidebar

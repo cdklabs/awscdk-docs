@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { CFN_QUEUE_PAGE, IQUEUE_PAGE, QUEUE_PAGE, SQS_OVERVIEW_PAGE, relatedPage } from './fixture.js';
 import { relatedFileOf, type RelatedPage, type RelatedRow } from '../../src/related-rows.js';
 
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
 const EXPANDED_KEY = 'cdk-docs:sidebar-expanded:v1';
@@ -27,15 +26,14 @@ async function routeSharedName(page: Page) {
   }));
 }
 
-// Opens a page with the preview on and the Related view selected, as a reader who picked it earlier.
+// Opens a page with the Related view selected, as a reader who picked it earlier.
 async function open(page: Page, path = QUEUE_PAGE, settings?: Record<string, unknown>) {
   await page.addInitScript(
-    ([previewKey, viewKey, settingsKey, stored]) => {
-      window.localStorage.setItem(previewKey!, 'on');
+    ([viewKey, settingsKey, stored]) => {
       if (!window.localStorage.getItem(viewKey!)) window.localStorage.setItem(viewKey!, 'related');
       if (stored && !window.localStorage.getItem(settingsKey!)) window.localStorage.setItem(settingsKey!, stored);
     },
-    [PREVIEW_KEY, VIEW_KEY, SETTINGS_KEY, settings ? JSON.stringify(settings) : ''],
+    [VIEW_KEY, SETTINGS_KEY, settings ? JSON.stringify(settings) : ''],
   );
   await page.goto(path);
   const accept = page.getByRole('button', { name: 'Accept' });
@@ -488,10 +486,7 @@ test.describe('explorer related view from 960px', () => {
     page.on('request', (request) => {
       if (request.url().includes('/api-sidebar/related/')) fetched.push(request.url());
     });
-    await page.addInitScript(([key, view]) => {
-      window.localStorage.setItem(key!, 'on');
-      window.localStorage.setItem(view!, 'services');
-    }, [PREVIEW_KEY, VIEW_KEY]);
+    await page.addInitScript((view) => window.localStorage.setItem(view, 'services'), VIEW_KEY);
     await page.goto(QUEUE_PAGE);
     await expect(page.getByRole('navigation', { name: 'Services', exact: true })).toBeVisible();
     await page.goto(IQUEUE_PAGE);

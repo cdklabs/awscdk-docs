@@ -75,7 +75,6 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
     test(`the Framework view meets the 24px floor at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.addInitScript(() => {
-        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
         window.localStorage.setItem('cdk-docs-explorer-view', 'framework');
       });
       await page.route(/\/api-sidebar\/chunks\/(constructs|aws-cdk-lib\.triggers)\./, (route) => route.abort());
@@ -129,7 +128,6 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
     test(`the Filter settings and the filter results meet the 24px floor at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.addInitScript(() => {
-        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
         window.localStorage.setItem('cdk-docs-explorer-view', 'services');
       });
       await page.goto(TOPIC_PAGE);
@@ -189,13 +187,13 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
   }
 
   // The mobile hamburger menu exists only while it is open below 768px, so the page scans above never measure its
-  // language, theme and navigation rows. Open it at a phone width, then scan only the menu.
+  // language and theme rows. Open it at a phone width, then scan only the menu.
   test('the open mobile menu meets the 24px floor at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(TOPIC_PAGE);
     await expect(page.locator('.VPNav')).toBeVisible();
     await page.locator('.VPNavBarHamburger').click();
-    await expect(page.locator('.VPNavScreen .NavStylePicker')).toBeVisible();
+    await expect(page.locator('.VPNavScreen .ThemePicker')).toBeVisible();
     // The menu fades in; scan it once the transition has finished, not at partial opacity.
     await expect.poll(() => page.locator('.VPNavScreen').evaluate((el) => el.getAnimations({ subtree: true }).length === 0 && getComputedStyle(el).opacity === '1')).toBe(true);
 
@@ -246,7 +244,6 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
   for (const width of [1280, 375]) {
     test(`the Favorites view meets the 24px floor at ${width}px`, async ({ page }) => {
       await page.addInitScript(() => {
-        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
         window.localStorage.setItem('cdk-docs-explorer-view', 'favorites');
         window.localStorage.setItem(
           'cdk-docs:favourites',
@@ -338,16 +335,18 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
     await expect(page.locator('.VPNav')).toBeVisible();
     await expect(page.locator('.api-sidebar .api-sidebar-nav')).toBeVisible();
 
-    const headerHeight = () =>
-      page.evaluate(() => document.querySelector('.VPSidebar .sidebar-header')!.getBoundingClientRect().height);
-    const emptyHeight = await headerHeight();
+    const statusRowHeight = () =>
+      page.evaluate(() => document.querySelector('.VPSidebar .nav-filter-status')!.getBoundingClientRect().height);
+    const emptyHeight = await statusRowHeight();
 
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('Queue');
     await expect(page.locator('.nav-filter-hint').getByRole('button')).toBeVisible();
 
-    // The status row is reserved at 24px, so showing the hint must not grow the pinned header (a taller header
-    // would cover the tree targets under it).
-    expect(await headerHeight()).toBe(emptyHeight);
+    // The hint's status row is reserved at 24px, so showing the hint must not grow the pinned header (a taller
+    // header would cover the tree targets under it). The filter's result line above it is a row of its own, which
+    // shows whenever a query is active.
+    expect(emptyHeight).toBe(24);
+    expect(await statusRowHeight()).toBe(emptyHeight);
 
     // Scoped to the hint. With a query active the tree pins group headings under the header, and a tree link scrolled
     // under them is reported as obscured. The height check above shows the hint does not cause that.
@@ -383,7 +382,6 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
 
     test('the tools line and Reorder mode meet the 24px floor here too', async ({ page }) => {
       await page.addInitScript(() => {
-        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
         window.localStorage.setItem('cdk-docs-explorer-view', 'favorites');
         window.localStorage.setItem(
           'cdk-docs:favourites',

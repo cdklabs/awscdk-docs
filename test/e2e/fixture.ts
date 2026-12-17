@@ -192,3 +192,16 @@ export async function glyphIcon(glyph: Locator): Promise<string | undefined> {
 export function refuseCombinedChunks(page: Page): Promise<void> {
   return page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) => route.abort());
 }
+
+/**
+ * Filter settings that show every row, for specs about how the Explorer lists and renders its rows rather than what
+ * the settings hide (test/e2e/explorer-filter.spec.ts checks the defaults).
+ */
+export function showEveryRow(page: Page): Promise<void> {
+  return page.addInitScript(() => {
+    window.localStorage.setItem(
+      'cdk-docs-explorer-filter-settings',
+      JSON.stringify({ constructs: 'all', deprecated: true, experimental: true, helperTypes: true }),
+    );
+  });
+}

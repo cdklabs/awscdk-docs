@@ -8,12 +8,15 @@ import { QUEUE_GRANTS_PAGE } from './fixture.js';
 // zero-width `::before`, so the geometry is read from that pseudo-element's
 // computed box and background, then compared with the real carets.
 //
-// The fixture entry `QueueGrants` sits at Services > SQS > Queue > Facades in
-// the service style.
+// The fixture entry `QueueGrants` sits at SQS > Resources > Queue > Facades in the
+// Explorer's Services view, with Filter settings that show every row.
 test.describe('sidebar nesting guide lines', () => {
   async function open(page: Page) {
     await page.addInitScript(() => {
-      window.localStorage.setItem('cdk-docs-nav-style', 'service');
+      window.localStorage.setItem(
+        'cdk-docs-explorer-filter-settings',
+        JSON.stringify({ constructs: 'all', deprecated: true, experimental: true, helperTypes: true }),
+      );
       window.localStorage.setItem('cdk-docs-consent', 'declined');
     });
     await page.goto(QUEUE_GRANTS_PAGE);
@@ -71,11 +74,16 @@ test.describe('sidebar nesting guide lines', () => {
         for (let li = el.parentElement!.parentElement?.closest<HTMLElement>('.api-sidebar-item');
           li;
           li = li.parentElement?.closest<HTMLElement>('.api-sidebar-item') ?? null) {
-          const caret = li.querySelector<HTMLElement>(':scope > .api-sidebar-group > .api-sidebar-caret');
+          // A group row's caret, or a part heading's: a part folds as a group does and draws its own guide.
+          const caret = li.querySelector<HTMLElement>(
+            ':scope > .api-sidebar-group > .api-sidebar-caret, :scope > .api-sidebar-part-title .api-sidebar-caret',
+          );
           if (!caret) continue;
+          const label = li.querySelector(':scope > .api-sidebar-group > .api-sidebar-text, :scope > .api-sidebar-part-title');
           const box = caret.getBoundingClientRect();
           ancestors.push({
-            name: li.querySelector(':scope > .api-sidebar-group > .api-sidebar-text')!.textContent!.trim(),
+            // A group's count is read with its name after a comma; the name is the part before it.
+            name: label!.textContent!.trim().replace(/,.*$/, ''),
             caretCenter: box.left + box.width / 2,
             activeParent: li.hasAttribute('data-active-parent'),
           });
@@ -91,7 +99,7 @@ test.describe('sidebar nesting guide lines', () => {
     await open(page);
     const { rows } = await measure(page);
     const grants = rows.find((row) => row.name === 'QueueGrants');
-    expect(grants?.ancestors.map((a) => a.name)).toEqual(['Facades', 'Queue', 'SQS']);
+    expect(grants?.ancestors.map((a) => a.name)).toEqual(['Facades', 'Queue', 'Resources', 'SQS']);
 
     for (const row of rows) {
       // One guide per open group above the row, and no other.

@@ -1,11 +1,9 @@
 import {
   activeAncestorKeys,
   chunkForPath,
-  filterSidebarTree,
   groupKey,
   headingFoldKey,
   isUnloadedChunk,
-  namesModule,
   packageDisplayId,
   packagesViewTree,
   retainedGroupKeys,
@@ -165,29 +163,6 @@ describe('moduleOf and moduleRowCounts', () => {
   });
 });
 
-describe('namesModule', () => {
-  test('a module is named by its id, the service module it belongs to, and that service without aws_', () => {
-    for (const id of ['aws_s3', 'interfaces.aws_s3', 'aws_s3.mixins', 'aws_s3.events']) {
-      expect(namesModule(id, id)).toBe(true);
-      expect(namesModule(id, 'aws_s3')).toBe(true);
-      expect(namesModule(id, 's3')).toBe(true);
-      expect(namesModule(id, 'S3')).toBe(true);
-    }
-    expect(namesModule('aws_s3_assets', 's3')).toBe(false);
-    // A bare structural submodule of a standalone package is not named by the structural word either.
-    for (const word of ['mixins', 'events', 'interfaces', 'MIXINS']) expect(namesModule(word.toLowerCase(), word)).toBe(false);
-    expect(namesModule('aws_s3_assets', 's3_assets')).toBe(true);
-  });
-
-  test('part of a name, or a structural word alone, names no module', () => {
-    for (const term of ['aws', 'aws_s', 'mixins', 'events', 'interfaces', 'interfaces.aws']) {
-      for (const id of ['aws_s3', 'interfaces.aws_s3', 'aws_s3.mixins', 'aws_s3.events']) {
-        expect(namesModule(id, term)).toBe(false);
-      }
-    }
-  });
-});
-
 describe('packagesViewTree', () => {
   test('is empty before the skeleton is loaded', () => {
     expect(packagesViewTree([])).toEqual([]);
@@ -314,38 +289,6 @@ describe('packagesViewTree', () => {
     ]);
   });
 
-  test('the filter keeps matching rows under their module and package, and a package or module name keeps all', () => {
-    const view = packagesViewTree(loaded(...ALL), true);
-    const match = (text: string, term: string) => text.toLowerCase().includes(term);
-    const bucket = filterSidebarTree(view, ['bucketpolicy'], match);
-    expect(texts(bucket)).toEqual(['aws-cdk-lib']);
-    expect(texts(bucket[0].items)).toEqual(['aws_s3']);
-    expect(texts(bucket[0].items![0].items)).toEqual(['BucketPolicy']);
-    // A term naming the module is met by every row under it; one naming the package by every row of the package.
-    const s3 = filterSidebarTree(view, ['interfaces.aws_s3'], match);
-    expect(texts(s3[0].items)).toEqual(['interfaces.aws_s3']);
-    expect(texts(s3[0].items![0].items)).toEqual(['IBucketRef']);
-    for (const term of ['aws-s3tables-alpha', '@aws-cdk/aws-s3tables-alpha', 'AWS-S3TABLES-ALPHA']) {
-      const alpha = filterSidebarTree(view, [term], match);
-      expect(texts(alpha)).toEqual(['@aws-cdk/aws-s3tables-alpha']);
-      expect(typeRowCount(alpha[0].items!)).toBe(1);
-    }
-    // A word many package or module ids share is no name: it keeps only the rows it matches.
-    expect(filterSidebarTree(view, ['alpha'], match)).toEqual([]);
-    expect(filterSidebarTree(view, ['aws'], match)).toEqual([]);
-    expect(filterSidebarTree(view, ['aws_s'], match)).toEqual([]);
-    expect(filterSidebarTree(view, ['s3tables'], match)).toEqual([]);
-    // A module is named by any of the forms `namesModule` accepts.
-    for (const term of ['aws_s3', 's3', 'S3']) {
-      const s3rows = filterSidebarTree(view, [term], match);
-      expect(texts(s3rows[0].items)).toEqual(['aws_s3', 'interfaces.aws_s3']);
-      expect(typeRowCount(s3rows[0].items!)).toBe(7);
-    }
-    // A package term and a row term together.
-    const both = filterSidebarTree(view, ['constructs', 'construct'], match);
-    expect(texts(both)).toEqual(['constructs']);
-  });
-
   test('a heading is pending until its own rows and every module row are loaded', () => {
     expect(packagesViewTree(skeleton()).every((pkg) => pkg.rowsPending)).toBe(true);
     const partial = packagesViewTree(loaded('lib.json'));
@@ -356,12 +299,6 @@ describe('packagesViewTree', () => {
     expect(find(partial, 'constructs').rowsPending).toBe(true);
     const all = packagesViewTree(loaded(...ALL));
     expect(all.some((pkg) => pkg.rowsPending)).toBe(false);
-    // The flag survives the filter's copy of a kept heading.
-    const kept = filterSidebarTree(packagesViewTree(loaded('lib.json'), true), ['pipelines'], (t, term) =>
-      t.toLowerCase().includes(term));
-    expect(kept[0].rowsPending).toBe(true);
-    // A module row whose chunk is pending and whose name the term does not name is dropped, not kept unsearched.
-    expect(texts(kept[0].items)).toEqual(['pipelines']);
   });
 
   test('chunk lookups: a closed module row and a package own rows name the chunk they wait for', () => {

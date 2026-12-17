@@ -12,7 +12,7 @@ import { navLogo, navLogoArtBox } from './nav-logo.js';
 test.describe('navbar layout', () => {
   test('the Settings dropdown picker cycles Light -> Dark -> Device', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
-    const trigger = page.getByRole('button', { name: 'Settings' });
+    const trigger = page.getByRole('button', { name: 'Settings', exact: true });
     await expect(trigger).toBeVisible();
     // Closed by default: the panel holds the controls, so nothing of the
     // picker is in the row until the disclosure is opened.
@@ -51,7 +51,7 @@ test.describe('navbar layout', () => {
 
   test('the theme choice persists across reloads (including Device)', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
-    const trigger = page.getByRole('button', { name: 'Settings' });
+    const trigger = page.getByRole('button', { name: 'Settings', exact: true });
     await trigger.click();
     const site = page
       .locator('.SettingsMenu .ThemePicker')
@@ -125,7 +125,7 @@ test.describe('navbar layout', () => {
     // whole flyout, trigger included, is hidden too.
     await expect(page.locator('.VPNavBarExtra')).toBeHidden();
     await expect(page.getByRole('button', { name: 'extra navigation' })).toBeHidden();
-    const trigger = page.getByRole('button', { name: 'Settings' });
+    const trigger = page.getByRole('button', { name: 'Settings', exact: true });
     await expect(trigger).toBeVisible();
     const triggerBox = await trigger.boundingBox();
     expect(triggerBox!.x + triggerBox!.width).toBeLessThanOrEqual(1000);
@@ -184,10 +184,12 @@ test.describe('navbar layout', () => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(TOPIC_PAGE);
       const wrapper = page.locator('.VPNavBar .wrapper');
-      const gear = page.getByRole('button', { name: 'Settings' });
+      const gear = page.getByRole('button', { name: 'Settings', exact: true });
       const badge = page.locator('.VPNavBar .content-body > .version-badge');
       await expect(gear).toBeVisible();
-      await expect(badge).toBeVisible();
+      // From 960px to 1111px the badge leaves the bar to make room beside the Explorer's 368px title lane.
+      if (width >= 960 && width < 1112) await expect(badge).toBeHidden();
+      else await expect(badge).toBeVisible();
       const gearBox = await gear.boundingBox();
       expect(gearBox!.x + gearBox!.width).toBeLessThanOrEqual(width);
       const overflows = (element: Element) => element.scrollWidth > element.clientWidth + 1;
@@ -480,22 +482,20 @@ test.describe('navbar layout', () => {
         await atLeast('gear', '.VPNavBar .content-body > .SettingsMenu .settings-trigger');
         await atLeast('tabs', '.VPNavBar .language-toggle .language-option');
         // The gear still opens the dropdown here, so its pickers grow too.
-        await page.getByRole('button', { name: 'Settings' }).click();
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
         await expect(page.locator('#settings-menu-panel')).toBeVisible();
         await atLeast('dropdown theme options', '.VPNavBar .SettingsMenu .theme-picker-option');
-        await atLeast('dropdown navigation options', '.VPNavBar .SettingsMenu .nav-style-option');
       } else {
         await atLeast('menu button', '.VPNavBar .VPNavBarHamburger');
         await page.locator('.VPNavBarHamburger').click();
         await expect(page.locator('.VPNavScreen')).toBeVisible();
         await atLeast('menu languages', '.VPNavScreen .language-toggle .language-option', 44, 40);
         await atLeast('menu theme options', '.VPNavScreen .ThemePicker .theme-picker-option', 32, 32);
-        await atLeast('menu navigation options', '.VPNavScreen .NavStylePicker .nav-style-option', 32, 32);
         // The picker groups grow with their 32px segments and wrap inside the
         // menu instead of overflowing it.
         const menu = (await page.locator('.VPNavScreen .container').boundingBox())!;
         for (const box of await page
-          .locator('.VPNavScreen .theme-picker-group, .VPNavScreen .nav-style-group')
+          .locator('.VPNavScreen .theme-picker-group')
           .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))) {
           expect(box.height).toBeGreaterThanOrEqual(32);
           expect(box.right).toBeLessThanOrEqual(menu.x + menu.width + 1);
@@ -629,7 +629,7 @@ test.describe('navbar layout', () => {
       expect(await page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait').evaluate(color)).toBe(muted);
       expect(await page.locator('.VPNavBar .content-body > .search .search-tip').evaluate(color)).toBe(muted);
       expect(await page.locator('.VPNavBar .content-body > .version-badge').evaluate(color)).toBe(muted);
-      expect(await page.getByRole('button', { name: 'Settings' }).evaluate(color)).toBe(muted);
+      expect(await page.getByRole('button', { name: 'Settings', exact: true }).evaluate(color)).toBe(muted);
       // Hovering an idle tab, the version or the gear fills it and paints it
       // in the bar's hover text, which is darker than the idle ink in light
       // mode and lighter in dark mode.
@@ -637,7 +637,7 @@ test.describe('navbar layout', () => {
       await python.hover();
       await expect.poll(() => python.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
       await expect.poll(() => python.evaluate(color)).toBe(hoverText);
-      const gear = page.getByRole('button', { name: 'Settings' });
+      const gear = page.getByRole('button', { name: 'Settings', exact: true });
       await gear.hover();
       await expect.poll(() => gear.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
       await expect.poll(() => gear.evaluate(color)).toBe(hoverText);
@@ -661,7 +661,7 @@ test.describe('navbar layout', () => {
 
   test('the disclosure closes on Escape and on an outside click', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
-    const trigger = page.getByRole('button', { name: 'Settings' });
+    const trigger = page.getByRole('button', { name: 'Settings', exact: true });
     const panel = page.locator('#settings-menu-panel');
     await expect(trigger).toHaveAttribute('aria-controls', 'settings-menu-panel');
 

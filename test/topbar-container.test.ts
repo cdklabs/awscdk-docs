@@ -5,7 +5,7 @@ import { resolve } from 'path';
 // nav-controls.css, as container queries on the `topbar` container (bar width, under a page push). The copies must
 // match, or a pushed bar and an unpushed bar of the same width quietly differ. Each compaction-tier container rule
 // (every block bounded by a max-width) is compared with the media rule it mirrors: same selector
-// (`:root` and `html[data-explorer-preview="on"]` become their `.VPNavBar` forms, because a container query styles
+// (`:root` and `html:root` become their `.VPNavBar` forms, because a container query styles
 // only the container's descendants), same declarations, and the same max-width. A container tier may drop the
 // original's min-width, so that it also applies to a pushed bar under 960px; it may not add one. The centering inset
 // and title lane are checked by test/e2e/page-offset.spec.ts; only `--bar-max` is checked here.
@@ -52,13 +52,13 @@ const bounds = (condition: string) => ({
 });
 
 const nav = strip(readFileSync(resolve(THEME_DIR, 'nav-controls.css'), 'utf-8'));
-const preview = strip(readFileSync(resolve(THEME_DIR, 'explorer-preview.css'), 'utf-8'));
+const explorer = strip(readFileSync(resolve(THEME_DIR, 'explorer.css'), 'utf-8'));
 const wide = strip(readFileSync(resolve(THEME_DIR, 'wide-layout.css'), 'utf-8'));
 const vars = readFileSync(resolve(ROOT, 'node_modules/vitepress/dist/client/theme-default/styles/vars.css'), 'utf-8');
 
 const GATE = '(width <= calc(100vw - 24px))';
 const containers = atBlocks(nav, 'container').filter((b) => b.condition.startsWith(`topbar ${GATE}`));
-const media = [...atBlocks(nav, 'media'), ...atBlocks(preview, 'media')].flatMap((b) =>
+const media = [...atBlocks(nav, 'media'), ...atBlocks(explorer, 'media')].flatMap((b) =>
   rules(b.body).map((r) => ({ ...r, ...bounds(b.condition) })),
 );
 
@@ -66,8 +66,8 @@ const media = [...atBlocks(nav, 'media'), ...atBlocks(preview, 'media')].flatMap
 const original = (selector: string) =>
   selector === '.VPNavBar'
     ? ':root'
-    : selector === 'html[data-explorer-preview="on"] .VPNavBar'
-      ? 'html[data-explorer-preview="on"]'
+    : selector === 'html:root .VPNavBar'
+      ? 'html:root'
       : selector;
 
 describe('top bar container queries mirror the media queries', () => {
@@ -98,7 +98,7 @@ describe('top bar container queries mirror the media queries', () => {
     }
   }
 
-  // The other direction: every max-width-bounded top bar media rule in nav-controls.css and explorer-preview.css,
+  // The other direction: every max-width-bounded top bar media rule in nav-controls.css and explorer.css,
   // from the 768px band up, has a gated container copy, so a rule added to such a tier in those files, or a new
   // max-width tier there, cannot leave the pushed bar without it. Rules in other stylesheets are not collected.
   // Min-width-only rules (such as the 960px and 1440px title lane rules) are not checked here.
@@ -106,8 +106,8 @@ describe('top bar container queries mirror the media queries', () => {
   const mirrored = (selector: string) =>
     selector === ':root'
       ? '.VPNavBar'
-      : selector === 'html[data-explorer-preview="on"]'
-        ? 'html[data-explorer-preview="on"] .VPNavBar'
+      : selector === 'html:root'
+        ? 'html:root .VPNavBar'
         : selector;
   const barRule = (r: { selector: string; decls: string[] }) =>
     r.selector.includes('.VPNavBar') ||
@@ -124,16 +124,10 @@ describe('top bar container queries mirror the media queries', () => {
       '.VPNavBar .VPNavBarTitle .title',
       [
         '.VPNavBar .SettingsMenu .theme-picker-option',
-        '.VPNavBar .SettingsMenu .nav-style-option',
-        '.VPNavBar .SettingsMenu .explorer-preview-option',
       ].join(', '),
       [
         '.VPNavScreen .ThemePicker .theme-picker-group',
-        '.VPNavScreen .NavStylePicker .nav-style-group',
-        '.VPNavScreen .ExplorerPreviewPicker .explorer-preview-group',
         '.VPNavBar .SettingsMenu .theme-picker-group',
-        '.VPNavBar .SettingsMenu .nav-style-group',
-        '.VPNavBar .SettingsMenu .explorer-preview-group',
       ].join(', '),
     ].map(norm),
   );

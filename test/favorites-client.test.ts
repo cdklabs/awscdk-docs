@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import { withFavoritesSearchBoost } from '../docs/.vitepress/theme/favorites-client.js';
-import { COLLAPSED_STORAGE_KEY, FavoritesStore, STORAGE_KEY, StorageLike } from '../docs/.vitepress/theme/favorites.js';
+import { COLLAPSED_GROUPS_STORAGE_KEY, FavoritesStore, STORAGE_KEY, StorageLike } from '../docs/.vitepress/theme/favorites.js';
 
 class FakeStorage implements StorageLike {
   readonly data = new Map<string, string>();
@@ -149,7 +149,7 @@ describe('installFavoritesSearchBoost', () => {
     expect(store.isFavorite('/v2/docs/pkg.A')).toBe(false);
 
     storage.setItem(STORAGE_KEY, starred);
-    win.dispatchEvent(Object.assign(new Event('storage'), { key: COLLAPSED_STORAGE_KEY }));
+    win.dispatchEvent(Object.assign(new Event('storage'), { key: COLLAPSED_GROUPS_STORAGE_KEY }));
     expect(store.isFavorite('/v2/docs/pkg.A')).toBe(true);
   });
 });

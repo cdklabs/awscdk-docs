@@ -2,10 +2,16 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { glyphIcon, QUEUE_PAGE, SNS_OVERVIEW_PAGE, SQS_OVERVIEW_PAGE, TOPIC_PAGE } from './fixture.js';
 
 // Favorite pages: the doc-before star toggles a localStorage
-// entry; starred pages appear in the sidebar's Favorites quick-access
-// section and survive a full reload.
+// entry; starred pages appear in the Explorer's Favorites view and survive a
+// full reload.
 test.describe('favorite pages', () => {
-  test('starring a page persists across reloads and lists it in the sidebar', async ({ page }) => {
+  /** The Favorites view is the one the reader picked last. */
+  const inFavoritesView = (page: Page) =>
+    page.addInitScript(() => window.localStorage.setItem('cdk-docs-explorer-view', 'favorites'));
+  const listed = (page: Page) => page.locator('.favorites-section .favorites-link');
+
+  test('starring a page persists across reloads and lists it in the Favorites view', async ({ page }) => {
+    await inFavoritesView(page);
     await page.goto(TOPIC_PAGE);
 
     const star = page.locator('.favorite-star-button');
@@ -13,25 +19,24 @@ test.describe('favorite pages', () => {
     // The star teleports into the chip row under the title.
     await expect(page.locator('.type-header-row .favorite-star-button')).toBeVisible();
     await expect(star).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('.favorites-section')).toHaveCount(0);
+    await expect(page.locator('.favorites-section .favorites-empty')).toBeVisible();
+    await expect(listed(page)).toHaveCount(0);
 
     await star.click();
     await expect(star).toHaveAttribute('aria-pressed', 'true');
     // Icon-only control: the label lives in the hover text.
     await expect(star).toHaveAttribute('title', 'Remove from favorites');
 
-    const section = page.locator('.favorites-section');
-    await expect(section).toBeVisible();
-    await expect(section.locator('.favorites-link')).toContainText('Topic');
+    await expect(listed(page)).toHaveText(['Topic · SNS']);
 
     // localStorage persistence: still starred after a full reload.
     await page.reload();
     await expect(page.locator('.favorite-star-button')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.favorites-section .favorites-link')).toContainText('Topic');
+    await expect(listed(page)).toHaveText(['Topic · SNS']);
 
-    // The favorite follows to other API pages via the sidebar section.
+    // The favorite follows to other API pages in the Favorites view.
     await page.goto(QUEUE_PAGE);
-    await expect(page.locator('.favorites-section .favorites-link')).toContainText('Topic');
+    await expect(listed(page)).toHaveText(['Topic · SNS']);
   });
 
   /** The star's icon: lucide's own star, its box, and whether its shape is filled. */
@@ -240,117 +245,24 @@ test.describe('favorite pages', () => {
     ).toBe(21);
   });
 
-  // Collapsible favorites section: collapsed by default so it
-  // stops pushing the primary nav tree down, with the choice persisted.
-  test('the favorites section is collapsed by default and the choice survives a reload', async ({ page }) => {
-    await page.goto(TOPIC_PAGE);
-    await page.locator('.favorite-star-button').click();
-
-    const toggle = page.locator('.favorites-toggle');
-    const list = page.locator('#favorites-list');
-    await expect(toggle).toBeVisible();
-    // Collapsed on a first visit — the entries are in the DOM but hidden,
-    // and the count is on the header so the feature stays discoverable.
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(list).toBeHidden();
-    await expect(toggle).toContainText('(1)');
-
-    // Keyboard-operable: the header is in the tab order and Enter toggles.
-    await toggle.focus();
-    await page.keyboard.press('Enter');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(list).toBeVisible();
-    await expect(list.locator('.favorites-link')).toContainText('Topic');
-
-    // Expanded choice persists across a full reload…
-    await page.reload();
-    await expect(page.locator('.favorites-toggle')).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#favorites-list')).toBeVisible();
-
-    // …and across a route change to another API page.
-    await page.goto(QUEUE_PAGE);
-    await expect(page.locator('.favorites-toggle')).toHaveAttribute('aria-expanded', 'true');
-
-    // Collapsing again persists too, so the default is not sticky.
-    await page.locator('.favorites-toggle').click();
-    await page.reload();
-    await expect(page.locator('.favorites-toggle')).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('#favorites-list')).toBeHidden();
-  });
-
-  test('the section caret, heading star and x are lucide icons', async ({ page }) => {
-    await page.goto(TOPIC_PAGE);
-    await page.locator('.favorite-star-button').click();
-    const toggle = page.locator('.favorites-toggle');
-    await toggle.click();
-
-    const caret = toggle.locator('.favorites-caret');
-    await expect(caret).toHaveText('');
-    const mask = await caret.evaluate((el) => getComputedStyle(el, '::before').maskImage);
-    expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mask)?.[1]).toBe('chevron-right');
-    expect(await glyphIcon(toggle.locator('.favorites-heading-star'))).toBe('star');
-    await expect(toggle).toHaveText('Favorites (1)');
-
-    const remove = page.getByRole('button', { name: /^Remove .*Topic.* from favorites$/ });
-    await expect(remove).toHaveText('');
-    expect(await glyphIcon(remove.locator('.glyph'))).toBe('x');
-  });
-
-  // The preview-off section is the default. It reads the same stored array as
-  // the grouped view, as a flat list, so the order the grouped view writes is
-  // the order it shows.
-  test('the preview-off section lists favorites in the stored order', async ({ page }) => {
-    await page.addInitScript(() => {
-      if (window.localStorage.getItem('cdk-docs:favourites') === null) {
-        window.localStorage.setItem(
-          'cdk-docs:favourites',
-          JSON.stringify([
-            { path: '/v2/docs/aws-cdk-lib.aws_sns.Topic', title: 'Topic' },
-            { path: '/v2/docs/aws-cdk-lib.aws_s3.Bucket', title: 'Bucket' },
-            { path: '/v2/docs/aws-cdk-lib.aws_sqs.Queue', title: 'Queue' },
-          ]),
-        );
-      }
-      window.localStorage.setItem('cdk-docs:favourites:collapsed', 'false');
-    });
-    await page.goto(QUEUE_PAGE);
-
-    const list = page.locator('#favorites-list');
-    await expect(list).toBeVisible();
-    // Favorites with no stored group order are laid out group by group, rows
-    // A to Z: Application integration holds Queue and Topic, then Storage.
-    await expect(list.locator('.favorites-link')).toHaveText(['Queue', 'Topic', 'Bucket']);
-    expect(
-      await page.evaluate(() =>
-        (JSON.parse(window.localStorage.getItem('cdk-docs:favourites') ?? '[]') as {
-          title: string;
-        }[]).map((entry) => entry.title),
-      ),
-    ).toEqual(['Queue', 'Topic', 'Bucket']);
-
-    await page.reload();
-    await expect(page.locator('#favorites-list').locator('.favorites-link')).toHaveText([
-      'Queue',
-      'Topic',
-      'Bucket',
-    ]);
-  });
-
-  test('unstarring removes the page from the favorites section', async ({ page }) => {
+  test('unstarring removes the page from the Favorites view', async ({ page }) => {
+    await inFavoritesView(page);
     await page.goto(TOPIC_PAGE);
 
     const star = page.locator('.favorite-star-button');
     await star.click();
-    await expect(page.locator('.favorites-section')).toBeVisible();
+    await expect(listed(page)).toHaveText(['Topic · SNS']);
 
     await star.click();
     await expect(star).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('.favorites-section')).toHaveCount(0);
+    await expect(listed(page)).toHaveCount(0);
+    await expect(page.locator('.favorites-section .favorites-empty')).toBeVisible();
   });
 
   // Submodule overview pages carry the type page chip row too, so the
   // star must teleport into it there and still toggle correctly.
   test('the star teleports into the chip row on a submodule overview page and toggles', async ({ page }) => {
+    await inFavoritesView(page);
     await page.goto(SQS_OVERVIEW_PAGE);
 
     await expect(page.locator('.vp-doc .type-header-row .type-action-fav')).toHaveCount(1);
@@ -364,7 +276,7 @@ test.describe('favorite pages', () => {
     // Starring from the row works and persists.
     await star.click();
     await expect(star).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.favorites-section .favorites-link')).toHaveCount(1);
+    await expect(listed(page)).toHaveCount(1);
 
     await page.reload();
     await expect(page.locator('.type-header-row .favorite-star-button')).toHaveAttribute('aria-pressed', 'true');
@@ -372,16 +284,15 @@ test.describe('favorite pages', () => {
     // Unstarring from the same placement clears it.
     await page.locator('.type-header-row .favorite-star-button').click();
     await expect(page.locator('.type-header-row .favorite-star-button')).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('.favorites-section')).toHaveCount(0);
+    await expect(listed(page)).toHaveCount(0);
   });
 });
 
-// The grouped Favorites view of the Explorer preview. Only a browser shows
+// The grouped Favorites view of the Explorer. Only a browser shows
 // what the grouping, the menus, the inline fields and the Undo toast do: the
 // unit suite pins the stored JSON these actions write, and the view is
 // assembled client-side from it.
 test.describe('grouped favorites view', () => {
-  const PREVIEW_KEY = 'cdk-docs-explorer-preview';
   const VIEW_KEY = 'cdk-docs-explorer-view';
   const FAVORITES_KEY = 'cdk-docs:favourites';
   const GROUPS_KEY = 'cdk-docs:favourites:groups';
@@ -395,16 +306,15 @@ test.describe('grouped favorites view', () => {
     { path: '/v2/docs/constructs.Construct', title: 'Construct' },
   ];
 
-  /** The view, with the preview on and the given pages already starred. */
+  /** The view, with the given pages already starred. */
   async function openView(
     page: Page,
     entries: readonly { path: string; title: string; group?: string | null }[] = STARRED,
     extra: Record<string, string> = {},
   ): Promise<void> {
     await page.addInitScript(
-      ([preview, view, favorites, stored, keys]) => {
-        const [previewKey, viewKey, favoritesKey] = keys as string[];
-        window.localStorage.setItem(previewKey, preview as string);
+      ([view, favorites, stored, keys]) => {
+        const [viewKey, favoritesKey] = keys as string[];
         window.localStorage.setItem(viewKey, view as string);
         // Only when nothing is there yet: the script runs on every navigation,
         // so overwriting would undo what the view just stored.
@@ -415,7 +325,7 @@ test.describe('grouped favorites view', () => {
           }
         }
       },
-      ['on', 'favorites', entries, extra, [PREVIEW_KEY, VIEW_KEY, FAVORITES_KEY]] as const,
+      ['favorites', entries, extra, [VIEW_KEY, FAVORITES_KEY]] as const,
     );
     await page.goto(QUEUE_PAGE);
     const accept = page.getByRole('button', { name: 'Accept' });

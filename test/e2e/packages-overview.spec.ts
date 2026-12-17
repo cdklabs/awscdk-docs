@@ -3,7 +3,6 @@ import { apiSidebarAssetPath, QUEUE_PAGE } from './fixture.js';
 
 // Every overview page has a row in the Explorer's Packages view. The fixture keeps three pages that no other view
 // lists: the overview of an `interfaces` module, of a mixins module, and of a package with no type at all.
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const SHOW_EVERY_ROW = {
   'cdk-docs-explorer-filter-settings': JSON.stringify({
@@ -48,7 +47,7 @@ for (const theme of ['light', 'dark'] as const) {
       test.use({ viewport: { width, height: 900 } });
 
       const openPackages = async (page: Page, path = QUEUE_PAGE) => {
-        const stored = { ...SHOW_EVERY_ROW, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages', 'vitepress-theme-appearance': theme };
+        const stored = { ...SHOW_EVERY_ROW, [VIEW_KEY]: 'packages', 'vitepress-theme-appearance': theme };
         await page.addInitScript((entries) => {
           for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
         }, stored);
@@ -195,7 +194,7 @@ for (const theme of ['light', 'dark'] as const) {
 
       test('Locate current page in the Services view goes to the Overview row in Packages', async ({ page }) => {
         // The Services view has no row for the overview of an interfaces module, so Locate looks in Packages.
-        const stored = { ...SHOW_EVERY_ROW, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', 'vitepress-theme-appearance': theme };
+        const stored = { ...SHOW_EVERY_ROW, [VIEW_KEY]: 'services', 'vitepress-theme-appearance': theme };
         await page.addInitScript((entries) => {
           for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
         }, stored);
@@ -240,7 +239,7 @@ test.describe('Packages view overview rows while a chunk loads', () => {
       await gate;
       await route.continue();
     });
-    const stored = { ...SHOW_EVERY_ROW, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' };
+    const stored = { ...SHOW_EVERY_ROW, [VIEW_KEY]: 'packages' };
     await page.addInitScript((entries) => {
       for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
     }, stored);
@@ -273,7 +272,7 @@ test.describe('Packages view overview rows while a chunk loads', () => {
   test('when the chunk fails, the Overview row stays and the retry follows it', async ({ page }) => {
     let failing = true;
     await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (failing ? route.abort() : route.continue()));
-    const stored = { ...SHOW_EVERY_ROW, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' };
+    const stored = { ...SHOW_EVERY_ROW, [VIEW_KEY]: 'packages' };
     await page.addInitScript((entries) => {
       for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
     }, stored);
@@ -322,7 +321,7 @@ for (const width of [1280, 375]) {
     const LAMBDA_CHUNK = /\/api-sidebar\/chunks\/lambda\.[0-9a-f]{8}\.js$/;
 
     const openPackages = async (page: Page) => {
-      const stored = { ...SHOW_EVERY_ROW, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' };
+      const stored = { ...SHOW_EVERY_ROW, [VIEW_KEY]: 'packages' };
       await page.addInitScript((entries) => {
         for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
       }, stored);

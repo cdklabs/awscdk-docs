@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CFN_QUEUE_PAGE, chunkBase, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, refuseCombinedChunks, SKILLS_PAGE, SQS_OVERVIEW_PAGE, VERSIONS_PAGE } from './fixture.js';
 
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FAVORITES_KEY = 'cdk-docs:favourites';
 const FAVORITES = [
@@ -99,68 +98,56 @@ const ringLeft = async (locator: ReturnType<Page['locator']>) =>
     return el.getBoundingClientRect().left - Number.parseFloat(style.outlineOffset) - Number.parseFloat(style.outlineWidth);
   });
 
-test.describe('explorer preview on desktop', () => {
+test.describe('explorer on desktop', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('the preview is off by default: gear in the bar, no rail, favorites section in the sidebar', async ({ page }) => {
-    await open(page, {}, true);
-    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-preview', /.*/);
-    await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
-    await expect(page.locator('.VPSidebar')).toHaveCSS('width', '320px');
-    await expect(page.locator('.favorites-section')).toBeVisible();
-    // The rail renders only after mount, so it is checked once a post-mount element is on the page.
-    await expect(rail(page)).toHaveCount(0);
-    await page.locator('.VPNavBar .settings-trigger').click();
-    const group = page.locator('#settings-menu-panel').getByRole('group', { name: 'Explorer preview' });
-    await expect(group.getByRole('button')).toHaveText(['Off', 'On']);
-    await expect(group.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  test('turning the preview on adds the rail, keeps the gear and leaves focus on the On segment', async ({ page }) => {
-    await open(page);
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true }).click();
-
-    await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
+  test('a first visit shows the rail with Services selected, the filter and the collapse toggle', async ({ page }) => {
+    await page.goto(QUEUE_PAGE);
+    await dismissConsent(page);
     await expect(rail(page)).toBeVisible();
     await expect(rail(page).getByRole('button')).toHaveText([
       'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Collapse',
     ]);
-    await expect(rail(page).getByRole('button', { name: 'Settings' })).toHaveCount(0);
-    await expect(rail(page).getByRole('button', { name: 'API' })).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(rail(page).locator('.explorer-rail-toggle')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('navigation', { name: 'Services', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Filter navigation in the sidebar' })).toBeVisible();
+    await expect(page.locator('.favorites-section')).toHaveCount(0);
     const box = await rail(page).boundingBox();
     expect(box!.width).toBe(48);
     expect(box!.x).toBe(0);
     await expect(page.locator('.VPSidebar')).toHaveCSS('width', '368px');
     await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '64px');
-
-    // The panel stays open under the gear, and focus sits on the same segment.
-    const on = page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true });
-    await expect(on).toBeFocused();
-    await expect(on).toHaveAttribute('aria-pressed', 'true');
-    expect(await page.evaluate((key) => window.localStorage.getItem(key), PREVIEW_KEY)).toBe('on');
+    await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'services');
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-preview');
+    // Nothing is stored until the reader picks something.
+    expect(await page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.includes('explorer')))).toEqual([]);
   });
 
-  test('turning the preview off from the gear panel removes the rail, closes the panel and returns focus to the gear', async ({
+  test('the Settings panel holds Site theme, Code theme and Layout, and no Navigation or Explorer preview group', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await expect(rail(page)).toBeVisible();
     await page.locator('.VPNavBar .settings-trigger').click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
-    await expect(rail(page)).toHaveCount(0);
-    await expect(page.locator('.VPSidebar')).toHaveCSS('width', '320px');
-    await expect(page.locator('.VPNavBar .settings-trigger')).toBeFocused();
-    await expect(page.locator('#settings-menu-panel')).toBeHidden();
-    expect(await page.evaluate((key) => window.localStorage.getItem(key), PREVIEW_KEY)).toBe('off');
+    const panel = page.locator('#settings-menu-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole('group')).toHaveCount(3);
+    for (const name of ['Site theme', 'Code theme', 'Layout']) await expect(panel.getByRole('group', { name })).toBeVisible();
+    await expect(panel.getByRole('group', { name: 'Navigation' })).toHaveCount(0);
+    await expect(panel.getByRole('group', { name: 'Explorer preview' })).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: /By (service|package)/ })).toHaveCount(0);
+    // The themes still apply from the panel.
+    await panel.getByRole('group', { name: 'Site theme' }).getByRole('button', { name: 'Dark site theme' }).click();
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   });
 
-  test('the Services view keeps the filter and list and drops the favorites section; Favorites shows only the list', async ({
+  test('the Services view keeps the filter and list and draws no favorites; Favorites shows only the list', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' }, true);
+    await open(page, {}, true);
+    await expect(rail(page)).toBeVisible();
     await expect(page.locator('.favorites-section')).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: 'Filter navigation in the sidebar' })).toBeVisible();
     await expect(page.locator('.api-sidebar')).toBeVisible();
@@ -173,12 +160,11 @@ test.describe('explorer preview on desktop', () => {
     // than in the order they were starred.
     await expect(section.locator('.favorites-group-name')).toHaveText(['Application integration']);
     await expect(section.locator('.favorites-link')).toHaveText(['Queue · SQS', 'Topic · SNS']);
-    await expect(section.locator('.favorites-toggle')).toHaveCount(0);
     await expect(page.locator('.VPSidebar .nav-filter')).toBeHidden();
     await expect(page.locator('.VPSidebar .api-sidebar')).toBeHidden();
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('favorites');
 
-    // Back in the Services view the section is gone again. The section is never in the server HTML, so this is
+    // Back in the Services view the list is gone again. It is never in the server HTML, so this is
     // checked after the view was switched at runtime, while both entries are still stored.
     await rail(page).getByRole('button', { name: 'Services' }).click();
     await expect(page.locator('.favorites-section')).toHaveCount(0);
@@ -198,85 +184,45 @@ test.describe('explorer preview on desktop', () => {
     await expect(section.locator('.favorites-empty')).toHaveCSS('color', 'rgb(66, 70, 80)');
   });
 
-  test('the switch and the view the reader chose survive a reload, and the head script sets both attributes first', async ({
-    page,
-  }) => {
-    await open(page, {}, true);
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true }).click();
-    await rail(page).getByRole('button', { name: 'Favorites' }).click();
-    await page.addInitScript(() => {
+  /** Records the Explorer attributes on <html> once the inline head scripts have run and before any module script. */
+  const recordEarly = (page: Page) =>
+    page.addInitScript(() => {
       document.addEventListener('readystatechange', () => {
         if (document.readyState !== 'interactive') return;
         const html = document.documentElement;
         (window as unknown as { __early: string[] }).__early = [
           html.getAttribute('data-explorer-preview') ?? '',
           html.getAttribute('data-explorer-view') ?? '',
+          html.getAttribute('data-explorer-collapsed') ?? '',
         ];
       });
     });
+  const early = (page: Page) => page.evaluate(() => (window as unknown as { __early: string[] }).__early);
+
+  test('the view the reader chose survives a reload, and the head script sets its attribute first', async ({ page }) => {
+    await open(page, {}, true);
+    await rail(page).getByRole('button', { name: 'Favorites' }).click();
+    await recordEarly(page);
     await page.reload();
     // `interactive` comes after inline head scripts and before any module script, so the attributes seen
     // then can only have come from the head script.
-    expect(await page.evaluate(() => (window as unknown as { __early: string[] }).__early)).toEqual([
-      'on',
-      'favorites',
-    ]);
+    expect(await early(page)).toEqual(['', 'favorites', '']);
     await expect(rail(page).getByRole('button', { name: 'Favorites' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.favorites-section')).toBeVisible();
   });
 
-  test('the head script ignores an unknown preview value and sets no attribute for it', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      document.addEventListener('readystatechange', () => {
-        if (document.readyState !== 'interactive') return;
-        const html = document.documentElement;
-        (window as unknown as { __early: string[] }).__early = [
-          html.getAttribute('data-explorer-preview') ?? '',
-          html.getAttribute('data-explorer-view') ?? '',
-        ];
-      });
-    });
-    await open(page, { [PREVIEW_KEY]: 'yes', [VIEW_KEY]: 'tree' });
-    expect(await page.evaluate(() => (window as unknown as { __early: string[] }).__early)).toEqual(['', '']);
-    // The rail renders only after mount, so wait for the panel to show the switch read from storage first.
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await expect(page.locator('#settings-menu-panel [data-value="off"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(rail(page)).toHaveCount(0);
-  });
-
-  test('an unknown stored view falls back to the Services view with the preview on', async ({ page }) => {
-    await page.addInitScript(() => {
-      document.addEventListener('readystatechange', () => {
-        if (document.readyState !== 'interactive') return;
-        const html = document.documentElement;
-        (window as unknown as { __early: string[] }).__early = [
-          html.getAttribute('data-explorer-preview') ?? '',
-          html.getAttribute('data-explorer-view') ?? '',
-        ];
-      });
-    });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'tree' });
-    expect(await page.evaluate(() => (window as unknown as { __early: string[] }).__early)).toEqual(['on', 'services']);
+  test('an unknown stored view falls back to the Services view', async ({ page }) => {
+    await recordEarly(page);
+    await open(page, { [VIEW_KEY]: 'tree' });
+    expect(await early(page)).toEqual(['', 'services', '']);
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('tree');
   });
 
   test('a stored api view paints the Services view from the first frame and is not rewritten', async ({ page }) => {
-    await page.addInitScript(() => {
-      document.addEventListener('readystatechange', () => {
-        if (document.readyState !== 'interactive') return;
-        const html = document.documentElement;
-        (window as unknown as { __early: string[] }).__early = [
-          html.getAttribute('data-explorer-preview') ?? '',
-          html.getAttribute('data-explorer-view') ?? '',
-        ];
-      });
-    });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'api' });
-    expect(await page.evaluate(() => (window as unknown as { __early: string[] }).__early)).toEqual(['on', 'services']);
+    await recordEarly(page);
+    await open(page, { [VIEW_KEY]: 'api' });
+    expect(await early(page)).toEqual(['', 'services', '']);
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'services');
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).getByRole('button', { name: 'API' })).toHaveCount(0);
@@ -287,6 +233,53 @@ test.describe('explorer preview on desktop', () => {
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('favorites');
   });
 
+  // A reader who stored a choice in the old sidebar's controls lands in the matching view, from the first frame.
+  // The seed is written on the first load only, so the reload shows what the migration left.
+  for (const { name, stored, view, collapsed } of [
+    {
+      name: 'the package grouping of the old sidebar lands in Packages',
+      stored: { 'cdk-docs-nav-style': 'package' },
+      view: 'Packages',
+      collapsed: false,
+    },
+    {
+      name: 'the Explorer switched off with Favorites stored lands in Services',
+      stored: { 'cdk-docs-explorer-preview': 'off', [VIEW_KEY]: 'favorites', 'cdk-docs-explorer-collapsed': 'on' },
+      view: 'Services',
+      collapsed: false,
+    },
+    {
+      name: 'the Explorer switched on with Framework stored, collapsed, stays in Framework, collapsed',
+      stored: { 'cdk-docs-explorer-preview': 'on', [VIEW_KEY]: 'framework', 'cdk-docs-explorer-collapsed': 'on' },
+      view: 'Framework',
+      collapsed: true,
+    },
+  ]) {
+    test(`${name}, with the old keys removed, and the same after a reload`, async ({ page }) => {
+      await page.addInitScript((entries) => {
+        if (window.sessionStorage.getItem('seeded')) return;
+        window.sessionStorage.setItem('seeded', '1');
+        for (const [key, value] of Object.entries(entries)) window.localStorage.setItem(key, value);
+      }, stored);
+      await recordEarly(page);
+      const value = view.toLowerCase();
+      for (const load of ['first load', 'reload']) {
+        if (load === 'first load') await page.goto(QUEUE_PAGE);
+        else await page.reload();
+        expect(await early(page), load).toEqual(['', value, collapsed ? 'on' : '']);
+        await expect(rail(page).getByRole('button', { name: view, exact: true })).toHaveAttribute('aria-pressed', 'true');
+        await expect(rail(page).locator('.explorer-rail-toggle')).toHaveAttribute(
+          'aria-expanded',
+          collapsed ? 'false' : 'true',
+        );
+        const keys = await page.evaluate(() => ({ ...window.localStorage }));
+        expect(keys['cdk-docs-explorer-preview'], load).toBeUndefined();
+        expect(keys['cdk-docs-nav-style'], load).toBeUndefined();
+        expect(keys[VIEW_KEY], load).toBe(value);
+      }
+    });
+  }
+
   // The 368px sidebar variable moves where the top bar's controls start, so the row, gear included,
   // is measured at the tightest one-row widths on a page with the sidebar and on ones without.
   for (const [pagePath, label] of [
@@ -296,10 +289,10 @@ test.describe('explorer preview on desktop', () => {
     [VERSIONS_PAGE, 'the versions page'],
   ] as const) {
     for (const width of [960, 1000, 1024, 1100, 1111, 1112, 1119, 1120, 1280, 1282, 1295, 1296]) {
-      test(`the top bar row fits at ${width}px on ${label} with the preview on`, async ({ page }) => {
+      test(`the top bar row fits at ${width}px on ${label}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
-        await open(page, { [PREVIEW_KEY]: 'on' }, false, pagePath);
-        // The version badge leaves the bar from 960px to 1111px with the preview on; the Versions link covers it.
+        await open(page, {}, false, pagePath);
+        // The version badge leaves the bar from 960px to 1111px; the Versions link covers it.
         const badge = '.VPNavBar .content-body > .version-badge';
         if (width < 1112) {
           await expect(page.locator(badge), 'the version badge is hidden below 1112px').toBeHidden();
@@ -337,11 +330,10 @@ test.describe('explorer preview on desktop', () => {
         }
         const last = boxes[boxes.length - 1];
         expect(last.x + last.width, 'the gear ends at least 8px inside the viewport').toBeLessThanOrEqual(width - 8);
-        // Same distance from the viewport edge as with the preview off.
         expect(width - (last.x + last.width), 'the gear sits 32px from the viewport edge').toBeCloseTo(32, 0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
-        // The title lane follows the preview, not the page: 368px on every page, so the controls do not move.
+        // The title lane is 368px on every page, so the controls do not move.
         expect(title!.width).toBe(368);
       });
     }
@@ -350,13 +342,7 @@ test.describe('explorer preview on desktop', () => {
   test('the Favorites view keeps the tree and filter until the view has rendered', async ({ page }) => {
     // Without the theme's scripts the heading never renders, which is the window before hydration.
     await page.route('**/*.js', (route) => route.abort());
-    await page.addInitScript(
-      ([preview, view]) => {
-        window.localStorage.setItem(preview, 'on');
-        window.localStorage.setItem(view, 'favorites');
-      },
-      [PREVIEW_KEY, VIEW_KEY],
-    );
+    await page.addInitScript((view) => window.localStorage.setItem(view, 'favorites'), VIEW_KEY);
     await page.goto(QUEUE_PAGE);
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'favorites');
     await expect(page.locator('.favorites-static-heading')).toHaveCount(0);
@@ -364,14 +350,14 @@ test.describe('explorer preview on desktop', () => {
     // Positive control: the same rule without the heading condition hides the filter.
     await page.addStyleTag({
       content:
-        'html[data-explorer-preview="on"][data-explorer-view="favorites"] .VPSidebar :is(.nav-filter, .api-sidebar) { display: none; }',
+        'html[data-explorer-view="favorites"] .VPSidebar :is(.nav-filter, .api-sidebar) { display: none; }',
     });
     await expect(page.locator('.VPSidebar .nav-filter')).toBeHidden();
   });
 
   test('in forced colors the selected rail button keeps a visible marker and the other does not', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const colors = (name: string) =>
       rail(page)
         .getByRole('button', { name })
@@ -396,16 +382,6 @@ test.describe('explorer preview on desktop', () => {
         return { left: style.left, width: style.width };
       });
     expect(marker).toEqual({ left: '-3px', width: '3px' });
-    await page.locator('.VPNavBar .settings-trigger').click();
-    const panel = page.locator('#settings-menu-panel');
-    // The pressed switch segment stands out from the panel,
-    // since the gear panel is the only cue on pages without the rail.
-    const segment = (name: string) =>
-      panel
-        .getByRole('button', { name, exact: true })
-        .evaluate((el) => getComputedStyle(el).backgroundColor);
-    const panelBackground = await panel.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(await segment('On'), 'the pressed On segment differs from the panel background').not.toBe(panelBackground);
   });
 
   for (const [pagePath, label] of [
@@ -417,7 +393,7 @@ test.describe('explorer preview on desktop', () => {
       page,
     }) => {
       await page.setViewportSize({ width: 960, height: 800 });
-      await open(page, { [PREVIEW_KEY]: 'on' }, false, pagePath);
+      await open(page, {}, false, pagePath);
       const gearEnd = async () => {
         const box = (await page.locator('.VPNavBar .settings-trigger').boundingBox())!;
         return box.x + box.width;
@@ -438,60 +414,26 @@ test.describe('explorer preview on desktop', () => {
     });
   }
 
-  test('the title lane is 368px on every page with the preview on and 320px with it off', async ({ page }) => {
+  test('the title lane is 368px on every page', async ({ page }) => {
     const lane = async () => (await page.locator('.VPNavBar .container > .title').boundingBox())!.width;
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     for (const path of [QUEUE_PAGE, '/', SKILLS_PAGE, VERSIONS_PAGE]) {
       await page.goto(path);
-      expect(await lane(), `${path} with the preview on`).toBe(368);
-    }
-    const off = await page.context().newPage();
-    await open(off, { [PREVIEW_KEY]: 'off' });
-    for (const path of [QUEUE_PAGE, '/', SKILLS_PAGE, VERSIONS_PAGE]) {
-      await off.goto(path);
-      expect((await off.locator('.VPNavBar .container > .title').boundingBox())!.width, `${path} with it off`).toBe(320);
+      expect(await lane(), path).toBe(368);
     }
   });
 
-  test('on a page without the rail the gear stays, and the switch there turns the preview off', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' }, false, '/');
-    await expect(page.locator('html')).toHaveAttribute('data-explorer-preview', 'on');
-    await expect(rail(page)).toHaveCount(0);
-    const gear = page.locator('.VPNavBar .settings-trigger');
-    await expect(gear).toBeVisible();
-    await gear.click();
-    const panel = page.locator('#settings-menu-panel');
-    await expect(panel.locator('[data-value="on"]')).toHaveAttribute('aria-pressed', 'true');
-    await panel.getByRole('button', { name: 'Off', exact: true }).click();
-    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-preview', /.*/);
-    await expect(gear).toBeFocused();
-    await expect(gear).toHaveAttribute('aria-expanded', 'false');
-    await expect(panel).toBeHidden();
-    expect(await page.evaluate((key) => window.localStorage.getItem(key), PREVIEW_KEY)).toBe('off');
-  });
-
-  test('turning the preview on from the gear on a page without the rail keeps the gear and the focus', async ({
+  test('the gear panel opens, and Escape closes it and returns focus to the gear', async ({
     page,
   }) => {
-    await open(page, {}, false, '/');
-    await page.locator('.VPNavBar .settings-trigger').click();
-    const on = page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true });
-    await on.click();
-    await expect(page.locator('html')).toHaveAttribute('data-explorer-preview', 'on');
-    await expect(page.locator('.VPNavBar .settings-trigger')).toBeVisible();
-    await expect(on).toBeFocused();
-  });
-  test('with the preview on, the gear panel opens, and Escape closes it and returns focus to the gear', async ({
-    page,
-  }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const gear = page.locator('.VPNavBar .settings-trigger');
     await expect(gear).toHaveAttribute('aria-haspopup', 'true');
     await expect(gear).toHaveAttribute('aria-expanded', 'false');
     await gear.click();
     await expect(gear).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('#settings-menu-panel')).toBeVisible();
-    await expect(page.locator('#settings-menu-panel [data-value="on"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#settings-menu-panel').getByRole('group', { name: 'Site theme' })).toBeVisible();
 
     await page.keyboard.press('Escape');
     await expect(page.locator('#settings-menu-panel')).toBeHidden();
@@ -517,7 +459,7 @@ test.describe('explorer preview on desktop', () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
-      await open(page, { [PREVIEW_KEY]: 'on' });
+      await open(page);
       const sidebar = page.locator('.VPSidebar');
       await expect(sidebar).toHaveCSS('padding-left', '64px');
       await expect(sidebar).toHaveCSS('padding-right', '16px');
@@ -542,7 +484,7 @@ test.describe('explorer preview on desktop', () => {
   test('at 1280px the sidebar stays 368px wide, the filter input is 194px and Filter settings ends 16px from the edge', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const sidebar = (await page.locator('.VPSidebar').boundingBox())!;
     expect(sidebar.x).toBe(0);
     expect(sidebar.width).toBe(368);
@@ -568,7 +510,7 @@ test.describe('explorer preview on desktop', () => {
     }) => {
       await page.emulateMedia({ forcedColors: 'active' });
       await page.setViewportSize({ width, height: 900 });
-      await open(page, { [PREVIEW_KEY]: 'on' });
+      await open(page);
       const sidebar = page.locator('.VPSidebar');
       await expect(sidebar).toHaveCSS('padding-left', `${paddingLeft}px`);
       await expect(sidebar).toHaveCSS('padding-right', '16px');
@@ -589,18 +531,9 @@ test.describe('explorer preview on desktop', () => {
     });
   }
 
-  test('with the preview off the sidebar keeps its 32px gutters', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'off' });
-    const sidebar = page.locator('.VPSidebar');
-    await expect(sidebar).toHaveCSS('width', '320px');
-    await expect(sidebar).toHaveCSS('padding-left', '32px');
-    await expect(sidebar).toHaveCSS('padding-right', '32px');
-    expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.width).toBe(256);
-  });
-
   test('scrolling the sidebar leaves the rail where it is', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 400 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const railBefore = await rail(page).boundingBox();
     const scrolled = await page.locator('.VPSidebar').evaluate((el) => {
       el.scrollTo(0, 200);
@@ -611,7 +544,7 @@ test.describe('explorer preview on desktop', () => {
   });
 
   test('each rail button is a Tab stop in order', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await rail(page).getByRole('button', { name: 'Favorites' }).focus();
     await page.keyboard.press('Tab');
     await expect(rail(page).getByRole('button', { name: 'Services' })).toBeFocused();
@@ -631,11 +564,11 @@ const boxOf = async (locator: ReturnType<Page['locator']>) => {
   return { x: b!.x, y: b!.y, width: b!.width, height: b!.height };
 };
 
-test.describe('explorer preview collapse toggle', () => {
+test.describe('explorer collapse toggle', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test('the toggle is the rail\'s last button, at the bottom, and the views keep their places', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const button = toggle(page);
     await expect(button).toHaveAccessibleName('Collapse sidebar');
     await expect(button).toHaveAttribute('aria-expanded', 'true');
@@ -658,7 +591,7 @@ test.describe('explorer preview collapse toggle', () => {
   });
 
   test('collapsing leaves the rail alone and widens the page, expanding puts the list back', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
     await toggle(page).click();
     await expect(toggle(page)).toHaveAccessibleName('Expand sidebar');
@@ -695,7 +628,7 @@ test.describe('explorer preview collapse toggle', () => {
   ] as const) {
     test(`collapsed at ${width}px the rail is at the window edge and the page starts after it`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
+      await open(page, { [COLLAPSED_KEY]: 'on' });
       const railBox = await boxOf(rail(page));
       expect(railBox.x).toBe(0);
       expect((await boxOf(page.locator('.VPDoc'))).x).toBe(railBox.x + railBox.width);
@@ -706,7 +639,7 @@ test.describe('explorer preview collapse toggle', () => {
   }
 
   test('the top bar is the same expanded and collapsed', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const bar = page.locator('.VPNavBar .settings-trigger');
     const before = await boxOf(bar);
     const lane = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vp-sidebar-width').trim());
@@ -717,7 +650,7 @@ test.describe('explorer preview collapse toggle', () => {
   });
 
   test('the collapsed state survives a reload and the head script sets the attribute before hydration', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await toggle(page).click();
     await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
     await page.addInitScript(() => {
@@ -735,27 +668,15 @@ test.describe('explorer preview collapse toggle', () => {
   });
 
   test('an unknown stored value means expanded', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'yes' });
+    await open(page, { [COLLAPSED_KEY]: 'yes' });
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  test('with the preview off the stored value does nothing and is kept for later', async ({ page }) => {
-    await open(page, { [COLLAPSED_KEY]: 'on' });
-    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
-    await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-explorer-collapsed', 'on');
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
-    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
-    expect(await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY)).toBe('on');
   });
 
   test('pressing a view while collapsed expands the list and selects it; pressing the selected view again collapses it, keeping focus', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
+    await open(page, { [COLLAPSED_KEY]: 'on' });
     const framework = rail(page).getByRole('button', { name: 'Framework' });
     await framework.click();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed');
@@ -782,7 +703,7 @@ test.describe('explorer preview collapse toggle', () => {
   test('pressing the selected view while the list is shown collapses it, by mouse, Enter and Space', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     for (const name of ['Services', 'Framework', 'Packages', 'Favorites']) {
       for (const how of ['click', 'Enter', 'Space'] as const) {
         const button = rail(page).getByRole('button', { name });
@@ -805,7 +726,7 @@ test.describe('explorer preview collapse toggle', () => {
   });
 
   test('pressing a view that is not selected while the list is shown only switches the view', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const services = rail(page).getByRole('button', { name: 'Services' });
     const framework = rail(page).getByRole('button', { name: 'Framework' });
     // Services is the default view, so it is selected without a press.
@@ -820,7 +741,7 @@ test.describe('explorer preview collapse toggle', () => {
   test('Tab goes through the five views, Locate, then the toggle, then the page; collapsed, no list control takes focus', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
+    await open(page, { [COLLAPSED_KEY]: 'on' });
     await rail(page).getByRole('button', { name: 'Favorites' }).focus();
     for (const name of ['Services', 'Framework', 'Packages', 'Related']) {
       await page.keyboard.press('Tab');
@@ -839,7 +760,7 @@ test.describe('explorer preview collapse toggle', () => {
   });
 
   test('the toggle takes the hover ink of the list rows in dark mode', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', 'vitepress-theme-appearance': 'dark' });
+    await open(page, { 'vitepress-theme-appearance': 'dark' });
     await expect(page.locator('html')).toHaveClass(/dark/);
     await toggle(page).hover();
     const hoverInk = await page.evaluate(() => {
@@ -855,7 +776,7 @@ test.describe('explorer preview collapse toggle', () => {
   });
 
   test('the list comes back at the scroll position it had', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     // The list first scrolls to the current page's row; scroll after that, so it does not overwrite the position.
     let last = -1;
     await expect
@@ -881,7 +802,7 @@ test.describe('explorer preview collapse toggle', () => {
 
   test('on a short viewport the focused toggle scrolls into view and covers no view button', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 300 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await toggle(page).focus();
     const railBox = await boxOf(rail(page));
     const toggleBox = await boxOf(toggle(page));
@@ -892,7 +813,7 @@ test.describe('explorer preview collapse toggle', () => {
 
   test('on a phone there is no toggle and a stored collapsed value changes nothing', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 760 });
-    await open(page, { [PREVIEW_KEY]: 'on', [COLLAPSED_KEY]: 'on' });
+    await open(page, { [COLLAPSED_KEY]: 'on' });
     await page.locator('.VPLocalNav button.menu').click();
     await expect(page.locator('.VPSidebar .nav-filter')).toBeVisible();
     await expect(rail(page)).toBeVisible();
@@ -920,7 +841,7 @@ test.describe('explorer preview collapse toggle', () => {
   for (const width of [960, 1024, 1279]) {
     test(`collapsed at ${width}px the "On this page" bar keeps its place relative to the page`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      await open(page, { [PREVIEW_KEY]: 'on' });
+      await open(page);
       const outline = page.locator('.VPLocalNavOutlineDropdown > button');
       const doc = page.locator('.VPDoc');
       // Expanded, the dropdown button sits a fixed distance right of the page area's left edge.
@@ -933,11 +854,11 @@ test.describe('explorer preview collapse toggle', () => {
   }
 });
 
-test.describe('explorer preview on a phone', () => {
+test.describe('explorer on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
-  test('the local bar button reads Explorer with a compass; with the preview off it reads Menu', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+  test('the local bar button reads Explorer with a compass', async ({ page }) => {
+    await open(page);
     const menu = menuButton(page);
     await expect(menu).toHaveText('Explorer');
     await expect(page.getByRole('button', { name: 'Explorer', exact: true })).toBeVisible();
@@ -949,16 +870,12 @@ test.describe('explorer preview on a phone', () => {
     const box = (await menu.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(32);
-
-    await open(page, { [PREVIEW_KEY]: 'off' });
-    await expect(menuButton(page)).toHaveText('Menu');
-    await expect(menuButton(page).locator('.vpi-align-left')).toBeAttached();
   });
 
   test('the drawer is one pane: the rail at its left edge and the list beside it, with no Views button or scrim', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' }, true);
+    await open(page, {}, true);
     await menuButton(page).click();
     await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
     await expect(rail(page)).toBeVisible();
@@ -998,7 +915,7 @@ test.describe('explorer preview on a phone', () => {
   });
 
   test('a press on a view switches the list in place and writes no collapsed value', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     const services = rail(page).getByRole('button', { name: 'Services' });
     await expect(services).toHaveAttribute('aria-pressed', 'true');
@@ -1017,7 +934,7 @@ test.describe('explorer preview on a phone', () => {
   });
 
   test('the rail buttons sit in the tab order with Close Explorer last, before the filter', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     await expect(closeButton(page)).toBeFocused();
     await page.keyboard.press('Tab');
@@ -1031,62 +948,32 @@ test.describe('explorer preview on a phone', () => {
     await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
   });
 
-  test('the phone menu keeps all its setting rows with the preview on, and the switch there turns it off', async ({
-    page,
-  }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
-    await page.locator('.VPNavBarHamburger').click();
-    const screen = page.locator('.VPNavScreen');
-    const group = screen.getByRole('group', { name: 'Explorer preview' });
-    await expect(group).toBeVisible();
-    for (const name of ['Off', 'On']) {
-      const box = await group.getByRole('button', { name, exact: true }).boundingBox();
-      expect(box!.width, `the ${name} segment is at least 32px wide`).toBeGreaterThanOrEqual(32);
-      expect(box!.height, `the ${name} segment is at least 32px tall`).toBeGreaterThanOrEqual(32);
-    }
-    await expect(group.getByRole('button', { name: 'On', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(screen.getByRole('group', { name: 'Navigation' })).toBeVisible();
-    await expect(screen.getByRole('group', { name: 'Site theme' })).toBeVisible();
-    await group.getByRole('button', { name: 'Off', exact: true }).click();
-    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-preview', /.*/);
-    await expect(group.getByRole('button', { name: 'Off', exact: true })).toBeFocused();
-  });
-
-  test('the phone menu offers the preview switch, and turning it on keeps the rows and the focus', async ({ page }) => {
+  test('the phone menu holds the theme rows and no Navigation or Explorer preview row', async ({ page }) => {
     await open(page);
     await page.locator('.VPNavBarHamburger').click();
     const screen = page.locator('.VPNavScreen');
-    const group = screen.getByRole('group', { name: 'Explorer preview' });
-    await expect(group).toBeVisible();
-    await group.getByRole('button', { name: 'On', exact: true }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-explorer-preview', 'on');
-    await expect(group).toBeVisible();
-    await expect(screen.getByRole('group', { name: 'Navigation' })).toBeVisible();
-    await expect(group.getByRole('button', { name: 'On', exact: true })).toBeFocused();
+    for (const name of ['Site theme', 'Code theme', 'Layout']) await expect(screen.getByRole('group', { name })).toBeVisible();
+    await expect(screen.getByRole('group', { name: 'Navigation' })).toHaveCount(0);
+    await expect(screen.getByRole('group', { name: 'Explorer preview' })).toHaveCount(0);
+    await expect(screen.getByRole('button', { name: /By (service|package)/ })).toHaveCount(0);
   });
-  test('at 800px the gear is in the bar with the preview on, and turning it off from there closes the panel and returns focus to the gear', async ({
-    page,
-  }) => {
+
+  test('at 800px the gear is in the bar and its panel has no Navigation or Explorer preview group', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 700 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const gear = page.locator('.VPNavBar .settings-trigger');
     await expect(gear).toBeVisible();
     await gear.click();
     const panel = page.locator('#settings-menu-panel');
-    for (const name of ['Off', 'On']) {
-      const box = await panel.getByRole('group', { name: 'Explorer preview' }).getByRole('button', { name, exact: true }).boundingBox();
-      expect(box!.width, `the ${name} segment is at least 44px wide`).toBeGreaterThanOrEqual(44);
-      expect(box!.height, `the ${name} segment is at least 44px tall`).toBeGreaterThanOrEqual(44);
-    }
-    await panel.getByRole('button', { name: 'Off', exact: true }).click();
-    await expect(rail(page)).toHaveCount(0);
-    await expect(gear).toBeFocused();
-    await expect(page.locator('#settings-menu-panel')).toBeHidden();
+    await expect(panel.getByRole('group', { name: 'Site theme' })).toBeVisible();
+    await expect(panel.getByRole('group', { name: 'Navigation' })).toHaveCount(0);
+    await expect(panel.getByRole('group', { name: 'Explorer preview' })).toHaveCount(0);
   });
+
   test('the drawer fills the viewport with the rail and 16px gutters, so the list column is 295px wide and rows stay 32px tall', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await page.locator('.VPLocalNav button.menu').click();
     const sidebar = page.locator('.VPSidebar');
     await expect(sidebar).toHaveCSS('padding-left', '64px');
@@ -1107,20 +994,8 @@ test.describe('explorer preview on a phone', () => {
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(32);
   });
 
-  test('with the preview off the drawer keeps its 32px gutters', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'off' });
-    await page.locator('.VPLocalNav button.menu').click();
-    const sidebar = page.locator('.VPSidebar');
-    await expect(sidebar).toHaveCSS('padding-left', '32px');
-    await expect(sidebar).toHaveCSS('padding-right', '32px');
-    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
-    expect((await sidebar.boundingBox())!.width).toBe(311);
-    expect((await page.locator('.VPSidebar .api-sidebar').boundingBox())!.width).toBe(247);
-    await expect(closeButton(page)).toHaveCount(0);
-  });
-
   test('the drawer is the full viewport width below 600px and up to 368px wide from 600px up', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     const sidebar = page.locator('.VPSidebar');
     const list = page.locator('.VPSidebar .api-sidebar');
@@ -1156,7 +1031,7 @@ test.describe('explorer preview on a phone', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 599, height: 760 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     const sidebar = page.locator('.VPSidebar');
     await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
@@ -1175,7 +1050,7 @@ test.describe('explorer preview on a phone', () => {
   test('Close Explorer is a 40px rail button with a 20px x and a 44px hit area, at the bottom of the rail', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     const close = closeButton(page);
     await expect(close).toBeVisible();
@@ -1205,7 +1080,7 @@ test.describe('explorer preview on a phone', () => {
   test('opening the drawer focuses the close button; Enter, Space, a tap and Escape close it from there', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const menu = menuButton(page);
     const sidebar = page.locator('.VPSidebar');
     const close = closeButton(page);
@@ -1237,7 +1112,7 @@ test.describe('explorer preview on a phone', () => {
   test('focusing the close button leaves the list where it was, with the current page row in view', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const sidebar = page.locator('.VPSidebar');
     const active = page.locator('.VPSidebar .api-sidebar-link.active');
     await expect(active).toBeAttached();
@@ -1272,7 +1147,7 @@ test.describe('explorer preview on a phone', () => {
   test('Tab runs from the first rail button through the drawer and wraps there, below 600px only', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     const close = closeButton(page);
     const first = rail(page).getByRole('button', { name: 'Favorites' });
@@ -1300,7 +1175,7 @@ test.describe('explorer preview on a phone', () => {
   });
 
   test('Shift+Tab from the drawer itself, focused by a click between rows, wraps to the last row', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     await expect(closeButton(page)).toBeFocused();
     const nav = page.locator('#VPSidebarNav');
@@ -1320,7 +1195,7 @@ test.describe('explorer preview on a phone', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 700, height: 760 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const menu = menuButton(page);
     const sidebar = page.locator('.VPSidebar');
     await menu.focus();
@@ -1360,7 +1235,7 @@ test.describe('explorer preview on a phone', () => {
   test('below 600px the page behind the open drawer is inert, and every way of closing the drawer gives it back', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const menu = menuButton(page);
     const sidebar = page.locator('.VPSidebar');
     const close = closeButton(page);
@@ -1396,7 +1271,7 @@ test.describe('explorer preview on a phone', () => {
   test('the page stays inert when Escape closes the Filter settings sheet, and follows the drawer across 600px and a route change', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const sidebar = page.locator('.VPSidebar');
     await menuButton(page).click();
     await expect.poll(() => behindDrawer(page)).toBe('inert');
@@ -1415,8 +1290,8 @@ test.describe('explorer preview on a phone', () => {
     await page.setViewportSize({ width: 375, height: 760 });
     await expect.poll(() => behindDrawer(page), 'narrowed again, the drawer covers the page').toBe('inert');
 
-    // A row opens its page. The drawer closes and focus goes to the top of the new page, as it does with the
-    // preview off: the skip link's focus target is a child of the layout, so it is given back before the move.
+    // A row opens its page. The drawer closes and focus goes to the top of the new page: the skip link's focus
+    // target is a child of the layout, so it is given back before the move.
     await page.evaluate((href) => {
       (document.querySelector(`.VPSidebar a[href$="${href}"]`) as HTMLAnchorElement).click();
     }, CFN_QUEUE_PAGE);
@@ -1428,17 +1303,9 @@ test.describe('explorer preview on a phone', () => {
     expect(await onTop(), 'focus is on the skip link target').toBe(true);
   });
 
-  test('with the preview off the page behind the open drawer is not inert', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'off' });
-    await menuButton(page).click();
-    const sidebar = page.locator('.VPSidebar');
-    await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0);
-    expect(await behindDrawer(page)).toBe('reachable');
-  });
-
   test('on a viewport too short for the rail, opening the drawer scrolls the rail to Close Explorer', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 260 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     const close = closeButton(page);
     await expect(close).toBeFocused();
@@ -1453,7 +1320,7 @@ test.describe('explorer preview on a phone', () => {
   });
 
   test('widening to 960px while Close Explorer has focus moves focus to the selected view button', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     await expect(closeButton(page)).toBeFocused();
     // From 600px the drawer stays open and the button stays in the rail, so focus stays on it.
@@ -1467,7 +1334,7 @@ test.describe('explorer preview on a phone', () => {
   test('in the Favorites view the heading row spans the list column, with nothing reserved at its right end', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
+    await open(page, { [VIEW_KEY]: 'favorites' }, true);
     await menuButton(page).click();
     await expect(closeButton(page)).toBeVisible();
     await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
@@ -1481,7 +1348,7 @@ test.describe('explorer preview on a phone', () => {
 
   test('in forced colors the drawer list starts at 80px, clear of the rail and its scrollbar gutter', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     await expect.poll(async () => (await page.locator('.VPSidebar').boundingBox())!.x).toBe(0);
     await expect(page.locator('.VPSidebar')).toHaveCSS('padding-left', '80px');
@@ -1492,7 +1359,7 @@ test.describe('explorer preview on a phone', () => {
 
   test('the rail stays fixed to the viewport when the drawer scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 400 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await page.locator('.VPLocalNav button.menu').click();
     await expect(rail(page)).toBeVisible();
     // The drawer slides in with a transform, which carries the fixed rail with it until the slide ends.
@@ -1508,7 +1375,7 @@ test.describe('explorer preview on a phone', () => {
   });
 
   test('the closed drawer keeps its rail out of the tab order and the accessibility tree', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await expect(menuButton(page)).toHaveText('Explorer');
     await expect(rail(page)).toBeHidden();
     // Out of the accessibility tree: the role query finds no navigation, and the element is `visibility: hidden`.
@@ -1527,7 +1394,7 @@ test.describe('explorer preview on a phone', () => {
   });
 
   test('Escape on a rail button closes the drawer and returns focus to the Explorer button', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await menuButton(page).click();
     await rail(page).getByRole('button', { name: 'Packages' }).click();
     await page.keyboard.press('Escape');
@@ -1540,7 +1407,7 @@ test.describe('explorer preview on a phone', () => {
 // The Services view: one A to Z list of the services, each open one listing Overview, Modules, Resources,
 // Constructs and Types (docs/adr/2026-11-28-explorer-services-view.md). The fixture keeps the complete sidebar
 // skeleton and chunks (every service) while its pages are pruned to SNS, SQS, Codestar and the framework.
-test.describe('explorer preview Services view', () => {
+test.describe('explorer Services view', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   const list = (page: Page) => page.getByRole('navigation', { name: 'Services', exact: true });
@@ -1564,21 +1431,8 @@ test.describe('explorer preview Services view', () => {
     }
   };
 
-  test('with the preview off, a row caret is the same Lucide chevron, with no text glyph', async ({ page }) => {
-    await open(page, {});
-    const caret = page.locator('.VPSidebar .api-sidebar-group .api-sidebar-caret').first();
-    await expect(caret).toBeVisible();
-    await expect(caret).toHaveText('');
-    const mark = await caret.evaluate((el) => {
-      const before = getComputedStyle(el, '::before');
-      return { mask: before.maskImage, width: before.width, height: before.height };
-    });
-    expect(/lucide-(?!static)([a-z0-9-]+)/.exec(mark.mask)?.[1]).toBe('chevron-right');
-    expect([mark.width, mark.height]).toEqual(['16px', '16px']);
-  });
-
   test('a row caret is the Lucide chevron in a 16px box, with no text glyph painted', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     const caret = serviceRow(page, 'SQS').locator('.api-sidebar-caret');
     const mark = await caret.evaluate((el) => {
       const before = getComputedStyle(el, '::before');
@@ -1604,7 +1458,7 @@ test.describe('explorer preview Services view', () => {
 
   test('in forced colors a row caret keeps the system text color', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     const { ink, text } = await serviceRow(page, 'SQS').locator('.api-sidebar-caret').evaluate((el) => {
       const probe = document.createElement('span');
       probe.style.color = 'CanvasText';
@@ -1619,7 +1473,7 @@ test.describe('explorer preview Services view', () => {
   test('the rail lists Services after Favorites with its glyph; selecting it shows one A to Z list with counts', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' });
+    await open(page, { [VIEW_KEY]: 'favorites' });
     const services = rail(page).getByRole('button', { name: 'Services' });
     await expect(rail(page).getByRole('button')).toHaveText([
       'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Collapse',
@@ -1637,7 +1491,7 @@ test.describe('explorer preview Services view', () => {
     await expect(services).toHaveAttribute('aria-pressed', 'true');
     expect(await page.evaluate((key) => window.localStorage.getItem(key), VIEW_KEY)).toBe('services');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'services');
-    // The filter and Locate stay; the preview-off tree's section titles and Framework section are gone.
+    // The filter and Locate stay; there are no section titles and no Framework section.
     await expect(page.getByRole('textbox', { name: 'Filter navigation in the sidebar' })).toBeVisible();
     await expect(locate(page)).toBeVisible();
     await expect(page.locator('.api-sidebar.services-view')).toBeVisible();
@@ -1652,7 +1506,7 @@ test.describe('explorer preview Services view', () => {
     expect(names[0].localeCompare('EKS (legacy)', undefined, { sensitivity: 'base' })).toBeLessThan(0);
     // Every closed row shows a count from the skeleton: no chunk is fetched for it.
     await expect(list(page).locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-count')).toHaveCount(names.length);
-    // The active page's service opens on load (the route's ancestors open, as in the preview-off tree); the others
+    // The active page's service opens on load (the route's ancestors open); the others
     // are closed and show their row count from the skeleton, as `Name, N constructs and types`.
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'false');
@@ -1663,7 +1517,7 @@ test.describe('explorer preview Services view', () => {
   });
 
   test('an open service lists Overview, Resources and Types; its rows add up to the service count', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     const sqs = serviceItem(page, 'SQS');
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     const parts = sqs.locator('.api-sidebar-part');
@@ -1755,7 +1609,7 @@ test.describe('explorer preview Services view', () => {
     expect((await constructs.locator('.api-sidebar-part-title').boundingBox())!.height).toBeCloseTo(28, 1);
     await expect(serviceRow(page, 'SQS').locator('.api-sidebar-text')).toHaveCSS('color', 'rgb(15, 20, 26)');
     // Closing a service hides its rows. Opening another and reloading keeps it open: the choice is stored
-    // (the active page's own service re-opens on load, as the preview-off tree reveals the page).
+    // (the active page's own service re-opens on load, which reveals the page).
     await serviceRow(page, 'SQS').click();
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'false');
     await expect(sqs.locator('.api-sidebar-part')).toHaveCount(0);
@@ -1766,16 +1620,6 @@ test.describe('explorer preview Services view', () => {
     await dismissConsent(page);
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
     await expect(list(page).getByRole('button', { name: /^Topic, \d+ constructs?$/ })).toBeVisible();
-    // The Services view's SNS key is not the preview-off tree's: with SNS open here, the tree's SNS under its
-    // Services heading is still closed, and turning the preview back on finds SNS still open.
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
-    const treeSns = page.getByRole('navigation', { name: 'API reference navigation' }).getByRole('button', { name: 'SNS' });
-    await expect(treeSns).toHaveAttribute('aria-expanded', 'false');
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true }).click();
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
     await serviceRow(page, 'SNS').click();
     await page.reload();
     await dismissConsent(page);
@@ -1785,7 +1629,7 @@ test.describe('explorer preview Services view', () => {
   test('Locate current page opens the service and selects the row; on a page in no service it switches to Packages', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
     await expect(locate(page)).not.toHaveAttribute('aria-disabled', /.*/);
     // Fold the service, then Locate: the service opens, its Types group too, and the row is selected and focused.
     await serviceRow(page, 'SQS').click();
@@ -1851,24 +1695,13 @@ test.describe('explorer preview Services view', () => {
     await filter.fill('');
     // The note left by the switch outlives the filter.
     await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
-    // The preview-off tree has the text row, with no dimmed state on the same page.
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
-    await expect(locate(page)).toHaveCount(0);
-    const textRow = page.locator('button.sidebar-jump-current');
-    await expect(textRow).not.toHaveAttribute('aria-disabled', /.*/);
-    // Turning the preview back on brings the rail back with an empty live line.
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'On', exact: true }).click();
-    await expect(page.locator('.explorer-rail-live')).toHaveCount(1);
-    await expect(page.locator('.explorer-rail-live')).toBeEmpty();
     await expect(tooltips(page)).toHaveCount(0);
   });
 
   test('Locate current page is a rail button above the collapse toggle, and the filter box has no Locate row', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
     const button = rail(page).getByRole('button', { name: 'Locate current page' });
     await expect(button).toBeVisible();
     await expect(page.locator('.VPSidebar .sidebar-jump-current')).toHaveCount(0);
@@ -1888,18 +1721,8 @@ test.describe('explorer preview Services view', () => {
     await expect(page.locator('.explorer-rail-locate + .explorer-rail-tooltip')).toHaveText('Locate current page');
   });
 
-  test('the text row is hidden before the page hydrates when the preview is on', async ({ page }) => {
-    await page.addInitScript(([key]) => window.localStorage.setItem(key, 'on'), [PREVIEW_KEY]);
-    // Without the theme's scripts the server render is all there is, and the head script has set the preview attribute.
-    await page.route('**/*.js', (route) => route.abort());
-    await page.goto(QUEUE_PROPS_PAGE);
-    await expect(page.locator('html')).toHaveAttribute('data-explorer-preview', 'on');
-    await expect(page.locator('.sidebar-jump-current-root')).toHaveCount(1);
-    await expect(page.locator('.sidebar-jump-current-root')).toHaveCSS('display', 'none');
-  });
-
   test('Locate current page from the keyboard shows the tooltip', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
     await toggle(page).focus();
     await page.keyboard.press('Shift+Tab');
     await expect(locate(page)).toBeFocused();
@@ -1907,7 +1730,7 @@ test.describe('explorer preview Services view', () => {
   });
 
   test('Locate current page clears a filter, then reveals and flashes the page row', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('topic');
     await expect(locate(page)).toBeVisible();
@@ -1922,7 +1745,7 @@ test.describe('explorer preview Services view', () => {
   });
 
   test('Locate current page without a filter flashes the page row', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, false, QUEUE_PROPS_PAGE);
     await locate(page).click();
     const row = list(page).getByRole('link', { name: 'QueueProps', exact: true });
     await expect(row).toHaveAttribute('aria-current', 'page');
@@ -1931,7 +1754,7 @@ test.describe('explorer preview Services view', () => {
   });
 
   test('Locate current page is in the rail with the list column collapsed, and opens the list', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', [COLLAPSED_KEY]: 'on' }, false, QUEUE_PROPS_PAGE);
+    await open(page, { [VIEW_KEY]: 'services', [COLLAPSED_KEY]: 'on' }, false, QUEUE_PROPS_PAGE);
     await expect(locate(page)).toBeVisible();
     await locate(page).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-explorer-collapsed', 'on');
@@ -1941,7 +1764,7 @@ test.describe('explorer preview Services view', () => {
   });
 
   test('the Shown in Packages note is announced from the collapsed rail', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', [COLLAPSED_KEY]: 'on' }, false, CONSTRUCT_PAGE);
+    await open(page, { [VIEW_KEY]: 'services', [COLLAPSED_KEY]: 'on' }, false, CONSTRUCT_PAGE);
     await expect(page.locator('.explorer-rail-live')).toHaveCSS('visibility', 'visible');
     await locate(page).click();
     await expect(page.locator('.explorer-rail-live')).toHaveText('Shown in Packages');
@@ -1954,7 +1777,7 @@ test.describe('explorer preview Services view', () => {
     const settings = JSON.stringify({ constructs: 'l2', deprecated: true, experimental: true, helperTypes: true });
     await open(
       page,
-      { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework', 'cdk-docs-explorer-filter-settings': settings },
+      { [VIEW_KEY]: 'framework', 'cdk-docs-explorer-filter-settings': settings },
       false,
       CFN_QUEUE_PAGE,
     );
@@ -1967,7 +1790,7 @@ test.describe('explorer preview Services view', () => {
   });
 
   test('Locate current page on a page Packages has no row for stays in the view and says nothing', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_LIBRARY_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, false, CONSTRUCT_LIBRARY_PAGE);
     await locate(page).click();
     await page.waitForTimeout(400);
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
@@ -1977,7 +1800,7 @@ test.describe('explorer preview Services view', () => {
   });
 
   test('Locate current page is offered with one typed character and with two, and a press empties the filter', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('q');
     await expect(locate(page)).toHaveCount(1);
@@ -1991,7 +1814,7 @@ test.describe('explorer preview Services view', () => {
   test('the filter keeps the services with matches, open, with the match count; a name match keeps every row', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     const names = rootNames(page);
     // Counted once the list is there: SQS opens for the active page.
@@ -2046,27 +1869,8 @@ test.describe('explorer preview Services view', () => {
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('with the package nav style stored, the Services view still opens services from their chunks', async ({ page }) => {
-    // The Services view always uses the service style's stores and chunk lookup; the stored package style
-    // applies to the preview-off tree alone.
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', 'cdk-docs-nav-style': 'package' });
-    await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
-    await expect(list(page).getByRole('link', { name: 'Queue (L2 construct)' })).toBeVisible();
-    await serviceRow(page, 'SNS').click();
-    await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
-    await expect(list(page).getByRole('button', { name: /^Topic, \d+ constructs?$/ })).toBeVisible();
-    await page.reload();
-    await dismissConsent(page);
-    await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'true');
-    await expect(list(page).getByRole('button', { name: /^Topic, \d+ constructs?$/ })).toBeVisible();
-    // The preview-off tree comes up in the stored package style.
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
-    await expect(page.getByRole('navigation', { name: 'API reference navigation' }).getByRole('button', { name: 'API Reference' })).toBeVisible();
-  });
-
-  test('the Services view keeps its own per-route scroll memory, apart from the preview-off tree\'s', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+  test('the Services view keeps its own per-route scroll memory', async ({ page }) => {
+    await open(page, { [VIEW_KEY]: 'services' });
     await expect(list(page)).toBeVisible();
     // The on-load reveal scrolls the active row into view first; scroll away once it has landed.
     await expect(list(page).getByRole('link', { name: 'Queue (L2 construct)' })).toBeInViewport();
@@ -2085,7 +1889,7 @@ test.describe('explorer preview Services view', () => {
         const entries: [string, number][] = raw ? JSON.parse(raw) : [];
         return entries.find(([path]) => path.endsWith('aws_sqs.Queue'))?.[1];
       }, key);
-    // The rAF-throttled save lands in the Services view's own store, not the preview-off tree's.
+    // The rAF-throttled save lands in the Services view's own store.
     await expect.poll(() => stored('cdk-docs-sidebar-scroll:services')).toBe(200);
     expect(await stored('cdk-docs-sidebar-scroll')).toBeUndefined();
     await page.reload();
@@ -2095,7 +1899,7 @@ test.describe('explorer preview Services view', () => {
   });
 
   test('the head script restores the stored Services view attribute before any bundle runs', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'services');
     await expect(rail(page).getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.api-sidebar.services-view')).toBeVisible();
@@ -2103,17 +1907,17 @@ test.describe('explorer preview Services view', () => {
     // the app never starts, so the attribute can only have come from that script.
     await page.route('**/*.js', (route) => route.abort());
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-explorer-preview', 'on');
+    await expect(page.locator('html')).not.toHaveAttribute('data-explorer-preview');
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'services');
     expect(await page.evaluate(() => document.querySelector('.ExplorerRail'))).toBeNull();
   });
 });
 
-test.describe('explorer preview Services view with touch', () => {
+test.describe('explorer Services view with touch', () => {
   test.use({ viewport: { width: 1280, height: 900 }, hasTouch: true });
 
   test('a tap on Locate current page on a page in no service switches to Packages, with no tooltip', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
     const locate = page.locator('.ExplorerRail .explorer-rail-locate');
     await expect(locate).not.toHaveAttribute('aria-disabled', /.*/);
     await locate.tap();
@@ -2122,7 +1926,7 @@ test.describe('explorer preview Services view with touch', () => {
   });
 });
 
-test.describe('explorer preview Services view on a phone', () => {
+test.describe('explorer Services view on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
   const list = (page: Page) => page.getByRole('navigation', { name: 'Services', exact: true });
@@ -2130,7 +1934,7 @@ test.describe('explorer preview Services view on a phone', () => {
   test('Locate current page on a page in no service switches to Packages: the name row reads Packages and the drawer stays open', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, false, CONSTRUCT_PAGE);
     await page.locator('.VPLocalNav button.menu').click();
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
     const views = page.locator('.explorer-view-name');
@@ -2149,7 +1953,7 @@ test.describe('explorer preview Services view on a phone', () => {
   });
 
   test('the name row reads Services, picking it keeps the drawer open, and rows are 32px drawer rows', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await page.locator('.VPLocalNav button.menu').click();
     const views = page.locator('.explorer-view-name');
     await expect(views).toHaveText('Services');
@@ -2193,7 +1997,7 @@ test.describe('explorer preview Services view on a phone', () => {
 // hand-kept groups, the modules most used first, the constructs library. The fixture keeps the complete sidebar
 // skeleton and chunks, so the list is the real one; only the `constructs`, `region_info` and `triggers` pages exist
 // as pages.
-test.describe('explorer preview Framework view', () => {
+test.describe('explorer Framework view', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   const list = (page: Page) => page.getByRole('navigation', { name: 'Framework', exact: true });
@@ -2214,7 +2018,7 @@ test.describe('explorer preview Framework view', () => {
     );
 
   test('the rail lists Framework below Services with its glyph; selecting it shows the two libraries', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const framework = rail(page).getByRole('button', { name: 'Framework' });
     await expect(framework).toHaveAttribute('aria-pressed', 'false');
     const box = (await framework.boundingBox())!;
@@ -2243,7 +2047,7 @@ test.describe('explorer preview Framework view', () => {
     });
     expect(marker).toEqual({ left: '-3px', width: '3px' });
 
-    // The filter and Locate stay; the preview-off tree's section titles are gone; no letter row, no index.
+    // The filter and Locate stay; there are no section titles, no letter row and no index.
     await expect(page.getByRole('textbox', { name: 'Filter navigation in the sidebar' })).toBeVisible();
     await expect(locate(page)).toBeVisible();
     await expect(page.locator('.api-sidebar.framework-view')).toBeVisible();
@@ -2328,7 +2132,7 @@ test.describe('explorer preview Framework view', () => {
   });
 
   test('Core opens to its groups, then Constructs and Types; a module opens to Overview, Constructs and Types', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await open(page, { [VIEW_KEY]: 'framework' });
     const core = foldRow(page, 'Core');
     const coreCount = await countOf(core);
     await core.click();
@@ -2410,7 +2214,7 @@ test.describe('explorer preview Framework view', () => {
     page,
   }) => {
     // A `constructs` page: its row is a construct row under the Constructs library, selected on load.
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
     await expect(list(page).getByRole('link', { name: 'Construct', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
     await expect(locate(page)).toHaveCSS('color', 'rgb(66, 70, 80)');
@@ -2470,7 +2274,7 @@ test.describe('explorer preview Framework view', () => {
   test('the filter keeps the fold rows with matches, open and flat, with the match count; a name match keeps every row', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await open(page, { [VIEW_KEY]: 'framework' });
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('stack');
     const core = foldRow(page, 'Core');
@@ -2487,7 +2291,7 @@ test.describe('explorer preview Framework view', () => {
     expect(levels.map(rank)).toEqual([...levels.map(rank)].sort((a, b) => a - b));
     expect(rows).toContain('Stack');
     // A term matches a row's canonical text: a nested type shows its short label and matches on its owner-qualified
-    // name (`CfnStackSet.AutoDeploymentProperty`), kept in the link's title as in the preview-off tree.
+    // name (`CfnStackSet.AutoDeploymentProperty`), kept in the link's title.
     const matched = await coreItem.getByRole('link').evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? el.textContent ?? ''));
     for (const row of matched) expect(row.toLowerCase()).toContain('stack');
     await expect(core).toHaveAccessibleName(`Core, ${rows.length} matches`);
@@ -2546,7 +2350,7 @@ test.describe('explorer preview Framework view', () => {
       });
       return fail ? route.abort() : route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
     const constructs = library(page, 'constructs');
     const status = constructs.getByRole('status');
     await expect(status).toHaveText('Loading…');
@@ -2606,7 +2410,7 @@ test.describe('explorer preview Framework view', () => {
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     await locate(page).click();
     expect(release).toBeDefined();
@@ -2624,7 +2428,7 @@ test.describe('explorer preview Framework view', () => {
       return route.continue();
     });
     // The Trigger row sits under the library heading, so Locate waits for the `aws-cdk-lib` chunk still in flight.
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     await locate(page).click();
     // A click that does not move focus, so only the view change can end the press.
@@ -2651,7 +2455,7 @@ test.describe('explorer preview Framework view', () => {
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     // The press starts with focus in the filter box and leaves it there, so only the filter can end the press.
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
@@ -2678,7 +2482,7 @@ test.describe('explorer preview Framework view', () => {
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     await locate(page).click();
     // The reader moves on into the page.
@@ -2704,7 +2508,7 @@ test.describe('explorer preview Framework view', () => {
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     await locate(page).click();
     // A client-side navigation to a service page (the router takes the click on an in-page link).
@@ -2743,7 +2547,7 @@ test.describe('explorer preview Framework view', () => {
       return route.continue();
     });
     // The `constructs` chunk failed on load and the `aws-cdk-lib` chunk, which holds the Trigger row, is in flight.
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     await expect(library(page, 'constructs').getByRole('status')).toContainText('Could not load this list.');
     await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     const before = requests;
@@ -2764,7 +2568,7 @@ test.describe('explorer preview Framework view', () => {
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
     await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
     // No Framework chunk owns a service page, so there is nothing to wait for: Locate goes to Packages at once.
     await locate(page).click();
@@ -2789,7 +2593,7 @@ test.describe('explorer preview Framework view', () => {
         });
         return fail ? route.abort() : route.continue();
       });
-      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+      await open(page, { ...stored, [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
       const constructs = library(page, 'constructs');
       const status = constructs.getByRole('status');
       const title = constructs.locator('.api-sidebar-library-title > button');
@@ -2826,7 +2630,7 @@ test.describe('explorer preview Framework view', () => {
       }
       return mode === 'abort' ? route.abort() : route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
     const constructs = library(page, 'constructs');
     const status = constructs.getByRole('status');
     await expect(status).toContainText('Could not load this list.');
@@ -2846,7 +2650,7 @@ test.describe('explorer preview Framework view', () => {
   test('the AWS CDK Library heading has the same loading and failure lines for its own chunk', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
     const lib = library(page, 'aws-cdk-lib');
     const status = lib.getByRole('status');
     await expect(status).toContainText('Could not load this list.');
@@ -2873,7 +2677,7 @@ test.describe('explorer preview Framework view', () => {
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     const lib = library(page, 'aws-cdk-lib');
     await expect(lib.getByRole('status')).toHaveText('Loading…');
     await expect(list(page).locator('.api-sidebar-link.active')).toHaveCount(0);
@@ -2903,7 +2707,7 @@ test.describe('explorer preview Framework view', () => {
     // the focused title away.
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, CONSTRUCT_PAGE);
     const constructs = library(page, 'constructs');
     await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
     await foldRow(page, 'Core').click();
@@ -2941,7 +2745,7 @@ test.describe('explorer preview Framework view', () => {
       });
     await hold('aws-cdk-lib', /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/);
     await hold('constructs', /\/api-sidebar\/chunks\/constructs\./);
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     await expect(library(page, 'aws-cdk-lib').getByRole('status')).toHaveText('Loading…');
     await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
     expect(held.get('aws-cdk-lib')).toBeDefined();
@@ -2970,7 +2774,7 @@ test.describe('explorer preview Framework view', () => {
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
     await expect(library(page, 'constructs').getByRole('status')).toHaveText('Loading…');
     expect(release).toBeDefined();
     await foldRow(page, 'Triggers').click();
@@ -2991,7 +2795,7 @@ test.describe('explorer preview Framework view', () => {
   test('a library whose chunk failed keeps its failure line and retry while the filter is active', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await open(page, { [VIEW_KEY]: 'framework' });
     const constructs = library(page, 'constructs');
     await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
@@ -3027,7 +2831,7 @@ test.describe('explorer preview Framework view', () => {
       }
       return mode === 'abort' ? route.abort() : route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await open(page, { [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
     await expect(foldRow(page, 'Core')).toBeVisible();
@@ -3053,7 +2857,7 @@ test.describe('explorer preview Framework view', () => {
     await expect(triggers).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
     // The retry is described by the row's button, so two failed rows' retries never read alike.
     await expect(rowStatus.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription(/^Triggers, triggers/);
-    // A fold row's retry in the preview's list takes offset 0 too, so its ring stays clear of the period before it.
+    // A fold row's retry takes offset 0 too, so its ring stays clear of the period before it.
     const rowRetry = rowStatus.getByRole('button', { name: 'Try again' });
     await rowRetry.focus();
     await expect(rowRetry).toHaveCSS('outline-style', 'solid');
@@ -3099,7 +2903,7 @@ test.describe('explorer preview Framework view', () => {
   test('a fetched module row with no matching rows goes with a note, and focus returns to the filter', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, (route) => (blocked ? route.abort() : route.continue()));
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await open(page, { [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
@@ -3143,7 +2947,7 @@ test.describe('explorer preview Framework view', () => {
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.triggers\./, (route) => (blocked ? route.abort() : route.continue()));
     // The Custom Resources chunk is refused throughout, so its row stays kept unsearched with a failure line.
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.custom_resources\./, (route) => route.abort());
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await open(page, { [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('Stack');
@@ -3177,7 +2981,7 @@ test.describe('explorer preview Framework view', () => {
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await open(page, { [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filter.fill('Stack');
@@ -3204,7 +3008,7 @@ test.describe('explorer preview Framework view', () => {
       });
       return route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await open(page, { [VIEW_KEY]: 'framework' });
     const triggers = foldRow(page, 'Triggers');
     await expect(triggers).toHaveAttribute('aria-expanded', 'false');
     const filter = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
@@ -3229,7 +3033,7 @@ test.describe('explorer preview Framework view', () => {
     page,
   }) => {
     await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
     const status = library(page, 'constructs').getByRole('status');
     await expect(status).toContainText('Could not load this list.');
     // Record every text the live line takes from here on.
@@ -3264,7 +3068,7 @@ test.describe('explorer preview Framework view', () => {
 
   test('a landing does not scroll over the position a reload put back', async ({ page }) => {
     // First visit: scroll the sidebar on the Trigger page, so the route has a remembered position.
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, TRIGGER_PAGE);
     await expect(list(page).getByRole('link', { name: 'Trigger', exact: true })).toHaveAttribute('aria-current', 'page');
     const sidebar = page.locator('.VPSidebar');
     await sidebar.evaluate((el) => {
@@ -3295,7 +3099,7 @@ test.describe('explorer preview Framework view', () => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
     // A region_info page: its row comes with the `aws-cdk-lib` chunk, which fails.
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
     const lib = library(page, 'aws-cdk-lib');
     await expect(lib.getByRole('status')).toContainText('Could not load this list.');
     // The failed chunk holds the page's Packages row too: the control stays live, with no tooltip, and Locate stays
@@ -3332,7 +3136,7 @@ test.describe('explorer preview Framework view', () => {
   test('Locate after a failed chunk loads on the press stays in Framework, since the fetch brought the row', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]+\.js/, (route) => (blocked ? route.abort() : route.continue()));
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
     await expect(library(page, 'aws-cdk-lib').getByRole('status')).toContainText('Could not load this list.');
     blocked = false;
     // The press fetches the page's own chunk again; it lands, and with it the page's Framework row.
@@ -3354,7 +3158,7 @@ test.describe('explorer preview Framework view', () => {
       return fail ? route.abort() : route.continue();
     });
     // The library chunk failed on load, so the press fetches it again; that fetch is held.
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, DEPRECATED_TYPE_PAGE);
     await expect(library(page, 'aws-cdk-lib').getByRole('status')).toContainText('Could not load this list.');
     hold = true;
     await locate(page).click();
@@ -3376,7 +3180,7 @@ test.describe('explorer preview Framework view', () => {
   test('a failed Framework chunk is fetched again on the next client-side route change', async ({ page }) => {
     let blocked = true;
     await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => (blocked ? route.abort() : route.continue()));
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
     const constructs = library(page, 'constructs');
     await expect(constructs.getByRole('status')).toContainText('Could not load this list.');
     blocked = false;
@@ -3405,7 +3209,7 @@ test.describe('explorer preview Framework view', () => {
       const match = /\/api-sidebar\/chunks\/([^?]+)|\/api-sidebar\/(chunks\.[0-9a-f]{8}\.js)/.exec(request.url());
       if (match) chunkRequests.push(match[1] ?? match[2]);
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await open(page, { [VIEW_KEY]: 'framework' });
     await expect(foldRow(page, 'Core')).toBeVisible();
     // A chunk file is `<section>.<hash>.js`; the Framework section has five.
     const framework = ['aws-cdk-lib', 'aws-cdk-lib.custom_resources', 'aws-cdk-lib.assertions', 'aws-cdk-lib.triggers', 'constructs'];
@@ -3430,10 +3234,7 @@ test.describe('explorer preview Framework view', () => {
   // any bundle runs.
   for (const view of ['services', 'framework', 'packages', 'favorites'] as const) {
     test(`the head script restores the stored ${view} view attribute before any bundle runs`, async ({ page }) => {
-      await page.addInitScript(([preview, key, value]) => {
-        window.localStorage.setItem(preview, 'on');
-        window.localStorage.setItem(key, value);
-      }, [PREVIEW_KEY, VIEW_KEY, view] as const);
+      await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [VIEW_KEY, view] as const);
       await page.route('**/*.js', (route) => route.abort());
       await page.goto(QUEUE_PAGE, { waitUntil: 'commit' });
       await expect(page.locator('html')).toHaveAttribute('data-explorer-view', view);
@@ -3441,11 +3242,11 @@ test.describe('explorer preview Framework view', () => {
   }
 });
 
-test.describe('explorer preview Framework view on a phone', () => {
+test.describe('explorer Framework view on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
   test('picking Framework switches the drawer list, the name row reads Framework, and rows are 32px drawer rows', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' }, false, CONSTRUCT_PAGE);
+    await open(page, {}, false, CONSTRUCT_PAGE);
     await page.locator('.VPLocalNav button.menu').click();
     await rail(page).getByRole('button', { name: 'Framework' }).click();
     await expect(page.locator('.VPSidebar')).toHaveClass(/\bopen\b/);
@@ -3464,7 +3265,7 @@ test.describe('explorer preview Framework view on a phone', () => {
 
   test('the retry in a failed library heading has a 44px touch target in the drawer', async ({ page }) => {
     await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
     await page.locator('.VPLocalNav button.menu').click();
     const list = page.getByRole('navigation', { name: 'Framework', exact: true });
     const retry = list.getByRole('button', { name: 'Try again' });
@@ -3499,7 +3300,7 @@ test.describe('explorer preview Framework view on a phone', () => {
       page,
     }) => {
       await page.route(/\/api-sidebar\/chunks\/constructs\./, (route) => route.abort());
-      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
+      await open(page, { ...stored, [VIEW_KEY]: 'framework' }, false, QUEUE_PAGE);
       await page.locator('.VPLocalNav button.menu').click();
       const list = page.getByRole('navigation', { name: 'Framework', exact: true });
       const constructs = list.locator('.api-sidebar-library[data-library="constructs"]');
@@ -3524,7 +3325,7 @@ test.describe('explorer preview Framework view on a phone', () => {
   }
 });
 
-test.describe('explorer preview Packages view', () => {
+test.describe('explorer Packages view', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   const list = (page: Page) => page.getByRole('navigation', { name: 'Packages', exact: true });
@@ -3564,7 +3365,7 @@ test.describe('explorer preview Packages view', () => {
     page,
   }) => {
     const chunks = recordChunks(page);
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await expect(rail(page).getByRole('button')).toHaveText([
       'Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Collapse',
     ]);
@@ -3645,7 +3446,7 @@ test.describe('explorer preview Packages view', () => {
   test('opening a module loads its one chunk and lists Overview, Constructs and Types; the fold is saved', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     await expect(moduleRow(page, 'aws_sqs')).toHaveAttribute('aria-expanded', 'true');
     const chunks = recordChunks(page);
     const sns = moduleRow(page, 'aws_sns');
@@ -3679,7 +3480,7 @@ test.describe('explorer preview Packages view', () => {
   });
 
   test('the rows under a part heading start one indent right of its text', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     const item = moduleItem(page, 'aws_sqs');
     const x = async (el: ReturnType<Page['locator']>) => (await el.first().boundingBox())!.x;
     const partName = (name: string) => item.locator(`.api-sidebar-part[data-part="${name}"] .api-sidebar-part-name`);
@@ -3716,7 +3517,7 @@ test.describe('explorer preview Packages view', () => {
   });
 
   test('a package own rows load when their place comes into view', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     const lib = pkg(page, 'aws-cdk-lib');
     await scrollSidebarToTop(page);
     await expect(lib.getByRole('link', { name: 'Overview' }).first()).toHaveAttribute('href', /aws-cdk-lib-readme/);
@@ -3735,7 +3536,7 @@ test.describe('explorer preview Packages view', () => {
       await hold;
       await route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     const lib = pkg(page, 'aws-cdk-lib');
     await scrollSidebarToTop(page);
     await expect(lib.locator(':scope > .api-sidebar-status')).toHaveText('Loading…');
@@ -3770,7 +3571,7 @@ test.describe('explorer preview Packages view', () => {
       await hold;
       await route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     // `stack` matches rows of the package's own types (`Stack`) and of many modules (`CfnStack`).
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('stack');
     const lib = pkg(page, 'aws-cdk-lib');
@@ -3793,7 +3594,7 @@ test.describe('explorer preview Packages view', () => {
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, (route) =>
       fail ? route.abort() : route.continue(),
     );
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     await scrollSidebarToTop(page);
     const lib = pkg(page, 'aws-cdk-lib');
     const retry = lib.getByRole('button', { name: 'Try again' });
@@ -3819,7 +3620,7 @@ test.describe('explorer preview Packages view', () => {
       if (hold) await hold;
       return fail ? route.abort() : route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     const sns = moduleRow(page, 'aws_sns');
     await sns.click();
     await expect(sns).toHaveAttribute('aria-expanded', 'true');
@@ -3855,7 +3656,7 @@ test.describe('explorer preview Packages view', () => {
     let fail = true;
     await refuseCombinedChunks(page);
     await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => (fail ? route.abort() : route.continue()));
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('sns');
     // Its rows are not here, so the row shows no count yet.
     const item = pkg(page, 'aws-cdk-lib')
@@ -3946,7 +3747,7 @@ test.describe('explorer preview Packages view', () => {
       page,
     }) => {
       const settle = await holdChunk(page, /\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/);
-      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+      await open(page, { ...stored, [VIEW_KEY]: 'packages' });
       await scrollSidebarToTop(page);
       if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
       const lib = pkg(page, 'aws-cdk-lib');
@@ -3964,7 +3765,7 @@ test.describe('explorer preview Packages view', () => {
       page,
     }) => {
       const settle = await holdChunk(page, /\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/);
-      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+      await open(page, { ...stored, [VIEW_KEY]: 'packages' });
       if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
       const sns = moduleRow(page, 'aws_sns');
       await sns.click();
@@ -3991,7 +3792,7 @@ test.describe('explorer preview Packages view', () => {
         if (requests > 1) await new Promise<void>((resolve) => held.push(resolve));
         return route.abort();
       });
-      await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+      await open(page, { ...stored, [VIEW_KEY]: 'packages' });
       if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
       await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('sns');
       const item = filteredModule(page, 'aws_sns');
@@ -4008,22 +3809,6 @@ test.describe('explorer preview Packages view', () => {
     });
   }
 
-  test('with the preview off, a fold row retry keeps the sidebar own ring offset', async ({ page }) => {
-    await refuseCombinedChunks(page);
-    await page.route(/\/api-sidebar\/chunks\/sns\./, (route) => route.abort());
-    await open(page);
-    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('SNS');
-    const sns = page.getByRole('button', { name: 'SNS', exact: true });
-    const item = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: sns }).last();
-    const retry = item.getByRole('button', { name: 'Try again' });
-    await expect(retry).toBeVisible();
-    await page.keyboard.press('Shift');
-    await retry.focus();
-    await expect(retry).toBeFocused();
-    await expect(retry).toHaveCSS('outline-style', 'solid');
-    await expect(retry).toHaveCSS('outline-offset', '2px');
-  });
-
   test.describe('in the drawer on a phone', () => {
     test.use({ viewport: { width: 375, height: 760 } });
 
@@ -4033,7 +3818,7 @@ test.describe('explorer preview Packages view', () => {
       }) => {
         await refuseCombinedChunks(page);
         await page.route(/\/api-sidebar\/chunks\/(aws-cdk-lib|sns)\.[0-9a-f]{8}\.js$/, (route) => route.abort());
-        await open(page, { ...stored, [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+        await open(page, { ...stored, [VIEW_KEY]: 'packages' });
         await page.locator('.VPLocalNav button.menu').click();
         if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
         // A package's own rows.
@@ -4063,7 +3848,7 @@ test.describe('explorer preview Packages view', () => {
   test('the package heading stays pinned while its package scrolls, and an open module row pins under it', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     const sqs = moduleRow(page, 'aws_sqs');
     await expect(sqs).toHaveAttribute('aria-expanded', 'true');
     const sidebar = page.locator('.VPSidebar');
@@ -4124,7 +3909,7 @@ test.describe('explorer preview Packages view', () => {
   test('Locate current page opens the module and selects the row; on a page no row lists it stays live and does nothing', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     const row = list(page).getByRole('link', { name: 'Queue (L2 construct)' });
     await expect(row).toHaveAttribute('aria-current', 'page');
     await expect(locate(page)).not.toHaveAttribute('aria-disabled');
@@ -4161,7 +3946,7 @@ test.describe('explorer preview Packages view', () => {
   });
 
   test('the filter keeps the packages with matches, each module open and flat, counting the matches', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('queuepolicy');
     const sqs = moduleRow(page, 'aws_sqs');
     await expect(sqs).toHaveAttribute('aria-expanded', 'true');
@@ -4203,7 +3988,7 @@ test.describe('explorer preview Packages view', () => {
       await hold;
       await route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('aws-codestar-alpha');
     const codestar = pkg(page, '@aws-cdk/aws-codestar-alpha');
     const title = codestar.locator('.api-sidebar-package-title');
@@ -4232,7 +4017,7 @@ test.describe('explorer preview Packages view', () => {
       await route.continue();
     });
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, (route) => route.abort());
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     const filterBox = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filterBox.fill('sns');
     await expect.poll(() => fileRequests).toBe(1);
@@ -4261,7 +4046,7 @@ test.describe('explorer preview Packages view', () => {
       await route.continue();
     });
     await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => route.abort());
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     const filterBox = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filterBox.fill('sns');
     await expect.poll(() => fileRequests).toBe(1);
@@ -4279,7 +4064,7 @@ test.describe('explorer preview Packages view', () => {
   });
 
   test('the stored Packages view survives a reload', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await rail(page).getByRole('button', { name: 'Packages' }).click();
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-explorer-view', 'packages');
@@ -4288,11 +4073,11 @@ test.describe('explorer preview Packages view', () => {
   });
 });
 
-test.describe('explorer preview Packages view on a phone', () => {
+test.describe('explorer Packages view on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
   test('picking Packages switches the drawer list, the name row reads Packages, and rows are 32px drawer rows', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await page.locator('.VPLocalNav button.menu').click();
     await expect(rail(page).getByRole('button')).toHaveText(['Favorites', 'Services', 'Framework', 'Packages', 'Related', 'Locate current page', 'Close Explorer']);
     await rail(page).getByRole('button', { name: 'Packages' }).click();
@@ -4313,7 +4098,7 @@ test.describe('explorer preview Packages view on a phone', () => {
 
   test('an open module row failure line holds the retry touch area inside it', async ({ page }) => {
     await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => route.abort());
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     await page.locator('.VPLocalNav button.menu').click();
     const list = page.getByRole('navigation', { name: 'Packages', exact: true });
     const item = list
@@ -4338,7 +4123,7 @@ test.describe('explorer rail on a short viewport', () => {
   // height; the drawer's, with no nav bar, fits down to 342px. Each scrolls below that. The five views fit at 320x256
   // (a 1280x1024 screen at 400% zoom) and at 384x237; 160px of height clips Related.
   const showRail = async (page: Page, width: number) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     if (width < 960) {
       await page.locator('.VPLocalNav button.menu').click();
       // The drawer slides in with a transform, which carries the fixed rail with it until the slide ends.
@@ -4504,7 +4289,7 @@ test.describe('explorer rail on a short viewport', () => {
   }
 });
 
-test.describe('explorer preview Packages view on a short viewport', () => {
+test.describe('explorer Packages view on a short viewport', () => {
   // The pinned band is the header block, the package heading and an open module row; on a short viewport it must
   // still leave room for the rows under it.
   for (const viewport of [
@@ -4515,7 +4300,7 @@ test.describe('explorer preview Packages view on a short viewport', () => {
       page,
     }) => {
       await page.setViewportSize(viewport);
-      await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+      await open(page, { [VIEW_KEY]: 'packages' });
       if (viewport.width < 960) await page.locator('.VPLocalNav button.menu').click();
       const list = page.getByRole('navigation', { name: 'Packages', exact: true });
       const lib = list.locator('.api-sidebar-package[data-package="aws-cdk-lib"]');
@@ -4564,7 +4349,7 @@ test.describe('explorer preview Packages view on a short viewport', () => {
 
 // Package and module ids are names the reader scans and picks, so the lists set them in the sans stack. The code
 // font is left for code.
-test.describe('explorer preview typefaces', () => {
+test.describe('explorer typefaces', () => {
   // Every kind of element under the sidebar that draws text in a code font: in a text node of its own, or in the
   // generated content of its `::before` or `::after` (the level glyph and the row tags are drawn that way).
   const codeFontText = (page: Page) =>
@@ -4587,7 +4372,7 @@ test.describe('explorer preview typefaces', () => {
   const filter = (page: Page) => page.locator('.VPSidebar .nav-filter-input');
 
   test('the Services view sets no text in a code font, with or without a filter', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     const list = page.getByRole('navigation', { name: 'Services', exact: true });
     // S3 lists its other modules by id.
     await list.getByRole('button', { name: /^S3, / }).click();
@@ -4601,7 +4386,7 @@ test.describe('explorer preview typefaces', () => {
   });
 
   test('the Framework view sets no text in a code font, with or without a filter', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework' });
+    await open(page, { [VIEW_KEY]: 'framework' });
     const list = page.getByRole('navigation', { name: 'Framework', exact: true });
     await expect(list.locator('.api-sidebar-library-id').first()).toBeVisible();
     await expect(list.locator('.api-sidebar-subtext').first()).toBeVisible();
@@ -4614,7 +4399,7 @@ test.describe('explorer preview typefaces', () => {
   });
 
   test('the Packages view sets no text in a code font, with or without a filter', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await open(page, { [VIEW_KEY]: 'packages' });
     const list = page.getByRole('navigation', { name: 'Packages', exact: true });
     await expect(list.locator('.api-sidebar-package-title').first()).toBeVisible();
     await expect(list.locator('.api-sidebar-item[data-package-module]').first()).toBeVisible();
@@ -4628,7 +4413,7 @@ test.describe('explorer preview typefaces', () => {
 
   // The key cap in the undo toast keeps the code font, so the toast is shown and that one element is let through.
   test('the Favorites view sets no text in a code font but the undo toast key', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'favorites' }, true);
+    await open(page, { [VIEW_KEY]: 'favorites' }, true);
     const section = page.locator('.favorites-section');
     await expect(section.locator('.favorites-link').first()).toBeVisible();
     expect(await codeFontText(page)).toEqual([]);
@@ -4642,10 +4427,10 @@ test.describe('explorer preview typefaces', () => {
     expect(found.filter((entry) => !entry.startsWith('kbd.favorites-toast-key'))).toEqual([]);
   });
 
-  test('the filter hint names its best match in sans with the preview on and in the code font with it off', async ({
+  test('the filter hint names its best match in sans', async ({
     page,
   }) => {
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await filter(page).fill('bucket');
     const best = page.locator('.VPSidebar .nav-filter-best');
     await expect(best).toBeVisible();
@@ -4653,13 +4438,5 @@ test.describe('explorer preview typefaces', () => {
     await expect(best).toHaveCSS('font-size', '12px');
     // The Enter key cap beside it follows the hint's own family.
     expect(await fontOf(page.locator('.VPSidebar .nav-filter-key'))).toMatch(SANS);
-
-    const off = await page.context().newPage();
-    await open(off, { [PREVIEW_KEY]: 'off' });
-    await filter(off).fill('bucket');
-    const offBest = off.locator('.VPSidebar .nav-filter-best');
-    await expect(offBest).toBeVisible();
-    expect(await fontOf(offBest)).toMatch(CODE_FONT);
-    await expect(offBest).toHaveCSS('font-size', '12px');
   });
 });

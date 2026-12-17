@@ -5,7 +5,6 @@ import { QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
 // recorded when Enter opens a match, when the box loses focus, or when the page is hidden, never while typing; Escape
 // and the `×` button record nothing.
 const HISTORY_KEY = 'cdk-docs-explorer-filter-history';
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const SCHEMES = ['light', 'dark'] as const;
 const HINT = 'Filter';
 const PLAIN = 'Filter navigation…';
@@ -25,7 +24,6 @@ async function open(page: Page, { scheme = 'light', history, path = TOPIC_PAGE, 
       if (!window.sessionStorage.getItem('seeded')) {
         window.sessionStorage.setItem('seeded', '1');
         window.localStorage.setItem('vitepress-theme-appearance', seed.scheme);
-        window.localStorage.setItem(seed.previewKey, 'on');
         if (seed.history) window.localStorage.setItem(seed.key, JSON.stringify(seed.history));
       }
       if (seed.noFinePointer) {
@@ -34,7 +32,7 @@ async function open(page: Page, { scheme = 'light', history, path = TOPIC_PAGE, 
           query === '(any-pointer: fine)' ? ({ ...real(query), matches: false } as MediaQueryList) : real(query);
       }
     },
-    { scheme, history, key: HISTORY_KEY, previewKey: PREVIEW_KEY, noFinePointer },
+    { scheme, history, key: HISTORY_KEY, noFinePointer },
   );
   await page.goto(path);
   const accept = page.getByRole('button', { name: 'Accept' });

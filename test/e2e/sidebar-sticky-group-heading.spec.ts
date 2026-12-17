@@ -1,25 +1,26 @@
 import { expect, test, type Page } from '@playwright/test';
-import { NESTED_TYPE_PAGE } from './fixture.js';
+import { NESTED_TYPE_PAGE, showEveryRow } from './fixture.js';
 
 // Pinned group heading (docs/adr/2026-10-28-sidebar-sticky-group-heading.md):
 // while a group's entries scroll, its own bold heading stays directly under
 // the pinned header block, so a reader deep in a long list still sees which
 // service or package it belongs to. Only the deepest such heading shows, kind
-// groups (Others, Mixins, ...) and section titles never pin, and the pinned
+// groups (Structs, Mixins, ...) never pin, and the pinned
 // heading is the group's real button.
 //
 // The fixture entry `CfnTopic.SubscriptionProperty` sits at
-// Services > SNS > Topic > Others in the service style. Visibility is asserted
+// SNS > Resources > Topic > Structs in the Explorer's Services view, with Filter settings that show every row. Visibility is asserted
 // by hit-testing a painted point, as the sticky header specs do: a heading
 // that is in the DOM but painted over does not count.
 test.describe('pinned group heading', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   test.use({ viewport: { width: 1280, height: 600 } });
 
-  async function open(page: Page, style: 'service' | 'package' = 'service') {
-    await page.addInitScript((s) => {
-      window.localStorage.setItem('cdk-docs-nav-style', s);
+  async function open(page: Page) {
+    await page.addInitScript(() => {
       window.localStorage.setItem('cdk-docs-consent', 'declined');
-    }, style);
+    });
     await page.goto(NESTED_TYPE_PAGE);
     await expect(page.locator('.api-sidebar-link.active')).toBeVisible();
     // Let the on-load reveal settle.
@@ -28,7 +29,7 @@ test.describe('pinned group heading', () => {
 
   /** The `<li>` of the group whose own heading reads `name`, enclosing the active entry. */
   function groupSelector(name: string): string {
-    return `li.api-sidebar-item:has(> button.api-sidebar-group > .api-sidebar-text:text-is("${name}")):has(.api-sidebar-link.active)`;
+    return `li.api-sidebar-item:has(> button.api-sidebar-group > .api-sidebar-text:text-matches("^${name},?$")):has(.api-sidebar-link.active)`;
   }
 
   /** Scroll so the group's top edge sits `above` px above the header's bottom edge. */
@@ -60,7 +61,8 @@ test.describe('pinned group heading', () => {
       const box = header.getBoundingClientRect();
       const hits = [box.left + 40, box.left + 120, box.right - 40].map((x) => {
         const el = document.elementFromPoint(x, box.bottom + 6);
-        return el?.closest('button,a')?.querySelector('.api-sidebar-text, .api-sidebar-name')?.textContent ?? null;
+        // A group's name is followed by a comma that leads into its count.
+        return el?.closest('button,a')?.querySelector('.api-sidebar-text, .api-sidebar-name')?.textContent?.replace(/,$/, '') ?? null;
       });
       return { hits, headerBottom: box.bottom };
     });
@@ -105,7 +107,7 @@ test.describe('pinned group heading', () => {
       (b) =>
         [b.top + 2, (b.top + b.bottom) / 2, b.bottom - 2].some((y) =>
           [b.left + 30, b.right - 30].some((x) => {
-            const t = document.elementFromPoint(x, y)?.closest('button')?.querySelector('.api-sidebar-text')?.textContent;
+            const t = document.elementFromPoint(x, y)?.closest('button')?.querySelector('.api-sidebar-text')?.textContent?.replace(/,$/, '');
             return t === 'SNS';
           }),
         ),
@@ -131,8 +133,8 @@ test.describe('pinned group heading', () => {
     await open(page);
     await scrollGroup(page, 'Topic', 120);
     // One button named Topic in the tree: no copy in the DOM or accessibility tree.
-    const nav = page.getByRole('navigation', { name: 'API reference navigation' });
-    await expect(nav.getByRole('button', { name: 'Topic', exact: true })).toHaveCount(1);
+    const nav = page.getByRole('navigation', { name: 'Services', exact: true });
+    await expect(nav.getByRole('button', { name: /^Topic,/ })).toHaveCount(1);
     const style = await page
       .locator(`${groupSelector('Topic')} > button.api-sidebar-group`)
       .first()
@@ -149,24 +151,15 @@ test.describe('pinned group heading', () => {
 
   test('a kind group heading never pins', async ({ page }) => {
     await open(page);
-    // Others is scrolled well above the line; Topic, which encloses it, pins.
-    await scrollGroup(page, 'Others', 80);
+    // Structs is scrolled well above the line; Topic, which encloses it, pins.
+    await scrollGroup(page, 'Structs', 80);
     const { hits } = await band(page);
     expect(hits).toEqual(['Topic', 'Topic', 'Topic']);
-    const others = await page
-      .locator(`${groupSelector('Others')} > button.api-sidebar-group`)
+    const structs = await page
+      .locator(`${groupSelector('Structs')} > button.api-sidebar-group`)
       .first()
       .evaluate((el) => getComputedStyle(el).position);
-    expect(others).not.toBe('sticky');
-  });
-
-  test('a section title never pins', async ({ page }) => {
-    await open(page);
-    const position = await page
-      .locator('.api-sidebar-section-title')
-      .first()
-      .evaluate((el) => getComputedStyle(el).position);
-    expect(position).toBe('static');
+    expect(structs).not.toBe('sticky');
   });
 
   test('at the end of a group its heading is pushed up, never over the next row', async ({ page }) => {
@@ -195,10 +188,15 @@ test.describe('pinned group heading', () => {
       const header = document.querySelector('.sidebar-header') as HTMLElement;
       const box = header.getBoundingClientRect();
       const hit = document.elementFromPoint(box.left + 40, box.bottom + 6)?.closest('button.api-sidebar-group');
-      const group = hit?.parentElement?.parentElement?.closest('li.api-sidebar-item');
+      // The nearest enclosing group row, past the part heading (Resources) between them.
+      let group = hit?.parentElement?.parentElement?.closest('li.api-sidebar-item');
+      while (group && !group.querySelector(':scope > .api-sidebar-group')) {
+        group = group.parentElement?.closest('li.api-sidebar-item');
+      }
+      const name = (el: Element | null | undefined) => el?.textContent?.replace(/,$/, '');
       return {
-        shown: hit?.querySelector('.api-sidebar-text')?.textContent,
-        parent: group?.querySelector(':scope > .api-sidebar-group .api-sidebar-text')?.textContent,
+        shown: name(hit?.querySelector('.api-sidebar-text')),
+        parent: name(group?.querySelector(':scope > .api-sidebar-group .api-sidebar-text')),
       };
     });
     expect(owner).toEqual({ shown: after, parent: 'SNS' });
@@ -223,7 +221,7 @@ test.describe('pinned group heading', () => {
     await open(page);
     // While filtering, the active entry's branch stays open and a fold lands in
     // the filter session; the park under the header still applies.
-    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('Topic');
+    await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('CfnTopic');
     await expect(page.locator(groupSelector('Topic')).first()).toBeVisible();
     await page.waitForTimeout(300);
     await scrollGroup(page, 'Topic', 40);
@@ -302,28 +300,6 @@ test.describe('pinned group heading', () => {
       return el ? el.getBoundingClientRect().bottom : null;
     });
     expect(active).toBeGreaterThanOrEqual((pinned ?? header.headerBottom) - 1);
-  });
-
-  test('by package, the module heading pins, not the category title', async ({ page }) => {
-    await open(page, 'package');
-    // The fixture nests the entry at CloudFormation Property Types (a section
-    // title) > aws-cdk-lib.aws_sns (a package group) in this style.
-    const chain = await page.evaluate(() => {
-      const names: string[] = [];
-      let li = document.querySelector('.api-sidebar-link.active')?.closest('li')?.parentElement?.closest('li');
-      while (li) {
-        const first = li.firstElementChild as HTMLElement;
-        if (first.matches('button.api-sidebar-group') && !li.hasAttribute('data-kind-group')) {
-          names.push(first.querySelector('.api-sidebar-text')!.textContent!);
-        }
-        li = li.parentElement?.closest('li');
-      }
-      return names;
-    });
-    expect(chain).toEqual(['aws-cdk-lib.aws_sns']);
-    await scrollGroup(page, 'aws-cdk-lib.aws_sns', 200);
-    const { hits } = await band(page);
-    expect(hits).toEqual(['aws-cdk-lib.aws_sns', 'aws-cdk-lib.aws_sns', 'aws-cdk-lib.aws_sns']);
   });
 
   test('mobile drawer: the heading pins under the drawer header', async ({ page }) => {

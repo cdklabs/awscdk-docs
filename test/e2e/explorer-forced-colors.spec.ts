@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { QUEUE_PAGE } from './fixture.js';
 
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FAVORITES_KEY = 'cdk-docs:favourites';
 const QUEUE_PATH = '/v2/docs/aws-cdk-lib.aws_sqs.Queue';
@@ -57,7 +56,7 @@ test.describe('Explorer icons in forced colors', () => {
 
   test('the icons paint in their text color', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await expect(rail(page)).toBeVisible();
 
     // A mask paints through background-color, which forced colors flattens to the canvas. Each glyph takes the
@@ -105,7 +104,7 @@ test.describe('Explorer icons in forced colors', () => {
 
   test('the filter history icon paints in its text color', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
-    await open(page, { [PREVIEW_KEY]: 'on', 'cdk-docs-explorer-filter-history': '["Queue"]' });
+    await open(page, { 'cdk-docs-explorer-filter-history': '["Queue"]' });
     const glyph = page.locator('.nav-filter-history-glyph');
     await expect(glyph).toBeVisible();
     await expectSystemInk(page, glyph, 'CanvasText', 'the filter history icon');
@@ -115,7 +114,7 @@ test.describe('Explorer icons in forced colors', () => {
   test('the phone Explorer button compass follows its label', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
     await page.setViewportSize({ width: 375, height: 800 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     const icon = page.locator('.VPLocalNav .menu-glyph');
     await expect(icon).toBeVisible();
     await expectSystemInk(page, icon, 'ButtonText', 'the Explorer button compass');
@@ -137,7 +136,7 @@ test.describe('Explorer icons in forced colors', () => {
   test('the Close Explorer icon follows its button text and keeps its focus outline', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
     await page.setViewportSize({ width: 375, height: 800 });
-    await open(page, { [PREVIEW_KEY]: 'on' });
+    await open(page);
     await page.locator('.VPLocalNav button.menu').focus();
     await page.keyboard.press('Enter');
     const close = page.getByRole('button', { name: 'Close Explorer' });
@@ -153,16 +152,7 @@ test.describe('Explorer icons in forced colors', () => {
     }
   });
 
-  test('the filter and Locate icons keep their ink with the preview off', async ({ page }) => {
-    await page.emulateMedia({ forcedColors: 'active' });
-    await open(page);
-    await expect(page.locator('.nav-filter-icon'), 'the search icon renders with the preview off').toBeVisible();
-    await expectSystemInk(page, page.locator('.nav-filter-icon'), 'CanvasText', 'the search icon with the preview off');
-    await expect(page.locator('.jump-to-current-glyph'), 'the Locate icon renders with the preview off').toBeVisible();
-    await expectSystemInk(page, page.locator('.jump-to-current-glyph'), 'ButtonText', 'the Locate icon with the preview off');
-  });
-
-  test('the sidebar caret, Copy Markdown and Favorites icons keep their ink with the preview off', async ({ page }) => {
+  test('the sidebar caret, Copy Markdown and the favorite star keep their ink', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
     await open(page, { [FAVORITES_KEY]: JSON.stringify([{ path: QUEUE_PATH, title: 'Queue' }]) });
     const caretInk = await page
@@ -194,17 +184,11 @@ test.describe('Explorer icons in forced colors', () => {
     await options.click();
     await expectSystemInk(page, page.locator('.copy-markdown-external'), 'LinkText', 'the new-tab arrow');
     await page.keyboard.press('Escape');
-
-    const toggle = page.locator('.favorites-toggle');
-    await toggle.click();
-    await expectSystemInk(page, toggle.locator('.favorites-heading-star'), 'ButtonText', 'the Favorites heading star');
-    await expectSystemInk(page, page.locator('.favorites-section .glyph-remove'), 'ButtonText', 'the remove x');
   });
 
   test('the Favorites view plus, x and menu marks keep their ink', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
     await open(page, {
-      [PREVIEW_KEY]: 'on',
       [VIEW_KEY]: 'favorites',
       [FAVORITES_KEY]: JSON.stringify([{ path: QUEUE_PATH, title: 'Queue' }]),
     });

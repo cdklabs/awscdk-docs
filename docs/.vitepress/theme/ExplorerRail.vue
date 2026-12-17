@@ -3,7 +3,7 @@
 // drawer below that, with the views of `EXPLORER_VIEWS` (Favorites, then a divider, then Services, Framework,
 // Packages and Related) and, at the bottom under a separator, buttons that are not views: Locate current page, then
 // from 960px a toggle that collapses the list column to the rail, below 960px Close Explorer, which closes the
-// drawer. The rail renders only while the Explorer preview is on and the page has the API sidebar, and it is a plain
+// drawer. The rail renders only on a page with the API sidebar, and it is a plain
 // disclosure of views, not a tablist: each view is a <button> with aria-pressed. Below 960px the rail and the list
 // share the drawer: a press on a view switches the list beside it, and the drawer stays open.
 import { useRoute } from "vitepress";
@@ -13,20 +13,17 @@ import { useExplorerClose } from "./explorer-close";
 import {
   EXPLORER_VIEWS,
   explorerCollapsed,
-  explorerPreview,
   explorerView,
   setExplorerCollapsed,
   setExplorerView,
   type ExplorerView,
-} from "./explorer-preview";
+} from "./explorer";
 import { sidebarFilterQuery, requestFilterClear } from "./sidebar-filter";
 import { jumpToCurrentSwitchNote, requestJumpToCurrent } from "./sidebar-jump";
 
 const route = useRoute();
 const mounted = ref(false);
-const enabled = computed(
-  () => mounted.value && explorerPreview.value === "on" && route.path.includes(API_ROOT),
-);
+const enabled = computed(() => mounted.value && route.path.includes(API_ROOT));
 
 // The live line goes with the rail, so a note does not come back when the rail returns.
 watch(enabled, () => {
@@ -109,7 +106,7 @@ function showTip(button: HTMLElement, byHover: boolean): void {
   const box = button.getBoundingClientRect();
   tip.style.left = `${box.right + 8}px`;
   tip.style.top = `${box.top + box.height / 2}px`;
-  // Only a tooltip shown for hover takes the pointer (explorer-preview.css).
+  // Only a tooltip shown for hover takes the pointer (explorer.css).
   tip.classList.toggle("hover", byHover);
   if (!tip.matches(":popover-open")) tip.showPopover();
 }
@@ -298,7 +295,7 @@ onBeforeUnmount(() => {
         <div class="explorer-rail-tooltip" popover="hint" role="tooltip" aria-hidden="true" @pointerleave="onTipLeave">
           {{ explorerCollapsed === "on" ? "Expand sidebar" : "Collapse sidebar" }}
         </div>
-        <!-- Below 960px, in the toggle's place (explorer-preview.css shows one of the two). -->
+        <!-- Below 960px, in the toggle's place (explorer.css shows one of the two). -->
         <button
           ref="closeButton"
           type="button"

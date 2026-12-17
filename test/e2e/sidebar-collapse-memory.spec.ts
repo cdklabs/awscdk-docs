@@ -1,17 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
-import { API_OVERVIEW, CFN_QUEUE_PAGE, QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
+import { API_OVERVIEW, CFN_QUEUE_PAGE, QUEUE_PAGE, TOPIC_PAGE, showEveryRow } from './fixture.js';
 
 // Persistent sidebar disclosure state. These specs pin the contract on the
 // BUILT, hydrated site: an explicit toggle survives SPA navigation, a full
 // reload and a second tab, while the auto-reveal of the active page's
 // ancestors is deliberately NOT stored.
 //
-// Note the shape of the built tree: the Framework / Services roots are fixed
-// structural SECTIONS rendered as headings, not collapsible
-// buttons, so the first real group button sits a level below them and starts
-// closed. The tri-state store (a collapse of a default-open group sticking)
-// is covered by the unit tests, which can construct that tree directly.
+// The Explorer's Services view lists the services as closed rows at the root,
+// apart from the active page's own. The tri-state store (a collapse of a
+// default-open group sticking) is covered by the unit tests, which can
+// construct that tree directly.
 test.describe('sidebar collapse memory', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   const STORE_KEY = 'cdk-docs:sidebar-expanded:v1';
 
   async function waitForSidebar(page: Page) {
@@ -26,9 +27,12 @@ test.describe('sidebar collapse memory', () => {
 
   const groups = (page: Page) => page.locator('.api-sidebar-nav button.api-sidebar-group');
 
-  /** Re-find a group button by its exact accessible name (the caret is aria-hidden). */
+  /** Re-find a group button by its name, which its accessible name reads before its count. */
   const groupNamed = (page: Page, name: string) =>
-    page.getByRole('button', { name, exact: true });
+    page.getByRole('button', { name: new RegExp(`^${name},`) });
+  /** A group's name: its text up to the comma before its count. */
+  const nameOf = async (group: ReturnType<Page['locator']>) =>
+    (await group.locator('.api-sidebar-text').innerText()).trim().replace(/,[\s\S]*$/, '');
 
   test('nothing is stored until the reader toggles something', async ({ page }) => {
     await page.goto(QUEUE_PAGE);
@@ -45,7 +49,7 @@ test.describe('sidebar collapse memory', () => {
 
     const target = groups(page).first();
     await expect(target).toHaveAttribute('aria-expanded', 'false');
-    const name = (await target.locator('.api-sidebar-text').innerText()).trim();
+    const name = await nameOf(target);
     await target.click();
     await expect(target).toHaveAttribute('aria-expanded', 'true');
 
@@ -65,7 +69,7 @@ test.describe('sidebar collapse memory', () => {
     await waitForSidebar(page);
 
     const target = groups(page).first();
-    const name = (await target.locator('.api-sidebar-text').innerText()).trim();
+    const name = await nameOf(target);
     await target.click();
     await expect(target).toHaveAttribute('aria-expanded', 'true');
     await target.click();
@@ -86,7 +90,7 @@ test.describe('sidebar collapse memory', () => {
     await waitForSidebar(page);
 
     const target = groups(page).first();
-    const name = (await target.locator('.api-sidebar-text').innerText()).trim();
+    const name = await nameOf(target);
     await target.click();
     await expect(target).toHaveAttribute('aria-expanded', 'true');
 
@@ -107,14 +111,14 @@ test.describe('sidebar collapse memory', () => {
     await expect(first.locator('.api-sidebar-nav')).toBeVisible();
 
     const target = first.locator('.api-sidebar-nav button.api-sidebar-group').first();
-    const name = (await target.locator('.api-sidebar-text').innerText()).trim();
+    const name = await nameOf(target);
     await target.click();
     await expect(target).toHaveAttribute('aria-expanded', 'true');
 
     const second = await context.newPage();
     await second.goto(API_OVERVIEW);
     await expect(second.locator('.api-sidebar-nav')).toBeVisible();
-    await expect(second.getByRole('button', { name, exact: true })).toHaveAttribute(
+    await expect(second.getByRole('button', { name: new RegExp(`^${name},`) })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
@@ -157,7 +161,7 @@ test.describe('sidebar collapse memory', () => {
     await page.goto(CFN_QUEUE_PAGE);
     await waitForSidebar(page);
 
-    const name = 'Custom Resources';
+    const name = 'SNS';
     const items = (p: Page) => groupNamed(p, name).locator('xpath=..').locator(':scope > ul.api-sidebar-list > li');
     await expect(groupNamed(page, name)).toHaveAttribute('aria-expanded', 'false');
     // Let the load-time reveal finish scrolling the sidebar before clicking, or the click can land on a neighbor.

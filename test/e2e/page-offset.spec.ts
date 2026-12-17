@@ -7,19 +7,16 @@ import { QUEUE_PAGE } from './fixture.js';
  *
  * The push is a style sheet added after load, the way such an extension adds it.
  */
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
-
 const rail = (page: Page) => page.locator('nav[aria-label="Sidebar views"]');
 const sidebar = (page: Page) => page.locator('.VPSidebar');
 const nav = (page: Page) => page.locator('.VPNav');
 
-async function open(page: Page, width: number, path = QUEUE_PAGE, preview = true) {
+async function open(page: Page, width: number, path = QUEUE_PAGE) {
   await page.setViewportSize({ width, height: 800 });
-  if (preview) await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
   await page.goto(path);
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
-  await expect(preview ? rail(page) : sidebar(page)).toBeVisible();
+  await expect(rail(page)).toBeVisible();
 }
 
 async function lefts(page: Page) {
@@ -166,7 +163,7 @@ test.describe('fixed layout under a page push', () => {
   for (const { width, push } of [
     { width: 1280, push: 300 }, // 980px bar: 960-1023px tier
     { width: 1580, push: 550 }, // 1030px bar: 1024-1099px tier
-    { width: 1500, push: 395 }, // 1105px bar: badge drop with the preview on (1100-1111px)
+    { width: 1500, push: 395 }, // 1105px bar: badge drop (1100-1111px)
     { width: 1580, push: 290 }, // 1290px bar: 1280-1439px tier
     { width: 1900, push: 300 },
     { width: 2200, push: 500 },
@@ -210,17 +207,8 @@ test.describe('fixed layout under a page push', () => {
     });
   }
 
-  test('with the Explorer preview off the sidebar and bar follow the push', async ({ page }) => {
-    await open(page, 1580, QUEUE_PAGE, false);
-    await page.addStyleTag({ content: 'html { margin-left: 300px; }' });
-    await expect
-      .poll(async () => [(await sidebar(page).boundingBox())!.x, (await nav(page).boundingBox())!.x])
-      .toEqual([300, 300]);
-    await expectBarFits(page, 1580);
-  });
-
-  test('with the Explorer preview off a bar under 960px still fits', async ({ page }) => {
-    await open(page, 1280, QUEUE_PAGE, false);
+  test('a bar under 960px still fits', async ({ page }) => {
+    await open(page, 1280);
     await page.addStyleTag({ content: 'html { margin-left: 400px; }' });
     await expect.poll(async () => (await nav(page).boundingBox())!.x).toBe(400);
     await expectBarFits(page, 1280);

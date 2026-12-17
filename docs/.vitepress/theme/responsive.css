@@ -100,7 +100,7 @@ pre.signature {
  * Touch targets (WCAG 2.5.8: >= 24px; the standard height below 960px is 32px)
  *
  * The "On this page" buttons, breadcrumb links and pickers are 32px high, and
- * so are the Explorer's rows with the Explorer preview on; the top bar is 52px,
+ * so are the Explorer's rows; the top bar is 52px,
  * the "On this page" bar 49px and menu link rows 40px. The Explorer rail keeps
  * its 44px touch areas.
  * Applied only below 960px so desktop pointer users keep the compact default
@@ -117,18 +117,16 @@ pre.signature {
     padding-bottom: 0;
   }
 
-  /* Sidebar drawer links with the Explorer preview off keep 44px rows: the 32px standard belongs to the Explorer (the
-     rule after this). Height only: these are block-level rows whose width is the drawer's, so a 44px min-width would
-     never bind. */
-  .VPSidebar .VPSidebarItem .item,
-  .VPSidebar .api-sidebar-group,
-  .VPSidebar .api-sidebar-link {
+  /* The default theme's sidebar links (pages outside the API reference) keep 44px rows: the 32px standard belongs
+     to the Explorer (the rule after this). Height only: these are block-level rows whose width is the drawer's, so
+     a 44px min-width would never bind. */
+  .VPSidebar .VPSidebarItem .item {
     min-height: 44px;
   }
 
   /* Explorer rows: 6px padding around the 20px line. Rows touch each other, so the row is the whole touch area. */
-  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-group,
-  html[data-explorer-preview="on"] .VPSidebar .api-sidebar-link {
+  html:root .VPSidebar .api-sidebar-group,
+  html:root .VPSidebar .api-sidebar-link {
     --density-sidebar-pad-y: 6px;
     min-height: 32px;
   }
@@ -277,7 +275,7 @@ pre.signature {
  * The rest of the phone sizes below 960px: the 52px top bar, the 49px "On this
  * page" bar, the drawer's 32px filter field, and the 40px menu rows. Some sizes
  * are set in
- * explorer-preview.css, focus-mode.css, filter-settings.css and
+ * explorer.css, focus-mode.css, filter-settings.css and
  * nav-controls.css, which load after this file.
  * ------------------------------------------------------------------ */
 @media (max-width: 959px) {
@@ -297,7 +295,7 @@ pre.signature {
 
   /* The painted field is the box around the input, whose own height follows it. Three classes outrank the
      component's scoped rule. */
-  html[data-explorer-preview="on"] .VPSidebar .nav-filter-box {
+  html:root .VPSidebar .nav-filter-box {
     height: 32px;
   }
 

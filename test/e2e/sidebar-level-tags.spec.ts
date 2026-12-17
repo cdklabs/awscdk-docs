@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { QUEUE_PAGE } from './fixture.js';
+import { QUEUE_PAGE, showEveryRow } from './fixture.js';
 
 // Construct level tags in the API sidebar: a construct entry
 // is prefixed with a compact L1/L2/L3 tag so a reader tells `CfnQueue`
@@ -8,6 +8,8 @@ import { QUEUE_PAGE } from './fixture.js';
 // identity — its link, its filter matching and its accessible name are all
 // asserted here against the built site, not against the generator.
 test.describe('sidebar construct level tags', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   async function openSidebar(page: Page) {
     await page.goto(QUEUE_PAGE);
     await expect(page.locator('.api-sidebar-nav')).toBeVisible();

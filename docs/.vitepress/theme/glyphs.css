@@ -139,7 +139,6 @@
 /* Forced colors flatten a mask's background color to the canvas, so the theme's mask icons take the system color
    of the text beside them. NavFilter's scoped rules need the !important. */
 @media (forced-colors: active) {
-  .jump-to-current-glyph,
   .nav-filter-clear-glyph,
   .back-to-top-glyph,
   .settings-gear,
@@ -153,8 +152,7 @@
   .glyph-check,
   .glyph-back,
   .glyph-submenu,
-  .glyph-menu-open,
-  .favorites-heading-star {
+  .glyph-menu-open {
     forced-color-adjust: none;
     background-color: ButtonText !important;
   }

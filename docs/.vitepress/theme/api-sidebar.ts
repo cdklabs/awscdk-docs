@@ -96,8 +96,7 @@ export interface ApiSidebarNode {
    * Marks a kind group (Constructs / Mixins / Facades / Traits / Others) so the
    * tree can de-emphasize it without guessing from depth. Read by
    * `ApiSidebarItem.vue` as the `data-kind-group` attribute the stylesheet keys
-   * that de-emphasis on; survives filtering via `filterSidebarTree`'s node
-   * spread. Absent on everything that is not a kind group.
+   * that de-emphasis on. Absent on everything that is not a kind group.
    */
   readonly kindGroup?: boolean;
   /**
@@ -124,12 +123,11 @@ export interface ApiSidebarNode {
   readonly module?: string;
   /** Stable package-view kind for a type leaf. */
   readonly kind?: ApiSidebarKind;
-  /** Compact module metadata used to regroup existing leaves by package. Present on the served skeleton root only. */
+  /**
+   * Compact module metadata, read for which modules have an Overview page (`moduleStems` in module-enter.ts).
+   * Present on the served skeleton root only.
+   */
   readonly packageModules?: ApiSidebarPackageModuleData;
-  /** Whether a package entry contains only CloudFormation types. */
-  readonly cloudFormationOnly?: boolean;
-  /** Chunk files needed to materialize a package-view entry. */
-  readonly chunks?: readonly string[];
   /**
    * Name of the file holding every chunk's items, keyed by chunk file name.
    * Present on the first root of the served skeleton only.
@@ -198,9 +196,7 @@ export interface ApiSidebarNode {
   /**
    * A fold row whose `count` is a number of type rows (`Core`, a Framework module, a Packages module row, a Services
    * resource fold whose constructs the filter settings all hide), so it reads `Core, 329 types` rather than with the
-   * default `constructs` noun. The filter reads it too: a Framework fold
-   * row with `typeCount` whose chunk has not landed is kept unsearched (`filterSidebarTree`); a Packages module
-   * row (`packageModule`) is not, since its package heading already shows the rows are pending. Client-derived only.
+   * default `constructs` noun. Client-derived only.
    */
   readonly typeCount?: boolean;
   /**
@@ -340,40 +336,6 @@ function isLeaf(node: ApiSidebarNode): boolean {
  */
 export function isUnloadedChunk(node: ApiSidebarNode): boolean {
   return !!node.chunk && (!!node.packageModule || !node.items || node.items.length === 0);
-}
-
-/**
- * Keys of the root groups the generated tree marks pre-opened (`collapsed:
- * false`) — the Framework / Services groupings — so the sidebar opens them on
- * load. Root-only: deeper `collapsed` flags stay advisory.
- */
-export function preOpenedRootKeys(nodes: readonly ApiSidebarNode[]): Set<string> {
-  const keys = new Set<string>();
-  for (const node of nodes) {
-    if (!isLeaf(node) && node.collapsed === false) {
-      keys.add(groupKey('', node.text));
-    }
-  }
-  return keys;
-}
-
-/**
- * Every group key in the tree. Used to prune the persisted disclosure store of
- * keys that no longer exist, so a renamed or removed module cannot keep a dead
- * entry alive or resurrect it if the name returns.
- */
-export function groupKeys(nodes: readonly ApiSidebarNode[]): Set<string> {
-  const keys = new Set<string>();
-  const walk = (items: readonly ApiSidebarNode[], parentKey: string): void => {
-    for (const node of items) {
-      if (isLeaf(node)) continue;
-      const key = groupKey(parentKey, node.text);
-      keys.add(key);
-      walk(node.items ?? [], key);
-    }
-  };
-  walk(nodes, '');
-  return keys;
 }
 
 /** Keys of every group in the tree, descending only into sections whose items are loaded. */
@@ -560,29 +522,6 @@ export function activeAncestorKeys(
 }
 
 /**
- * Whether a filter term names a module of the Packages view, by its id without the package prefix: the whole id
- * (`interfaces.aws_s3`, `aws_s3.mixins`), the service module it is a structural part of (`aws_s3`, with the
- * `interfaces.` prefix and a `.mixins` or `.events` suffix dropped, as the Services view groups them), that name's
- * last dotted segment, or that segment without the `aws_` service prefix (`s3`). Part of a name, and a structural
- * word alone (`mixins`, `events`, `interfaces`), is no match: either would keep hundreds of modules whole.
- */
-export function namesModule(id: string, term: string): boolean {
-  const wanted = term.toLowerCase();
-  // Also a bare structural submodule of a standalone package (`@aws-cdk/aws-bedrock-alpha`'s `mixins`): its rows
-  // are found by their own names instead.
-  if (STRUCTURAL_WORDS.has(wanted)) return false;
-  const whole = id.toLowerCase();
-  const name = whole.replace(/^interfaces\./, '').replace(/\.(mixins|events)$/, '');
-  const last = name.slice(name.lastIndexOf('.') + 1);
-  return (
-    wanted === whole ||
-    wanted === name ||
-    wanted === last ||
-    (last.startsWith('aws_') && wanted === last.slice('aws_'.length))
-  );
-}
-
-/**
  * Whether a filter term names a package: its whole id, its name after the scope (`aws-codestar-alpha`), or a term
  * whose reading (`readName`) is the package's short name, read from its name after the scope as `moduleEnterTarget`
  * does (`codestar-alpha` and `codestar_alpha` for `@aws-cdk/aws-codestar-alpha`).
@@ -592,66 +531,6 @@ function namesPackage(id: string, term: string): boolean {
   const name = id.toLowerCase();
   const unscoped = name.startsWith('@') ? name.slice(name.indexOf('/') + 1) : name;
   return wanted === name || wanted === unscoped || readName(wanted) === readName(unscoped);
-}
-
-/**
- * Prune a sidebar tree down to entries matching every query term (AND), for the
- * in-sidebar symbol filter. A term is satisfied for a node when it matches the
- * node's own text (its `subtext` in place of `text` when it has one; never for a
- * `library` heading; and, in the Packages view, a package heading or a module row
- * is met only by a term that names it, `namesPackage` and `namesModule`, never by
- * part of its name) or any ancestor's text — the tree spreads a symbol's qualified
- * name across levels (Service -> Resource -> Kind -> type), so "s3 bucket" keeps
- * `Bucket` under the S3 section while dropping `Topic` under SNS. A node whose
- * path satisfies all terms is kept with its whole subtree; otherwise a group is
- * kept only when a descendant path satisfies the remaining terms. A library
- * heading or a `typeCount` fold row whose chunk has not landed is kept as it
- * is, unsearched, so an empty result never stands for rows that were never
- * fetched. Term order never matters. Pure: never mutates the input; an empty
- * result means "no matches".
- */
-export function filterSidebarTree(
-  nodes: readonly ApiSidebarNode[],
-  terms: readonly string[],
-  termMatches: (text: string, term: string) => boolean,
-): ApiSidebarNode[] {
-  const out: ApiSidebarNode[] = [];
-  for (const node of nodes) {
-    // A library heading or a Framework module row whose chunk is loading or failed has no rows to search yet: it
-    // stays as it is (the heading with its live line and retry, the row closed and fetching when opened), so the
-    // filter never claims to have searched a list it does not have. A Packages module row is left out: its
-    // package heading shows no count while rows are pending (`rowsPending`).
-    if ((node.library || (node.typeCount && !node.packageModule)) && isUnloadedChunk(node)) {
-      out.push(node);
-      continue;
-    }
-    // A friendly label (`Testing` for `aws-cdk-lib.assertions`) is matched as well as the module name it stands for;
-    // a row that shows a short id under its label (`assertions`) matches on that id rather than on the full section
-    // name, which it never shows. A library heading of the Framework view is no row and holds no rows of its own,
-    // so its name matches nothing: it stays only while one of its rows does.
-    // A package heading of the Packages view is met only by a term that names the package: its whole id, the
-    // name after the `@aws-cdk/` scope, or a term that reads (`readName`) as that name. A module row is met only
-    // by a term that names it (`namesModule` lists the forms). Words most ids share (`aws`, `cdk`, `alpha`, `aws_s`)
-    // would otherwise keep every row of nearly every package or module.
-    const meets = (term: string): boolean => {
-      if (node.library) return false;
-      if (node.packageHeading) return namesPackage(node.text, term);
-      if (node.packageModule) return namesModule(node.text, term);
-      return termMatches(node.subtext ?? node.text, term) || (node.label !== undefined && termMatches(node.label, term));
-    };
-    const remaining = terms.filter((term) => !meets(term));
-    if (remaining.length === 0) {
-      out.push(node);
-      continue;
-    }
-    if (!isLeaf(node)) {
-      const kept = filterSidebarTree(node.items ?? [], remaining, termMatches);
-      if (kept.length > 0) {
-        out.push({ ...node, items: kept });
-      }
-    }
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -940,8 +819,8 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false,
     .map((row) => {
       const id = pageId(row.link);
       const facts = factCounts(typeRows.filter(({ leaf }) => pageId(leaf.link).startsWith(`${id}.`)));
-      // The per-language labels stay with the row, so the Services view and the preview-off tree name a module the
-      // same way in every language.
+      // The per-language labels stay with the row, so the Services view names a module the same way in every
+      // language.
       return {
         text: moduleRowText(id),
         ...(row.labels ? { labels: row.labels } : {}),
@@ -977,8 +856,7 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false,
  * The Services view's tree: the generated Services section's nodes, A to Z, each loaded one carrying the rows of
  * `serviceViewItems` and each unloaded one kept as the skeleton node (its `chunk` names the file to fetch) with the
  * `count` its skeleton `facts` give, each tagged `serviceRow`. The service nodes are the roots, so a service's group
- * key is its text and the keys of its parts and their kind groups nest under it (`S3` › `Types` › `Classes`), apart
- * from the preview-off tree's keys under `Services`.
+ * key is its text and the keys of its parts and their kind groups nest under it (`S3` › `Types` › `Classes`).
  */
 export function servicesViewTree(nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] {
   return serviceNodes(nodes).map((service) =>
