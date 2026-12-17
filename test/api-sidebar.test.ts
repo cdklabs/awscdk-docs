@@ -629,6 +629,16 @@ describe('Services view', () => {
     expect(unloadedChunkForKey(servicesViewTree(skeleton), 'S3')).toBeUndefined();
   });
 
+  test('only the Services view gives module rows the facts the filter settings count them by', () => {
+    const facts = (byResource: boolean) =>
+      serviceViewItems(s3Items, false, byResource).find((n) => n.text === 'Modules')!.items!.map((m) => m.facts);
+    expect(facts(true).every((f) => typeof f === 'string')).toBe(true);
+    expect(facts(false)).toEqual(facts(false).map(() => undefined));
+    // A module row with no type row is kept in a view that lists modules without facts.
+    const kept = withFilterSettings(serviceViewItems(s3Items, false, false), DEFAULT_FILTER_SETTINGS, '/none');
+    expect(kept.find((n) => n.text === 'Modules')!.items!.map((m) => m.text)).toContain('aws_s3_notifications');
+  });
+
   test('an open service lists Overview, Modules, Resources, Constructs and Types in that order', () => {
     const items = serviceViewItems(s3Items, false, true);
     expect(items.map((n) => n.text)).toEqual(['Overview', 'Modules', 'Resources', 'Constructs', 'Types']);

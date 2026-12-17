@@ -171,8 +171,9 @@ export interface ApiSidebarNode {
   /** A line of text where rows would be, drawn like a row but no link: the Related view's too-many line. */
   readonly line?: boolean;
   /**
-   * A module row of the Services view: the overview link of a service's other module, named by its id. Its `facts`
-   * are the type rows of the service its module owns, so the filter settings count the rows the list shows.
+   * A module row of the Services view: the overview link of a service's other module, named by its id. In the
+   * Services view its `facts` are the type rows of the service its module owns, so the filter settings count the rows
+   * the list shows.
    */
   readonly moduleRow?: boolean;
   /**
@@ -947,7 +948,8 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false,
         link: row.link,
         moduleRow: true,
         count: sumFactCounts(facts),
-        facts: encodeFactCounts(facts),
+        // Only the Services view's module rows follow the filter settings; the Framework view's always stay.
+        ...(byResource ? { facts: encodeFactCounts(facts) } : {}),
       };
     });
   const constructs = byLevelThenText(rows.constructs);
