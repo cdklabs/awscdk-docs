@@ -211,7 +211,7 @@ facades, and traits by name and navigates straight to the API page:
 - **Pure, testable matching.** Matching and ranking live framework-free in
   `filterSymbols.ts` (symbol index, Enter-to-jump) and `api-sidebar.ts`
   (`filterSidebarTree`, in-place tree pruning), unit-tested with Jest and sharing
-  one case-insensitive algorithm.
+  one case-insensitive algorithm. *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `filterSidebarTree` is removed; the Services, Framework and Packages views filter with `rankedListView`, and the Related view filters its own rows.*
 
 ### In-sidebar filtering, no popup
 
@@ -225,7 +225,7 @@ floating listbox:
 - A minimum query length gates action: `MIN_FILTER_QUERY_LENGTH = 2` and
   `isFilterActive()`. A shorter query behaves exactly like an empty one — no
   narrowing, no Enter target, no hint.
-- `filterSidebarTree` prunes (never mutates) the loaded tree: a node whose path
+- *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `filterSidebarTree` is removed; the Services, Framework and Packages views filter with `rankedListView`, and the Related view filters its own rows.* `filterSidebarTree` prunes (never mutates) the loaded tree: a node whose path
   satisfies every term keeps its whole subtree, a group survives only if a
   descendant does, except a Framework library heading or module row whose
   chunk has not landed, which is kept unsearched (see
@@ -233,7 +233,7 @@ floating listbox:
   the Explorer preview on, the Services, Framework and Packages views use
   `rankedListView` instead, which groups and ranks the matches; see
   [explorer-filter-settings](./2026-12-04-explorer-filter-settings.md). The
-  preview-off sidebar keeps `filterSidebarTree`.) While
+  preview-off sidebar keeps `filterSidebarTree`; Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `filterSidebarTree` is removed; the Services, Framework and Packages views filter with `rankedListView`, and the Related view filters its own rows.) While
   filtering, surviving groups start open so matches are
   reachable (*superseded for the Services view — see
   [Services filter results structure](./2026-12-16-explorer-services-filter-results-structure.md): a fold row or
@@ -305,7 +305,7 @@ must match for an entry to survive. A blank/short query means "not filtering".
   every qualifier pay the context rank. So `s3 bucket` ranks `Bucket` (S3) ahead
   of an `S3BucketOrigin` whose bare name happens to carry both terms. This mirrors
   how `filterSidebarTree` consumes an ancestor match for a whole subtree, keeping
-  the two surfaces consistent.
+  the two surfaces consistent. *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `filterSidebarTree` is removed; the Services, Framework and Packages views filter with `rankedListView`, and the Related view filters its own rows.*
 - **Construct level terms.** `l1`, `l2`, `l3` (case-insensitive) form a fixed
   three-term vocabulary — no `level:` prefix, no general field grammar. A level
   term is satisfied **only** by the entry's `level`, never by the name or
@@ -315,7 +315,7 @@ must match for an entry to survive. A blank/short query means "not filtering".
   `bucket` alone among L2 constructs and a bare `l2` puts every L2 construct at one
   rank. This applies to the type-ahead/Enter-to-jump only: `filterSidebarTree`
   matches on node text alone, so `l2` resolves a jump target while pruning the
-  visible tree to nothing.
+  visible tree to nothing. *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `filterSidebarTree` is removed; the Services, Framework and Packages views filter with `rankedListView`, and the Related view filters its own rows.*
 
 ## Consequences
 

@@ -72,7 +72,7 @@ Two carve-outs, stated in the rule itself:
 - A string already written to a user's browser is data, not prose. The favorites
   localStorage keys keep their existing spelling — `cdk-docs:favourites` and
   `cdk-docs:favourites:collapsed` — exposed only as the values of the
-  `STORAGE_KEY` and `COLLAPSED_STORAGE_KEY` constants. A migrating read of a
+  `STORAGE_KEY` and `COLLAPSED_STORAGE_KEY` constants. *Superseded in part — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): the Favorites section's collapsed state is gone, so `cdk-docs:favourites:collapsed` is no longer read or written and no constant names it; the key keeps its spelling in readers' storage.* A migrating read of a
   renamed key was rejected: it buys a cosmetic key at the cost of a legacy path
   that lives forever where no reader sees it. The carve-out covers the whole
   `cdk-docs:favourites` namespace, not only those two keys:
