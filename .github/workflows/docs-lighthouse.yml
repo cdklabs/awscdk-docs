@@ -7,7 +7,7 @@ on:
   workflow_dispatch: {}
 jobs:
   lighthouse:
-    runs-on: codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
     steps:
@@ -21,6 +21,17 @@ jobs:
       - name: Install dependencies
         id: install_dependencies
         run: npm ci
+      - name: Install Playwright Chromium
+        id: install_playwright_chromium
+        run: |-
+          set -euo pipefail
+          dnf install -y -q alsa-lib atk at-spi2-atk at-spi2-core cairo cups-libs dbus-libs libdrm libX11 libxcb \
+            libXcomposite libXdamage libXext libXfixes libXrandr libxkbcommon mesa-libgbm nspr nss pango \
+            liberation-fonts google-noto-emoji-color-fonts
+          npx playwright install chromium
+          chrome_path="$(node -p "require('@playwright/test').chromium.executablePath()")"
+          test -x "$chrome_path"
+          echo "CHROME_PATH=$chrome_path" >> "$GITHUB_ENV"
       - name: Run Lighthouse performance gate
         id: run_lighthouse_performance_gate
         run: npx projen docs:lighthouse
