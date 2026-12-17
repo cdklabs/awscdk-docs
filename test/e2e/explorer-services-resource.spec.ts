@@ -69,7 +69,7 @@ test('an open service lists a fold row per resource, the best level first, and t
   await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(/^3\b/);
   await expect(part(service(page, 'SQS'), 'Constructs')).toHaveCount(0);
   await expect(service(page, 'SQS').getByRole('button', { name: /^SQS, / })).toHaveAccessibleName(
-    `SQS, ${counted('SQS', DEFAULT_FILTER_SETTINGS)} rows`,
+    named('SQS', counted('SQS', DEFAULT_FILTER_SETTINGS)),
   );
 
   // The fold lists its constructs, L2 above L1, then its closed kind groups; the helper types are off by default.
@@ -482,6 +482,10 @@ const pickService = (pick: (facts: string) => boolean, why: string): string => {
   if (!found) throw new Error(`the fixture's skeleton has no service ${why}`);
   return found.text;
 };
+// A service row's accessible name with its count: `S3, 88 rows`, `OpenSearch, 1 row`.
+const named = (name: string, n: number) => `${name}, ${n} ${n === 1 ? 'row' : 'rows'}`;
+// A service name as a literal part of a pattern (`EKS (legacy)`).
+const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const DEFAULTS = DEFAULT_FILTER_SETTINGS;
 const ONLY_L2S: FilterSettings = { ...DEFAULTS, constructs: 'l2' };
 const WITH_HELPERS: FilterSettings = { ...DEFAULTS, helperTypes: true };
@@ -492,10 +496,10 @@ test('a service row counts the rows listed under it, and a service with nothing 
   const row = (name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}, `) });
   // Closed and open, S3 reads the construct and type rows it lists.
   const s3 = counted('S3', ONLY_L2S);
-  await expect(row('S3')).toHaveAccessibleName(`S3, ${s3} rows`);
+  await expect(row('S3')).toHaveAccessibleName(named('S3', s3));
   await row('S3').click();
   await expect(row('S3')).toHaveAttribute('aria-expanded', 'true');
-  await expect(row('S3')).toHaveAccessibleName(`S3, ${s3} rows`);
+  await expect(row('S3')).toHaveAccessibleName(named('S3', s3));
   const item = service(page, 'S3');
   for (let closed = item.locator('.api-sidebar-group[aria-expanded="false"]'); await closed.count(); ) {
     await closed.first().click();
@@ -522,9 +526,19 @@ test('a service row counts the rows listed under it, and a service with nothing 
     expect(n).toBeGreaterThan(0);
     await expect(link).toHaveAccessibleName(new RegExp(`, ${n} types?$`));
   }
-  // A service with nothing to count under Show only L2s is not listed.
-  const none = pickService((facts) => sumUnder(facts, ONLY_L2S) === 0, 'with nothing left under Show only L2s');
-  await expect(list(page).getByRole('button', { name: new RegExp(`^${none}(, |$)`) })).toHaveCount(0);
+});
+
+test('a service with nothing to count under Show only L2s is listed only while it has rows', async ({ page }) => {
+  const none = pickService(
+    (facts) => sumUnder(facts, ONLY_L2S) === 0 && sumUnder(facts, DEFAULTS) > 0,
+    'listed under the defaults with nothing left under Show only L2s',
+  );
+  await open(page);
+  const row = list(page).getByRole('button', { name: new RegExp(`^${escaped(none)}(, |$)`) });
+  await expect(row).toHaveAccessibleName(named(none, counted(none, DEFAULTS)));
+  await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify(ONLY_L2S)] as const);
+  await page.reload();
+  await expect(row).toHaveCount(0);
 });
 
 test('a service of only helper types is listed once they are shown, and a module row with no row left is not', async ({ page }) => {
@@ -533,11 +547,11 @@ test('a service of only helper types is listed once they are shown, and a module
     'of only helper types',
   );
   await open(page);
-  const row = (name: string) => list(page).getByRole('button', { name: new RegExp(`^${name}(, |$)`) });
+  const row = (name: string) => list(page).getByRole('button', { name: new RegExp(`^${escaped(name)}(, |$)`) });
   await expect(row(helperOnly)).toHaveCount(0);
   // A closed service row reads the rows its skeleton counts under the settings.
   for (const name of ['S3', 'SNS', 'Lambda']) {
-    await expect(row(name)).toHaveAccessibleName(`${name}, ${counted(name, DEFAULTS)} rows`);
+    await expect(row(name)).toHaveAccessibleName(named(name, counted(name, DEFAULTS)));
   }
 
   // A module of a closed service whose type rows are all deprecated is not listed until deprecated rows are shown.
@@ -572,7 +586,7 @@ test('a service of only helper types is listed once they are shown, and a module
 
   await shown(WITH_HELPERS);
   await page.reload();
-  await expect(row(helperOnly)).toHaveAccessibleName(`${helperOnly}, ${counted(helperOnly, WITH_HELPERS)} rows`);
+  await expect(row(helperOnly)).toHaveAccessibleName(named(helperOnly, counted(helperOnly, WITH_HELPERS)));
 });
 
 test('on its own page, a module row the settings leave no row stays, with no number', async ({ page }) => {
