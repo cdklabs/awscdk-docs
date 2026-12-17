@@ -36,10 +36,11 @@ site prefix, the version segment, the page path, and `.html` on every route
 but the home page, which is the bare site URL. The href carries no `?lang=`
 query — the language variants are one document, which is the case a canonical
 exists to state. The URL comes from a single `pageUrl` helper
-(`docs/.vitepress/page-url.ts`), which the canonical, the JSON-LD `url`, and
-the sitemap `<loc>` all resolve, so a page's canonical and its sitemap entry
-are equal by construction. The version segment is part of the canonical, so
-`v2` and any future major are distinct canonical pages rather than variants.
+(`docs/.vitepress/page-url.ts`), which the canonical and the JSON-LD `url`
+both resolve. VitePress writes the sitemap `<loc>` with an equivalent rule of
+its own (see Sitemap), so a page's canonical and its sitemap entry are equal
+because both follow the same route rule, not because they share code. The
+version segment is part of the canonical, so `v2` and any future major are distinct canonical pages rather than variants.
 
 ### Sitemap
 

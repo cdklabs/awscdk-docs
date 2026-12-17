@@ -482,7 +482,7 @@ function scrollActiveIntoView(container: HTMLElement): boolean {
 // default. Whitespace-separated terms combine with AND, and a term satisfied
 // by an ancestor heading counts for the whole subtree. The user's own
 // `expanded` set is never touched, so clearing the query restores the
-// pre-filter sidebar.
+// pre-filter expansion state.
 const filterTerms = computed(() => splitTerms(sidebarFilterQuery.value));
 const filtering = computed(() => filterTerms.value.length > 0);
 // Groups the reader folded or opened during the current filter session. Kept apart from
