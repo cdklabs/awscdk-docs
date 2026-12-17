@@ -4255,7 +4255,7 @@ test.describe('explorer preview Packages view', () => {
   test('an open module row whose rows come from the file while its Try again has focus moves focus to the row', async ({
     page,
   }) => {
-    // As for the heading above: a held filter asks for the file, the filter is cleared, and the row's own fetch fails.
+    // A held filter asks for the file, the filter is cleared, and the row's own fetch fails when the reader opens it.
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
     let fileRequests = 0;
