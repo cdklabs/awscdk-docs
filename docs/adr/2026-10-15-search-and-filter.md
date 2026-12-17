@@ -262,6 +262,13 @@ floating listbox:
   emptied when the filter ends or the navigation style switches) and are never
   saved. The user's own expansion state is never written, so clearing the input
   restores the exact pre-filter sidebar.
+- New query terms scroll the sidebar to the top, so the first matches show
+  below the pinned headings rather than wherever the tree's scroll (the current
+  page, in the drawer) lands once cut down to the first rows drawn. Clearing
+  the query also starts the tree at the top. Nothing else resets it, so a
+  reader who scrolls while rows land keeps that position. The edit also stops
+  an on-load reveal still in flight, so the reveal does not undo the reset (see
+  [sidebar navigation](./2026-10-15-sidebar-navigation.md)).
 - **Enter-to-jump** (*Extended — see [explorer filter history](./2026-12-07-explorer-filter-history.md) and [explorer filter settings](./2026-12-04-explorer-filter-settings.md)*) navigates to the best-ranked `filterSymbols` match from the
   lazily fetched index, with an inline `aria-live` hint naming the target while
   typing; Escape clears. The hint is a `<button>` whose name is its visible

@@ -345,8 +345,9 @@ position untouched — the component stays mounted, so it carries over, and
 restoring would surprise the reader. On load with no remembered position,
 the active entry is scrolled into view, centered, smooth (instant under
 `prefers-reduced-motion: reduce`). Reader input on the sidebar while that
-animation runs (a wheel, a pointer press, or a key that scrolls or moves
-focus) stops it, so the reader's position holds.
+animation runs (a wheel, a pointer press, a key that scrolls or moves
+focus, or an edit such as typing in the filter) stops it, so the reader's
+position holds and a new filter query's reset to the top is not undone.
 
 Save captures the route and position **together, at scroll-event time**:
 `createThrottledScrollSaver(save, schedule)` returns `record(path, top)` and

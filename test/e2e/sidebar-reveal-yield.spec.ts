@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { QUEUE_PAGE } from './fixture.js';
 import { SCROLL_DURATION_MS } from '../../docs/.vitepress/theme/smooth-scroll.js';
 
-// On a deep-link load the sidebar animates its active entry into view. The reader's own scroll during that
-// animation wins: the animation stops instead of pulling the sidebar back to the entry.
+// On a deep-link load the sidebar animates its active entry into view. The reader's own scroll or filter query during
+// that animation wins: the animation stops instead of pulling the sidebar back to the entry.
 test.describe('sidebar reveal on load', () => {
   const sidebarScrollTop = (page: Page) =>
     page.evaluate(() => document.querySelector('aside.VPSidebar')!.scrollTop);
@@ -31,8 +31,9 @@ test.describe('sidebar reveal on load', () => {
     expect(await sidebarScrollTop(page)).toBeGreaterThan(0);
   });
 
-  for (const input of ['wheel', 'PageDown'] as const) {
-    test(`stops when the reader scrolls the sidebar with ${input} during the reveal`, async ({ page }) => {
+  for (const input of ['wheel', 'PageDown', 'filter'] as const) {
+    const does = input === 'filter' ? 'types a filter query' : `scrolls the sidebar with ${input}`;
+    test(`stops when the reader ${does} during the reveal`, async ({ page }) => {
       // Hold every animation frame from the sidebar's first scroll on, so the reveal stays mid-way until the test has
       // scrolled. Frames are held, not dropped: each runs once released.
       await page.addInitScript(() => {
@@ -68,14 +69,18 @@ test.describe('sidebar reveal on load', () => {
         const sidebar = await page.locator('aside.VPSidebar').boundingBox();
         await page.mouse.move(sidebar!.x + sidebar!.width / 2, sidebar!.y + sidebar!.height / 2);
         await page.mouse.wheel(0, 200);
-      } else {
+      } else if (input === 'PageDown') {
         // A keyboard reader's focus sits on a sidebar row, so the key reaches the sidebar through that row.
         await page.evaluate(() =>
           document.querySelector<HTMLElement>('.api-sidebar a.api-sidebar-link.active')!.focus({ preventScroll: true }),
         );
         await page.keyboard.press('PageDown');
+      } else {
+        await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('queue');
       }
-      await expect.poll(() => sidebarScrollTop(page)).toBeGreaterThan(revealTop + 100);
+      // A new filter query starts the list at the top.
+      if (input === 'filter') await expect.poll(() => sidebarScrollTop(page)).toBe(0);
+      else await expect.poll(() => sidebarScrollTop(page)).toBeGreaterThan(revealTop + 100);
 
       // Release only once the reveal's whole duration has passed, so a reveal that ignores the reader would jump
       // straight to its end on the first released frame.

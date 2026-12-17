@@ -133,6 +133,7 @@ describe('animateScrollTop', () => {
     ['pointerdown', new Event('pointerdown')],
     ['PageDown keydown', keydown('PageDown')],
     ['Tab keydown', keydown('Tab')],
+    ['input', new Event('input')],
   ])('stops at the reader\'s own %s and writes no later frame', (_name, event) => {
     expect(scrollAfter(event)).toBe(700);
   });
@@ -153,7 +154,7 @@ describe('animateScrollTop', () => {
         add(type, listener, options);
       };
       animateScrollTop(el, 0);
-      expect(signals).toHaveLength(3);
+      expect(signals).toHaveLength(4);
       while (frames.length > 0) frames.shift()!(performance.now() + 1_000);
       expect(el.scrollTop).toBe(0);
       expect(signals.every((signal) => signal.aborted)).toBe(true);

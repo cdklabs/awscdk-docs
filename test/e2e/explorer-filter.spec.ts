@@ -608,6 +608,32 @@ test.describe('Filter settings on a phone', () => {
     expect(lands).toEqual({ hint: true, box: true });
   });
 
+  test('a new query starts its results at the top, below the pinned headings', async ({ page }) => {
+    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await page.locator('.VPLocalNav button.menu').click();
+    const sidebar = page.locator('.VPSidebar');
+    const firstRow = page.locator('.api-sidebar-nav a.api-sidebar-link').first();
+    // Load every row first, so the second query draws its whole list at once and the scroll it keeps is not left to
+    // how the first rows happen to land.
+    await filter(page).fill('queue');
+    await expect(page.getByRole('button', { name: /^\d+ hidden by settings$/ })).toBeVisible({ timeout: 20_000 });
+    await filter(page).fill('');
+    await expect(page.locator('.VPSidebar .filter-status-line')).toBeEmpty();
+    // Deep in the tree, as the drawer opens at the current page.
+    await sidebar.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(() => sidebar.evaluate((el) => el.scrollTop)).toBeGreaterThan(2000);
+    await filter(page).fill('queue');
+    await expect(page.getByRole('button', { name: /^\d+ hidden by settings$/ })).toBeVisible();
+    expect(await sidebar.evaluate((el) => el.scrollTop)).toBe(0);
+    // Taps just inside the first row's top and bottom edges land on it: no heading or header paints over it.
+    const hits = await firstRow.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const at = (y: number) => el.contains(document.elementFromPoint(r.left + r.width / 2, y));
+      return { top: at(r.top + 1), bottom: at(r.bottom - 1) };
+    });
+    expect(hits).toEqual({ top: true, bottom: true });
+  });
+
   test('filter text uses the Explorer secondary ink in the drawer', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
     await page.locator('.VPLocalNav button.menu').click();
