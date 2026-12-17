@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { QUEUE_PAGE, QUEUE_PROPS_PAGE, SQS_OVERVIEW_PAGE, TOPIC_PAGE, servedChunk, servedServices } from './fixture.js';
+import { moduleRowText } from '../../docs/.vitepress/theme/api-sidebar.js';
 import {
   DEFAULT_FILTER_SETTINGS,
   type FilterSettings,
@@ -45,7 +46,7 @@ const list = (page: Page) => page.getByRole('navigation', { name: 'Services', ex
 const service = (page: Page, name: string) =>
   list(page)
     .locator(':scope > .api-sidebar-list > .api-sidebar-item')
-    .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) });
+    .filter({ has: page.getByRole('button', { name: new RegExp(`^${escaped(name)}, `) }) });
 const part = (item: ReturnType<Page['locator']>, name: string) => item.locator(`.api-sidebar-part[data-part="${name}"]`);
 const folds = (constructs: ReturnType<Page['locator']>) =>
   constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
@@ -482,8 +483,8 @@ const pickService = (pick: (facts: string) => boolean, why: string): string => {
   if (!found) throw new Error(`the fixture's skeleton has no service ${why}`);
   return found.text;
 };
-// A service row's accessible name with its count: `S3, 88 rows`, `OpenSearch, 1 row`.
-const named = (name: string, n: number) => `${name}, ${n} ${n === 1 ? 'row' : 'rows'}`;
+// A service row's accessible name with its count: `S3, 88 constructs and types`, `OpenSearch, 1 construct or type`.
+const named = (name: string, n: number) => `${name}, ${n} ${n === 1 ? 'construct or type' : 'constructs and types'}`;
 // A service name as a literal part of a pattern (`EKS (legacy)`).
 const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const DEFAULTS = DEFAULT_FILTER_SETTINGS;
@@ -538,55 +539,77 @@ test('a service with nothing to count under Show only L2s is listed only while i
   await expect(row).toHaveAccessibleName(named(none, counted(none, DEFAULTS)));
   await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify(ONLY_L2S)] as const);
   await page.reload();
+  // The list is back, with S3 reading its Show only L2s count, before the absence is checked.
+  await expect(list(page)).toBeVisible();
+  const s3 = list(page).getByRole('button', { name: /^S3, / });
+  await expect(s3).toHaveAccessibleName(named('S3', counted('S3', ONLY_L2S)));
   await expect(row).toHaveCount(0);
 });
 
-test('a service of only helper types is listed once they are shown, and a module row with no row left is not', async ({ page }) => {
+const shown = (page: Page, settings: FilterSettings) =>
+  page.evaluate(
+    ([key, value]) => window.localStorage.setItem(key, value),
+    [SETTINGS_KEY, JSON.stringify(settings)] as const,
+  );
+
+test('a service of only helper types is listed once they are shown', async ({ page }) => {
   const helperOnly = pickService(
     (facts) => sumUnder(facts, DEFAULTS) === 0 && sumUnder(facts, WITH_HELPERS) > 0,
     'of only helper types',
   );
   await open(page);
   const row = (name: string) => list(page).getByRole('button', { name: new RegExp(`^${escaped(name)}(, |$)`) });
-  await expect(row(helperOnly)).toHaveCount(0);
-  // A closed service row reads the rows its skeleton counts under the settings.
+  // A closed service row reads the rows its skeleton counts under the settings; the list is there before the absence
+  // is checked.
+  await expect(list(page)).toBeVisible();
   for (const name of ['S3', 'SNS', 'Lambda']) {
     await expect(row(name)).toHaveAccessibleName(named(name, counted(name, DEFAULTS)));
   }
-
-  // A module of a closed service whose type rows are all deprecated is not listed until deprecated rows are shown.
-  const bedrock = servedServices().find((s) => s.text === 'Bedrock')!;
-  const items = servedChunk<SidebarRowNode>(bedrock.chunk);
-  const { overviews, constructs, kinds } = serviceRows(items);
-  const typed = [
-    ...constructs.map((leaf) => ({ leaf, kind: undefined as string | undefined })),
-    ...[...kinds].flatMap(([kind, leaves]) => leaves.map((leaf) => ({ leaf, kind }))),
-  ].filter(({ leaf }) => leaf.kind !== undefined);
-  const deprecatedOnly = overviews
-    .map((overview) => rowPageId(overview.link))
-    .find((id) => {
-      const own = typed.filter(({ leaf }) => rowPageId(leaf.link).startsWith(`${id}.`));
-      return own.length > 0 && own.every(({ leaf, kind }) => !keepsRow(leaf, kind, DEFAULTS))
-        && own.some(({ leaf, kind }) => keepsRow(leaf, kind, WITH_DEPRECATED));
-    });
-  if (!deprecatedOnly) throw new Error("the fixture's Bedrock has no module whose rows only Show deprecated keeps");
-  const name = deprecatedOnly.replace(/^@aws-cdk_/, '@aws-cdk/');
-  await row('Bedrock').click();
-  const moduleRows = part(service(page, 'Bedrock'), 'Modules');
-  await expect(moduleRows.getByRole('link').first()).toBeVisible();
-  await expect(moduleRows.getByRole('link', { name: new RegExp(`^${name}, `) })).toHaveCount(0);
-
-  const shown = (settings: FilterSettings) =>
-    page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify(settings)] as const);
-  await shown(WITH_DEPRECATED);
+  await expect(row(helperOnly)).toHaveCount(0);
+  await shown(page, WITH_HELPERS);
   await page.reload();
-  // Bedrock stays open across the reload.
-  await expect(row('Bedrock')).toHaveAttribute('aria-expanded', 'true');
-  await expect(moduleRows.getByRole('link', { name: new RegExp(`^${name}, \\d+ types?$`) })).toBeVisible();
-
-  await shown(WITH_HELPERS);
-  await page.reload();
+  await expect(list(page)).toBeVisible();
   await expect(row(helperOnly)).toHaveAccessibleName(named(helperOnly, counted(helperOnly, WITH_HELPERS)));
+});
+
+test('a module row whose rows only Show deprecated keeps is listed only once deprecated rows are shown', async ({ page }) => {
+  // The first service of the served data with such a module, so the case follows the fixture's CDK release.
+  const pick = servedServices().flatMap((section) => {
+    const { overviews, constructs, kinds } = serviceRows(servedChunk<SidebarRowNode>(section.chunk));
+    const typed = [
+      ...constructs.map((leaf) => ({ leaf, kind: undefined as string | undefined })),
+      ...[...kinds].flatMap(([kind, leaves]) => leaves.map((leaf) => ({ leaf, kind }))),
+    ].filter(({ leaf }) => leaf.kind !== undefined);
+    // The main module's overview is the service's Overview row, not a module row: the `aws-cdk-lib` module with the
+    // shortest page id, else the first overview.
+    const ids = overviews.map((overview) => rowPageId(overview.link));
+    const lib = ids.filter((id) => id.startsWith('aws-cdk-lib.')).sort((a, b) => a.length - b.length)[0];
+    const main = lib ?? ids[0];
+    const id = ids
+      .filter((moduleId) => moduleId !== main)
+      .find((moduleId) => {
+        const own = typed.filter(({ leaf }) => rowPageId(leaf.link).startsWith(`${moduleId}.`));
+        return own.length > 0 && own.every(({ leaf, kind }) => !keepsRow(leaf, kind, DEFAULTS))
+          && own.some(({ leaf, kind }) => keepsRow(leaf, kind, WITH_DEPRECATED));
+      });
+    return id ? [{ service: section.text, module: moduleRowText(id) }] : [];
+  })[0];
+  test.skip(!pick, 'the fixture has no module whose rows only Show deprecated keeps');
+  const { service: name, module } = pick!;
+  await open(page);
+  const row = list(page).getByRole('button', { name: new RegExp(`^${escaped(name)}, `) });
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+  const modules = part(service(page, name), 'Modules');
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  // The open service lists its rows before the absence is checked.
+  await expect(service(page, name).getByRole('link').first()).toBeVisible();
+  await expect(modules.getByRole('link', { name: new RegExp(`^${escaped(module)}(, |$)`) })).toHaveCount(0);
+  await shown(page, WITH_DEPRECATED);
+  await page.reload();
+  // The service stays open across the reload.
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  await expect(modules.getByRole('link', { name: new RegExp(`^${escaped(module)}, \\d+ types?$`) })).toBeVisible();
 });
 
 test('on its own page, a module row the settings leave no row stays, with no number', async ({ page }) => {
@@ -629,7 +652,7 @@ test("the current page's service with nothing to count stays as a closed row wit
   await expect(sqs).toHaveAttribute('aria-expanded', 'false');
   await expect(sqs.locator('.api-sidebar-count')).toHaveCount(0);
   // SNS, which has rows, still reads its count.
-  await expect(list(page).getByRole('button', { name: /^SNS, \d+ rows$/ })).toHaveCount(1);
+  await expect(list(page).getByRole('button', { name: /^SNS, \d+ constructs and types$/ })).toHaveCount(1);
 
   fail = false;
   await sqs.click();

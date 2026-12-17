@@ -609,7 +609,7 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 /* Text that is part of a row's accessible name but not painted: the comma after a service row's name and the
-   noun after its count, so the row reads `S3, 88 rows`. Kept inline (no positioning) so the name has no
+   noun after its count, so the row reads `S3, 88 constructs and types`. Kept inline (no positioning) so the name has no
    extra spaces. */
 .api-sidebar-hidden {
   font-size: 0;

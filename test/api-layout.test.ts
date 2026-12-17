@@ -35,10 +35,11 @@ import { constructCount, decodeFactCounts, rowPageId, serviceRows, sumFactCounts
 
 const ROOT = resolve(import.meta.dirname, '..');
 // Gzip growth the filter facts may add: the row facts to the chunks (largest and all), the Services `facts` to the
-// skeleton. The ADRs hold the measured figures on the full module set and, for the Services `facts` (construct and
-// type rows of each service), on this test build too.
+// skeleton. The ADRs hold the measured figures. The Services `facts` (construct and type rows of each service) measure
+// 1.104 on this test build and 1.1199 to 1.1201 on a full `npx projen docs:generate` of aws-cdk-lib 2.279.0, so their
+// bound covers both with headroom.
 const FACTS_CHUNK_FACTOR = 1.05;
-const SERVICE_FACTS_FACTOR = 1.12;
+const SERVICE_FACTS_FACTOR = 1.13;
 // Gzip growth the represented resource on construct leaves may add to the chunks (largest and all).
 const RESOURCE_CHUNK_FACTOR = 1.05;
 

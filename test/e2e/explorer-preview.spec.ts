@@ -1549,7 +1549,7 @@ test.describe('explorer preview Services view', () => {
   const rootNames = (page: Page) =>
     list(page).locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-text');
   // A service row's name span ends with a comma and its count with a noun, both unpainted (font-size 0) but part
-  // of the text, so the row reads `S3, 88 rows`; the painted parts are read through these.
+  // of the text, so the row reads `S3, 88 constructs and types`; the painted parts are read through these.
   const paintedNames = async (page: Page) => (await rootNames(page).allTextContents()).map((t) => t.replace(/,$/, ''));
   const countOf = async (row: ReturnType<Page['locator']>) => Number.parseInt((await row.locator('.api-sidebar-count').textContent()) ?? '', 10);
   const serviceItem = (page: Page, name: string) =>
@@ -1658,7 +1658,7 @@ test.describe('explorer preview Services view', () => {
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'false');
     const snsCount = await countOf(serviceRow(page, 'SNS'));
     expect(snsCount).toBeGreaterThan(0);
-    await expect(serviceRow(page, 'SNS')).toHaveAccessibleName(`SNS, ${snsCount} rows`);
+    await expect(serviceRow(page, 'SNS')).toHaveAccessibleName(`SNS, ${snsCount} constructs and types`);
     await expect(serviceRow(page, 'SNS').locator('.api-sidebar-count')).toHaveCSS('font-variant-numeric', 'tabular-nums');
   });
 
