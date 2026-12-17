@@ -1823,8 +1823,8 @@ export function withFilterSettings(
   activePath: string,
   base = '/',
 ): ApiSidebarNode[] {
-  // The cache does not key on the current page: only the nodes that hold its row depend on it, and those are rebuilt
-  // on every call, so a page change rebuilds one path from the root and caches nothing per page.
+  // The cache does not key on the current page: only the nodes that hold its row, and a service whose module stems own
+  // it (`ownsPage`), depend on it; those are rebuilt on every call and cached for no page.
   const key = `${settings.constructs}|${settings.deprecated}|${settings.experimental}|${settings.helperTypes}|${base}`;
   const onActivePath = activeAncestors(nodes, activePath, base);
   const keep = (fact: string) => keepsFact(fact, settings);

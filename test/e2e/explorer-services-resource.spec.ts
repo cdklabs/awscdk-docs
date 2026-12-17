@@ -500,12 +500,19 @@ test('a service row counts the rows listed under it, and a service with nothing 
   for (let closed = item.locator('.api-sidebar-group[aria-expanded="false"]'); await closed.count(); ) {
     await closed.first().click();
   }
-  // Every link but Overview and the module rows is a construct or type row.
+  // Every link but Overview, the module rows and the kind groups' `Type index` rows (listed, not counted; their
+  // links come from the served chunk) is a construct or type row.
+  const s3Chunk = servedChunk<SidebarRowNode>(servedServices().find((s) => s.text === 'S3')!.chunk);
+  const typeIndex = new Set(
+    [...serviceRows(s3Chunk).kinds.values()].flat().filter((leaf) => !leaf.kind).map((leaf) => leaf.link),
+  );
   const modules = part(item, 'Modules').getByRole('link');
   const hrefs = await item.getByRole('link').evaluateAll((els) =>
     els.filter((el) => !el.closest('[data-part="Modules"]')).map((el) => el.getAttribute('href') ?? ''),
   );
-  const rows = hrefs.filter((href) => !/-readme(\.html)?$/.test(href));
+  const rows = hrefs.filter(
+    (href) => !/-readme(\.html)?$/.test(href) && !typeIndex.has(href.replace(/\.html$/, '')),
+  );
   expect(rows).toHaveLength(s3);
   // A module row counts the listed rows of its module.
   expect(await modules.count()).toBeGreaterThan(0);
