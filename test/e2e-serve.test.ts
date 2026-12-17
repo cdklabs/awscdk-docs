@@ -9,9 +9,11 @@ const ROOT = resolve(import.meta.dirname, '..');
 // The static server every browser gate runs against: what it answers for a page, a directory, an unknown address,
 // and an address that tries to leave the served root.
 describe('e2e-serve.cjs', () => {
-  // Spawning a Node process inside a busy suite can take seconds, so the test timeout stays above the boot guard.
+  // Spawning a Node process inside a busy suite can take seconds, so a test's timeout stays above the boot guard of
+  // every server it boots.
   const BOOT_GUARD_MS = 15_000;
   const TEST_TIMEOUT_MS = BOOT_GUARD_MS + 5_000;
+  const TWO_BOOT_TIMEOUT_MS = 2 * BOOT_GUARD_MS + 5_000;
   const SECRET = 'outside the served root';
 
   let dir: string;
@@ -40,6 +42,15 @@ describe('e2e-serve.cjs', () => {
         child.kill('SIGTERM');
         rej(new Error('server did not start'));
       }, BOOT_GUARD_MS);
+      let stderr = '';
+      child.stderr.on('data', (b: Buffer) => {
+        stderr += b.toString();
+      });
+      // A server that dies at startup fails at once, with its own error.
+      child.on('exit', (code) => {
+        clearTimeout(timer);
+        rej(new Error(`server exited with ${code} before listening: ${stderr}`));
+      });
       child.stdout.on('data', (b: Buffer) => {
         const m = /http:\/\/127\.0\.0\.1:(\d+)/.exec(b.toString());
         if (m) {
@@ -115,7 +126,7 @@ describe('e2e-serve.cjs', () => {
       expect(r.status).toBe(404);
       expect(r.body).toBe('Not found');
     });
-  }, TEST_TIMEOUT_MS);
+  }, TWO_BOOT_TIMEOUT_MS);
 
   test('never serves a file outside the root', async () => {
     // The positive control: served from one level up, the file is readable.
@@ -136,5 +147,5 @@ describe('e2e-serve.cjs', () => {
         expect(r.body).not.toContain(SECRET);
       }
     });
-  }, TEST_TIMEOUT_MS);
+  }, TWO_BOOT_TIMEOUT_MS);
 });
