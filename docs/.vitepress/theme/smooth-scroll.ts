@@ -12,8 +12,11 @@
 /** One duration for every scroll-motion affordance in the theme. */
 export const SCROLL_DURATION_MS = 300;
 
-/** Input on the scroller or inside it that means the reader takes over: a wheel, a pointer press, a scroll key. */
-const READER_SCROLL_EVENTS = ['wheel', 'pointerdown', 'keydown'] as const;
+/**
+ * Input on the scroller or inside it that means the reader takes over: a wheel, a pointer press, a scroll key, or an
+ * edit (typing in the sidebar filter, which starts the list at the top).
+ */
+const READER_SCROLL_EVENTS = ['wheel', 'pointerdown', 'keydown', 'input'] as const;
 /** Keys that scroll or move focus. Others, such as Shift, Escape or Enter, leave the animation running. */
 const READER_SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Tab']);
 
@@ -45,8 +48,8 @@ export function prefersReducedMotion(): boolean {
  *
  * `el` is anything with a settable `scrollTop`: the sidebar's inner scroller, or
  * `document.documentElement` for the window. The animation stops at the reader's
- * first wheel, pointer press, or key that scrolls or moves focus, on or inside
- * `el`, so a later frame never undoes what the reader did.
+ * first wheel, pointer press, key that scrolls or moves focus, or edit, on or
+ * inside `el`, so a later frame never undoes what the reader did.
  */
 export function animateScrollTop(
   el: { scrollTop: number; addEventListener?: EventTarget['addEventListener'] },

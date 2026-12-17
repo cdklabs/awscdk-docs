@@ -508,6 +508,14 @@ function resetFilterNote() {
   filterAnnouncement.value = "";
 }
 watch(filterTerms, resetFilterNote);
+// New query terms start the list at the top. Otherwise the tree's scroll (the drawer opens at the current page)
+// carries over, cut down to the height of the first rows drawn, and parks the top matches under the pinned headings.
+// Clearing the query also starts the tree at the top. Only the terms reset it, so a reader scroll while rows land
+// holds.
+watch(() => filterTerms.value.join(" "), () => {
+  const container = isApi.value ? findScrollContainer() : null;
+  if (container) container.scrollTop = 0;
+});
 function rowPruned(label: string) {
   filterNote.value = `No matches in ${label}.`;
   nextTick(() => {
