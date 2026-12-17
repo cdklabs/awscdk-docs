@@ -233,7 +233,7 @@ floating listbox:
   the Explorer preview on, the Services, Framework and Packages views use
   `rankedListView` instead, which groups and ranks the matches; see
   [explorer-filter-settings](./2026-12-04-explorer-filter-settings.md). The
-  preview-off sidebar keeps `filterSidebarTree`; Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `filterSidebarTree` is removed; the Services, Framework and Packages views filter with `rankedListView`, and the Related view filters its own rows.) While
+  preview-off sidebar keeps `filterSidebarTree`.) While
   filtering, surviving groups start open so matches are
   reachable (*superseded for the Services view — see
   [Services filter results structure](./2026-12-16-explorer-services-filter-results-structure.md): a fold row or
