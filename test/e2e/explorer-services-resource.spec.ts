@@ -68,8 +68,9 @@ test('an open service lists a fold row per resource, the best level first, and t
   await expect(constructs.getByRole('button', { name: 'Resources, 3 resources' })).toBeVisible();
   await expect(constructs.locator('.api-sidebar-part-title .api-sidebar-count')).toHaveText(/^3\b/);
   await expect(part(service(page, 'SQS'), 'Constructs')).toHaveCount(0);
-  await expect(service(page, 'SQS').getByRole('button', { name: /^SQS, / })).toHaveAccessibleName('SQS, 10 rows');
-  // Its 6 constructs and its 4 type rows: the kind groups of its folds, with the helper types off.
+  await expect(service(page, 'SQS').getByRole('button', { name: /^SQS, / })).toHaveAccessibleName(
+    `SQS, ${counted('SQS', DEFAULT_FILTER_SETTINGS)} rows`,
+  );
 
   // The fold lists its constructs, L2 above L1, then its closed kind groups; the helper types are off by default.
   const item = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item').first();
