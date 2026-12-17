@@ -3866,7 +3866,9 @@ test.describe('explorer preview Packages view', () => {
     const retry = item.getByRole('button', { name: 'Try again' });
     await expect(retry).toHaveAccessibleDescription(/^aws_sns\b/);
     fail = false;
-    await retry.click();
+    // Pressed from the keyboard: the other modules' rows are still landing above it, and a row that lands between the
+    // pointer's aim and its click moves the list, so the click opens another row's link.
+    await retry.press('Enter');
     await expect(item.getByRole('link', { name: 'Topic (L2 construct)' })).toBeVisible();
     await expect(line).toHaveCount(0);
   });
@@ -4221,8 +4223,9 @@ test.describe('explorer preview Packages view', () => {
   test('a package heading whose rows come from the file while its Try again has focus moves focus to the heading', async ({
     page,
   }) => {
-    // A filter asks for the file with every chunk, which is held; the filter is cleared, and the heading's own fetch
-    // of the aws-cdk-lib chunk fails, so it offers Try again. The file then brings the rows and the button goes.
+    // The heading's own fetch of the aws-cdk-lib chunk fails once its loading line is in view, so it offers Try again.
+    // A filter then asks for the file with every chunk, which is held, and is cleared. The file brings the rows and
+    // the button goes. The failure comes first because the line fetches only while no filter is active.
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
     let fileRequests = 0;
@@ -4233,13 +4236,14 @@ test.describe('explorer preview Packages view', () => {
     });
     await page.route(/\/api-sidebar\/chunks\/aws-cdk-lib\.[0-9a-f]{8}\.js$/, (route) => route.abort());
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+    await scrollSidebarToTop(page);
+    const lib = pkg(page, 'aws-cdk-lib');
+    const retry = lib.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
     const filterBox = page.getByRole('textbox', { name: 'Filter navigation in the sidebar' });
     await filterBox.fill('sns');
     await expect.poll(() => fileRequests).toBe(1);
     await filterBox.fill('');
-    await scrollSidebarToTop(page);
-    const lib = pkg(page, 'aws-cdk-lib');
-    const retry = lib.getByRole('button', { name: 'Try again' });
     await expect(retry).toBeVisible();
     await retry.focus();
     release();
