@@ -7,7 +7,7 @@ on:
 jobs:
   build:
     name: build-docs
-    runs-on: codebuild-awscdk-docs-github-actions-runner-microvm-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on: codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}
     permissions:
       contents: read
     steps:
@@ -27,7 +27,6 @@ jobs:
         id: build_docs
         env:
           DOCS_BASE: /cdk/api/
-          DOCS_BUILD_CONCURRENCY: "4"
         run: npx projen docs:build:ci
       - name: Package docs site for S3 publishing
         id: package_docs_site_for_s3_publishing

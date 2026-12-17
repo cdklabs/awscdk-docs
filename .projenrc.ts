@@ -12,8 +12,8 @@ const PROJEN_GITHUB_TOKEN = github.GithubCredentials.fromPersonalAccessToken({
 });
 
 // Self-hosted CodeBuild GitHub Actions runner label. The run_id/run_attempt suffix makes each job claim its own
-// ephemeral runner instance. Used by the release build job, which runs from main only and builds faster on this
-// larger machine.
+// ephemeral runner instance. Used by the site build job (docs-build and deploy-and-release), which needs more
+// memory than MicroVM offers to build its shards in parallel.
 const CODEBUILD_RUNNER =
   'codebuild-awscdk-docs-github-actions-runner-${{ github.run_id }}-${{ github.run_attempt }}';
 
@@ -715,15 +715,10 @@ const DOCS_STREAM = 'awscdk-docs';
 // merges, indexes with Pagefind and verifies, all inside docs:build:ci. This is the required `build-docs`
 // check; the name keeps it apart from the `build` check of projen's build workflow, which is also required.
 // Required checks match the job's check name, not the workflow, so both workflows report `build-docs`. Defined
-// once and added to both workflows, so the PR build and the release build run the same steps; only the runner and
-// the number of shards built at once differ.
-const addDocsBuildJob = (
-  workflow: github.GithubWorkflow,
-  runner: string,
-  buildEnv: Record<string, string> = {},
-) => workflow.addJob('build', {
+// once and added to both workflows, so the PR build and the release build cannot drift apart.
+const addDocsBuildJob = (workflow: github.GithubWorkflow) => workflow.addJob('build', {
   name: 'build-docs',
-  runsOn: [runner],
+  runsOn: [CODEBUILD_RUNNER],
   permissions: {
     contents: github.workflows.JobPermission.READ,
   },
@@ -751,7 +746,6 @@ const addDocsBuildJob = (
       run: 'npx projen docs:build:ci',
       env: {
         DOCS_BASE: SITE_BASE,
-        ...buildEnv,
       },
     },
     {
@@ -772,10 +766,8 @@ const addDocsBuildJob = (
     },
   ],
 });
-// The PR build runs on MicroVM, which tops out at 32 GiB, so it builds the same shards with the same heap but
-// four at once; that peaks near 30 GB. The release build stays on EC2.
-addDocsBuildJob(docsBuildWorkflow, CODEBUILD_MICROVM_RUNNER, { DOCS_BUILD_CONCURRENCY: '4' });
-addDocsBuildJob(combined, CODEBUILD_RUNNER);
+addDocsBuildJob(docsBuildWorkflow);
+addDocsBuildJob(combined);
 
 for (const workflow of [docsBuildWorkflow, docsE2eWorkflow, docsA11yWorkflow, lighthouseWorkflow, agentReadinessWorkflow]) {
   workflow.file!.addOverride('concurrency', PR_SUPERSEDING_CONCURRENCY);
