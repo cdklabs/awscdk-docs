@@ -234,6 +234,7 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     // app starts). An unknown view, a stored "api" included, falls back to "services", unavailable storage
     // keeps "services", and the list column is collapsed only by a stored "on". Each step has its own try, so a
     // write that fails does not skip the reads after it.
+    // shortcut: the migration step goes with migrateStoredExplorer in the first release after 2027-06-30.
     [
       "script",
       {},

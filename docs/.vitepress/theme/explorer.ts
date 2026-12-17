@@ -73,6 +73,9 @@ interface StoreLike {
 }
 
 /**
+ * shortcut: a one-time migration, removed with its head-script part in config.mts in the first release after
+ * 2027-06-30 (docs/adr/2026-12-17-explorer-only-sidebar.md).
+ *
  * Moves a reader who stored a choice in the old sidebar's controls into the matching view, once. A reader who had
  * the Explorer switched on keeps the view and collapsed state they stored. A reader on the old tree lands in
  * Packages when it was grouped by package and in Services otherwise, with the list expanded. The old keys and the
