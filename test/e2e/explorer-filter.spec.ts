@@ -586,7 +586,7 @@ test.describe('Filter settings on a phone', () => {
   });
 
   test('a new query starts its results at the top, below the pinned headings', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await page.locator('.VPLocalNav button.menu').click();
     const sidebar = page.locator('.VPSidebar');
     const firstRow = page.locator('.api-sidebar-nav a.api-sidebar-link').first();
