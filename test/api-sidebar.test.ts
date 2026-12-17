@@ -26,7 +26,14 @@ import {
 } from '../docs/.vitepress/theme/api-sidebar.js';
 import { DEFAULT_FILTER_SETTINGS } from '../docs/.vitepress/theme/explorer-filter-rules.js';
 import { splitTerms, termRank } from '../docs/.vitepress/theme/filterSymbols.js';
-import { constructCount, serviceRows } from '../src/sidebar-rows.js';
+import {
+  constructCount,
+  decodeFactCounts,
+  encodeFactCounts,
+  serviceFactCounts,
+  serviceRows,
+  sumFactCounts,
+} from '../src/sidebar-rows.js';
 
 describe('preOpenedRootKeys', () => {
   const leaf = (text: string): ApiSidebarNode => ({ text, link: `/${text}` });
@@ -564,12 +571,13 @@ describe('Services view', () => {
     readme('Overview', '@aws-cdk_aws-amplify-alpha'),
     type('App', '@aws-cdk_aws-amplify-alpha.App', 'construct', 'L2'),
   ];
+  // A closed service's `facts` are a stand-in count; a service with its rows here gets the facts docgen would write.
   const service = (text: string, chunk: string, modules: string[], items?: ApiSidebarNode[], count?: number): ApiSidebarNode => ({
     text,
     collapsed: true,
     modules,
     chunk,
-    ...(count !== undefined ? { facts: `osn${count}` } : {}),
+    ...(items ? { facts: encodeFactCounts(serviceFactCounts(items)) } : count !== undefined ? { facts: `osn${count}` } : {}),
     ...(items ? { items } : {}),
   });
   const skeleton: ApiSidebarNode[] = [
@@ -600,7 +608,10 @@ describe('Services view', () => {
     expect(rows.overviews.map((r) => r.text)).toEqual(['Overview', 'aws_s3_assets', 'aws_s3_deployment', 'aws_s3_notifications']);
     expect([...rows.kinds.keys()]).toEqual(['Others', 'Mixins', 'Facades', 'Events']);
     expect(rows.kinds.get('Others')!.map((r) => r.text)).toEqual(['AssetProps', 'CfnBucket.PolicyProperty', 'BucketProps', 'IBucketRef']);
-    expect(`osn${constructCount(s3Items)}`).toBe(serviceNodes(skeleton).find((s) => s.text === 'S3')!.facts);
+    // S3's facts count its construct rows and its kind groups' type rows.
+    const typed = [...rows.kinds.values()].flat().filter((r) => r.kind).length;
+    const s3Facts = serviceNodes(skeleton).find((s) => s.text === 'S3')!.facts;
+    expect(sumFactCounts(decodeFactCounts(s3Facts))).toBe(constructCount(s3Items) + typed);
     // A single-resource service keeps its constructs at the top level; they still count, its overview does not.
     expect(serviceRows(polly).constructs.map((r) => r.text)).toEqual(['CfnLexicon']);
     // A construct docgen routes to `General` sits in a `Constructs` kind group: a construct row, not a kind.

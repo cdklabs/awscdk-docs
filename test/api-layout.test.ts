@@ -483,6 +483,12 @@ describe('API page layout', () => {
         const closed = service(l2, 'OpenSearch', servicesViewTree(readSkeleton()), normalizePath(overview.link!, '/'))!;
         expect([closed.count, closed.items, typeof closed.chunk]).toEqual([undefined, undefined, 'string']);
         expect(service(l2, 'OpenSearch', servicesViewTree(readSkeleton()))).toBeUndefined();
+        // On one of its type pages, which Show only L2s hides, the closed service stays too.
+        const leaves = (nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] =>
+          nodes.flatMap((node) => (node.items ? leaves(node.items) : [node]));
+        const typeRow = leaves(servicesViewTree(tree).find((node) => node.text === 'OpenSearch')!.items!).find((row) => row.kind)!;
+        const onType = service(l2, 'OpenSearch', servicesViewTree(readSkeleton()), normalizePath(typeRow.link!, '/'))!;
+        expect([onType.count, onType.items, typeof onType.chunk]).toEqual([undefined, undefined, 'string']);
       });
 
       test('a module row the settings leave no row is not listed, except on its own page', () => {
