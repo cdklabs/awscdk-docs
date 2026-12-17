@@ -268,13 +268,14 @@ added to them.
 ### Workflows
 
 Each browser gate has its own projen-generated workflow — `docs-e2e`, `docs-a11y`,
-`docs-lighthouse` — on `pull_request`, `merge_group`, and `workflow_dispatch`; each installs
-Playwright's Chromium, which Lighthouse launches through `CHROME_PATH`. `docs-agent-readiness`
-runs on the same triggers. These four share `docs-build`'s concurrency setting: one group per workflow and ref, canceled in progress
-only for `pull_request` runs, so a new push to a pull request stops the run for its previous
-commit while merge queue and manual runs keep queueing. `dependency-review` runs on
-`pull_request` and `merge_group`. None is a required check unless the team opts in via branch
-protection.
+`docs-lighthouse` — on `pull_request`, `merge_group`, and `workflow_dispatch`. All three install
+their own Chromium: one shared step installs its system libraries with dnf, then Playwright's
+Chromium, which Lighthouse launches through `CHROME_PATH`. `docs-agent-readiness` runs on the
+same triggers. These four share `docs-build`'s concurrency setting: one group per workflow and
+ref, canceled in progress only for `pull_request` runs, so a new push to a pull request stops
+the run for its previous commit while merge queue and manual runs keep queueing.
+`dependency-review` runs on `pull_request` and `merge_group`. None is a required check unless
+the team opts in via branch protection.
 
 ## Consequences
 
@@ -291,8 +292,7 @@ protection.
   language-switcher tests assert the navigation contract (URL rewrite + localStorage
   persistence) rather than other trees' content; the prune script already handles every
   generated language directory (see [multi-language](./2026-10-15-multi-language.md)).
-- Installing Chromium's system libraries and Playwright's Chromium (~130MB) adds about 50s to each browser CI
-  job on the MicroVM runner.
+- Installing Chromium's system libraries and Playwright's Chromium adds time to each browser CI job.
 - The axe gate spans two files that enable disabled rules by different mechanisms, so a
   reader of the audit alone will not see every gated rule until the separate spec is folded
   in.
