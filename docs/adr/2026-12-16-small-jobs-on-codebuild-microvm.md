@@ -25,11 +25,13 @@ the documented runner label overrides cover EC2 and Lambda compute only
 The job label is a constant in `.projenrc.ts`, `CODEBUILD_MICROVM_RUNNER`, with no overrides.
 
 Every CI job runs on the MicroVM runner except the site build (`build-docs` in `docs-build` and
-`deploy-and-release`), which stays on EC2. Its shards need about 8 GB each, so MicroVM's 32 GiB builds at most four
-at once against fifteen on EC2, and the build runs about twice as long. projen's own workflows (build,
-self-mutation, release, dependency upgrades, pull request lint, auto-approve, auto-queue) and the S3 publish job
-take it from `githubOptions.workflowRunsOn`. The jobs `.projenrc.ts` defines name it in `runsOn`, and jobs whose
-project type pins a runner get it by override.
+`deploy-and-release`), which stays on EC2. Each shard runs with an 8 GB heap cap (`DOCS_BUILD_HEAP_MB`), and the
+heaviest shards peaked at 7.7 GB on EC2 and 8.2 GB on MicroVM. So MicroVM's 32 GiB fits four shards at once,
+against `DOCS_BUILD_CONCURRENCY` (fifteen) on EC2. One full build at four at once on `BUILD_MICROVM_BASE_8GB`
+peaked at 29.6 of 32 GB and took 29 minutes, against 15 on EC2. Four other full runs, at three or four at once, lost
+the runner at 39 minutes. projen's own workflows (build, self-mutation, release, dependency upgrades, pull request
+lint, auto-approve, auto-queue) and the S3 publish job take it from `githubOptions.workflowRunsOn`. The jobs
+`.projenrc.ts` defines name it in `runsOn`, and jobs whose project type pins a runner get it by override.
 
 The browser gates (`docs-e2e`, `docs-a11y`, `docs-lighthouse`) run Playwright's Chromium. Playwright's
 `--with-deps` installs Chromium's system libraries with apt, and the MicroVM images run Amazon Linux, so one shared

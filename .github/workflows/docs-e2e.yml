@@ -29,7 +29,9 @@ jobs:
             libXcomposite libXdamage libXext libXfixes libXrandr libxkbcommon mesa-libgbm nspr nss pango \
             liberation-fonts google-noto-emoji-color-fonts
           npx playwright install chromium
-          echo "CHROME_PATH=$(node -p "require('@playwright/test').chromium.executablePath()")" >> "$GITHUB_ENV"
+          chrome_path="$(node -p "require('@playwright/test').chromium.executablePath()")"
+          test -x "$chrome_path"
+          echo "CHROME_PATH=$chrome_path" >> "$GITHUB_ENV"
       - name: Run browser e2e suite
         id: run_browser_e2e_suite
         run: npx projen docs:e2e
