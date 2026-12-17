@@ -154,39 +154,10 @@
   padding: 0;
 }
 
-/* Framework / Services section headers (depth 0) and service groups
-   (depth 1) stay flush. Every level below a service adds one density-token
-   indent, so resource, kind, and type depth remains visible. */
+/* Every level below a list view's roots adds one density-token indent, so
+   resource, kind, and type depth remains visible. */
 .api-sidebar-item {
   --api-sidebar-depth: 0;
-}
-
-
-.api-sidebar-section:first-child {
-  margin-top: 0;
-}
-/* Fixed structural sections: Framework / Services render as
-   non-collapsible headers, visually set apart like the static
-   "API Reference" heading -- uppercase, letter-spaced, with a divider
-   between consecutive sections. */
-.api-sidebar-section {
-  margin-top: 4px;
-}
-
-.api-sidebar-section + .api-sidebar-section {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--vp-c-divider);
-}
-
-.api-sidebar-section-title {
-  margin: 0 0 4px;
-  padding: 2px 0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--vp-c-text-1);
 }
 
 .api-sidebar-group,
@@ -246,8 +217,8 @@
    0, which a pinned heading at level 0 would lose to when the caret comes
    later in the DOM. Nested headings pin at the same offset and a deeper one,
    later in the DOM, paints above its ancestors. The ancestors are also
-   hidden, so a taller ancestor never shows below it. Kind groups and section
-   titles never pin. */
+   hidden, so a taller ancestor never shows below it. Kind groups never
+   pin. */
 .api-sidebar-item:not([data-kind-group]) > .api-sidebar-group {
   position: sticky;
   top: var(--api-sidebar-sticky-top, 0px);
@@ -298,16 +269,10 @@
 
    The guide for ancestor depth `k` sits at `(k - 1) * indent + 8px`: one
    period of the repeating gradient per depth, with the line at the caret
-   center. Depth 0 is a section or a package entry and never has a guide.
-   A section resets the first guided depth to the one below it, so section
-   headings and the package entries holding them draw none.
+   center. Depth 0 never has a guide.
 
    Decorative only: no DOM text, nothing focusable, no change to roles,
    names or row geometry. */
-.api-sidebar-section {
-  --api-sidebar-guide-from: calc(var(--api-sidebar-depth) + 1);
-}
-
 .api-sidebar-group,
 .api-sidebar-link {
   --api-sidebar-guide-color: var(--vp-c-border);

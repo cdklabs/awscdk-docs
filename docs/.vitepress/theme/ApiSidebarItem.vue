@@ -368,7 +368,7 @@ const partNoun = computed(() => {
 // stylesheet accents its nesting guide line, so only the innermost group or
 // part around the current page is marked.
 const holdsActive = (child: ApiSidebarNode): boolean =>
-  !child.section && !child.part && isActiveLink(child.link, ctx.activePath.value, ctx.base.value);
+  !child.part && isActiveLink(child.link, ctx.activePath.value, ctx.base.value);
 const activeParent = computed(() =>
   props.node.part
     ? headingOpen.value && (props.node.items ?? []).some(holdsActive)
@@ -640,31 +640,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- Fixed structural section: a non-collapsible heading whose children are
-       always visible. Not a button: there is nothing to toggle. -->
-  <li
-    v-if="node.section"
-    class="api-sidebar-item api-sidebar-section"
-    :style="{ '--api-sidebar-depth': depth }"
-  >
-    <p class="api-sidebar-section-title">{{ label }}</p>
-    <ul class="api-sidebar-list">
-      <ApiSidebarItem
-        v-for="child in node.items"
-        :key="child.text + (child.link || '')"
-        :node="child"
-        :parent-key="key"
-        :depth="depth + 1"
-      />
-    </ul>
-  </li>
   <!-- A package heading of the Packages view: a heading over a fold button, pinned while its
        package scrolls, over one list of every row of the package, named by it.
        The count is part of the list's name (`aws-cdk-lib, 23390 types`). Until
        the package's own rows are here a loading line (or a failure line with a
        retry) holds their place above the module rows the skeleton already has. -->
   <li
-    v-else-if="node.packageHeading"
+    v-if="node.packageHeading"
     ref="packageEl"
     class="api-sidebar-item api-sidebar-package"
     :style="packageStyle"

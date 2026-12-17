@@ -385,8 +385,8 @@ function scrollActiveIntoView(container: HTMLElement): boolean {
   // Keep the browser's OWN scroll-into-view clear of the block too: keyboard
   // focus landing on a row near the top would otherwise park it behind the
   // header. Set from the measured inset rather than a CSS literal, so there
-  // is one source of truth — the block's height depends on whether the
-  // favorites list is expanded.
+  // is one source of truth — the block's height follows the filter's status
+  // lines and, in the drawer, the view's name row.
   container.style.scrollPaddingTop = `${occluded}px`;
   const visibleBox = {
     top: visibleTop,
