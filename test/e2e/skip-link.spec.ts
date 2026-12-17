@@ -43,7 +43,8 @@ test.describe('skip to content', () => {
           .poll(() => page.evaluate(() => {
             const focused = document.activeElement;
             const content = document.getElementById('VPContent');
-            return focused !== null && focused !== document.body && !!content?.contains(focused);
+            // Enter focuses the content container itself, so only a control inside it shows the Tab moved on.
+            return focused !== null && focused !== content && !!content?.contains(focused);
           }))
           .toBe(true);
       });
