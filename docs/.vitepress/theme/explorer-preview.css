@@ -609,14 +609,14 @@ html[data-explorer-preview="on"] :is(.api-sidebar-caret, .favorites-caret) {
 }
 
 /* Text that is part of a row's accessible name but not painted: the comma after a service row's name and the
-   noun after its count, so the row reads `S3, 16 constructs`. Kept inline (no positioning) so the name has no
+   noun after its count, so the row reads `S3, 88 constructs and types`. Kept inline (no positioning) so the name has no
    extra spaces. */
 .api-sidebar-hidden {
   font-size: 0;
   line-height: 0;
 }
 
-/* The count at a row's right edge: a closed service's constructs, a kind group's or a module's rows, or the
+/* The count at a row's right edge: a service's construct and type rows, a kind group's or a module's rows, or the
    matches while filtering. Tabular figures so the column of numbers lines up. */
 .api-sidebar-count {
   flex: none;

@@ -31,13 +31,15 @@ import { assetHash } from '../src/docgen/asset-hash.js';
 import { generateDocs } from '../src/docgen/index.js';
 import { renderExpandableProps, renderTypeMetadata, TypeMetadataRow } from '../src/docgen/layout.js';
 import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from '../src/framework-view.js';
-import { constructCount, decodeFactCounts, serviceRows, sumFactCounts } from '../src/sidebar-rows.js';
+import { constructCount, decodeFactCounts, rowPageId, serviceRows, sumFactCounts } from '../src/sidebar-rows.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 // Gzip growth the filter facts may add: the row facts to the chunks (largest and all), the Services `facts` to the
-// skeleton. The ADR holds the figures measured on the full module set.
+// skeleton. The ADRs hold the measured figures. The Services `facts` (construct and type rows of each service) measure
+// 1.104 on this test build and 1.1199 to 1.1201 on a full `npx projen docs:generate` of aws-cdk-lib 2.279.0, so their
+// bound covers both with headroom.
 const FACTS_CHUNK_FACTOR = 1.05;
-const SERVICE_FACTS_FACTOR = 1.08;
+const SERVICE_FACTS_FACTOR = 1.13;
 // Gzip growth the represented resource on construct leaves may add to the chunks (largest and all).
 const RESOURCE_CHUNK_FACTOR = 1.05;
 
@@ -110,10 +112,10 @@ describe('API page layout', () => {
       expect(sections.every((s: any) => s.items === undefined && typeof s.chunk === 'string')).toBe(true);
       expect(new Set(sections.map((s: any) => s.chunk)).size).toBe(sections.length);
       // Putting every chunk back yields exactly the canonical tree. The skeleton's own additions come off first:
-      // the package table and the `allChunks` file name on the first root, and the construct `facts` on every
-      // Services section (the Explorer's Services view counts them on a closed row); Framework sections carry none;
-      // and the module `moduleFacts` and `moduleOverviews` on every section (the Explorer's Packages view counts the
-      // rows and adds the Overview rows before any chunk is loaded).
+      // the package table and the `allChunks` file name on the first root, and the construct and type `facts` on
+      // every Services section (the Explorer's Services view counts them on a closed row); Framework sections carry
+      // none; and the module `moduleFacts` and `moduleOverviews` on every section (the Explorer's Packages view counts
+      // the rows and adds the Overview rows before any chunk is loaded).
       const served = ({ chunk, facts: _facts, moduleFacts: _moduleFacts, moduleOverviews: _overviews, ...section }: any) => ({
         ...section,
         items: JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', chunk), 'utf-8')),
@@ -125,29 +127,35 @@ describe('API page layout', () => {
       expect(rebuilt).toEqual(generated);
       expect(skeleton[0].items.every((s: any) => s.facts === undefined)).toBe(true);
       expect(skeleton[1].items.every((s: any) => typeof s.facts === 'string')).toBe(true);
-      // The count is the number of construct rows the client lists once the chunk is open: the rows of the
-      // `Constructs` part the Services view builds from the generated chunk (none for a service without one).
-      // Docgen and the client share the rule (src/sidebar-rows.ts); this pins the two on the generated data.
+      // The count is the number of construct and type rows the client lists once the chunk is open: the rows
+      // with a `kind` in the parts the Services view builds from the generated chunk (Overview, module and
+      // `Type index` rows have none). Docgen and the client share the rule (src/sidebar-rows.ts); this pins the two
+      // on the generated data.
       for (const section of skeleton[1].items) {
         const items = JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', section.chunk), 'utf-8'));
-        const listed = serviceViewItems(items).find((node: any) => node.text === 'Constructs')?.count ?? 0;
+        const listed = typeRowCount(serviceViewItems(items, false, true));
         const count = sumFactCounts(decodeFactCounts(section.facts));
-        expect(count).toBe(listed);
-        expect(count).toBe(constructCount(items));
+        expect([section.text, count]).toEqual([section.text, listed]);
+        expect(count).toBeGreaterThanOrEqual(constructCount(items));
       }
     });
 
-    test('a closed service counts the constructs each construct setting keeps, as the open list does', () => {
+    test('a closed service counts the construct and type rows each construct setting keeps, as the open list does', () => {
       const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
       const s3 = skeleton[1].items.find((section: any) => section.text === 'S3');
       const items = JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', s3.chunk), 'utf-8'));
-      const constructs = serviceRows(items).constructs;
-      const base: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, deprecated: true };
-      const expected = { 'all': 16, 'l2': 6, 'l2-or-uncovered-l1': 14 } as const;
+      const rows = serviceRows(items);
+      // The 16, 6 and 14 construct rows of each setting, plus the 17 type rows the defaults keep.
+      const expected = { 'all': 33, 'l2': 23, 'l2-or-uncovered-l1': 31 } as const;
       for (const [setting, n] of Object.entries(expected)) {
-        const settings: FilterSettings = { ...base, constructs: setting as FilterSettings['constructs'] };
+        const settings: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, constructs: setting as FilterSettings['constructs'] };
         const closed = sumFactCounts(decodeFactCounts(s3.facts), (key) => keepsFact(key, settings));
-        const open = constructs.filter((row: any) => keepsRow(row, undefined, settings)).length;
+        const open =
+          rows.constructs.filter((row: any) => keepsRow(row, undefined, settings)).length +
+          [...rows.kinds].reduce(
+            (sum, [kind, list]) => sum + list.filter((row: any) => row.kind && keepsRow(row, kind, settings)).length,
+            0,
+          );
         expect([setting, closed, open]).toEqual([setting, n, n]);
       }
     });
@@ -369,16 +377,31 @@ describe('API page layout', () => {
         const skeleton = readSkeleton();
         for (const settings of everySetting) {
           const label = JSON.stringify(settings);
-          // Services: a closed service counts the constructs its open `Constructs` part and resource folds list.
+          // Services: a closed service counts the construct and type rows its open parts list, and a service, part,
+          // fold, kind group or module row that would count 0 is not listed.
           const closedServices = withFilterSettings(servicesViewTree(skeleton), settings, '/none');
           const openServices = withFilterSettings(servicesViewTree(tree), settings, '/none');
+          expect(closedServices.map((service) => service.text)).toEqual(openServices.map((service) => service.text));
           openServices.forEach((service, index) => {
-            const folded = (service.items!.find((node) => node.text === 'Resources')?.items ?? []).flatMap((fold) =>
-              (fold.items ?? []).filter((row) => !row.items && !row.filteredOut),
-            );
-            const constructs = (service.items!.find((node) => node.text === 'Constructs')?.count ?? 0) + folded.length;
-            expect([label, service.text, closedServices[index].count]).toEqual([label, service.text, constructs]);
-            expect(service.count).toBe(constructs);
+            const listed = typeRowCount(service.items!);
+            expect([label, service.text, closedServices[index].count]).toEqual([label, service.text, listed]);
+            expect([label, service.text, service.count]).toEqual([label, service.text, listed]);
+            // A module row counts the listed type rows of its module.
+            const typeLinks = (nodes: readonly ApiSidebarNode[]): string[] =>
+              nodes.flatMap((node) => (node.items ? typeLinks(node.items) : node.kind && node.link ? [node.link] : []));
+            const pages = typeLinks(service.items!).map((link) => rowPageId(link));
+            const check = (nodes: readonly ApiSidebarNode[]): void => {
+              for (const node of nodes) {
+                const name = [label, service.text, node.text];
+                if (node.count !== undefined) expect([...name, node.count > 0]).toEqual([...name, true]);
+                if (node.moduleRow) {
+                  const id = rowPageId(node.link);
+                  expect([...name, node.count]).toEqual([...name, pages.filter((page) => page.startsWith(`${id}.`)).length]);
+                }
+                check(node.items ?? []);
+              }
+            };
+            check([service]);
           });
           // Packages: a closed heading and module row count the type rows their open lists show.
           const closed = withFilterSettings(packagesViewTree(skeleton), settings, '/none');
@@ -427,6 +450,65 @@ describe('API page layout', () => {
         expect(current.map(({ node }) => node.filteredOut)).toEqual([true]);
       });
 
+      test('a service counts the rows listed under it, and a service with none left is not listed', () => {
+        const tree = loadedTree();
+        const l2: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, constructs: 'l2' };
+        const helpers: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, helperTypes: true };
+        const service = (settings: FilterSettings, name: string, view = servicesViewTree(tree), path = '/none') =>
+          withFilterSettings(view, settings, path).find((node) => node.text === name);
+        // S3 under Show only L2s reads 23 closed and open, and its module rows count the rows of their module.
+        expect(service(l2, 'S3', servicesViewTree(readSkeleton()))?.count).toBe(23);
+        const s3 = service(l2, 'S3')!;
+        expect(s3.count).toBe(23);
+        const modules = s3.items!.find((node) => node.text === 'Modules')!.items!;
+        expect(modules.map((row) => [row.text, row.count])).toEqual([
+          ['aws_s3_assets', 1],
+          ['aws_s3_deployment', 4],
+          ['aws_s3_notifications', 3],
+        ]);
+        // A service of only helper types is not listed under the defaults, and counts its types once they are shown.
+        expect(['BCM', 'Billing', 'PI'].map((name) => service(DEFAULT_FILTER_SETTINGS, name))).toEqual([
+          undefined,
+          undefined,
+          undefined,
+        ]);
+        expect(['BCM', 'Billing', 'PI'].map((name) => service(helpers, name)?.count)).toEqual([4, 2, 2]);
+        // OpenSearch under Show only L2s has only its Overview: it is listed, with no number, only on that page.
+        expect(service(l2, 'OpenSearch')).toBeUndefined();
+        const overview = servicesViewTree(tree).find((node) => node.text === 'OpenSearch')!.items![0];
+        expect(overview.text).toBe('Overview');
+        const onPage = service(l2, 'OpenSearch', servicesViewTree(tree), normalizePath(overview.link!, '/'))!;
+        expect(onPage.count).toBeUndefined();
+        expect(onPage.items!.map((node) => node.text)).toEqual(['Overview']);
+        // Still closed (its chunk not here), it stays on that page as a closed row with no number.
+        const closed = service(l2, 'OpenSearch', servicesViewTree(readSkeleton()), normalizePath(overview.link!, '/'))!;
+        expect([closed.count, closed.items, typeof closed.chunk]).toEqual([undefined, undefined, 'string']);
+        expect(service(l2, 'OpenSearch', servicesViewTree(readSkeleton()))).toBeUndefined();
+        // On one of its type pages, which Show only L2s hides, the closed service stays too.
+        const leaves = (nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] =>
+          nodes.flatMap((node) => (node.items ? leaves(node.items) : [node]));
+        const typeRow = leaves(servicesViewTree(tree).find((node) => node.text === 'OpenSearch')!.items!).find((row) => row.kind)!;
+        const onType = service(l2, 'OpenSearch', servicesViewTree(readSkeleton()), normalizePath(typeRow.link!, '/'))!;
+        expect([onType.count, onType.items, typeof onType.chunk]).toEqual([undefined, undefined, 'string']);
+      });
+
+      test('a module row the settings leave no row is not listed, except on its own page', () => {
+        const tree = loadedTree();
+        const autoscaling = (path: string) =>
+          withFilterSettings(servicesViewTree(tree), DEFAULT_FILTER_SETTINGS, path).find((node) => node.text === 'Auto Scaling')!;
+        const names = (service: ApiSidebarNode) =>
+          (service.items!.find((node) => node.text === 'Modules')?.items ?? []).map((row) => row.text);
+        expect(names(autoscaling('/none'))).not.toContain('aws_autoscaling_common');
+        const row = servicesViewTree(tree)
+          .find((node) => node.text === 'Auto Scaling')!
+          .items!.find((node) => node.text === 'Modules')!
+          .items!.find((node) => node.text === 'aws_autoscaling_common')!;
+        const onPage = autoscaling(normalizePath(row.link!, '/'))
+          .items!.find((node) => node.text === 'Modules')!
+          .items!.find((node) => node.text === 'aws_autoscaling_common')!;
+        expect(onPage.count).toBeUndefined();
+      });
+
       test('a page change rebuilds only the service that holds the page row', () => {
         const view = servicesViewTree(loadedTree());
         const sqs = view.find((node) => node.text === 'SQS')!;
@@ -436,9 +518,10 @@ describe('API page layout', () => {
         const rowsOf = (node: ApiSidebarNode): ApiSidebarNode[] => (node.items ?? []).flatMap((child) => (child.items ? rowsOf(child) : [child]));
         const onSqs = withFilterSettings(view, DEFAULT_FILTER_SETTINGS, pageIn(sqs));
         const onSns = withFilterSettings(view, DEFAULT_FILTER_SETTINGS, pageIn(sns));
-        const index = (name: string) => view.findIndex((node) => node.text === name);
-        const others = view.map((node, i) => i).filter((i) => i !== index('SQS') && i !== index('SNS'));
-        expect(onSqs.length).toBe(onSns.length);
+        // Services with no row left are not listed, so the indexes come from the filtered list.
+        const index = (name: string) => onSqs.findIndex((node) => node.text === name);
+        const others = onSqs.map((node, i) => i).filter((i) => i !== index('SQS') && i !== index('SNS'));
+        expect(onSqs.map((node) => node.text)).toEqual(onSns.map((node) => node.text));
         expect(others.every((i) => onSqs[i] === onSns[i])).toBe(true);
         expect(onSqs[index('SQS')]).not.toBe(onSns[index('SQS')]);
       });
@@ -501,6 +584,25 @@ describe('API page layout', () => {
           const owner = owned.text.slice(0, owned.text.indexOf('.')).toLowerCase();
           const shown = rows(rankedListView(list, owner, everything).nodes).find((row) => row.link === owned.link)!;
           expect(shown.label).toBe(owned.label);
+        });
+
+        test('under Show only L2s, a text matching only types of an L1-only service lists them, counted', () => {
+          const tree = loadedTree();
+          const l2: FilterSettings = { ...DEFAULT_FILTER_SETTINGS, constructs: 'l2' };
+          const list = servicesViewTree(tree);
+          // A service whose constructs are all L1, and the full name of one of its types the settings keep.
+          const service = list.find((node) => {
+            const typed = rows(node.items ?? []).filter((row) => row.kind);
+            return typed.some((row) => row.level === 'L1') && typed.every((row) => row.level === 'L1' || !row.level)
+              && typed.some((row) => !row.level && keepsRow(row, undefined, l2));
+          })!;
+          const type = rows(service.items!).find((row) => row.kind && !row.level && keepsRow(row, undefined, l2))!;
+          const view = rankedListView(list, type.text, l2);
+          const group = view.nodes.find((node) => node.text === service.text)!;
+          expect(rows(group.items!).map((row) => row.link)).toContain(type.link);
+          expect(rows(group.items!).every((row) => row.level !== 'L1')).toBe(true);
+          expect(group.count).toBe(rows(group.items!).length);
+          expect(view.nodes.every((node) => (node.count ?? 1) > 0)).toBe(true);
         });
 
         test('Overview rows never match, and a deprecated match sorts after the others of its group', () => {

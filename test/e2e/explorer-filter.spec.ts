@@ -259,6 +259,14 @@ test.describe('what the Filter settings show', () => {
   const list = (page: Page, name: string) => page.getByRole('navigation', { name, exact: true });
   const countOf = async (row: ReturnType<Page['locator']>) =>
     Number.parseInt((await row.locator('.api-sidebar-count').first().textContent()) ?? '', 10);
+  // The type rows an open service lists: the counts of its kind groups, in its resource folds and its Types part.
+  const typeRows = async (page: Page, name: string) => {
+    const item = list(page, 'Services')
+      .locator(':scope > .api-sidebar-list > .api-sidebar-item')
+      .filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) });
+    const kinds = await item.locator('[data-kind-group] > .api-sidebar-group').all();
+    return (await Promise.all(kinds.map((kind) => countOf(kind)))).reduce((a, b) => a + b, 0);
+  };
 
   test('a closed count and the open list follow a change at once, with no reload', async ({ page }) => {
     await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
@@ -275,7 +283,7 @@ test.describe('what the Filter settings show', () => {
     // SQS, the current page's service, is the one open service.
     const constructs = list(page, 'Services').locator('.api-sidebar-part[data-part="Resources"]');
     expect(await countOf(sqs)).toBeLessThan(openAll);
-    // The count is the construct links the folds list, once every fold is open.
+    // The count is the construct links the folds list, once every fold is open, and the type rows.
     const folds = constructs.locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group');
     for (const fold of await folds.all()) {
       if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
@@ -284,7 +292,7 @@ test.describe('what the Filter settings show', () => {
     const rows = constructs.locator(
       ':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-list > .api-sidebar-item > a.api-sidebar-link',
     );
-    expect(await countOf(sqs)).toBe(await rows.count());
+    expect(await countOf(sqs)).toBe((await rows.count()) + (await typeRows(page, 'SQS')));
   });
 
   test('Show L2s and L1s with no L2 hides only the L1s an L2 covers, and survives a reload', async ({ page }) => {
@@ -315,10 +323,13 @@ test.describe('what the Filter settings show', () => {
     const closedUncovered = await countOf(sns);
     expect(closedUncovered).toBeLessThan(closedAll);
     expect(closedUncovered).toBeGreaterThan(closedL2);
-    // The open SQS count is the rows its list shows.
+    // The open SQS count is the rows its list shows: the construct links of its folds and its type rows.
     const sqs = services.getByRole('button', { name: /^SQS, / });
     const constructs = services.locator('.api-sidebar-part[data-part="Resources"]');
-    expect(await countOf(sqs)).toBe(await constructs.getByRole('link').count());
+    const constructLinks = constructs.locator(
+      ':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-list > .api-sidebar-item > a.api-sidebar-link',
+    );
+    expect(await countOf(sqs)).toBe((await constructLinks.count()) + (await typeRows(page, 'SQS')));
     await page.keyboard.press('Escape');
     // The choice survives a reload.
     await page.reload();

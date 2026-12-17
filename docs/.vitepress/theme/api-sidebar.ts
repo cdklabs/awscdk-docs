@@ -28,6 +28,7 @@ import {
   addFactCounts,
   decodeFactCounts,
   encodeFactCounts,
+  factCounts,
   GENERAL_GROUP,
   levelRank,
   moduleOf,
@@ -139,9 +140,9 @@ export interface ApiSidebarNode {
   /** Name of the chunk file holding this section's items, which the served skeleton omits. */
   readonly chunk?: string;
   /**
-   * A number shown at the row's right edge. On a closed Services row, the construct rows its skeleton `facts`
+   * A number shown at the row's right edge. On a Services row, the construct and type rows its skeleton `facts`
    * count (`src/sidebar-rows.ts`); on the rows the list views derive (`servicesViewTree`, `frameworkViewTree`,
-   * `packagesViewTree`), the row count of a part and of a kind group, a module row's type count, a Framework fold
+   * `packagesViewTree`), the row count of a part and of a kind group, a module row's type rows, a Framework fold
    * row's (`Core`, a module) type rows, the construct and type rows of a package heading or a package's module row,
    * and a Services resource fold's construct rows. The Services `Resources` part counts its fold rows and its
    * `Constructs` part its construct rows, not the constructs inside the folds. In a Services filter result every
@@ -169,8 +170,17 @@ export interface ApiSidebarNode {
   readonly startsClosed?: boolean;
   /** A line of text where rows would be, drawn like a row but no link: the Related view's too-many line. */
   readonly line?: boolean;
-  /** A module row of the Services view: the overview link of a service's other module, named by its id. */
+  /**
+   * A module row of the Services view: the overview link of a service's other module, named by its id. In the
+   * Services view its `facts` are the type rows of the service its module owns, so the filter settings count the rows
+   * the list shows.
+   */
   readonly moduleRow?: boolean;
+  /**
+   * A service row of the Services view, closed or open. It counts the construct and type rows listed under it, and
+   * the filter settings leave it out when it would count none. Client-derived only.
+   */
+  readonly serviceRow?: boolean;
   /**
    * A library heading of the Framework view (`AWS CDK Library`, `Constructs library`): a heading over a fold button,
    * carrying the package id (`aws-cdk-lib`, `constructs`) shown under the name. It folds by `headingFoldKey(key)`,
@@ -187,8 +197,8 @@ export interface ApiSidebarNode {
   readonly subtext?: string;
   /**
    * A fold row whose `count` is a number of type rows (`Core`, a Framework module, a Packages module row, a Services
-   * resource fold whose constructs the filter settings all hide), so it
-   * reads `Core, 329 types` rather than as a service's construct count. The filter reads it too: a Framework fold
+   * resource fold whose constructs the filter settings all hide), so it reads `Core, 329 types` rather than with the
+   * default `constructs` noun. The filter reads it too: a Framework fold
    * row with `typeCount` whose chunk has not landed is kept unsearched (`filterSidebarTree`); a Packages module
    * row (`packageModule`) is not, since its package heading already shows the rows are pending. Client-derived only.
    */
@@ -205,8 +215,9 @@ export interface ApiSidebarNode {
   readonly moduleOverviews?: string;
   /**
    * The rows a row's count counts, per filter fact (`decodeFactCounts`): on a Services section of the served
-   * skeleton its construct rows, on a Packages module row and package heading their construct and type rows. The
-   * filter settings sum the facts they keep (`withFilterSettings`), so a closed row needs no chunk.
+   * skeleton its construct and type rows, on a Services module row the type rows of its module, on a Packages module
+   * row and package heading their construct and type rows. The filter settings sum the facts they keep
+   * (`withFilterSettings`), so a closed row needs no chunk.
    */
   readonly facts?: string;
   /**
@@ -919,14 +930,16 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false,
   const rows = serviceRows(items);
   const main = mainOverview(rows.overviews);
   const overview: ApiSidebarNode[] = main ? [{ text: 'Overview', link: main.link }] : [];
-  // Every type row of the service, for the per-module counts.
-  const typeIds = [...rows.constructs, ...[...rows.kinds.values()].flat()]
-    .filter(isTypeRow)
-    .map((row) => pageId(row.link));
+  // Every type row of the service with its kind group, for the per-module counts.
+  const typeRows = [
+    ...rows.constructs.map((leaf) => ({ leaf, kindGroup: undefined })),
+    ...[...rows.kinds].flatMap(([kindGroup, list]) => list.map((leaf) => ({ leaf, kindGroup }))),
+  ].filter(({ leaf }) => isTypeRow(leaf));
   const modules: ApiSidebarNode[] = rows.overviews
     .filter((row) => row !== main)
     .map((row) => {
       const id = pageId(row.link);
+      const facts = factCounts(typeRows.filter(({ leaf }) => pageId(leaf.link).startsWith(`${id}.`)));
       // The per-language labels stay with the row, so the Services view and the preview-off tree name a module the
       // same way in every language.
       return {
@@ -934,7 +947,9 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false,
         ...(row.labels ? { labels: row.labels } : {}),
         link: row.link,
         moduleRow: true,
-        count: typeIds.filter((typeId) => typeId.startsWith(`${id}.`)).length,
+        count: sumFactCounts(facts),
+        // Only the Services view's module rows follow the filter settings; the Framework view's always stay.
+        ...(byResource ? { facts: encodeFactCounts(facts) } : {}),
       };
     });
   const constructs = byLevelThenText(rows.constructs);
@@ -961,9 +976,9 @@ export function serviceViewItems(items: readonly ApiSidebarNode[], flat = false,
 /**
  * The Services view's tree: the generated Services section's nodes, A to Z, each loaded one carrying the rows of
  * `serviceViewItems` and each unloaded one kept as the skeleton node (its `chunk` names the file to fetch) with the
- * `count` its skeleton `facts` give. The service nodes are the roots, so a service's group key is its text and
- * the keys of its parts and their kind groups nest under it (`S3` › `Types` › `Classes`), apart from the preview-off
- * tree's keys under `Services`.
+ * `count` its skeleton `facts` give, each tagged `serviceRow`. The service nodes are the roots, so a service's group
+ * key is its text and the keys of its parts and their kind groups nest under it (`S3` › `Types` › `Classes`), apart
+ * from the preview-off tree's keys under `Services`.
  */
 export function servicesViewTree(nodes: readonly ApiSidebarNode[]): ApiSidebarNode[] {
   return serviceNodes(nodes).map((service) =>
@@ -978,7 +993,7 @@ function closedServiceNode(service: ApiSidebarNode): ApiSidebarNode {
   if (service.facts === undefined) return service;
   let node = closedServiceNodes.get(service);
   if (!node) {
-    node = { ...service, count: sumFactCounts(decodeFactCounts(service.facts)) };
+    node = { ...service, serviceRow: true, count: sumFactCounts(decodeFactCounts(service.facts)) };
     closedServiceNodes.set(service, node);
   }
   return node;
@@ -992,7 +1007,7 @@ const serviceViewNodes = new WeakMap<ApiSidebarNode, ApiSidebarNode>();
 function serviceViewNode(service: ApiSidebarNode): ApiSidebarNode {
   let node = serviceViewNodes.get(service);
   if (!node) {
-    node = { ...service, items: serviceViewItems(service.items ?? [], false, true) };
+    node = { ...service, serviceRow: true, items: serviceViewItems(service.items ?? [], false, true) };
     serviceViewNodes.set(service, node);
   }
   return node;
@@ -1791,12 +1806,14 @@ const settingsCache = new WeakMap<ApiSidebarNode, Map<string, ApiSidebarNode | n
 /**
  * A list view's tree (Services, Framework, Packages) as the filter settings show it. A construct or type row the
  * settings hide goes, except the row of the current page, which stays tagged `filteredOut`. A kind group with no
- * type row left goes, and so does a part or a Services view resource fold with no row left; a service, module or
- * heading always stays. Counts follow: a row with `facts` (a closed or open service, a Packages module row and
- * heading) sums the facts the settings keep, so a closed row and its open list agree with no chunk loaded; a kind
- * group, a part and a Framework fold row count the rows they still show. A resource fold counts the construct rows
- * it still shows; one with none left but types counts its type rows instead (`typeCount`), so it reads
- * `QueueInlinePolicy, 1 type`.
+ * type row left goes, and so does a part or a Services view resource fold with no row left. A Services service or
+ * module row that would count 0 goes too, except a service that holds the current page or owns it by its module
+ * stems (`ownsPage`), and the module row of the current page, which stay with no number; any other module or heading
+ * always stays. Counts follow: a row with `facts` (a closed or open service, a Services
+ * module row, a Packages module row and heading) sums the facts the settings keep, so a closed row and its open
+ * list agree with no chunk loaded; a kind group, a part and a Framework fold row count the rows they still show. A
+ * resource fold counts the construct rows it still shows; one with none left but types counts its type rows instead
+ * (`typeCount`), so it reads `QueueInlinePolicy, 1 type`.
  * Deprecated rows sort after the other rows of their list; in a resource
  * fold, its construct rows (deprecated last) stay ahead of its kind groups.
  */
@@ -1806,23 +1823,39 @@ export function withFilterSettings(
   activePath: string,
   base = '/',
 ): ApiSidebarNode[] {
-  // The cache does not key on the current page: only the nodes that hold its row depend on it, and those are rebuilt
-  // on every call, so a page change rebuilds one path from the root and caches nothing per page.
+  // The cache does not key on the current page: only the nodes that hold its row, and a service whose module stems own
+  // it (`ownsPage`), depend on it; those are rebuilt on every call and cached for no page.
   const key = `${settings.constructs}|${settings.deprecated}|${settings.experimental}|${settings.helperTypes}|${base}`;
   const onActivePath = activeAncestors(nodes, activePath, base);
   const keep = (fact: string) => keepsFact(fact, settings);
   const factCount = (facts: string) => sumFactCounts(decodeFactCounts(facts), keep);
 
   const visit = (node: ApiSidebarNode, kindGroup: string | undefined): ApiSidebarNode | undefined => {
-    // A package heading whose own rows are not here yet has no items, but it is a heading, not a row.
-    if (isLeaf(node) && !node.chunk && !node.packageHeading) {
+    // The module row of the current page stays, with no number, when the settings leave it no row to count.
+    if (node.moduleRow && node.facts !== undefined && factCount(node.facts) === 0) {
+      if (!isActiveLink(node.link, activePath, base)) return undefined;
+      const { count: _count, ...row } = node;
+      return row;
+    }
+    // A closed service with nothing to count goes, except the one that owns the current page: it stays, with no
+    // number, until its rows land, and a press fetches them again after a failure. Not cached, since it depends on
+    // the page.
+    if (node.serviceRow && !node.items && node.facts !== undefined && factCount(node.facts) === 0) {
+      if (!ownsPage(node, activePath)) return undefined;
+      const { count: _count, ...service } = node;
+      return service;
+    }
+    // A package heading whose own rows are not here yet has no items, but it is a heading, not a row. A Services
+    // module row is a leaf with `facts`, counted below.
+    if (isLeaf(node) && !node.chunk && !node.packageHeading && node.facts === undefined) {
       if (!isTypeRow(node) || keepsFact(rowFact(node, kindGroup), settings)) return node;
       return isActiveLink(node.link, activePath, base) ? { ...node, filteredOut: true } : undefined;
     }
     // The views keep the identity of every untouched node (a module row, an open service), so a subtree is
     // rebuilt only when it changed: a chunk landing re-reads one module, not the whole list.
     const nodeKey = `${key}|${kindGroup ?? ''}`;
-    const fresh = onActivePath.has(node);
+    // A service whose module stems own the page is rebuilt too, so it is kept by the same rule open as closed.
+    const fresh = onActivePath.has(node) || (!!node.serviceRow && ownsPage(node, activePath));
     let cached = settingsCache.get(node);
     const hit = fresh ? undefined : cached?.get(nodeKey);
     if (hit !== undefined) return hit ?? undefined;
@@ -1858,7 +1891,15 @@ export function withFilterSettings(
             result = { ...node, items, count: types, typeCount: true };
           }
         } else if (node.typeCount && count !== undefined) count = shownTypeRows(items);
-        result ??= { ...node, items, ...(count !== undefined ? { count } : {}) };
+        if (node.serviceRow && count === 0) {
+          // A service with no row to count goes, except one that holds or owns the current page, which shows no number.
+          if (fresh) {
+            const { count: _count, ...service } = node;
+            result = { ...service, items };
+          }
+        } else {
+          result ??= { ...node, items, ...(count !== undefined ? { count } : {}) };
+        }
       }
     }
     if (fresh) return result;
@@ -1870,6 +1911,17 @@ export function withFilterSettings(
     return result;
   };
   return nodes.flatMap((node) => visit(node, undefined) ?? []);
+}
+
+/**
+ * Whether a service section owns a normalized page path: the path is one of its module's overview pages
+ * (`…/<stem>-readme`) or a page under one of its modules (`…/<stem>.<Type>`). Unlike `serviceForPath` it does not
+ * pick the longest stem, so a page two services' stems cover counts for both.
+ */
+function ownsPage(service: ApiSidebarNode, activePath: string): boolean {
+  return (service.modules ?? []).some(
+    (stem) => activePath.endsWith(`/${stem}-readme`) || activePath.includes(`/${stem}.`),
+  );
 }
 
 /** The nodes that hold the current page's row, from the root down: one walk with no copies. */
