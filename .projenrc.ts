@@ -757,7 +757,11 @@ const addDocsBuildJob = (
       name: 'Build docs',
       // Temporary, for the MicroVM experiment: stop before the runner is lost at ~39 min and log memory use.
       run: runner === CODEBUILD_MICROVM_RUNNER
-        ? '(while sleep 30; do echo "mem_used_mb=$(free -m | awk \'/Mem:/{print $3}\')"; done) & timeout -s INT 30m npx projen docs:build:ci'
+        ? [
+          '(while sleep 30; do echo "mem_used_mb=$(free -m | awk \'/Mem:/{print $3}\')"; done) &',
+          'trap "kill $!" EXIT',
+          'timeout -s INT -k 60 25m npx projen docs:build:ci',
+        ].join('\n')
         : 'npx projen docs:build:ci',
       env: {
         DOCS_BASE: SITE_BASE,
