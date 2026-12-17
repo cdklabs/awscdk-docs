@@ -11,7 +11,7 @@
  * scroll listener, no per-frame layout reads):
  *
  * - Keep `--api-sidebar-sticky-top` equal to the header's height, which
- *   changes when Favorites expands or collapses.
+ *   follows the filter's status lines and, in the drawer, the view's name row.
  * - Show only the DEEPEST pinned heading. Nested headings stick at the same
  *   offset and a deeper one paints above its ancestors, but an ancestor whose
  *   name wraps to more lines would still show below it, so the ancestors of
@@ -146,7 +146,7 @@ export class StickyHeadings {
     if (typeof IntersectionObserver === 'undefined' || typeof ResizeObserver === 'undefined') return;
     this.container = container;
     this.header = container.querySelector<HTMLElement>('.sidebar-header');
-    // Both the header (Favorites toggling) and the container (viewport or
+    // Both the header (the filter's status lines, the drawer's view-name row) and the container (viewport or
     // drawer resize) move the line the observers are cut to.
     this.resizeObserver = new ResizeObserver(() => this.measure());
     this.resizeObserver.observe(container);

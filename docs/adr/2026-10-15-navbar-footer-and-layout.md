@@ -456,7 +456,8 @@ installed sources.
 
 `test/e2e/wide-layout.spec.ts` measures the result at 960, 1280, 1440, 1920 and
 2560px: the column grows from 688px to 992px, prose stays at or under 784px,
-member-row remarks are uncapped, the content, nav and footer start on one lane,
+member-row remarks are uncapped, the content, nav and footer start on one lane
+(*superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): past 1920px the content and footer start at the sidebar's right edge, not on the nav bar's lane*),
 below 1920px every width on the sidebar pages is the stock one, `/versions`
 content and footer sit within 2px of the sidebar pages' lane from 1280px with no
 scroll inside the versions table or on the document, and at 960px `/versions`

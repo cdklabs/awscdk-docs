@@ -3,8 +3,9 @@ import { TOPIC_PAGE } from './fixture.js';
 
 // The 1920px layout tier (wide-layout.css). The browser checks measure the tier: that the content
 // column really grows on a large monitor, that prose is capped near its 1440px line length,
-// that the stock tiers below 1920px are untouched, that the nav bar and the footer sit on the same lane, and that a
-// page without a sidebar has the page frame's widths at every desktop width.
+// that the stock tiers below 1920px are untouched, that the nav bar and the footer sit on the same lane up to 1920px
+// while past it the content and footer start at the sidebar's edge, and that a page without a sidebar has the page
+// frame's widths at every desktop width.
 const VERSIONS_PAGE = '/versions.html';
 const WIDE = [1920, 2560] as const;
 const SIDEBAR_WIDTH = 368;
