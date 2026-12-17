@@ -1653,7 +1653,7 @@ test.describe('explorer preview Services view', () => {
     // Every closed row shows a count from the skeleton: no chunk is fetched for it.
     await expect(list(page).locator(':scope > .api-sidebar-list > .api-sidebar-item > .api-sidebar-group .api-sidebar-count')).toHaveCount(names.length);
     // The active page's service opens on load (the route's ancestors open, as in the preview-off tree); the others
-    // are closed and show their row count from the skeleton, as `Name, N rows`.
+    // are closed and show their row count from the skeleton, as `Name, N constructs and types`.
     await expect(serviceRow(page, 'SQS')).toHaveAttribute('aria-expanded', 'true');
     await expect(serviceRow(page, 'SNS')).toHaveAttribute('aria-expanded', 'false');
     const snsCount = await countOf(serviceRow(page, 'SNS'));

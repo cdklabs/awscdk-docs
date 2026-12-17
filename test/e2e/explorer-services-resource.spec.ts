@@ -621,6 +621,7 @@ test('on its own page, a module row the settings leave no row stays, with no num
   await codestar.scrollIntoViewIfNeeded();
   await codestar.click();
   await expect(codestar).toHaveAttribute('aria-expanded', 'true');
+  await expect(service(page, 'CodeStar').getByRole('link').first()).toBeVisible();
   await expect(service(page, 'CodeStar').getByRole('link', { name: new RegExp(`^${name}`) })).toHaveCount(0);
 
   // Its own page opens CodeStar once the chunk lands, and lists the row with no count.
