@@ -118,6 +118,22 @@ test.describe('site Settings panel', () => {
     await expect(page.locator('.VPNavBar .language-toggle')).toBeVisible();
   });
 
+  test('crossing to the sheet width with the panel open makes the drawer inert, and closing it lifts that', async ({
+    page,
+  }) => {
+    // The Queue page mounts the Filter settings too; its closed panel must not undo the open sheet's inert state.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/v2/docs/aws-cdk-lib.aws_sqs.Queue');
+    await expect(page.locator('.VPSidebar .filter-settings-button')).toBeVisible();
+    await openSettings(page);
+    await page.setViewportSize({ width: 800, height: 900 });
+    await expect(settingsPanel(page)).toHaveAttribute('aria-modal', 'true');
+    await expect(page.locator('.VPSidebar')).toHaveJSProperty('inert', true);
+    await page.keyboard.press('Escape');
+    await expect(settingsPanel(page)).toBeHidden();
+    await expect(page.locator('.VPSidebar')).toHaveJSProperty('inert', false);
+  });
+
   test('the Language group lays five languages in two rows and a choice applies and persists', async ({ page }) => {
     await open(page, 375, 812);
     await openSettings(page);

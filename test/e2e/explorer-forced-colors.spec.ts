@@ -113,7 +113,7 @@ test.describe('Explorer icons in forced colors', () => {
     await expectSystemInk(page, icon, 'ButtonText', 'the Explorer button compass');
   });
 
-  test('the chosen segment of the Settings panel takes the selection colors', async ({ page }) => {
+  test('the chosen segment of the Settings panel and its focus ring take the selection colors', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
     await page.setViewportSize({ width: 375, height: 800 });
     await open(page);
@@ -134,6 +134,14 @@ test.describe('Explorer icons in forced colors', () => {
       }),
     ]);
     expect([fill, ink]).toEqual(expected);
+
+    // Keyboard focus usually sits on the chosen segment; its ring takes the system text color of the fill.
+    const site = settingsGroup(page, 'Site theme');
+    await site.getByRole('radio', { name: 'Light', exact: true }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(site.getByRole('radio', { name: 'Device', exact: true })).toBeFocused();
+    await expect.poll(() => chosen.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+    expect(await chosen.evaluate((el) => getComputedStyle(el).outlineColor)).toBe(expected[1]);
   });
 
   test('the Close Explorer icon follows its button text and keeps its focus outline', async ({ page }) => {

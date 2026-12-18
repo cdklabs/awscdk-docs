@@ -160,6 +160,11 @@
     background-color: Highlight;
     color: HighlightText;
   }
+
+  /* The ring on the chosen segment follows the system fill, not the site theme. */
+  .settings-segment:has(:checked:focus-visible) {
+    outline-color: HighlightText;
+  }
 }
 
 @media (max-width: 959px) {

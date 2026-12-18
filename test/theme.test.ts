@@ -58,6 +58,15 @@ describe('CDK brand theme', () => {
         expect(contrast(cssVar(block(), '--explorer-sub'), cssVar(block(), '--vp-c-bg-alt'))).toBeGreaterThanOrEqual(7);
       });
 
+      // The Settings panel's chosen segment paints its text and its focus ring in the sidebar color
+      // (`--vp-c-bg-alt`) on a `--vp-c-brand-2` fill.
+      test.each([
+        ['light', () => lightBlock],
+        ['dark', () => darkBlock],
+      ])('%s mode: the chosen Settings segment text clears AA on its fill', (_mode, block) => {
+        expect(contrast(cssVar(block(), '--vp-c-bg-alt'), cssVar(block(), '--vp-c-brand-2'))).toBeGreaterThanOrEqual(AA);
+      });
+
       // The grouped Favorites view puts its quiet ink on `--vp-c-bg` panels too: the menu's "Move to group"
       // label and key hints, the toast's shortcut, the dragged card's service line and the Reorder bar's
       // hint. Those take `--explorer-sub-raised`, because the view's target there is 7:1, which the sidebar

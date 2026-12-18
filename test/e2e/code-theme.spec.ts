@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { TOPIC_PAGE } from './fixture.js';
+import { glyphIcon, TOPIC_PAGE } from './fixture.js';
 import { choose, openSettings, radio, settingsGear, settingsGroup } from './settings-panel.js';
 
 // Independent code-block theme: a second
@@ -140,6 +140,11 @@ test.describe('independent code-block theme', () => {
     expect(
       Math.abs(box!.y + box!.height / 2 - (searchBox!.y + searchBox!.height / 2)),
     ).toBeLessThan(2);
+  });
+
+  test('the Settings gear mask is the Lucide settings icon', async ({ page }) => {
+    await page.goto(TOPIC_PAGE);
+    expect(await glyphIcon(settingsGear(page).locator('.glyph'))).toBe('settings');
   });
 
   test('every group is labeled in visible text and every value is text', async ({ page }) => {
