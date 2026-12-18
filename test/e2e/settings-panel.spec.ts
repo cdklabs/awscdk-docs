@@ -134,6 +134,34 @@ test.describe('site Settings panel', () => {
     await expect(page.locator('.VPSidebar')).toHaveJSProperty('inert', false);
   });
 
+  test('on a short phone the sticky head never covers the focused segment', async ({ page }) => {
+    // 667 x 375, a phone on its side: the sheet holds four groups and scrolls.
+    await open(page, 667, 375);
+    await openSettings(page);
+    const sheet = settingsPanel(page);
+    expect(await sheet.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    const head = sheet.locator('.filter-settings-head');
+    const focusedClear = () =>
+      page.evaluate(() => {
+        const segment = document.activeElement?.closest('.settings-segment');
+        const sheetHead = document.querySelector('#settings-menu-panel .filter-settings-head');
+        if (!segment || !sheetHead) return false;
+        return segment.getBoundingClientRect().top >= sheetHead.getBoundingClientRect().bottom - 0.5;
+      });
+    // Down to the last group, then back up: each focused segment sits below the head.
+    for (const legend of ['Code theme', 'Layout', 'Language']) {
+      await page.keyboard.press('Tab');
+      await expect(settingsGroup(page, legend).locator('input:focus')).toHaveCount(1);
+      expect(await focusedClear(), `${legend} below the head`).toBe(true);
+    }
+    for (const legend of ['Layout', 'Code theme', 'Site theme']) {
+      await page.keyboard.press('Shift+Tab');
+      await expect(settingsGroup(page, legend).locator('input:focus')).toHaveCount(1);
+      expect(await focusedClear(), `${legend} below the head`).toBe(true);
+    }
+    await expect(head).toBeVisible();
+  });
+
   test('the Language group lays five languages in two rows and a choice applies and persists', async ({ page }) => {
     await open(page, 375, 812);
     await openSettings(page);
@@ -188,7 +216,7 @@ test.describe('site Settings panel', () => {
   });
 
   for (const width of [320, 360, 375, 414, 460, 767]) {
-    test(`at ${width}px the bar fits logo, version, search, gear and menu button with touching 44px targets`, async ({ page }) => {
+    test(`at ${width}px the bar fits logo, version, search, gear and menu button with touching 44px hit areas`, async ({ page }) => {
       await open(page, width, 800);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       const parts = {
@@ -198,13 +226,31 @@ test.describe('site Settings panel', () => {
         gear: '.VPNavBar .content-body > .SettingsMenu .settings-trigger',
         menu: '.VPNavBar .VPNavBarHamburger',
       };
+      // The hit area: how far above and below its center a press still lands on the control.
+      const hitHeight = (selector: string) =>
+        page.locator(selector).first().evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          const y = rect.top + rect.height / 2;
+          const hits = (at: number) => {
+            const target = document.elementFromPoint(x, at);
+            return !!target && (target === el || el.contains(target));
+          };
+          let up = 0;
+          while (up < 100 && hits(y - up - 0.25)) up += 0.25;
+          let down = 0;
+          while (down < 100 && hits(y + down + 0.25)) down += 0.25;
+          return up + down;
+        });
       const boxes: Record<string, { x: number; y: number; width: number; height: number }> = {};
       for (const [name, selector] of Object.entries(parts)) {
         await expect(page.locator(selector), name).toBeVisible();
         boxes[name] = await box(page, selector);
         expect(boxes[name].width, `${name} width`).toBeGreaterThanOrEqual(44);
-        expect(boxes[name].height, `${name} height`).toBeGreaterThanOrEqual(44);
+        expect(await hitHeight(selector), `${name} hit height`).toBeGreaterThanOrEqual(43.5);
       }
+      // The badge itself is a 32px pill; its overlay gives it the 44px hit area.
+      expect(boxes.badge.height).toBeCloseTo(32, 0);
       const order = ['logo', 'badge', 'search', 'gear', 'menu'];
       for (let i = 1; i < order.length; i++) {
         const before = boxes[order[i - 1]];

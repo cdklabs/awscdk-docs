@@ -89,6 +89,8 @@
     padding: 8px 12px 16px;
     border-width: 1px 0 0;
     border-radius: 16px 16px 0 0;
+    /* A control that takes focus scrolls into view below the sticky head (44px, the Done button), not under it. */
+    scroll-padding-top: 52px;
   }
 
   /* The head stays on screen while the groups scroll, so Done is always in reach. */

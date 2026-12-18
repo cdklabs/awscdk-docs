@@ -65,8 +65,7 @@ test.describe('navbar version badge', () => {
     expect(titleBox!.x + titleBox!.width).toBeLessThanOrEqual(badgeBox!.x + 1);
     expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(searchBox!.x + 1);
     expect(badgeBox!.width).toBeGreaterThanOrEqual(44);
-    // The phone bar's controls touch, so each is a 44 x 44px target.
-    expect(badgeBox!.height).toBe(44);
+    expect(badgeBox!.height).toBe(32);
 
     const overflows = (element: Element) => element.scrollWidth > element.clientWidth + 1;
     expect(await wrapper.evaluate(overflows)).toBe(false);

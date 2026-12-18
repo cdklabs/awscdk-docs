@@ -616,8 +616,8 @@
 
 /* --- Touch targets below 960px --- */
 /* Under the desktop tier the bar is used on tablets and phones. Its controls are at least 44px wide and high, apart
- * from the version badge, which is 32px high here and 44px below 768px: the search trigger grows from the plugin's
- * 40px, the gear from 32px, and the logo link gets a floor. The component rules carry Vue's scoping attribute, so the
+ * from the version badge, which is 32px high (with a 44px hit area below 768px): the search trigger grows from the
+ * plugin's 40px, the gear from 32px, and the logo link gets a floor. The component rules carry Vue's scoping attribute, so the
  * selectors name the host as well to outrank them. */
 @media (max-width: 959px) {
   .VPNavBar .content-body > .search .nav-search-btn-wait {
@@ -661,8 +661,16 @@
     display: none;
   }
 
+  /* The badge stays a 32px pill; a transparent overlay 6px above and below it makes its hit area 44px tall, so it
+   * meets the search icon's and the gear's hit areas at the same height. */
   .VPNavBar .content-body > .version-badge {
-    height: 44px;
+    position: relative;
+  }
+
+  .VPNavBar .content-body > .version-badge::before {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
   }
 
   .VPNavBar .content-body > .search {

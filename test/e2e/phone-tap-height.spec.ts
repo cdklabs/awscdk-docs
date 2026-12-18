@@ -64,8 +64,7 @@ test.describe('phone tap height', () => {
       expect(await height(page.locator('.VPNav'))).toBe(52);
       expect(await height(page.locator('.VPLocalNav'))).toBe(49);
       expect(await height(page.locator('.focus-mode-strip'))).toBe(32);
-      // Below 768px the bar's controls touch, so the version badge is a 44px target there.
-      expect(await height(page.locator('.VPNavBar .content-body > .version-badge'))).toBe(width < 768 ? 44 : 32);
+      expect(await height(page.locator('.VPNavBar .content-body > .version-badge'))).toBe(32);
       if (width < 768) {
         // Below 768px search is the bare 48px icon and the hamburger shows.
         const search = (await page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait').boundingBox())!;

@@ -17,7 +17,7 @@ and 44px is more than it needs.
   filter field (with the Explorer preview on), the filter settings button, the "On this page" buttons, the Focus mode
   strip and switch, breadcrumb links, the version badge and the menu pickers. The top bar is 52px, the "On this page"
   bar 49px, and menu link and language rows 40px.
-  *Superseded below 768px — see [site Settings panel](./2026-12-18-site-settings-panel.md): the phone bar's controls touch, so the version badge is 44px tall there; the menu holds no pickers or language rows, and the Settings sheet's segments are 44px.*
+  *Superseded for the menu — see [site Settings panel](./2026-12-18-site-settings-panel.md): the menu holds no pickers or language rows, and the Settings sheet's segments are 44px. Below 768px the version badge stays 32px with a 44px hit area.*
 - **The sidebar keeps 44px rows with the Explorer preview off**: the standard belongs to the Explorer.
 - **The Explorer rail keeps its 44px touch areas**, as do the Copy Markdown buttons, the star and the close button,
   which reach 44px with an overlay outside the painted box. The filter settings button's overlay reaches 44px on its

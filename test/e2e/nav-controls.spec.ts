@@ -389,7 +389,7 @@ test.describe('navbar layout', () => {
         expect(Math.round(box.height), `${name} height at ${width}px`).toBeGreaterThanOrEqual(minHeight);
       };
       await atLeast('logo link', '.VPNavBar .VPNavBarTitle > a.title');
-      await atLeast('version', '.VPNavBar .content-body > .version-badge', 44, width < 768 ? 44 : 32);
+      await atLeast('version', '.VPNavBar .content-body > .version-badge', 44, 32);
       await atLeast('search', '.VPNavBar .content-body > .search .nav-search-btn-wait');
       await atLeast('gear', '.VPNavBar .content-body > .SettingsMenu .settings-trigger');
       const search = page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait');
@@ -457,7 +457,7 @@ test.describe('navbar layout', () => {
         }
       };
       await atLeast('logo link', '.VPNavBar .VPNavBarTitle > a.title');
-      await atLeast('version', '.VPNavBar .content-body > .version-badge', 44, width < 768 ? 44 : 32);
+      await atLeast('version', '.VPNavBar .content-body > .version-badge', 44, 32);
       await atLeast('search', '.VPNavBar .content-body > .search .nav-search-btn-wait');
       await atLeast('gear', '.VPNavBar .content-body > .SettingsMenu .settings-trigger');
       if (width >= 768) await atLeast('tabs', '.VPNavBar .language-toggle .language-option');

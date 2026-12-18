@@ -555,6 +555,22 @@ test.describe('explorer accessibility audit (axe-core) @a11y', () => {
       });
     }
 
+    // The site Settings sheet on a phone: the modal dialog under `body`, Done and the five-language radio grid.
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the site Settings sheet in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await open(page, stored);
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        await openSettings(page);
+        const sheet = page.getByRole('dialog', { name: 'Settings', exact: true });
+        await expect(sheet).toHaveAttribute('aria-modal', 'true');
+        await expect(sheet.getByRole('radiogroup', { name: 'Language' })).toBeVisible();
+        await audit(page, `the site Settings sheet in ${mode} mode`, false, ['#settings-menu-panel']);
+      });
+    }
+
     // The Framework view in the drawer: the library headings and two-line module rows as drawer rows, a module
     // open, and the live failure line with its Try again overlay, which exists only below 960px, in both modes.
     for (const [mode, stored] of [
