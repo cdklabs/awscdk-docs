@@ -24,13 +24,30 @@ test.describe('skip to content', () => {
         const link = skipLink(page);
         // The 404 response carries no layout of its own: the client draws it, skip link included.
         await expect(link).toBeAttached();
+        // What the link paints and where a click on it lands. Clipping leaves the layout box alone, so the box alone
+        // cannot tell a clipped link from a drawn one.
+        const drawn = () =>
+          link.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return {
+              width: r.width,
+              clipped: style.clipPath !== 'none' || style.clip !== 'auto',
+              onTop: hit !== null && el.contains(hit),
+            };
+          });
+        // Hidden until focused.
+        const hidden = await drawn();
+        expect(hidden).toMatchObject({ clipped: true, onTop: false });
         await page.keyboard.press('Tab');
         await expect(link).toBeFocused();
-        // Hidden until focused, then drawn on screen.
+        // Then drawn on screen: unclipped, wider than its hidden box, inside the viewport and on top at its center.
+        const shown = await drawn();
+        expect(shown).toMatchObject({ clipped: false, onTop: true });
+        expect(shown.width).toBeGreaterThan(hidden.width);
         const box = await link.boundingBox();
         expect(box).not.toBeNull();
-        expect(box!.width).toBeGreaterThan(1);
-        expect(box!.height).toBeGreaterThan(1);
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.y).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
