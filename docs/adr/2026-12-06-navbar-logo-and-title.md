@@ -109,10 +109,12 @@ draws a visible border.
 - **Widths.** The label shows from 960px upward and from 390px to 767px. The
   logo stands alone at 768-959px, where the desktop controls need the row, and
   below 390px. The accessible name stays in the DOM at every width.
+  *Superseded below 768px — see [site Settings panel](./2026-12-18-site-settings-panel.md): with the gear in the phone bar the label shows from 460px, and the logo stands alone below 460px.*
 - **The 390-429px row.** With the label, the row needs 411px while the search
   keeps the 32px left padding its plugin gives it. In this band the search
   drops that padding, so the row fits from 390px. Rejected: showing the label
   only from 412px, which would leave common 390px phones without a title.
+  *Superseded — see [site Settings panel](./2026-12-18-site-settings-panel.md): the search drops that padding at every width below 768px, and the label shows from 460px.*
 - **The line under the bar.** `.VPNavBar` sets `--vp-c-gutter` to
   `--vp-c-divider`, which is `#c6c6cd` in light mode and `#424650` in dark
   mode, the guide's border colors. The stock rules that decide where the line

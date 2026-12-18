@@ -27,16 +27,12 @@ export const filterSettings = ref<FilterSettings>(DEFAULT_FILTER_SETTINGS);
 
 /**
  * Whether the Filter settings menu is open, and whether opening it should move focus into it (the status line's
- * `M hidden by settings` does; the button on desktop does not).
+ * `M hidden by settings` does; the button on desktop does not). The menu closes through settings-panel.ts.
  */
 export const filterSettingsMenu = ref<{ open: boolean; focusInside: boolean }>({ open: false, focusInside: false });
 
 export function openFilterSettings(focusInside: boolean): void {
   filterSettingsMenu.value = { open: true, focusInside };
-}
-
-export function closeFilterSettings(): void {
-  filterSettingsMenu.value = { open: false, focusInside: false };
 }
 
 let initialized = false;

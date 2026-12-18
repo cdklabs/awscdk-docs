@@ -1,9 +1,8 @@
 // Extend the VitePress default theme with CDK brand styling, the navbar
 // type-ahead symbol filter, interactive API page layout, doc-footer
 // contribution links, favorite pages, the global language toggle, the
-// lazy-loaded API sidebar, and two tri-state theme controls (a
-// Light/Device/Dark site picker and an independent Light/Default/Dark
-// code-block theme).
+// lazy-loaded API sidebar, and the Settings panel behind the gear (site
+// theme, code-block theme and layout, and on phones the language).
 import { useData, type Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme-without-fonts";
 import { defineAsyncComponent, h, nextTick, onMounted, watch } from "vue";
@@ -31,7 +30,6 @@ import { installSearchHotkeys, markSearchShortcuts } from "./search-hotkeys";
 import SettingsMenu from "./SettingsMenu.vue";
 import SiteFooter from "./SiteFooter.vue";
 import BackToTop from "./BackToTop.vue";
-import ThemePicker from "./ThemePicker.vue";
 import { installTypeTooltips } from "./type-tooltips";
 import VersionBadge from "./VersionBadge.vue";
 import "./custom.css";
@@ -49,6 +47,7 @@ import "./theme-picker.css";
 import "./code-theme.css";
 import "./nav-controls.css";
 import "./explorer.css";
+import "./settings-panel.css";
 import "./filter-settings.css";
 import "./outline.css";
 import "./focus-mode.css";
@@ -98,14 +97,10 @@ const theme: Theme = {
       // NavSiteTitle draws the visible title and the one accessible name
       // inside VitePress's home link, after the logo VitePress draws.
       "nav-bar-title-after": () => h(NavSiteTitle),
-      // Navbar: language slider (multi-language builds only), centered search,
-      // and the two tri-state theme pickers behind the gear Settings dropdown.
-      // Positioning is flex `order` + centering in nav-controls.css. The
+      // Navbar: language tabs (multi-language builds only, from 768px), centered search, and the gear that opens
+      // the Settings panel at every width. Positioning is flex `order` + centering in nav-controls.css. The
       // aws-cdk-lib version badge sits just left of the gear.
       "nav-bar-content-after": () => [h(LanguageToggle), h(VersionBadge), h(SettingsMenu)],
-      // Below 768px the Settings dropdown is hidden (nav-controls.css), so the
-      // hamburger screen carries its controls directly.
-      "nav-screen-content-after": () => [h(LanguageToggle), h(ThemePicker)],
       // Site-wide footer: community links + AWS legal line. In layout-bottom
       // because themeConfig.footer is hidden by the default theme on sidebar
       // pages (every /api/** page).

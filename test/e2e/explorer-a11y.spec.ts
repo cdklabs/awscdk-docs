@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, FAILING_IMPACTS, QUEUE_PAGE } from './fixture.js';
+import { openSettings } from './settings-panel.js';
 
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FILTER_SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
@@ -240,8 +241,7 @@ test.describe('explorer accessibility audit (axe-core) @a11y', () => {
 
     test('the rail with the gear panel open has no critical or serious violations', async ({ page }) => {
       await open(page, {});
-      await page.locator('.VPNavBar .settings-trigger').click();
-      await expect(page.locator('#settings-menu-panel')).toBeVisible();
+      await openSettings(page);
       await audit(page, 'the rail with the gear panel open');
     });
 
@@ -477,8 +477,7 @@ test.describe('explorer accessibility audit (axe-core) @a11y', () => {
       await auditFavoritesStates(page, 'in dark mode');
       await emptyFavorites(page);
       await audit(page, 'the empty Favorites view in dark mode');
-      await page.locator('.VPNavBar .settings-trigger').click();
-      await expect(page.locator('#settings-menu-panel')).toBeVisible();
+      await openSettings(page);
       await audit(page, 'the Settings panel in dark mode');
     });
   });

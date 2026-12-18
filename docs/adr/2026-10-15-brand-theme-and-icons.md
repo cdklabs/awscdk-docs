@@ -84,7 +84,7 @@ brand mark fails the suite. This covers chrome only; page-content glyphs
 A custom `ThemePicker.vue` provides two tri-state segmented controls, replacing
 VitePress's built-in two-state switch (hidden via `theme-picker.css`). On
 desktop the pickers live behind a gear-icon Settings dropdown (`SettingsMenu`);
-on mobile they render in the hamburger nav screen.
+on mobile they render in the hamburger nav screen. *Superseded — see [site Settings panel](./2026-12-18-site-settings-panel.md): the gear opens the Settings panel at every width (a bottom sheet below 960px), each choice is a radiogroup of text segments, and the code theme's middle value reads "Same as site".*
 
 - **Site theme** (Light / Device / Dark). `appearance` keeps the default
   behavior for fresh visitors and sets only `disableTransition: false`, so
@@ -119,7 +119,7 @@ trigger and the Settings gear from 960px up; below 960px the tracks in the
 Settings dropdown (768–959px) and the hamburger menu (below 768px) grow with
 their 44px segments (see
 [navbar, footer, and layout](./2026-10-15-navbar-footer-and-layout.md)).
-*Later: the hamburger menu's segments are 32px; see [phone tap height](./2026-12-14-phone-tap-height.md).* The
+*Later: the hamburger menu's segments are 32px; see [phone tap height](./2026-12-14-phone-tap-height.md).* *Later still: the menu holds no picker, and the Settings sheet's segments are 44px; see [site Settings panel](./2026-12-18-site-settings-panel.md).* The
 e2e suite asserts both tri-states cycle,
 Default follows the site theme including Device, decoupled rendering both ways,
 and persistence across reloads.

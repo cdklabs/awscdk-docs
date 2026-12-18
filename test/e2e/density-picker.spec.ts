@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { glyphIcon, QUEUE_PAGE, CONSTRUCT_PAGE } from './fixture.js';
+import { QUEUE_PAGE, CONSTRUCT_PAGE } from './fixture.js';
+import { choose, openSettings as openPanel, radio, settingsGroup, settingsPanel } from './settings-panel.js';
 
-// The Layout density picker (ADR 2026-10-23-layout-density): a third tri-state
-// group in the Settings menu, after Site theme and Code theme. Spacious /
+// The Layout density picker: a third group in the Settings panel, after Site theme and Code theme. Spacious /
 // Balanced / Compact (loosest to tightest) set the `--density-*` presets in
 // density.css.
 //
@@ -10,10 +10,8 @@ import { glyphIcon, QUEUE_PAGE, CONSTRUCT_PAGE } from './fixture.js';
 // Queue page stands in for Bucket: it has the same member rows and outline.
 
 async function openSettings(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const panel = page.locator('#settings-menu-panel');
-  await expect(panel).toBeVisible();
-  return panel.getByRole('group', { name: 'Layout' });
+  await openPanel(page);
+  return settingsGroup(page, 'Layout');
 }
 
 async function trackTransitionSheets(page: Page, mode: 'light' | 'dark'): Promise<void> {
@@ -58,26 +56,15 @@ test.describe('layout density picker', () => {
     await page.goto(QUEUE_PAGE);
     const layout = await openSettings(page);
     await expect(layout).toBeVisible();
-    await expect(page.locator('#settings-menu-panel .theme-picker-group-label')).toHaveText([
-      'Site theme',
-      'Code theme',
-      'Layout',
-    ]);
-    const names = await layout.getByRole('button').evaluateAll((els) =>
-      els.map((el) => el.getAttribute('aria-label')),
-    );
-    expect(names).toEqual(['Spacious layout', 'Balanced layout', 'Compact layout']);
-    // Fewer rows read as looser: two, three and four.
-    const icons = [];
-    for (const button of await layout.getByRole('button').all()) icons.push(await glyphIcon(button.locator('.glyph')));
-    expect(icons).toEqual(['rows-2', 'rows-3', 'rows-4']);
+    await expect(settingsPanel(page).locator('legend')).toHaveText(['Site theme', 'Code theme', 'Layout']);
+    const names = await layout.getByRole('radio').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
+    expect(names).toEqual(['spacious', 'balanced', 'compact']);
+    await expect(layout.locator('label')).toHaveText(['Spacious', 'Balanced', 'Compact']);
     // Out of the box the layout is Balanced, with no attribute.
-    await expect(layout.getByRole('button', { name: 'Balanced layout' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(radio(layout, 'Balanced')).toBeChecked();
     await expect(page.locator('html')).not.toHaveAttribute('data-density');
     // Each segment is at least a 24px target (WCAG 2.5.8).
-    for (const box of await layout.getByRole('button').evaluateAll((els) =>
-      els.map((el) => el.getBoundingClientRect()),
-    )) {
+    for (const box of await layout.locator('label').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))) {
       expect(box.width).toBeGreaterThanOrEqual(24);
       expect(box.height).toBeGreaterThanOrEqual(24);
     }
@@ -86,16 +73,16 @@ test.describe('layout density picker', () => {
   test('a choice applies at once, is stored, and survives a reload', async ({ page }) => {
     await page.goto(QUEUE_PAGE);
     const layout = await openSettings(page);
-    await layout.getByRole('button', { name: 'Spacious layout' }).click();
+    await choose(layout, 'Spacious');
     await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
     expect(await page.evaluate(() => localStorage.getItem('cdk-docs-density'))).toBe('spacious');
 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
     const again = await openSettings(page);
-    await expect(again.getByRole('button', { name: 'Spacious layout' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(radio(again, 'Spacious')).toBeChecked();
 
-    await again.getByRole('button', { name: 'Balanced layout' }).click();
+    await choose(again, 'Balanced');
     await expect(page.locator('html')).not.toHaveAttribute('data-density');
   });
 
@@ -105,10 +92,10 @@ test.describe('layout density picker', () => {
     const layout = await openSettings(page);
     const balanced = await heights(page);
 
-    await layout.getByRole('button', { name: 'Compact layout' }).click();
+    await choose(layout, 'Compact');
     const compact = await heights(page);
 
-    await layout.getByRole('button', { name: 'Spacious layout' }).click();
+    await choose(layout, 'Spacious');
     const spacious = await heights(page);
 
     // Sidebar: Compact is tighter, Spacious looser.
@@ -141,10 +128,10 @@ test.describe('layout density picker', () => {
       });
     // Balanced: 14px on the Explorer's 20px line (explorer.css) with 4px padding, 28px items.
     expect(await read()).toEqual({ font: '14px', line: '20px', padding: '4px', groupNoTaller: true });
-    await layout.getByRole('button', { name: 'Compact layout' }).click();
+    await choose(layout, 'Compact');
     // Compact: same type and line, one padding step tighter, 26px items.
     expect(await read()).toEqual({ font: '14px', line: '20px', padding: '3px', groupNoTaller: true });
-    await layout.getByRole('button', { name: 'Spacious layout' }).click();
+    await choose(layout, 'Spacious');
     // Spacious: one font step up on the same line ratio and one padding step looser, 31.4px items.
     expect(await read()).toEqual({ font: '15px', line: '21.4286px', padding: '5px', groupNoTaller: true });
   });
@@ -172,9 +159,9 @@ test.describe('layout density picker', () => {
       spacious: { name: '15px', type: '14px', prose: '14px', pad: '16px' },
     };
     expect(await read()).toEqual(expected.balanced);
-    await layout.getByRole('button', { name: 'Compact layout' }).click();
+    await choose(layout, 'Compact');
     expect(await read()).toEqual(expected.compact);
-    await layout.getByRole('button', { name: 'Spacious layout' }).click();
+    await choose(layout, 'Spacious');
     expect(await read()).toEqual(expected.spacious);
   });
 
@@ -189,13 +176,13 @@ test.describe('layout density picker', () => {
         () => document.querySelectorAll('.vp-doc details.member-disclosure[open], .vp-doc details.chain-more[open]').length,
       );
     expect(await openCount()).toBe(0);
-    await layout.getByRole('button', { name: 'Spacious layout' }).click();
+    await choose(layout, 'Spacious');
     expect(await openCount()).toBe(count);
-    await layout.getByRole('button', { name: 'Compact layout' }).click();
+    await choose(layout, 'Compact');
     expect(await openCount()).toBe(0);
 
     // A stored Spacious choice opens them on load, too.
-    await layout.getByRole('button', { name: 'Spacious layout' }).click();
+    await choose(layout, 'Spacious');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
     expect(await openCount()).toBe(count);
@@ -207,7 +194,7 @@ test.describe('layout density picker', () => {
     // theme entry has to reapply the level.
     await page.goto(QUEUE_PAGE);
     const layout = await openSettings(page);
-    await layout.getByRole('button', { name: 'Spacious layout' }).click();
+    await choose(layout, 'Spacious');
     await page.keyboard.press('Escape');
     // A marker that a full load would wipe, so the test proves the SPA path.
     await page.evaluate(() => {
@@ -249,8 +236,8 @@ test.describe('layout density picker', () => {
     await page.waitForLoadState('networkidle');
     expect(await transitionSheetCount(page)).toBe(0);
 
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Dark site theme' }).click();
+    await openPanel(page);
+    await choose(settingsGroup(page, 'Site theme'), 'Dark');
     await expect(page.locator('html')).toHaveClass(/(^|\s)dark(\s|$)/);
     await expect.poll(() => transitionSheetCount(page)).toBeGreaterThan(0);
   });
@@ -271,34 +258,34 @@ test.describe('layout density picker', () => {
         };
       });
     const before = await read();
-    await layout.getByRole('button', { name: 'Compact layout' }).click();
+    await choose(layout, 'Compact');
     expect(await read()).toEqual(before);
-    await layout.getByRole('button', { name: 'Spacious layout' }).click();
+    await choose(layout, 'Spacious');
     expect(await read()).toEqual(before);
   });
 
-  test('keyboard: Tab reaches the group and Enter selects a level', async ({ page }) => {
+  test('keyboard: the arrow keys move the choice and Tab leaves the group', async ({ page }) => {
     await page.goto(QUEUE_PAGE);
     const layout = await openSettings(page);
-    // Tab order follows the visual order: Spacious, then Balanced, then Compact.
-    const spacious = layout.getByRole('button', { name: 'Spacious layout' });
-    await spacious.focus();
-    await expect(spacious).toBeFocused();
-    await page.keyboard.press('Enter');
+    await radio(layout, 'Balanced').focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(radio(layout, 'Spacious')).toBeChecked();
     await expect(page.locator('html')).toHaveAttribute('data-density', 'spacious');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(radio(layout, 'Compact')).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
+    // Tab leaves the group: no other radio of it takes focus.
     await page.keyboard.press('Tab');
-    await expect(layout.getByRole('button', { name: 'Balanced layout' })).toBeFocused();
-    await page.keyboard.press('Space');
-    await expect(page.locator('html')).not.toHaveAttribute('data-density');
+    await expect(layout.locator('input:focus')).toHaveCount(0);
   });
 
-  test('the mobile nav screen picker includes the Layout group', async ({ page }) => {
+  test('the phone sheet includes the Layout group', async ({ page }) => {
     await page.setViewportSize({ width: 600, height: 800 });
     await page.goto(QUEUE_PAGE);
-    await page.locator('.VPNavBarHamburger').click();
-    const layout = page.locator('.VPNavScreen .ThemePicker').getByRole('group', { name: 'Layout' });
+    const layout = await openSettings(page);
     await expect(layout).toBeVisible();
-    await layout.getByRole('button', { name: 'Compact layout' }).click();
+    await choose(layout, 'Compact');
     await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
   });
 });

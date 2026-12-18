@@ -182,6 +182,7 @@ the full WAI-ARIA radio-group keyboard pattern and render only when the
 build enables 2+ languages (compiled-in constants from
 `enabled-languages.ts`). See
 [navbar, footer, and layout](./2026-10-15-navbar-footer-and-layout.md).
+*Superseded below 768px — see [site Settings panel](./2026-12-18-site-settings-panel.md): there the bar has no language tabs, and the Language group of the Settings sheet, a radiogroup of native radios, selects the language through the same `setLanguage`.*
 
 ### Sidebar labels
 

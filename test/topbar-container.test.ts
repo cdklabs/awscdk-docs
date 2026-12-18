@@ -122,13 +122,6 @@ describe('top bar container queries mirror the media queries', () => {
       '.VPNavBar .content-body > .version-badge',
       '.VPNavBar .content-body > .SettingsMenu .settings-trigger',
       '.VPNavBar .VPNavBarTitle .title',
-      [
-        '.VPNavBar .SettingsMenu .theme-picker-option',
-      ].join(', '),
-      [
-        '.VPNavScreen .ThemePicker .theme-picker-group',
-        '.VPNavBar .SettingsMenu .theme-picker-group',
-      ].join(', '),
     ].map(norm),
   );
   const notCopied = (r: { selector: string; min?: string; max?: string }) =>

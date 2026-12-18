@@ -482,12 +482,10 @@ describe('selected language label contrast', () => {
   test.each([
     ['light', () => navLight, () => lightBlock],
     ['dark', () => navDarkBlock, () => darkBlock],
-  ])('%s mode: the bar and phone menu controls clear their contrast targets', (_mode, nav, palette) => {
-    // Selected phone row: its text on the brand fill.
-    expect(contrast(hex(nav(), '--seg-on-fg'), hex(palette(), '--vp-c-brand-1'))).toBeGreaterThanOrEqual(AA);
+  ])('%s mode: the bar controls clear their contrast targets', (_mode, nav, palette) => {
     // Idle tabs, search placeholder, version and gear: muted text on the bar.
     expect(contrast(hex(nav(), '--tb-muted'), hex(palette(), '--vp-c-bg'))).toBeGreaterThanOrEqual(7);
-    // Hovered idle controls: muted text (phone rows) and the bar's hover text
+    // Hovered idle controls: muted text and the bar's hover text
     // (tabs, version, gear) on the hover fill.
     expect(contrast(hex(nav(), '--tb-muted'), hex(nav(), '--tb-hover-bg'))).toBeGreaterThanOrEqual(AA);
     // The token is either a literal or exactly the primary text, so the fallback
@@ -495,8 +493,6 @@ describe('selected language label contrast', () => {
     expect(nav()).toMatch(/--tb-hover-fg: (#[0-9a-fA-F]{6}|var\(--vp-c-text-1\));/);
     const hoverFg = nav().includes('--tb-hover-fg: #') ? hex(nav(), '--tb-hover-fg') : hex(palette(), '--vp-c-text-1');
     expect(contrast(hoverFg, hex(nav(), '--tb-hover-bg'))).toBeGreaterThanOrEqual(7);
-    // The phone group edge is a non-text boundary (WCAG 1.4.11).
-    expect(contrast(hex(nav(), '--seg-edge'), hex(palette(), '--vp-c-bg'))).toBeGreaterThanOrEqual(3);
     // The search box edge and the shortcut chip edge sit on the bar's fill.
     expect(contrast(hex(nav(), '--tb-input-border'), hex(palette(), '--vp-c-bg'))).toBeGreaterThanOrEqual(AA);
     // The Explorer filter box edge sits on the sidebar fill (WCAG 1.4.11).

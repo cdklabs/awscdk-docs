@@ -123,6 +123,7 @@ Added with the density picker step. The decisions above stand.
   (`Spacious layout`, `Balanced layout`, `Compact layout`), `aria-pressed`
   state and 24px minimum targets as the other two groups. A click calls
   `setDensity`, which applies and stores the choice at once.
+  *Superseded — see [site Settings panel](./2026-12-18-site-settings-panel.md): the group is a radiogroup of text segments in the Settings panel at every width, and the mobile nav screen holds no picker.*
 - **Preset values.** A token a preset leaves out falls back to `:root`
   (Balanced). The table is the current set, after the Balanced loosening, the
   member-row type step, and the information-density step for the nav and

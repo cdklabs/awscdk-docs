@@ -129,7 +129,7 @@ offers and are repositioned with flex `order` in `nav-controls.css`.
 `nav-bar-content-after` renders `[LanguageToggle, VersionBadge, SettingsMenu]`;
 `nav-screen-content-after` (the mobile hamburger menu) renders
 `[LanguageToggle, ThemePicker, NavStylePicker, ExplorerPreviewPicker]`. The navigation style row is
-specified in [sidebar navigation styles](./2026-10-23-sidebar-navigation-styles.md). *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `nav-screen-content-after` renders `[LanguageToggle, ThemePicker]`; the navigation style and Explorer preview rows are gone.*
+specified in [sidebar navigation styles](./2026-10-23-sidebar-navigation-styles.md). *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `nav-screen-content-after` renders `[LanguageToggle, ThemePicker]`; the navigation style and Explorer preview rows are gone.* *Superseded — see [site Settings panel](./2026-12-18-site-settings-panel.md): `nav-screen-content-after` renders nothing of this theme; below 768px the language and the pickers are in the Settings sheet.*
 
 - **Language tabs lead** (`.language-toggle { order: -2 }`), taking the slot
   the search box used to occupy and the leading gap the search's `padding-left`
@@ -220,6 +220,8 @@ overlapping at 1440, 1359, 1280, 1180, 1100, 1099, 1024, 960, 959, 900, 768,
 that widens the title and expects the row to overflow.
 
 ### Tri-state theme pickers behind the Settings gear
+
+*Superseded — see [site Settings panel](./2026-12-18-site-settings-panel.md): the pickers are radiogroups of text segments in the Settings panel, which is a popover from 960px and a bottom sheet below; the mobile nav screen holds no picker, and the code theme's middle value reads "Same as site".*
 
 `ThemePicker.vue` renders two independent tri-state segmented icon toggles:
 

@@ -1,10 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { glyphIcon, TOPIC_PAGE } from './fixture.js';
+import { TOPIC_PAGE } from './fixture.js';
+import { choose, openSettings, radio, settingsGear, settingsGroup } from './settings-panel.js';
 
 // Independent code-block theme: a second
-// tri-state control (Light / Default / Dark) in the ThemePicker, behind
-// the navbar's gear-icon Settings dropdown, decouples the code-block
-// colors from the site theme. "Default" (the
+// choice (Light / Same as site / Dark) in the Settings panel behind the
+// navbar's gear decouples the code-block colors from the site theme.
+// "Same as site" (the
 // out-of-the-box state) follows the Site theme — including "Device" —
 // because it removes the data attribute and lets VitePress's stock
 // `.dark`-keyed rules drive the already-embedded Shiki dual-theme vars.
@@ -31,55 +32,34 @@ async function tokenPalette(span: Locator): Promise<{ light: string; dark: strin
   });
 }
 
-// Both groups live in the Settings dropdown's panel, so a
-// test must open the disclosure before the controls are reachable. The
-// panel stays open across clicks — only Escape, an outside click or the
-// trigger itself closes it — so one call per test is enough.
-async function openSettings(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.locator('#settings-menu-panel')).toBeVisible();
-}
-
-function siteGroup(page: Page): Locator {
-  return page
-    .locator('.SettingsMenu .ThemePicker')
-    .getByRole('group', { name: 'Site theme' });
-}
-
-function codeGroup(page: Page): Locator {
-  return page
-    .locator('.SettingsMenu .ThemePicker')
-    .getByRole('group', { name: 'Code theme' });
-}
+const siteGroup = (page: Page): Locator => settingsGroup(page, 'Site theme');
+const codeGroup = (page: Page): Locator => settingsGroup(page, 'Code theme');
 
 test.describe('independent code-block theme', () => {
-  test('the Code theme control cycles Light -> Dark -> Default', async ({ page }) => {
+  test('the Code theme control cycles Light -> Dark -> Same as site', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
     await openSettings(page);
     const code = codeGroup(page);
     await expect(code).toBeVisible();
-    const light = code.getByRole('button', { name: 'Light code blocks' });
-    const def = code.getByRole('button', { name: 'Code blocks follow the site theme' });
-    const dark = code.getByRole('button', { name: 'Dark code blocks' });
 
-    // Out of the box the code theme is Default (follows the site theme).
-    await expect(def).toHaveAttribute('aria-pressed', 'true');
+    // Out of the box the code theme is Same as site (follows the site theme).
+    await expect(radio(code, 'Same as site')).toBeChecked();
 
-    await light.click();
-    await expect(light).toHaveAttribute('aria-pressed', 'true');
+    await choose(code, 'Light');
+    await expect(radio(code, 'Light')).toBeChecked();
     await expect(page.locator('html')).toHaveAttribute('data-code-theme', 'light');
 
-    await dark.click();
-    await expect(dark).toHaveAttribute('aria-pressed', 'true');
+    await choose(code, 'Dark');
+    await expect(radio(code, 'Dark')).toBeChecked();
     await expect(page.locator('html')).toHaveAttribute('data-code-theme', 'dark');
 
-    // Default removes the attribute entirely — back to following the site.
-    await def.click();
-    await expect(def).toHaveAttribute('aria-pressed', 'true');
+    // Same as site removes the attribute entirely: back to following the site.
+    await choose(code, 'Same as site');
+    await expect(radio(code, 'Same as site')).toBeChecked();
     await expect(page.locator('html')).not.toHaveAttribute('data-code-theme');
   });
 
-  test('Default follows the Site theme, including Device', async ({ page }) => {
+  test('Same as site follows the Site theme, including Device', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
     await openSettings(page);
     const span = tokenSpan(page);
@@ -87,14 +67,14 @@ test.describe('independent code-block theme', () => {
     expect(palette.light).not.toBe(palette.dark);
 
     // Explicit site light -> light tokens; site dark -> dark tokens.
-    await siteGroup(page).getByRole('button', { name: 'Light site theme' }).click();
+    await choose(siteGroup(page), 'Light');
     await expect(span).toHaveCSS('color', palette.light);
-    await siteGroup(page).getByRole('button', { name: 'Dark site theme' }).click();
+    await choose(siteGroup(page), 'Dark');
     await expect(span).toHaveCSS('color', palette.dark);
 
     // Device: the code blocks track the OS preference transitively.
     await page.emulateMedia({ colorScheme: 'light' });
-    await siteGroup(page).getByRole('button', { name: 'Follow the device theme' }).click();
+    await choose(siteGroup(page), 'Device');
     await expect(span).toHaveCSS('color', palette.light);
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(span).toHaveCSS('color', palette.dark);
@@ -109,16 +89,16 @@ test.describe('independent code-block theme', () => {
 
     // Site dark + code LIGHT: light tokens on the light surface while the
     // page stays dark.
-    await siteGroup(page).getByRole('button', { name: 'Dark site theme' }).click();
-    await codeGroup(page).getByRole('button', { name: 'Light code blocks' }).click();
+    await choose(siteGroup(page), 'Dark');
+    await choose(codeGroup(page), 'Light');
     await expect(page.locator('html')).toHaveClass(/dark/);
     await expect(span).toHaveCSS('color', palette.light);
     // Light surface stack (--vp-c-bg-alt #f6f6f9 from custom.css).
     await expect(block).toHaveCSS('background-color', 'rgb(246, 246, 249)');
 
     // Site light + code DARK: the mirror image.
-    await siteGroup(page).getByRole('button', { name: 'Light site theme' }).click();
-    await codeGroup(page).getByRole('button', { name: 'Dark code blocks' }).click();
+    await choose(siteGroup(page), 'Light');
+    await choose(codeGroup(page), 'Dark');
     await expect(page.locator('html')).not.toHaveClass(/dark/);
     await expect(span).toHaveCSS('color', palette.dark);
     // Dark surface stack (--vp-c-bg-alt #0f141a from custom.css).
@@ -128,8 +108,8 @@ test.describe('independent code-block theme', () => {
   test('a decoupled choice persists across reloads with no wrong-theme flash window', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
     await openSettings(page);
-    await siteGroup(page).getByRole('button', { name: 'Dark site theme' }).click();
-    await codeGroup(page).getByRole('button', { name: 'Light code blocks' }).click();
+    await choose(siteGroup(page), 'Dark');
+    await choose(codeGroup(page), 'Light');
 
     await page.reload();
     // The panel closes on reload; reopen before asserting on the control.
@@ -138,72 +118,42 @@ test.describe('independent code-block theme', () => {
     // stored decoupled choice before the theme even hydrates.
     await expect(page.locator('html')).toHaveAttribute('data-code-theme', 'light');
     await expect(page.locator('html')).toHaveClass(/dark/);
-    await expect(
-      codeGroup(page).getByRole('button', { name: 'Light code blocks' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(radio(codeGroup(page), 'Light')).toBeChecked();
     const span = tokenSpan(page);
     const palette = await tokenPalette(span);
     await expect(span).toHaveCSS('color', palette.light);
 
-    // Re-choosing Default persists too and re-couples after reload.
-    await codeGroup(page).getByRole('button', { name: 'Code blocks follow the site theme' }).click();
+    // Re-choosing Same as site persists too and re-couples after reload.
+    await choose(codeGroup(page), 'Same as site');
     await page.reload();
     await expect(page.locator('html')).not.toHaveAttribute('data-code-theme');
     await openSettings(page);
-    await expect(
-      codeGroup(page).getByRole('button', { name: 'Code blocks follow the site theme' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(radio(codeGroup(page), 'Same as site')).toBeChecked();
   });
 
-  test('the settings trigger sits level with the search trigger (alignment fix)', async ({ page }) => {
-    // The gear trigger is the picker's control on the nav row, so it is the
-    // one that has to sit level with the search trigger; the picker's own
-    // groups live in a popover and are off the row entirely.
+  test('the settings trigger sits level with the search trigger', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
     const search = page.locator('.VPNavBar .content-body > .search .nav-search-btn-wait');
     const searchBox = await search.boundingBox();
-    const trigger = page.getByRole('button', { name: 'Settings', exact: true });
-    const box = await trigger.boundingBox();
+    const box = await settingsGear(page).boundingBox();
     expect(box!.height).toBeCloseTo(searchBox!.height, 0);
     expect(
       Math.abs(box!.y + box!.height / 2 - (searchBox!.y + searchBox!.height / 2)),
     ).toBeLessThan(2);
   });
 
-  test('both groups are labeled in visible text inside the panel', async ({ page }) => {
-    // The panel has the room the nav row did not, so each group carries a
-    // caption rather than relying on the decorative brackets glyph that
-    // told the two icon rows apart side by side.
+  test('every group is labeled in visible text and every value is text', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
     await openSettings(page);
-    const panel = page.locator('#settings-menu-panel');
-    await expect(panel.getByText('Site theme', { exact: true })).toBeVisible();
-    await expect(panel.getByText('Code theme', { exact: true })).toBeVisible();
-    await expect(panel.locator('.theme-picker-group-glyph')).toBeHidden();
-  });
-
-  test('the Settings trigger and picker glyph masks are the lucide icons they name', async ({ page }) => {
-    // The code glyph is hidden in this labeled panel, so it is checked for resolution only.
-    await page.goto(TOPIC_PAGE);
-    expect(await glyphIcon(page.getByRole('button', { name: 'Settings', exact: true }).locator('.glyph'))).toBe('settings');
-    await openSettings(page);
-    const panel = page.locator('#settings-menu-panel');
-    for (const name of ['sun', 'monitor', 'moon', 'code', 'link']) {
-      expect(await glyphIcon(panel.locator(`.glyph-${name}`).first())).toBe(name);
+    const panel = page.getByRole('dialog', { name: 'Settings', exact: true });
+    for (const legend of ['Site theme', 'Code theme', 'Layout']) {
+      await expect(panel.getByRole('radiogroup', { name: legend })).toBeVisible();
     }
+    await expect(panel.locator('.glyph')).toHaveCount(0);
   });
 
-  test('a stored non-default choice is the one shown active on first load', async ({ page }) => {
-    // A hydration mismatch the DOM hides. Both groups read their stored value
-    // synchronously in setup(), so the client's first render already
-    // matches what Vue produced on the server for `class` — and Vue's
-    // hydration does not force-patch a plain `class` attribute. The
-    // server always renders the middle option active, so without this the
-    // picker shows "Device"/"Default" as selected until the reader clicks
-    // something, even though `aria-pressed` was already correct.
-    //
-    // This has to be a browser test: the template markup is right, so
-    // nothing readable from source can catch it.
+  test('a stored non-default choice is the one shown chosen on first load', async ({ page }) => {
+    // The server renders no choice, so the stored one must appear once the client has read storage.
     await page.goto(TOPIC_PAGE);
     await page.evaluate(() => {
       window.localStorage.setItem('vitepress-theme-appearance', 'dark');
@@ -212,25 +162,10 @@ test.describe('independent code-block theme', () => {
     await page.reload();
     await openSettings(page);
 
-    // Exactly one active segment per group, and it is the stored one --
-    // asserted without clicking anything first, since a click would repaint
-    // the display and hide the mismatch.
-    const site = siteGroup(page);
-    await expect(site.locator('.theme-picker-option.active')).toHaveCount(1);
-    await expect(site.getByRole('button', { name: 'Dark site theme' })).toHaveClass(/active/);
-
-    const code = codeGroup(page);
-    await expect(code.locator('.theme-picker-option.active')).toHaveCount(1);
-    await expect(code.getByRole('button', { name: 'Light code blocks' })).toHaveClass(/active/);
-
-    // The visual state and the programmatic state must agree.
-    await expect(site.getByRole('button', { name: 'Dark site theme' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(code.getByRole('button', { name: 'Light code blocks' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    // Exactly one chosen value per group, and it is the stored one.
+    await expect(siteGroup(page).locator('input:checked')).toHaveCount(1);
+    await expect(radio(siteGroup(page), 'Dark')).toBeChecked();
+    await expect(codeGroup(page).locator('input:checked')).toHaveCount(1);
+    await expect(radio(codeGroup(page), 'Light')).toBeChecked();
   });
 });

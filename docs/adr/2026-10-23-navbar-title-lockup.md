@@ -2,7 +2,7 @@
 
 ## Status
 
-Superseded by [navbar logo and title](./2026-12-06-navbar-logo-and-title.md)
+Superseded by [navbar logo and title](./2026-12-06-navbar-logo-and-title.md), whose width rule below 768px is in turn superseded by [site Settings panel](./2026-12-18-site-settings-panel.md),
 for the labels, the short label, the widths they show at, and the logo and its
 dark-mode filter. The steady title color, the 16px gap, the 44px mobile target
 and the focus outline below still apply.
