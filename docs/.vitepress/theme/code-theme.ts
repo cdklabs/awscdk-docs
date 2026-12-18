@@ -9,7 +9,7 @@
 //
 // Tri-state model, mirroring the site picker:
 // - 'light' / 'dark': an explicit choice, decoupled from the site theme.
-// - 'auto' (the "Default" state): the attribute is removed entirely, so the stock
+// - 'auto' (the "Same as site" state): the attribute is removed entirely, so the stock
 //   `.dark`-keyed rules drive the code blocks and follow the site theme.
 //
 // Persistence: localStorage. A pre-hydration inline script in config.mts

@@ -105,7 +105,7 @@ test.describe('phone tap height', () => {
     });
   }
 
-  test('menu rows are 40px and the theme picker is 32px high at 375px', async ({ page }) => {
+  test('menu rows are 40px high at 375px', async ({ page }) => {
     await open(page, 375);
     await page.locator('.VPNavBarHamburger').click();
     await expect(page.locator('.VPNavScreen')).toBeVisible();
@@ -114,9 +114,5 @@ test.describe('phone tap height', () => {
       .poll(() => page.locator('.VPNavScreen').evaluate((el) => el.getAnimations({ subtree: true }).length === 0))
       .toBe(true);
     expect(await height(page.locator('.VPNavScreen .VPLink.link'))).toBe(40);
-    const language = page.locator('.VPNavScreen .language-option');
-    await expect(language.first()).toBeVisible();
-    expect(await height(language)).toBe(40);
-    expect(await height(page.locator('.VPNavScreen .theme-picker-option'))).toBe(32);
   });
 });

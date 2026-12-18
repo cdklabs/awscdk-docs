@@ -187,13 +187,13 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
   }
 
   // The mobile hamburger menu exists only while it is open below 768px, so the page scans above never measure its
-  // language and theme rows. Open it at a phone width, then scan only the menu.
+  // links. Open it at a phone width, then scan only the menu.
   test('the open mobile menu meets the 24px floor at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(TOPIC_PAGE);
     await expect(page.locator('.VPNav')).toBeVisible();
     await page.locator('.VPNavBarHamburger').click();
-    await expect(page.locator('.VPNavScreen .ThemePicker')).toBeVisible();
+    await expect(page.locator('.VPNavScreen .VPLink').first()).toBeVisible();
     // The menu fades in; scan it once the transition has finished, not at partial opacity.
     await expect.poll(() => page.locator('.VPNavScreen').evaluate((el) => el.getAnimations({ subtree: true }).length === 0 && getComputedStyle(el).opacity === '1')).toBe(true);
 

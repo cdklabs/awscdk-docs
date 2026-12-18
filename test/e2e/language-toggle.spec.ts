@@ -162,68 +162,6 @@ test.describe('language toggle', () => {
     });
   }
 
-  for (const [theme, rowFill, rowText, hoverFill] of [
-    ['light', 'rgb(0, 108, 224)', 'rgb(255, 255, 255)', 'rgb(233, 235, 237)'],
-    ['dark', 'rgb(66, 180, 255)', 'rgb(15, 20, 26)', 'rgb(42, 51, 64)'],
-  ] as const) {
-    test(`the phone menu stacks the languages as one segmented control (${theme})`, async ({ page }) => {
-      await page.addInitScript((t) => localStorage.setItem('vitepress-theme-appearance', t), theme);
-      await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto(TOPIC_PAGE);
-      await page.locator('.VPNavBarHamburger').click();
-      const group = page
-        .locator('.VPNavScreen')
-        .getByRole('radiogroup', { name: 'Select programming language' });
-      await expect(group).toBeVisible();
-      const rows = group.getByRole('radio');
-      // The menu always shows the full names, TypeScript included.
-      await expect(rows).toHaveText(['TypeScript', 'Python', 'Java', 'C#', 'Go'], { useInnerText: true });
-      const layout = await group.evaluate((el) => {
-        const s = getComputedStyle(el);
-        return { direction: s.flexDirection, radius: s.borderTopLeftRadius, edge: s.borderTopWidth };
-      });
-      expect(layout).toEqual({ direction: 'column', radius: '8px', edge: '1px' });
-      const groupBox = (await group.boundingBox())!;
-      let previousBottom = -Infinity;
-      for (const row of await rows.all()) {
-        const box = (await row.boundingBox())!;
-        // One full-width row per language, stacked top to bottom, each 40px high.
-        expect(Math.round(box.height)).toBeGreaterThanOrEqual(40);
-        expect(box.width).toBeGreaterThanOrEqual(groupBox.width - 2);
-        expect(box.y).toBeGreaterThanOrEqual(previousBottom - 1);
-        previousBottom = box.y + box.height;
-      }
-      // The group must grow to hold every row: its overflow is hidden, so a
-      // fixed track height would clip the list to its first row.
-      const groupBottom = await group.evaluate((el) => el.getBoundingClientRect().bottom);
-      const lastBottom = await rows.last().evaluate((el) => el.getBoundingClientRect().bottom);
-      expect(lastBottom).toBeLessThanOrEqual(groupBottom + 0.5);
-      // The selected row is filled; the others are not.
-      const fill = (el: Element) => getComputedStyle(el).backgroundColor;
-      expect(await rows.nth(0).evaluate(fill)).toBe(rowFill);
-      expect(await rows.nth(0).evaluate((el) => getComputedStyle(el).color)).toBe(rowText);
-      expect(await rows.nth(1).evaluate(fill)).toBe('rgba(0, 0, 0, 0)');
-      // Hovering an idle row paints the hover fill.
-      await rows.nth(2).hover();
-      await expect.poll(() => rows.nth(2).evaluate(fill)).toBe(hoverFill);
-      // The hovered row keeps the muted text the contrast suite measures on that fill.
-      const idleText = await rows.nth(3).evaluate((el) => getComputedStyle(el).color);
-      expect(await rows.nth(2).evaluate((el) => getComputedStyle(el).color)).toBe(idleText);
-      // Arrow keys move focus and selection together, so keyboard focus sits
-      // on the filled row. Its ring is drawn in the row's text color so it
-      // stays visible against the fill.
-      const ring = (el: Element) => {
-        const s = getComputedStyle(el);
-        return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`;
-      };
-      await rows.nth(0).focus();
-      await page.keyboard.press('ArrowDown');
-      await expect(rows.nth(1)).toBeFocused();
-      await expect(rows.nth(1)).toHaveAttribute('aria-checked', 'true');
-      expect(await rows.nth(1).evaluate(ring)).toBe(`solid 2px ${rowText} -4px`);
-    });
-  }
-
   test('the tabs span the bar and center on the search box', async ({ page }) => {
     await page.goto(TOPIC_PAGE);
     const slider = page.getByRole('radiogroup', { name: 'Select programming language' });
@@ -279,44 +217,35 @@ test.describe('language toggle', () => {
     await expect(page).toHaveURL(/\/v2\/docs\/aws-cdk-lib\.aws_sns\.Topic/);
   });
 
-  for (const [where, width] of [['bar', 1280], ['phone menu', 375]] as const) {
-    test(`forced colors still mark the selected language in the ${where}`, async ({ page }) => {
-      await page.emulateMedia({ forcedColors: 'active' });
-      await page.setViewportSize({ width, height: 812 });
-      await page.goto(TOPIC_PAGE);
-      let scope = page.locator('.VPNavBar');
-      if (where === 'phone menu') {
-        await page.locator('.VPNavBarHamburger').click();
-        scope = page.locator('.VPNavScreen');
-      }
-      const picker = scope.getByRole('radiogroup', { name: 'Select programming language' });
-      await expect(picker).toBeVisible();
-      const decoration = (el: Element) => getComputedStyle(el).textDecorationLine;
-      // Forced colors drops the fill and recolors the borders, so the selected
-      // label is underlined in the system text color; the others are not.
-      expect(await picker.getByRole('radio', { name: 'TypeScript' }).evaluate(decoration)).toBe('underline');
-      expect(await picker.getByRole('radio', { name: 'Python' }).evaluate(decoration)).toBe('none');
-      if (where === 'bar') {
-        // Transparent borders paint in the system text color under forced
-        // colors, so the idle tabs' bottom border takes the canvas color: only
-        // the selected tab's border differs from the bar behind it.
-        const border = (el: Element) => getComputedStyle(el).borderBottomColor;
-        const canvas = await page.evaluate(() => {
-          const probe = document.createElement('span');
-          probe.style.color = 'Canvas';
-          document.body.appendChild(probe);
-          const resolved = getComputedStyle(probe).color;
-          probe.remove();
-          return resolved;
-        });
-        const selectedBorder = await picker.getByRole('radio', { name: 'TypeScript' }).evaluate(border);
-        expect(selectedBorder).not.toBe(canvas);
-        for (const name of ['Python', 'Java', 'C#', 'Go']) {
-          expect(await picker.getByRole('radio', { name, exact: true }).evaluate(border), name).toBe(canvas);
-        }
-      }
+  test('forced colors still mark the selected language in the bar', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize({ width: 1280, height: 812 });
+    await page.goto(TOPIC_PAGE);
+    const picker = page.locator('.VPNavBar').getByRole('radiogroup', { name: 'Select programming language' });
+    await expect(picker).toBeVisible();
+    const decoration = (el: Element) => getComputedStyle(el).textDecorationLine;
+    // Forced colors drops the fill and recolors the borders, so the selected
+    // label is underlined in the system text color; the others are not.
+    expect(await picker.getByRole('radio', { name: 'TypeScript' }).evaluate(decoration)).toBe('underline');
+    expect(await picker.getByRole('radio', { name: 'Python' }).evaluate(decoration)).toBe('none');
+    // Transparent borders paint in the system text color under forced
+    // colors, so the idle tabs' bottom border takes the canvas color: only
+    // the selected tab's border differs from the bar behind it.
+    const border = (el: Element) => getComputedStyle(el).borderBottomColor;
+    const canvas = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'Canvas';
+      document.body.appendChild(probe);
+      const resolved = getComputedStyle(probe).color;
+      probe.remove();
+      return resolved;
     });
-  }
+    const selectedBorder = await picker.getByRole('radio', { name: 'TypeScript' }).evaluate(border);
+    expect(selectedBorder).not.toBe(canvas);
+    for (const name of ['Python', 'Java', 'C#', 'Go']) {
+      expect(await picker.getByRole('radio', { name, exact: true }).evaluate(border), name).toBe(canvas);
+    }
+  });
 
   test('the search trigger does not move when the language changes', async ({
     page,

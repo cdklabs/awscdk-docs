@@ -2,21 +2,19 @@
 // The Filter settings button beside the filter box, and the menu it opens: which rows the Explorer's Services,
 // Framework and Packages lists show. A panel under the filter row from 960px up; below that a modal bottom sheet.
 // Settings apply at once and persist (explorer-filter-settings.ts).
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import {
   changedSettings,
-  closeFilterSettings,
   type ConstructsSetting,
   DEFAULT_FILTER_SETTINGS,
   filterSettings,
   filterSettingsMenu,
   type FilterSettings,
   initFilterSettings,
-  openFilterSettings,
   setFilterSettings,
 } from "./explorer-filter-settings";
-import { swallowEscapeRelease } from "./escape-release";
 import { explorerView } from "./explorer";
+import { useSettingsPanel } from "./settings-panel";
 
 const CONSTRUCTS: readonly { value: ConstructsSetting; label: string; sub: string }[] = [
   { value: "all", label: "Show all", sub: "Every L1 and L2 construct" },
@@ -37,8 +35,12 @@ initFilterSettings();
 const buttonEl = ref<HTMLButtonElement | null>(null);
 const menuEl = ref<HTMLElement | null>(null);
 const rootEl = ref<HTMLElement | null>(null);
-const phone = ref(false);
-const open = computed(() => filterSettingsMenu.value.open);
+const { phone, open, toggle, close, onMenuKeydown, onFocusOut } = useSettingsPanel({
+  state: filterSettingsMenu,
+  rootEl,
+  buttonEl,
+  menuEl,
+});
 // Counts the settings the menu shows: a changed Show helper types has no row in the Related view, so it is not
 // counted there.
 const changed = computed(
@@ -57,111 +59,6 @@ function update(patch: Partial<FilterSettings>): void {
 function reset(): void {
   if (changed.value > 0) setFilterSettings(DEFAULT_FILTER_SETTINGS);
 }
-
-function toggle(): void {
-  if (open.value) close();
-  else openFilterSettings(phone.value);
-}
-
-// Where focus was when the menu opened (the button, or the status line's hidden-matches button), to go back to.
-let openedFrom: HTMLElement | null = null;
-
-function close(returnFocus = true): void {
-  closeFilterSettings();
-  if (!returnFocus) return;
-  const back = openedFrom;
-  nextTick(() => (back?.isConnected ? back : buttonEl.value)?.focus());
-}
-
-function focusables(): HTMLElement[] {
-  return [...(menuEl.value?.querySelectorAll<HTMLElement>("input, button") ?? [])].filter(
-    (el) => !(el instanceof HTMLInputElement && el.type === "radio" && !el.checked),
-  );
-}
-
-function onMenuKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    // The drawer closes on the Escape release; this Escape is the sheet's alone.
-    swallowEscapeRelease();
-    close();
-    return;
-  }
-  // The sheet is modal: Tab wraps inside it.
-  if (event.key === "Tab" && phone.value) {
-    const list = focusables();
-    if (list.length === 0) return;
-    const first = list[0];
-    const last = list[list.length - 1];
-    const from = document.activeElement;
-    if (event.shiftKey && (from === first || from === menuEl.value)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && from === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-}
-
-function onDocumentPointerDown(event: PointerEvent): void {
-  if (!open.value || phone.value) return;
-  const target = event.target as Node | null;
-  if (target && rootEl.value?.contains(target)) return;
-  close(false);
-}
-
-// On desktop the panel covers the list, so it closes once keyboard focus leaves the button and the panel. A press on a
-// part of the panel that takes no focus focuses the panel itself (tabindex="-1"), so it stays open.
-function onFocusOut(event: FocusEvent): void {
-  if (!open.value || phone.value) return;
-  const next = event.relatedTarget as Node | null;
-  if (!next || rootEl.value?.contains(next)) return;
-  close(false);
-}
-
-function onDocumentKeydown(event: KeyboardEvent): void {
-  if (open.value && event.key === "Escape" && document.activeElement === buttonEl.value) close();
-}
-
-// Behind the sheet the sidebar drawer is inert, so focus and the accessibility tree stay in the sheet.
-function setDrawerInert(inert: boolean): void {
-  const drawer = document.querySelector<HTMLElement>(".VPSidebar");
-  if (drawer) drawer.inert = inert;
-}
-
-watch(
-  () => [open.value, phone.value] as const,
-  ([isOpen, isPhone], previous) => {
-    setDrawerInert(isOpen && isPhone);
-    if (!isOpen || previous?.[0]) return;
-    openedFrom = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!filterSettingsMenu.value.focusInside && !isPhone) return;
-    nextTick(() => {
-      const selected = menuEl.value?.querySelector<HTMLElement>('input[type="radio"]:checked');
-      (selected ?? focusables()[0])?.focus();
-    });
-  },
-);
-
-let media: MediaQueryList | undefined;
-const onMedia = () => {
-  phone.value = media?.matches ?? false;
-};
-onMounted(() => {
-  media = window.matchMedia("(max-width: 959px)");
-  onMedia();
-  media.addEventListener("change", onMedia);
-  document.addEventListener("pointerdown", onDocumentPointerDown, true);
-  document.addEventListener("keydown", onDocumentKeydown);
-});
-onBeforeUnmount(() => {
-  media?.removeEventListener("change", onMedia);
-  document.removeEventListener("pointerdown", onDocumentPointerDown, true);
-  document.removeEventListener("keydown", onDocumentKeydown);
-  if (open.value) closeFilterSettings();
-  setDrawerInert(false);
-});
 </script>
 
 <template>

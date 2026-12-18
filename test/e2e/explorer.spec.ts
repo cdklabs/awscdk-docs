@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CFN_QUEUE_PAGE, chunkBase, CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, IMIXIN_PAGE, QUEUE_PAGE, TRIGGER_PAGE, QUEUE_PROPS_PAGE, refuseCombinedChunks, SKILLS_PAGE, SQS_OVERVIEW_PAGE, showEveryRow, VERSIONS_PAGE } from './fixture.js';
+import { choose, openSettings, settingsGroup, settingsPanel } from './settings-panel.js';
 
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FAVORITES_KEY = 'cdk-docs:favourites';
@@ -121,16 +122,15 @@ test.describe('explorer on desktop', () => {
   }) => {
     await open(page);
     await expect(rail(page)).toBeVisible();
-    await page.locator('.VPNavBar .settings-trigger').click();
-    const panel = page.locator('#settings-menu-panel');
-    await expect(panel).toBeVisible();
-    await expect(panel.getByRole('group')).toHaveCount(3);
-    for (const name of ['Site theme', 'Code theme', 'Layout']) await expect(panel.getByRole('group', { name })).toBeVisible();
-    await expect(panel.getByRole('group', { name: 'Navigation' })).toHaveCount(0);
-    await expect(panel.getByRole('group', { name: 'Explorer preview' })).toHaveCount(0);
-    await expect(panel.getByRole('button', { name: /By (service|package)/ })).toHaveCount(0);
+    await openSettings(page);
+    const panel = settingsPanel(page);
+    await expect(panel.getByRole('radiogroup')).toHaveCount(3);
+    for (const name of ['Site theme', 'Code theme', 'Layout']) await expect(settingsGroup(page, name)).toBeVisible();
+    await expect(settingsGroup(page, 'Navigation')).toHaveCount(0);
+    await expect(settingsGroup(page, 'Explorer preview')).toHaveCount(0);
+    await expect(panel.getByText(/By (service|package)/)).toHaveCount(0);
     // The themes still apply from the panel.
-    await panel.getByRole('group', { name: 'Site theme' }).getByRole('button', { name: 'Dark site theme' }).click();
+    await choose(settingsGroup(page, 'Site theme'), 'Dark');
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   });
 
@@ -419,20 +419,20 @@ test.describe('explorer on desktop', () => {
   }) => {
     await open(page);
     const gear = page.locator('.VPNavBar .settings-trigger');
-    await expect(gear).toHaveAttribute('aria-haspopup', 'true');
+    await expect(gear).toHaveAttribute('aria-haspopup', 'dialog');
     await expect(gear).toHaveAttribute('aria-expanded', 'false');
     await gear.click();
     await expect(gear).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#settings-menu-panel')).toBeVisible();
-    await expect(page.locator('#settings-menu-panel').getByRole('group', { name: 'Site theme' })).toBeVisible();
+    await expect(settingsPanel(page)).toBeVisible();
+    await expect(settingsGroup(page, 'Site theme')).toBeVisible();
 
     await page.keyboard.press('Escape');
-    await expect(page.locator('#settings-menu-panel')).toBeHidden();
+    await expect(settingsPanel(page)).toBeHidden();
     await expect(gear).toBeFocused();
 
     await gear.click();
     await page.mouse.click(700, 300);
-    await expect(page.locator('#settings-menu-panel')).toBeHidden();
+    await expect(settingsPanel(page)).toBeHidden();
   });
   // The rail and the sidebar do not follow the centered layout: at every desktop width the rail is at x=0, the sidebar
   // is 368px wide at x=0 and the list column sits between 16px gutters. The page is centered in the space to the right.
@@ -939,26 +939,15 @@ test.describe('explorer on a phone', () => {
     await expect(page.locator('.VPSidebar .nav-filter-input')).toBeFocused();
   });
 
-  test('the phone menu holds the theme rows and no Navigation or Explorer preview row', async ({ page }) => {
-    await open(page);
-    await page.locator('.VPNavBarHamburger').click();
-    const screen = page.locator('.VPNavScreen');
-    for (const name of ['Site theme', 'Code theme', 'Layout']) await expect(screen.getByRole('group', { name })).toBeVisible();
-    await expect(screen.getByRole('group', { name: 'Navigation' })).toHaveCount(0);
-    await expect(screen.getByRole('group', { name: 'Explorer preview' })).toHaveCount(0);
-    await expect(screen.getByRole('button', { name: /By (service|package)/ })).toHaveCount(0);
-  });
-
-  test('at 800px the gear is in the bar and its panel has no Navigation or Explorer preview group', async ({ page }) => {
+  test('at 800px the gear is in the bar and its sheet has no Navigation or Explorer preview group', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 700 });
     await open(page);
     const gear = page.locator('.VPNavBar .settings-trigger');
     await expect(gear).toBeVisible();
     await gear.click();
-    const panel = page.locator('#settings-menu-panel');
-    await expect(panel.getByRole('group', { name: 'Site theme' })).toBeVisible();
-    await expect(panel.getByRole('group', { name: 'Navigation' })).toHaveCount(0);
-    await expect(panel.getByRole('group', { name: 'Explorer preview' })).toHaveCount(0);
+    await expect(settingsGroup(page, 'Site theme')).toBeVisible();
+    await expect(settingsGroup(page, 'Navigation')).toHaveCount(0);
+    await expect(settingsGroup(page, 'Explorer preview')).toHaveCount(0);
   });
 
   test('the drawer fills the viewport with the rail and 16px gutters, so the list column is 295px wide and rows stay 32px tall', async ({

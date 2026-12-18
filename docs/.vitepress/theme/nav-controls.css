@@ -17,17 +17,14 @@
  *    tabs and the right-hand controls) and centers its trigger button
  *    inside that region.
  *
- * 3. The appearance controls sit behind the gear-icon Settings
- *    dropdown (SettingsMenu.vue) at the right end of the row. An earlier
- *    layout had inlined the picker here; once it was doubled into two
- *    tri-state groups, six icon buttons crowded the centered search, so
- *    they were moved back into the dropdown.
+ * 3. The appearance controls sit behind the gear that opens the Settings
+ *    panel (SettingsMenu.vue) at the right end of the row, at every width.
  *
  * 4. The medium-view duplicate appearance switch is removed: between
  *    768px and 1279px VitePress shows the "extra navigation" (…)
  *    flyout, which embeds its own VPSwitchAppearance next to the one we
  *    already render — hide the flyout's appearance item so exactly one
- *    appearance control (the Settings dropdown's picker) is reachable at
+ *    appearance control (the Settings panel's picker) is reachable at
  *    every breakpoint. With that item gone the flyout is empty, so the
  *    whole flyout, trigger included, is hidden while it has nothing left
  *    to show. The stock navbar/nav-screen switches are already
@@ -306,9 +303,6 @@
  * mirrors, and test/theme.test.ts measures their contrast. `--tab-pad` is the
  * language tabs' side padding, stepped down per breakpoint further below. */
 :root {
-  --seg-edge: #656871; /* no custom.css token */
-  --seg-on-bg: var(--vp-c-brand-1);
-  --seg-on-fg: #ffffff; /* = light --vp-c-bg */
   --tb-muted: #424650; /* = light --vp-code-lang-color */
   --tb-hover-bg: #e9ebed; /* no custom.css token */
   --tb-hover-fg: var(--vp-c-text-1);
@@ -320,8 +314,6 @@
 }
 
 .dark {
-  --seg-edge: #a4a4ad; /* = dark --vp-code-lang-color */
-  --seg-on-fg: #0f141a; /* = light --vp-c-text-1 */
   --tb-muted: #c6c6cd; /* = dark --vp-c-text-1 */
   --tb-hover-bg: #2a3340; /* no custom.css token */
   /* The dark idle ink equals --vp-c-text-1, so hover needs its own, lighter
@@ -332,10 +324,11 @@
 
 /* --- Language tabs in the bar --- */
 /* Every option paints its language name (LANGUAGE_LABELS) as plain text in
- * the bar and the menu; the badges are hidden. In the bar the options are
- * text tabs on the bar itself: no track, no fill, and the selected tab is
- * brand-colored with a 3px underline, so the cue never depends on a fill. */
-:is(.VPNavBar, .VPNavScreen) .language-toggle .language-option .language-abbr {
+ * the bar; the badges are hidden. The options are text tabs on the bar
+ * itself: no track, no fill, and the selected tab is brand-colored with a 3px
+ * underline, so the cue never depends on a fill. Below 768px the tabs are
+ * hidden and the Settings sheet holds the language. */
+.VPNavBar .language-toggle .language-option .language-abbr {
   display: none;
 }
 
@@ -373,8 +366,8 @@
   background-color: transparent;
 }
 
-:is(.VPNavBar, .VPNavScreen) .language-toggle .language-option:not(.active) .visually-hidden,
-:is(.VPNavBar, .VPNavScreen) .language-toggle .language-option.active .language-label {
+.VPNavBar .language-toggle .language-option:not(.active) .visually-hidden,
+.VPNavBar .language-toggle .language-option.active .language-label {
   position: static;
   width: auto;
   height: auto;
@@ -393,7 +386,7 @@
 /* Under 1100px the bar shortens TypeScript to "TS": the badge text is shown
  * plain and the full name is visually hidden, so it still reaches assistive
  * tech. The option's accessible name is then "TS TypeScript", which contains
- * the visible "TS" (WCAG 2.5.3). The phone menu always shows "TypeScript". */
+ * the visible "TS" (WCAG 2.5.3). */
 @media (max-width: 1099px) {
   .VPNavBar .language-toggle .language-option:has(> .language-abbr[data-lang="ts"]) .language-abbr {
     display: inline;
@@ -504,14 +497,14 @@
   display: none !important;
 }
 
-/* --- Settings dropdown placement --- */
+/* --- Settings gear placement --- */
 .VPNavBar .content-body > .SettingsMenu {
   margin-left: 8px;
 }
 
 /* The gear reads in the same muted ink as the idle tabs and the version, and
- * takes the same hover fill and hover text. The component's own rules carry
- * Vue's scoping attribute, so these name the dropdown as well to outrank them. */
+ * takes the same hover fill and hover text. These name the bar as well, so they
+ * outrank the gear's base rules in theme-picker.css. */
 .VPNavBar .SettingsMenu .settings-trigger {
   color: var(--tb-muted);
 }
@@ -551,9 +544,8 @@
   background-color: var(--tb-hover-bg);
 }
 
-/* The mobile row has fewer controls than the medium row. Keep the title from
- * 390px, then show only the logo. */
-@media (max-width: 389px) {
+/* With the gear in the bar the phone row shows the label "CDK Reference" from 460px, then only the logo. */
+@media (max-width: 459px) {
   .nav-site-title-full {
     display: none;
   }
@@ -561,14 +553,6 @@
   /* The logo stands alone, so the link ends where the logo does. */
   .VPNavBarTitle .title .logo {
     margin-right: -15.75px;
-  }
-}
-
-/* From 390 to 429px the logo, the title and the controls fill the row, so
- * the search gives up the plugin's 32px left padding. */
-@media (min-width: 390px) and (max-width: 429px) {
-  .VPNavBar .content-body > .search {
-    padding-left: 0;
   }
 }
 
@@ -611,27 +595,30 @@
   }
 }
 
-/* Mobile keeps the version in the top row, ahead of search. */
+/* Mobile keeps the version in the top row, ahead of search. The controls touch: each hit area is at least 44px, so
+ * the hit areas leave no gap between them, and the version badge keeps 8px before the search icon. */
 @media (max-width: 767px) {
+  .VPNavBar .content-body {
+    gap: 0;
+  }
+
   .VPNavBar .content-body > .version-badge {
     order: -1;
     display: flex;
-    height: 32px;
     padding: 0 4px;
+    margin: 0 8px 0 0;
+  }
+
+  .VPNavBar .content-body > .SettingsMenu {
     margin-left: 0;
   }
 }
 
 /* --- Touch targets below 960px --- */
-/* Under the desktop tier the bar is used on tablets and phones. The bar's
- * controls are at least 44px wide; the version badge is 32px high and the menu's
- * pickers 32px (the phone standard, WCAG 2.5.8), the other bar controls and the
- * Settings dropdown (768-959px) 44px. The search trigger
- * grows from the plugin's 40px and the gear from 32px;
- * the logo link gets a floor; the theme picker segments grow from 24px, their tracks
- * follow, and the menu's theme picker wraps instead of overflowing a 320px
- * menu. The component rules carry Vue's scoping attribute, so the selectors
- * name the host as well to outrank them. */
+/* Under the desktop tier the bar is used on tablets and phones. Its controls are at least 44px wide and high, apart
+ * from the version badge, which is 32px high (with a 44px hit area below 768px): the search trigger grows from the
+ * plugin's 40px, the gear from 32px, and the logo link gets a floor. The search plugin's rules carry Vue's scoping
+ * attribute, so the selectors name the host as well to outrank them. */
 @media (max-width: 959px) {
   .VPNavBar .content-body > .search .nav-search-btn-wait {
     height: 44px;
@@ -653,28 +640,6 @@
     min-width: 44px;
     justify-content: center;
   }
-
-  .VPNavBar .SettingsMenu .theme-picker-option {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .VPNavScreen .ThemePicker .theme-picker-group,
-  .VPNavBar .SettingsMenu .theme-picker-group {
-    height: auto;
-  }
-
-  /* The menu's pickers are 32px, the phone standard. */
-  .VPNavScreen .ThemePicker .theme-picker-option {
-    min-width: 32px;
-    min-height: 32px;
-    height: 32px;
-  }
-
-  .VPNavScreen .container .ThemePicker {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
 }
 
 /* 768-959px, multi-language builds only: the label and hint are already out
@@ -688,13 +653,28 @@
   }
 }
 
-/* Narrow viewports: the hamburger nav screen carries the remaining controls
- * instead (stacked language picker, theme picker row). The search is the plugin's bare 48px icon again:
- * the pill's edge and fill are dropped on the phone row. */
+/* Narrow viewports: the language tabs leave the bar (the Settings sheet carries the language) and the hamburger menu
+ * holds only links. The search is the plugin's bare 48px icon again: the pill's edge and fill are dropped on the phone
+ * row, and the left padding that made room for the tablet pill goes. */
 @media (max-width: 767px) {
-  .VPNavBar .content-body > .SettingsMenu,
   .VPNavBar .language-toggle {
     display: none;
+  }
+
+  /* The badge stays a 32px pill; a transparent overlay 6px above and below it makes its hit area 44px tall, so it
+   * meets the search icon's and the gear's hit areas at the same height. */
+  .VPNavBar .content-body > .version-badge {
+    position: relative;
+  }
+
+  .VPNavBar .content-body > .version-badge::before {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+
+  .VPNavBar .content-body > .search {
+    padding-left: 0;
   }
 
   .VPNavBar .content-body > .search .nav-search-btn-wait {
@@ -719,82 +699,11 @@
   }
 }
 
-/* --- Language picker in the phone menu --- */
-/* Mobile nav screen: the language picker as one vertical segmented control
- * above the theme picker row (see theme-picker.css for the picker's row):
- * one bordered group, a 40px row per language, the selected row filled.
- * Five full names do not fit a 320px menu side by side; stacked, they do,
- * and every row stays above the 24px minimum (WCAG 2.5.8). The fill and the
- * focus ring use the palette's brand color, so they follow custom.css; the
- * other colors are the top bar tokens above. */
-@media (max-width: 767px) {
-  /* [role] lifts this above the component's scoped .language-toggle rule, so
-   * the group's display does not depend on stylesheet order. */
-  .VPNavScreen .language-toggle[role="radiogroup"] {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: stretch;
-    gap: 0;
-    width: 100%;
-    height: auto;
-    margin-top: 12px;
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--seg-edge);
-    border-radius: 8px;
-    background: var(--vp-c-bg);
-  }
-
-  .VPNavScreen .language-toggle .language-option {
-    justify-content: center;
-    min-height: 40px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 0;
-    border-top: 1px solid var(--vp-c-divider);
-    box-shadow: none;
-    background: transparent;
-    color: var(--tb-muted);
-  }
-
-  .VPNavScreen .language-toggle .language-option:first-child {
-    border-top: 0;
-  }
-
-  .VPNavScreen .language-toggle .language-option.active {
-    background: var(--seg-on-bg);
-    color: var(--seg-on-fg);
-  }
-
-  .VPNavScreen .language-toggle .language-option.active .language-label {
-    color: inherit;
-  }
-
-  .VPNavScreen .language-toggle .language-option:not(.active):hover {
-    background: var(--tb-hover-bg);
-    color: var(--tb-muted);
-  }
-
-  .VPNavScreen .language-toggle .language-option:focus-visible {
-    outline: 2px solid var(--tb-focus);
-    outline-offset: -4px;
-  }
-
-  /* Arrow keys select as they move, so focus usually sits on the filled row,
-   * where a brand-colored ring would vanish into the fill. Draw it in the
-   * row's text color there instead. */
-  .VPNavScreen .language-toggle .language-option.active:focus-visible {
-    outline-color: var(--seg-on-fg);
-  }
-}
-
 /* Forced colors (high contrast) replaces the selected option's author colors
  * and paints every transparent border in the system text color, which would
  * give all five bar tabs the same underline. The idle tabs' bottom border
  * takes the canvas color so only the selected one shows, and the selected
- * label is underlined in the system text color as well, so the cue survives
- * in the phone menu too, where the fill is gone. Neither changes a size. */
+ * label is underlined in the system text color as well. Neither changes a size. */
 @media (forced-colors: active) {
   .VPNavBar .language-toggle .language-option {
     border-top-color: Canvas;
@@ -804,7 +713,7 @@
     border-bottom-color: Canvas;
   }
 
-  :is(.VPNavBar, .VPNavScreen) .language-toggle .language-option.active {
+  .VPNavBar .language-toggle .language-option.active {
     text-decoration: underline 3px;
     text-underline-offset: 4px;
   }

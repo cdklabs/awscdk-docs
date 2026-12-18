@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Superseded in part by [site Settings panel](./2026-12-18-site-settings-panel.md) for the Layout picker's segments and placement.
 
 ## Context
 
@@ -123,6 +123,7 @@ Added with the density picker step. The decisions above stand.
   (`Spacious layout`, `Balanced layout`, `Compact layout`), `aria-pressed`
   state and 24px minimum targets as the other two groups. A click calls
   `setDensity`, which applies and stores the choice at once.
+  *Superseded — see [site Settings panel](./2026-12-18-site-settings-panel.md): the group is a radiogroup of text segments in the Settings panel at every width, and the mobile nav screen holds no picker.*
 - **Preset values.** A token a preset leaves out falls back to `:root`
   (Balanced). The table is the current set, after the Balanced loosening, the
   member-row type step, and the information-density step for the nav and
@@ -229,7 +230,8 @@ Added with the density picker step. The decisions above stand.
   sidebar target height at every level,
   and that the outline font equals the sidebar font per level.
   `test/e2e/density-picker.spec.ts` checks the picker's place, order, storage,
-  reload, keyboard use, the mobile nav screen, the rendered heights per level,
+  reload, keyboard use, the mobile nav screen (*now the phone sheet; see
+  [site Settings panel](./2026-12-18-site-settings-panel.md)*), the rendered heights per level,
   and that body prose, code blocks and the navbar do not change.
   `test/e2e/outline-density.spec.ts` pins each level's computed font, line
   height and padding, checks long names do not clip, and keeps the active marker

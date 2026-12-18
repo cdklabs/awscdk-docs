@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { QUEUE_PAGE } from './fixture.js';
+import { openSettings, settingsGroup } from './settings-panel.js';
 
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FAVORITES_KEY = 'cdk-docs:favourites';
@@ -76,16 +77,8 @@ test.describe('Explorer icons in forced colors', () => {
     await expect(page.locator('.nav-filter-clear-glyph')).toBeVisible();
     await expectSystemInk(page, page.locator('.nav-filter-clear-glyph'), 'ButtonText', 'the clear icon');
 
-    // The settings gear and the theme picker glyphs live in the nav panel.
-    await page.locator('.VPNavBar .settings-trigger').click();
-    const panel = page.locator('#settings-menu-panel');
-    await expect(panel).toBeVisible();
+    // The settings gear in the bar.
     await expectSystemInk(page, page.locator('.settings-gear'), 'ButtonText', 'the settings gear');
-    const panelIcons = panel.locator('.theme-picker-icon');
-    await expect(panelIcons.first()).toBeVisible();
-    for (const icon of await panelIcons.all()) {
-      await expectSystemInk(page, icon, 'ButtonText', 'a theme picker icon');
-    }
 
     // The floating control appears once the page is scrolled.
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -118,19 +111,37 @@ test.describe('Explorer icons in forced colors', () => {
     const icon = page.locator('.VPLocalNav .menu-glyph');
     await expect(icon).toBeVisible();
     await expectSystemInk(page, icon, 'ButtonText', 'the Explorer button compass');
+  });
 
-    // The phone nav screen renders the theme picker without group labels, so its decorative code glyph is visible.
-    await page.locator('.VPNavBarHamburger').click();
-    const screen = page.locator('.VPNavScreen');
-    await expect(screen).toBeVisible();
-    const groupGlyph = screen.locator('.theme-picker-group-glyph');
-    await expect(groupGlyph).toBeVisible();
-    await expectSystemInk(page, groupGlyph, 'CanvasText', 'the phone theme picker group glyph');
-    const phoneIcons = screen.locator('.theme-picker-icon');
-    await expect(phoneIcons.first()).toBeVisible();
-    for (const pickerIcon of await phoneIcons.all()) {
-      await expectSystemInk(page, pickerIcon, 'ButtonText', 'a phone theme picker icon');
-    }
+  test('the chosen segment of the Settings panel and its focus ring take the selection colors', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize({ width: 375, height: 800 });
+    await open(page);
+    await openSettings(page);
+    const chosen = settingsGroup(page, 'Site theme').locator('label:has(:checked)');
+    await expect(chosen).toHaveCount(1);
+    const [fill, ink, expected] = await Promise.all([
+      chosen.evaluate((el) => getComputedStyle(el).backgroundColor),
+      chosen.evaluate((el) => getComputedStyle(el).color),
+      page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.cssText = 'background-color: Highlight; color: HighlightText';
+        document.body.appendChild(probe);
+        const style = getComputedStyle(probe);
+        const colors = [style.backgroundColor, style.color];
+        probe.remove();
+        return colors;
+      }),
+    ]);
+    expect([fill, ink]).toEqual(expected);
+
+    // Keyboard focus usually sits on the chosen segment; its ring takes the system text color of the fill.
+    const site = settingsGroup(page, 'Site theme');
+    await site.getByRole('radio', { name: 'Light', exact: true }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(site.getByRole('radio', { name: 'Device', exact: true })).toBeFocused();
+    await expect.poll(() => chosen.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+    expect(await chosen.evaluate((el) => getComputedStyle(el).outlineColor)).toBe(expected[1]);
   });
 
   test('the Close Explorer icon follows its button text and keeps its focus outline', async ({ page }) => {

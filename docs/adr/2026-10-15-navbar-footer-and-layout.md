@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Superseded in part by [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md) for the phone-menu navigation rows and the 320px sidebar, and by [site Settings panel](./2026-12-18-site-settings-panel.md) for the theme pickers, the phone menu and the phone bar.
 
 ## Context
 
@@ -41,7 +41,9 @@ our custom layer:
   bar, the Settings dropdown (768–959px) and the hamburger menu (below 768px):
   the logo link, the version badge, the search trigger, the Settings gear, the
   language tabs, and the theme and navigation picker segments (whose 40px
-  tracks grow with them and whose theme picker wraps inside a 320px menu). The
+  tracks grow with them and whose theme picker wraps inside a 320px menu).
+  *Superseded for the pickers — see [site Settings panel](./2026-12-18-site-settings-panel.md): the menu holds only links, and the
+  Settings panel's segments are 36px from 960px and 44px in the sheet below it.* The
   breadcrumb links and the sidebar drawer rows take the height alone: a 44px
   min-width would stretch a short crumb into a ragged trail, and the drawer
   rows already span the drawer. A breadcrumb link also becomes `inline-flex`
@@ -129,7 +131,7 @@ offers and are repositioned with flex `order` in `nav-controls.css`.
 `nav-bar-content-after` renders `[LanguageToggle, VersionBadge, SettingsMenu]`;
 `nav-screen-content-after` (the mobile hamburger menu) renders
 `[LanguageToggle, ThemePicker, NavStylePicker, ExplorerPreviewPicker]`. The navigation style row is
-specified in [sidebar navigation styles](./2026-10-23-sidebar-navigation-styles.md). *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `nav-screen-content-after` renders `[LanguageToggle, ThemePicker]`; the navigation style and Explorer preview rows are gone.*
+specified in [sidebar navigation styles](./2026-10-23-sidebar-navigation-styles.md). *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `nav-screen-content-after` renders `[LanguageToggle, ThemePicker]`; the navigation style and Explorer preview rows are gone.* *Superseded — see [site Settings panel](./2026-12-18-site-settings-panel.md): `nav-screen-content-after` renders nothing of this theme; below 768px the language and the pickers are in the Settings sheet.*
 
 - **Language tabs lead** (`.language-toggle { order: -2 }`), taking the slot
   the search box used to occupy and the leading gap the search's `padding-left`
@@ -180,7 +182,8 @@ The search trigger, version badge and Settings trigger share the same 40px
 rendered height from 960px up. The pagefind plugin hard-codes `height:
 40px` on `.nav-search-btn-wait` and exposes no variable, so the value is restated
 as a literal in `SettingsMenu.vue` and in the version badge rule in
-`nav-controls.css`. The language tabs are the exception: they stretch to the
+`nav-controls.css`. *Later: the gear's rules, the literal included, are in
+`theme-picker.css`; see [site Settings panel](./2026-12-18-site-settings-panel.md).* The language tabs are the exception: they stretch to the
 control row's full height so their underline meets the bar's edge. A transparent
 3px top border balances the underline, so each label's midpoint sits on the same
 line as the 40px controls.
@@ -217,9 +220,12 @@ offset](./2026-12-07-fixed-layout-follows-page-offset.md).* E2e assertions pin t
 and the page scroll width equaling the viewport with no two bar controls
 overlapping at 1440, 1359, 1280, 1180, 1100, 1099, 1024, 960, 959, 900, 768,
 767, 375 and 320px in both color schemes; the 768px case has a positive control
-that widens the title and expects the row to overflow.
+that widens the title and expects the row to overflow. *Later: the list also
+holds 460, 459, 414 and 360px, both sides of the label rule in [site Settings panel](./2026-12-18-site-settings-panel.md).*
 
 ### Tri-state theme pickers behind the Settings gear
+
+*Superseded — see [site Settings panel](./2026-12-18-site-settings-panel.md): the pickers are radiogroups of text segments in the Settings panel, which is a popover from 960px and a bottom sheet below; the mobile nav screen holds no picker, and the code theme's middle value reads "Same as site".*
 
 `ThemePicker.vue` renders two independent tri-state segmented icon toggles:
 

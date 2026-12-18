@@ -8,7 +8,7 @@
 // of the search box, drawn as underlined text tabs. nav-controls.css shows every
 // option by its language name and shortens TypeScript to its abbreviation, "TS",
 // below 1100px; the hidden full name keeps the abbreviation inside the
-// accessible name. The phone menu stacks the options vertically.
+// accessible name. Below 768px the bar hides the tabs and the Settings sheet holds the language.
 //
 // Renders only when the build enables 2+ languages (enabled-languages.ts,
 // compiled into the bundle — see that module for why it is not themeConfig).
@@ -113,8 +113,8 @@ onMounted(initLanguageState);
 </template>
 
 <style scoped>
-/* Structure only. nav-controls.css paints both placements: underlined text
- * tabs spanning the bar, a stacked segmented control in the phone menu. */
+/* Structure only. nav-controls.css paints the underlined text tabs spanning
+ * the bar. */
 .language-toggle {
   display: inline-flex;
   align-items: stretch;

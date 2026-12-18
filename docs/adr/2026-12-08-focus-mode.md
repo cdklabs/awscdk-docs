@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Superseded in part by [site Settings panel](./2026-12-18-site-settings-panel.md) for what the Settings panel holds.
 
 ## Context
 
@@ -26,5 +26,5 @@ On a long type page a reader who only wants to read still sees the top bar, the 
   strip's bottom margin is 16px there, so the page is 24px taller below 768px and 8px taller from 768px.*
   *Later: below 960px the strip is 32px, so the page is 16px taller below 768px and as tall as without it from
   768px; see [phone tap height](./2026-12-14-phone-tap-height.md).*
-- In focus mode the search button, the Settings menu (site and code theme, density, navigation style, Explorer preview), the language toggle, the version badge and, below 768px, the menu screen are hidden with the top bar. Search stays available from the keyboard only (Ctrl K, ⌘K, `/`), and the other controls come back when focus mode is turned off.
+- In focus mode the search button, the Settings menu (site and code theme, density, navigation style, Explorer preview), the language toggle, the version badge and, below 768px, the menu screen are hidden with the top bar. *Superseded for the panel's contents — see [site Settings panel](./2026-12-18-site-settings-panel.md): the Settings panel holds Site theme, Code theme and Layout, and below 768px Language; the gear is in the bar at every width and is hidden with it.* Search stays available from the keyboard only (Ctrl K, ⌘K, `/`), and the other controls come back when focus mode is turned off.
 - Out of scope: a text size slider, a keyboard shortcut, and any change to the rail, its buttons or its tooltips.

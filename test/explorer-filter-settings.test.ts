@@ -135,15 +135,13 @@ describe('shared settings state', () => {
     delete (globalThis as Record<string, unknown>).window;
   });
 
-  test('the menu opens with or without moving focus inside, and closes', async () => {
+  test('the menu opens with or without moving focus inside', async () => {
     const mod = await load();
     expect(mod.filterSettingsMenu.value).toEqual({ open: false, focusInside: false });
     mod.openFilterSettings(true);
     expect(mod.filterSettingsMenu.value).toEqual({ open: true, focusInside: true });
     mod.openFilterSettings(false);
     expect(mod.filterSettingsMenu.value).toEqual({ open: true, focusInside: false });
-    mod.closeFilterSettings();
-    expect(mod.filterSettingsMenu.value).toEqual({ open: false, focusInside: false });
   });
 
   test('init reads the stored settings once', async () => {

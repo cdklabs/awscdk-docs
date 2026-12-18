@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { CONSTRUCT_LIBRARY_PAGE, CONSTRUCT_PAGE, FAILING_IMPACTS, QUEUE_PAGE } from './fixture.js';
+import { openSettings } from './settings-panel.js';
 
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FILTER_SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
@@ -240,8 +241,7 @@ test.describe('explorer accessibility audit (axe-core) @a11y', () => {
 
     test('the rail with the gear panel open has no critical or serious violations', async ({ page }) => {
       await open(page, {});
-      await page.locator('.VPNavBar .settings-trigger').click();
-      await expect(page.locator('#settings-menu-panel')).toBeVisible();
+      await openSettings(page);
       await audit(page, 'the rail with the gear panel open');
     });
 
@@ -477,8 +477,7 @@ test.describe('explorer accessibility audit (axe-core) @a11y', () => {
       await auditFavoritesStates(page, 'in dark mode');
       await emptyFavorites(page);
       await audit(page, 'the empty Favorites view in dark mode');
-      await page.locator('.VPNavBar .settings-trigger').click();
-      await expect(page.locator('#settings-menu-panel')).toBeVisible();
+      await openSettings(page);
       await audit(page, 'the Settings panel in dark mode');
     });
   });
@@ -553,6 +552,22 @@ test.describe('explorer accessibility audit (axe-core) @a11y', () => {
         await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('construct');
         await expect(page.getByRole('button', { name: /^\d+ more results? in Packages$/ })).toBeVisible();
         await audit(page, `the filter results with the end line in the drawer in ${mode} mode`, true);
+      });
+    }
+
+    // The site Settings sheet on a phone: the modal dialog under `body`, Done and the five-language radio grid.
+    for (const [mode, stored] of [
+      ['light', {}],
+      ['dark', { 'vitepress-theme-appearance': 'dark' }],
+    ] as const) {
+      test(`the site Settings sheet in ${mode} mode has no critical or serious violations`, async ({ page }) => {
+        await open(page, stored);
+        if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
+        await openSettings(page);
+        const sheet = page.getByRole('dialog', { name: 'Settings', exact: true });
+        await expect(sheet).toHaveAttribute('aria-modal', 'true');
+        await expect(sheet.getByRole('radiogroup', { name: 'Language' })).toBeVisible();
+        await audit(page, `the site Settings sheet in ${mode} mode`, false, ['#settings-menu-panel']);
       });
     }
 

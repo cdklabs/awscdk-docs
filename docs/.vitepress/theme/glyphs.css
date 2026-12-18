@@ -9,21 +9,6 @@
   -webkit-mask: var(--glyph) center / contain no-repeat;
 }
 
-.glyph-sun {
-  --glyph: url("lucide-static/icons/sun.svg");
-}
-.glyph-moon {
-  --glyph: url("lucide-static/icons/moon.svg");
-}
-.glyph-monitor {
-  --glyph: url("lucide-static/icons/monitor.svg");
-}
-.glyph-code {
-  --glyph: url("lucide-static/icons/code.svg");
-}
-.glyph-link {
-  --glyph: url("lucide-static/icons/link.svg");
-}
 .glyph-search {
   --glyph: url("lucide-static/icons/search.svg");
 }
@@ -41,15 +26,6 @@
 }
 .glyph-top {
   --glyph: url("lucide-static/icons/arrow-up-to-line.svg");
-}
-.glyph-density-compact {
-  --glyph: url("lucide-static/icons/rows-4.svg");
-}
-.glyph-density-balanced {
-  --glyph: url("lucide-static/icons/rows-3.svg");
-}
-.glyph-density-spacious {
-  --glyph: url("lucide-static/icons/rows-2.svg");
 }
 .glyph-star {
   --glyph: url("lucide-static/icons/star.svg");
@@ -141,8 +117,7 @@
 @media (forced-colors: active) {
   .nav-filter-clear-glyph,
   .back-to-top-glyph,
-  .settings-gear,
-  .theme-picker-icon {
+  .settings-gear {
     forced-color-adjust: none;
     background-color: ButtonText !important;
   }
@@ -163,8 +138,7 @@
   }
 
   .nav-filter-icon,
-  .nav-filter-history-glyph,
-  .theme-picker-group-glyph {
+  .nav-filter-history-glyph {
     forced-color-adjust: none;
     background-color: CanvasText !important;
   }

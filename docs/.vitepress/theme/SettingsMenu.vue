@@ -1,126 +1,93 @@
 <script setup lang="ts">
-// Settings dropdown: a compact gear-icon disclosure in the desktop navbar that
-// hosts the low-frequency reader preferences — the three tri-state pickers,
-// Site theme, Code theme and Layout — behind the gear to keep the nav row uncluttered.
-//
-// Disclosure pattern: the trigger is a real <button> with aria-expanded /
-// aria-controls, Enter/Space toggle natively, Escape closes and returns focus to
-// the trigger, and any click outside closes the panel. Focus is not trapped, so
-// the rest of the navbar stays tabbable. The panel is a plain labeled region;
-// its content (ThemePicker) carries its own group semantics and state.
+// The site Settings: the gear in the top bar and the panel it opens, built on the Filter settings panel
+// (settings-panel.css, settings-panel.ts). Three choices: Site theme, Code theme and Layout. Below 960px the panel is
+// a bottom sheet; at 767px and below the sheet also holds the language switcher as a fourth group, so the menu screen
+// holds only links.
+// Every choice applies at once and persists (ThemePicker.vue, language-state.ts).
 import { onBeforeUnmount, onMounted, ref } from "vue";
+import { ENABLED_LANGUAGES, LANGUAGE_TOGGLE_VISIBLE } from "./enabled-languages";
+import { activeLanguage, initLanguageState, LANGUAGE_LABELS, setLanguage, type TabLanguage } from "./language-state";
+import SettingsGroup from "./SettingsGroup.vue";
+import { type PanelState, useSettingsPanel } from "./settings-panel";
 import ThemePicker from "./ThemePicker.vue";
 
-const root = ref<HTMLElement | null>(null);
-const trigger = ref<HTMLButtonElement | null>(null);
-const open = ref(false);
+const rootEl = ref<HTMLElement | null>(null);
+const buttonEl = ref<HTMLButtonElement | null>(null);
+const menuEl = ref<HTMLElement | null>(null);
+const state = ref<PanelState>({ open: false, focusInside: false });
+const { phone, open, toggle, close, onMenuKeydown, onFocusOut } = useSettingsPanel({
+  state,
+  rootEl,
+  buttonEl,
+  menuEl,
+});
 
-function toggle(): void {
-  open.value = !open.value;
-}
+const LANGUAGE_OPTIONS = ENABLED_LANGUAGES.map((lang) => ({ value: lang, label: LANGUAGE_LABELS[lang] }));
+// Five languages fill two rows of the sheet's grid; fewer stay in one row.
+const wrapLanguages = LANGUAGE_OPTIONS.length === 5;
 
-function onDocumentClick(event: MouseEvent): void {
-  if (open.value && root.value && !root.value.contains(event.target as Node)) {
-    open.value = false;
-  }
-}
-
-function closeAndFocusTrigger(): void {
-  open.value = false;
-  trigger.value?.focus();
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape" && open.value) closeAndFocusTrigger();
-}
-
+// The phone bar drops the language tabs, so the sheet holds the switcher. It renders only after mount: the server knows
+// neither the viewport nor the stored language.
+const narrow = ref(false);
+let media: MediaQueryList | undefined;
+const onMedia = () => {
+  narrow.value = media?.matches ?? false;
+};
 onMounted(() => {
-  document.addEventListener("click", onDocumentClick);
+  initLanguageState();
+  media = window.matchMedia("(max-width: 767px)");
+  onMedia();
+  media.addEventListener("change", onMedia);
 });
-
-onBeforeUnmount(() => {
-  document.removeEventListener("click", onDocumentClick);
-});
+onBeforeUnmount(() => media?.removeEventListener("change", onMedia));
 </script>
 
 <template>
-  <div ref="root" class="SettingsMenu" @keydown="onKeydown">
+  <div ref="rootEl" class="SettingsMenu" @focusout="onFocusOut">
     <button
-      ref="trigger"
+      ref="buttonEl"
       type="button"
       class="settings-trigger"
       aria-label="Settings"
       title="Settings"
-      aria-haspopup="true"
+      aria-haspopup="dialog"
       :aria-expanded="open"
       aria-controls="settings-menu-panel"
       @click="toggle"
     >
       <span class="glyph glyph-gear settings-gear" aria-hidden="true" />
     </button>
-    <div
-      v-show="open"
-      id="settings-menu-panel"
-      class="settings-panel"
-      aria-label="Settings"
-    >
-      <!-- group-labels: the panel has room for a visible caption on each
-           tri-state group. -->
-      <ThemePicker group-labels />
-    </div>
+    <Teleport to="body" :disabled="!phone">
+      <div v-if="open && phone" class="filter-settings-scrim" aria-hidden="true" @click="close()" />
+      <div
+        v-show="open"
+        id="settings-menu-panel"
+        ref="menuEl"
+        class="filter-settings-menu settings-menu"
+        :class="{ 'filter-settings-sheet': phone }"
+        role="dialog"
+        tabindex="-1"
+        :aria-modal="phone ? 'true' : undefined"
+        aria-labelledby="settings-menu-title"
+        @keydown="onMenuKeydown"
+      >
+        <div class="filter-settings-head">
+          <p id="settings-menu-title" class="filter-settings-title">Settings</p>
+          <button v-if="phone" type="button" class="filter-settings-done" @click="close()">Done</button>
+        </div>
+        <div class="settings-groups">
+          <ThemePicker />
+          <SettingsGroup
+            v-if="LANGUAGE_TOGGLE_VISIBLE && narrow"
+            legend="Language"
+            name="settings-language"
+            :options="LANGUAGE_OPTIONS"
+            :value="activeLanguage"
+            :wrap="wrapLanguages"
+            @choose="setLanguage($event as TabLanguage)"
+          />
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
-
-<style scoped>
-.SettingsMenu {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.settings-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* WCAG 2.5.8 (Target Size, Minimum) on the narrow axis. */
-  width: 32px;
-  border-radius: 8px;
-  color: var(--vp-c-text-2);
-  transition: color 0.25s, background-color 0.25s;
-  /* Same rendered height as the search trigger and the version badge so the
-   * nav controls share one baseline. The pagefind plugin hard-codes
-   * `height: 40px` on `.nav-search-btn-wait` and exposes no variable, so the
-   * value is restated here. */
-  box-sizing: border-box;
-  height: 40px;
-}
-
-.settings-trigger:hover,
-.settings-trigger[aria-expanded="true"] {
-  color: var(--vp-c-text-1);
-  background-color: var(--vp-c-default-soft);
-}
-
-.settings-trigger:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
-}
-
-.settings-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 100;
-  min-width: 200px;
-  padding: 12px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 12px;
-  background-color: var(--vp-c-bg-elv);
-  box-shadow: var(--vp-shadow-3);
-}
-
-.settings-gear {
-  width: 18px;
-  height: 18px;
-}
-</style>

@@ -5,13 +5,12 @@ const ROOT = resolve(import.meta.dirname, '..');
 const THEME_DIR = resolve(ROOT, 'docs/.vitepress/theme');
 
 // Independent code-block theme: a second
-// tri-state control (Light / Default / Dark) decouples the code-block
+// tri-state control (Light / Same as site / Dark) decouples the code-block
 // colors from the site theme by switching the ALREADY-EMBEDDED Shiki
 // dual-theme CSS vars via a data attribute — no second Shiki pass.
 describe('independent code-block theme', () => {
   const cssPath = resolve(THEME_DIR, 'code-theme.css');
   const css = readFileSync(cssPath, 'utf-8');
-  const component = readFileSync(resolve(THEME_DIR, 'ThemePicker.vue'), 'utf-8');
 
   describe('rendering switch (code-theme.css)', () => {
     test('chrome colors mirror custom.css surfaces, divider and language label, not free-floating literals', () => {
@@ -45,36 +44,6 @@ describe('independent code-block theme', () => {
             cssVar(brand, brandSelector, brandVar),
           );
         }
-      }
-    });
-  });
-
-  describe('picker component', () => {
-    test('segments hold the 24px WCAG 2.5.8 minimum target size at every breakpoint', () => {
-      // The picker's segments were AA-conformant (28x24) before the
-      // doubled control landed; nav-row width must be bought from chrome
-      // (gaps, padding, margins), never by squeezing the targets below
-      // the 24px minimum. Guard both places a width is (or was) set: the
-      // scoped base rule — which the mobile nav-screen copy inherits —
-      // and any override in nav-controls.css's 768–1279px block.
-      const baseWidth = component.match(
-        /\.theme-picker-option\s*\{[^}]*?width:\s*(\d+)px/,
-      );
-      expect(baseWidth).not.toBeNull();
-      expect(Number(baseWidth![1])).toBeGreaterThanOrEqual(24);
-
-      const navControls = readFileSync(
-        resolve(THEME_DIR, 'nav-controls.css'),
-        'utf-8',
-      );
-      // Any theme-picker-option width override anywhere in the nav CSS
-      // must also respect the minimum (absent is fine — the base rule
-      // then applies).
-      const overrides = navControls.matchAll(
-        /\.theme-picker-option[^{]*\{[^}]*?width:\s*(\d+)px/g,
-      );
-      for (const m of overrides) {
-        expect(Number(m[1])).toBeGreaterThanOrEqual(24);
       }
     });
   });

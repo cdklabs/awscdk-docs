@@ -1,5 +1,6 @@
-/* The Explorer's Filter settings button and its menu (FilterSettings.vue): the button sits right of the filter box,
-   the menu is a panel under the filter row from 960px up and a modal bottom sheet below that. */
+/* The Explorer's Filter settings button and the rows of its menu (FilterSettings.vue): the button sits right of the
+   filter box. The menu is a panel under the filter row from 960px up and a modal bottom sheet below that; the panel
+   and sheet rules are shared with the site Settings in settings-panel.css. */
 
 .filter-settings {
   /* The menu is placed against the filter row, which is the positioned box. */
@@ -58,58 +59,13 @@
   background-color: var(--vp-c-brand-1);
 }
 
-.filter-settings-menu {
+/* The menu drops under the filter row, which is the positioned box. Its box, title and groups are in
+   settings-panel.css. */
+.filter-settings > .filter-settings-menu {
   position: absolute;
   top: 44px;
   left: 0;
   right: 0;
-  z-index: 30;
-  box-sizing: border-box;
-  max-height: calc(100vh - var(--vp-layout-top-height, 0px) - var(--vp-nav-height) - 64px);
-  overflow-y: auto;
-  padding: 8px;
-  border: 1px solid var(--vp-c-text-2);
-  border-radius: 12px;
-  background-color: var(--vp-sidebar-bg-color);
-  box-shadow: var(--vp-shadow-3);
-  color: var(--vp-c-text-1);
-  font-size: 14px;
-  line-height: 20px;
-  text-align: left;
-}
-
-/* The menu takes focus only from a press on a part that cannot, so its box shows no focus ring. */
-.filter-settings-menu:focus {
-  outline: none;
-}
-
-.filter-settings-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.filter-settings-title {
-  margin: 0;
-  padding: 4px 6px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.filter-settings-group {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.filter-settings-legend {
-  padding: 0 6px;
-  color: var(--explorer-sub);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .filter-settings-option {
@@ -293,8 +249,7 @@
   cursor: default;
 }
 
-.filter-settings-reset:focus-visible,
-.filter-settings-done:focus-visible {
+.filter-settings-reset:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 2px;
   border-radius: 4px;
@@ -303,18 +258,6 @@
 .filter-settings-summary {
   color: var(--explorer-sub);
   font-size: 12px;
-}
-
-.filter-settings-done {
-  min-width: 64px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--vp-c-brand-2);
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 @media (max-width: 959px) {
@@ -332,31 +275,6 @@
     content: "";
     position: absolute;
     inset: -7px;
-  }
-
-  .filter-settings-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 200;
-    background-color: rgba(0, 7, 22, 0.5);
-  }
-
-  .filter-settings-menu.filter-settings-sheet {
-    position: fixed;
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 201;
-    max-height: 88vh;
-    overflow-y: auto;
-    padding: 8px 12px 16px;
-    border-width: 1px 0 0;
-    border-radius: 16px 16px 0 0;
-  }
-
-  .filter-settings-sheet .filter-settings-title {
-    font-size: 16px;
   }
 
   .filter-settings-sheet .filter-settings-option {
