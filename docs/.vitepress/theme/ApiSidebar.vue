@@ -423,7 +423,7 @@ function scrollActiveIntoView(container: HTMLElement): boolean {
 // In-sidebar symbol filter: the sidebar's filter input publishes its query into shared state; a non-blank query
 // shows the showing list view's ranked matches (`rankedListView` for Services, Framework and Packages, the Related
 // view's own rows for Related). The user's own `expanded` set is never touched, so clearing the query restores the
-// pre-filter list.
+// pre-filter expansion state.
 const filterTerms = computed(() => splitTerms(sidebarFilterQuery.value));
 const filtering = computed(() => filterTerms.value.length > 0);
 // Groups the reader folded or opened during the current filter session. Kept apart from

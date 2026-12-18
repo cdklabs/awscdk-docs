@@ -261,7 +261,7 @@ floating listbox:
   fold choices live only for the active filter (a separate `filterCollapsed` set in the sidebar root,
   emptied when the filter ends or the navigation style switches) and are never
   saved. The user's own expansion state is never written, so clearing the input
-  restores the exact pre-filter sidebar.
+  restores the exact pre-filter expansion state.
 - New query terms scroll the sidebar to the top, so the first matches show
   below the pinned headings rather than wherever the tree's scroll (the current
   page, in the drawer) lands once cut down to the first rows drawn. Clearing
