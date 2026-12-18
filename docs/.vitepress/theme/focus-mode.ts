@@ -12,7 +12,7 @@ import {
   setExplorerTransient,
   setExplorerView,
   type ExplorerView,
-} from './explorer-preview';
+} from './explorer';
 
 /** Whether focus mode is on. SSR-safe default (off). */
 export const focusMode = ref(false);

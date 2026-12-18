@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE } from './fixture.js';
+import { QUEUE_PAGE, showEveryRow } from './fixture.js';
 
 // Submodule Overview links in the API sidebar: every service
 // section leads with an `Overview` entry linking straight to that
@@ -7,6 +7,8 @@ import { QUEUE_PAGE } from './fixture.js';
 // sidebar instead of a multi-hop walk through /api/. These specs prove the
 // interactive contract on the BUILT, hydrated site.
 test.describe('sidebar submodule Overview link', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   async function waitForSidebar(page: Page) {
     await expect(page.locator('.api-sidebar-nav')).toBeVisible();
   }

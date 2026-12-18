@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { TOPIC_PAGE } from './fixture.js';
+import { TOPIC_PAGE, showEveryRow } from './fixture.js';
 
-// The sidebar header block — symbol filter, jump-to-current, favorites —
+// The sidebar header block — the symbol filter, with the rail's Locate current page beside it —
 // must stay reachable no matter how far the API tree is scrolled. All of it
 // lives in ONE scroll container (`aside.VPSidebar` is the scroller;
 // `nav.nav` inside it adds no overflow), so without the sticky rule the
@@ -13,6 +13,8 @@ import { TOPIC_PAGE } from './fixture.js';
 // the sidebar's padding or the nav height ever changed, and it would also
 // pass on a block that had merely been repositioned rather than pinned.
 test.describe('sidebar header stays put while the tree scrolls', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   // Returns the filter's y at the top of the sidebar's scroll range and at
   // the bottom, plus how far it actually scrolled. The scroll distance is
   // returned so the test can prove the scroll HAPPENED — without that guard
@@ -88,7 +90,7 @@ test.describe('sidebar header stays put while the tree scrolls', () => {
     expect(geometry.boxTop - geometry.navbarBottom).toBeGreaterThanOrEqual(6);
   });
 
-  test('the desktop rail keeps the filter, jump-to-current and favorites in view', async ({
+  test('the desktop sidebar keeps the filter and Locate current page in view', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -101,10 +103,9 @@ test.describe('sidebar header stays put while the tree scrolls', () => {
     expect(bottom.scrollTop).toBeGreaterThan(500);
     // …and the filter did not move while it happened.
     expect(Math.abs(bottom.filterY - top.filterY)).toBeLessThanOrEqual(1);
-    // All three controls stay on screen, not just the filter: the issue is
-    // about reaching a favorite or the jump control as much as searching.
+    // Locate current page in the rail stays on screen too, not just the filter.
     await expect(page.locator('.nav-filter-input')).toBeInViewport();
-    await expect(page.locator('button.sidebar-jump-current')).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Locate current page' })).toBeInViewport();
   });
 
   test('the mobile drawer keeps it in view too', async ({ page }) => {

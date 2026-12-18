@@ -68,69 +68,6 @@ test.describe('sidebar locate-current-page control', () => {
     });
   }
 
-  test('renders in the sidebar directly under the filter box', async ({ page }) => {
-    await page.goto(QUEUE_PAGE);
-    await waitForSidebar(page);
-    // The deep-link reveal smooth-scrolls the sidebar, so wait for it to stop
-    // before measuring: separate boundingBox() round-trips taken mid-scroll
-    // read different scroll offsets and the comparison becomes meaningless.
-    await waitForRevealToSettle(page);
-
-    await expect(jumpButton(page)).toBeVisible();
-    expect(await glyphIcon(jumpButton(page).locator('.glyph'))).toBe('locate');
-
-    // Measure at the top of the sidebar's scroll range. The header block
-    // (filter, this button, favorites) is sticky, so it stays
-    // pinned while the tree scrolls under it — and the deep-link reveal above
-    // leaves the sidebar deep in the tree. Comparing a pinned element against
-    // a scrolled-away tree in VIEWPORT coordinates would say the button is
-    // below the tree, which is a fact about the scroll offset rather than
-    // about where the control is placed. At scroll 0 the two coordinate
-    // systems agree, so this still asserts real rendered geometry.
-    await page.evaluate(() => {
-      document.querySelector('aside.VPSidebar')!.scrollTop = 0;
-    });
-    await page.waitForTimeout(100);
-
-    // One evaluate, so all three rects come from the same layout instant.
-    const layout = await page.evaluate(() => {
-      const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
-      return {
-        filterBottom: rect('.nav-filter-box').bottom,
-        buttonTop: rect('button.sidebar-jump-current').top,
-        treeTop: rect('.api-sidebar-nav').top,
-      };
-    });
-
-    // Placed under the search/filter box: inside the sidebar, below the
-    // filter input's box and above the API tree.
-    expect(layout.buttonTop).toBeGreaterThanOrEqual(layout.filterBottom - 1);
-    expect(layout.buttonTop).toBeLessThanOrEqual(layout.treeTop + 1);
-  });
-
-  test('the control carries a 24px hit area that fits the 24px status row', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(QUEUE_PAGE);
-    await waitForSidebar(page);
-
-    // The button's own box is the target a pointer has to hit; the row it
-    // occupies is what the header's height is built from. The row is reserved
-    // at 24px, so the button's footprint must not exceed it.
-    const measured = await page.evaluate(() => {
-      const el = document.querySelector('button.sidebar-jump-current') as HTMLElement;
-      const box = el.getBoundingClientRect();
-      const style = getComputedStyle(el);
-      const margin = parseFloat(style.marginTop) + parseFloat(style.marginBottom);
-      const row = document.querySelector('.nav-filter-status')!.getBoundingClientRect().height;
-      return { width: box.width, height: box.height, footprint: box.height + margin, row };
-    });
-
-    expect(measured.height).toBeGreaterThanOrEqual(24);
-    expect(measured.width).toBeGreaterThanOrEqual(24);
-    expect(measured.footprint).toBeLessThanOrEqual(measured.row);
-    expect(measured.row).toBe(24);
-  });
-
   test('jump un-occludes an entry parked behind the pinned header', async ({ page }) => {
     // The pinned block paints over the top of the scroller, so an
     // entry can be inside the container's box and still invisible. That state
@@ -212,7 +149,7 @@ test.describe('sidebar locate-current-page control', () => {
     // LAST movement as the settle time.
     const settleMs = await page.evaluate(async () => {
       const container = document.querySelector('aside.VPSidebar')!;
-      (document.querySelector('button.sidebar-jump-current') as HTMLElement).click();
+      (document.querySelector('button.explorer-rail-locate') as HTMLElement).click();
       const t0 = performance.now();
       let lastChange = t0;
       let lastTop = container.scrollTop;

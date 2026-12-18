@@ -1,11 +1,11 @@
 /* The top bar, the sidebar and the Explorer rail follow the page when something pushes it right, such as a browser
  * extension that styles <html> or <body> to make room for a side panel. They are fixed boxes, which the browser places
  * against the window, so they would stay under the panel. `.Layout` contains all three: the top bar and sidebar as
- * children, and the rail inside the sidebar, whose transform explorer-preview.css drops from 960px so the rail stays
+ * children, and the rail inside the sidebar, whose transform explorer.css drops from 960px so the rail stays
  * fixed to the window. So `.Layout`'s left edge moves with the push; with no push it is at x=0 and nothing changes.
  * Each selector repeats its class after `.Layout` (0,3,0), so it outweighs VitePress's scoped rules (0,2,0) whatever
- * the load order. Below 960px the sidebar and the rail are a drawer; they follow the page too, and below 600px with
- * the Explorer preview on the drawer runs from the page's left edge to the window's right edge.
+ * the load order. Below 960px the sidebar and the rail are a drawer; they follow the page too, and below 600px the
+ * drawer runs from the page's left edge to the window's right edge.
  * Browsers without anchor positioning keep the window-based layout. Recorded in
  * docs/adr/2026-12-07-fixed-layout-follows-page-offset.md and docs/adr/2026-12-11-drawer-follows-page-offset.md. */
 @supports (left: anchor(left)) {
@@ -32,7 +32,7 @@
   }
 
   /* The drawer starts at the page's left edge. Its rail takes the anchor only in the open drawer, where
-     explorer-preview.css drops the drawer's transform: the closed drawer keeps its slide-out transform and is the
+     explorer.css drops the drawer's transform: the closed drawer keeps its slide-out transform and is the
      rail's containing block, so the rail keeps `left: 0` inside it and slides out with it. While the open drawer
      still slides in, it is transformed and the anchor cannot apply, so the rail falls back to `0px`, the drawer's
      left edge. */
@@ -49,7 +49,7 @@
 
     /* The drawer ends at least 64px from the window's right edge, so under a push it stays in the window and keeps
        the backdrop strip beside it; with no push its width is VitePress's `100vw - 64px` under the same cap (320px,
-       or 368px with the rail). Below 600px the preview-on rule below runs it to the right edge instead. */
+       or 368px with the rail). Below 600px the rule below runs it to the right edge instead. */
     .Layout .VPSidebar.VPSidebar {
       right: 64px;
       width: auto;
@@ -62,12 +62,11 @@
     }
   }
 
-  /* Below 600px with the Explorer preview on, explorer-preview.css makes the drawer 100vw wide. Here it runs from
-     the page's left edge to the window's right edge instead, so under a push the list stays inside the window.
-     With the preview off the drawer keeps the 64px gap above. */
+  /* Below 600px explorer.css makes the drawer 100vw wide. Here it runs from the page's left edge to the window's
+     right edge instead, so under a push the list stays inside the window. */
   @media (max-width: 599px) {
-    html[data-explorer-preview="on"] .Layout .VPSidebar.VPSidebar,
-    html[data-explorer-preview="on"] .Layout .VPSidebar.VPSidebar:has(.ExplorerRail) {
+    html:root .Layout .VPSidebar.VPSidebar,
+    html:root .Layout .VPSidebar.VPSidebar:has(.ExplorerRail) {
       right: 0;
       width: auto;
       max-width: none;

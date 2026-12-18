@@ -66,7 +66,7 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
     });
   }
 
-  // The Explorer's Framework view renders only with the preview on and that view stored, so the page scans above
+  // The Explorer's Framework view renders only with that view stored, so the page scans above
   // never measure its fold rows, kind groups or the `Try again` of a failed library chunk; the retry exists only
   // once a chunk fails, and a fold row's retry only while filtering. Scan the view with Core open and with the
   // `constructs` chunk refused, then filtering with the `triggers` chunk refused, on desktop and at a phone width
@@ -75,7 +75,6 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
     test(`the Framework view meets the 24px floor at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.addInitScript(() => {
-        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
         window.localStorage.setItem('cdk-docs-explorer-view', 'framework');
       });
       await page.route(/\/api-sidebar\/chunks\/(constructs|aws-cdk-lib\.triggers)\./, (route) => route.abort());
@@ -122,14 +121,13 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
     });
   }
 
-  // The Filter settings button, its menu, the status line's hidden-matches button and the end line exist only with
-  // the preview on and, for the last two, while filtering. Scan with the menu open, then with `queue` (the status
+  // The Filter settings menu, the status line's hidden-matches button and the end line exist only while the menu is
+  // open or a query is active. Scan with the menu open, then with `queue` (the status
   // line with hidden matches) and `construct` (the end line), on desktop and at a phone width.
   for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 760 }]) {
     test(`the Filter settings and the filter results meet the 24px floor at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.addInitScript(() => {
-        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
         window.localStorage.setItem('cdk-docs-explorer-view', 'services');
       });
       await page.goto(TOPIC_PAGE);
@@ -189,13 +187,13 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
   }
 
   // The mobile hamburger menu exists only while it is open below 768px, so the page scans above never measure its
-  // language, theme and navigation rows. Open it at a phone width, then scan only the menu.
+  // language and theme rows. Open it at a phone width, then scan only the menu.
   test('the open mobile menu meets the 24px floor at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(TOPIC_PAGE);
     await expect(page.locator('.VPNav')).toBeVisible();
     await page.locator('.VPNavBarHamburger').click();
-    await expect(page.locator('.VPNavScreen .NavStylePicker')).toBeVisible();
+    await expect(page.locator('.VPNavScreen .ThemePicker')).toBeVisible();
     // The menu fades in; scan it once the transition has finished, not at partial opacity.
     await expect.poll(() => page.locator('.VPNavScreen').evaluate((el) => el.getAnimations({ subtree: true }).length === 0 && getComputedStyle(el).opacity === '1')).toBe(true);
 
@@ -240,13 +238,12 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
     });
   }
 
-  // The Favorites view's row and heading buttons exist only with the Explorer
-  // preview on and favorites stored, so the page scans above never measure
+  // The Favorites view's row and heading buttons exist only with that view and
+  // favorites stored, so the page scans above never measure
   // them. Its menu exists only while open.
   for (const width of [1280, 375]) {
     test(`the Favorites view meets the 24px floor at ${width}px`, async ({ page }) => {
       await page.addInitScript(() => {
-        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
         window.localStorage.setItem('cdk-docs-explorer-view', 'favorites');
         window.localStorage.setItem(
           'cdk-docs:favourites',
@@ -334,20 +331,31 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
   // The sidebar filter's hint button exists only while a query is active and the symbol index has loaded, so the
   // scans above (empty filter) never evaluate it.
   test('the filter hint button meets target size and contrast while a query is active', async ({ page }) => {
+    // The hint needs the symbol index, so holding its fetch shows the header with a query active and no hint yet.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/symbols\.[^/]+$/, async (route) => {
+      await held;
+      await route.continue();
+    });
     await page.goto(TOPIC_PAGE);
     await expect(page.locator('.VPNav')).toBeVisible();
     await expect(page.locator('.api-sidebar .api-sidebar-nav')).toBeVisible();
 
     const headerHeight = () =>
       page.evaluate(() => document.querySelector('.VPSidebar .sidebar-header')!.getBoundingClientRect().height);
-    const emptyHeight = await headerHeight();
 
     await page.getByRole('textbox', { name: 'Filter navigation in the sidebar' }).fill('Queue');
+    // The filter's result line is a row of its own, shown whenever a query is active.
+    await expect(page.locator('.filter-status-line')).toContainText(/\d+ match/);
+    await expect(page.locator('.nav-filter-hint').getByRole('button')).toHaveCount(0);
+    const withoutHint = await headerHeight();
+    release();
     await expect(page.locator('.nav-filter-hint').getByRole('button')).toBeVisible();
 
     // The status row is reserved at 24px, so showing the hint must not grow the pinned header (a taller header
     // would cover the tree targets under it).
-    expect(await headerHeight()).toBe(emptyHeight);
+    expect(await headerHeight()).toBe(withoutHint);
 
     // Scoped to the hint. With a query active the tree pins group headings under the header, and a tree link scrolled
     // under them is reported as obscured. The height check above shows the hint does not cause that.
@@ -383,7 +391,6 @@ test.describe('target size (WCAG 2.5.8) @a11y', () => {
 
     test('the tools line and Reorder mode meet the 24px floor here too', async ({ page }) => {
       await page.addInitScript(() => {
-        window.localStorage.setItem('cdk-docs-explorer-preview', 'on');
         window.localStorage.setItem('cdk-docs-explorer-view', 'favorites');
         window.localStorage.setItem(
           'cdk-docs:favourites',

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): the tree, its two groupings and the `Navigation` picker are removed, and a stored package grouping moves the reader to the Explorer's Packages view. The skeleton's package-module data (`packageModules`) stays, since the filter reads it.
 
 ## Context
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
+import { QUEUE_PAGE, TOPIC_PAGE, showEveryRow } from './fixture.js';
 
 // Sidebar module hierarchy with client-side routing. The lazy API sidebar
 // already renders the Service -> Resource -> Kind tree; these specs prove
@@ -7,6 +7,8 @@ import { QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
 // sidebar links, active-entry highlighting with ancestor auto-expand, and
 // sidebar scroll preservation across navigation / back / reload.
 test.describe('sidebar hierarchy and scroll preservation', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   // Budget for the polls waiting on a position the COMPONENT restores, which
   // race the whole suite for one static server. Matches search.spec.ts and
   // type-tooltips.spec.ts, and stays inside the 30s per-test timeout.
@@ -76,20 +78,21 @@ test.describe('sidebar hierarchy and scroll preservation', () => {
       (window as any).__e2eNoReload = true;
     });
 
-    // Walk the hierarchy to the SQS Queue leaf: section -> resource ->
+    // Walk the hierarchy to the SQS Queue leaf: service -> resource fold ->
     // leaf link (construct types sit flat inside their resource). Each step
     // is scoped to the parent's subtree (the SNS branch
-    // is auto-expanded and an unscoped locator would hit it instead).
+    // is auto-expanded and an unscoped locator would hit it instead). A row's
+    // accessible name is its name followed by its count.
     const sqs = page
       .locator('.api-sidebar li.api-sidebar-item')
-      .filter({ has: page.getByRole('button', { name: 'SQS', exact: true }) })
+      .filter({ has: page.getByRole('button', { name: /^SQS,/ }) })
       .first();
-    await sqs.getByRole('button', { name: 'SQS', exact: true }).first().click();
+    await sqs.getByRole('button', { name: /^SQS,/ }).first().click();
     const queue = sqs
       .locator('li.api-sidebar-item')
-      .filter({ has: page.getByRole('button', { name: 'Queue', exact: true }) })
+      .filter({ has: page.getByRole('button', { name: /^Queue,/ }) })
       .first();
-    await queue.getByRole('button', { name: 'Queue', exact: true }).first().click();
+    await queue.getByRole('button', { name: /^Queue,/ }).first().click();
     await queue
       .locator('a.api-sidebar-link')
       // Filter on the NAME, not the link's whole text: an L2 construct's
@@ -188,7 +191,7 @@ test.describe('sidebar hierarchy and scroll preservation', () => {
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const raw = window.sessionStorage.getItem('cdk-docs-sidebar-scroll');
+          const raw = window.sessionStorage.getItem('cdk-docs-sidebar-scroll:services');
           const entries: [string, number][] = raw ? JSON.parse(raw) : [];
           return entries.find(([path]) => path.endsWith('aws_sqs.Queue'))?.[1];
         }),

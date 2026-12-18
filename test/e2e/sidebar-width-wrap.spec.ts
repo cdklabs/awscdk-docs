@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { TOPIC_PAGE } from './fixture.js';
+import { TOPIC_PAGE, showEveryRow } from './fixture.js';
 
 // Sidebar width + long-name wrapping. The Jest test only string-matches
 // api-sidebar.css; these assertions run against the BUILT, hydrated site,
@@ -7,29 +7,11 @@ import { TOPIC_PAGE } from './fixture.js';
 // load-order change that silently re-enables nowrap/ellipsis clipping even
 // though the CSS text still contains the wrapping rules.
 test.describe('sidebar width and name wrapping', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   async function waitForSidebar(page: Page) {
     await expect(page.locator('.api-sidebar-nav')).toBeVisible();
   }
-
-  test('desktop sidebar column is widened to 320px', async ({ page }) => {
-    await page.goto(TOPIC_PAGE);
-    await waitForSidebar(page);
-
-    // The override must actually win the cascade over VitePress's 272px
-    // default at desktop widths (Desktop Chrome project is 1280px wide).
-    const varValue = await page.evaluate(() =>
-      getComputedStyle(document.documentElement)
-        .getPropertyValue('--vp-sidebar-width')
-        .trim(),
-    );
-    expect(varValue).toBe('320px');
-
-    // And the rendered sidebar element derives its width from it.
-    const sidebar = page.locator('aside.VPSidebar');
-    await expect(sidebar).toBeVisible();
-    const box = await sidebar.boundingBox();
-    expect(box!.width).toBe(320);
-  });
 
   test('below 960px the mobile drawer keeps the VitePress default', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 900 });

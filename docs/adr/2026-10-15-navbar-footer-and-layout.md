@@ -129,7 +129,7 @@ offers and are repositioned with flex `order` in `nav-controls.css`.
 `nav-bar-content-after` renders `[LanguageToggle, VersionBadge, SettingsMenu]`;
 `nav-screen-content-after` (the mobile hamburger menu) renders
 `[LanguageToggle, ThemePicker, NavStylePicker, ExplorerPreviewPicker]`. The navigation style row is
-specified in [sidebar navigation styles](./2026-10-23-sidebar-navigation-styles.md).
+specified in [sidebar navigation styles](./2026-10-23-sidebar-navigation-styles.md). *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `nav-screen-content-after` renders `[LanguageToggle, ThemePicker]`; the navigation style and Explorer preview rows are gone.*
 
 - **Language tabs lead** (`.language-toggle { order: -2 }`), taking the slot
   the search box used to occupy and the leading gap the search's `padding-left`
@@ -246,7 +246,7 @@ disambiguated the rows side by side) is hidden.
 
 The mobile hamburger nav screen mounts `ThemePicker` directly, unlabeled and
 side by side — it has full width and no hover affordance, so burying it a second
-tap deep would make it worse. For the same reason it mounts `NavStylePicker`
+tap deep would make it worse. *Superseded for the navigation row — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): the phone menu has no `NavStylePicker`.* For the same reason it mounts `NavStylePicker`
 directly as the row after it, keeping its visible `Navigation` caption, because
 its text segments alone do not name what they group.
 
@@ -272,7 +272,7 @@ All non-sidebar pages are brought onto VitePress's full-width `has-sidebar`
 geometry by mirroring its values under `:not(.has-sidebar)` in `nav-controls.css`,
 including the 1440px centered tier (without which the inset diverges again above
 1440px). Full width — not the reverse — because the title text then aligns with
-the 320px sidebar rail directly beneath it on the generated pages. No
+the 320px sidebar rail directly beneath it on the generated pages (*superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): the title lane and the sidebar are 368px from 960px on every page*). No
 `!important` is needed: `.VPNavBar:not(.has-sidebar) .content` at (0,3,0) beats
 the stock scoped `.content` at (0,2,0) but loses to
 `.VPNavBar.has-sidebar .content` at (0,4,0), so reference pages keep their stock
@@ -286,7 +286,7 @@ These geometry rules are **not** gated on the tabs' presence — they are page
 geometry, not control arrangement, so a single-language build also gets one
 shape on every page. The CSS says so in a comment; do not "harmonize" the gating
 and reinstate the jump. (The 320px sidebar width this mirrors is set in
-[sidebar navigation](./2026-10-15-sidebar-navigation.md).)
+[sidebar navigation](./2026-10-15-sidebar-navigation.md); *superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): 368px from 960px*.)
 
 The home page's scroll-0 chrome (transparent bar, no divider, hero bleeding
 under it) is a hero treatment, not a control position, and is untouched.
@@ -414,7 +414,7 @@ column and 784px prose caps from 960px, not only in this tier, so its prose is
 no longer 720px at the 1440px tier; see
 [shared page frame](./2026-12-08-shared-page-frame.md).*
 
-The sidebar keeps `--vp-sidebar-width` (320px) and the outline its 256px. Every
+The sidebar keeps `--vp-sidebar-width` (320px) and the outline its 256px. *Superseded for the sidebar — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): `--vp-sidebar-width` is 368px from 960px, and past 1920px the sidebar stays at the window's left edge with the page centered in the space to its right.* Every
 rule that centers on the layout width — the stock `VPContent`, `VPSidebar`,
 `VPNavBar` and `VPLocalNav` 1440px tiers, the nav mirror above and the footer
 offset — reads `var(--vp-layout-max-width)`, so raising the variable **is**
@@ -456,7 +456,8 @@ installed sources.
 
 `test/e2e/wide-layout.spec.ts` measures the result at 960, 1280, 1440, 1920 and
 2560px: the column grows from 688px to 992px, prose stays at or under 784px,
-member-row remarks are uncapped, the content, nav and footer start on one lane,
+member-row remarks are uncapped, the content, nav and footer start on one lane
+(*superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): past 1920px the content and footer start at the sidebar's right edge, not on the nav bar's lane*),
 below 1920px every width on the sidebar pages is the stock one, `/versions`
 content and footer sit within 2px of the sidebar pages' lane from 1280px with no
 scroll inside the versions table or on the document, and at 960px `/versions`

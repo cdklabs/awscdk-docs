@@ -3,11 +3,12 @@ import { TOPIC_PAGE } from './fixture.js';
 
 // The 1920px layout tier (wide-layout.css). The browser checks measure the tier: that the content
 // column really grows on a large monitor, that prose is capped near its 1440px line length,
-// that the stock tiers below 1920px are untouched, that the nav bar and the footer sit on the same lane, and that a
-// page without a sidebar has the page frame's widths at every desktop width.
+// that the stock tiers below 1920px are untouched, that the nav bar and the footer sit on the same lane up to 1920px
+// while past it the content and footer start at the sidebar's edge, and that a page without a sidebar has the page
+// frame's widths at every desktop width.
 const VERSIONS_PAGE = '/versions.html';
 const WIDE = [1920, 2560] as const;
-const SIDEBAR_WIDTH = 320;
+const SIDEBAR_WIDTH = 368;
 // Every page wraps its content in one `[data-pagefind-body]` div, so this is
 // the running prose of the page: a paragraph that is not inside a member row.
 const PROSE = '.vp-doc > [data-pagefind-body] > p';
@@ -66,20 +67,23 @@ test.describe('wide-screen layout tier', () => {
         .evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--vp-sidebar-width')));
       expect(sidebarWidth).toBe(SIDEBAR_WIDTH);
       expect(await widthOf(page, '.VPDoc .aside')).toBe(256);
-      // The content and the nav bar start on the same lane, and the footer
-      // offset follows the content (its 24px is the footer's own padding).
+      // Up to the tier's 1920px maximum the content and the nav bar start on the same lane. Past it the Explorer's
+      // sidebar stays at the window's left edge and the page is centered in the space to its right (explorer.css),
+      // so the content lane starts at the sidebar. The footer offset follows the content (its 24px is the footer's
+      // own padding).
       const content = await innerLane(page, '.VPContent');
       const nav = await innerLane(page, '.VPNavBar .content');
-      expect(Math.abs(content.left - nav.left), `content vs nav lane at ${width}px`).toBeLessThanOrEqual(1);
+      const lane = width > 1920 ? SIDEBAR_WIDTH : nav.left;
+      expect(Math.abs(content.left - lane), `content lane at ${width}px`).toBeLessThanOrEqual(1);
       const footer = await innerLane(page, '.site-footer');
       expect(Math.abs(footer.left - (content.left + 24)), `footer vs content at ${width}px`).toBeLessThanOrEqual(1);
       // The layout itself is the new width, so the lane is not the 1440px one.
-      expect(content.right - content.left + SIDEBAR_WIDTH).toBe(Math.min(width, 1920));
+      expect(content.right - content.left + SIDEBAR_WIDTH).toBe(width);
     });
   }
 
   for (const [width, column] of [
-    [1280, 576],
+    [1280, 528],
     [1440, 688],
   ] as const) {
     test(`below the tier every width is the stock one at ${width}px`, async ({ page }) => {

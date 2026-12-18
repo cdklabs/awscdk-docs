@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-// The default theme's local nav bar, with the drawer's button reading "Explorer" with a compass on an API page while
-// the Explorer preview is on: there the drawer holds the Explorer's rail and list. Swapped in for VPLocalNav by the
+// The default theme's local nav bar, with the drawer's button reading "Explorer" with a compass on an API page:
+// there the drawer holds the Explorer's rail and list. Swapped in for VPLocalNav by the
 // alias in config.mts; the rest of the markup and the styling are the default theme's own (VitePress 1.6), so a
 // VitePress upgrade that changes VPLocalNav.vue needs the same change here.
 import { useWindowScroll } from '@vueuse/core'
@@ -11,7 +11,6 @@ import { getHeaders } from 'vitepress/dist/client/theme-default/composables/outl
 import { useSidebar } from 'vitepress/dist/client/theme-default/composables/sidebar.js'
 import VPLocalNavOutlineDropdown from 'vitepress/dist/client/theme-default/components/VPLocalNavOutlineDropdown.vue'
 import { API_ROOT } from '../../../src/site-routes'
-import { explorerPreview } from './explorer-preview'
 
 defineProps<{
   open: boolean
@@ -31,9 +30,7 @@ const navHeight = ref(0)
 const mounted = ref(false)
 
 // After mount, as every Explorer control: the server render and the first client render agree on "Menu".
-const explorer = computed(
-  () => mounted.value && explorerPreview.value === 'on' && route.path.includes(API_ROOT)
-)
+const explorer = computed(() => mounted.value && route.path.includes(API_ROOT))
 
 onMounted(() => {
   mounted.value = true

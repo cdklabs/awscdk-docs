@@ -1,35 +1,25 @@
 <!--
-  "Favorites" quick-access section rendered at the top of the sidebar via the
+  The Explorer's Favorites view, rendered at the top of the sidebar via the
   default theme's `sidebar-nav-before` layout slot. Populated in onMounted to
   avoid hydration mismatches on a statically generated site.
 
-  Collapsible and collapsed by default: the section sits above the primary
-  FRAMEWORK/SERVICES tree, so an always-open list would push the tree down. The
-  header is a real disclosure button with the same aria contract and caret as the
-  nav tree's own groups; the count stays visible while collapsed for
-  discoverability.
-
-  With the Explorer preview on, the section moves out of the sidebar tree and becomes
-  the Favorites view: a grouped list, one group per AWS service category, which
-  the reader can regroup, rename and fold. Each row names its page's service, so
-  two favorites with the same name tell apart. Removals and group deletions are
-  undoable from a toast. The preview-off sidebar keeps the flat list and its own
-  stored collapsed state.
+  A grouped list, one group per AWS service category, which the reader can
+  regroup, rename and fold. Each row names its page's service, so two favorites
+  with the same name tell apart. Removals and group deletions are undoable from
+  a toast.
 -->
 <script setup lang="ts">
 import { useData, useRoute, withBase } from "vitepress";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { API_ROOT } from "../../../src/site-routes";
 import { apiSidebarAsset, loadApiSidebar, type ApiSidebarNode } from "./api-sidebar";
-import { explorerCollapsed, explorerPreview, explorerView } from "./explorer-preview";
+import { explorerCollapsed, explorerView } from "./explorer";
 import {
   favoritesStore,
   GROUP_NAME_MAX_LENGTH,
   pageId,
-  readCollapsed,
   serviceNameFor,
   UNGROUPED,
-  writeCollapsed,
   type FavoriteEntry,
   type FavoriteGroup,
   type FavoritesUndo,
@@ -71,12 +61,7 @@ const { theme } = useData();
 
 const entries = ref<readonly FavoriteEntry[]>([]);
 const groups = ref<FavoriteGroup[]>([]);
-// Collapsed until storage says otherwise, and read in onMounted with the
-// entries: reading it during setup would run on the server too, where
-// there is no localStorage, and a first paint that disagreed with the
-// stored choice would flicker.
-const collapsed = ref(true);
-// Gated on mount, like the entries, so a stored preview choice never disagrees with the server render.
+// Gated on mount, like the entries, so a stored view never disagrees with the server render.
 const mounted = ref(false);
 const openMenu = ref<OpenMenu | null>(null);
 /** Whether the open menu panel had to flip above its button for want of room below. */
@@ -123,14 +108,8 @@ const services = ref<Record<string, string>>({});
 /** A touch screen has no keys to press, so the Undo shortcut is not offered there. */
 const touchOnly = ref(false);
 
-const viewMode = computed(
-  () => mounted.value && explorerPreview.value === "on" && route.path.includes(API_ROOT),
-);
-const viewShown = computed(() => viewMode.value && explorerView.value === "favorites");
-const visible = computed(() =>
-  viewMode.value
-    ? viewShown.value
-    : route.path.includes(API_ROOT) && entries.value.length > 0,
+const viewShown = computed(
+  () => mounted.value && route.path.includes(API_ROOT) && explorerView.value === "favorites",
 );
 /** The Undo shortcut is shown only where there are keys to press it on. */
 const shortcutShown = computed(() => !touchOnly.value);
@@ -227,9 +206,6 @@ function refresh(): void {
 onMounted(() => {
   mounted.value = true;
   refresh();
-  collapsed.value = readCollapsed(
-    typeof localStorage === "undefined" ? undefined : localStorage,
-  );
   unsubscribe = favoritesStore().subscribe(refresh);
   loadServices();
   touchOnly.value = noHover?.matches ?? false;
@@ -331,18 +307,6 @@ function rowName(entry: FavoriteEntry): string {
 
 function linkFor(entry: FavoriteEntry): string {
   return pageHref(entry.path);
-}
-
-function unstar(entry: FavoriteEntry): void {
-  favoritesStore().remove(entry.path);
-}
-
-function toggle(): void {
-  collapsed.value = !collapsed.value;
-  writeCollapsed(
-    collapsed.value,
-    typeof localStorage === "undefined" ? undefined : localStorage,
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1746,455 +1710,419 @@ function cssEscape(value: string): string {
 
 <template>
   <nav
-    v-if="visible"
-    class="favorites-section"
-    :class="{ 'favorites-grouped': viewShown, 'favorites-drag-live': drag !== null }"
+    v-if="viewShown"
+    class="favorites-section favorites-grouped"
+    :class="{ 'favorites-drag-live': drag !== null }"
     aria-label="Favorites"
     @keydown="onViewKey($event)"
     @keyup.esc="keepEscape($event)"
     @focusin="onViewFocusIn($event)"
     @focusout="onViewFocusOut($event)"
   >
-    <template v-if="viewShown">
-      <div class="favorites-view-head">
-        <h2 class="favorites-static-heading">
-          <span class="glyph glyph-star favorites-static-star" aria-hidden="true"></span>Favorites ({{ entries.length }})
-        </h2>
-        <!-- One button, wherever the line puts it: two would give the view two
-             controls with one name. -->
-        <button
-          v-if="entries.length > 0 && !reordering"
-          type="button"
-          class="favorites-new-group"
-          @click="startCreate()"
-        >
-          <span class="glyph glyph-plus favorites-plus" aria-hidden="true" />New group
-        </button>
-        <button
-          v-if="entries.length > 0 && !reordering"
-          type="button"
-          class="favorites-reorder"
-          @click="startReorder()"
-        >
-          <span class="glyph glyph-reorder favorites-reorder-icon" aria-hidden="true" />
-          Reorder
-        </button>
+    <div class="favorites-view-head">
+      <h2 class="favorites-static-heading">
+        <span class="glyph glyph-star favorites-static-star" aria-hidden="true"></span>Favorites ({{ entries.length }})
+      </h2>
+      <!-- One button, wherever the line puts it: two would give the view two
+           controls with one name. -->
+      <button
+        v-if="entries.length > 0 && !reordering"
+        type="button"
+        class="favorites-new-group"
+        @click="startCreate()"
+      >
+        <span class="glyph glyph-plus favorites-plus" aria-hidden="true" />New group
+      </button>
+      <button
+        v-if="entries.length > 0 && !reordering"
+        type="button"
+        class="favorites-reorder"
+        @click="startReorder()"
+      >
+        <span class="glyph glyph-reorder favorites-reorder-icon" aria-hidden="true" />
+        Reorder
+      </button>
+    </div>
+    <div
+      v-if="reordering"
+      class="favorites-reorder-bar"
+      role="group"
+      aria-label="Reorder favorites"
+    >
+      <span class="favorites-reorder-text">
+        <span class="favorites-reorder-title">Reorder</span>
+        <span class="favorites-reorder-hint">Drag a row, or use ↑ ↓</span>
+      </span>
+      <button type="button" class="favorites-reorder-done" @click="endReorder()">Done</button>
+    </div>
+    <p v-if="entries.length === 0" class="favorites-empty" tabindex="-1">
+      <strong>No favorites yet.</strong><br />
+      Select Add to favorites (☆) on an API page to add it. Favorites sort into groups,
+      such as Storage or Compute, and stay in this browser.
+    </p>
+    <template v-else>
+      <div v-if="nameField && nameField.mode === 'create'" class="favorites-name-field">
+        <input
+          class="favorites-name-input"
+          type="text"
+          aria-label="New group name"
+          placeholder="Group name"
+          :maxlength="GROUP_NAME_MAX_LENGTH"
+          :value="nameField.value"
+          @input="nameField.value = ($event.target as HTMLInputElement).value"
+          :aria-invalid="nameField.error ? 'true' : undefined"
+          :aria-describedby="nameField.error ? 'favorites-name-error' : undefined"
+          @keydown.enter.prevent="submitName"
+          @keydown.esc.prevent.stop="cancelNameByKey"
+        />
+        <p v-if="nameField.error" id="favorites-name-error" class="favorites-name-error">
+          {{ nameField.error }}
+        </p>
       </div>
       <div
-        v-if="reordering"
-        class="favorites-reorder-bar"
-        role="group"
-        aria-label="Reorder favorites"
+        v-for="group in groups"
+        :key="group.name"
+        class="favorites-group"
+        :data-fav-group-name="group.name"
+        :class="{ 'favorites-group-target': dropGroup === group.name }"
       >
-        <span class="favorites-reorder-text">
-          <span class="favorites-reorder-title">Reorder</span>
-          <span class="favorites-reorder-hint">Drag a row, or use ↑ ↓</span>
-        </span>
-        <button type="button" class="favorites-reorder-done" @click="endReorder()">Done</button>
-      </div>
-      <p v-if="entries.length === 0" class="favorites-empty" tabindex="-1">
-        <strong>No favorites yet.</strong><br />
-        Select Add to favorites (☆) on an API page to add it. Favorites sort into groups,
-        such as Storage or Compute, and stay in this browser.
-      </p>
-      <template v-else>
-        <div v-if="nameField && nameField.mode === 'create'" class="favorites-name-field">
-          <input
-            class="favorites-name-input"
-            type="text"
-            aria-label="New group name"
-            placeholder="Group name"
-            :maxlength="GROUP_NAME_MAX_LENGTH"
-            :value="nameField.value"
-            @input="nameField.value = ($event.target as HTMLInputElement).value"
-            :aria-invalid="nameField.error ? 'true' : undefined"
-            :aria-describedby="nameField.error ? 'favorites-name-error' : undefined"
-            @keydown.enter.prevent="submitName"
-            @keydown.esc.prevent.stop="cancelNameByKey"
-          />
-          <p v-if="nameField.error" id="favorites-name-error" class="favorites-name-error">
-            {{ nameField.error }}
-          </p>
-        </div>
-        <div
-          v-for="group in groups"
-          :key="group.name"
-          class="favorites-group"
-          :data-fav-group-name="group.name"
-          :class="{ 'favorites-group-target': dropGroup === group.name }"
-        >
-          <div class="favorites-group-head">
-            <template v-if="nameField && nameField.mode === 'rename' && nameField.target === group.name">
-              <div class="favorites-name-field favorites-rename-field">
-                <input
-                  class="favorites-name-input"
-                  type="text"
-                  aria-label="Group name"
-                  :maxlength="GROUP_NAME_MAX_LENGTH"
-                  :value="nameField.value"
-                  :aria-invalid="nameField.error ? 'true' : undefined"
-                  :aria-describedby="nameField.error ? 'favorites-name-error' : undefined"
-                  @input="nameField.value = ($event.target as HTMLInputElement).value"
-                  @keydown.enter.prevent="submitName"
-                  @keydown.esc.prevent.stop="cancelNameByKey"
-                />
-                <p v-if="nameField.error" id="favorites-name-error" class="favorites-name-error">
-                  {{ nameField.error }}
-                </p>
-              </div>
-            </template>
-            <template v-else>
-              <button
-                type="button"
-                class="favorites-group-toggle"
-                :data-fav-group="group.name"
-                :aria-expanded="!isCollapsed(group.name)"
-                :aria-keyshortcuts="group.name === UNGROUPED ? undefined : moveChord"
-                @click="toggleGroup(group.name)"
-                @keydown="onGroupKey($event, group.name)"
-              >
-                <span
-                  class="favorites-caret"
-                  :class="{ open: !isCollapsed(group.name) }"
-                  aria-hidden="true"
-                ></span>
-                <span class="favorites-group-name">{{ group.name }}</span>
-                <span class="favorites-group-count">({{ group.entries.length }})</span>
-              </button>
-              <template v-if="reordering && group.name !== UNGROUPED">
-                <button
-                  type="button"
-                  class="favorites-step"
-                  :aria-label="`Move group ${group.name} up`"
-                  :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
-                  @click="stepGroup(group.name, -1)"
-                >
-                  <span class="glyph glyph-move-up favorites-step-glyph" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  class="favorites-step"
-                  :aria-label="`Move group ${group.name} down`"
-                  :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
-                  @click="stepGroup(group.name, 1)"
-                >
-                  <span class="glyph glyph-move-down favorites-step-glyph" aria-hidden="true" />
-                </button>
-              </template>
-              <button
-                v-if="group.name !== UNGROUPED && !reordering"
-                type="button"
-                class="favorites-actions"
-                :data-fav-actions="group.name"
-                :aria-label="`Actions for group ${group.name}`"
-                :title="`Actions for group ${group.name}`"
-                :aria-keyshortcuts="moveChord"
-                aria-haspopup="menu"
-                :aria-expanded="menuOpen('group', group.name)"
-                @click="toggleFor('group', group.name)"
-                @keydown.down.exact.prevent="openFor('group', group.name)"
-                @keydown="onGroupKey($event, group.name)"
-              >
-                <span class="glyph glyph-ellipsis favorites-actions-glyph" aria-hidden="true" />
-              </button>
-              <div
-                v-if="menuOpen('group', group.name)"
-                class="favorites-menu"
-                :class="{ 'favorites-menu-above': menuAbove }"
-                role="menu"
-                :aria-label="`Actions for group ${group.name}`"
-                @keydown="onMenuKey($event, group.name)"
-              >
-                <button type="button" role="menuitem" class="favorites-menu-item" @click="startRename(group.name)">
-                  Rename
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="favorites-menu-item"
-                  :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
-                  @click="moveGroupFromMenu(group.name, -1)"
-                >
-                  Move group up<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="favorites-menu-item"
-                  :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
-                  @click="moveGroupFromMenu(group.name, 1)"
-                >
-                  Move group down<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
-                </button>
-                <button type="button" role="menuitem" class="favorites-menu-item" @click="removeGroup(group.name)">
-                  Delete group
-                </button>
-              </div>
-            </template>
-          </div>
-          <ul
-            v-show="!isCollapsed(group.name)"
-            class="favorites-list"
-            :aria-label="group.name"
-          >
-            <li
-              v-for="entry in group.entries"
-              :key="entry.path"
-              class="favorites-item"
-              :data-fav-row="entry.path"
-              :class="{
-                'favorites-item-dragging': drag?.path === entry.path,
-                'favorites-drop-above':
-                  dropAt?.group === group.name &&
-                  dropAt.index === group.entries.indexOf(entry),
-                'favorites-drop-below':
-                  dropAt?.group === group.name &&
-                  dropAt.index === group.entries.length &&
-                  group.entries.indexOf(entry) === group.entries.length - 1,
-              }"
-              @touchstart.passive="onRowTouchStart($event, entry)"
-              @pointerdown="onRowPointerDown($event, entry)"
-              @contextmenu="onRowMenu($event)"
+        <div class="favorites-group-head">
+          <template v-if="nameField && nameField.mode === 'rename' && nameField.target === group.name">
+            <div class="favorites-name-field favorites-rename-field">
+              <input
+                class="favorites-name-input"
+                type="text"
+                aria-label="Group name"
+                :maxlength="GROUP_NAME_MAX_LENGTH"
+                :value="nameField.value"
+                :aria-invalid="nameField.error ? 'true' : undefined"
+                :aria-describedby="nameField.error ? 'favorites-name-error' : undefined"
+                @input="nameField.value = ($event.target as HTMLInputElement).value"
+                @keydown.enter.prevent="submitName"
+                @keydown.esc.prevent.stop="cancelNameByKey"
+              />
+              <p v-if="nameField.error" id="favorites-name-error" class="favorites-name-error">
+                {{ nameField.error }}
+              </p>
+            </div>
+          </template>
+          <template v-else>
+            <button
+              type="button"
+              class="favorites-group-toggle"
+              :data-fav-group="group.name"
+              :aria-expanded="!isCollapsed(group.name)"
+              :aria-keyshortcuts="group.name === UNGROUPED ? undefined : moveChord"
+              @click="toggleGroup(group.name)"
+              @keydown="onGroupKey($event, group.name)"
             >
               <span
-                v-if="!touchOnly || reordering"
-                class="favorites-handle"
-                :class="{ 'favorites-handle-mode': reordering }"
-                title="Drag to reorder"
+                class="favorites-caret"
+                :class="{ open: !isCollapsed(group.name) }"
                 aria-hidden="true"
-                @pointerdown="onHandleDown($event, entry)"
+              ></span>
+              <span class="favorites-group-name">{{ group.name }}</span>
+              <span class="favorites-group-count">({{ group.entries.length }})</span>
+            </button>
+            <template v-if="reordering && group.name !== UNGROUPED">
+              <button
+                type="button"
+                class="favorites-step"
+                :aria-label="`Move group ${group.name} up`"
+                :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
+                @click="stepGroup(group.name, -1)"
               >
-                <span class="glyph glyph-grip favorites-handle-glyph" aria-hidden="true" />
-              </span>
-              <a
-                v-if="!reordering"
-                class="favorites-link"
-                :href="linkFor(entry)"
-                :title="pageId(entry.path) ?? entry.title"
-                :data-fav-link="entry.path"
-                :aria-keyshortcuts="moveChord"
-                @keydown="onViewKey($event, entry)"
-                ><span class="favorites-title">{{ entry.title }}</span
-                ><span v-if="serviceOf(entry)" class="favorites-service"
-                  >{{ ' ' }}<span aria-hidden="true">·&nbsp;</span>{{ serviceOf(entry) }}</span
-                ></a
+                <span class="glyph glyph-move-up favorites-step-glyph" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="favorites-step"
+                :aria-label="`Move group ${group.name} down`"
+                :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
+                @click="stepGroup(group.name, 1)"
               >
-              <!-- In the mode the title is plain text: a tap there would follow
-                   the link while the reader is arranging rows. -->
-              <span v-else class="favorites-link favorites-link-static"
-                >{{ entry.title
-                }}<span v-if="serviceOf(entry)" class="favorites-service"
-                  >{{ ' ' }}<span aria-hidden="true">·&nbsp;</span>{{ serviceOf(entry) }}</span
-                ></span
+                <span class="glyph glyph-move-down favorites-step-glyph" aria-hidden="true" />
+              </button>
+            </template>
+            <button
+              v-if="group.name !== UNGROUPED && !reordering"
+              type="button"
+              class="favorites-actions"
+              :data-fav-actions="group.name"
+              :aria-label="`Actions for group ${group.name}`"
+              :title="`Actions for group ${group.name}`"
+              :aria-keyshortcuts="moveChord"
+              aria-haspopup="menu"
+              :aria-expanded="menuOpen('group', group.name)"
+              @click="toggleFor('group', group.name)"
+              @keydown.down.exact.prevent="openFor('group', group.name)"
+              @keydown="onGroupKey($event, group.name)"
+            >
+              <span class="glyph glyph-ellipsis favorites-actions-glyph" aria-hidden="true" />
+            </button>
+            <div
+              v-if="menuOpen('group', group.name)"
+              class="favorites-menu"
+              :class="{ 'favorites-menu-above': menuAbove }"
+              role="menu"
+              :aria-label="`Actions for group ${group.name}`"
+              @keydown="onMenuKey($event, group.name)"
+            >
+              <button type="button" role="menuitem" class="favorites-menu-item" @click="startRename(group.name)">
+                Rename
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="favorites-menu-item"
+                :aria-disabled="groupCanMove(group.name, -1) ? undefined : 'true'"
+                @click="moveGroupFromMenu(group.name, -1)"
               >
-              <template v-if="reordering">
+                Move group up<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="favorites-menu-item"
+                :aria-disabled="groupCanMove(group.name, 1) ? undefined : 'true'"
+                @click="moveGroupFromMenu(group.name, 1)"
+              >
+                Move group down<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
+              </button>
+              <button type="button" role="menuitem" class="favorites-menu-item" @click="removeGroup(group.name)">
+                Delete group
+              </button>
+            </div>
+          </template>
+        </div>
+        <ul
+          v-show="!isCollapsed(group.name)"
+          class="favorites-list"
+          :aria-label="group.name"
+        >
+          <li
+            v-for="entry in group.entries"
+            :key="entry.path"
+            class="favorites-item"
+            :data-fav-row="entry.path"
+            :class="{
+              'favorites-item-dragging': drag?.path === entry.path,
+              'favorites-drop-above':
+                dropAt?.group === group.name &&
+                dropAt.index === group.entries.indexOf(entry),
+              'favorites-drop-below':
+                dropAt?.group === group.name &&
+                dropAt.index === group.entries.length &&
+                group.entries.indexOf(entry) === group.entries.length - 1,
+            }"
+            @touchstart.passive="onRowTouchStart($event, entry)"
+            @pointerdown="onRowPointerDown($event, entry)"
+            @contextmenu="onRowMenu($event)"
+          >
+            <span
+              v-if="!touchOnly || reordering"
+              class="favorites-handle"
+              :class="{ 'favorites-handle-mode': reordering }"
+              title="Drag to reorder"
+              aria-hidden="true"
+              @pointerdown="onHandleDown($event, entry)"
+            >
+              <span class="glyph glyph-grip favorites-handle-glyph" aria-hidden="true" />
+            </span>
+            <a
+              v-if="!reordering"
+              class="favorites-link"
+              :href="linkFor(entry)"
+              :title="pageId(entry.path) ?? entry.title"
+              :data-fav-link="entry.path"
+              :aria-keyshortcuts="moveChord"
+              @keydown="onViewKey($event, entry)"
+              ><span class="favorites-title">{{ entry.title }}</span
+              ><span v-if="serviceOf(entry)" class="favorites-service"
+                >{{ ' ' }}<span aria-hidden="true">·&nbsp;</span>{{ serviceOf(entry) }}</span
+              ></a
+            >
+            <!-- In the mode the title is plain text: a tap there would follow
+                 the link while the reader is arranging rows. -->
+            <span v-else class="favorites-link favorites-link-static"
+              >{{ entry.title
+              }}<span v-if="serviceOf(entry)" class="favorites-service"
+                >{{ ' ' }}<span aria-hidden="true">·&nbsp;</span>{{ serviceOf(entry) }}</span
+              ></span
+            >
+            <template v-if="reordering">
+              <button
+                type="button"
+                class="favorites-step"
+                :aria-label="`Move ${rowName(entry)} up`"
+                :aria-disabled="rowCanMove(entry, -1) ? undefined : 'true'"
+                @click="stepRow(entry, -1)"
+              >
+                <span class="glyph glyph-move-up favorites-step-glyph" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="favorites-step"
+                :aria-label="`Move ${rowName(entry)} down`"
+                :aria-disabled="rowCanMove(entry, 1) ? undefined : 'true'"
+                @click="stepRow(entry, 1)"
+              >
+                <span class="glyph glyph-move-down favorites-step-glyph" aria-hidden="true" />
+              </button>
+            </template>
+            <button
+              v-if="!reordering"
+              type="button"
+              class="favorites-actions"
+              :data-fav-actions="entry.path"
+              :aria-label="`Actions for ${rowName(entry)}`"
+              :title="`Actions for ${rowName(entry)}`"
+              :aria-keyshortcuts="moveChord"
+              aria-haspopup="menu"
+              :aria-expanded="menuOpen('row', entry.path)"
+              @click="toggleFor('row', entry.path)"
+              @keydown.down.exact.prevent="openFor('row', entry.path)"
+              @keydown="onViewKey($event, entry)"
+            >
+              <span class="glyph glyph-ellipsis favorites-actions-glyph" aria-hidden="true" />
+            </button>
+            <button
+              v-if="!reordering"
+              type="button"
+              class="favorites-remove"
+              :aria-label="`Remove ${rowName(entry)} from Favorites`"
+              :title="`Remove ${rowName(entry)} from Favorites`"
+              :aria-keyshortcuts="moveChord"
+              @click="removeEntry(entry)"
+              @keydown="onViewKey($event, entry)"
+            >
+              <span class="glyph glyph-remove favorites-remove-glyph" aria-hidden="true" />
+            </button>
+            <div
+              v-if="menuOpen('row', entry.path)"
+              class="favorites-menu"
+              :class="{ 'favorites-menu-above': menuAbove }"
+              role="menu"
+              :aria-label="
+                openMenu?.level === 'groups'
+                  ? `Move ${rowName(entry)} to group`
+                  : `Actions for ${rowName(entry)}`
+              "
+              @keydown="onMenuKey($event, entry.path)"
+            >
+              <template v-if="openMenu?.level === 'menu'">
                 <button
                   type="button"
-                  class="favorites-step"
-                  :aria-label="`Move ${rowName(entry)} up`"
+                  role="menuitem"
+                  class="favorites-menu-item"
                   :aria-disabled="rowCanMove(entry, -1) ? undefined : 'true'"
-                  @click="stepRow(entry, -1)"
+                  @click="moveRowFromMenu(entry, -1)"
                 >
-                  <span class="glyph glyph-move-up favorites-step-glyph" aria-hidden="true" />
+                  Move up<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
                 </button>
                 <button
                   type="button"
-                  class="favorites-step"
-                  :aria-label="`Move ${rowName(entry)} down`"
+                  role="menuitem"
+                  class="favorites-menu-item"
                   :aria-disabled="rowCanMove(entry, 1) ? undefined : 'true'"
-                  @click="stepRow(entry, 1)"
+                  @click="moveRowFromMenu(entry, 1)"
                 >
-                  <span class="glyph glyph-move-down favorites-step-glyph" aria-hidden="true" />
+                  Move down<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
+                </button>
+                <hr class="favorites-menu-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="favorites-menu-item"
+                  aria-haspopup="menu"
+                  @click="showGroupLevel"
+                  @keydown.right.prevent="showGroupLevel"
+                >
+                  Move to group…<span class="glyph glyph-submenu favorites-menu-more" aria-hidden="true" />
+                </button>
+                <button type="button" role="menuitem" class="favorites-menu-item" @click="removeEntry(entry)">
+                  Remove from Favorites
                 </button>
               </template>
-              <button
-                v-if="!reordering"
-                type="button"
-                class="favorites-actions"
-                :data-fav-actions="entry.path"
-                :aria-label="`Actions for ${rowName(entry)}`"
-                :title="`Actions for ${rowName(entry)}`"
-                :aria-keyshortcuts="moveChord"
-                aria-haspopup="menu"
-                :aria-expanded="menuOpen('row', entry.path)"
-                @click="toggleFor('row', entry.path)"
-                @keydown.down.exact.prevent="openFor('row', entry.path)"
-                @keydown="onViewKey($event, entry)"
-              >
-                <span class="glyph glyph-ellipsis favorites-actions-glyph" aria-hidden="true" />
-              </button>
-              <button
-                v-if="!reordering"
-                type="button"
-                class="favorites-remove"
-                :aria-label="`Remove ${rowName(entry)} from Favorites`"
-                :title="`Remove ${rowName(entry)} from Favorites`"
-                :aria-keyshortcuts="moveChord"
-                @click="removeEntry(entry)"
-                @keydown="onViewKey($event, entry)"
-              >
-                <span class="glyph glyph-remove favorites-remove-glyph" aria-hidden="true" />
-              </button>
-              <div
-                v-if="menuOpen('row', entry.path)"
-                class="favorites-menu"
-                :class="{ 'favorites-menu-above': menuAbove }"
-                role="menu"
-                :aria-label="
-                  openMenu?.level === 'groups'
-                    ? `Move ${rowName(entry)} to group`
-                    : `Actions for ${rowName(entry)}`
-                "
-                @keydown="onMenuKey($event, entry.path)"
-              >
-                <template v-if="openMenu?.level === 'menu'">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class="favorites-menu-item"
-                    :aria-disabled="rowCanMove(entry, -1) ? undefined : 'true'"
-                    @click="moveRowFromMenu(entry, -1)"
-                  >
-                    Move up<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveUpHint }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class="favorites-menu-item"
-                    :aria-disabled="rowCanMove(entry, 1) ? undefined : 'true'"
-                    @click="moveRowFromMenu(entry, 1)"
-                  >
-                    Move down<span v-if="shortcutShown" class="favorites-menu-key" aria-hidden="true">{{ moveDownHint }}</span>
-                  </button>
-                  <hr class="favorites-menu-divider" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class="favorites-menu-item"
-                    aria-haspopup="menu"
-                    @click="showGroupLevel"
-                    @keydown.right.prevent="showGroupLevel"
-                  >
-                    Move to group…<span class="glyph glyph-submenu favorites-menu-more" aria-hidden="true" />
-                  </button>
-                  <button type="button" role="menuitem" class="favorites-menu-item" @click="removeEntry(entry)">
-                    Remove from Favorites
-                  </button>
-                </template>
-                <template v-else>
-                  <p class="favorites-menu-label" aria-hidden="true">Move to group</p>
-                  <button
-                    v-for="name in groupTargets()"
-                    :key="name"
-                    type="button"
-                    role="menuitemradio"
-                    class="favorites-menu-item"
-                    :aria-checked="groupOf(entry) === name"
-                    @click="moveEntry(entry, name)"
-                  >
-                    <span class="favorites-menu-check" aria-hidden="true"
-                      ><span v-if="groupOf(entry) === name" class="glyph glyph-check favorites-menu-glyph" /></span
-                    >{{ name }}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitemradio"
-                    class="favorites-menu-item"
-                    :aria-checked="groupOf(entry) === UNGROUPED"
-                    @click="moveEntry(entry, null)"
-                  >
-                    <span class="favorites-menu-check" aria-hidden="true"
-                      ><span v-if="groupOf(entry) === UNGROUPED" class="glyph glyph-check favorites-menu-glyph" /></span
-                    >{{ UNGROUPED }}
-                  </button>
-                  <hr class="favorites-menu-divider" />
-                  <button type="button" role="menuitem" class="favorites-menu-item" @click="startCreate(entry.path)">
-                    New group…
-                  </button>
-                  <button type="button" role="menuitem" class="favorites-menu-item" @click="showMenuLevel">
-                    <span class="favorites-menu-check" aria-hidden="true"
-                      ><span class="glyph glyph-back favorites-menu-glyph" /></span
-                    >Back
-                  </button>
-                </template>
-              </div>
-            </li>
-          </ul>
-          <p
-            v-if="group.entries.length === 0"
-            v-show="!isCollapsed(group.name)"
-            class="favorites-group-empty"
-          >
-            No favorites in this group.
-          </p>
-        </div>
-      </template>
-      <div
-        v-if="toast"
-        class="favorites-toast"
-        @pointerenter="holdToast('pointer', true)"
-        @pointerleave="holdToast('pointer', false)"
-      >
-        <span class="favorites-toast-text">{{ toast.text }}</span>
-        <button
-          type="button"
-          class="favorites-undo"
-          :aria-keyshortcuts="shortcutShown ? 'Control+Z Meta+Z' : undefined"
-          @click="undoLast()"
+              <template v-else>
+                <p class="favorites-menu-label" aria-hidden="true">Move to group</p>
+                <button
+                  v-for="name in groupTargets()"
+                  :key="name"
+                  type="button"
+                  role="menuitemradio"
+                  class="favorites-menu-item"
+                  :aria-checked="groupOf(entry) === name"
+                  @click="moveEntry(entry, name)"
+                >
+                  <span class="favorites-menu-check" aria-hidden="true"
+                    ><span v-if="groupOf(entry) === name" class="glyph glyph-check favorites-menu-glyph" /></span
+                  >{{ name }}
+                </button>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  class="favorites-menu-item"
+                  :aria-checked="groupOf(entry) === UNGROUPED"
+                  @click="moveEntry(entry, null)"
+                >
+                  <span class="favorites-menu-check" aria-hidden="true"
+                    ><span v-if="groupOf(entry) === UNGROUPED" class="glyph glyph-check favorites-menu-glyph" /></span
+                  >{{ UNGROUPED }}
+                </button>
+                <hr class="favorites-menu-divider" />
+                <button type="button" role="menuitem" class="favorites-menu-item" @click="startCreate(entry.path)">
+                  New group…
+                </button>
+                <button type="button" role="menuitem" class="favorites-menu-item" @click="showMenuLevel">
+                  <span class="favorites-menu-check" aria-hidden="true"
+                    ><span class="glyph glyph-back favorites-menu-glyph" /></span
+                  >Back
+                </button>
+              </template>
+            </div>
+          </li>
+        </ul>
+        <p
+          v-if="group.entries.length === 0"
+          v-show="!isCollapsed(group.name)"
+          class="favorites-group-empty"
         >
-          Undo
-        </button>
-        <kbd v-if="shortcutShown" class="favorites-toast-key" aria-hidden="true">{{ undoKeyChip }}</kbd>
-      </div>
-      <span class="favorites-live" role="status" aria-live="polite">{{ announcement }}</span>
-      <div
-        v-if="drag"
-        class="favorites-drag-card"
-        aria-hidden="true"
-        :style="{ top: `${drag.y}px`, left: `${drag.x}px` }"
-      >
-        <span class="favorites-handle favorites-handle-card">
-          <span class="glyph glyph-grip favorites-handle-glyph" aria-hidden="true" />
-        </span>
-        <span class="favorites-drag-title"
-          >{{ drag.title
-          }}<span v-if="drag.service" class="favorites-drag-service"> · {{ drag.service }}</span></span
-        >
+          No favorites in this group.
+        </p>
       </div>
     </template>
-    <template v-else>
+    <div
+      v-if="toast"
+      class="favorites-toast"
+      @pointerenter="holdToast('pointer', true)"
+      @pointerleave="holdToast('pointer', false)"
+    >
+      <span class="favorites-toast-text">{{ toast.text }}</span>
       <button
         type="button"
-        class="favorites-toggle"
-        :aria-expanded="!collapsed"
-        aria-controls="favorites-list"
-        @click="toggle"
+        class="favorites-undo"
+        :aria-keyshortcuts="shortcutShown ? 'Control+Z Meta+Z' : undefined"
+        @click="undoLast()"
       >
-        <span
-          class="favorites-caret"
-          :class="{ open: !collapsed }"
-          aria-hidden="true"
-        ></span>
-        <span class="favorites-heading"
-          ><span class="glyph glyph-star favorites-heading-star" aria-hidden="true" />Favorites ({{
-            entries.length
-          }})</span
-        >
+        Undo
       </button>
-      <ul v-show="!collapsed" id="favorites-list" class="favorites-list">
-        <li v-for="entry in entries" :key="entry.path" class="favorites-item">
-          <a class="favorites-link" :href="linkFor(entry)">{{ entry.title }}</a>
-          <button
-            type="button"
-            class="favorites-remove"
-            :title="`Remove ${entry.title} from favorites`"
-            :aria-label="`Remove ${entry.title} from favorites`"
-            @click="unstar(entry)"
-          >
-            <span class="glyph glyph-remove favorites-remove-glyph" aria-hidden="true" />
-          </button>
-        </li>
-      </ul>
-    </template>
+      <kbd v-if="shortcutShown" class="favorites-toast-key" aria-hidden="true">{{ undoKeyChip }}</kbd>
+    </div>
+    <span class="favorites-live" role="status" aria-live="polite">{{ announcement }}</span>
+    <div
+      v-if="drag"
+      class="favorites-drag-card"
+      aria-hidden="true"
+      :style="{ top: `${drag.y}px`, left: `${drag.x}px` }"
+    >
+      <span class="favorites-handle favorites-handle-card">
+        <span class="glyph glyph-grip favorites-handle-glyph" aria-hidden="true" />
+      </span>
+      <span class="favorites-drag-title"
+        >{{ drag.title
+        }}<span v-if="drag.service" class="favorites-drag-service"> · {{ drag.service }}</span></span
+      >
+    </div>
   </nav>
 </template>

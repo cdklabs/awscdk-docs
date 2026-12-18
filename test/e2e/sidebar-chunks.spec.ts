@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiSidebarAssetPath, chunkBase, QUEUE_PAGE, TOPIC_PAGE } from './fixture.js';
+import { apiSidebarAssetPath, chunkBase, QUEUE_PAGE, TOPIC_PAGE, showEveryRow } from './fixture.js';
 import { closedHeadings, scrollSettled } from './sidebar-view.js';
 
 // Per-section sidebar chunks: the
@@ -9,6 +9,8 @@ import { closedHeadings, scrollSettled } from './sidebar-view.js';
 // it; the filter fetches every section's items at once, in the file the
 // skeleton names in `allChunks`.
 test.describe('per-section sidebar chunks', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   function recordSidebarRequests(page: Page): string[] {
     const urls: string[] = [];
     page.on('request', (req) => {
@@ -46,7 +48,7 @@ test.describe('per-section sidebar chunks', () => {
     expect(sections.length).toBeGreaterThan(1);
     expect(sections.every((s: { items?: unknown }) => s.items === undefined)).toBe(true);
     // Other sections still render as closed groups the reader can open.
-    await expect(page.getByRole('button', { name: 'SQS', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^SQS,/ })).toBeVisible();
 
     // Closed headings in view once the reveal settles load; the rest, including any it scrolled past, do not.
     await scrollSettled(page);
@@ -65,8 +67,8 @@ test.describe('per-section sidebar chunks', () => {
   }
 
   const named = (urls: string[], name: string) => chunks(urls).map(chunkBase).filter((n) => n === name);
-  const queueGroup = (page: Page) => page.locator('.api-sidebar li.api-sidebar-item').filter({
-    has: page.getByRole('button', { name: 'Queue', exact: true }),
+  const topicGroup = (page: Page) => page.locator('.api-sidebar li.api-sidebar-item').filter({
+    has: page.getByRole('button', { name: /^Topic,/ }),
   });
 
   test.describe('on a touch screen', () => {
@@ -74,20 +76,20 @@ test.describe('per-section sidebar chunks', () => {
 
     test('a closed section in view loads before it is tapped, so the tap renders at once', async ({ page }) => {
       const urls = recordSidebarRequests(page);
-      const loaded = page.waitForResponse((response) => chunkBase(new URL(response.url()).pathname) === 'sqs');
-      await page.goto(TOPIC_PAGE);
+      const loaded = page.waitForResponse((response) => chunkBase(new URL(response.url()).pathname) === 'sns');
+      await page.goto(QUEUE_PAGE);
       await expect(page.locator('.api-sidebar-nav')).toBeVisible();
-      const sqs = page.getByRole('button', { name: 'SQS', exact: true });
-      await expect(sqs).toBeInViewport();
-      await expect(sqs).toHaveAttribute('aria-expanded', 'false');
+      const sns = page.getByRole('button', { name: /^SNS,/ });
+      await expect(sns).toBeInViewport();
+      await expect(sns).toHaveAttribute('aria-expanded', 'false');
       // Nothing touches the heading: being in view is enough.
       await loaded;
 
-      await refuseChunk(page, 'sqs');
-      await sqs.tap();
-      await expect(sqs).toHaveAttribute('aria-expanded', 'true');
-      await expect(queueGroup(page).first()).toBeVisible();
-      expect(named(urls, 'sqs')).toHaveLength(1);
+      await refuseChunk(page, 'sns');
+      await sns.tap();
+      await expect(sns).toHaveAttribute('aria-expanded', 'true');
+      await expect(topicGroup(page).first()).toBeVisible();
+      expect(named(urls, 'sns')).toHaveLength(1);
     });
   });
 
@@ -115,7 +117,7 @@ test.describe('per-section sidebar chunks', () => {
 
     const { swept, rested } = await page.evaluate(async (text) => {
       const labels = Array.from(document.querySelectorAll<HTMLElement>('.api-sidebar-group .api-sidebar-text'));
-      const button = labels.find((label) => label.textContent === text)!.closest('button')!;
+      const button = labels.find((label) => label.textContent?.replace(/,$/, '') === text)!.closest('button')!;
       const container = button.closest<HTMLElement>('.VPSidebar')!;
       const start = container.scrollTop;
       const fetches = () => [...(window as unknown as { sidebarFetches: string[] }).sidebarFetches];
@@ -160,7 +162,7 @@ test.describe('per-section sidebar chunks', () => {
     const { text, covered, under, uncovered } = await page.evaluate(async (texts) => {
       // The first hidden heading below the window, so the scroller can still move it under the header.
       const button = Array.from(document.querySelectorAll<HTMLElement>('.api-sidebar-group .api-sidebar-text'))
-        .filter((label) => texts.includes(label.textContent ?? ''))
+        .filter((label) => texts.includes((label.textContent ?? '').replace(/,$/, '')))
         .map((label) => label.closest('button')!)
         .find((b) => b.getBoundingClientRect().top > window.innerHeight)!;
       const container = button.closest<HTMLElement>('.VPSidebar')!;
@@ -181,7 +183,7 @@ test.describe('per-section sidebar chunks', () => {
       container.scrollTo({ top: container.scrollTop - (headerBottom - box.top) - 40, behavior: 'instant' });
       await wait(400);
       return {
-        text: button.querySelector('.api-sidebar-text')!.textContent!,
+        text: button.querySelector('.api-sidebar-text')!.textContent!.replace(/,$/, ''),
         covered: hidden,
         under: before,
         uncovered: fetches(),
@@ -196,36 +198,36 @@ test.describe('per-section sidebar chunks', () => {
 
   test('opening a section whose early load failed fetches its chunk again and renders its items', async ({ page }) => {
     const urls = recordSidebarRequests(page);
-    await refuseChunk(page, 'sqs');
-    await page.goto(TOPIC_PAGE);
+    await refuseChunk(page, 'sns');
+    await page.goto(QUEUE_PAGE);
     await expect(page.locator('.api-sidebar-nav')).toBeVisible();
-    const sqs = page.getByRole('button', { name: 'SQS', exact: true });
-    await expect(sqs).toHaveAttribute('aria-expanded', 'false');
+    const sns = page.getByRole('button', { name: /^SNS,/ });
+    await expect(sns).toHaveAttribute('aria-expanded', 'false');
     // The in-view load fails, so the section is still unloaded when it is opened.
-    await expect.poll(() => named(urls, 'sqs')).toHaveLength(1);
+    await expect.poll(() => named(urls, 'sns')).toHaveLength(1);
     await page.unroute('**/api-sidebar/chunks/**');
-    await sqs.click();
-    await expect(sqs).toHaveAttribute('aria-expanded', 'true');
-    // Its items arrive from the chunk: the Queue resource appears under it.
-    const queue = page.locator('.api-sidebar li.api-sidebar-item').filter({
-      has: page.getByRole('button', { name: 'Queue', exact: true }),
+    await sns.click();
+    await expect(sns).toHaveAttribute('aria-expanded', 'true');
+    // Its items arrive from the chunk: the Topic resource appears under it.
+    const topic = page.locator('.api-sidebar li.api-sidebar-item').filter({
+      has: page.getByRole('button', { name: /^Topic,/ }),
     });
-    await expect(queue.first()).toBeVisible();
-    expect(named(urls, 'sqs')).toHaveLength(2);
+    await expect(topic.first()).toBeVisible();
+    expect(named(urls, 'sns')).toHaveLength(2);
     // Closing and reopening does not refetch.
-    await sqs.click();
-    await sqs.click();
-    await expect(queue.first()).toBeVisible();
-    expect(named(urls, 'sqs')).toHaveLength(2);
+    await sns.click();
+    await sns.click();
+    await expect(topic.first()).toBeVisible();
+    expect(named(urls, 'sns')).toHaveLength(2);
   });
 
   test('navigating into another section loads its chunk and reveals the active page', async ({ page }) => {
     const urls = recordSidebarRequests(page);
-    await refuseChunk(page, 'sqs');
-    await page.goto(TOPIC_PAGE);
-    await expect(page.locator('.api-sidebar a.api-sidebar-link.active .api-sidebar-name')).toHaveText('Topic');
+    await refuseChunk(page, 'sns');
+    await page.goto(QUEUE_PAGE);
+    await expect(page.locator('.api-sidebar a.api-sidebar-link.active .api-sidebar-name')).toHaveText('Queue');
     // The in-view load fails, so the section is still unloaded when the reader navigates into it.
-    await expect.poll(() => named(urls, 'sqs')).toHaveLength(1);
+    await expect.poll(() => named(urls, 'sns')).toHaveLength(1);
     await page.unroute('**/api-sidebar/chunks/**');
     // Client-side navigation to a page whose section is still unloaded.
     await page.evaluate((href) => {
@@ -233,10 +235,10 @@ test.describe('per-section sidebar chunks', () => {
       a.href = href;
       document.body.appendChild(a);
       a.click();
-    }, QUEUE_PAGE);
-    await expect(page).toHaveURL(new RegExp(QUEUE_PAGE.replace('.', '\\.')));
-    await expect(page.locator('.api-sidebar a.api-sidebar-link.active .api-sidebar-name')).toHaveText('Queue');
-    expect(named(urls, 'sqs')).toHaveLength(2);
+    }, TOPIC_PAGE);
+    await expect(page).toHaveURL(new RegExp(TOPIC_PAGE.replace('.', '\\.')));
+    await expect(page.locator('.api-sidebar a.api-sidebar-link.active .api-sidebar-name')).toHaveText('Topic');
+    expect(named(urls, 'sns')).toHaveLength(2);
     // The skeleton was fetched once for the whole session.
     expect(urls.filter((u) => u.endsWith(apiSidebarAssetPath('sidebar')))).toHaveLength(1);
   });

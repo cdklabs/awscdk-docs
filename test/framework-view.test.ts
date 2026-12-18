@@ -1,5 +1,4 @@
 import {
-  filterSidebarTree,
   frameworkChunks,
   frameworkCoreItems,
   frameworkViewTree,
@@ -311,31 +310,6 @@ describe('frameworkViewTree', () => {
     expect(lib[1].items!.every((node) => node.link !== undefined)).toBe(true);
     expect(texts(lib[2].items)).toEqual(['Overview', 'Trigger', 'TriggerProps']);
     expect(texts(tree[1].items)).toEqual(['Overview', 'Construct', 'IMixin', 'Dependable', 'Node']);
-  });
-
-  test('the filter keeps a fold row with matching rows, a fold row whose name matches with all, and never a bare heading', () => {
-    const tree = frameworkViewTree(loaded(), GROUPS, MODULES, true);
-    const matches = (text: string, term: string) => text.toLowerCase().includes(term);
-    // `stack` matches a Core row only: the Constructs library heading goes, Core keeps the one row.
-    const stack = filterSidebarTree(tree, ['stack'], matches);
-    expect(texts(stack)).toEqual(['AWS CDK Library']);
-    expect(texts(stack[0].items)).toEqual(['Core']);
-    expect(texts(stack[0].items![0].items)).toEqual(['Stack']);
-    // A module's label or its shown id keeps all of its rows; the full section name, which the row never shows,
-    // is no match, so `aws-cdk-lib` finds no module by name.
-    const pipelines = filterSidebarTree(tree, ['pipelines'], matches);
-    expect(texts(pipelines[0].items)).toEqual(['aws-cdk-lib.pipelines']);
-    expect(texts(pipelines[0].items![0].items)).toEqual(['Overview', 'CodePipeline', 'CodePipelineProps']);
-    const label = filterSidebarTree(tree, ['information'], matches);
-    expect(texts(label[0].items)).toEqual(['aws-cdk-lib.region_info']);
-    expect(texts(label[0].items![0].items)).toEqual(['Overview', 'Fact']);
-    expect(filterSidebarTree(tree, ['aws-cdk-lib'], matches)).toEqual([]);
-    // The library heading's own name is no match: `library` finds nothing.
-    expect(filterSidebarTree(tree, ['library'], matches)).toEqual([]);
-    // A row of the constructs library is listed under its heading.
-    const node = filterSidebarTree(tree, ['node'], matches);
-    expect(node.map((n) => n.text)).toEqual(['Constructs library']);
-    expect(texts(node[0].items)).toEqual(['Node']);
   });
 
   test('treeHasLink says whether Locate current page has a target', () => {

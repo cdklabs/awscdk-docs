@@ -9,7 +9,7 @@ import { useData, useRouter, withBase } from "vitepress";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { API_DOCS_ROOT } from "../../../src/site-routes";
 import { apiSidebarAsset, loadApiSidebar } from "./api-sidebar";
-import { explorerPreview, explorerView } from "./explorer-preview";
+import { explorerView } from "./explorer";
 import FilterSettings from "./FilterSettings.vue";
 import { filterResultStatus, openFilterSettings, showAllHidden } from "./explorer-filter-settings";
 import { relatedEnterTarget } from "./related-state";
@@ -20,9 +20,8 @@ import { pageHref } from "./page-href";
 import { filterClearRequest, isFilterActive, sidebarFilterQuery } from "./sidebar-filter";
 
 const query = ref("");
-// The Filter settings decide what the four list views show; the Favorites and API views and the preview-off
-// sidebar have none.
-// The stored preview and view are read on the client only, so the button waits for mount: the server-rendered
+// The Filter settings decide what the four list views show; the Favorites view has none.
+// The stored view is read on the client only, so the button waits for mount: the server-rendered
 // markup never has it, and hydration matches.
 const mounted = ref(false);
 onMounted(() => {
@@ -119,7 +118,6 @@ const resultStatus = computed(() =>
 const showsFilterSettings = computed(
   () =>
     mounted.value &&
-    explorerPreview.value === "on" &&
     (explorerView.value === "services" ||
       explorerView.value === "framework" ||
       explorerView.value === "packages" ||
@@ -127,7 +125,7 @@ const showsFilterSettings = computed(
 );
 // The Related view lists its own matches in view order, and Enter opens the first of them.
 const relatedOpen = computed(
-  () => mounted.value && explorerPreview.value === "on" && explorerView.value === "related",
+  () => mounted.value && explorerView.value === "related",
 );
 const symbols = ref<SymbolEntry[]>([]);
 // The page-id stems of every module, read from the sidebar skeleton (`loadApiSidebar` memoizes it, so this costs no
@@ -371,9 +369,6 @@ function onKeydown(e: KeyboardEvent) {
           ><template v-if="bestSuffix">{{ ' ' }}<span class="nav-filter-best-suffix">{{ bestSuffix }}</span></template>
         </button>
       </p>
-      <!-- Withheld while filtering: the row is too narrow for both, and the
-           hint describes what Enter does instead. The Explorer's Locate is a rail button. -->
-      <slot v-if="!isFilterActive(query)" name="status-actions" />
     </div>
   </div>
 </template>
@@ -511,7 +506,7 @@ function onKeydown(e: KeyboardEvent) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  /* 24px: the hint button and the locate control fit inside the row, so nothing overhangs the header. */
+  /* 24px: the hint button fits inside the row, so nothing overhangs the header. */
   min-height: 24px;
   margin: 2px 0 0;
 }

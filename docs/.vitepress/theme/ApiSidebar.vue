@@ -9,17 +9,14 @@ import {
   chunkAsset,
   chunkForPath,
   chunkNames,
-  filterSidebarTree,
   frameworkChunks,
   frameworkViewTree,
   isUnloadedChunk,
-  groupKeys,
   loadApiSidebar,
   locateOutsideView,
   mayHaveFrameworkRow,
   normalizePath,
   packagesViewTree,
-  preOpenedRootKeys,
   retainedGroupKeys,
   servicesViewTree,
   treeHasLink,
@@ -31,18 +28,16 @@ import {
   rankedListView,
   withFilterSettings,
 } from "./api-sidebar";
-import { buildPackageSidebar, decodePackageModules } from "./api-sidebar-package";
 import { hasRelatedRows, RELATED_HEADING_KEY, RELATED_KEY_PREFIX, relatedViewTree } from "./api-sidebar-related";
 import { relatedAsset, relatedFileOf, type RelatedPage } from "../../../src/related-rows";
 import { moduleOf, rowPageId } from "../../../src/sidebar-rows";
 import { relatedEnterTarget } from "./related-state";
 import { API_ROOT } from "../../../src/site-routes";
 import { FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES } from "../../../src/framework-view";
-import { splitTerms, termRank } from "./filterSymbols";
+import { splitTerms } from "./filterSymbols";
 import { pageHref } from "./page-href";
 import { activeLanguage, initLanguageState } from "./language-state";
-import { initNavStyle, navStyle, styleStorageKey, type NavStyle } from "./nav-style";
-import { explorerPreview, explorerView, setExplorerView } from "./explorer-preview";
+import { explorerView, setExplorerView } from "./explorer";
 import {
   filterResultStatus,
   filterSettings,
@@ -77,8 +72,7 @@ const isApi = computed(
 );
 
 // The generated service tree: the skeleton with every loaded section's items
-// in place. It is the only data ever fetched; the package style below is a
-// regrouping of it (docs/adr/2026-10-23-sidebar-navigation-styles.md).
+// in place. It is the only data ever fetched; every list view is derived from it.
 const serviceTree = shallowRef<ApiSidebarNode[]>([]);
 // The tree the list views read while filtering: the service tree, refreshed at once and then at most once per
 // cooldown while chunks land, so the burst of landings of the per-chunk fallback, used when the file with every chunk
@@ -104,49 +98,17 @@ function scheduleRankTree(): void {
   }, RANK_TREE_COOLDOWN_MS);
 }
 watch(serviceTree, scheduleRankTree, { immediate: true });
-// Items of every loaded chunk, by chunk name: the grouper reads leaves from
-// here, and a name's presence is what marks a section as loaded.
+// Items of every loaded chunk, by chunk name: a name's presence is what marks a section as loaded.
 const chunkItems = new Map<string, readonly ApiSidebarNode[]>();
-const packageModules = computed(() => {
-  const data = serviceTree.value[0]?.packageModules;
-  return data ? decodePackageModules(data, serviceTree.value, API_ROOT) : [];
-});
-// Rebuilt from the loaded chunks, so an opened package fills in as its chunks
-// arrive. Nothing is fetched for it. The rebuild walks every loaded leaf, and
-// the filter streams in hundreds of chunks when the file with every chunk cannot be fetched, so it is throttled: one
-// rebuild at once, then at most one per cooldown while more chunks land, and
-// none at all while the service style is showing (the tree is rebuilt on
-// demand when the reader switches).
-const packageTree = shallowRef<ApiSidebarNode[]>([]);
-const PACKAGE_REBUILD_COOLDOWN_MS = 250;
-let packageStale = true;
-let packageCooldown: ReturnType<typeof setTimeout> | undefined;
-function rebuildPackageTree() {
-  packageStale = false;
-  packageTree.value = buildPackageSidebar(packageModules.value, serviceTree.value, chunkItems, API_ROOT);
-}
-function ensurePackageTree() {
-  if (packageStale) rebuildPackageTree();
-}
-function schedulePackageRebuild() {
-  packageStale = true;
-  if (styleKey.value !== "package") return;
-  if (packageCooldown !== undefined) return;
-  rebuildPackageTree();
-  packageCooldown = setTimeout(() => {
-    packageCooldown = undefined;
-    if (packageStale) schedulePackageRebuild();
-  }, PACKAGE_REBUILD_COOLDOWN_MS);
-}
-// The Explorer preview's Services view: one A to Z list of the generated tree's
+// The Explorer's Services view: one A to Z list of the generated tree's
 // services, each open one listing its rows by part (api-sidebar.ts,
 // docs/adr/2026-11-28-explorer-services-view.md). Derived from the same
 // skeleton and chunks as the service tree, so it fetches nothing of its own.
-// Gated on mount like the rail, so the server render is the preview-off tree. While the filter is active the
+// Gated on mount like the rail, since the stored view is read on the client. While the filter is active the
 // results keep the same parts, fold rows and kind groups around the matching rows.
 const mounted = ref(false);
 const servicesView = computed(
-  () => mounted.value && explorerPreview.value === "on" && explorerView.value === "services",
+  () => mounted.value && explorerView.value === "services",
 );
 // The four list views show what the Filter settings keep (explorer-filter-settings.ts); read before the first
 // list renders, so a reload shows no row the settings hide.
@@ -161,35 +123,35 @@ function listSource(): ApiSidebarNode[] {
 const servicesTree = computed(() =>
   servicesView.value ? listUnderSettings(servicesViewTree(listSource())) : [],
 );
-// The Explorer preview's Framework view: the two libraries of the generated
+// The Explorer's Framework view: the two libraries of the generated
 // tree's Framework section, Core in the hand-kept groups of src/framework-view.ts
 // and the modules most used first (docs/adr/2026-11-30-explorer-framework-view.md).
 // Derived from the Framework section's five chunks, which the view fetches
 // together when first shown, so every count is built from the rows.
 const frameworkView = computed(
-  () => mounted.value && explorerPreview.value === "on" && explorerView.value === "framework",
+  () => mounted.value && explorerView.value === "framework",
 );
 const frameworkTree = computed(() =>
   frameworkView.value
     ? listUnderSettings(frameworkViewTree(listSource(), FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES, filtering.value))
     : [],
 );
-// The Explorer preview's Packages view: one pinned heading per package, its own
+// The Explorer's Packages view: one pinned heading per package, its own
 // rows, then its modules as closed rows (docs/adr/2026-12-03-explorer-packages-view.md).
 // Every heading, module row and count comes from the skeleton; a module's chunk
 // is fetched when it is opened, and a package's own rows when their place in the
 // list comes into view.
 const packagesView = computed(
-  () => mounted.value && explorerPreview.value === "on" && explorerView.value === "packages",
+  () => mounted.value && explorerView.value === "packages",
 );
 const packagesTree = computed(() =>
   packagesView.value ? listUnderSettings(packagesViewTree(listSource(), filtering.value)) : [],
 );
-// The Explorer preview's Related view: the types related to the page the reader is on, in three groups
+// The Explorer's Related view: the types related to the page the reader is on, in three groups
 // (api-sidebar-related.ts). Its rows come from files that each hold a few pages, found by page id and fetched when
 // one of those pages is first shown in the view, so a reader who never opens the view loads none of it.
 const relatedView = computed(
-  () => mounted.value && explorerPreview.value === "on" && explorerView.value === "related",
+  () => mounted.value && explorerView.value === "related",
 );
 const relatedFiles = new Map<number, Record<string, RelatedPage>>();
 // The fetch of a file while it is on its way, so a page change or a view switch during it does not download the
@@ -285,23 +247,17 @@ const tree = computed(() => {
   if (frameworkView.value) return frameworkTree.value;
   if (packagesView.value) return packagesTree.value;
   if (relatedView.value) return relatedResult.value?.nodes ?? [];
-  return navStyle.value === "package" ? packageTree.value : serviceTree.value;
+  // The Favorites view lists nothing here: FavoritesList.vue draws it.
+  return [];
 });
-// The style whose open set and stores the showing tree uses. The Services
-// view keys its services at the root (`S3`), the Framework view its libraries
-// (`AWS CDK Library` › `Modules` › `Core`), the Packages view its packages (`aws-cdk-lib` ›
-// `Modules` › `aws_s3`), the Related view its groups (`related:works`,
-// `related:works:Lambda`) and the preview-off tree keys them under `Framework`
-// and `Services`, so all five live in the service style's store without a
-// clash, and the package style never applies to the list views.
-const styleKey = computed<NavStyle>(() => (listView.value ? "service" : navStyle.value));
 const status = ref<"idle" | "loading" | "ready" | "error">("idle");
-// One open set per style: the two trees share no group keys, and a reader
-// who folds a package must find it folded when they come back to that style.
-const expandedByStyle = ref<Record<NavStyle, Set<string>>>({ service: new Set(), package: new Set() });
-const expanded = computed(() => expandedByStyle.value[styleKey.value]);
+// The open set of every list view. The Services view keys its services at the root (`S3`), the Framework view
+// its libraries (`AWS CDK Library` › `Modules` › `Core`), the Packages view its packages (`aws-cdk-lib` ›
+// `Modules` › `aws_s3`) and the Related view its groups (`related:works`, `related:works:Lambda`), so all four
+// share one set and one store without a clash.
+const expanded = ref(new Set<string>());
 function setExpanded(next: Set<string>) {
-  expandedByStyle.value = { ...expandedByStyle.value, [styleKey.value]: next };
+  expanded.value = next;
 }
 const rootEl = ref<HTMLElement | null>(null);
 // Chunk files whose last fetch failed, in every view. A fold row kept closed by
@@ -314,45 +270,33 @@ const navLabel = computed(() => {
   if (servicesView.value) return "Services";
   if (frameworkView.value) return "Framework";
   if (packagesView.value) return "Packages";
-  if (relatedView.value) return "Related";
-  return "API reference navigation";
+  return "Related";
 });
 
 // Persistent disclosure memory: which groups the reader unfolded or
 // folded by hand. Uses localStorage (not sessionStorage) so the choice
-// survives a browser restart and a new tab. One store per style, under the
-// style-suffixed key, so pruning one style's dead keys never touches the
-// other's and the service store keeps its historical key.
+// survives a browser restart and a new tab.
 const localStore = typeof window !== "undefined" ? window.localStorage : undefined;
-const collapseMemories = {
-  service: createCollapseMemory(localStore, styleStorageKey(EXPANDED_STORE_KEY, "service")),
-  package: createCollapseMemory(localStore, styleStorageKey(EXPANDED_STORE_KEY, "package")),
-};
-const collapseMemory = computed(() => collapseMemories[styleKey.value]);
-// Which styles have had their store pruned and defaults applied this session.
-const initializedStyles = new Set<NavStyle>();
+const collapseMemory = createCollapseMemory(localStore, EXPANDED_STORE_KEY);
+// Whether the store has been pruned and applied this session.
+let expandedInitialized = false;
 
 // Per-route sidebar scroll memory: the sidebar is an inner scroller the
 // browser never restores itself, so remember scrollTop per route and put
-// it back on history traversal and full page loads. Per style too: the same
-// route sits at a different offset in each tree.
+// it back on history traversal and full page loads.
 const sessionStore = typeof window !== "undefined" ? window.sessionStorage : undefined;
-const scrollMemories = {
-  service: createScrollMemory(sessionStore, styleStorageKey(SCROLL_STORE_KEY, "service")),
-  package: createScrollMemory(sessionStore, styleStorageKey(SCROLL_STORE_KEY, "package")),
-};
-// The Services and Framework views are lists of their own, so each keeps a store
-// of its own: a position saved in one points nowhere useful in another tree.
+// Each view keeps a store of its own: a position saved in one points nowhere useful in another list.
 const servicesScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:services`);
 const frameworkScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:framework`);
 const packagesScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:packages`);
 const relatedScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:related`);
+const favoritesScrollMemory = createScrollMemory(sessionStore, `${SCROLL_STORE_KEY}:favorites`);
 const scrollMemory = computed(() => {
   if (servicesView.value) return servicesScrollMemory;
   if (frameworkView.value) return frameworkScrollMemory;
   if (packagesView.value) return packagesScrollMemory;
   if (relatedView.value) return relatedScrollMemory;
-  return scrollMemories[navStyle.value];
+  return favoritesScrollMemory;
 });
 let scrollContainer: HTMLElement | null = null;
 let lastSidebarScroll = 0; // performance.now() of the last sidebar scroll
@@ -441,8 +385,8 @@ function scrollActiveIntoView(container: HTMLElement): boolean {
   // Keep the browser's OWN scroll-into-view clear of the block too: keyboard
   // focus landing on a row near the top would otherwise park it behind the
   // header. Set from the measured inset rather than a CSS literal, so there
-  // is one source of truth — the block's height depends on whether the
-  // favorites list is expanded.
+  // is one source of truth — the block's height follows the filter's status
+  // lines and, in the drawer, the view's name row.
   container.style.scrollPaddingTop = `${occluded}px`;
   const visibleBox = {
     top: visibleTop,
@@ -476,18 +420,15 @@ function scrollActiveIntoView(container: HTMLElement): boolean {
   return false;
 }
 
-// In-sidebar symbol filter: the navbar filter input publishes its query
-// into shared state; a non-blank query prunes the tree to matching
-// entries (plus their ancestor groups) and opens the remaining groups by
-// default. Whitespace-separated terms combine with AND, and a term satisfied
-// by an ancestor heading counts for the whole subtree. The user's own
-// `expanded` set is never touched, so clearing the query restores the
+// In-sidebar symbol filter: the sidebar's filter input publishes its query into shared state; a non-blank query
+// shows the showing list view's ranked matches (`rankedListView` for Services, Framework and Packages, the Related
+// view's own rows for Related). The user's own `expanded` set is never touched, so clearing the query restores the
 // pre-filter expansion state.
 const filterTerms = computed(() => splitTerms(sidebarFilterQuery.value));
 const filtering = computed(() => filterTerms.value.length > 0);
 // Groups the reader folded or opened during the current filter session. Kept apart from
 // `expanded` so a fold made in the temporary filtered view is never saved:
-// the set is emptied when the filter ends or the navigation style switches,
+// the set is emptied when the filter ends or the view switches,
 // and it is never written to storage. Editing the query keeps it, so refining
 // a search does not undo the reader's own clicks.
 const filterCollapsed = ref(new Set<string>());
@@ -648,10 +589,10 @@ watch(
   () => (filtering.value ? undefined : relatedResult.value?.defaults),
   (defaults) => {
     if (!defaults) return;
-    const stored = collapseMemories.service.entries().filter(([key]) => key.startsWith(RELATED_KEY_PREFIX));
-    const next = new Set([...expandedByStyle.value.service].filter((key) => !key.startsWith(RELATED_KEY_PREFIX)));
+    const stored = collapseMemory.entries().filter(([key]) => key.startsWith(RELATED_KEY_PREFIX));
+    const next = new Set([...expanded.value].filter((key) => !key.startsWith(RELATED_KEY_PREFIX)));
     for (const key of effectiveExpanded(defaults, stored)) next.add(key);
-    expandedByStyle.value = { ...expandedByStyle.value, service: next };
+    expanded.value = next;
   },
 );
 // The Related view's file is not here yet, or did not load: there are no rows to filter, so the view's own line
@@ -677,13 +618,7 @@ const relatedAllHidden = computed(() => {
 const displayTree = computed(() => {
   if (relatedView.value) return filtering.value && relatedResult.value?.shown === 0 ? [] : tree.value;
   if (rankedList.value) return rankedList.value.nodes;
-  return filtering.value
-    ? filterSidebarTree(
-      tree.value,
-      filterTerms.value,
-      (text, term) => termRank(text, term) !== undefined,
-    )
-    : tree.value;
+  return tree.value;
 });
 
 
@@ -695,11 +630,9 @@ function flashActive(active: HTMLElement) {
 }
 // Union the active page's ancestor groups into the open set (never
 // auto-collapses a group the user opened themselves). Runs against the
-// active style's tree, so a style switch reveals the page in the new tree.
+// showing view's tree, so a view switch reveals the page in the new list.
 function syncActive() {
   if (status.value !== "ready") return;
-  // A preload may have left the package tree stale; the active page's leaf must be in it.
-  if (styleKey.value === "package") ensurePackageTree();
   const ancestors = activeAncestorKeys(tree.value, activePath.value, base.value);
   if (ancestors.size === 0) return;
   const next = new Set(expanded.value);
@@ -710,13 +643,12 @@ function syncActive() {
 // Generated page links live under `<API root>docs/`.
 const DOCS_PREFIX = `${API_SECTION}/docs/`;
 
-function loadChunk(name: string, preloading = false): Promise<void> {
+function loadChunk(name: string): Promise<void> {
   if (chunkItems.has(name)) return Promise.resolve();
   return loadApiSidebar(withBase(chunkAsset(name)), `chunk:${name}`).then((items) => {
     if (!chunkItems.has(name)) {
       chunkItems.set(name, items);
-      // Both styles read from here: the service tree takes the items in
-      // place, and the package tree is regrouped from the loaded chunks.
+      // The service tree takes the items in place; every view is derived from it.
       serviceTree.value = withChunk(serviceTree.value, name, items);
     }
     // A landing clears an earlier failure whoever asked for the fetch, so `failedChunks` holds only chunks whose
@@ -724,11 +656,6 @@ function loadChunk(name: string, preloading = false): Promise<void> {
     if (failedChunks.value.has(name)) {
       failedChunks.value = new Set([...failedChunks.value].filter((other) => other !== name));
     }
-    // A preload lands in closed groups the reader cannot see into, so the package tree is only
-    // marked stale and rebuilt when next read: on open, navigation, Locate current page or a style
-    // switch. Any other load, including an open that joined a preload in flight, regroups at once.
-    if (preloading) packageStale = true;
-    else schedulePackageRebuild();
   }, (err) => {
     // Noted for every chunk, so a heading that waits for one (a Framework library, a package's own rows) can say
     // so and offer a retry; the chunk is fetched again the next time it is needed either way. A fetch that fails
@@ -789,26 +716,13 @@ function loadAllChunks() {
     if (failedChunks.value.size > 0) {
       failedChunks.value = new Set([...failedChunks.value].filter((name) => !landed.has(name)));
     }
-    schedulePackageRebuild();
   }, each);
 }
 
-// The chunk files a package entry needs but does not have yet. A
-// package is a top-level entry, so its key is its text. `rebuild` refreshes a
-// stale package tree first; a preload skips it, since that would bypass the throttle.
-function unloadedPackageChunks(key: string, rebuild = true): string[] {
-  if (rebuild) ensurePackageTree();
-  const entry = packageTree.value.find((node) => node.text === key);
-  return (entry?.chunks ?? []).filter((name) => !chunkItems.has(name));
-}
-
-// The chunk a service-style key still misses: a section of the preview-off
-// tree, a service of the Services view, a fold row of the Framework view, or a
-// module row or a package's own rows in the Packages view (the same chunk files
-// either way).
+// The chunk a list view's key still misses: a service of the Services view, a fold row of the Framework view, or a
+// module row or a package's own rows in the Packages view (the same chunk files either way).
 function unloadedServiceChunk(key: string): string | undefined {
   return (
-    unloadedChunkForKey(serviceTree.value, key) ??
     unloadedChunkForKey(servicesTree.value, key) ??
     unloadedChunkForKey(frameworkTree.value, key) ??
     unloadedChunkForKey(packagesTree.value, key) ??
@@ -864,7 +778,7 @@ function loadFrameworkChunks(retry = false) {
   }
 }
 
-// The chunks the filter needs: the whole corpus for the API and Services
+// The chunks the filter needs: the whole corpus for the Services and Packages
 // views, only the Framework section's for the Framework view, which reads
 // nothing else, and none for the Related view, which filters its own file.
 function loadFilterChunks() {
@@ -873,82 +787,34 @@ function loadFilterChunks() {
   else loadAllChunks();
 }
 
-// The chunk files a group in the showing style needs but does not have yet.
-function unloadedChunks(key: string, rebuild: boolean): string[] {
-  if (styleKey.value === "package") return unloadedPackageChunks(key, rebuild);
-  const chunk = unloadedServiceChunk(key);
-  return chunk ? [chunk] : [];
-}
-
-// Load what the open entries of the package style need: the packages the
-// reader has open, which after a fresh switch is the one holding the active
-// page (already fetched for the service style) and nothing else.
-function loadOpenPackageChunks() {
-  for (const key of expandedByStyle.value.package) {
-    for (const name of unloadedPackageChunks(key)) loadChunk(name).catch(() => undefined);
-  }
-}
-
-// Load what the open groups of the service style need. A group the reader
+// Load what the open groups of the showing view need. A group the reader
 // opened before a reload comes back open from the stored choices, and only
 // closed headings are preloaded, so without this its child list would render
 // empty under an open caret.
-function loadOpenServiceChunks() {
-  // Only the showing list: the store also holds the other views' open groups (the preview-off tree's under
-  // `Services`, the Services view's at the root, the Framework view's under its libraries), whose chunks this
-  // view never shows.
+function loadOpenChunks() {
+  // Only the showing list: the set also holds the other views' open groups, whose chunks this view never shows.
   const showing = tree.value;
-  for (const key of expandedByStyle.value.service) {
+  for (const key of expanded.value) {
     const chunk = unloadedChunkForKey(showing, key);
     if (chunk) loadChunk(chunk).catch(() => undefined);
   }
 }
 
-// The open groups of the active style fetch any chunk they still miss.
-function loadOpenChunks() {
-  if (styleKey.value === "package") loadOpenPackageChunks();
-  else loadOpenServiceChunks();
-}
-
-// The groups a style opens before any reader choice: the generated tree's
-// pre-opened roots (Framework, Services) for the service style; the API
-// Reference entry for the package style, where every package starts
-// collapsed and the active page's own package is opened by syncActive.
-function styleDefaults(style: NavStyle): string[] {
-  return style === "package" ? ["API Reference"] : [...preOpenedRootKeys(serviceTree.value)];
-}
-
-// First use of a style this session: restore the reader's own disclosure
-// choices on top of that style's defaults -- an untouched default stays open,
-// a collapsed one stays collapsed, an opened one comes back open. Prune
+// First load this session: restore the reader's own disclosure choices. Prune
 // first so a key for a module that no longer exists leaves storage, within
-// loaded sections only, and only in this style's own store.
-function initStyle(style: NavStyle) {
-  if (initializedStyles.has(style)) return;
-  initializedStyles.add(style);
-  const memory = collapseMemories[style];
-  if (style === "package") ensurePackageTree();
-  const styleTree = style === "package" ? packageTree.value : serviceTree.value;
-  const stored = memory.entries().map(([key]) => key);
-  const live = style === "package" ? groupKeys(styleTree) : retainedGroupKeys(styleTree, stored);
-  // The service store also holds the Services view's keys (a service at the
-  // root, its parts and their kind groups under it), the Framework view's (its
-  // libraries at the root, `AWS CDK Library` › `Modules` › `Core`) and the Packages view's
-  // (its packages at the root, `aws-cdk-lib` › `Modules` › `aws_s3`), which the
-  // preview-off tree does not have.
-  if (style === "service") {
-    for (const key of retainedGroupKeys(servicesViewTree(serviceTree.value), stored)) live.add(key);
-    const framework = frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
-    for (const key of retainedGroupKeys(framework, stored)) live.add(key);
-    for (const key of retainedGroupKeys(packagesViewTree(serviceTree.value), stored)) live.add(key);
-    // The Related view's keys name its groups, which no tree here lists.
-    for (const key of stored) if (key.startsWith(RELATED_KEY_PREFIX)) live.add(key);
-  }
-  memory.prune(live);
-  expandedByStyle.value = {
-    ...expandedByStyle.value,
-    [style]: effectiveExpanded([...expandedByStyle.value[style], ...styleDefaults(style)], memory.entries()),
-  };
+// loaded sections only.
+function initExpanded() {
+  if (expandedInitialized) return;
+  expandedInitialized = true;
+  const stored = collapseMemory.entries().map(([key]) => key);
+  const live = retainedGroupKeys(servicesViewTree(serviceTree.value), stored);
+  const framework = frameworkViewTree(serviceTree.value, FRAMEWORK_CORE_GROUPS, FRAMEWORK_MODULES);
+  for (const key of retainedGroupKeys(framework, stored)) live.add(key);
+  for (const key of retainedGroupKeys(packagesViewTree(serviceTree.value), stored)) live.add(key);
+  // The Related view's keys name its groups, which no tree here lists.
+  for (const key of stored) if (key.startsWith(RELATED_KEY_PREFIX)) live.add(key);
+  collapseMemory.prune(live);
+  expanded.value = effectiveExpanded([...expanded.value], collapseMemory.entries());
 }
 
 function ensureLoaded() {
@@ -967,7 +833,7 @@ function ensureLoaded() {
       return loadActiveChunk();
     })
     .then(() => {
-      initStyle(styleKey.value);
+      initExpanded();
       status.value = "ready";
       // A query typed while the skeleton was in flight is already filtering.
       if (filtering.value) loadFilterChunks();
@@ -988,13 +854,8 @@ function ensureLoaded() {
 // pass by during a scroll, the reader's or the load-time reveal, fetch nothing.
 function preload(key: string) {
   if (filtering.value || status.value !== "ready") return;
-  for (const name of unloadedChunks(key, false)) loadChunk(name, true).catch(() => undefined);
-}
-// Whether a heading's group still misses a chunk. Before the sidebar is ready nothing is known, so it counts.
-// The service style checks its own node in the item, so only a package entry is looked up here.
-function needsChunks(key: string): boolean {
-  if (status.value !== "ready" || filtering.value || styleKey.value !== "package") return true;
-  return unloadedPackageChunks(key, false).length > 0;
+  const chunk = unloadedServiceChunk(key);
+  if (chunk) loadChunk(chunk).catch(() => undefined);
 }
 
 const PRELOAD_DELAY_MS = 100;
@@ -1052,7 +913,7 @@ function onHeadingsSeen(entries: IntersectionObserverEntry[]) {
   }
 }
 function watchHeading(el: Element, key: string) {
-  if (typeof IntersectionObserver === "undefined" || !needsChunks(key)) return;
+  if (typeof IntersectionObserver === "undefined") return;
   headingObserver ??= new IntersectionObserver(onHeadingsSeen);
   const header = el.closest(".VPSidebar")?.querySelector(".sidebar-header");
   if (!headerObserver && header && typeof ResizeObserver !== "undefined") {
@@ -1070,15 +931,13 @@ function unwatchHeading(el: Element) {
 
 function toggle(key: string, startsClosed = false) {
   // While filtering, a toggle folds or unfolds the group for this filter
-  // session only; neither `expanded` nor the store is touched. A service-style
-  // group still without its rows (its one chunk loading or failed) is shown
-  // closed by the item, so the click fetches instead (joining a fetch in
-  // flight), notes the outcome in `failedChunks` so the row can say so, and the
-  // group opens by default once the rows are here. A package entry is built from
-  // whatever chunks it has and is never shown closed for a missing one, so it
-  // folds like any other group.
+  // session only; neither `expanded` nor the store is touched. A group still
+  // without its rows (its one chunk loading or failed) is shown closed by the
+  // item, so the click fetches instead (joining a fetch in flight), notes the
+  // outcome in `failedChunks` so the row can say so, and the group opens by
+  // default once the rows are here.
   if (filtering.value) {
-    const missing = styleKey.value === "package" ? undefined : unloadedServiceChunk(key);
+    const missing = unloadedServiceChunk(key);
     if (missing) {
       loadChunkNoting(missing);
       return;
@@ -1094,9 +953,10 @@ function toggle(key: string, startsClosed = false) {
   // Only an explicit toggle is remembered. syncActive's auto-reveal does
   // not write here, otherwise visiting one deep page would pin its whole
   // ancestor chain open for good.
-  collapseMemory.value.set(key, open);
+  collapseMemory.set(key, open);
   if (!open) return;
-  for (const name of unloadedChunks(key, true)) loadChunk(name).catch(() => undefined);
+  const chunk = unloadedServiceChunk(key);
+  if (chunk) loadChunk(chunk).catch(() => undefined);
 }
 
 // Unfolds a folded heading for this session, as Locate does: `collapseMemory` is not written, so the stored fold
@@ -1112,19 +972,14 @@ function unfoldHeading(foldKey: string) {
   setExpanded(next);
 }
 
-// A style or view switch regroups the data already here: no new skeleton, no
-// new status. The new style gets its defaults and stored choices on first
-// use, the active page is revealed in it, and the packages it has open fetch
-// any chunk they still miss. The Services view, the Framework view and the API
-// view share the service style, so a switch between them reveals the page and
-// loads what the open groups need without re-initializing the store.
-watch([navStyle, servicesView, frameworkView, packagesView, relatedView], () => {
+// A view switch regroups the data already here: no new skeleton, no new
+// status. The active page is revealed in the new list, and the groups it has
+// open fetch any chunk they still miss.
+watch([servicesView, frameworkView, packagesView, relatedView], () => {
   // Folds made while filtering belong to the tree they were made in, as does the note about a row it pruned.
   filterCollapsed.value = new Set();
   resetFilterNote();
   if (status.value !== "ready") return;
-  if (styleKey.value === "package") ensurePackageTree();
-  initStyle(styleKey.value);
   if (frameworkView.value) loadFrameworkChunks();
   loadRelated();
   // A switch mid-filter: the new view's filtered tree needs its chunks.
@@ -1183,9 +1038,6 @@ onMounted(() => {
   // Idempotent; the sidebar renders on pages without any LanguageTabs
   // group, so it must hydrate the shared language selection itself.
   initLanguageState();
-  // The stored navigation style decides which tree renders first, so read it
-  // before the skeleton arrives; no request depends on it.
-  initNavStyle();
   window.addEventListener("popstate", onPopState);
   ensureLoaded();
 });
@@ -1193,7 +1045,6 @@ onUnmounted(() => {
   jumpToCurrentSwitchNote.value = "";
   window.removeEventListener("popstate", onPopState);
   sticky.detach();
-  if (packageCooldown !== undefined) clearTimeout(packageCooldown);
   headingObserver?.disconnect();
   headerObserver?.disconnect();
   coveredHeadings.clear();
@@ -1382,12 +1233,10 @@ watch(activePath, (next, prev) => {
       <template v-else-if="displayTree.length === 0">No matching entries</template>
       <template v-else>{{ filterNote || filterAnnouncement }}</template>
     </p>
-    <!-- The Services view lists the services themselves as the roots, at the
-         depth they have under the preview-off tree's Services heading, so their rows
-         indent as they do there. The Framework view's roots are its library
+    <!-- Every list view's roots sit at depth 1: the Services view's services, and the Framework view's library
          headings, whose rows sit one level in, at the depth of a service's. -->
     <nav
-      v-if="status === 'ready' && ((!filtering && !relatedView) || displayTree.length > 0)"
+      v-if="status === 'ready' && listView && ((!filtering && !relatedView) || displayTree.length > 0)"
       class="api-sidebar-nav"
       :aria-label="navLabel"
     >
@@ -1397,7 +1246,7 @@ watch(activePath, (next, prev) => {
           :key="node.text"
           :node="node"
           :parent-key="''"
-          :depth="listView ? 1 : 0"
+          :depth="1"
         />
       </ul>
     </nav>

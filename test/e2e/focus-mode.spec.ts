@@ -1,12 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { CONSTRUCT_LIBRARY_PAGE, TOPIC_PAGE, QUEUE_PAGE } from './fixture.js';
 
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const COLLAPSED_KEY = 'cdk-docs-explorer-collapsed';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 
-async function open(page: Page, path = QUEUE_PAGE, preview = true) {
-  if (preview) await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
+async function open(page: Page, path = QUEUE_PAGE) {
   await page.goto(path);
   // The switch and the rail are server-rendered, so a click before hydration hits no handler. Copy Markdown sets
   // `data-ready` in onMounted, which marks the page as hydrated.
@@ -506,13 +504,4 @@ test.describe('focus mode below 1280px', () => {
     expect((await boxOf(page.locator('.focus-mode-strip'))).y).toBe(48);
     expect((await boxOf(page.locator('.focus-mode-strip'))).x).toBe(48);
   });
-});
-
-test('with the Explorer off focus mode hides the top bar and the footer', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await open(page, QUEUE_PAGE, false);
-  await focusSwitch(page).click();
-  await expect(page.locator('.VPNav')).toBeHidden();
-  await expect(page.locator('.site-footer')).toBeHidden();
-  await expect(page.locator('.VPSidebar')).toBeVisible();
 });

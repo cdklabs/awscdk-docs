@@ -6,7 +6,6 @@ import {
   ALIASES_STORAGE_KEY,
   categoryFor,
   COLLAPSED_GROUPS_STORAGE_KEY,
-  COLLAPSED_STORAGE_KEY,
   FavoritesStore,
   GROUP_ORDER_STORAGE_KEY,
   GROUPS_STORAGE_KEY,
@@ -14,12 +13,10 @@ import {
   pageId,
   pagePathFrom,
   rankFavoritesFirst,
-  readCollapsed,
   serviceNameFor,
   STORAGE_KEY,
   StorageLike,
   UNGROUPED,
-  writeCollapsed,
 } from '../docs/.vitepress/theme/favorites.js';
 import {
   MAX_SEARCH_CANDIDATES,
@@ -1469,43 +1466,6 @@ describe('favorite pages', () => {
       expect(map.categories).toEqual(
         [...map.categories].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
       );
-    });
-  });
-
-  describe('collapsed state', () => {
-    test('collapsed by default when storage holds no preference', () => {
-      expect(readCollapsed(new FakeStorage())).toBe(true);
-      // Also with no storage at all (SSR): the section must not render
-      // expanded on a first paint and then collapse.
-      expect(readCollapsed(undefined)).toBe(true);
-    });
-
-    test('an explicit choice round-trips and survives a fresh read', () => {
-      const storage = new FakeStorage();
-      writeCollapsed(false, storage);
-      expect(readCollapsed(storage)).toBe(false);
-      writeCollapsed(true, storage);
-      expect(readCollapsed(storage)).toBe(true);
-    });
-
-    test('the preference lives under its own key, leaving the entry list untouched', () => {
-      const storage = new FakeStorage();
-      const store = new FavoritesStore(storage);
-      store.add(bucket);
-      writeCollapsed(false, storage);
-      expect(storage.getItem(COLLAPSED_STORAGE_KEY)).not.toBeNull();
-      // The entries key still parses as the entry array — the collapse flag
-      // did not change the stored shape of the favorites themselves.
-      expect(JSON.parse(storage.getItem(STORAGE_KEY)!)).toEqual([
-        { path: bucket.path, title: bucket.title, group: 'Storage' },
-      ]);
-      expect(new FavoritesStore(storage).list()).toHaveLength(1);
-    });
-
-    test('unparseable or absent values fall back to collapsed', () => {
-      const storage = new FakeStorage();
-      storage.setItem(COLLAPSED_STORAGE_KEY, 'not-a-boolean');
-      expect(readCollapsed(storage)).toBe(true);
     });
   });
 });

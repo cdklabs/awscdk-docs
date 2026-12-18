@@ -3,19 +3,12 @@ import { QUEUE_PAGE } from './fixture.js';
 
 // Where the first line of the Explorer's list starts in each list view: the same place in all four, under a filter
 // box that never moves. Geometry is the same in light and dark, so one color scheme is measured.
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const VIEWS = ['services', 'framework', 'packages', 'related'] as const;
 const FILTER_BOX = 'the filter box does not move';
 
 async function open(page: Page, view: string, path: string) {
-  await page.addInitScript(
-    ([previewKey, viewKey, value]) => {
-      window.localStorage.setItem(previewKey!, 'on');
-      window.localStorage.setItem(viewKey!, value!);
-    },
-    [PREVIEW_KEY, VIEW_KEY, view],
-  );
+  await page.addInitScript(([viewKey, value]) => window.localStorage.setItem(viewKey!, value!), [VIEW_KEY, view]);
   await page.goto(path);
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();

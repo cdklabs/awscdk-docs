@@ -29,13 +29,6 @@ export interface StorageLike {
 export const STORAGE_KEY = "cdk-docs:favourites";
 
 /**
- * Collapsed/expanded state of the sidebar favorites section. A separate key
- * from STORAGE_KEY (which holds the entry array) to avoid an on-disk format
- * migration. `localStorage`, so the choice survives a reload.
- */
-export const COLLAPSED_STORAGE_KEY = "cdk-docs:favourites:collapsed";
-
-/**
  * Group names the reader made or renamed to. Stored so a group with no
  * favorites in it stays alive; names that only come from the category map are
  * not listed here, because the map recreates them.
@@ -69,28 +62,6 @@ export const UNGROUPED = "Ungrouped";
 
 /** A group name is trimmed and at most this long. */
 export const GROUP_NAME_MAX_LENGTH = 40;
-
-/**
- * Whether the section should render collapsed. Collapsed is the default, so a
- * first visit gives the nav tree the vertical space. Anything unrecognized in
- * storage reads as collapsed rather than throwing or flipping open.
- */
-export function readCollapsed(storage?: StorageLike): boolean {
-  try {
-    return storage?.getItem(COLLAPSED_STORAGE_KEY) !== "false";
-  } catch {
-    return true;
-  }
-}
-
-/** Persist the user's disclosure choice. */
-export function writeCollapsed(collapsed: boolean, storage?: StorageLike): void {
-  try {
-    storage?.setItem(COLLAPSED_STORAGE_KEY, collapsed ? "true" : "false");
-  } catch {
-    // Storage full or unavailable: the choice holds for this session only.
-  }
-}
 
 /** Canonical page path: strips a trailing `.html` and `index` suffix. */
 export function normalizePath(path: string): string {
@@ -1002,8 +973,7 @@ export class FavoritesStore {
   /**
    * Writes the order once for favorites saved without one: the entries are
    * sorted into the order the grouped view shows, so the first load after that
-   * moves nothing there. The preview-off section reads the same array as a flat
-   * list, so its rows take that order too. A key that is there but not an array
+   * moves nothing there. A key that is there but not an array
    * is rebuilt from the groups that show, A to Z, leaving the rows alone.
    */
   private migrateOrder(): void {

@@ -3,7 +3,6 @@ import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { gzipSync } from 'zlib';
 import { hashedAssetPath } from './hashed-assets.js';
-import { buildPackageSidebar, decodePackageModules } from '../docs/.vitepress/theme/api-sidebar-package.js';
 import {
   chunkNames,
   frameworkChunks,
@@ -158,44 +157,6 @@ describe('API page layout', () => {
           );
         expect([setting, closed, open]).toEqual([setting, n, n]);
       }
-    });
-
-    test('the package view regroups every generated page exactly once', () => {
-      const skeleton = JSON.parse(readFileSync(hashedAssetPath(join(publicDir, 'api-sidebar'), 'sidebar'), 'utf-8'));
-      const generated = JSON.parse(readFileSync(join(outDir, 'sidebar.json'), 'utf-8'));
-      const sections = skeleton.flatMap((root: any) => root.items);
-      const chunks = new Map<string, any[]>(sections.map((section: any) => [
-        section.chunk,
-        JSON.parse(readFileSync(join(publicDir, 'api-sidebar', 'chunks', section.chunk), 'utf-8')),
-      ]));
-      const packageModules = decodePackageModules(skeleton[0].packageModules, skeleton, '/v2/');
-      const packageTree = buildPackageSidebar(
-        packageModules,
-        skeleton,
-        chunks,
-        '/v2/',
-      );
-      const pageLinks = (tree: any[]): string[] => {
-        const links: string[] = [];
-        const visit = (nodes: any[]): void => nodes.forEach((node) => {
-          if (node.link && node.link !== '/v2/') links.push(node.link);
-          if (node.items) visit(node.items);
-        });
-        visit(tree);
-        return links;
-      };
-      const serviceLinks = pageLinks(generated).sort();
-      const packageLinks = pageLinks(packageTree).sort();
-      const serviceSet = new Set(serviceLinks);
-      const packageSet = new Set(packageLinks);
-
-      expect({
-        missing: serviceLinks.filter((link) => !packageSet.has(link)),
-        extra: packageLinks.filter((link) => !serviceSet.has(link)),
-        duplicates: packageLinks.filter((link, index) => packageLinks.indexOf(link) !== index),
-      }).toEqual({ missing: [], extra: [], duplicates: [] });
-      expect(packageModules.length).toBeGreaterThan(100);
-      expect(skeleton.slice(1).every((root: any) => root.packageModules === undefined)).toBe(true);
     });
 
     // The Explorer's Framework view (docs/adr/2026-11-30-explorer-framework-view.md) is derived from the Framework

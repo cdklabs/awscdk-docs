@@ -19,7 +19,7 @@ for (const mode of ['file', 'per-chunk']) {
       test(`times the first filter, ${mode}, ${c.name}, run ${run}`, async ({ page }) => {
         test.setTimeout(120_000);
         await page.setViewportSize({ width: 1280, height: 900 });
-        await page.addInitScript(() => { localStorage.setItem('cdk-docs-explorer-preview', 'on'); localStorage.setItem('cdk-docs-explorer-view', 'services'); });
+        await page.addInitScript(() => { localStorage.setItem('cdk-docs-explorer-view', 'services'); });
         if (mode === 'per-chunk') await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (r) => r.abort());
         let reqs = 0;
         page.on('request', (r) => { if (r.url().includes('/api-sidebar/chunks/') || /chunks\.[0-9a-f]{8}\.js/.test(r.url())) reqs++; });

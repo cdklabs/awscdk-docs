@@ -227,16 +227,18 @@ const config: UserConfigFn<DefaultTheme.Config> = async () => ({
     // also opens every fold-out (FOLDOUT_SELECTOR in theme/density.ts) as the parser inserts it: observer
     // callbacks run before the next paint, so no fold-out is ever painted closed. It stops at
     // DOMContentLoaded; theme/density.ts owns the rule after that (level switch, navigation).
-    // The same script first re-applies a stored Explorer preview choice, so a reload with the preview on
-    // already has the rail's sidebar width (one script, not two, because it is written into every
-    // page). Storage keys are EXPLORER_PREVIEW_KEY, EXPLORER_VIEW_KEY and EXPLORER_COLLAPSED_KEY in
-    // theme/explorer-preview.ts; the preview being off is the absence of all three attributes, so only an
-    // explicit "on" applies, an unknown view, a stored "api" included, falls back to "services", and the list
-    // column is collapsed only by a stored "on".
+    // The same script first sets the Explorer's view and collapsed state, so a reload already has the
+    // sidebar's width (one script, not two, because it is written into every page). For a reader with a
+    // key of the old sidebar's controls it first writes the view and collapsed state the one-time migration
+    // gives (migrateStoredExplorer in theme/explorer.ts, which holds the keys and removes the old ones once the
+    // app starts). An unknown view, a stored "api" included, falls back to "services", unavailable storage
+    // keeps "services", and the list column is collapsed only by a stored "on". Each step has its own try, so a
+    // write that fails does not skip the reads after it.
+    // shortcut: the migration step goes with migrateStoredExplorer in the first release after 2027-06-30.
     [
       "script",
       {},
-      `;(function () { try { if (localStorage.getItem("cdk-docs-explorer-preview") === "on") { var r = document.documentElement; r.setAttribute("data-explorer-preview", "on"); var v = localStorage.getItem("cdk-docs-explorer-view"); r.setAttribute("data-explorer-view", v === "services" || v === "framework" || v === "packages" || v === "related" || v === "favorites" ? v : "services"); if (localStorage.getItem("cdk-docs-explorer-collapsed") === "on") r.setAttribute("data-explorer-collapsed", "on"); } var d = localStorage.getItem("cdk-docs-density"); if (d === "compact" || d === "spacious") document.documentElement.setAttribute("data-density", d); if (d === "spacious" && window.MutationObserver) { var s = "details.member-disclosure, details.chain-more"; var open = function (n) { if (n.nodeType !== 1) return; if (n.matches(s)) n.open = true; var all = n.querySelectorAll(s); for (var i = 0; i < all.length; i++) all[i].open = true; }; var o = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var a = ms[i].addedNodes; for (var j = 0; j < a.length; j++) open(a[j]); } }); o.observe(document.documentElement, { childList: true, subtree: true }); document.addEventListener("DOMContentLoaded", function () { o.disconnect(); open(document.documentElement); }); } } catch (e) {} })();`,
+      `;(function () { var r = document.documentElement; r.setAttribute("data-explorer-view", "services"); try { var p = localStorage.getItem("cdk-docs-explorer-preview"), g = localStorage.getItem("cdk-docs-nav-style"); if ((p !== null || g !== null) && p !== "on") { localStorage.removeItem("cdk-docs-explorer-collapsed"); localStorage.setItem("cdk-docs-explorer-view", g === "package" ? "packages" : "services"); } } catch (e) {} try { var v = localStorage.getItem("cdk-docs-explorer-view"); if (v === "framework" || v === "packages" || v === "related" || v === "favorites") r.setAttribute("data-explorer-view", v); if (localStorage.getItem("cdk-docs-explorer-collapsed") === "on") r.setAttribute("data-explorer-collapsed", "on"); } catch (e) {} try { var d = localStorage.getItem("cdk-docs-density"); if (d === "compact" || d === "spacious") document.documentElement.setAttribute("data-density", d); if (d === "spacious" && window.MutationObserver) { var s = "details.member-disclosure, details.chain-more"; var open = function (n) { if (n.nodeType !== 1) return; if (n.matches(s)) n.open = true; var all = n.querySelectorAll(s); for (var i = 0; i < all.length; i++) all[i].open = true; }; var o = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var a = ms[i].addedNodes; for (var j = 0; j < a.length; j++) open(a[j]); } }); o.observe(document.documentElement, { childList: true, subtree: true }); document.addEventListener("DOMContentLoaded", function () { o.disconnect(); open(document.documentElement); }); } } catch (e) {} })();`,
     ],
     // The standard AWS docs boot script: cookie-consent banner, footer "Cookie preferences" hook, and
     // consent-gated analytics, which reports the page under the two meta tags.

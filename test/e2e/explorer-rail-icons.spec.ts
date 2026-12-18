@@ -1,12 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { QUEUE_PAGE } from './fixture.js';
 
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const VIEWS = ['Favorites', 'Services', 'Framework', 'Packages'];
 
 async function open(page: Page) {
-  await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
   await page.goto(QUEUE_PAGE);
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();
@@ -390,10 +388,10 @@ test.describe('explorer rail from 960px: icons only', () => {
     await open(page);
     await expect(rail(page)).toBeVisible();
     await page.clock.pauseAt(Date.now() + 60_000);
-    // The hover starts its 400ms wait; then the preview is switched off, which takes the rail out of the page.
+    // The hover starts its 400ms wait; then the reader goes to a page outside the API reference, which takes the rail
+    // out of the page.
     await view(page, 'Framework').dispatchEvent('pointerenter', { pointerType: 'mouse' });
-    await page.locator('.VPNavBar .settings-trigger').click();
-    await page.locator('#settings-menu-panel').getByRole('button', { name: 'Off', exact: true }).click();
+    await page.locator('.VPNavBar').getByRole('link', { name: 'Skills', exact: true }).click();
     await expect(rail(page)).toHaveCount(0);
     await page.clock.runFor(400);
     expect(errors).toEqual([]);

@@ -36,13 +36,13 @@ window instead of narrower, so the room cannot be read from the page at all.
   repeats the window-width page rules as container queries on `room`: below 1280px the outline column goes and the
   "On this page" bar shows; below 1440px there is no centering offset; below 1920px the stock 1440px maximum and the
   stock column widths hold; from 1440px the content, sidebar and footer are centered with `100cqw` in place of
-  `100vw`; from 1920px the maximum is the wide tier's 1920px. *Later: the versions page's offsets, which followed the same bands, and the room's restatement of the no-sidebar column caps are gone; a page without a sidebar has the page frame's widths at every desktop width, which do not depend on the window, so the room restates nothing for it (see [shared page frame](./2026-12-08-shared-page-frame.md)).*
+  `100vw`; from 1920px the maximum is the wide tier's 1920px. *Later: the versions page's offsets, which followed the same bands, and the room's restatement of the no-sidebar column caps are gone; a page without a sidebar has the page frame's widths at every desktop width, which do not depend on the window, so the room restates nothing for it (see [shared page frame](./2026-12-08-shared-page-frame.md)).* *Superseded in part — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): the 1440px centering and the 1920px maximum blocks are removed with the preview-off sidebar they placed; below 1440px the room restates only the "On this page" bar's offset.*
 - **Gate every block as the top bar's are.** Each container query also requires `width <= calc(100vw - 24px)`. With
   no push the container is the window less any classic scrollbar, so on platforms whose classic scrollbar is under
   24px none of the blocks match and the window's media queries alone place the page, as before.
 - **Leave the Explorer preview's rules alone.** With the preview on, the sidebar, content and footer rules in
   `explorer-preview.css` do not depend on the window width, so they are not mirrored; the mirrored sidebar, content
-  and footer rules apply to `html:not([data-explorer-preview="on"])` only.
+  and footer rules apply to `html:not([data-explorer-preview="on"])` only. *Superseded — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): with no preview-off sidebar, the mirrored sidebar, content and footer rules and the `--room-max` and `--room-gutter` variables they read are removed; the room still restates the "On this page" bar's offset below 1440px.*
 - **Let the body fill the space a push leaves.** `body { width: auto }` replaces VitePress's `width: 100%`. With no push
   the two give the same width; under a body margin or padding push the body, and so `.Layout`, takes the space left.
 - Selectors start with `.Layout` and carry at least one class more than the scoped VitePress rule they undo (a
@@ -64,7 +64,7 @@ window instead of narrower, so the room cannot be read from the page at all.
 - With no push the page keeps its media-query layout; `test/e2e/page-room.spec.ts` checks at 375, 1000, 1280, 1500
   and 2200px that turning the container off and restoring `body { width: 100% }` changes no box, and at 375px that
   the sidebar drawer and nav screen open on the window after a 900px scroll.
-- With the Explorer preview off, under a push of `html` margin, `body` margin, `body` padding, or `html` width with
+- *Superseded for the preview-off sidebar — see [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md): every reader has the Explorer, open or collapsed.* With the Explorer preview off, under a push of `html` margin, `body` margin, `body` padding, or `html` width with
   margin, the type page and the versions page (which has no sidebar) lay out as a real window as wide as the room, and so does the type
   page at 1580/550 with the preview on, and on and collapsed: the sidebar, content, text column, outline, "On this
   page" bar and footer boxes are equal relative to the page's left edge. After scrolling 900px the top bar, sidebar

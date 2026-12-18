@@ -58,12 +58,12 @@ describe('page layout sized by the room (page-room.css)', () => {
     // From 960px only, the smallest room any block needs.
     const from960 = atBlocks(css, 'media').find((b) => b.condition === '(min-width: 960px)')!;
     expect(decls(from960.body, '.Layout')).toEqual(['container: room / inline-size']);
-    for (const block of rooms) expect(block.condition).toMatch(/\(min-width: (960|1280|1440|1920)px\)/);
+    for (const block of rooms) expect(block.condition).toMatch(/\(min-width: 960px\)/);
     expect(decls(css, 'body')).toEqual(['width: auto']);
   });
 
   test('every room block is gated, so with no push the window media queries alone apply', () => {
-    expect(rooms.length).toBe(5);
+    expect(rooms.length).toBe(3);
     for (const block of rooms) expect(block.condition.startsWith(GATE)).toBe(true);
   });
 
@@ -112,28 +112,12 @@ describe('page layout sized by the room (page-room.css)', () => {
     expect(css).not.toContain('versions-page');
   });
 
-  test('below 1440px the room restates the stock 960px offsets', () => {
-    const at = (src: string, cond: string, sel: string) =>
-      atBlocks(src, 'media')
-        .filter((b) => b.condition === cond)
-        .flatMap((b) => decls(b.body, sel));
-    const file = (p: string) => strip(readFileSync(p, 'utf-8'));
+  test('below 1440px the room restates the stock 960px offset of the "On this page" bar', () => {
     const band = room('(min-width: 960px) and (max-width: 1439px)');
-    expect(
-      at(file(resolve(VITEPRESS, 'components/VPContent.vue')), '(min-width: 960px)', '.VPContent.has-sidebar'),
-    ).toContain('padding-left: var(--vp-sidebar-width)');
-    expect(decls(band, 'html:not([data-explorer-preview="on"]) .Layout .VPContent.has-sidebar')).toContain(
-      'padding-left: var(--vp-sidebar-width)',
-    );
-    const localNav960 = at(
-      file(resolve(VITEPRESS, 'components/VPLocalNav.vue')),
-      '(min-width: 960px)',
-      '.VPLocalNav.has-sidebar',
-    );
+    const localNav960 = atBlocks(strip(readFileSync(resolve(VITEPRESS, 'components/VPLocalNav.vue'), 'utf-8')), 'media')
+      .filter((b) => b.condition === '(min-width: 960px)')
+      .flatMap((b) => decls(b.body, '.VPLocalNav.has-sidebar'));
     expect(localNav960).toEqual(decls(band, '.Layout .VPLocalNav.has-sidebar.has-sidebar'));
-    expect(at(file(resolve(THEME_DIR, 'SiteFooter.vue')), '(min-width: 960px)', '.site-footer.has-sidebar')).toEqual(
-      decls(band, 'html:not([data-explorer-preview="on"]) .Layout .site-footer.has-sidebar'),
-    );
   });
 
   test('the page frame widths of a page without a sidebar come from one block, and they replace VPDoc.vue\'s', () => {
@@ -158,57 +142,5 @@ describe('page layout sized by the room (page-room.css)', () => {
     expect(
       decls(frame.body, '.VPDoc:not(.has-sidebar) .vp-doc > [data-pagefind-body] > :is(p, ul, ol, blockquote)'),
     ).toEqual(['max-width: 784px']);
-  });
-
-  test('the 1440px centering restates the stock sidebar, content and footer formulas with the room width', () => {
-    // The stock rule with 100vw (or the fixed sidebar's 100%) read as 100cqw and the maximum as --room-max.
-    const tight = (d: string) => norm(d).replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
-    const asRoom = (d: string) =>
-      tight(d.replace(/100vw|100%/g, '100cqw').replace(/var\(--vp-layout-max-width\)/g, 'var(--room-max)'));
-    const stock = (file: string, sel: string) =>
-      atBlocks(strip(readFileSync(file, 'utf-8')), 'media')
-        .filter((b) => b.condition === '(min-width: 1440px)')
-        .flatMap((b) => decls(b.body, sel))
-        .map(asRoom)
-        .sort();
-    const centered = room('(min-width: 1440px)');
-    const ours = (sel: string) => decls(centered, sel).sort();
-    expect(ours('html:not([data-explorer-preview="on"]) .Layout .VPSidebar')).toEqual(
-      stock(resolve(VITEPRESS, 'components/VPSidebar.vue'), '.VPSidebar'),
-    );
-    // The content and footer name the shared gutter `--room-gutter` = (100cqw - --room-max) / 2.
-    const gutter = (d: string) =>
-      tight(
-        d
-          .replace(/: var\(--room-gutter\)$/, ': calc((100cqw - var(--room-max)) / 2)')
-          .replace('var(--room-gutter)', '(100cqw - var(--room-max)) / 2'),
-      );
-    expect(ours('html:not([data-explorer-preview="on"]) .Layout .VPContent.has-sidebar').map(gutter)).toEqual(
-      stock(resolve(VITEPRESS, 'components/VPContent.vue'), '.VPContent.has-sidebar'),
-    );
-    expect(ours('html:not([data-explorer-preview="on"]) .Layout .site-footer.has-sidebar').map(gutter)).toEqual(
-      stock(resolve(THEME_DIR, 'SiteFooter.vue'), '.site-footer.has-sidebar'),
-    );
-  });
-
-  test('from 1920px the room takes the wide tier maximum', () => {
-    expect(decls(room('(min-width: 1920px)'), '.Layout :is(.VPContent, .VPSidebar, .site-footer)')).toEqual([
-      '--room-max: 1920px',
-    ]);
-    expect(wideLayout).toMatch(/@media \(min-width: 1920px\)\s*{\s*:root\s*{\s*--vp-layout-max-width:\s*1920px/);
-  });
-
-  test('the mirrored sidebar, content and footer rules leave the Explorer preview alone', () => {
-    let checked = 0;
-    for (const block of rooms) {
-      for (const [, sel] of block.body.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
-        // The `:is(...)` rules only set variables, which the preview's own rules do not read.
-        if (!sel.includes(':is(') && /\.VPSidebar\b|\.VPContent\.has-sidebar|\.site-footer\.has-sidebar/.test(sel)) {
-          checked++;
-          expect(norm(sel).startsWith('html:not([data-explorer-preview="on"]) ')).toBe(true);
-        }
-      }
-    }
-    expect(checked).toBe(6);
   });
 });

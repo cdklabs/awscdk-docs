@@ -10,7 +10,7 @@ import { glyphIcon, QUEUE_PAGE, CONSTRUCT_PAGE } from './fixture.js';
 // Queue page stands in for Bucket: it has the same member rows and outline.
 
 async function openSettings(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const panel = page.locator('#settings-menu-panel');
   await expect(panel).toBeVisible();
   return panel.getByRole('group', { name: 'Layout' });
@@ -139,14 +139,14 @@ test.describe('layout density picker', () => {
         const link = el.getBoundingClientRect().height;
         return { font: s.fontSize, line: s.lineHeight, padding: s.paddingTop, groupNoTaller: group <= link + 0.5 };
       });
-    // Balanced: 14px x 1.4 with 4px padding, 27.6px items.
-    expect(await read()).toEqual({ font: '14px', line: '19.6px', padding: '4px', groupNoTaller: true });
+    // Balanced: 14px on the Explorer's 20px line (explorer.css) with 4px padding, 28px items.
+    expect(await read()).toEqual({ font: '14px', line: '20px', padding: '4px', groupNoTaller: true });
     await layout.getByRole('button', { name: 'Compact layout' }).click();
-    // Compact: same type and line, one padding step tighter, 25.6px items.
-    expect(await read()).toEqual({ font: '14px', line: '19.6px', padding: '3px', groupNoTaller: true });
+    // Compact: same type and line, one padding step tighter, 26px items.
+    expect(await read()).toEqual({ font: '14px', line: '20px', padding: '3px', groupNoTaller: true });
     await layout.getByRole('button', { name: 'Spacious layout' }).click();
-    // Spacious: one font step up and one padding step looser, 31px items.
-    expect(await read()).toEqual({ font: '15px', line: '21px', padding: '5px', groupNoTaller: true });
+    // Spacious: one font step up on the same line ratio and one padding step looser, 31.4px items.
+    expect(await read()).toEqual({ font: '15px', line: '21.4286px', padding: '5px', groupNoTaller: true });
   });
 
   test('member-row type and padding follow the level', async ({ page }) => {
@@ -249,7 +249,7 @@ test.describe('layout density picker', () => {
     await page.waitForLoadState('networkidle');
     expect(await transitionSheetCount(page)).toBe(0);
 
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.locator('#settings-menu-panel').getByRole('button', { name: 'Dark site theme' }).click();
     await expect(page.locator('html')).toHaveClass(/(^|\s)dark(\s|$)/);
     await expect.poll(() => transitionSheetCount(page)).toBeGreaterThan(0);

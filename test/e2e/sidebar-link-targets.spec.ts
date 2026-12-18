@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { API_OVERVIEW, apiSidebarAssetPath, TOPIC_PAGE } from './fixture.js';
+import { API_OVERVIEW, apiSidebarAssetPath, TOPIC_PAGE, showEveryRow } from './fixture.js';
 
 // Raw anchors built from stored page links name the served `.html` file.
 //
@@ -10,6 +10,8 @@ import { API_OVERVIEW, apiSidebarAssetPath, TOPIC_PAGE } from './fixture.js';
 // to carry the suffix itself. The e2e server mirrors the host: an
 // extensionless path is a 404.
 test.describe('sidebar links open as real page URLs', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   /** A page href is either a file (`.html`) or a directory (trailing `/`). */
   const PAGE_FILE = /(\.html|\/)$/;
 
@@ -121,6 +123,7 @@ test.describe('sidebar links open as real page URLs', () => {
   });
 
   test('a starred page links to its file', async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('cdk-docs-explorer-view', 'favorites'));
     await page.goto(TOPIC_PAGE);
     await page.locator('.favorite-star-button').click();
     const link = page.locator('.favorites-section .favorites-link');

@@ -4,14 +4,12 @@ import {
   chunkAsset,
   chunkForPath,
   chunkNames,
-  filterSidebarTree,
   groupKey,
   isActiveLink,
   isUnloadedChunk,
   loadedGroupKeys,
   moduleRowText,
   normalizePath,
-  preOpenedRootKeys,
   retainedGroupKeys,
   locateOutsideView,
   serviceForPath,
@@ -25,7 +23,6 @@ import {
   type ApiSidebarNode,
 } from '../docs/.vitepress/theme/api-sidebar.js';
 import { DEFAULT_FILTER_SETTINGS } from '../docs/.vitepress/theme/explorer-filter-rules.js';
-import { splitTerms, termRank } from '../docs/.vitepress/theme/filterSymbols.js';
 import {
   constructCount,
   decodeFactCounts,
@@ -34,42 +31,6 @@ import {
   serviceRows,
   sumFactCounts,
 } from '../src/sidebar-rows.js';
-
-describe('preOpenedRootKeys', () => {
-  const leaf = (text: string): ApiSidebarNode => ({ text, link: `/${text}` });
-
-  test('collects root groups the tree marks pre-opened', () => {
-    const tree: ApiSidebarNode[] = [
-      { text: 'Framework', collapsed: false, items: [leaf('Core')] },
-      { text: 'Services', collapsed: false, items: [leaf('S3')] },
-    ];
-    expect(preOpenedRootKeys(tree)).toEqual(new Set(['Framework', 'Services']));
-  });
-
-  test('collapsed and unmarked root groups stay closed', () => {
-    const tree: ApiSidebarNode[] = [
-      { text: 'Closed', collapsed: true, items: [leaf('A')] },
-      { text: 'Unmarked', items: [leaf('B')] },
-    ];
-    expect(preOpenedRootKeys(tree).size).toBe(0);
-  });
-
-  test('is root-only: nested pre-opened groups are not collected', () => {
-    const tree: ApiSidebarNode[] = [
-      {
-        text: 'Framework',
-        collapsed: false,
-        items: [{ text: 'Constructs', collapsed: false, items: [leaf('App')] }],
-      },
-    ];
-    expect(preOpenedRootKeys(tree)).toEqual(new Set(['Framework']));
-  });
-
-  test('ignores leaves regardless of their collapsed flag', () => {
-    const tree: ApiSidebarNode[] = [{ text: 'Lone', collapsed: false }];
-    expect(preOpenedRootKeys(tree).size).toBe(0);
-  });
-});
 
 describe('normalizePath', () => {
   test('strips the site base, leading slash, .html, and trailing slash', () => {
@@ -275,205 +236,6 @@ describe('groupKey', () => {
   });
 });
 
-describe('filterSidebarTree', () => {
-  const tree: ApiSidebarNode[] = [
-    {
-      text: 'S3',
-      items: [
-        {
-          text: 'AccessPoint',
-          items: [
-            {
-              text: 'Constructs',
-              items: [
-                { text: 'CfnAccessPoint', link: '/api/modules/ts/aws-cdk-lib/aws-s3/CfnAccessPoint' },
-              ],
-            },
-          ],
-        },
-        {
-          text: 'Bucket',
-          items: [
-            {
-              text: 'Constructs',
-              items: [
-                { text: 'Bucket', link: '/api/modules/ts/aws-cdk-lib/aws-s3/Bucket' },
-                { text: 'CfnBucket', link: '/api/modules/ts/aws-cdk-lib/aws-s3/CfnBucket' },
-              ],
-            },
-            {
-              text: 'Interfaces',
-              items: [{ text: 'IBucket', link: '/api/modules/ts/aws-cdk-lib/aws-s3/IBucket' }],
-            },
-            {
-              text: 'Others',
-              items: [{ text: 'BucketProps', link: '/api/modules/ts/aws-cdk-lib/aws-s3/BucketProps' }],
-            },
-          ],
-        },
-      ],
-    },
-    {
-      text: 'SQS',
-      items: [
-        {
-          text: 'Queue',
-          items: [{ text: 'Queue', link: '/api/modules/ts/aws-cdk-lib/aws-sqs/Queue' }],
-        },
-      ],
-    },
-    {
-      text: 'SNS',
-      items: [
-        {
-          text: 'Topic',
-          items: [{ text: 'Topic', link: '/api/modules/ts/aws-cdk-lib/aws-sns/Topic' }],
-        },
-      ],
-    },
-  ];
-  const matcher = (text: string, term: string) => termRank(text, term) !== undefined;
-  const byQuery = (query: string) => filterSidebarTree(tree, splitTerms(query), matcher);
-
-  test('keeps matching leaves and their ancestor groups, drops the rest', () => {
-    const result = byQuery('queue');
-    expect(result).toHaveLength(1);
-    expect(result[0].text).toBe('SQS');
-    expect(result[0].items![0].text).toBe('Queue');
-  });
-
-  test('a matching group keeps its entire subtree', () => {
-    const result = byQuery('s3');
-    expect(result).toHaveLength(1);
-    // Full subtree survives, including the non-matching Interfaces group.
-    expect(result[0]).toEqual(tree[0]);
-  });
-
-  test('prunes non-matching siblings inside a surviving group', () => {
-    const result = byQuery('ibucket');
-    expect(result).toHaveLength(1);
-    const bucket = result[0].items![0];
-    expect(bucket.text).toBe('Bucket');
-    expect(bucket.items!.map((n) => n.text)).toEqual(['Interfaces']);
-    expect(bucket.items![0].items![0].text).toBe('IBucket');
-  });
-
-  test('matching is consistent with termRank (case-insensitive, word boundaries)', () => {
-    const names = byQuery('BUCKET')
-      .flatMap((s) => s.items!)
-      .map((n) => n.text);
-    expect(names).toEqual(['Bucket']);
-  });
-
-  test('returns an empty array when nothing matches', () => {
-    expect(byQuery('lambda')).toEqual([]);
-  });
-
-  test('never mutates the input tree', () => {
-    const snapshot = JSON.stringify(tree);
-    byQuery('ibucket');
-    byQuery('s3 bucket');
-    expect(JSON.stringify(tree)).toBe(snapshot);
-  });
-
-  test('multiple terms AND across the ancestor path', () => {
-    // "s3 bucket": the S3 heading satisfies "s3", the Bucket resource
-    // satisfies "bucket" — its subtree (Bucket, CfnBucket, BucketProps)
-    // is kept. CfnAccessPoint (S3, no "bucket" on its path) and the
-    // SNS/SQS branches are dropped.
-    const result = byQuery('s3 bucket');
-    expect(result).toHaveLength(1);
-    expect(result[0].text).toBe('S3');
-    expect(result[0].items!.map((n) => n.text)).toEqual(['Bucket']);
-    const leaves = result[0].items![0].items!.flatMap((k) => k.items!).map((n) => n.text);
-    expect(leaves).toEqual(['Bucket', 'CfnBucket', 'IBucket', 'BucketProps']);
-  });
-
-  test('term order does not change the result set', () => {
-    expect(byQuery('bucket s3')).toEqual(byQuery('s3 bucket'));
-  });
-
-  test('a leaf can satisfy the last remaining term itself', () => {
-    // "sqs queue": SQS heading satisfies "sqs", the leaf "Queue"
-    // satisfies "queue"; SNS Topic never matches.
-    const result = byQuery('sqs queue');
-    expect(result).toHaveLength(1);
-    expect(result[0].text).toBe('SQS');
-    expect(byQuery('sqs topic')).toEqual([]);
-  });
-
-  test('a single node can satisfy several terms at once', () => {
-    const result = byQuery('buck et');
-    expect(result).toHaveLength(1);
-    expect(result[0].items!.map((n) => n.text)).toEqual(['Bucket']);
-  });
-
-  test('no terms keeps every node', () => {
-    expect(filterSidebarTree(tree, [], matcher)).toEqual(tree);
-  });
-
-  test('a friendly section label matches as well as the module name behind it', () => {
-    const framework: ApiSidebarNode[] = [
-      {
-        text: 'aws-cdk-lib.assertions',
-        label: 'Testing',
-        items: [{ text: 'Template', link: '/api/aws-cdk-lib/assertions/template' }],
-      },
-      { text: 'aws-cdk-lib.triggers', label: 'Triggers', items: [{ text: 'Trigger', link: '/t' }] },
-    ];
-    const find = (query: string) => filterSidebarTree(framework, splitTerms(query), matcher).map((n) => n.text);
-    expect(find('testing')).toEqual(['aws-cdk-lib.assertions']);
-    expect(find('assertions')).toEqual(['aws-cdk-lib.assertions']);
-    expect(find('testing template')).toEqual(['aws-cdk-lib.assertions']);
-  });
-
-  test('a library heading whose chunk has not landed stays while filtering; a loaded one stays only with matching rows', () => {
-    const framework: ApiSidebarNode[] = [
-      { text: 'AWS CDK Library', library: 'aws-cdk-lib', items: [{ text: 'Trigger', link: '/t' }] },
-      { text: 'Constructs library', library: 'constructs', chunk: 'constructs', items: [] },
-    ];
-    const find = (query: string) => filterSidebarTree(framework, splitTerms(query), matcher);
-    expect(find('zzzz').map((n) => n.text)).toEqual(['Constructs library']);
-    expect(find('zzzz')[0]).toBe(framework[1]);
-    expect(find('trigger').map((n) => n.text)).toEqual(['AWS CDK Library', 'Constructs library']);
-  });
-
-  test('a module row whose own chunk has not landed stays while filtering, and keeps its heading', () => {
-    const triggers: ApiSidebarNode = {
-      text: 'aws-cdk-lib.triggers',
-      label: 'Triggers',
-      subtext: 'triggers',
-      collapsed: true,
-      typeCount: true,
-      chunk: 'aws-cdk-lib.triggers',
-    };
-    const framework: ApiSidebarNode[] = [
-      {
-        text: 'AWS CDK Library',
-        library: 'aws-cdk-lib',
-        items: [
-          { text: 'Core', collapsed: true, typeCount: true, count: 1, items: [{ text: 'Stack', link: '/stack' }] },
-          triggers,
-        ],
-      },
-    ];
-    const find = (query: string) => filterSidebarTree(framework, splitTerms(query), matcher);
-    // A term no loaded row matches: the unloaded row is kept as it is, so the list is not reported as searched.
-    expect(find('zzzz').map((n) => n.text)).toEqual(['AWS CDK Library']);
-    expect(find('zzzz')[0].items?.map((n) => n.text)).toEqual(['aws-cdk-lib.triggers']);
-    expect(find('zzzz')[0].items?.[0]).toBe(triggers);
-    // The unloaded row stays beside a loaded row that matches.
-    expect(find('stack')[0].items?.map((n) => n.text)).toEqual(['Core', 'aws-cdk-lib.triggers']);
-    // Once the chunk is here the row is searched like any other and goes when nothing in it matches.
-    const loaded = { ...triggers, chunk: undefined, count: 1, items: [{ text: 'Trigger', link: '/trigger' }] };
-    const withRows = [{ ...framework[0], items: [framework[0].items![0], loaded] }];
-    expect(filterSidebarTree(withRows, splitTerms('zzzz'), matcher)).toEqual([]);
-    expect(filterSidebarTree(withRows, splitTerms('trigger'), matcher)[0].items?.map((n) => n.text)).toEqual([
-      'aws-cdk-lib.triggers',
-    ]);
-  });
-});
-
 // A construct level is display metadata: it must not touch identity, links or filtering.
 describe('construct level tags', () => {
   const bucket: ApiSidebarNode = {
@@ -482,18 +244,12 @@ describe('construct level tags', () => {
     level: 'L2',
   };
 
-  test('a level does not change the node key, the link or filter matching', () => {
+  test('a level does not change the node key or the link', () => {
     const plain: ApiSidebarNode = { text: 'Bucket', link: '/api/aws-cdk-lib/aws-s3/Bucket' };
     expect(groupKey('svc', bucket.text)).toBe(groupKey('svc', plain.text));
     expect(isActiveLink(bucket.link, normalizePath('/api/aws-cdk-lib/aws-s3/Bucket.html'))).toBe(
       true,
     );
-    // The tree filter sees only `text`, so "l2" must not match a level.
-    const tree: ApiSidebarNode[] = [{ text: 'S3', items: [bucket] }];
-    const matches = (query: string) =>
-      filterSidebarTree(tree, splitTerms(query), (text, term) => termRank(text, term) !== undefined);
-    expect(matches('bucket')).toHaveLength(1);
-    expect(matches('l2')).toHaveLength(0);
   });
 });
 
@@ -665,7 +421,7 @@ describe('Services view', () => {
       ['aws_s3_notifications', true, 0],
     ]);
     expect(modules.items![0].link).toBe(`${D}aws-cdk-lib.aws_s3_assets-readme`);
-    // The per-language labels travel with the row, so a language switch renames it as in the preview-off tree.
+    // The per-language labels travel with the row, so a language switch renames it.
     expect(modules.items![0].labels).toEqual({ python: 'aws_cdk.aws_s3_assets', go: 'awss3assets' });
     expect(modules.items![1].labels).toBeUndefined();
     // Resources: a fold per CloudFormation resource an L1 represents; the count is the fold rows.

@@ -628,7 +628,7 @@
  * pickers 32px (the phone standard, WCAG 2.5.8), the other bar controls and the
  * Settings dropdown (768-959px) 44px. The search trigger
  * grows from the plugin's 40px and the gear from 32px;
- * the logo link gets a floor; the picker segments (theme, navigation and Explorer preview) grow from 24px, their tracks
+ * the logo link gets a floor; the theme picker segments grow from 24px, their tracks
  * follow, and the menu's theme picker wraps instead of overflowing a 320px
  * menu. The component rules carry Vue's scoping attribute, so the selectors
  * name the host as well to outrank them. */
@@ -654,26 +654,18 @@
     justify-content: center;
   }
 
-  .VPNavBar .SettingsMenu .theme-picker-option,
-  .VPNavBar .SettingsMenu .nav-style-option,
-  .VPNavBar .SettingsMenu .explorer-preview-option {
+  .VPNavBar .SettingsMenu .theme-picker-option {
     min-width: 44px;
     min-height: 44px;
   }
 
   .VPNavScreen .ThemePicker .theme-picker-group,
-  .VPNavScreen .NavStylePicker .nav-style-group,
-  .VPNavScreen .ExplorerPreviewPicker .explorer-preview-group,
-  .VPNavBar .SettingsMenu .theme-picker-group,
-  .VPNavBar .SettingsMenu .nav-style-group,
-  .VPNavBar .SettingsMenu .explorer-preview-group {
+  .VPNavBar .SettingsMenu .theme-picker-group {
     height: auto;
   }
 
   /* The menu's pickers are 32px, the phone standard. */
-  .VPNavScreen .ThemePicker .theme-picker-option,
-  .VPNavScreen .NavStylePicker .nav-style-option,
-  .VPNavScreen .ExplorerPreviewPicker .explorer-preview-option {
+  .VPNavScreen .ThemePicker .theme-picker-option {
     min-width: 32px;
     min-height: 32px;
     height: 32px;
@@ -697,9 +689,8 @@
 }
 
 /* Narrow viewports: the hamburger nav screen carries the remaining controls
- * instead (stacked language picker, theme picker row, navigation style
- * row). The search is the plugin's bare 48px icon again: the pill's edge and
- * fill are dropped on the phone row. */
+ * instead (stacked language picker, theme picker row). The search is the plugin's bare 48px icon again:
+ * the pill's edge and fill are dropped on the phone row. */
 @media (max-width: 767px) {
   .VPNavBar .content-body > .SettingsMenu,
   .VPNavBar .language-toggle {
@@ -819,15 +810,6 @@
   }
 }
 
-/* Mobile nav screen: the navigation style as a full-width row under the
- * theme picker row, so the reader can switch the drawer between By service
- * and By package (the Settings dropdown that holds it on desktop is hidden
- * below 768px). */
-.VPNavScreen .NavStylePicker {
-  margin-top: 12px;
-  width: 100%;
-}
-
 /* Hint under the search results when a `module:` value selects no module or no results (search-client.ts). */
 .search-dialog .search-module-hint {
   padding: 8px 16px 12px;
@@ -922,10 +904,10 @@
   }
 }
 
-/* Mirrors explorer-preview.css: the version badge drops out from 960px to 1111px. With no lower bound, it also
+/* Mirrors explorer.css: the version badge drops out from 960px to 1111px. With no lower bound, it also
  * applies to a pushed bar under 960px. */
 @container topbar (width <= calc(100vw - 24px)) and (max-width: 1111px) {
-  html[data-explorer-preview="on"] .VPNavBar .content-body > .version-badge {
+  html:root .VPNavBar .content-body > .version-badge {
     display: none;
   }
 }

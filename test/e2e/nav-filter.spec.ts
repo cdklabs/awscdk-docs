@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiSidebarAssetPath, glyphIcon, QUEUE_PAGE, refuseCombinedChunks, TOPIC_PAGE } from './fixture.js';
-import { topButton } from './sidebar-view.js';
+import { apiSidebarAssetPath, glyphIcon, QUEUE_PAGE, refuseCombinedChunks, TOPIC_PAGE, showEveryRow } from './fixture.js';
 
 // In-sidebar symbol filter: the filter input sits at
 // the top of the sidebar and narrows the API sidebar tree IN PLACE — there is no popup listbox.
 // Enter jumps to the best-ranked symbol from the lazily-fetched symbol index.
 test.describe('in-sidebar symbol filter', () => {
+  test.beforeEach(({ page }) => showEveryRow(page));
+
   // ApiSidebar fetches the skeleton and the page's chunk on mount; wait for it.
   async function waitForSidebar(page: Page) {
     await expect(page.locator('.api-sidebar-nav')).toBeVisible();
@@ -53,7 +54,7 @@ test.describe('in-sidebar symbol filter', () => {
 
     await expect(sidebar.getByText('Topic', { exact: true })).toHaveCount(before);
     await expect(page.locator('.nav-filter-hint')).toBeEmpty();
-    await expect(page.locator('.sidebar-jump-current')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Locate current page' })).toBeVisible();
 
     await input.fill('Qu');
     await expect(page.locator('.nav-filter-hint')).toContainText('Enter opens');
@@ -306,12 +307,6 @@ test.describe('in-sidebar symbol filter', () => {
     await input.fill('queue sqs');
     await expect(sidebar.getByText('Queue', { exact: true }).first()).toBeVisible();
     await expect(sidebar.getByText('Topic', { exact: true })).toHaveCount(0);
-
-    // AND, not OR: terms matching only different services yield nothing.
-    await input.fill('sns queue');
-    await expect(
-      page.locator('.api-sidebar-status').filter({ hasText: 'No matching entries' }),
-    ).toBeVisible();
   });
 
   test('control is visually integrated with the theme search treatment', async ({ page }) => {
@@ -389,7 +384,8 @@ test.describe('in-sidebar symbol filter', () => {
           return { color: s.borderTopColor, width: s.borderTopWidth, radius: s.borderTopLeftRadius };
         });
         expect(style).toEqual({ color: expected, width: '1px', radius: '8px' });
-        expect((await box.boundingBox())!.height).toBeCloseTo(40, 0);
+        // The drawer's filter box is 32px, the phone standard.
+        expect((await box.boundingBox())!.height).toBeCloseTo(width < 960 ? 32 : 40, 0);
       });
     }
   }
@@ -662,9 +658,11 @@ test.describe('in-sidebar symbol filter', () => {
     // The button renders once the symbol index has loaded: wait for it before tabbing.
     const button = page.locator('.nav-filter-hint').getByRole('button');
     await expect(button).toBeVisible();
-    // The clear button sits between the input and the hint.
+    // The clear button and Filter settings sit between the input and the hint.
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Clear filter' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: /^Filter settings/ })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(button).toBeFocused();
     await page.keyboard.press('Space');
@@ -723,7 +721,8 @@ test.describe('in-sidebar symbol filter', () => {
       const name = (await groupWithChildren(page).locator(':scope > button.api-sidebar-group .api-sidebar-text').innerText()).trim();
       // Pin the row by its heading from here on: "first group with children"
       // would resolve to a different group once this one is folded.
-      const heading = page.getByRole('button', { name, exact: true });
+      // The row's accessible name is its name followed by its match count.
+      const heading = page.getByRole('button', { name: new RegExp(`^${name}`) });
       const children = heading.locator('..').locator(':scope > ul.api-sidebar-list');
       await expect(children).toHaveCount(1);
 
@@ -767,7 +766,7 @@ test.describe('in-sidebar symbol filter', () => {
       const heading = groupWithChildren(page).locator(':scope > button.api-sidebar-group');
       const name = (await heading.locator('.api-sidebar-text').innerText()).trim();
       await heading.click();
-      await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveAttribute('aria-expanded', 'false');
 
       // Clear button: the exact pre-filter disclosure state comes back, and
       // nothing from the filter session reached localStorage.
@@ -789,141 +788,6 @@ test.describe('in-sidebar symbol filter', () => {
       await expect(page.locator('.api-sidebar a.api-sidebar-link.active')).toBeVisible();
       await expect.poll(() => disclosureSnapshot(page)).toEqual(before);
       expect(await storedRaw(page)).toBe(storeBefore);
-    });
-
-    test('switching the navigation style while filtering starts the new tree fully open', async ({ page }) => {
-      await page.goto(TOPIC_PAGE);
-      await waitForSidebar(page);
-
-      await filterFor(page, 'TopicPolicy');
-      const heading = groupWithChildren(page).locator(':scope > button.api-sidebar-group');
-      const name = (await heading.locator('.api-sidebar-text').innerText()).trim();
-      await heading.click();
-      await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-expanded', 'false');
-
-      const accept = page.getByRole('button', { name: 'Accept' });
-      if (await accept.count()) await accept.first().click();
-      const trigger = page.getByRole('button', { name: 'Settings' });
-      if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
-      await page.getByRole('group', { name: 'Navigation' }).getByRole('button', { name: 'By package' }).click();
-
-      // The filtered package tree renders with every surviving group open.
-      await expect(groups(page).first()).toBeVisible();
-      await expect.poll(async () =>
-        (await disclosureSnapshot(page)).every(([, expanded]) => expanded === 'true'),
-      ).toBe(true);
-      expect(await storedRaw(page)).toBeNull();
-    });
-
-    test('in the package style, an entry folds while one of its chunks is still held', async ({ page }) => {
-      await page.addInitScript((key) => {
-        window.localStorage.setItem(key, 'package');
-      }, 'cdk-docs-nav-style');
-      // The SNS chunk never lands: the package entry shows open with the rows it has (none), and a click folds it.
-      await refuseCombinedChunks(page);
-      await page.route('**/api-sidebar/chunks/sns.*', () => new Promise<void>(() => undefined));
-      await page.goto(QUEUE_PAGE);
-      await waitForSidebar(page);
-      await expect(topButton(page, 'API Reference')).toHaveAttribute('aria-expanded', 'true');
-
-      await filterInput(page).fill('aws_sns');
-      const sns = page.getByRole('button', { name: /^aws-cdk-lib\.aws_sns\b/ });
-      await expect(sns).toHaveAttribute('aria-expanded', 'true');
-      await sns.click();
-      await expect(sns).toHaveAttribute('aria-expanded', 'false');
-      await sns.click();
-      await expect(sns).toHaveAttribute('aria-expanded', 'true');
-      expect(await storedRaw(page)).toBeNull();
-    });
-
-    test('with the preview off, a section whose chunk failed during the filter says so before any click', async ({ page }) => {
-      // The filter's own fetch of the SNS chunk fails: the section the name keeps is closed and its line says why.
-      await refuseCombinedChunks(page);
-      await page.route('**/api-sidebar/chunks/sns.*', (route) => route.abort());
-      await page.goto(QUEUE_PAGE);
-      await waitForSidebar(page);
-      await filterInput(page).fill('SNS');
-      const sns = page.getByRole('button', { name: 'SNS', exact: true });
-      const item = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: sns }).last();
-      await expect(sns).toHaveAttribute('aria-expanded', 'false');
-      await expect(item.locator('.api-sidebar-row-status')).toContainText('Could not load this list.');
-      await expect(item.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription('SNS');
-      // The retry keeps the sidebar's own focus ring: the Explorer preview's library-heading ring is scoped away.
-      const retry = item.getByRole('button', { name: 'Try again' });
-      await retry.focus();
-      await expect(retry).toBeFocused();
-      await expect(retry).toHaveCSS('outline-offset', '2px');
-      // The reader asked for nothing, so nothing announces the background failure.
-      await expect(item.getByRole('status')).toHaveCount(0);
-      await expect(page.locator('.api-sidebar > .api-sidebar-status')).toBeEmpty();
-    });
-
-    test('with the preview off, background failures of several chunks fill no live region', async ({ page }) => {
-      // Three chunks fail while the reader types (`Notifications` keeps three sections by name): each kept section
-      // shows the failure on its line, and no live region speaks, so the reader is not told the same thing once per
-      // row.
-      await refuseCombinedChunks(page);
-      await page.route(/\/api-sidebar\/chunks\/(codestar_)?notifications(_contacts)?\./, (route) => route.abort());
-      await page.goto(TOPIC_PAGE);
-      await waitForSidebar(page);
-      await filterInput(page).fill('Notifications');
-      const failed = page.locator('.api-sidebar-row-status', { hasText: 'Could not load this list.' });
-      await expect(failed).toHaveCount(3);
-      await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toHaveAttribute('aria-expanded', 'false');
-      const spoken = page.locator('.api-sidebar [role="status"]').filter({ hasNotText: /^\s*$/ });
-      await expect(spoken).toHaveCount(0);
-    });
-
-    test('with the preview off, a section kept by name while its chunk is missing stays closed and says why', async ({ page }) => {
-      // The SNS chunk is held, then refused: the section stays as a closed row; a click fetches and the row's live
-      // line reads `Loading…`; the failure is noted so the line says so and offers a retry; the retry fetches, and
-      // focus comes to the row's button, which opens once the rows are here.
-      let mode: 'hold' | 'pass' = 'hold';
-      const pending: (() => void)[] = [];
-      await refuseCombinedChunks(page);
-      await page.route('**/api-sidebar/chunks/sns.*', async (route) => {
-        if (mode === 'pass') return route.continue();
-        await new Promise<void>((resolve) => pending.push(resolve));
-        return route.abort();
-      });
-      await page.goto(QUEUE_PAGE);
-      await waitForSidebar(page);
-
-      await filterInput(page).fill('SNS');
-      // Without its rows the section's button has no count, so its name is the bare label.
-      const sns = page.getByRole('button', { name: 'SNS', exact: true });
-      await expect(sns).toHaveAttribute('aria-expanded', 'false');
-      const item = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: sns }).last();
-      const status = item.locator('.api-sidebar-row-status');
-      // A row the reader asked for speaks through the root's live line, one for the whole sidebar.
-      const live = page.locator('.api-sidebar > .api-sidebar-status');
-      await expect(status).toBeEmpty();
-      await expect(live).toBeEmpty();
-      await sns.click();
-      await expect(status).toHaveText('Loading…');
-      await expect(live).toHaveText('Loading…');
-      await expect(sns).toHaveAttribute('aria-expanded', 'false');
-      await expect.poll(() => pending.length).toBeGreaterThan(0);
-      for (const release of pending.splice(0)) release();
-      await expect(status).toContainText('Could not load this list.');
-      await expect(live).toHaveText('Could not load this list.');
-      await expect(sns).toHaveAccessibleDescription(/^Could not load this list\.\s*Try again$/);
-      // Once focus leaves the row, the root's line is cleared.
-      await filterInput(page).focus();
-      await expect(live).toBeEmpty();
-      await expect(status).toContainText('Could not load this list.');
-
-      mode = 'pass';
-      await status.getByRole('button', { name: 'Try again' }).click();
-      await expect(sns).toBeFocused();
-      await expect(sns).toHaveAttribute('aria-expanded', 'true');
-      await expect(status).toHaveCount(0);
-      // The landing is confirmed while focus is on the row, and cleared once focus leaves it.
-      await expect(live).toHaveText('List loaded.');
-      await expect(item.getByText('Topic', { exact: true }).first()).toBeVisible();
-      await filterInput(page).focus();
-      await expect(live).toBeEmpty();
-      expect(await storedRaw(page)).toBeNull();
     });
   });
 });

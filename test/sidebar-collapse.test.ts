@@ -1,4 +1,4 @@
-import { groupKey, groupKeys, type ApiSidebarNode } from '../docs/.vitepress/theme/api-sidebar.js';
+import { groupKey, type ApiSidebarNode } from '../docs/.vitepress/theme/api-sidebar.js';
 import {
   createCollapseMemory,
   DEFAULT_CAP,
@@ -150,24 +150,3 @@ describe('effectiveExpanded', () => {
   });
 });
 
-describe('groupKeys', () => {
-  const tree: ApiSidebarNode[] = [
-    {
-      text: 'Framework',
-      collapsed: false,
-      items: [{ text: 'aws-cdk-lib', items: [{ text: 'Bucket', link: '/api/x' }] }],
-    },
-    { text: 'Services', items: [{ text: 'aws-s3', items: [] }] },
-    { text: 'Loose leaf', link: '/api/y' },
-  ];
-
-  test('collects every group key, nested, and no leaves', () => {
-    expect([...groupKeys(tree)].sort()).toEqual(
-      ['Framework', groupKey('Framework', 'aws-cdk-lib'), 'Services'].sort(),
-    );
-  });
-
-  test('an empty tree yields no keys', () => {
-    expect(groupKeys([]).size).toBe(0);
-  });
-});

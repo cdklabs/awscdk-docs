@@ -107,28 +107,3 @@ test('the Copy Markdown pills in a row of no chips are 44px tall at 375px', asyn
   await expectTapArea(control.locator('.copy-markdown-options'), 'More Markdown options', { height: 44 });
 });
 
-test('the Explorer preview options in the phone menu are 32px at 375px', async ({ page }) => {
-  await openPage(page, TOPIC_PAGE, 375);
-  await page.locator('.VPNavBarHamburger').click();
-  const options = page.locator('.VPNavScreen .ExplorerPreviewPicker .explorer-preview-option');
-  await expect(options.first()).toBeVisible();
-  // The menu fades in; measure it once the transition has finished.
-  await expect
-    .poll(() => page.locator('.VPNavScreen').evaluate((el) => el.getAnimations({ subtree: true }).length === 0))
-    .toBe(true);
-  expect(await options.count()).toBe(2);
-  for (const option of await options.all()) {
-    await expectTapArea(option, `phone menu ${await option.textContent()}`, { width: 32, height: 32 });
-  }
-});
-
-test('the Explorer preview options in the Settings dropdown are 44px at 800px', async ({ page }) => {
-  await openPage(page, TOPIC_PAGE, 800);
-  await page.locator('.VPNavBar .settings-trigger').click();
-  const options = page.locator('.VPNavBar .SettingsMenu .explorer-preview-option');
-  await expect(options.first()).toBeVisible();
-  expect(await options.count()).toBe(2);
-  for (const option of await options.all()) {
-    await expectTapArea(option, `Settings ${await option.textContent()}`, { width: 44, height: 44 });
-  }
-});

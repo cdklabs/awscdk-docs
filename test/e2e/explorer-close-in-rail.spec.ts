@@ -5,7 +5,6 @@ import { glyphIcon, QUEUE_PAGE } from './fixture.js';
 // the separator, in the place the collapse toggle takes from 960px. From 960px the bottom group holds the collapse
 // toggle alone.
 
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const FAVORITES_KEY = 'cdk-docs:favourites';
 const HEIGHT = 760;
@@ -18,7 +17,7 @@ async function open(page: Page, width: number, stored: Record<string, string> = 
     (entries) => {
       for (const [key, value] of entries) window.localStorage.setItem(key, value);
     },
-    Object.entries({ [PREVIEW_KEY]: 'on', ...stored }),
+    Object.entries(stored),
   );
   await page.goto(QUEUE_PAGE);
   // Copy Markdown sets `data-ready` in onMounted, which marks the page as hydrated.

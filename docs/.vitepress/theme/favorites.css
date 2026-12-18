@@ -65,28 +65,6 @@
   margin-bottom: 8px;
 }
 
-/* Disclosure header. Mirrors `.api-sidebar-group`'s shape so
- * the section reads as part of the same tree rather than a second style of
- * collapsible thing. */
-.favorites-toggle {
-  display: flex;
-  align-items: flex-start;
-  width: 100%;
-  padding: 5px 4px;
-  border-radius: 4px;
-  text-align: left;
-  transition: color 0.25s;
-}
-
-.favorites-toggle:hover .favorites-heading {
-  color: var(--vp-c-brand-1);
-}
-
-.favorites-toggle:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: -2px;
-}
-
 /* Same glyph, size and rotation as `.api-sidebar-caret`, pinned to the
  * first text line so it stays aligned with the label. */
 .favorites-caret {
@@ -106,14 +84,14 @@
 }
 
 /* The grouped view's own carets, on the muted token the counts and service
-   names use. The preview-off section keeps the lighter one. */
+   names use. */
 .favorites-grouped .favorites-caret {
   color: var(--explorer-sub);
 }
 
 /* The box takes the group row's fixed 20px line, so it does not grow with the
-   density font. */
-html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
+   density font. `html:root` outweighs the caret height in explorer.css. */
+html:root .favorites-grouped .favorites-caret {
   height: 20px;
 }
 
@@ -122,23 +100,6 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
    tall as the whole list here, which would scroll an open menu out of sight. */
 .VPSidebar:has(.favorites-grouped) {
   scroll-padding-top: 0 !important;
-}
-
-.favorites-heading {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--vp-c-brand-1);
-  transition: color 0.25s;
-}
-
-.favorites-heading-star {
-  width: 14px;
-  height: 14px;
 }
 
 .favorites-list {
@@ -198,7 +159,7 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
   color: var(--vp-c-text-1);
 }
 
-/* ---------- Favorites view (Explorer preview): grouped list ---------- */
+/* ---------- Favorites view: grouped list ---------- */
 
 /* The heading line: the count on the left, the New group button on the right. */
 .favorites-view-head {
@@ -297,9 +258,7 @@ html[data-explorer-preview="on"] .favorites-grouped .favorites-caret {
 }
 
 /* A row is the hover target, so its buttons appear with it. `position: relative`
-   anchors the row's own menu panel. Scoped to the grouped view: the flat list
-   of the preview-off sidebar keeps the 8px gap its own rule gives it, which is
-   what holds its x clear of the link beside it. */
+   anchors the row's own menu panel. */
 .favorites-grouped .favorites-item {
   position: relative;
   gap: 2px;

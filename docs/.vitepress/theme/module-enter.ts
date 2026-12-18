@@ -5,8 +5,7 @@
  * Pure functions, no Vue dependency, so the rule is unit-testable with Jest.
  */
 import { filterWords, readName, STRUCTURAL_WORDS } from './explorer-filter-results';
-import type { ApiSidebarNode } from './api-sidebar';
-import { decodePackageModules } from './api-sidebar-package';
+import type { ApiSidebarNode, ApiSidebarPackageModule, ApiSidebarPackageModuleData } from './api-sidebar';
 
 /**
  * What Enter opens: the module's name, the word the hint shows after it (`Overview`, kept whole while a long name
@@ -50,6 +49,43 @@ function candidate(stem: string): Candidate | undefined {
   if (pkg !== LIBRARY || rest.includes('.') || STRUCTURAL_WORDS.has(rest)) return undefined;
   const short = readName(rest);
   return short ? { short, name: rest, stem } : undefined;
+}
+
+/** Expand the compact generated row; all repeated fields derive from its FQN. */
+export function decodePackageModules(
+  data: ApiSidebarPackageModuleData,
+  skeleton: readonly ApiSidebarNode[],
+  apiRoot: string,
+): ApiSidebarPackageModule[] {
+  const root = apiRoot.endsWith('/') ? apiRoot : `${apiRoot}/`;
+  const [packedFlags, scopedAssemblies, extras = []] = data;
+  const stems = [...new Set(skeleton.flatMap((node) => node.items ?? []).flatMap((section) => section.modules ?? []))];
+  const assemblies = [...scopedAssemblies]
+    .map((assembly) => ({ assembly, stem: assembly.replace(/\//g, '_') }))
+    .sort((a, b) => b.stem.length - a.stem.length);
+  const expand = (fqn: string, sectionStem: string, flags: number): ApiSidebarPackageModule => {
+    const assembly = fqn.split('.')[0];
+    return {
+      fqn,
+      assembly,
+      service: Math.floor(flags / 4) % 2 === 1,
+      cloudFormationOnly: flags % 2 === 1,
+      ...(flags % 4 >= 2 ? { overview: `${root}docs/${sectionStem}-readme` } : {}),
+      sectionStems: sectionStem ? [sectionStem] : [],
+    };
+  };
+  return [
+    ...stems.flatMap((sectionStem, index) => {
+      const flags = Number(packedFlags[index] ?? '8');
+      if (flags === 8) return [];
+      const scoped = assemblies.find(({ stem }) => sectionStem === stem || sectionStem.startsWith(`${stem}.`));
+      const fqn = scoped
+        ? scoped.assembly + sectionStem.slice(scoped.stem.length)
+        : sectionStem;
+      return [expand(fqn, sectionStem, flags)];
+    }),
+    ...extras.map(([fqn, flags]) => expand(fqn, fqn.replace(/\//g, '_'), flags)),
+  ];
 }
 
 /**

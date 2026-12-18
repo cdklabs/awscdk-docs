@@ -3,7 +3,6 @@ import { DEPRECATED_TYPE_PAGE, EXPERIMENTAL_TYPE_PAGE, glyphIcon, QUEUE_PAGE, QU
 
 // The Explorer's Filter settings: the button beside the filter box, its menu and sheet, and what the settings do to
 // the Services, Framework and Packages lists.
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const VIEW_KEY = 'cdk-docs-explorer-view';
 const SETTINGS_KEY = 'cdk-docs-explorer-filter-settings';
 
@@ -75,7 +74,7 @@ test.describe('Filter settings on desktop', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test('the button sits right of the filter box in the three list views only', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await expect(button(page)).toBeVisible();
     const box = (await page.locator('.nav-filter-box').boundingBox())!;
     const own = (await button(page).boundingBox())!;
@@ -90,14 +89,8 @@ test.describe('Filter settings on desktop', () => {
     await expect(button(page)).toHaveCount(0);
   });
 
-  test('the preview-off sidebar has no Filter settings button', async ({ page }) => {
-    await open(page);
-    await expect(page.locator('.nav-filter-box')).toBeVisible();
-    await expect(button(page)).toHaveCount(0);
-  });
-
   test('the menu opens and closes from the keyboard, and a change shows on the button and in the footer', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await button(page).focus();
     await page.keyboard.press('Enter');
     await expect(menu(page)).toBeVisible();
@@ -150,7 +143,7 @@ test.describe('Filter settings on desktop', () => {
   });
 
   test('a click anywhere on a row toggles it, and a click elsewhere in the menu keeps it open', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await button(page).click();
     await expect(menu(page)).toBeVisible();
     const click = (point: Point) => page.mouse.click(point.x, point.y);
@@ -226,7 +219,7 @@ test.describe('Filter settings on desktop', () => {
 
   test('in forced colors a checked control still looks checked', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await button(page).click();
     const fill = (name: RegExp) =>
       menu(page).getByRole('radio', { name }).evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -237,7 +230,7 @@ test.describe('Filter settings on desktop', () => {
 
   test('on a short desktop window the menu scrolls inside the viewport', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 520 });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await button(page).click();
     const panel = (await menu(page).boundingBox())!;
     expect(panel.y + panel.height).toBeLessThanOrEqual(520);
@@ -249,7 +242,7 @@ test.describe('Filter settings on desktop', () => {
   });
 
   test('a malformed stored value means the defaults', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', [SETTINGS_KEY]: '{oops' });
+    await open(page, { [VIEW_KEY]: 'services', [SETTINGS_KEY]: '{oops' });
     await expect(button(page)).toHaveAccessibleName('Filter settings');
   });
 });
@@ -269,7 +262,7 @@ test.describe('what the Filter settings show', () => {
   };
 
   test('a closed count and the open list follow a change at once, with no reload', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
     const sns = list(page, 'Services').getByRole('button', { name: /^SNS, / });
     const sqs = list(page, 'Services').getByRole('button', { name: /^SQS, / });
     const closedAll = await countOf(sns);
@@ -296,7 +289,7 @@ test.describe('what the Filter settings show', () => {
   });
 
   test('Show L2s and L1s with no L2 hides only the L1s an L2 covers, and survives a reload', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     const services = list(page, 'Services');
     const row = (name: string) => services.getByRole('link', { name: `${name} (L1 construct)`, exact: true });
     const sns = services.getByRole('button', { name: /^SNS, / });
@@ -346,7 +339,7 @@ test.describe('what the Filter settings show', () => {
   });
 
   test('the default settings hide helper types; the current page keeps its row, tagged Filtered out', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
+    await open(page, { [VIEW_KEY]: 'services' }, QUEUE_PROPS_PAGE);
     const props = list(page, 'Services').getByRole('link', { name: 'QueueProps, filtered out' });
     await expect(props).toHaveAttribute('aria-current', 'page');
     // The tag's word is drawn from `data-tag`, so the link's visible text stays the name.
@@ -359,7 +352,7 @@ test.describe('what the Filter settings show', () => {
   });
 
   test('deprecated rows show when asked, struck through and tagged; experimental rows carry Preview', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'framework', [SETTINGS_KEY]: '{"deprecated":true,"helperTypes":true}' }, DEPRECATED_TYPE_PAGE);
+    await open(page, { [VIEW_KEY]: 'framework', [SETTINGS_KEY]: '{"deprecated":true,"helperTypes":true}' }, DEPRECATED_TYPE_PAGE);
     const row = list(page, 'Framework').getByRole('link', { name: 'Default, deprecated' });
     await expect(row.locator('.api-sidebar-tag')).toHaveAttribute('data-tag', 'Deprecated');
     await expect(row.locator('.api-sidebar-name')).toHaveCSS('text-decoration-line', 'line-through');
@@ -380,7 +373,7 @@ test.describe('ranked filter results', () => {
   const status = (page: Page) => page.locator('.VPSidebar .filter-status-line');
 
   test('the status line counts the matches and opens the menu on the ones the settings hide', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     // Mounted empty before the filter starts, so the first count is a change the live region announces.
     await expect(status(page)).toBeEmpty();
     await filter(page).fill('queue');
@@ -415,7 +408,7 @@ test.describe('ranked filter results', () => {
   });
 
   test('Show all turns on only the settings that hide a match', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await filter(page).fill('bucket');
     // The defaults hide helper types (BucketProps and the like) among the matches.
     const hidden = status(page).getByRole('button', { name: /^\d+ hidden by settings$/ });
@@ -447,7 +440,7 @@ test.describe('ranked filter results', () => {
       await hold;
       await route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await filter(page).fill('queue');
     await expect(status(page)).toContainText(/^\d+ match(es)?/);
     await expect(status(page)).toHaveAttribute('aria-busy', 'true');
@@ -464,7 +457,7 @@ test.describe('ranked filter results', () => {
       await hold;
       await route.continue();
     });
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await filter(page).fill('queue');
     await expect(status(page)).toContainText(/^\d+ match(es)?/);
     await expect(status(page)).toHaveAttribute('aria-busy', 'true');
@@ -474,7 +467,7 @@ test.describe('ranked filter results', () => {
   });
 
   test('when the settings hide every match, only the status line speaks', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     // QueueEncryption is an enum, a helper type the defaults hide, and no other row holds the word.
     await filter(page).fill('queueencryption');
     await expect(status(page).getByRole('button', { name: /^\d+ hidden by settings$/ })).toBeVisible({ timeout: 20_000 });
@@ -483,7 +476,7 @@ test.describe('ranked filter results', () => {
   });
 
   test('the end line counts the rows Packages adds and switches there with the same text', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     // The constructs library is in Packages, not in Services.
     await filter(page).fill('construct');
     const end = page.getByRole('button', { name: /^\d+ more results? in Packages$/ });
@@ -505,7 +498,7 @@ test.describe('the Explorer filter visual contract', () => {
 
   for (const appearance of ['light', 'dark']) {
     test(`filter text uses secondary ink and one 4px-grid column in ${appearance} mode`, async ({ page }) => {
-      await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services', 'vitepress-theme-appearance': appearance });
+      await open(page, { [VIEW_KEY]: 'services', 'vitepress-theme-appearance': appearance });
       expect(await page.locator('html').evaluate((el) => el.classList.contains('dark'))).toBe(appearance === 'dark');
       const sub = await tokenColor(page, '--explorer-sub');
       await filter(page).fill('queue');
@@ -544,24 +537,8 @@ test.describe('the Explorer filter visual contract', () => {
     });
   }
 
-  test('the preview-off filter keeps its default secondary ink', async ({ page }) => {
-    await open(page);
-    const text2 = await tokenColor(page, '--vp-c-text-2');
-    await filter(page).fill('queue');
-    const hint = page.locator('.VPSidebar .nav-filter-hint-button');
-    await expect(hint).toBeVisible();
-    expect(await filter(page).evaluate((el) => getComputedStyle(el, '::placeholder').color)).toBe(text2);
-    await expect(hint).toHaveCSS('color', text2);
-    await expect(hint.locator('.nav-filter-key')).toHaveCSS('color', text2);
-    await expect(hint.locator('.nav-filter-best')).toHaveCSS('color', text2);
-    await filter(page).fill('zzzzzzzz');
-    const empty = page.locator('.api-sidebar > .api-sidebar-status[role="status"]');
-    await expect(empty).toHaveText('No matching entries');
-    await expect(empty).toHaveCSS('color', text2);
-  });
-
   test('the Packages end line starts in the same text column', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await filter(page).fill('construct');
     const end = page.getByRole('button', { name: /^\d+ more results? in Packages$/ });
     await expect(end).toBeVisible({ timeout: 20_000 });
@@ -570,7 +547,7 @@ test.describe('the Explorer filter visual contract', () => {
   });
 
   test('the settings menu uses the 4px grid', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await button(page).click();
     const title = menu(page).locator('.filter-settings-title');
     await expect(title).toHaveCSS('padding-top', '4px');
@@ -592,7 +569,7 @@ test.describe('Filter settings on a phone', () => {
   test.use({ viewport: { width: 375, height: 760 } });
 
   test("the status line's touch area leaves the filter box and the Enter hint their own taps", async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await page.locator('.VPLocalNav button.menu').click();
     await filter(page).fill('queue');
     await expect(page.getByRole('button', { name: /^\d+ hidden by settings$/ })).toBeVisible({ timeout: 20_000 });
@@ -609,7 +586,7 @@ test.describe('Filter settings on a phone', () => {
   });
 
   test('a new query starts its results at the top, below the pinned headings', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await page.locator('.VPLocalNav button.menu').click();
     const sidebar = page.locator('.VPSidebar');
     const firstRow = page.locator('.api-sidebar-nav a.api-sidebar-link').first();
@@ -635,7 +612,7 @@ test.describe('Filter settings on a phone', () => {
   });
 
   test('filter text uses the Explorer secondary ink in the drawer', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await page.locator('.VPLocalNav button.menu').click();
     await page.mouse.move(0, 0);
     const sub = await tokenColor(page, '--explorer-sub');
@@ -654,7 +631,7 @@ test.describe('Filter settings on a phone', () => {
   });
 
   test('the menu is a modal bottom sheet with 48px rows and Done', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await page.locator('.VPLocalNav button.menu').click();
     // The drawer slides in, and a box read mid-slide is off by a fraction of a pixel; measure it at rest.
     await expect
@@ -701,7 +678,7 @@ test.describe('Filter settings on a phone', () => {
   });
 
   test('option subtext uses a 20px line and a 56px row', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await page.locator('.VPLocalNav button.menu').click();
     await button(page).click();
     const option = menu(page).locator('.filter-settings-option').first();
@@ -722,7 +699,7 @@ test.describe('first filter fetch', () => {
     return urls;
   };
   const rowsAfterTyping = async (page: Page) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await filter(page).fill('s3');
     const status = page.locator('.VPSidebar .filter-status-line');
     await expect(status).toContainText(/^\d+ match(es)?/);
@@ -778,35 +755,6 @@ test.describe('first filter fetch', () => {
     await other.close();
   });
 
-  test('a filter that brings an earlier failed chunk clears its failure line', async ({ page }) => {
-    // The SNS chunk fails until released and the first file fetch fails; the next filter fetches the file again.
-    // No view shows a failure once a chunk's rows are in (every failure line needs the chunk unloaded), so the line
-    // going away, with the file fetched again and no SNS fetch of its own, is what the reader can see of the cleanup.
-    let snsFails = true;
-    let snsAfterRelease = 0;
-    let fileRequests = 0;
-    await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => {
-      if (snsFails) return route.abort();
-      snsAfterRelease += 1;
-      return route.continue();
-    });
-    await page.route(/\/api-sidebar\/chunks\.[0-9a-f]{8}\.js$/, (route) => {
-      fileRequests += 1;
-      return fileRequests === 1 ? route.abort() : route.continue();
-    });
-    await open(page);
-    await filter(page).fill('SN');
-    const failure = page.locator('.api-sidebar-row-status', { hasText: 'Could not load this list.' });
-    await expect(failure).toHaveCount(1);
-    snsFails = false;
-    await filter(page).fill('');
-    await filter(page).fill('SNS');
-    await expect(failure).toHaveCount(0);
-    await expect(links(page).first()).toBeVisible();
-    expect(fileRequests).toBe(2);
-    expect(snsAfterRelease).toBe(0);
-  });
-
   test('rows that land from the file while Try again has focus move focus to the row and say so', async ({ page }) => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
@@ -815,7 +763,7 @@ test.describe('first filter fetch', () => {
       await route.continue();
     });
     await page.route(/\/api-sidebar\/chunks\/sns\.[0-9a-f]{8}\.js$/, (route) => route.abort());
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await filter(page).fill('SNS');
     const row = page.locator('.api-sidebar-nav li.api-sidebar-item').filter({ has: page.getByRole('button', { name: 'SNS', exact: true }) }).last();
     await row.getByRole('button', { name: 'SNS', exact: true }).click();
@@ -867,7 +815,7 @@ test.describe('Filter settings on a touch phone', () => {
   test.use({ viewport: { width: 375, height: 760 }, hasTouch: true });
 
   test('a tap anywhere on a row toggles it and the sheet stays open', async ({ page }) => {
-    await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'services' });
+    await open(page, { [VIEW_KEY]: 'services' });
     await page.locator('.VPLocalNav button.menu').tap();
     await expect
       .poll(() => page.locator('.VPSidebar').evaluate((el) => el.getAnimations({ subtree: true }).length))
@@ -904,7 +852,7 @@ test.describe('Filter settings on a touch phone', () => {
 
 test('in filtered Packages results an untagged row starts where a tagged row does', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await open(page, { [PREVIEW_KEY]: 'on', [VIEW_KEY]: 'packages' });
+  await open(page, { [VIEW_KEY]: 'packages' });
   await filter(page).fill('queue');
   const nav = page.getByRole('navigation', { name: 'Packages', exact: true });
   const rows = nav.locator('a.api-sidebar-link');

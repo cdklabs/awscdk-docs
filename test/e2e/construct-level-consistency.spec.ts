@@ -7,6 +7,7 @@ import {
   QUEUE_GRANTS_PAGE,
   QUEUE_PAGE,
   QUEUE_PROPS_PAGE,
+  showEveryRow,
 } from './fixture.js';
 
 // One construct level, three surfaces. The level is a single determination —
@@ -219,6 +220,8 @@ test.describe('construct level is consistent across its three surfaces', () => {
 
   for (const appearance of ['light', 'dark'] as const) {
     test(`non-level kinds match their page chips in ${appearance} mode`, async ({ page }) => {
+      // Helper types such as QueueEncryption are rows only with the Filter settings that show them.
+      await showEveryRow(page);
       await page.addInitScript((theme) => {
         window.localStorage.setItem('vitepress-theme-appearance', theme);
       }, appearance);

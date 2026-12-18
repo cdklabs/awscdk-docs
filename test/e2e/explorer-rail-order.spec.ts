@@ -1,13 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { QUEUE_PAGE } from './fixture.js';
 
-const PREVIEW_KEY = 'cdk-docs-explorer-preview';
 const FAVORITES_KEY = 'cdk-docs:favourites';
 // Rail order, top to bottom. A divider sits between Favorites and the views that browse the library.
 const VIEWS = ['Favorites', 'Services', 'Framework', 'Packages', 'Related'];
 
 async function open(page: Page) {
-  await page.addInitScript((key) => window.localStorage.setItem(key, 'on'), PREVIEW_KEY);
   await page.goto(QUEUE_PAGE);
   const accept = page.getByRole('button', { name: 'Accept' });
   if (await accept.count()) await accept.first().click();

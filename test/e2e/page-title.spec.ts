@@ -73,8 +73,10 @@ test.describe('page titles', () => {
     // `page.title` would be captured verbatim into the sidebar entry.
     // Assert the exact text: `toContainText('Queue')` would
     // pass just as happily on "Queue  Source".
+    await page.addInitScript(() => window.localStorage.setItem('cdk-docs-explorer-view', 'favorites'));
     await page.goto(QUEUE_PAGE);
     await page.locator('.favorite-star-button').click();
-    await expect(page.locator('.favorites-section .favorites-link')).toHaveText('Queue');
+    // The Favorites view names the page's service after its title.
+    await expect(page.locator('.favorites-section .favorites-link')).toHaveText('Queue · SQS');
   });
 });
