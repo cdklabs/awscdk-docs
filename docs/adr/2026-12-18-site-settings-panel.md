@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Supersedes the width rule of the label in [navbar logo and title](./2026-12-06-navbar-logo-and-title.md) below 768px, the icon segments and the phone-menu placement of the pickers in [brand theme and icons](./2026-10-15-brand-theme-and-icons.md), [navbar, footer, and layout](./2026-10-15-navbar-footer-and-layout.md) and [layout density](./2026-10-23-layout-density.md), the phone-menu language picker in [multi-language](./2026-10-15-multi-language.md), the phone-menu rows in [phone tap height](./2026-12-14-phone-tap-height.md), and the separate Settings gear and the single-panel `filter-settings.css` in [explorer filter settings](./2026-12-04-explorer-filter-settings.md).
+Accepted. Supersedes the width rule of the label in [navbar logo and title](./2026-12-06-navbar-logo-and-title.md) below 768px, the icon segments and the phone-menu placement of the pickers in [brand theme and icons](./2026-10-15-brand-theme-and-icons.md), [navbar, footer, and layout](./2026-10-15-navbar-footer-and-layout.md) and [layout density](./2026-10-23-layout-density.md), the phone-menu language picker in [multi-language](./2026-10-15-multi-language.md), the phone-menu rows in [phone tap height](./2026-12-14-phone-tap-height.md), the separate Settings gear and the single-panel `filter-settings.css` in [explorer filter settings](./2026-12-04-explorer-filter-settings.md), the phone-menu pickers in [Explorer is the only sidebar](./2026-12-17-explorer-only-sidebar.md), the gear hidden below 768px in [Explorer preview rail](./2026-11-26-explorer-preview-rail.md), and the Settings menu's contents in [focus mode](./2026-12-08-focus-mode.md).
 
 ## Context
 

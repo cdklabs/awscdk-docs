@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Superseded in part by [site Settings panel](./2026-12-18-site-settings-panel.md) for what the phone menu holds.
 
 ## Context
 
@@ -32,7 +32,7 @@ The Explorer is the sidebar of every API page. The old tree, the `Navigation` gr
 
 ## Consequences
 
-- Every reader sees the Explorer. The Settings panel and the phone menu hold Site theme, Code theme and Layout.
+- Every reader sees the Explorer. The Settings panel and the phone menu hold Site theme, Code theme and Layout. *Superseded — see [site Settings panel](./2026-12-18-site-settings-panel.md): the phone menu holds only links; the Settings panel holds these groups at every width, and below 768px a Language group too.*
 - `llms.txt`, the Markdown twins and the sitemap do not depend on the sidebar and are unchanged.
 - The two-mode tests are replaced by tests of the one mode: the migration table in `test/explorer.test.ts`, the head script in `test/e2e/head-bootstrap.spec.ts` and `test/e2e/explorer.spec.ts`, and the browser specs no longer seed a key of the old sidebar's controls (`cdk-docs-explorer-preview`, `cdk-docs-nav-style`), apart from the specs that test the migration.
 - `density.css` still declares the sidebar line height `1.4`; `explorer.css` sets `1.428571` over it, as it did for the preview.
