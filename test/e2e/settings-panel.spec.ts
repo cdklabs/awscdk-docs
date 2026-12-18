@@ -39,20 +39,48 @@ test.describe('site Settings panel', () => {
     await expect(page.locator('.VPNavBar .language-toggle')).toBeVisible();
   });
 
-  test('the chosen segment is filled and the segment edges are visible in both color modes', async ({ page }) => {
-    await open(page, 1280, 800);
-    await openSettings(page);
-    const group = settingsGroup(page, 'Layout');
-    const chosen = group.locator('label:has(:checked)');
-    await expect(chosen).toHaveText('Balanced');
-    expect(await chosen.evaluate((el) => getComputedStyle(el).fontWeight)).toBe('600');
-    const edge = (el: Element) => getComputedStyle(el.querySelector('.settings-track')!).borderTopColor;
-    const light = await group.evaluate(edge);
-    await choose(settingsGroup(page, 'Site theme'), 'Dark');
-    await expect(page.locator('html')).toHaveClass(/dark/);
-    const dark = await group.evaluate(edge);
-    expect(light).not.toBe(dark);
-  });
+  for (const mode of ['light', 'dark'] as const) {
+    test(`the chosen segment is filled, the edges are the legend color and the focus ring shows (${mode})`, async ({
+      page,
+    }) => {
+      await page.addInitScript((m) => localStorage.setItem('vitepress-theme-appearance', m), mode);
+      await open(page, 1280, 800);
+      await openSettings(page);
+      const group = settingsGroup(page, 'Layout');
+      // The tokens as the panel resolves them.
+      const token = (name: string) =>
+        settingsPanel(page).evaluate((panel, n) => {
+          const probe = document.createElement('span');
+          probe.style.color = `var(${n})`;
+          panel.appendChild(probe);
+          const value = getComputedStyle(probe).color;
+          probe.remove();
+          return value;
+        }, name);
+      const [brand2, sidebar, sub] = await Promise.all(
+        ['--vp-c-brand-2', '--vp-sidebar-bg-color', '--explorer-sub'].map(token),
+      );
+      const paint = (el: Element) => {
+        const style = getComputedStyle(el);
+        return { fill: style.backgroundColor, ink: style.color, weight: style.fontWeight, ring: style.outlineColor };
+      };
+      const chosen = group.locator('label:has(:checked)');
+      const idle = group.locator('label:not(:has(:checked))').first();
+      await expect(chosen).toHaveText('Balanced');
+      expect(await chosen.evaluate(paint)).toMatchObject({ fill: brand2, ink: sidebar, weight: '600' });
+      expect((await idle.evaluate(paint)).fill).not.toBe(brand2);
+      expect(await group.locator('.settings-track').evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(sub);
+      expect(await group.locator('legend').evaluate((el) => getComputedStyle(el).color)).toBe(sub);
+
+      // Arrow keys select as they move, so keyboard focus sits on the chosen segment. Its ring takes the segment's
+      // text color, so it stays visible on the fill.
+      await radio(group, 'Spacious').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(radio(group, 'Balanced')).toBeFocused();
+      await expect.poll(() => chosen.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+      expect((await chosen.evaluate(paint)).ring).toBe(sidebar);
+    });
+  }
 
   for (const [width, height] of [
     [375, 812],

@@ -125,6 +125,12 @@
   outline-offset: -4px;
 }
 
+/* Arrow keys select as they move, so focus usually sits on the filled segment, where a brand ring would vanish. The
+   ring takes the segment's text color there. */
+.settings-segment:has(:checked:focus-visible) {
+  outline-color: var(--vp-sidebar-bg-color);
+}
+
 /* The language choice: five segments in two rows of a six-column grid, two then three. */
 .settings-track-wrap {
   display: grid;

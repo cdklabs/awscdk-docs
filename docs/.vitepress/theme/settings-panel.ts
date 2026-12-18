@@ -5,7 +5,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, type Ref, ref, watch } from "vue";
 import { swallowEscapeRelease } from "./escape-release";
 
-/** Whether a panel is open, and whether opening it should move focus into it (a press on its button does not on desktop). */
+/**
+ * Whether a panel is open, and whether opening it should move focus into it (a press on its button does not on
+ * desktop).
+ */
 export type PanelState = { open: boolean; focusInside: boolean };
 
 /** The parts a sheet covers: with it open they take no focus and leave the accessibility tree. */
@@ -28,7 +31,8 @@ export function useSettingsPanel(parts: {
   const phone = ref(false);
   const open = computed(() => state.value.open);
 
-  // Where focus was when the panel opened (its button, or the Filter status line's hidden-matches button), to go back to.
+  // Where focus was when the panel opened (its button, or the Filter status line's hidden-matches button), to go
+  // back to.
   let openedFrom: HTMLElement | null = null;
 
   function close(returnFocus = true): void {
@@ -81,8 +85,8 @@ export function useSettingsPanel(parts: {
     close(false);
   }
 
-  // On desktop the popover covers the page, so it closes once keyboard focus leaves the button and the popover. A press on
-  // a part of it that takes no focus focuses the popover itself (tabindex="-1"), so it stays open.
+  // On desktop the popover covers the page, so it closes once keyboard focus leaves the button and the popover. A
+  // press on a part of it that takes no focus focuses the popover itself (tabindex="-1"), so it stays open.
   function onFocusOut(event: FocusEvent): void {
     if (!open.value || phone.value) return;
     const next = event.relatedTarget as Node | null;
@@ -97,7 +101,8 @@ export function useSettingsPanel(parts: {
   watch(
     () => [open.value, phone.value] as const,
     ([isOpen, isPhone], previous) => {
-      setBehindInert(isOpen && isPhone);
+      // A closed panel leaves the inert state alone, so it never undoes the state of the other, open panel.
+      if (isOpen || previous?.[0]) setBehindInert(isOpen && isPhone);
       if (!isOpen || previous?.[0]) return;
       openedFrom = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       if (!state.value.focusInside && !isPhone) return;

@@ -275,9 +275,13 @@ test.describe('layout density picker', () => {
     await page.keyboard.press('ArrowRight');
     await expect(radio(layout, 'Compact')).toBeChecked();
     await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
-    // Tab leaves the group: no other radio of it takes focus.
+    // Tab leaves the group: from the chosen radio that is not the last, focus does not move to another radio of it.
+    await page.keyboard.press('ArrowLeft');
+    await expect(radio(layout, 'Balanced')).toBeChecked();
     await page.keyboard.press('Tab');
-    await expect(layout.locator('input:focus')).toHaveCount(0);
+    expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name)).not.toBe(
+      'settings-layout',
+    );
   });
 
   test('the phone sheet includes the Layout group', async ({ page }) => {

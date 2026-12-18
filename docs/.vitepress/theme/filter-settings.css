@@ -59,7 +59,8 @@
   background-color: var(--vp-c-brand-1);
 }
 
-/* The menu drops under the filter row, which is the positioned box. Its box, title and groups are in settings-panel.css. */
+/* The menu drops under the filter row, which is the positioned box. Its box, title and groups are in
+   settings-panel.css. */
 .filter-settings > .filter-settings-menu {
   position: absolute;
   top: 44px;
