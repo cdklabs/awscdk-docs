@@ -2,10 +2,11 @@
 
 ## Status
 
-Superseded by [navbar logo and title](./2026-12-06-navbar-logo-and-title.md), whose width rule below 768px is in turn superseded by [site Settings panel](./2026-12-18-site-settings-panel.md),
+Superseded by [navbar logo and title](./2026-12-06-navbar-logo-and-title.md)
 for the labels, the short label, the widths they show at, and the logo and its
-dark-mode filter. The steady title color, the 16px gap, the 44px mobile target
-and the focus outline below still apply.
+dark-mode filter; its width rule below 768px is in turn superseded by
+[site Settings panel](./2026-12-18-site-settings-panel.md). The steady title color, the 16px gap, the 44px mobile target and the focus
+outline below still apply.
 
 This decision superseded the site-title color and accessible-name rules in
 [navbar, footer, and layout](./2026-10-15-navbar-footer-and-layout.md#one-navbar-divider-and-a-steady-title-color)
@@ -49,3 +50,4 @@ name announced for the home link.
   show text; this follows VitePress's larger control set at 768px.
 - The responsive thresholds belong to the current navbar controls. Tests at
   320, 360, 390, 430, 768, 960, and 1280px catch future width changes.
+  *Superseded — see [site Settings panel](./2026-12-18-site-settings-panel.md): the tests check the label at 459 and 460px as well.*

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The site Settings: the gear in the top bar and the panel it opens, built on the Filter settings panel
-// (settings-panel.css, settings-panel.ts). Three choices: Site theme, Code theme and Layout. At 767px and below the
-// panel is a bottom sheet that also holds the language switcher as a fourth group, so the menu screen holds only links.
+// (settings-panel.css, settings-panel.ts). Three choices: Site theme, Code theme and Layout. Below 960px the panel is
+// a bottom sheet; at 767px and below the sheet also holds the language switcher as a fourth group, so the menu screen
+// holds only links.
 // Every choice applies at once and persists (ThemePicker.vue, language-state.ts).
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { ENABLED_LANGUAGES, LANGUAGE_TOGGLE_VISIBLE } from "./enabled-languages";
@@ -25,8 +26,8 @@ const LANGUAGE_OPTIONS = ENABLED_LANGUAGES.map((lang) => ({ value: lang, label: 
 // Five languages fill two rows of the sheet's grid; fewer stay in one row.
 const wrapLanguages = LANGUAGE_OPTIONS.length === 5;
 
-// The phone bar drops the language tabs, so the sheet holds the switcher. It renders after mount, once the viewport and
-// the stored language are known, which the server does not know.
+// The phone bar drops the language tabs, so the sheet holds the switcher. It renders only after mount: the server knows
+// neither the viewport nor the stored language.
 const narrow = ref(false);
 let media: MediaQueryList | undefined;
 const onMedia = () => {

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Superseded in part by [site Settings panel](./2026-12-18-site-settings-panel.md) for the Layout picker's segments and placement.
 
 ## Context
 
@@ -230,7 +230,8 @@ Added with the density picker step. The decisions above stand.
   sidebar target height at every level,
   and that the outline font equals the sidebar font per level.
   `test/e2e/density-picker.spec.ts` checks the picker's place, order, storage,
-  reload, keyboard use, the mobile nav screen, the rendered heights per level,
+  reload, keyboard use, the mobile nav screen (*now the phone sheet; see
+  [site Settings panel](./2026-12-18-site-settings-panel.md)*), the rendered heights per level,
   and that body prose, code blocks and the navbar do not change.
   `test/e2e/outline-density.spec.ts` pins each level's computed font, line
   height and padding, checks long names do not clip, and keeps the active marker

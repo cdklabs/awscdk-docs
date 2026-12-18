@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Superseded in part by [site Settings panel](./2026-12-18-site-settings-panel.md) for the language control below 768px.
 
 ## Context
 

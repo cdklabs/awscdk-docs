@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Superseded in part by [site Settings panel](./2026-12-18-site-settings-panel.md) for the placement, icon segments and code theme label of the theme pickers.
 
 ## Context
 

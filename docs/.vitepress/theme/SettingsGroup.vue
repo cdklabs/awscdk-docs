@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// One choice of the site Settings panel: a legend over a segmented control of native radios. The radios are visually
-// hidden inside their labels, so the arrow keys move the choice and Tab leaves the group, as in any radio group.
+// One choice of the site Settings panel: a legend over a segmented control of native radios. Each radio is
+// transparent over its label's segment, so a press lands on it, and the arrow keys move the choice and Tab leaves the
+// group, as in any radio group.
 // `value` is undefined until the client has read storage, so no segment shows as chosen before then.
 const { legend, name, options, value, wrap = false } = defineProps<{
   legend: string;

@@ -70,7 +70,7 @@ const DENSITY_OPTIONS: { value: Density; label: string }[] = [
 // it no segment shows as chosen.
 const mounted = ref(false);
 
-// Idempotent: both read the shared codeTheme and density refs.
+// Both calls are idempotent and set the shared codeTheme and density refs from storage.
 onMounted(() => {
   initCodeTheme();
   initDensity();

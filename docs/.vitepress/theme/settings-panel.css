@@ -89,7 +89,8 @@
     padding: 8px 12px 16px;
     border-width: 1px 0 0;
     border-radius: 16px 16px 0 0;
-    /* A control that takes focus scrolls into view below the sticky head (44px, the Done button), not under it. */
+    /* A control that takes focus scrolls into view below the sticky head, not under it: the head sticks under the
+       sheet's 8px top padding and is 44px tall (the Done button). */
     scroll-padding-top: 52px;
   }
 
