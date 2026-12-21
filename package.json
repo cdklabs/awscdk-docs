@@ -95,8 +95,8 @@
     "@aws-cdk/mixins-preview": "2.279.0-alpha.0",
     "@axe-core/playwright": "^4.14.1",
     "@jest/globals": "^30.5.2",
-    "@jsii/spec": "^1.143.0",
-    "@playwright/test": "^1.66.0",
+    "@jsii/spec": "^1.500.0",
+    "@playwright/test": "^1.66.1",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
@@ -114,10 +114,10 @@
     "jest": "^30.5.2",
     "jest-junit": "^17",
     "license-checker-rseidelsohn": "^5.0.1",
-    "lighthouse": "^13.8.0",
+    "lighthouse": "^13.9.0",
     "projen": "^0.105.42",
     "ts-jest": "^29.4.15",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   },
   "dependencies": {
