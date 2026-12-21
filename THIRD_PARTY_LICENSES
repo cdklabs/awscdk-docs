@@ -197,19 +197,19 @@ The AWS CDK API Reference uses code and assets from the packages listed below.
   License: MIT
   Repository: https://github.com/vitejs/vite-plugin-vue
 
-@vue/compiler-core@3.5.47
+@vue/compiler-core@3.5.48
   License: MIT
   Repository: https://github.com/vuejs/core
 
-@vue/compiler-dom@3.5.47
+@vue/compiler-dom@3.5.48
   License: MIT
   Repository: https://github.com/vuejs/core
 
-@vue/compiler-sfc@3.5.47
+@vue/compiler-sfc@3.5.48
   License: MIT
   Repository: https://github.com/vuejs/core
 
-@vue/compiler-ssr@3.5.47
+@vue/compiler-ssr@3.5.48
   License: MIT
   Repository: https://github.com/vuejs/core
 
@@ -225,23 +225,23 @@ The AWS CDK API Reference uses code and assets from the packages listed below.
   License: MIT
   Repository: https://github.com/vuejs/devtools
 
-@vue/reactivity@3.5.47
+@vue/reactivity@3.5.48
   License: MIT
   Repository: https://github.com/vuejs/core
 
-@vue/runtime-core@3.5.47
+@vue/runtime-core@3.5.48
   License: MIT
   Repository: https://github.com/vuejs/core
 
-@vue/runtime-dom@3.5.47
+@vue/runtime-dom@3.5.48
   License: MIT
   Repository: https://github.com/vuejs/core
 
-@vue/server-renderer@3.5.47
+@vue/server-renderer@3.5.48
   License: MIT
   Repository: https://github.com/vuejs/core
 
-@vue/shared@3.5.47
+@vue/shared@3.5.48
   License: MIT
   Repository: https://github.com/vuejs/core
 
@@ -465,7 +465,7 @@ kind-of@6.0.3
   License: MIT
   Repository: https://github.com/jonschlinkert/kind-of
 
-lucide-static@1.90.0
+lucide-static@1.94.0
   License: ISC
   Repository: https://github.com/lucide-icons/lucide
 
@@ -729,7 +729,7 @@ vitepress-plugin-pagefind@0.4.27
   License: MIT
   Repository: https://github.com/ATQQ/sugar-blog
 
-vue@3.5.47
+vue@3.5.48
   License: MIT
   Repository: https://github.com/vuejs/core
 
